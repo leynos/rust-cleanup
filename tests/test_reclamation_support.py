@@ -17,14 +17,15 @@ import typing as typ
 
 from conftest import (
     InactiveBuilds,
-    RecordingDeleter,
     RecordingSink,
     make_target,
     synthetic_identity,
 )
+from deletion_support import FailingDeleter, RecordingDeleter
 from proc_support import UnheldLocks
 
 from rust_cleanup import sweep_discovery
+from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.diagnostics import FilesystemDiagnostics
 from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.observability import EventEmitter
@@ -45,6 +46,7 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
+    from rust_cleanup.filesystem import UsageGetter
 
 # Every case rests on this cutoff: a candidate whose newest activity is 100
 # seconds old is stale against it, and one at 50 seconds is not.
@@ -78,6 +80,10 @@ class ReclaimCase(typ.NamedTuple):
         Evidence port consulted before deletion; defaults to the live adapter.
     scope_resolver : ScopeResolver
         Scope port consulted before deletion; defaults to the live adapter.
+    delete_directory : DirectoryDeleter | None
+        Deletion port, or ``None`` for a recording deleter.
+    usage_getter : UsageGetter | None
+        Usage re-read port, or ``None`` for a constant reading.
     """
 
     current_activity: float | None
@@ -87,6 +93,8 @@ class ReclaimCase(typ.NamedTuple):
     activity_getter: cabc.Callable[[Path], float | None] | None = None
     evidence: EvidenceChecker = DeclineReasonChecker()
     scope_resolver: ScopeResolver = sweep_discovery.FilesystemScopeResolver()
+    delete_directory: RecordingDeleter | FailingDeleter | None = None
+    usage_getter: UsageGetter | None = None
 
 
 def diagnostic_record(root: Path) -> FilesystemDiagnostics:
@@ -162,7 +170,9 @@ def phantom_plan(root: Path) -> FilesystemPlan:
     return FilesystemPlan(diagnostic_record(root), [candidate], CUTOFF, None)
 
 
-def reclaim(plan: FilesystemPlan, case: ReclaimCase) -> RecordingDeleter:
+def reclaim(
+    plan: FilesystemPlan, case: ReclaimCase
+) -> RecordingDeleter | FailingDeleter:
     """Run reclamation over ``plan`` with the collaborators ``case`` scripts.
 
     Parameters
@@ -170,20 +180,22 @@ def reclaim(plan: FilesystemPlan, case: ReclaimCase) -> RecordingDeleter:
     plan : FilesystemPlan
         Plan the reclaimer works through.
     case : ReclaimCase
-        Activity, detector, lock probe, and scope the reclaimer observes.
+        Activity, detector, lock probe, scope, and deletion ports the reclaimer
+        observes.
 
     Returns
     -------
-    RecordingDeleter
-        The deletion port, recording every candidate it was asked to remove.
+    RecordingDeleter | FailingDeleter
+        The deletion port; a failing port records no deletions.
     """
-    deleter = RecordingDeleter()
+    deleter = case.delete_directory or RecordingDeleter()
     mount_point = plan.diagnostics.identity.mount_point
     activity_getter = case.activity_getter or constant_activity(case.current_activity)
+    usage_getter: UsageGetter = case.usage_getter or (lambda _path: 1.0)
     Reclaimer(
         dry_run=False,
         store=StateStore(mount_point / "state.json"),
-        usage_getter=lambda _path: 1.0,
+        usage_getter=usage_getter,
         activity_getter=activity_getter,
         delete_directory=deleter,
         detector_factory=case.detector_factory,
@@ -248,8 +260,8 @@ def one_reason(diagnostics: FilesystemDiagnostics, expected: str) -> None:
 class ProtectEverything:
     """A detector that reports every candidate as owned by a live build."""
 
-    def is_active(self, target_path: Path) -> bool:
-        """Return true for every path.
+    def detect(self, target_path: Path) -> BuildStatus:
+        """Return ``ACTIVE`` for every path.
 
         Parameters
         ----------
@@ -258,10 +270,10 @@ class ProtectEverything:
 
         Returns
         -------
-        bool
-            Always ``True``.
+        BuildStatus
+            Always ``ACTIVE``.
         """
-        return True
+        return BuildStatus.ACTIVE
 
 
 class ScriptedLock(enum.Enum):

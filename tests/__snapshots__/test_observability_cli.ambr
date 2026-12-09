@@ -11,6 +11,11 @@
       'outcome': 'acquired',
     }),
     dict({
+      'dry_run': True,
+      'lifecycle': 'start',
+      'operation': 'sweep',
+    }),
+    dict({
       'lifecycle': 'start',
       'operation': 'active_build_inspection',
     }),
@@ -29,11 +34,6 @@
       'lifecycle': 'finish',
       'operation': 'state_load',
       'outcome': 'absent',
-    }),
-    dict({
-      'dry_run': True,
-      'lifecycle': 'start',
-      'operation': 'sweep',
     }),
     dict({
       'duration_ms': '<duration_ms>',

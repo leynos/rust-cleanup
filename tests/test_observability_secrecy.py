@@ -14,13 +14,13 @@ from unittest import mock
 
 import pytest
 from conftest import (
-    FailingDeleter,
     InactiveBuilds,
     RecordingSink,
     build_sink_run,
     make_target,
     synthetic_identity,
 )
+from deletion_support import FailingDeleter
 
 from rust_cleanup import CACHEDIR_TAG, cleanup_scan_roots
 from rust_cleanup.observability import FIELDS, LIFECYCLES, OPERATIONS, OUTCOMES

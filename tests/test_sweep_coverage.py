@@ -21,6 +21,7 @@ from conftest import (
 )
 
 from rust_cleanup import TARGET_DIR, CleanupOutcome, cleanup_scan_roots, sweep_discovery
+from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.cargo_locks import LOCK_NAME
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_discovery import confine_targets
@@ -254,8 +255,8 @@ def test_a_build_that_starts_after_planning_is_protected_by_the_fresh_detector(
 class _ProtectEverything:
     """A detector that reports every candidate as owned by a live build."""
 
-    def is_active(self, target_path: Path) -> bool:
-        """Return true for every path.
+    def detect(self, target_path: Path) -> BuildStatus:
+        """Return ``ACTIVE`` for every path.
 
         Parameters
         ----------
@@ -264,10 +265,10 @@ class _ProtectEverything:
 
         Returns
         -------
-        bool
-            Always ``True``.
+        BuildStatus
+            Always ``ACTIVE``.
         """
-        return True
+        return BuildStatus.ACTIVE
 
 
 class _BuildStartedLater:
@@ -291,7 +292,7 @@ class _BuildStartedLater:
         """
         self._building = {"project"} if active else set()
 
-    def is_active(self, target_path: Path) -> bool:
+    def detect(self, target_path: Path) -> BuildStatus:
         """Report whether the target's owning project has a build in flight.
 
         Parameters
@@ -301,10 +302,13 @@ class _BuildStartedLater:
 
         Returns
         -------
-        bool
-            Whether this detector's registry names the owning project.
+        BuildStatus
+            ``ACTIVE`` when this detector's registry names the owning project,
+            otherwise ``FREE``.
         """
-        return target_path.parent.name in self._building
+        if target_path.parent.name in self._building:
+            return BuildStatus.ACTIVE
+        return BuildStatus.FREE
 
 
 class _RefuseToDelete:

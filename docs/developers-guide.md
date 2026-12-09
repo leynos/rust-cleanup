@@ -35,7 +35,7 @@ inspection and advisory filesystem locks.
 See [Repository layout](repository-layout.md) for the imported component
 boundaries and [Users' guide](users-guide.md) for cleanup policy and usage.
 
-This guide explains the contributor workflow for the generated project.
+This guide explains the contributor workflow for rust-cleanup.
 
 ## Static analysis exceptions
 
@@ -91,22 +91,15 @@ including sources under hidden action directories. It runs Ruff 0.16.8,
 Interrogate for 100% docstring coverage, Pylint, the DF12 Python lint plugin,
 Ambrleaks on `tests/`, the strict Skylos gate and Vulture on test helpers, the
 shared Nose duplication gate, and workflow/action validation. Pylint's base
-sweep runs on PyPy 3.12 when the selected Python baseline is exactly 3.12; for
-a newer baseline it runs on CPython at that baseline. The baseline is the
-selected `python_version`, with 3.12 as the minimum supported version. The DF12
-Python Lints v0.4.0, Ambrleaks, Skylos, Vulture, and duplication tools run as
-isolated tools on Python 3.14.
+sweep runs on CPython 3.14, and the DF12 Python Lints v0.4.0, Ambrleaks,
+Skylos, Vulture, and duplication tools run as isolated tools on Python 3.14.
 
 With default Git source discovery, `fmt`, `check-fmt`, `lint-python`, and
 `typecheck` stop with a diagnostic before running tools if Git or repository
 metadata is unavailable. GNU Make 4.2 or newer captures one Git result and
 checks its `.SHELLSTATUS` immediately; the tools share that captured source
-list. `help` and `build` do not depend on source discovery; initialize the
-generated project with `git init` before its first quality-gate run.
-
-Rust-enabled projects declare only the PyO3 module initializer as a runtime
-entrypoint. The native import tests exercise that boundary, and unused sibling
-functions remain blocking.
+list. `help` and `build` do not depend on source discovery; run the quality
+gates from a Git checkout.
 
 `make typecheck` runs `ty`, pinned at `0.0.56`: unpinned installations broke
 repositories when ty 0.0.56 landed. Bump the pin deliberately — update the
@@ -120,10 +113,34 @@ apply Markdown table formatting with mdtablefix 0.6.1.
 workflow syntax with actionlint, composite actions with action-validator, and
 shell scripts with shellcheck. `make markdownlint` runs markdownlint-cli2 and
 the spelling gate. Spelling uses `typos-config-builder` with scope `all`.
+`make nixie` validates the Mermaid diagrams in Markdown; it is separate from
+`make all`, so run it whenever a diagram changes.
 
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
-Python dependencies, and Rust-enabled projects also run `cargo audit` from the
-`rust_extension` crate directory.
+the Python dependencies.
+
+## Ports and injectable boundaries
+
+The sweep is a hexagonal application: the domain defines narrow ports, the
+adapters implement them, and `sweep.py` composes both through `CleanupRun`.
+Tests script the ports instead of patching module attributes.
+
+- `UsageGetter`, `IdentityGetter`, and `DirectoryDeleter` (`filesystem.py`)
+  measure used capacity, identify a backing mount, and remove one tree.
+- `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
+  answer the reclamation questions: newest artefact activity, whether discovery
+  would still accept the directory, and whether the live path is still the
+  planned directory inside an effective root. `evidence.py` and
+  `FilesystemScopeResolver` (`sweep_discovery.py`) implement the latter two.
+- `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
+  build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
+  held, free, or unknown.
+- `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
+- `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
+
+`CleanupRun` (`diagnostics.py`) carries optional overrides for these ports.
+`_CleanupSweep._build_ports` in `sweep.py` supplies the live adapters when a
+caller does not inject one.
 
 ## Automation scripts
 
@@ -139,23 +156,20 @@ future contributors need to follow.
 
 ## GitHub Actions
 
-The generated repository includes GitHub Actions workflows and local composite
-actions under `.github/`.
+The repository includes GitHub Actions workflows and local composite actions
+under `.github/`.
 
 - `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It
-  sets up the selected `python_version` baseline (at least 3.12), installs
-  `uv`, validates the generated `Makefile` with `mbake`, installs CLI tools,
-  then runs `make build`, `make check-fmt`, `make lint`, `make typecheck`,
-  `make markdownlint`, and `make audit` except for Dependabot pull requests via
-  `if: github.actor != 'dependabot[bot]'`. The Markdown target includes
-  repository-wide spelling. CI provisions Go and Rust/Cargo toolchains for
-  installing CLI tools, then delegates coverage generation to the shared
-  coverage action. The Python ratchet is scoped to the shipped `rust_cleanup`
-  package, so test helpers and the host-only systemd harness, which no
-  pull-request runner executes, do not depress it; `coverage-main.yml`
-  publishes the trunk baseline on the same scope. Rust lint and test tools are
-  installed and `rust_extension/Cargo.toml` is passed to coverage only when the
-  Rust extension is enabled.
+  sets up the Python 3.14 baseline, installs `uv`, validates the `Makefile` with
+  `mbake`, installs CLI tools, then runs `make build`, `make check-fmt`,
+  `make lint`, `make typecheck`, `make markdownlint`, and `make audit` except
+  for Dependabot pull requests via `if: github.actor != 'dependabot[bot]'`. The
+  Markdown target includes repository-wide spelling. CI provisions Go and
+  Rust/Cargo toolchains for installing CLI tools, then delegates coverage
+  generation to the shared coverage action. The Python ratchet is scoped to the
+  shipped `rust_cleanup` package, so test helpers and the host-only systemd
+  harness, which no pull-request runner executes, do not depress it;
+  `coverage-main.yml` publishes the trunk baseline on the same scope.
 - `.github/workflows/audit.yml` runs `make audit` against the default branch
   weekly as the compensating control for the Dependabot CI bypass.
 - `.github/workflows/act-validation.yml` runs rendered workflow validation in a
@@ -165,33 +179,26 @@ actions under `.github/`.
   pushed. It builds a pure Python wheel, creates a GitHub release with
   generated release notes, downloads wheel artefacts, and uploads them to the
   tag release.
-- `.github/workflows/build-wheels.yml` is a reusable workflow for extension
-  builds. It accepts a Python version and builds wheels across Linux, Windows,
-  and macOS architectures via `.github/actions/build-wheels`.
+- `.github/workflows/build-wheels.yml` is a reusable workflow for wheel builds.
+  It accepts a Python version and builds wheels across Linux, Windows, and
+  macOS architectures via `.github/actions/build-wheels`.
 
 - `.github/workflows/mutation-testing.yml` runs daily at 09:30 UTC and supports
   manual dispatch. It delegates to reusable workflows from
-  `leynos/shared-actions`; stagger the generated cron schedule before adopting
-  it alongside other repositories.
-
-  The mutmut job is generated only when the minimum Python version is 3.13 or
-  newer because the shared workflow helpers require Python 3.13 or newer.
+  `leynos/shared-actions`; stagger its cron schedule against other repositories
+  that run the same workflow.
 
 - `.github/actions/build-wheels` wraps `cibuildwheel` with `uvx` and uploads
   architecture-specific wheel artefacts.
 - `.github/actions/pure-python-wheel` builds a pure Python wheel with
   `uv build --wheel` and uploads the resulting artefact.
 - `.github/dependabot.yml` enables dependency update pull requests for GitHub
-  Actions and Python packages. Rust-enabled projects also receive Cargo updates.
+  Actions and Python packages.
 
 CI provisions Go 1.27 before installing Actionlint 1.7.12, whose minimum is Go
 1.25; module caching is disabled because the project has no Go module. It also
-provisions stable Rust/Cargo for the `mdtablefix` `cargo-binstall` installer in
-both pure-Python and Rust-enabled projects. These prerequisites do not change
-the selected `python_version` application baseline. In Rust-enabled projects,
-the Rust lint and test cache uses the `rust_extension -> target` workspace
-while retaining the tool-cache directories; Rust-specific cache configuration
-and tools remain conditional on the extension.
+provisions stable Rust/Cargo for the `mdtablefix` `cargo-binstall` installer.
+These prerequisites do not change the Python 3.14 application baseline.
 
 The `CS_ACCESS_TOKEN` secret must be configured when CodeScene coverage upload
 is required. The main coverage publisher checks for it in a `codescene-token`

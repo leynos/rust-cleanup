@@ -15,7 +15,11 @@ import pytest
 from conftest import make_target
 from proc_support import ProcessSpec, write_proc_process
 
-from rust_cleanup.active_build import ProcActiveBuildDetector, ProcInspectionError
+from rust_cleanup.active_build import (
+    BuildStatus,
+    ProcActiveBuildDetector,
+    ProcInspectionError,
+)
 from rust_cleanup.errors import CleanupError
 
 if typ.TYPE_CHECKING:
@@ -27,24 +31,36 @@ def test_proc_inspection_error_is_a_cleanup_error() -> None:
     assert issubclass(ProcInspectionError, CleanupError), "error hierarchy changed"
 
 
+def _assert_uncertain(tmp_path: Path, proc_root: Path, fact: str) -> None:
+    """Assert that ``proc_root`` protects a target because it is uncertain.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory the protected target is created under.
+    proc_root : Path
+        Synthetic process table the detector snapshots.
+    fact : str
+        Human-readable fact the uncertainty is attributed to.
+    """
+    target = make_target(tmp_path, "stale", 1)
+    detector = ProcActiveBuildDetector.snapshot(proc_root)
+
+    assert detector.uncertain, f"{fact} was reported as certain"
+    assert detector.detect(target) is BuildStatus.UNCERTAIN, f"{fact} allowed deletion"
+
+
 def test_unreadable_proc_root_protects_every_target(tmp_path: Path) -> None:
     """An unreadable process table is uncertain and therefore protective."""
-    target = make_target(tmp_path, "stale", 1)
-    detector = ProcActiveBuildDetector(tmp_path / "missing-proc")
-
-    assert detector.uncertain, "unreadable process table was reported as certain"
-    assert detector.is_active(target), "uncertain detector allowed deletion"
+    _assert_uncertain(tmp_path, tmp_path / "missing-proc", "unreadable process table")
 
 
 def test_unreadable_process_entry_is_treated_as_uncertain(tmp_path: Path) -> None:
     """A process that cannot be inspected protects rather than crashes."""
-    target = make_target(tmp_path, "stale", 1)
     proc_root = tmp_path / "proc"
     (proc_root / "123" / "comm").mkdir(parents=True)
-    detector = ProcActiveBuildDetector(proc_root)
 
-    assert detector.uncertain, "uninspectable process was reported as certain"
-    assert detector.is_active(target), "uncertain detector allowed deletion"
+    _assert_uncertain(tmp_path, proc_root, "uninspectable process")
 
 
 def test_undecodable_process_name_is_treated_as_uncertain(tmp_path: Path) -> None:
@@ -55,18 +71,34 @@ def test_undecodable_process_name_is_treated_as_uncertain(tmp_path: Path) -> Non
     would escape the detector's ``ProcInspectionError`` handling and abort the
     sweep rather than leaving protection conservative.
     """
-    target = make_target(tmp_path, "stale", 1)
     proc_root = tmp_path / "proc"
     process = proc_root / "123"
     process.mkdir(parents=True)
     (process / "comm").write_bytes(b"cargo-\xff\xfe\n")
-    (process / "cwd").symlink_to(target.parent, target_is_directory=True)
+    (process / "cwd").symlink_to(tmp_path, target_is_directory=True)
     (process / "cmdline").write_bytes(b"cargo\x00")
 
-    detector = ProcActiveBuildDetector(proc_root)
+    _assert_uncertain(tmp_path, proc_root, "an undecodable process name")
 
-    assert detector.uncertain, "an undecodable process name was reported as certain"
-    assert detector.is_active(target), "an undecodable process name allowed deletion"
+
+def test_a_live_process_with_a_deleted_cwd_is_uncertain(tmp_path: Path) -> None:
+    """A live build whose working directory is gone still protects its output.
+
+    ``cmdline`` is read before ``cwd``, so a process that is still running is
+    not mistaken for one that exited. The named output cannot be resolved, so
+    the detector reports uncertainty and the candidate is preserved.
+    """
+    proc_root = tmp_path / "proc"
+    process = proc_root / "123"
+    process.mkdir(parents=True)
+    (process / "comm").write_text("cargo\n", encoding="utf-8")
+    (process / "cmdline").write_bytes(b"cargo\x00build\x00")
+    (process / "environ").write_bytes(b"CARGO_TARGET_DIR=/gone/output\x00")
+    (process / "cwd").symlink_to(tmp_path / "gone", target_is_directory=True)
+
+    _assert_uncertain(
+        tmp_path, proc_root, "a live process with a deleted working directory"
+    )
 
 
 def _assert_protection(tmp_path: Path, command: str, *, protects: bool) -> None:
@@ -83,9 +115,10 @@ def _assert_protection(tmp_path: Path, command: str, *, protects: bool) -> None:
     """
     target = make_target(tmp_path, "crate", 1)
     write_proc_process(tmp_path / "proc", target.parent, ProcessSpec(command))
-    detector = ProcActiveBuildDetector(tmp_path / "proc")
+    detector = ProcActiveBuildDetector.snapshot(tmp_path / "proc")
 
-    assert detector.is_active(target) is protects, (
+    expected = BuildStatus.ACTIVE if protects else BuildStatus.FREE
+    assert detector.detect(target) is expected, (
         f"{command} protection was not {protects}"
     )
 
@@ -128,10 +161,14 @@ def test_proc_detector_only_protects_the_process_worktree(tmp_path: Path) -> Non
     busy = make_target(worktrees / "busy", "crate", 1)
     idle = make_target(worktrees / "idle", "crate", 1)
     write_proc_process(tmp_path / "proc", busy.parent, ProcessSpec("cargo"))
-    detector = ProcActiveBuildDetector(tmp_path / "proc")
+    detector = ProcActiveBuildDetector.snapshot(tmp_path / "proc")
 
-    assert detector.is_active(busy), "busy worktree target was unprotected"
-    assert not detector.is_active(idle), "sibling worktree target was protected"
+    assert detector.detect(busy) is BuildStatus.ACTIVE, (
+        "busy worktree target was unprotected"
+    )
+    assert detector.detect(idle) is BuildStatus.FREE, (
+        "sibling worktree target was protected"
+    )
 
 
 @pytest.mark.parametrize(
@@ -152,8 +189,9 @@ def test_proc_detector_scopes_an_absolute_command_path(
         elsewhere,
         ProcessSpec("cargo", arguments=(str(recorded / "build.o"),)),
     )
-    detector = ProcActiveBuildDetector(tmp_path / "proc")
+    detector = ProcActiveBuildDetector.snapshot(tmp_path / "proc")
 
-    assert detector.is_active(target) is protects, (
+    expected = BuildStatus.ACTIVE if protects else BuildStatus.FREE
+    assert detector.detect(target) is expected, (
         f"an absolute command path under {recorded} gave the wrong protection"
     )

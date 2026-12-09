@@ -1,4 +1,8 @@
-"""Tests for persisted per-filesystem hysteresis state."""
+"""Tests for persisted per-filesystem hysteresis state.
+
+The tests cover round-trip identity, malformed and undecodable documents, and
+the empty fallback a corrupt file must produce.
+"""
 
 import json
 import tempfile
@@ -319,3 +323,20 @@ def test_state_round_trip_preserves_every_generated_identity(
         assert restored.mode_for(ungenerated) is None, (
             "an identity that was never stored returned a mode"
         )
+
+
+def test_an_oversized_integer_is_malformed_rather_than_fatal(tmp_path: Path) -> None:
+    """An integer beyond JSON's conversion limit starts an empty state."""
+    path = tmp_path / "state.json"
+    path.write_text(
+        '{"version": ' + "9" * 5000 + ', "filesystems": {}}', encoding="utf-8"
+    )
+    warnings: list[str] = []
+    store = StateStore(path)
+
+    result = store.load(warnings.append)
+
+    assert result is StateLoadResult.MALFORMED, (
+        "an oversized integer escaped the malformed-state fallback"
+    )
+    assert warnings, "oversized state did not warn"

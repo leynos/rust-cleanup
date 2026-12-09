@@ -18,7 +18,7 @@ import typing as typ
 import pytest
 from proc_support import PROCESS_ID, ProcessSpec, custom_target, write_proc_process
 
-from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup.active_build import BuildStatus, ProcActiveBuildDetector
 from rust_cleanup.cargo_locks import LOCK_NAME
 
 if typ.TYPE_CHECKING:
@@ -54,7 +54,7 @@ def _detector_for_cargo_in(
     cwd.mkdir(parents=True, exist_ok=True)
     proc_root = tmp_path / "proc"
     write_proc_process(proc_root, cwd, ProcessSpec("cargo", arguments, environment))
-    return ProcActiveBuildDetector(proc_root)
+    return ProcActiveBuildDetector.snapshot(proc_root)
 
 
 def _quiet_detector(tmp_path: Path) -> ProcActiveBuildDetector:
@@ -72,7 +72,7 @@ def _quiet_detector(tmp_path: Path) -> ProcActiveBuildDetector:
     """
     proc_root = tmp_path / "proc"
     proc_root.mkdir()
-    return ProcActiveBuildDetector(proc_root)
+    return ProcActiveBuildDetector.snapshot(proc_root)
 
 
 @pytest.mark.parametrize(
@@ -103,8 +103,12 @@ def test_an_environment_spelling_protects_the_output_it_names(
         arguments=(),
     )
 
-    assert detector.is_active(output), f"{variable} was not used as evidence"
-    assert not detector.is_active(other), "an unrelated output was protected"
+    assert detector.detect(output) is BuildStatus.ACTIVE, (
+        f"{variable} was not used as evidence"
+    )
+    assert detector.detect(other) is BuildStatus.FREE, (
+        "an unrelated output was protected"
+    )
 
 
 def test_both_environment_spellings_protect_their_own_output(tmp_path: Path) -> None:
@@ -126,8 +130,12 @@ def test_both_environment_spellings_protect_their_own_output(tmp_path: Path) -> 
         arguments=(),
     )
 
-    assert detector.is_active(first), "the first spelling's output was not protected"
-    assert detector.is_active(second), "the second spelling's output was not protected"
+    assert detector.detect(first) is BuildStatus.ACTIVE, (
+        "the first spelling's output was not protected"
+    )
+    assert detector.detect(second) is BuildStatus.ACTIVE, (
+        "the second spelling's output was not protected"
+    )
 
 
 def test_a_relative_cargo_target_dir_is_resolved_against_the_process_cwd(
@@ -142,7 +150,9 @@ def test_a_relative_cargo_target_dir_is_resolved_against_the_process_cwd(
         arguments=(),
     )
 
-    assert detector.is_active(output), "a relative CARGO_TARGET_DIR was ignored"
+    assert detector.detect(output) is BuildStatus.ACTIVE, (
+        "a relative CARGO_TARGET_DIR was ignored"
+    )
 
 
 @pytest.mark.parametrize("style", ["separate", "equals"], ids=["separate", "equals"])
@@ -159,7 +169,9 @@ def test_target_dir_argument_protects_the_named_output(
         tmp_path, tmp_path / "checkout", environment={}, arguments=arguments
     )
 
-    assert detector.is_active(output), f"{style} --target-dir did not protect output"
+    assert detector.detect(output) is BuildStatus.ACTIVE, (
+        f"{style} --target-dir did not protect output"
+    )
 
 
 def test_arguments_after_a_double_dash_do_not_name_a_target_directory(
@@ -178,7 +190,7 @@ def test_arguments_after_a_double_dash_do_not_name_a_target_directory(
         arguments=("run", "--", "--target-dir", str(output)),
     )
 
-    assert not detector.is_active(output), (
+    assert detector.detect(output) is BuildStatus.FREE, (
         "an argument after -- was read as Cargo's target directory"
     )
 
@@ -198,10 +210,12 @@ def test_an_unreadable_environment_is_treated_as_uncertain(tmp_path: Path) -> No
     environ = proc_root / "123" / "environ"
     environ.unlink()
     environ.mkdir()
-    detector = ProcActiveBuildDetector(proc_root)
+    detector = ProcActiveBuildDetector.snapshot(proc_root)
 
     assert detector.uncertain, "an unreadable environment was reported as certain"
-    assert detector.is_active(output), "an unreadable environment allowed deletion"
+    assert detector.detect(output) is BuildStatus.UNCERTAIN, (
+        "an unreadable environment allowed deletion"
+    )
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses file permission bits")
@@ -225,12 +239,12 @@ def test_an_environment_in_the_exec_window_is_not_uncertainty(tmp_path: Path) ->
     environ = process / "environ"
     environ.chmod(0o000)
     try:
-        detector = ProcActiveBuildDetector(proc_root)
+        detector = ProcActiveBuildDetector.snapshot(proc_root)
     finally:
         environ.chmod(0o600)
 
     assert not detector.uncertain, "the exec window was reported as uncertainty"
-    assert not detector.is_active(output), (
+    assert detector.detect(output) is BuildStatus.FREE, (
         "an output the process never named was protected"
     )
 
@@ -248,11 +262,15 @@ def test_the_detector_does_not_consult_the_cargo_lock(tmp_path: Path) -> None:
     lock = output / "debug" / LOCK_NAME
     detector = _quiet_detector(tmp_path)
 
-    assert not detector.is_active(output), "an unheld lock protected the output"
+    assert detector.detect(output) is BuildStatus.FREE, (
+        "an unheld lock protected the output"
+    )
 
     descriptor = os.open(lock, os.O_RDWR)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        assert not detector.is_active(output), "the detector probed the Cargo lock"
+        assert detector.detect(output) is BuildStatus.FREE, (
+            "the detector probed the Cargo lock"
+        )
     finally:
         os.close(descriptor)

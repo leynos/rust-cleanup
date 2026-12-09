@@ -14,9 +14,9 @@ import contextlib
 import typing as typ
 from unittest import mock
 
-from conftest import make_target, recorded_lines, without_correlation
+from conftest import InactiveBuilds, make_target, recorded_lines, without_correlation
 
-from rust_cleanup import CleanupOutcome, cli, sweep
+from rust_cleanup import CleanupOutcome, cli, sweep, sweep_telemetry
 from rust_cleanup.observability import EVENT_PREFIX, OPERATIONS
 
 if typ.TYPE_CHECKING:
@@ -167,12 +167,17 @@ def test_cli_keeps_stdout_for_the_summary_and_telemetry_on_stderr(
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     make_target(tmp_path, "stale", 1)
-    status = cli.main([
-        "--dry-run",
-        "--config",
-        str(tmp_path / "missing.toml"),
-        str(tmp_path),
-    ])
+    with mock.patch.object(
+        sweep_telemetry.ProcActiveBuildDetector,
+        "snapshot",
+        return_value=InactiveBuilds(),
+    ):
+        status = cli.main([
+            "--dry-run",
+            "--config",
+            str(tmp_path / "missing.toml"),
+            str(tmp_path),
+        ])
     captured = capsys.readouterr()
     assert status == 0, "dry-run sweep should succeed"
     assert captured.out.splitlines()[-1] == "Would delete 1 of 1 target directories", (
@@ -224,8 +229,13 @@ def test_cli_emits_the_reviewed_telemetry_transcript(
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     make_target(tmp_path, "stale", 1)
 
-    with mock.patch.object(
-        sweep, "usage_percent", return_value=_SNAPSHOT_USAGE_PERCENT
+    with (
+        mock.patch.object(sweep, "usage_percent", return_value=_SNAPSHOT_USAGE_PERCENT),
+        mock.patch.object(
+            sweep_telemetry.ProcActiveBuildDetector,
+            "snapshot",
+            return_value=InactiveBuilds(),
+        ),
     ):
         status = cli.main([
             "--dry-run",

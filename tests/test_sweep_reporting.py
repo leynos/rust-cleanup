@@ -24,7 +24,7 @@ from conftest import (
 
 from rust_cleanup import cleanup_scan_roots
 from rust_cleanup.diagnostics import CleanupOutcome
-from rust_cleanup.observability import configure_logging
+from rust_cleanup.observability import configure_logging, emit_diagnostics
 from rust_cleanup.pressure import Mode
 from rust_cleanup.state import StateStore
 
@@ -50,7 +50,7 @@ def test_post_deletion_usage_failure_stops_reclamation(
     second = make_target(tmp_path, "second", 2)
 
     store = StateStore(tmp_path / "state.json")
-    configure_logging()
+    configure_logging(stream=None)
     outcome = cleanup_scan_roots(
         (tmp_path,),
         build_run(
@@ -96,6 +96,46 @@ def test_post_deletion_usage_failure_stops_reclamation(
         assert str(path) not in captured.out, f"{path} reached stdout"
     assert "usage unavailable" not in captured.err, "the raw error reached stderr"
     assert "usage unavailable" not in captured.out, "the raw error reached stdout"
+
+
+def test_unmeasurable_initial_usage_reports_recovery_unavailable(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A persisted CRITICAL filesystem with unreadable usage says so.
+
+    The initial reading failed, so no observation says whether the recovery
+    watermark was met. The operator record must not claim it was reached.
+    """
+    make_target(tmp_path, "stale", 1)
+    identity = synthetic_identity(tmp_path)
+    store = StateStore(tmp_path / "state.json")
+    store.set_mode(identity, Mode.CRITICAL)
+    store.save()
+    outcome = cleanup_scan_roots(
+        (tmp_path,),
+        build_run(
+            state_store=store,
+            active_build_detector=InactiveBuilds(),
+            usage_getter=mock.Mock(return_value=None),
+            identity_getter=lambda _path: identity,
+            now=10000,
+        ),
+    )
+    diagnostics = outcome.filesystems[0]
+
+    assert diagnostics.recovery_unavailable, (
+        "unreadable initial usage was reported as a measured recovery"
+    )
+    with caplog.at_level("INFO", logger="rust_cleanup.diagnostics"):
+        emit_diagnostics(diagnostics, dry_run=False)
+    message = next(
+        record.getMessage()
+        for record in caplog.records
+        if "exit-watermark" in record.getMessage()
+    )
+    assert "exit-watermark=unavailable" in message, (
+        f"unavailable recovery was misreported: {message!r}"
+    )
 
 
 def test_dry_run_does_not_write_state_or_delete_targets(tmp_path: Path) -> None:

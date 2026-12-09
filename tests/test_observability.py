@@ -1,4 +1,8 @@
-"""Contracts for the bounded, secret-safe telemetry emitter."""
+"""Contracts for the bounded, secret-safe telemetry emitter.
+
+Records carry fixed operation, lifecycle, and outcome vocabularies, and never a
+path, mount point, or raw error text.
+"""
 
 import io
 import json

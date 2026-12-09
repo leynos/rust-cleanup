@@ -76,19 +76,25 @@ def _is_plain_directory(path: Path) -> bool:
 
 
 def _holds_profile_artefact(profile: Path) -> bool:
-    """Return whether ``profile`` directly contains a Cargo artefact.
+    """Return whether ``profile`` is Cargo output rather than a checkout.
+
+    A profile legitimately holds Cargo's build artefacts. A directory that
+    also carries a checkout marker is a source tree that happens to contain a
+    build directory, and it must not supply the evidence that allows its
+    parent to be deleted recursively.
 
     Returns
     -------
     bool
-        Whether any Cargo artefact name is present.
+        Whether a Cargo artefact is present without a source marker.
 
     Raises
     ------
     OSError
         If the profile cannot be read.
     """  # ruff: ignore[docstring-extraneous-exception] - _names raises it.
-    return not PROFILE_ARTEFACTS.isdisjoint(_names(profile))
+    names = _names(profile)
+    return SOURCE_MARKERS.isdisjoint(names) and not PROFILE_ARTEFACTS.isdisjoint(names)
 
 
 def _holds_nested_profile_artefact(profile: Path) -> bool:
@@ -96,22 +102,28 @@ def _holds_nested_profile_artefact(profile: Path) -> bool:
 
     A build that targets an explicit triple nests the profile one level deeper:
     ``target/<triple>/<profile>``. Only that shape is inspected, so an
-    unrelated directory further down cannot supply the evidence.
+    unrelated directory further down cannot supply the evidence. The
+    intermediate directory is checked for a checkout marker too, because a
+    nested source tree must not qualify either.
 
     Returns
     -------
     bool
-        Whether any plain child of ``profile`` holds a Cargo artefact.
+        Whether ``profile`` is not a checkout and a plain child holds Cargo
+        artefacts.
 
     Raises
     ------
     OSError
         If ``profile`` or a child cannot be read.
     """  # ruff: ignore[docstring-extraneous-exception] - _names raises it.
+    names = _names(profile)
+    if not SOURCE_MARKERS.isdisjoint(names):
+        return False
     return any(
         _is_plain_directory(profile / nested)
         and _holds_profile_artefact(profile / nested)
-        for nested in _names(profile)
+        for nested in names
     )
 
 
@@ -178,7 +190,9 @@ def classify(
     A cache marker makes a directory disposable, not Cargo output. The source
     markers are therefore refused first: a checkout that happens to carry
     ``CACHEDIR.TAG`` is still a checkout, and accepting it on the marker alone
-    would hand it to ``shutil.rmtree``.
+    would hand it to ``shutil.rmtree``. An unmarked candidate must also hold
+    ``.rustc_info.json`` as a regular file, so a directory merely named like
+    the metadata cannot supply evidence.
 
     Parameters
     ----------
@@ -211,7 +225,30 @@ def classify(
         return OMIT_SOURCE
     if marked:
         return None
+    return _unmarked_reason(path, entries)
+
+
+def _unmarked_reason(path: Path, entries: set[str]) -> str | None:
+    """Classify a candidate that carries no cache marker.
+
+    An unmarked candidate must hold ``.rustc_info.json`` as a regular file and
+    a Cargo profile, so a directory merely named like the metadata cannot
+    supply evidence. An unreadable metadata entry is an inspection failure, so
+    its ``OSError`` propagates rather than accepting the candidate.
+
+    Returns
+    -------
+    str | None
+        ``None`` when the directory is Cargo build output, otherwise the
+        omission token that declines it.
+    """
     if CARGO_INFO not in entries:
+        return OMIT_UNMARKED
+    try:
+        info_mode = (path / CARGO_INFO).stat().st_mode
+    except FileNotFoundError, NotADirectoryError:
+        return OMIT_UNMARKED
+    if not stat.S_ISREG(info_mode):
         return OMIT_UNMARKED
     if has_profile_evidence(path, entries):
         return None

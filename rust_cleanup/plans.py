@@ -106,6 +106,10 @@ def unmeasurable_plan(
         mode_cutoff(selected, config),
         len(candidates),
     )
+    # No reading exists to say whether the watermark was met. Keep that
+    # distinct from a measured "not reached" so diagnostics do not claim an
+    # observation that was never made.
+    diagnostics.recovery_unavailable = True
     for candidate in candidates:
         record_protected(diagnostics, candidate, PROTECT_USAGE_UNAVAILABLE)
     return FilesystemPlan(diagnostics, [], 0.0, None, usage_failed=True)

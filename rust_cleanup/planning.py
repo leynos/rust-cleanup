@@ -18,6 +18,7 @@ or through the warning sink the caller supplied.
 import dataclasses
 import typing as typ
 
+from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
@@ -64,6 +65,12 @@ class CandidateSnapshot:
 @dataclasses.dataclass(frozen=True, slots=True)
 class Planner:
     """Decide candidate eligibility and policy for one sweep.
+
+    The planning pass is the query half of a sweep: it measures usage, reads
+    persisted modes, and probes each candidate's Cargo lock. The lock probe
+    takes and releases a transient ``flock``; it is an observation, not a lease
+    held across the later deletion. Planning writes no persisted state and
+    removes nothing; those are the reclaimer's steps.
 
     Attributes
     ----------
@@ -202,7 +209,9 @@ def _protection_reason(
     uncertainty: a candidate whose contents could not be read cannot be shown
     to be inactive at all. The build probe follows, and the cargo-lock probe
     last, so the planning pass names the same cause in the same order as the
-    deletion pass that repeats these checks.
+    deletion pass that repeats these checks. An uncertain build inspection
+    protects under the active-build reason: both mean ownership cannot be
+    ruled out, and the sweep records the inspection outcome separately.
 
     Returns
     -------
@@ -211,7 +220,7 @@ def _protection_reason(
     """
     if candidate.last_activity is None:
         return PROTECT_UNKNOWN_ACTIVITY
-    if detector.is_active(candidate.path):
+    if detector.detect(candidate.path) is not BuildStatus.FREE:
         return PROTECT_ACTIVE_BUILD
     if lock_probe.holds_lock(candidate.path) is not False:
         return PROTECT_CARGO_LOCK

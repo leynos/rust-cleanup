@@ -1,4 +1,11 @@
-"""Clean stale Rust target directories."""
+"""Public facade for the rust-cleanup package.
+
+The implementation lives in focused submodules: :mod:`rust_cleanup.cli`
+provides the command-line entry point, :mod:`rust_cleanup.locking` serializes
+overlapping invocations, and :mod:`rust_cleanup.sweep` coordinates discovery,
+planning, and reclamation. This module re-exports the stable API those modules
+and the compatibility facade expose.
+"""
 
 from rust_cleanup.cli import UNRESOLVED_PRESSURE_EXIT_STATUS, main
 from rust_cleanup.config import CUTOFF_SECONDS

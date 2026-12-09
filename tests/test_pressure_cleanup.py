@@ -1,4 +1,8 @@
-"""Integration-style contracts for pressure-aware candidate reclamation."""
+"""Integration-style contracts for pressure-aware candidate reclamation.
+
+Scripted usage readings drive the real sweep through normal, pressure, and
+critical modes and pin the recovery watermark and retention cutoff.
+"""
 
 import itertools
 import tempfile
@@ -6,16 +10,16 @@ from pathlib import Path
 
 from conftest import (
     InactiveBuilds,
-    RecordingDeleter,
     build_run,
     make_target,
     synthetic_identity,
 )
+from deletion_support import RecordingDeleter
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from rust_cleanup import CUTOFF_SECONDS, cleanup_scan_roots
-from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup.active_build import BuildStatus, ProcActiveBuildDetector
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.pressure import Mode
 from rust_cleanup.state import StateStore
@@ -24,8 +28,8 @@ from rust_cleanup.state import StateStore
 class ActiveBuilds:
     """A deterministic detector that protects every candidate."""
 
-    def is_active(self, target_path: Path) -> bool:
-        """Return true for every target path.
+    def detect(self, target_path: Path) -> BuildStatus:
+        """Return ``ACTIVE`` for every target path.
 
         Parameters
         ----------
@@ -34,10 +38,10 @@ class ActiveBuilds:
 
         Returns
         -------
-        bool
-            Whether the target is protected by the scripted build state.
+        BuildStatus
+            Always ``ACTIVE``.
         """
-        return True
+        return BuildStatus.ACTIVE
 
 
 def test_pressure_stops_after_reaching_its_recovery_watermark(tmp_path: Path) -> None:
@@ -187,9 +191,10 @@ def test_proc_detector_protects_a_target_owned_by_cargo(tmp_path: Path) -> None:
     (process / "cwd").symlink_to(worktree, target_is_directory=True)
     (process / "environ").write_bytes(b"")
     (process / "cmdline").write_bytes(b"cargo\x00check\x00")
-    assert ProcActiveBuildDetector(tmp_path / "proc").is_active(target), (
-        "cargo target unprotected"
-    )
+    assert (
+        ProcActiveBuildDetector.snapshot(tmp_path / "proc").detect(target)
+        is BuildStatus.ACTIVE
+    ), "cargo target unprotected"
 
 
 def test_pre_delete_activity_change_skips_the_target(tmp_path: Path) -> None:

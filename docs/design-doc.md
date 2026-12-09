@@ -67,8 +67,14 @@ The CLI validates inputs, composes adapters, acquires the invocation lock, and
 renders the returned outcome. The sweep coordinates discovery, planning, and
 reclamation without printing human-readable output. `CleanupRun` supplies
 replaceable clocks, process detectors, filesystem operations, state storage,
-and event emission. These boundaries let verification introduce changes between
-planning and deletion without depending on a live build.[^sweep]
+and event emission. The domain defines the ports: `UsageGetter`,
+`IdentityGetter`, and `DirectoryDeleter` for filesystem operations;
+`ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` for the reclamation
+questions; `ActiveBuildDetector` and `LockProbe` for build ownership;
+`EventPort` for telemetry; and `Monotonic` for time. `sweep.py` composes the
+live adapters, and tests substitute scripted ones. These boundaries let
+verification introduce changes between planning and deletion without depending
+on a live build.[^sweep]
 
 Figure 1 shows the normal control flow. Input and adapter failures can leave
 this flow through the error contracts in section 8.
@@ -233,7 +239,11 @@ Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
 absence only clears that check; it does not independently establish inactivity.
 The probe and process checks are observations rather than a lock held across
-the whole build/deletion protocol.
+the whole build/deletion protocol. If the mount reports the lock operation as
+unsupported, the probe reports the lock free, and whole-target cleanup accepts
+that result: an otherwise eligible target can proceed without a confirmed free
+lock. The proposed partial cleanup in section 11 keeps its acquired-lease
+requirement separate from this exception.
 
 A dry run records the ordered eligible plan, skips destructive revalidation and
 recovery measurement, and saves no mode changes. It still reads configuration,

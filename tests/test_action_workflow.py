@@ -1,4 +1,8 @@
-"""Behavioural checks for composite action validation."""
+"""Behavioural checks for composite action validation.
+
+The tests drive the repository's action adapter against rendered workflows, so
+a validation gap in a composite action fails before it reaches CI.
+"""
 
 import os
 import shutil

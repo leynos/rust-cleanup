@@ -27,6 +27,7 @@ so an unreadable filesystem is never reported as recovered.
 import dataclasses
 import typing as typ
 
+from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
@@ -176,6 +177,9 @@ class Reclaimer:
             plan.diagnostics.deletion_failures.append(
                 DeletionFailure(candidate.path, str(error))
             )
+            # A recursive removal can free space before it raises, so a failed
+            # attempt still needs a fresh reading before the next decision.
+            refresh_usage(plan, self.usage_getter, warn=self.warn)
             return
         plan.diagnostics.deleted += 1
         refresh_usage(plan, self.usage_getter, warn=self.warn)
@@ -214,13 +218,17 @@ class Reclaimer:
     ) -> str | None:
         """Name a build the fresh detector sees, which discovery may have missed.
 
+        An uncertain inspection shares this reason with an active build:
+        ownership cannot be ruled out either way, and the sweep records the
+        inspection outcome in telemetry.
+
         Returns
         -------
         str | None
-            ``PROTECT_ACTIVE_BUILD`` when a build owns the candidate, otherwise
-            ``None``.
+            ``PROTECT_ACTIVE_BUILD`` unless the detector observed the target
+            free, otherwise ``None``.
         """
-        if self.detector_factory().is_active(candidate.path):
+        if self.detector_factory().detect(candidate.path) is not BuildStatus.FREE:
             return PROTECT_ACTIVE_BUILD
         return None
 

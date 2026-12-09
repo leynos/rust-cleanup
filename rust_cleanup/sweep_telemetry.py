@@ -80,7 +80,8 @@ def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetect
     a fresh reading rather than trusting the sweep's opening snapshot. An
     injected detector is returned as itself, so a scripted answer stays
     scripted instead of being replaced by a fresh inspection of the host; only
-    the default path builds a new :class:`ProcActiveBuildDetector` each time.
+    the default path captures a fresh :class:`ProcActiveBuildDetector`
+    snapshot each time.
 
     Parameters
     ----------
@@ -97,7 +98,7 @@ def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetect
     fixed = run.active_build_detector
     if fixed is not None:
         return lambda: fixed
-    return ProcActiveBuildDetector
+    return ProcActiveBuildDetector.snapshot
 
 
 def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDetector:

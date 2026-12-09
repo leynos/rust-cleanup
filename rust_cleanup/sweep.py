@@ -109,9 +109,6 @@ class _CleanupSweep:
         self.trace = SweepTrace(
             self.events, self.correlation, self.monotonic, run.dry_run
         )
-        self.detector = inspect_active_builds(run, self.trace)
-        load_state(self.store, self.trace)
-        self._build_ports(run)
 
     def _adopt_adapters(self, run: CleanupRun) -> None:
         """Adopt the filesystem adapters ``run`` injects, defaulting the rest."""
@@ -141,7 +138,7 @@ class _CleanupSweep:
         consult it, but only reclamation can see a build that started after the
         sweep began.
         """
-        self.lock_probe = FileLockProbe()
+        self.lock_probe = run.lock_probe or FileLockProbe()
         self.planner = Planner(
             config=run.config,
             store=self.store,
@@ -161,8 +158,9 @@ class _CleanupSweep:
             detector_factory=active_build_factory(run),
             lock_probe=self.lock_probe,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
-            evidence=DeclineReasonChecker(),
-            scope_resolver=sweep_discovery.FilesystemScopeResolver(),
+            evidence=run.evidence or DeclineReasonChecker(),
+            scope_resolver=run.scope_resolver
+            or sweep_discovery.FilesystemScopeResolver(),
             events=self.events,
             correlation=self.correlation,
             monotonic=self.monotonic,
@@ -185,6 +183,12 @@ class _CleanupSweep:
         self.events.emit(
             "sweep", "start", dry_run=self.run.dry_run, correlation=self.correlation
         )
+        # Fallible I/O belongs to the run, not to constructing the sweep: the
+        # build snapshot, persisted state, and their adapters are established
+        # here so a constructor cannot fail with process or state reads.
+        self.detector = inspect_active_builds(self.run, self.trace)
+        load_state(self.store, self.trace)
+        self._build_ports(self.run)
         scan = scan_every_root(self.roots, self.trace)
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)

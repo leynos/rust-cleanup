@@ -132,7 +132,9 @@ class StateStore:
                 raw_state = json.load(state_file)
         except FileNotFoundError:
             return StateLoadResult.ABSENT
-        except OSError, json.JSONDecodeError, UnicodeDecodeError:
+        except OSError, ValueError:
+            # ValueError covers JSONDecodeError and UnicodeDecodeError, and the
+            # integer-conversion limit that malformed numeric literals exceed.
             warn(_MALFORMED_STATE_WARNING)
             return StateLoadResult.MALFORMED
         modes = _modes_from_state(raw_state)

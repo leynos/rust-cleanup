@@ -27,11 +27,17 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.active_build import ActiveBuildDetector
+    from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.discovery import Omission
     from rust_cleanup.filesystem import DirectoryDeleter, IdentityGetter, UsageGetter
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity, Mode
-    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
+    from rust_cleanup.reclaim import (
+        ActivityGetter,
+        EvidenceChecker,
+        ScopeResolver,
+        TargetCandidate,
+    )
     from rust_cleanup.state import StateStore
     from rust_cleanup.timing import Monotonic
 
@@ -104,6 +110,9 @@ class FilesystemDiagnostics:
         Number of deletions that failed with a CleanupError.
     exit_reached : bool
         Whether reclamation met the recovery watermark, resolving pressure.
+    recovery_unavailable : bool
+        Whether recovery could not be measured at all, so ``exit_reached``
+        carries no observed meaning.
     unknown_activity : int
         Preserved candidates whose activity could not be established.
     protected_targets : list[pathlib.Path]
@@ -130,6 +139,7 @@ class FilesystemDiagnostics:
     deleted: int = 0
     failed: int = 0
     exit_reached: bool = True
+    recovery_unavailable: bool = False
     unknown_activity: int = 0
     protected_targets: list[Path] = dataclasses.field(default_factory=list)
     planned_deletions: list[Path] = dataclasses.field(default_factory=list)
@@ -248,6 +258,15 @@ class CleanupRun:
         builds a fresh default detector, except that an injected
         ``active_build_detector`` is returned as itself so a scripted answer is
         not replaced by a fresh inspection of the host.
+    lock_probe : LockProbe | None
+        Cargo-lock probe shared by planning and reclamation, or ``None`` to
+        probe the default lock files.
+    evidence : EvidenceChecker | None
+        Discovery-evidence port for the pre-deletion re-check, or ``None`` to
+        reapply the default acceptance rule.
+    scope_resolver : ScopeResolver | None
+        Live-scope port for the pre-deletion re-check, or ``None`` to resolve
+        the default filesystem containment.
     usage_getter : UsageGetter | None
         Filesystem usage port, or ``None`` to measure through the default
         adapter.
@@ -277,6 +296,9 @@ class CleanupRun:
     state_store: StateStore | None = None
     active_build_detector: ActiveBuildDetector | None = None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] | None = None
+    lock_probe: LockProbe | None = None
+    evidence: EvidenceChecker | None = None
+    scope_resolver: ScopeResolver | None = None
     usage_getter: UsageGetter | None = None
     identity_getter: IdentityGetter | None = None
     activity_getter: ActivityGetter | None = None
@@ -307,7 +329,8 @@ def record_protected(
 ) -> None:
     """Record one preserved target with the reason it was kept.
 
-    A candidate whose activity could not be established is counted twice: once
+    A candidate whose activity could not be established, either in the
+    discovery snapshot or in the immediate revalidation, is counted twice: once
     among the preserved targets, and once among those preserved because what
     they contain could not be established at all.
 
@@ -324,5 +347,5 @@ def record_protected(
     diagnostics.protected_targets.append(candidate.path)
     diagnostics.protected_details.append(ProtectedTarget(candidate.path, reason))
     diagnostics.protection_reasons[reason] += 1
-    if candidate.last_activity is None:
+    if candidate.last_activity is None or reason == PROTECT_UNKNOWN_ACTIVITY:
         diagnostics.unknown_activity += 1

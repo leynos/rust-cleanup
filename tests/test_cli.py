@@ -1,4 +1,9 @@
-"""Unit tests for rust_cleanup command-line handling."""
+"""Unit tests for command-line handling.
+
+The tests drive :func:`rust_cleanup.cli.main` with real temporary roots and
+scripted sweep outcomes to pin argument parsing, precedence, exit statuses, and
+rendered output.
+"""
 
 import contextlib
 import os

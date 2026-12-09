@@ -345,10 +345,12 @@ def read_process_location(process: Path) -> ProcessLocation | None:
     An output directory named by ``CARGO_TARGET_DIR``,
     ``CARGO_BUILD_TARGET_DIR``, or ``--target-dir`` is resolved against the
     process's working directory, which is what Cargo does with a relative
-    value. Any entry that has vanished is a process-exit race; any other
-    unreadable entry leaves the process uninspectable, except that an
-    unreadable environment beside an empty command line is the ``execve``
-    window and contributes no output.
+    value. The command line is read before the working directory, so a process
+    that has exited is recognized as gone; a live process whose working
+    directory no longer resolves is uninspectable. Any other unreadable entry
+    leaves the process uninspectable too, except that an unreadable
+    environment beside an empty command line is the ``execve`` window and
+    contributes no output.
 
     Parameters
     ----------
@@ -367,11 +369,18 @@ def read_process_location(process: Path) -> ProcessLocation | None:
         If the process cannot be inspected safely.
     """
     try:
-        cwd = (process / "cwd").resolve(strict=True)
         raw_command_line = (process / "cmdline").read_bytes()
     except FileNotFoundError:
+        # The process exited between the caller's listing and this read.
         return None
+    except OSError as error:
+        raise ProcInspectionError from error
+    try:
+        cwd = (process / "cwd").resolve(strict=True)
     except _RESOLUTION_FAILURES as error:
+        # A live process can still be running after its working directory is
+        # removed. That leaves a named output unresolvable, so the detector
+        # treats the process as uncertain rather than dropping it.
         raise ProcInspectionError from error
     command_line = raw_command_line.split(b"\0")
     environment = _read_environment(process, raw_command_line)

@@ -293,6 +293,8 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
     action = "would delete" if dry_run else "deleted"
     if dry_run:
         exit_status = "skipped"
+    elif diagnostics.recovery_unavailable:
+        exit_status = "unavailable"
     else:
         exit_status = "reached" if diagnostics.exit_reached else "not reached"
     _DIAGNOSTICS_LOGGER.info(

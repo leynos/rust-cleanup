@@ -20,6 +20,7 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
+import enum
 import typing as typ
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from rust_cleanup.proc_inspection import (
 
 __all__ = [
     "ActiveBuildDetector",
+    "BuildStatus",
     "ProcActiveBuildDetector",
     "ProcInspectionError",
 ]
@@ -44,21 +46,40 @@ __all__ = [
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
+class BuildStatus(enum.Enum):
+    """Live-build ownership observed for one target.
+
+    Attributes
+    ----------
+    ACTIVE
+        A process in the snapshot owns the target.
+    UNCERTAIN
+        The snapshot or the target could not be inspected, so ownership cannot
+        be ruled out.
+    FREE
+        No snapshot process was observed to own the target.
+    """
+
+    ACTIVE = enum.auto()
+    UNCERTAIN = enum.auto()
+    FREE = enum.auto()
+
+
 class ActiveBuildDetector(typ.Protocol):
     """Answers whether deleting a target could disrupt a live build."""
 
-    def is_active(self, target_path: Path) -> bool:
-        """Return whether ``target_path`` belongs to an active or uncertain build.
+    def detect(self, target_path: Path) -> BuildStatus:
+        """Return the observed ownership for ``target_path``.
 
         Parameters
         ----------
         target_path : Path
-            Target directory checked for active or uncertain build ownership.
+            Target directory checked for build ownership.
 
         Returns
         -------
-        bool
-            Whether an active or uncertain build may own the target.
+        BuildStatus
+            Active, uncertain, or free. A caller deletes only on ``FREE``.
         """
 
 
@@ -88,20 +109,34 @@ class ProcActiveBuildDetector:
     process is not thereby free to delete: the callers probe Cargo's advisory
     lock as well, and only a definite "free" from that probe lets a candidate
     proceed.
+
+    Constructing the detector reads nothing; :meth:`snapshot` captures the
+    process table explicitly, so fallible I/O is not hidden in a constructor.
     """
 
-    def __init__(self, proc_root: Path = Path("/proc")) -> None:
-        """Inspect ``proc_root`` once, retaining conservative uncertainty.
+    def __init__(self) -> None:
+        """Initialize an empty snapshot; call :meth:`snapshot` to read ``/proc``."""
+        self._uncertain = False
+        self._locations: list[ProcessLocation] = []
+
+    @classmethod
+    def snapshot(cls, proc_root: Path = Path("/proc")) -> ProcActiveBuildDetector:
+        """Read ``proc_root`` once and return a detector holding that snapshot.
 
         Parameters
         ----------
         proc_root : Path
             Process table root read for the entries of live build processes,
             defaulting to ``/proc``.
+
+        Returns
+        -------
+        ProcActiveBuildDetector
+            A detector over the captured snapshot.
         """
-        self._uncertain = False
-        self._locations: list[ProcessLocation] = []
-        self._scan(proc_root)
+        detector = cls()
+        detector._scan(proc_root)
+        return detector
 
     @property
     def uncertain(self) -> bool:
@@ -133,11 +168,11 @@ class ProcActiveBuildDetector:
         if location is not None:
             self._locations.append(location)
 
-    def is_active(self, target_path: Path) -> bool:
-        """Conservatively report whether a snapshot process owns this target.
+    def detect(self, target_path: Path) -> BuildStatus:
+        """Report whether a snapshot process owns this target.
 
-        An uninspectable snapshot or an unresolvable target protects, because
-        neither can rule a build out.
+        An uninspectable snapshot or an unresolvable target is uncertain,
+        because neither can rule a build out.
 
         Parameters
         ----------
@@ -146,14 +181,17 @@ class ProcActiveBuildDetector:
 
         Returns
         -------
-        bool
-            Whether an active or uncertain build may own the target.
+        BuildStatus
+            ``UNCERTAIN`` when ownership cannot be ruled out, otherwise the
+            observed active or free state.
         """
         if self._uncertain:
-            return True
+            return BuildStatus.UNCERTAIN
         try:
             resolved = target_path.resolve()
             roots = (resolved, _worktree_for(target_path))
         except _RESOLUTION_FAILURES:
-            return True
-        return any(location.owns(resolved, roots) for location in self._locations)
+            return BuildStatus.UNCERTAIN
+        if any(location.owns(resolved, roots) for location in self._locations):
+            return BuildStatus.ACTIVE
+        return BuildStatus.FREE

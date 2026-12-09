@@ -46,11 +46,16 @@ def default_config_path(environment: cabc.Mapping[str, str] | None = None) -> Pa
     return xdg.config_home(resolved) / "rust-cleanup" / "config.toml"
 
 
-def default_home() -> Path:
+def default_home(environment: cabc.Mapping[str, str] | None = None) -> Path:
     """Return the home directory configuration expressions expand against.
 
     An absolute ``HOME`` is preferred; otherwise use the account database,
     matching the XDG fallback used for configuration and state.
+
+    Parameters
+    ----------
+    environment : collections.abc.Mapping[str, str] | None, default=None
+        Environment to read; ``None`` uses the process environment.
 
     Returns
     -------
@@ -62,7 +67,8 @@ def default_home() -> Path:
     CleanupError
         If neither environment nor account database provides an absolute home.
     """  # ruff: ignore[docstring-extraneous-exception] - raised by user_home.
-    return xdg.user_home(os.environ)
+    values = os.environ if environment is None else environment
+    return xdg.user_home(values)
 
 
 def _require_mapping(value: object, context: str) -> cabc.Mapping[str, object]:
@@ -156,7 +162,7 @@ def _load_toml(path: Path) -> cabc.Mapping[str, object]:
             contents: object = tomllib.load(config_file)
     except FileNotFoundError:
         return {}
-    except (OSError, tomllib.TOMLDecodeError) as error:
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         msg = f"failed to read configuration {path}: {error}"
         raise ConfigError(msg) from error
     return _require_mapping(contents, "configuration root")

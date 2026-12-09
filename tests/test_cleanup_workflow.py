@@ -1,4 +1,9 @@
-"""Unit tests for rust_cleanup cleanup workflows."""
+"""Unit tests for the cleanup workflow.
+
+Real temporary trees drive :func:`rust_cleanup.cleanup_scan_roots` end to end,
+asserting which stale targets are deleted and which recent or protected
+targets survive.
+"""
 
 import os
 import time

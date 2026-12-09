@@ -14,7 +14,8 @@ from unittest import mock
 
 import pytest
 
-from rust_cleanup import CACHEDIR_TAG, CleanupError, CleanupOutcome, CleanupRun, cli
+from rust_cleanup import CACHEDIR_TAG, CleanupOutcome, CleanupRun, cli
+from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.observability import EVENT_PREFIX, EventEmitter
 from rust_cleanup.pressure import FilesystemIdentity
@@ -24,9 +25,10 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.active_build import ActiveBuildDetector
+    from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.filesystem import DirectoryDeleter
-    from rust_cleanup.reclaim import ActivityGetter
+    from rust_cleanup.reclaim import ActivityGetter, EvidenceChecker, ScopeResolver
     from rust_cleanup.state import StateStore
     from rust_cleanup.timing import Monotonic
 
@@ -132,10 +134,10 @@ class RecordingSink:
 class InactiveBuilds:
     """A deterministic detector that protects nothing."""
 
-    def is_active(  # ruff: ignore[no-self-use] - implements the ActiveBuildDetector protocol.
+    def detect(  # ruff: ignore[no-self-use] - implements the ActiveBuildDetector protocol.
         self, target_path: Path
-    ) -> bool:
-        """Return false for every target path.
+    ) -> BuildStatus:
+        """Return ``FREE`` for every target path.
 
         Parameters
         ----------
@@ -144,69 +146,10 @@ class InactiveBuilds:
 
         Returns
         -------
-        bool
-            Always ``False``.
+        BuildStatus
+            Always ``FREE``.
         """
-        return False
-
-
-class RecordingDeleter:
-    """Record deletion attempts while leaving every target on disk.
-
-    Attributes
-    ----------
-    deleted : list[Path]
-        Directories passed to the deleter, in call order.
-    """
-
-    def __init__(self) -> None:
-        """Start with no recorded deletions."""
-        self.deleted: list[Path] = []
-
-    def __call__(self, directory: Path, /) -> bool:
-        """Record ``directory`` and report it as removed.
-
-        Parameters
-        ----------
-        directory : Path
-            Target directory appended to ``deleted``.
-
-        Returns
-        -------
-        bool
-            Always ``True``.
-        """
-        self.deleted.append(directory)
-        return True
-
-
-class FailingDeleter:
-    """Fail every deletion the way an undeletable mount does."""
-
-    def __init__(self, message: str = "disk on fire") -> None:
-        """Fail with ``message`` as the raised error text.
-
-        Parameters
-        ----------
-        message : str, default="disk on fire"
-            Error text carried by every raised ``CleanupError``.
-        """
-        self.message = message
-
-    def __call__(self, directory: Path, /) -> bool:
-        """Raise the configured failure for ``directory``.
-
-        Parameters
-        ----------
-        directory : Path
-            Target directory whose deletion was requested; unused.
-
-        Raises
-        ------
-        CleanupError
-            For every directory, carrying the configured message.
-        """
-        raise CleanupError(self.message)
+        return BuildStatus.FREE
 
 
 class RunOptions(typ.TypedDict, total=False):
@@ -224,6 +167,12 @@ class RunOptions(typ.TypedDict, total=False):
         Detector protecting targets owned by running builds.
     detector_factory : collections.abc.Callable[[], ActiveBuildDetector]
         Factory consulted afresh before each deletion.
+    lock_probe : LockProbe
+        Cargo-lock probe shared by planning and reclamation.
+    evidence : EvidenceChecker
+        Discovery-evidence port for the pre-deletion re-check.
+    scope_resolver : ScopeResolver
+        Live-scope port for the pre-deletion re-check.
     usage_getter : collections.abc.Callable[[Path], float]
         Reads a filesystem's used-capacity percentage.
     identity_getter : collections.abc.Callable[[Path], FilesystemIdentity]
@@ -247,6 +196,9 @@ class RunOptions(typ.TypedDict, total=False):
     state_store: StateStore
     active_build_detector: ActiveBuildDetector
     detector_factory: cabc.Callable[[], ActiveBuildDetector]
+    lock_probe: LockProbe
+    evidence: EvidenceChecker
+    scope_resolver: ScopeResolver
     usage_getter: cabc.Callable[[Path], float]
     identity_getter: cabc.Callable[[Path], FilesystemIdentity]
     activity_getter: ActivityGetter

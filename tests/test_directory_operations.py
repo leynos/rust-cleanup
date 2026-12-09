@@ -1,8 +1,12 @@
-"""Unit tests for rust_cleanup directory operations."""
+"""Unit tests for directory operations and activity inspection.
+
+The tests cover marker handling, unreadable entries, and the conservative
+activity result that protects a target whose contents cannot be established.
+"""
 
 import os
 import time
-import typing as typ
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -23,9 +27,6 @@ from rust_cleanup import (
     should_skip_dir,
 )
 from rust_cleanup.state import StateStore
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 
 class TestShouldSkipDir:
@@ -93,8 +94,8 @@ class TestHasRecentFiles:
         """Verify that returns false for old file."""
         test_file = tmp_path / "old.txt"
         test_file.write_text("content")
-        old_time = time.time() - (CUTOFF_SECONDS + 3600)
-        os.utime(test_file, (old_time, old_time))
+        old_time = time.time() - CUTOFF_SECONDS - 3600
+        os.utime(test_file, times=(old_time, old_time))
         cutoff_time = time.time() - CUTOFF_SECONDS
         assert has_recent_files(tmp_path, cutoff_time) is False, (
             "has_recent_files should ignore old file"
@@ -135,14 +136,43 @@ class TestHasRecentFiles:
             "has_recent_files should inspect every target file"
         )
 
-    def test_handles_missing_file_gracefully(self, tmp_path: Path) -> None:
-        """Verify that handles missing file gracefully."""
+    def test_a_file_that_disappears_after_enumeration_is_uncertain(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A file removed after enumeration protects as uncertain activity."""
         test_file = tmp_path / "temp.txt"
-        test_file.write_text("content")
+        test_file.write_text("content", encoding="utf-8")
+        real_stat = Path.stat
+
+        def disappearing(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+            """Fail the stat for ``test_file`` after the walk listed it.
+
+            Parameters
+            ----------
+            path : Path
+                Entry whose metadata is requested.
+            follow_symlinks : bool, default=True
+                Whether a link target's metadata is requested.
+
+            Returns
+            -------
+            os.stat_result
+                The real metadata for every other path.
+
+            Raises
+            ------
+            FileNotFoundError
+                When ``path`` is the file that vanished.
+            """
+            if path == test_file:
+                raise FileNotFoundError(path)
+            return real_stat(path, follow_symlinks=follow_symlinks)
+
+        monkeypatch.setattr(Path, "stat", disappearing)
         cutoff_time = time.time() - CUTOFF_SECONDS
-        test_file.unlink()
-        assert has_recent_files(tmp_path, cutoff_time) is False, (
-            "has_recent_files should tolerate missing files"
+
+        assert has_recent_files(tmp_path, cutoff_time) is True, (
+            "a file that vanished after enumeration must count as uncertain"
         )
 
 

@@ -1,4 +1,9 @@
-"""Unit and property tests for configuration and hysteretic pressure policy."""
+"""Unit and property tests for configuration and the hysteretic pressure policy.
+
+The tests cover TOML and CLI precedence, malformed values, and every mode
+transition boundary in :mod:`rust_cleanup.config_loading` and
+:mod:`rust_cleanup.pressure`.
+"""
 
 import re
 import typing as typ
@@ -247,3 +252,12 @@ def test_transition_mode_always_produces_a_valid_mode(
         mode = transition_mode(mode, usage, DEFAULT_CONFIG)
         assert mode in Mode, "transition returned an unknown mode"
         assert mode_cutoff(mode, DEFAULT_CONFIG) > 0, "selected mode needs a cutoff"
+
+
+def test_invalid_utf8_configuration_is_a_configuration_error(tmp_path: Path) -> None:
+    """Bytes that are not UTF-8 fail as configuration, not as a traceback."""
+    path = tmp_path / "config.toml"
+    path.write_bytes(b"[cleanup]\n\xff\xfe = 1\n")
+
+    with pytest.raises(ConfigError, match="failed to read configuration"):
+        load_config(path)

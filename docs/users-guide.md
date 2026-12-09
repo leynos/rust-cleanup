@@ -198,9 +198,12 @@ Command-line settings override TOML settings, which override defaults:
 rust-cleanup --dry-run --normal-stale-after 4h --pressure-stale-after 20m .
 ```
 
-Unknown TOML keys and malformed values fail before deletion. A missing config
-file uses defaults, including when its path was supplied with `--config`; check
-the file exists when selecting a custom policy.
+Unknown TOML keys fail before deletion. Malformed values also fail unless an
+explicit command-line setting replaces them first, because command-line
+overrides are applied before the merged settings are validated; an unknown key
+is always rejected. A missing config file uses defaults, including when its
+path was supplied with `--config`; check the file exists when selecting a
+custom policy.
 
 ## Understand preserved targets
 

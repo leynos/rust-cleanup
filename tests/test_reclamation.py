@@ -16,6 +16,8 @@ contracts of their own; :mod:`test_reclamation_evidence` holds them.
 import typing as typ
 
 import pytest
+from conftest import make_target, synthetic_identity
+from deletion_support import FailingDeleter
 from test_reclamation_support import (
     CUTOFF,
     FixedLock,
@@ -23,6 +25,7 @@ from test_reclamation_support import (
     ReclaimCase,
     RefusingLocks,
     ScriptedLock,
+    diagnostic_record,
     one_reason,
     plan_for,
     reclaim,
@@ -35,6 +38,8 @@ from rust_cleanup.diagnostics import (
     PROTECT_REVALIDATION_CHANGED,
     PROTECT_UNKNOWN_ACTIVITY,
 )
+from rust_cleanup.plans import FilesystemPlan
+from rust_cleanup.reclaim import TargetCandidate
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -95,6 +100,67 @@ def test_every_pre_deletion_check_records_its_fixed_reason(
         f"a protected candidate was offered for deletion: {deleter.deleted!r}"
     )
     one_reason(plan.diagnostics, case.expected_reason)
+
+
+def test_revalidation_unknown_activity_is_counted(tmp_path: Path) -> None:
+    """A re-read that cannot establish activity is counted, not merely protected."""
+    plan = plan_for(tmp_path, last_activity=100.0)
+
+    deleter = reclaim(plan, ReclaimCase(current_activity=None))
+
+    assert not deleter.deleted, "an unreadable candidate was deleted"
+    one_reason(plan.diagnostics, PROTECT_UNKNOWN_ACTIVITY)
+    assert plan.diagnostics.unknown_activity == 1, (
+        "revalidation uncertainty was not counted"
+    )
+
+
+def test_a_failed_removal_refreshes_usage_before_the_next_decision(
+    tmp_path: Path,
+) -> None:
+    """A partial removal can free space, so a failure still re-reads usage."""
+    candidates = [
+        TargetCandidate(
+            make_target(tmp_path, f"crate{index}", 1),
+            synthetic_identity(tmp_path),
+            100.0,
+        )
+        for index in range(2)
+    ]
+    plan = FilesystemPlan(diagnostic_record(tmp_path), candidates, CUTOFF, 75)
+    plan.diagnostics.usage_after = 85.0
+    reads = iter([74.0])
+
+    def usage(_path: Path) -> float:
+        """Return the next scripted usage reading.
+
+        Returns
+        -------
+        float
+            The next reading from the scripted sequence.
+        """
+        return next(reads)
+
+    deleter = reclaim(
+        plan,
+        ReclaimCase(
+            current_activity=100.0,
+            delete_directory=FailingDeleter("partial removal"),
+            usage_getter=usage,
+        ),
+    )
+
+    assert not deleter.deleted, "a failed removal was recorded as a deletion"
+    assert plan.diagnostics.failed == 1, (
+        "the next decision did not stop on the re-read usage: "
+        f"{plan.diagnostics.failed} attempts failed"
+    )
+    assert plan.diagnostics.deletion_failures[0].message == "partial removal", (
+        "the failure was not recorded"
+    )
+    assert plan.diagnostics.usage_after == pytest.approx(74.0), (
+        "usage after a failed removal was not refreshed"
+    )
 
 
 def test_a_build_started_after_planning_outranks_changed_activity(

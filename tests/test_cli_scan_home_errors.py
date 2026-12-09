@@ -1,4 +1,8 @@
-"""Command-line failures when scan roots require an unavailable home."""
+"""Command-line failures when scan roots require an unavailable home.
+
+The tests pin the configuration status and the bounded error message for both
+explicit and default scan roots.
+"""
 
 import typing as typ
 from unittest import mock
