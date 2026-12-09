@@ -15,7 +15,9 @@ is the same fact observed a different way. Only then is the activity snapshot
 reconfirmed, then the evidence discovery accepted, and finally the scope: a
 candidate that has become a symbolic link, or whose canonical path has left
 every effective root, is not the directory that was planned. Each failed check
-records its own fixed reason and nothing is deleted.
+records its own fixed reason and nothing is deleted. The evidence and scope
+questions are asked through injected ports, so this policy holds no filesystem
+reader of its own and can be exercised with scripted answers.
 
 A failed usage re-read leaves the plan unmeasurable, which stops the deletion
 loop, keeps the recovery watermark unreached, and suppresses the mode write,
@@ -25,7 +27,6 @@ so an unreadable filesystem is never reported as recovered.
 import dataclasses
 import typing as typ
 
-from rust_cleanup import discovery, sweep_discovery
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
@@ -37,6 +38,9 @@ from rust_cleanup.errors import CleanupError
 from rust_cleanup.plans import FilesystemPlan, is_recovered
 from rust_cleanup.reclaim import (
     ActivityGetter,
+    EvidenceChecker,
+    ScopeResolver,
+    ScopeStatus,
     TargetCandidate,
     revalidation_failure,
 )
@@ -52,11 +56,6 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.filesystem import DirectoryDeleter, UsageGetter
     from rust_cleanup.observability import EventPort
     from rust_cleanup.state import StateStore
-
-# Resolving a path can fail on a symlink loop (``RuntimeError``) or on an
-# unreadable filesystem (``OSError``). Both leave the question unanswered, which
-# protects the candidate rather than letting the failure escape the sweep.
-_RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -82,6 +81,11 @@ class Reclaimer:
         Reports whether a build currently holds a candidate's Cargo lock.
     roots : tuple[pathlib.Path, ...]
         Canonical effective scan roots the candidate must still lie inside.
+    evidence : EvidenceChecker
+        Reapplies discovery's acceptance rule to the live directory.
+    scope_resolver : ScopeResolver
+        Classifies the live path against the effective roots without exposing
+        filesystem operations to the policy.
     events : EventPort
         Telemetry port every boundary is reported through.
     correlation : str
@@ -101,6 +105,8 @@ class Reclaimer:
     detector_factory: cabc.Callable[[], ActiveBuildDetector]
     lock_probe: LockProbe
     roots: tuple[Path, ...]
+    evidence: EvidenceChecker
+    scope_resolver: ScopeResolver
     events: EventPort
     correlation: str
     monotonic: Monotonic
@@ -248,11 +254,13 @@ class Reclaimer:
         """
         return revalidation_failure(candidate, plan.cutoff_time, self.activity_getter)
 
-    @staticmethod
     def _evidence_reason(
-        _plan: FilesystemPlan, candidate: TargetCandidate
+        self, _plan: FilesystemPlan, candidate: TargetCandidate
     ) -> str | None:
         """Name output whose Cargo evidence has gone since discovery.
+
+        The evidence port reports an uninspectable directory as declined, so
+        this policy receives only domain values and still protects it.
 
         Returns
         -------
@@ -260,10 +268,7 @@ class Reclaimer:
             ``PROTECT_EVIDENCE_LOST`` when discovery would no longer accept the
             directory, otherwise ``None``.
         """
-        try:
-            declined = discovery.decline_reason(candidate.path)
-        except OSError:
-            return PROTECT_EVIDENCE_LOST
+        declined = self.evidence(candidate.path)
         return None if declined is None else PROTECT_EVIDENCE_LOST
 
     def _scope_reason(
@@ -274,21 +279,18 @@ class Reclaimer:
         The path was canonical and in scope when it was planned. A directory
         replaced by a symbolic link, or one whose canonical path no longer lies
         inside an effective root, would delete something other than what
-        discovery offered, so it is preserved instead.
+        discovery offered, so it is preserved instead. Every status other than
+        ``IN_SCOPE`` protects, so a future live fact cannot silently permit a
+        deletion.
 
         Returns
         -------
         str | None
-            ``PROTECT_EVIDENCE_LOST`` when the candidate is a link, cannot be
-            resolved, or lies outside every effective root, otherwise ``None``.
+            ``PROTECT_EVIDENCE_LOST`` unless the resolver reports the candidate
+            still in scope, otherwise ``None``.
         """
-        try:
-            if candidate.path.is_symlink():
-                return PROTECT_EVIDENCE_LOST
-            resolved = candidate.path.resolve(strict=True)
-        except _RESOLUTION_FAILURES:
-            return PROTECT_EVIDENCE_LOST
-        if not sweep_discovery.within_roots(resolved, self.roots):
+        status = self.scope_resolver.scope_status(candidate.path, self.roots)
+        if status is not ScopeStatus.IN_SCOPE:
             return PROTECT_EVIDENCE_LOST
         return None
 

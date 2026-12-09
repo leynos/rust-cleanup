@@ -26,6 +26,7 @@ from rust_cleanup.diagnostics import (
     CleanupRun,
     FilesystemDiagnostics,
 )
+from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
     ResolvedTarget,
@@ -160,6 +161,8 @@ class _CleanupSweep:
             detector_factory=active_build_factory(run),
             lock_probe=self.lock_probe,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
+            evidence=DeclineReasonChecker(),
+            scope_resolver=sweep_discovery.FilesystemScopeResolver(),
             events=self.events,
             correlation=self.correlation,
             monotonic=self.monotonic,

@@ -13,7 +13,8 @@ installed `rust-cleanup` command.
 - `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
   build output.
 - `sweep.py`, `reclaim.py`, `reclamation.py`, and `filesystem.py` coordinate and
-  revalidate deletion through injectable filesystem interfaces.
+  revalidate deletion through injectable filesystem interfaces. `evidence.py`
+  adapts discovery's acceptance rule to the reclaimer's evidence port.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
   lifecycle telemetry.
 

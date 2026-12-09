@@ -215,7 +215,11 @@ order:
 
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
-build outranks a changed timestamp.[^reclamation]
+build outranks a changed timestamp.[^reclamation] The evidence and scope
+questions are asked through injected ports: the reclaimer policy holds no
+filesystem reader of its own, so it can be exercised with scripted answers,
+while the live adapters reapply discovery's acceptance rule and resolve
+containment against the effective roots.
 
 The process detector recognizes Cargo, compiler, documentation, linker, Kani,
 and Verus command families. It examines command names, working directories,

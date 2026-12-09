@@ -12,6 +12,7 @@ fakes without patching module attributes.
 """
 
 import dataclasses
+import enum
 import typing as typ
 
 from rust_cleanup.diagnostics import (
@@ -21,9 +22,75 @@ from rust_cleanup.diagnostics import (
 )
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     from rust_cleanup.pressure import FilesystemIdentity
+
+
+class ScopeStatus(enum.Enum):
+    """Live scope classification for a planned candidate.
+
+    Attributes
+    ----------
+    IN_SCOPE
+        The path is still the planned directory inside an effective root.
+    LINK
+        The directory was replaced by a symbolic link.
+    UNRESOLVABLE
+        The path could not be resolved, for example through a loop or a
+        disappearing directory.
+    OUTSIDE_ROOTS
+        The canonical path no longer lies inside any effective root.
+    """
+
+    IN_SCOPE = enum.auto()
+    LINK = enum.auto()
+    UNRESOLVABLE = enum.auto()
+    OUTSIDE_ROOTS = enum.auto()
+
+
+class EvidenceChecker(typ.Protocol):
+    """Port reporting whether discovery would still accept a candidate."""
+
+    def __call__(self, path: Path, /) -> str | None:
+        """Return discovery's decline token for ``path``, or ``None``.
+
+        Implementations report an uninspectable candidate as a non-``None``
+        token rather than raising, so the caller receives only domain values.
+
+        Parameters
+        ----------
+        path : Path
+            Candidate directory about to be deleted.
+
+        Returns
+        -------
+        str | None
+            ``None`` when the directory is still accepted, otherwise the fixed
+            omission token that now declines it.
+        """
+
+
+class ScopeResolver(typ.Protocol):
+    """Port classifying a candidate against the live filesystem and roots."""
+
+    def scope_status(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
+        """Return the live scope classification for ``path``.
+
+        Parameters
+        ----------
+        path : Path
+            Candidate path recorded by discovery.
+        roots : collections.abc.Sequence[Path]
+            Canonical effective roots.
+
+        Returns
+        -------
+        ScopeStatus
+            Whether the candidate is still the planned directory in scope, and
+            if not, which live fact displaced it.
+        """
 
 
 class ActivityGetter(typ.Protocol):

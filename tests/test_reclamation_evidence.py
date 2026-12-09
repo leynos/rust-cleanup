@@ -17,13 +17,12 @@ from unittest import mock
 
 from test_reclamation_support import ReclaimCase, one_reason, plan_for, reclaim
 
-from rust_cleanup import CACHEDIR_TAG, discovery
+from rust_cleanup import CACHEDIR_TAG
 from rust_cleanup.diagnostics import PROTECT_EVIDENCE_LOST
+from rust_cleanup.evidence import DeclineReasonChecker
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 
 def test_output_whose_marker_was_removed_is_not_deleted(tmp_path: Path) -> None:
@@ -104,16 +103,13 @@ def test_output_outside_every_effective_root_is_not_deleted(tmp_path: Path) -> N
     one_reason(plan.diagnostics, PROTECT_EVIDENCE_LOST)
 
 
-def test_unreadable_cargo_evidence_preserves_the_candidate(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_unreadable_cargo_evidence_preserves_the_candidate(tmp_path: Path) -> None:
     """An evidence probe that fails is treated as lost, not as permission."""
     plan = plan_for(tmp_path, last_activity=100.0)
     unreadable = mock.Mock(side_effect=OSError("cannot inspect candidate"))
+    evidence = DeclineReasonChecker(classify=unreadable)
 
-    monkeypatch.setattr(discovery, "decline_reason", unreadable)
-
-    deleter = reclaim(plan, ReclaimCase(current_activity=100.0))
+    deleter = reclaim(plan, ReclaimCase(current_activity=100.0, evidence=evidence))
 
     assert not deleter.deleted, "an unreadable candidate was deleted"
     one_reason(plan.diagnostics, PROTECT_EVIDENCE_LOST)

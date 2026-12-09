@@ -24,11 +24,18 @@ from conftest import (
 )
 from proc_support import UnheldLocks
 
+from rust_cleanup import sweep_discovery
 from rust_cleanup.diagnostics import FilesystemDiagnostics
+from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.plans import FilesystemPlan
 from rust_cleanup.pressure import Mode
-from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
+from rust_cleanup.reclaim import (
+    ActivityGetter,
+    EvidenceChecker,
+    ScopeResolver,
+    TargetCandidate,
+)
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.state import StateStore
 
@@ -67,6 +74,10 @@ class ReclaimCase(typ.NamedTuple):
         Effective roots, or ``None`` for the candidate's filesystem root.
     activity_getter : collections.abc.Callable[[pathlib.Path], float | None] | None
         Overrides ``current_activity`` for a case that refuses to be read.
+    evidence : EvidenceChecker
+        Evidence port consulted before deletion; defaults to the live adapter.
+    scope_resolver : ScopeResolver
+        Scope port consulted before deletion; defaults to the live adapter.
     """
 
     current_activity: float | None
@@ -74,6 +85,8 @@ class ReclaimCase(typ.NamedTuple):
     lock_probe: LockProbe = _FREE_LOCKS
     roots: tuple[Path, ...] | None = None
     activity_getter: cabc.Callable[[Path], float | None] | None = None
+    evidence: EvidenceChecker = DeclineReasonChecker()
+    scope_resolver: ScopeResolver = sweep_discovery.FilesystemScopeResolver()
 
 
 def diagnostic_record(root: Path) -> FilesystemDiagnostics:
@@ -128,6 +141,27 @@ def plan_for(
     return FilesystemPlan(diagnostic_record(root), [candidate], cutoff_time, None)
 
 
+def phantom_plan(root: Path) -> FilesystemPlan:
+    """Build a one-candidate plan whose target path does not exist.
+
+    Scripted evidence and scope ports answer for the live filesystem, so the
+    reclaimer's policy can be exercised without creating a directory tree.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Directory whose backing filesystem the plan describes.
+
+    Returns
+    -------
+    FilesystemPlan
+        A plan whose only candidate path is not present on disk.
+    """
+    candidate_path = root / "crate" / "target"
+    candidate = TargetCandidate(candidate_path, synthetic_identity(root), 100.0)
+    return FilesystemPlan(diagnostic_record(root), [candidate], CUTOFF, None)
+
+
 def reclaim(plan: FilesystemPlan, case: ReclaimCase) -> RecordingDeleter:
     """Run reclamation over ``plan`` with the collaborators ``case`` scripts.
 
@@ -155,6 +189,8 @@ def reclaim(plan: FilesystemPlan, case: ReclaimCase) -> RecordingDeleter:
         detector_factory=case.detector_factory,
         lock_probe=case.lock_probe,
         roots=(mount_point,) if case.roots is None else case.roots,
+        evidence=case.evidence,
+        scope_resolver=case.scope_resolver,
         events=EventEmitter(sink=RecordingSink()),
         correlation=_CORRELATION,
         monotonic=lambda: 0.0,

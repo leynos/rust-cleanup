@@ -7,10 +7,12 @@ sequencing decisions and reclamation rather than for walking directories or
 identifying mounts.
 """
 
+import dataclasses
 import typing as typ
 
 from rust_cleanup import discovery
 from rust_cleanup.filesystem import ResolvedTarget, resolve_target
+from rust_cleanup.reclaim import ScopeStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -22,6 +24,11 @@ if typ.TYPE_CHECKING:
 # rather than silently dropped, so a root replaced or redirected mid-scan is
 # visible in the same list as any other declined candidate.
 OMIT_OUTSIDE_ROOT = "outside-root"
+
+# Resolving a path can fail on a symlink loop (``RuntimeError``) or on an
+# unreadable filesystem (``OSError``). Both leave the question unanswered, which
+# protects the candidate rather than letting the failure escape the sweep.
+_RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
 def scan_roots(roots: cabc.Sequence[Path]) -> discovery.DiscoveryScan:
@@ -85,6 +92,52 @@ def within_roots(path: Path, roots: cabc.Sequence[Path]) -> bool:
     False
     """
     return any(path == root or path.is_relative_to(root) for root in roots)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FilesystemScopeResolver:
+    """Classify a candidate's live scope through filesystem reads.
+
+    The reclaimer makes the protection decision; this adapter answers the two
+    live questions it cannot answer itself: whether the planned directory has
+    been replaced by a symbolic link or can no longer be resolved, and whether
+    its canonical path still lies inside an effective root.
+
+    Attributes
+    ----------
+    contains : collections.abc.Callable
+        Containment predicate applied to the canonical path; defaults to
+        :func:`within_roots`.
+    """
+
+    contains: cabc.Callable[[Path, cabc.Sequence[Path]], bool] = within_roots
+
+    def scope_status(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
+        """Return whether ``path`` is still the planned directory in scope.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            Candidate path recorded by discovery.
+        roots : collections.abc.Sequence[pathlib.Path]
+            Canonical effective roots.
+
+        Returns
+        -------
+        ScopeStatus
+            ``IN_SCOPE`` only when the path resolves to itself inside a root;
+            a link, an unresolvable path, and an escaped path are distinguished
+            so the policy can record which fact protected the candidate.
+        """
+        try:
+            if path.is_symlink():
+                return ScopeStatus.LINK
+            resolved = path.resolve(strict=True)
+        except _RESOLUTION_FAILURES:
+            return ScopeStatus.UNRESOLVABLE
+        if not self.contains(resolved, roots):
+            return ScopeStatus.OUTSIDE_ROOTS
+        return ScopeStatus.IN_SCOPE
 
 
 def confine_targets(

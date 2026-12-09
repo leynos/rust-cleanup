@@ -9,6 +9,7 @@ it happened to run on.
 
 import time
 import typing as typ
+from unittest import mock
 
 from conftest import (
     InactiveBuilds,
@@ -197,6 +198,8 @@ def test_reclaimer_measures_its_deletion_span_with_the_injected_clock(
         detector_factory=InactiveBuilds,
         lock_probe=UnheldLocks(),
         roots=(tmp_path.resolve(),),
+        evidence=mock.Mock(),
+        scope_resolver=mock.Mock(),
         events=EventEmitter(sink=sink),
         correlation=_CORRELATION,
         monotonic=ScriptedClock(_STEP_SECONDS),
