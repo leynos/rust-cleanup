@@ -55,6 +55,9 @@ jobs:
           format: cobertura
           artefact-name-suffix: rust-cleanup
           publish-artefact: ${{ env.ACT != 'true' }}
+          # Keep the published baseline on the same scope the pull-request
+          # ratchet measures: the shipped package only.
+          python-source: rust_cleanup
           with-ratchet: 'true'
 
 

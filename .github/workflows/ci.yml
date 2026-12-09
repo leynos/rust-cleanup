@@ -111,4 +111,7 @@ jobs:
           format: cobertura
           artefact-name-suffix: rust-cleanup
           publish-artefact: 'false'
+          # Measure the shipped package, not the test helpers and the
+          # host-only systemd harness that no pull-request runner executes.
+          python-source: rust_cleanup
           with-ratchet: 'true'

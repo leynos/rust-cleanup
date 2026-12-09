@@ -1,17 +1,45 @@
-"""rust-cleanup package."""
+"""Public facade for the rust-cleanup package.
 
-import importlib
-import typing as typ
+The implementation lives in focused submodules: :mod:`rust_cleanup.cli`
+provides the command-line entry point, :mod:`rust_cleanup.locking` serializes
+overlapping invocations, and :mod:`rust_cleanup.sweep` coordinates discovery,
+planning, and reclamation. This module re-exports the stable API those modules
+and the compatibility facade expose.
+"""
 
-if typ.TYPE_CHECKING:
-    import collections.abc as cabc
+from rust_cleanup.cli import UNRESOLVED_PRESSURE_EXIT_STATUS, main
+from rust_cleanup.config import CUTOFF_SECONDS
+from rust_cleanup.diagnostics import CleanupOutcome
+from rust_cleanup.discovery import (
+    CACHEDIR_TAG,
+    SKIP_DIRS,
+    TARGET_DIR,
+    find_target_dirs,
+    is_cache_dir,
+    newest_mtime,
+    should_skip_dir,
+)
+from rust_cleanup.errors import CleanupError
+from rust_cleanup.filesystem import delete_directory
+from rust_cleanup.locking import advisory_lock
+from rust_cleanup.run import CleanupRun
+from rust_cleanup.sweep import cleanup_scan_roots
 
-PACKAGE_NAME = "rust_cleanup"
-
-try:  # pragma: no cover - Rust optional
-    rust = importlib.import_module(f"._{PACKAGE_NAME}_rs", package=__name__)
-    hello = typ.cast("cabc.Callable[[], str]", rust.hello)
-except ModuleNotFoundError:  # pragma: no cover - Python fallback
-    from .pure import hello
-
-__all__ = ["hello"]
+__all__ = [
+    "CACHEDIR_TAG",
+    "CUTOFF_SECONDS",
+    "SKIP_DIRS",
+    "TARGET_DIR",
+    "UNRESOLVED_PRESSURE_EXIT_STATUS",
+    "CleanupError",
+    "CleanupOutcome",
+    "CleanupRun",
+    "advisory_lock",
+    "cleanup_scan_roots",
+    "delete_directory",
+    "find_target_dirs",
+    "is_cache_dir",
+    "main",
+    "newest_mtime",
+    "should_skip_dir",
+]

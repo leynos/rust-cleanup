@@ -1,0 +1,234 @@
+"""Discovery and identification for a multi-root sweep.
+
+A sweep may scan several roots, and the same build output can be reachable
+through more than one of them. These helpers keep that aggregation and its
+de-duplication out of :mod:`rust_cleanup.sweep`, which stays responsible for
+sequencing decisions and reclamation rather than for walking directories or
+identifying mounts.
+"""
+
+import dataclasses
+import typing as typ
+
+from rust_cleanup import discovery
+from rust_cleanup.filesystem import (
+    UNRESOLVED_INSPECTION,
+    ResolvedTarget,
+    resolve_target,
+)
+from rust_cleanup.reclaim import ScopeStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+    from rust_cleanup.filesystem import IdentityGetter
+
+# A discovered path whose canonical form leaves every effective root. Reported
+# rather than silently dropped, so a root replaced or redirected mid-scan is
+# visible in the same list as any other declined candidate.
+OMIT_OUTSIDE_ROOT = "outside-root"
+
+# Resolving a path can fail on a symlink loop (``RuntimeError``) or on an
+# unreadable filesystem (``OSError``). Both leave the question unanswered, which
+# protects the candidate rather than letting the failure escape the sweep.
+_RESOLUTION_FAILURES = (OSError, RuntimeError)
+
+
+def scan_roots(roots: cabc.Sequence[Path]) -> discovery.DiscoveryScan:
+    """Scan every effective root, aggregating targets, omissions, and failures.
+
+    A missing root is a selection concern rather than a traversal failure, so
+    it contributes no failure here; an unreadable directory inside a root does,
+    which is what makes the combined scan incomplete.
+
+    Parameters
+    ----------
+    roots : collections.abc.Sequence[pathlib.Path]
+        Effective scan roots to walk.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        The combined targets, declined candidates, and failed inspections.
+
+    Examples
+    --------
+    >>> scan_roots(()).targets
+    ()
+    """
+    targets: list[Path] = []
+    omissions: list[discovery.Omission] = []
+    failures = 0
+    for root in roots:
+        scan = discovery.scan_target_dirs(root)
+        targets.extend(scan.targets)
+        omissions.extend(scan.omissions)
+        failures += scan.failures
+    return discovery.DiscoveryScan(tuple(targets), failures, tuple(omissions))
+
+
+def within_roots(path: Path, roots: cabc.Sequence[Path]) -> bool:
+    """Return whether a canonical path still lies inside a canonical root.
+
+    Discovery never follows a symbolic link, but a directory can be replaced
+    between the walk and the deletion, and a scan root may itself be a link.
+    Re-checking containment against the canonical roots keeps the outermost
+    selection authoritative.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Canonical candidate path.
+    roots : collections.abc.Sequence[pathlib.Path]
+        Canonical effective roots.
+
+    Returns
+    -------
+    bool
+        Whether ``path`` is one of the roots or lies below one.
+
+    Examples
+    --------
+    >>> within_roots(Path("/a/b"), (Path("/a"),))
+    True
+    >>> within_roots(Path("/c"), (Path("/a"),))
+    False
+    """
+    return any(path == root or path.is_relative_to(root) for root in roots)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FilesystemScopeResolver:
+    """Classify a candidate's live scope through filesystem reads.
+
+    The reclaimer makes the protection decision; this adapter answers the two
+    live questions it cannot answer itself: whether the planned directory has
+    been replaced by a symbolic link or can no longer be resolved, and whether
+    its canonical path still lies inside an effective root.
+
+    Attributes
+    ----------
+    contains : collections.abc.Callable
+        Containment predicate applied to the canonical path; defaults to
+        :func:`within_roots`.
+    """
+
+    contains: cabc.Callable[[Path, cabc.Sequence[Path]], bool] = within_roots
+
+    def __call__(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
+        """Return whether ``path`` is still the planned directory in scope.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            Candidate path recorded by discovery.
+        roots : collections.abc.Sequence[pathlib.Path]
+            Canonical effective roots.
+
+        Returns
+        -------
+        ScopeStatus
+            ``IN_SCOPE`` only when the path resolves to itself inside a root;
+            a link, an unresolvable path, and an escaped path are distinguished
+            so the policy can record which fact protected the candidate.
+        """
+        try:
+            if path.is_symlink():
+                return ScopeStatus.LINK
+            resolved = path.resolve(strict=True)
+        except _RESOLUTION_FAILURES:
+            return ScopeStatus.UNRESOLVABLE
+        if not self.contains(resolved, roots):
+            return ScopeStatus.OUTSIDE_ROOTS
+        return ScopeStatus.IN_SCOPE
+
+
+def confine_targets(
+    targets: cabc.Iterable[Path], roots: cabc.Sequence[Path]
+) -> tuple[list[Path], list[discovery.Omission]]:
+    """Split discovered paths into canonical in-root targets and omissions.
+
+    Discovery never follows a symbolic link, but a directory can be replaced
+    between the walk and the deletion, and a scan root may itself be a link.
+    Re-checking containment against the canonical roots keeps the outermost
+    selection authoritative. A path that escapes is reported with a fixed
+    reason rather than dropped, because a silently narrowed sweep looks
+    exactly like one that found nothing.
+
+    Parameters
+    ----------
+    targets : collections.abc.Iterable[pathlib.Path]
+        Discovered target paths, in scan order.
+    roots : collections.abc.Sequence[pathlib.Path]
+        Effective roots, canonicalized here.
+
+    Returns
+    -------
+    tuple[list[pathlib.Path], list[discovery.Omission]]
+        The canonical in-root targets, and one omission per escaped path.
+
+    Examples
+    --------
+    >>> targets, omissions = confine_targets((Path("/a/b"), Path("/c")), (Path("/a"),))
+    >>> [str(path) for path in targets], [str(item.path) for item in omissions]
+    (['/a/b'], ['/c'])
+    """
+    canonical_roots = tuple(root.resolve(strict=False) for root in roots)
+    kept: list[Path] = []
+    escaped: list[discovery.Omission] = []
+    for target in targets:
+        canonical = target.resolve(strict=False)
+        if within_roots(canonical, canonical_roots):
+            kept.append(canonical)
+        else:
+            escaped.append(discovery.Omission(target, OMIT_OUTSIDE_ROOT))
+    return kept, escaped
+
+
+def resolve_targets(
+    targets: cabc.Iterable[Path],
+    identity_getter: IdentityGetter,
+) -> tuple[list[ResolvedTarget], tuple[str, ...]]:
+    """Identify each discovered target, preserving the ones that fail.
+
+    Canonicalization and mount identification belong to the injected identity
+    adapter, so a target the sweep cannot identify is preserved rather than
+    reaching the planner, and the fixed reason it was preserved travels back
+    to the caller. Overlapping roots can report the same build output more
+    than once, so a target already resolved under an earlier root is dropped
+    here; de-duplication happens after canonicalization, which is what makes
+    two names for one directory collapse to one candidate.
+
+    Parameters
+    ----------
+    targets : collections.abc.Iterable[pathlib.Path]
+        Discovered target directories, in scan order.
+    identity_getter : rust_cleanup.filesystem.IdentityGetter
+        Adapter that identifies the mounted filesystem backing a path.
+
+    Returns
+    -------
+    tuple[list[ResolvedTarget], tuple[str, ...]]
+        The identified targets, and one fixed reason per preserved target.
+
+    Examples
+    --------
+    >>> targets, reasons = resolve_targets((), lambda path: None)
+    >>> targets, reasons
+    ([], ())
+    """
+    resolved: list[ResolvedTarget] = []
+    seen: set[Path] = set()
+    reasons: list[str] = []
+    for target_path in targets:
+        resolution = resolve_target(target_path, identity_getter)
+        if resolution.target is None:
+            reasons.append(resolution.reason or UNRESOLVED_INSPECTION)
+            continue
+        found = resolution.target
+        if found.path in seen:
+            continue
+        seen.add(found.path)
+        resolved.append(found)
+    return resolved, tuple(reasons)
