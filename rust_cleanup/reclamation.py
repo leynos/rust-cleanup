@@ -289,7 +289,7 @@ class Reclaimer:
             ``PROTECT_EVIDENCE_LOST`` unless the resolver reports the candidate
             still in scope, otherwise ``None``.
         """
-        status = self.scope_resolver.scope_status(candidate.path, self.roots)
+        status = self.scope_resolver(candidate.path, self.roots)
         if status is not ScopeStatus.IN_SCOPE:
             return PROTECT_EVIDENCE_LOST
         return None

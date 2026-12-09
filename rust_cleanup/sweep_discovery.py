@@ -112,7 +112,7 @@ class FilesystemScopeResolver:
 
     contains: cabc.Callable[[Path, cabc.Sequence[Path]], bool] = within_roots
 
-    def scope_status(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
+    def __call__(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
         """Return whether ``path`` is still the planned directory in scope.
 
         Parameters

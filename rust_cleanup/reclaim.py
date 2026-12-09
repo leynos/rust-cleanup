@@ -75,7 +75,7 @@ class EvidenceChecker(typ.Protocol):
 class ScopeResolver(typ.Protocol):
     """Port classifying a candidate against the live filesystem and roots."""
 
-    def scope_status(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
+    def __call__(self, path: Path, roots: cabc.Sequence[Path]) -> ScopeStatus:
         """Return the live scope classification for ``path``.
 
         Parameters

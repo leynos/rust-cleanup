@@ -48,7 +48,7 @@ def test_the_evidence_and_scope_ports_decide_a_planned_deletion(
     """Each scripted live fact either permits the deletion or protects it."""
     plan = phantom_plan(tmp_path)
     evidence = mock.Mock(return_value=decline)
-    scope = mock.Mock(scope_status=mock.Mock(return_value=scope_status))
+    scope = mock.Mock(return_value=scope_status)
 
     deleter = reclaim(
         plan,
