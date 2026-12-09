@@ -70,8 +70,16 @@ def _open_lock(path: Path) -> int:
 
 
 @contextlib.contextmanager
-def advisory_lock() -> cabc.Iterator[bool]:
+def advisory_lock(path: Path) -> cabc.Iterator[bool]:
     """Acquire a non-blocking private advisory lock, yielding false if busy.
+
+    The caller supplies the lock path, so environment lookup and path selection
+    happen at the composition root rather than inside the lock primitive.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Private lock file to create or open.
 
     Yields
     ------
@@ -83,7 +91,6 @@ def advisory_lock() -> cabc.Iterator[bool]:
     CleanupError
         If the lock file cannot be created or opened safely.
     """
-    path = lock_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         descriptor = _open_lock(path)

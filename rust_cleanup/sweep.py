@@ -18,12 +18,12 @@ render.
 import typing as typ
 
 from rust_cleanup import discovery, sweep_discovery
+from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_REVALIDATION_CHANGED,
     CleanupOutcome,
-    CleanupRun,
     FilesystemDiagnostics,
 )
 from rust_cleanup.evidence import DeclineReasonChecker
@@ -42,12 +42,11 @@ from rust_cleanup.observability import (
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
 from rust_cleanup.reclamation import Reclaimer
+from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_telemetry import (
     SweepTrace,
     abandon_sweep,
-    active_build_factory,
-    inspect_active_builds,
     load_state,
     log_warning,
     save_state,
@@ -66,7 +65,69 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
+    from rust_cleanup.reclaim import (
+        ActiveBuildDetector,
+        ActivityGetter,
+        TargetCandidate,
+    )
+
+
+def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetector]:
+    """Return the factory a sweep consults before each build check.
+
+    A factory is consulted per check, which is what lets the deletion pass take
+    a fresh reading rather than trusting the sweep's opening snapshot. An
+    injected detector is returned as itself, so a scripted answer stays
+    scripted instead of being replaced by a fresh inspection of the host; only
+    the default path captures a fresh :class:`ProcActiveBuildDetector`
+    snapshot each time.
+
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep supplying the injected detector or its factory.
+
+    Returns
+    -------
+    collections.abc.Callable[[], ActiveBuildDetector]
+        A factory returning the detector for one check.
+    """
+    if run.detector_factory is not None:
+        return run.detector_factory
+    fixed = run.active_build_detector
+    if fixed is not None:
+        return lambda: fixed
+    return ProcActiveBuildDetector.snapshot
+
+
+def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDetector:
+    """Snapshot build ownership, recording bounded uncertainty.
+
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep whose injected detector is preferred over the default one.
+    trace : SweepTrace
+        Telemetry ports the inspection is recorded through.
+
+    Returns
+    -------
+    ActiveBuildDetector
+        The detector used for every candidate decision in this sweep.
+    """
+    operation = "active_build_inspection"
+    span = trace.span()
+    trace.events.emit(operation, "start", correlation=trace.correlation)
+    detector = active_build_factory(run)()
+    uncertain = isinstance(detector, ProcActiveBuildDetector) and detector.uncertain
+    trace.events.emit(
+        operation,
+        "finish",
+        outcome="uncertain" if uncertain else "clean",
+        duration_ms=span.close(),
+        correlation=trace.correlation,
+    )
+    return detector
 
 
 def cleanup_scan_roots(
@@ -128,6 +189,7 @@ class _CleanupSweep:
         self.events: EventPort = run.events or EventEmitter()
         self.correlation = run.correlation or new_correlation()
         self.store = run.state_store or StateStore()
+        self.warn: cabc.Callable[[str], None] = run.warn or log_warning
 
     def _build_ports(self, run: CleanupRun) -> None:
         """Build the planner and reclaimer over the ports this sweep adopted.
@@ -147,7 +209,7 @@ class _CleanupSweep:
             detector=self.detector,
             lock_probe=self.lock_probe,
             now=self.now,
-            warn=log_warning,
+            warn=self.warn,
         )
         self.reclaimer = Reclaimer(
             dry_run=run.dry_run,
@@ -164,7 +226,7 @@ class _CleanupSweep:
             events=self.events,
             correlation=self.correlation,
             monotonic=self.monotonic,
-            warn=log_warning,
+            warn=self.warn,
         )
 
     def execute(self) -> CleanupOutcome:
@@ -240,12 +302,10 @@ class _CleanupSweep:
             identity, and any target that escaped the effective roots.
         """
         kept, escaped = sweep_discovery.confine_targets(targets, self.roots)
-        resolved, unidentified = sweep_discovery.resolve_targets(
-            kept, self.identity_getter
-        )
-        if unidentified:
-            log_warning("Warning: preserving a target; cannot identify its filesystem")
-        return resolved, unidentified, escaped
+        resolved, reasons = sweep_discovery.resolve_targets(kept, self.identity_getter)
+        if reasons:
+            self.warn("Warning: preserving a target; cannot identify its filesystem")
+        return resolved, len(reasons), escaped
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
@@ -268,7 +328,8 @@ class _CleanupSweep:
             correlation=self.correlation,
         )
         self.reclaimer.reclaim(plan)
-        self.reclaimer.complete(plan)
+        self.reclaimer.record_outcome(plan)
+        self.reclaimer.persist_mode(plan)
         emit_diagnostics(plan.diagnostics, dry_run=self.run.dry_run)
         diagnostics = plan.diagnostics
         self.events.emit(

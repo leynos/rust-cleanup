@@ -20,8 +20,6 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
-import enum
-import typing as typ
 from pathlib import Path
 
 from rust_cleanup.proc_inspection import (
@@ -31,6 +29,7 @@ from rust_cleanup.proc_inspection import (
     read_process_command,
     read_process_location,
 )
+from rust_cleanup.reclaim import ActiveBuildDetector, BuildStatus
 
 __all__ = [
     "ActiveBuildDetector",
@@ -44,43 +43,6 @@ __all__ = [
 # and both must become conservative uncertainty rather than an escaping
 # exception.
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
-
-
-class BuildStatus(enum.Enum):
-    """Live-build ownership observed for one target.
-
-    Attributes
-    ----------
-    ACTIVE
-        A process in the snapshot owns the target.
-    UNCERTAIN
-        The snapshot or the target could not be inspected, so ownership cannot
-        be ruled out.
-    FREE
-        No snapshot process was observed to own the target.
-    """
-
-    ACTIVE = enum.auto()
-    UNCERTAIN = enum.auto()
-    FREE = enum.auto()
-
-
-class ActiveBuildDetector(typ.Protocol):
-    """Answers whether deleting a target could disrupt a live build."""
-
-    def detect(self, target_path: Path) -> BuildStatus:
-        """Return the observed ownership for ``target_path``.
-
-        Parameters
-        ----------
-        target_path : Path
-            Target directory checked for build ownership.
-
-        Returns
-        -------
-        BuildStatus
-            Active, uncertain, or free. A caller deletes only on ``FREE``.
-        """
 
 
 def _worktree_for(target_path: Path) -> Path:

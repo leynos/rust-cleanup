@@ -366,30 +366,3 @@ def newest_mtime(target_path: Path) -> float | None:
         when inspection cannot safely establish activity.
     """
     return inspect_activity(target_path).newest_mtime
-
-
-def has_recent_files(directory: Path, cutoff_time: float) -> bool:
-    """Return whether a non-marker file is newer than ``cutoff_time``.
-
-    An uncertain inspection counts as recent: this boolean form cannot express
-    "unknown", so it errs towards preserving the target. Callers that need the
-    distinction should use :func:`inspect_activity`.
-
-    Parameters
-    ----------
-    directory : Path
-        Target directory whose non-marker files are inspected.
-
-    cutoff_time : float
-        Epoch seconds at or after which a file counts as recent.
-
-    Returns
-    -------
-    bool
-        Whether activity is at least as recent as the cutoff, or unknown.
-    """
-    inspection = inspect_activity(directory)
-    newest = inspection.newest_mtime
-    if inspection.uncertain or newest is None:
-        return True
-    return newest >= cutoff_time

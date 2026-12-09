@@ -204,12 +204,23 @@ def _lock_state(lock: Path) -> bool | None:
 
 
 class FileLockProbe:
-    """Inspect Cargo's lock files through the kernel's advisory lock."""
+    """Inspect Cargo's lock files through the kernel's advisory lock.
+
+    The probe briefly takes an exclusive ``flock`` on an existing profile lock
+    and releases it to learn whether another description holds it. That
+    acquisition is observable by a concurrent Cargo process; it is an
+    observation, not a lease held across a later deletion.
+    """
 
     def holds_lock(  # ruff: ignore[no-self-use] - implements the LockProbe protocol.
         self, candidate: Path
     ) -> bool | None:
         """Report whether ``candidate`` is held by a running build.
+
+        The probe opens existing regular lock files and briefly takes an
+        exclusive ``flock``; it releases the lock before returning. Cargo can
+        observe that transient acquisition, so this is not a lock held through
+        the deletion.
 
         Parameters
         ----------

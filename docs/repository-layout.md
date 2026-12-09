@@ -14,7 +14,8 @@ installed `rust-cleanup` command.
   build output.
 - `sweep.py`, `reclaim.py`, `reclamation.py`, and `filesystem.py` coordinate and
   revalidate deletion through injectable filesystem interfaces. `evidence.py`
-  adapts discovery's acceptance rule to the reclaimer's evidence port.
+  adapts discovery's acceptance rule to the reclaimer's evidence port, and
+  `run.py` carries the injected run options.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
   lifecycle telemetry.
 

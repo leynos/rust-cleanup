@@ -138,7 +138,7 @@ Tests script the ports instead of patching module attributes.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
 - `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
 
-`CleanupRun` (`diagnostics.py`) carries optional overrides for these ports.
+`CleanupRun` (`run.py`) carries optional overrides for these ports.
 `_CleanupSweep._build_ports` in `sweep.py` supplies the live adapters when a
 caller does not inject one.
 

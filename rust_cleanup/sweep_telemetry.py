@@ -1,11 +1,11 @@
 """Recorded steps of one cleanup sweep.
 
-Each step of a sweep that an operator can observe - inspecting build ownership,
-loading and saving persisted modes, scanning the roots, and abandoning an
-incomplete scan - emits one start and one finish event and nothing else. Keeping
-those recordings together, over one :class:`SweepTrace`, leaves
-:mod:`rust_cleanup.sweep` to sequence discovery, planning, and reclamation
-without also carrying the shape of every telemetry span.
+Each step of a sweep that an operator can observe - loading and saving
+persisted modes, scanning the roots, and abandoning an incomplete scan - emits
+one start and one finish event and nothing else. Keeping those recordings
+together, over one :class:`SweepTrace`, leaves :mod:`rust_cleanup.sweep` to
+sequence discovery, planning, and reclamation without also carrying the shape
+of every telemetry span.
 
 Nothing here deletes, plans, or decides: an abandoned sweep is a value this
 module returns, and the caller stops.
@@ -16,8 +16,7 @@ import logging
 import typing as typ
 
 from rust_cleanup import discovery, sweep_discovery
-from rust_cleanup.active_build import ActiveBuildDetector, ProcActiveBuildDetector
-from rust_cleanup.diagnostics import CleanupOutcome, CleanupRun
+from rust_cleanup.diagnostics import CleanupOutcome
 from rust_cleanup.timing import Monotonic, Span
 
 if typ.TYPE_CHECKING:
@@ -71,63 +70,6 @@ class SweepTrace:
             An open span closed by the step that opened it.
         """
         return Span(self.monotonic)
-
-
-def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetector]:
-    """Return the factory a sweep consults before each build check.
-
-    A factory is consulted per check, which is what lets the deletion pass take
-    a fresh reading rather than trusting the sweep's opening snapshot. An
-    injected detector is returned as itself, so a scripted answer stays
-    scripted instead of being replaced by a fresh inspection of the host; only
-    the default path captures a fresh :class:`ProcActiveBuildDetector`
-    snapshot each time.
-
-    Parameters
-    ----------
-    run : CleanupRun
-        Sweep supplying the injected detector or its factory.
-
-    Returns
-    -------
-    collections.abc.Callable[[], ActiveBuildDetector]
-        A factory returning the detector for one check.
-    """
-    if run.detector_factory is not None:
-        return run.detector_factory
-    fixed = run.active_build_detector
-    if fixed is not None:
-        return lambda: fixed
-    return ProcActiveBuildDetector.snapshot
-
-
-def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDetector:
-    """Snapshot build ownership, recording bounded uncertainty.
-
-    Parameters
-    ----------
-    run : CleanupRun
-        Sweep whose injected detector is preferred over the default one.
-    trace : SweepTrace
-        Telemetry ports the inspection is recorded through.
-
-    Returns
-    -------
-    ActiveBuildDetector
-        The detector used for every candidate decision in this sweep.
-    """
-    span = trace.span()
-    trace.events.emit("active_build_inspection", "start", correlation=trace.correlation)
-    detector = active_build_factory(run)()
-    uncertain = isinstance(detector, ProcActiveBuildDetector) and detector.uncertain
-    trace.events.emit(
-        "active_build_inspection",
-        "finish",
-        outcome="uncertain" if uncertain else "clean",
-        duration_ms=span.close(),
-        correlation=trace.correlation,
-    )
-    return detector
 
 
 def load_state(store: StateStore, trace: SweepTrace) -> None:

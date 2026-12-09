@@ -65,7 +65,7 @@ def test_advisory_lock_refuses_a_symlinked_lock_file(
 
     with (
         pytest.raises(CleanupError, match="failed to open cleanup lock"),
-        advisory_lock(),
+        advisory_lock(lock_path()),
     ):
         pytest.fail("symlinked lock file was opened")
 
@@ -81,11 +81,11 @@ def test_advisory_lock_releases_its_descriptor_on_every_path(
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     before = _open_descriptor_count()
     for _ in range(3):
-        with advisory_lock() as acquired:
+        with advisory_lock(lock_path()) as acquired:
             assert acquired, "lock acquisition failed"
-    with advisory_lock() as held:
+    with advisory_lock(lock_path()) as held:
         assert held, "lock acquisition failed"
-        with advisory_lock() as contended:
+        with advisory_lock(lock_path()) as contended:
             assert not contended, "second acquisition succeeded"
 
     assert _open_descriptor_count() == before, "lock descriptor leaked"
@@ -101,7 +101,7 @@ def test_lock_path_falls_back_to_the_private_state_directory(
     assert lock_path() == tmp_path / "state" / "rust-cleanup" / _LOCK_NAME, (
         "lock fallback path changed"
     )
-    with advisory_lock() as acquired:
+    with advisory_lock(lock_path()) as acquired:
         assert acquired, "fallback lock acquisition failed"
     lock_directory = tmp_path / "state" / "rust-cleanup"
     assert lock_directory.stat().st_mode & 0o777 == 0o700, "lock directory is public"

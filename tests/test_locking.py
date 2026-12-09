@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from rust_cleanup import CleanupError, advisory_lock
+from rust_cleanup.locking import lock_path
 
 
 def test_advisory_lock_rejects_an_overlapping_local_invocation(
@@ -20,7 +21,10 @@ def test_advisory_lock_rejects_an_overlapping_local_invocation(
 ) -> None:
     """A second lock acquisition observes contention without blocking."""
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    with advisory_lock() as first_acquired, advisory_lock() as second_acquired:
+    with (
+        advisory_lock(lock_path()) as first_acquired,
+        advisory_lock(lock_path()) as second_acquired,
+    ):
         assert first_acquired, "first lock acquisition failed"
         assert not second_acquired, "second lock acquisition succeeded"
 
@@ -33,11 +37,11 @@ def test_advisory_lock_rejects_an_overlapping_subprocess(
     source_root = Path(__file__).resolve().parents[1]
     environment = {**os.environ, "PYTHONPATH": str(source_root)}
     command = (
-        "from rust_cleanup.cleanup import advisory_lock\n"
-        "with advisory_lock() as acquired:\n"
+        "from rust_cleanup.locking import advisory_lock, lock_path\n"
+        "with advisory_lock(lock_path()) as acquired:\n"
         "    print(acquired)\n"
     )
-    with advisory_lock() as acquired:
+    with advisory_lock(lock_path()) as acquired:
         assert acquired, "parent lock acquisition failed"
         result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed Python code and interpreter, no shell.
             [sys.executable, "-c", command],
@@ -84,7 +88,7 @@ def test_a_lock_file_that_cannot_be_secured_is_closed_and_reported(
 
     with (
         pytest.raises(CleanupError, match="failed to open cleanup lock") as excinfo,
-        advisory_lock(),
+        advisory_lock(lock_path()),
     ):
         pass
 

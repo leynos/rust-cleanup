@@ -182,17 +182,38 @@ def filesystem_identity(path: Path) -> FilesystemIdentity:
     return FilesystemIdentity(mount_point=current, device=device)
 
 
-def resolve_target(
-    target: Path, identity_getter: IdentityGetter
-) -> ResolvedTarget | None:
+UNRESOLVED_MISSING = "missing"
+UNRESOLVED_INSPECTION = "inspection-failed"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class TargetResolution:
+    """Outcome of resolving and identifying one discovered target.
+
+    Attributes
+    ----------
+    target : ResolvedTarget | None
+        The canonical target, or ``None`` when it could not be offered.
+    reason : str | None
+        ``None`` for a resolved target, otherwise the fixed reason it was
+        preserved: :data:`UNRESOLVED_MISSING` for a path that no longer exists,
+        or :data:`UNRESOLVED_INSPECTION` for an I/O or identity failure.
+    """
+
+    target: ResolvedTarget | None
+    reason: str | None
+
+
+def resolve_target(target: Path, identity_getter: IdentityGetter) -> TargetResolution:
     """Return the canonical path and backing filesystem for ``target``.
 
     Canonicalization and mount identification are one adapter step, so the
     planner never resolves a path or interprets an adapter's ``OSError``
     itself. The canonical path is resolved once and identified as-is, so the
-    path that is stored cannot diverge from the path that was identified. An
-    unidentifiable target is reported as ``None``, which preserves it rather
-    than guessing which filesystem it belongs to.
+    path that is stored cannot diverge from the path that was identified. A
+    target that cannot be offered is reported with the fixed reason it was
+    preserved, which keeps a vanished path distinct from an inspection
+    failure.
 
     Parameters
     ----------
@@ -203,15 +224,21 @@ def resolve_target(
 
     Returns
     -------
-    ResolvedTarget | None
-        The canonical path with the filesystem that backs it, or ``None``
-        when the target cannot be resolved or identified.
+    TargetResolution
+        The canonical path with its filesystem, or the reason it could not be
+        offered.
     """
     try:
-        canonical = target.resolve()
-        return ResolvedTarget(canonical, identity_getter(canonical))
+        canonical = target.resolve(strict=True)
+    except FileNotFoundError:
+        return TargetResolution(None, UNRESOLVED_MISSING)
     except OSError:
-        return None
+        return TargetResolution(None, UNRESOLVED_INSPECTION)
+    try:
+        identity = identity_getter(canonical)
+    except OSError:
+        return TargetResolution(None, UNRESOLVED_INSPECTION)
+    return TargetResolution(ResolvedTarget(canonical, identity), None)
 
 
 def delete_directory(directory: Path) -> bool:

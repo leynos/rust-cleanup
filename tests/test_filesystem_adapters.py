@@ -14,7 +14,13 @@ from unittest import mock
 
 import pytest
 
-from rust_cleanup.filesystem import filesystem_identity, resolve_target, usage_percent
+from rust_cleanup.filesystem import (
+    UNRESOLVED_INSPECTION,
+    UNRESOLVED_MISSING,
+    filesystem_identity,
+    resolve_target,
+    usage_percent,
+)
 from rust_cleanup.pressure import FilesystemIdentity
 
 if typ.TYPE_CHECKING:
@@ -151,9 +157,12 @@ class TestResolveTarget:
         with mock.patch.object(Path, "resolve", return_value=canonical):
             found = resolve_target(tmp_path / "link", recording_identity)
 
-        assert found is not None, "a resolvable target was dropped"
-        assert found.path == canonical, "the canonical path was not kept"
-        assert found.filesystem is identity, "the filesystem identity was not kept"
+        assert found.target is not None, "a resolvable target was dropped"
+        assert found.reason is None, "a resolved target carried a refusal reason"
+        assert found.target.path == canonical, "the canonical path was not kept"
+        assert found.target.filesystem is identity, (
+            "the filesystem identity was not kept"
+        )
         assert identified == [canonical], (
             f"the identity was read for a path other than the canonical one: "
             f"{identified!r}"
@@ -180,8 +189,11 @@ class TestResolveTarget:
             message = "device is gone"
             raise OSError(message)
 
-        assert resolve_target(tmp_path, unidentifiable) is None, (
-            "an unidentifiable target was not preserved"
+        resolution = resolve_target(tmp_path, unidentifiable)
+
+        assert resolution.target is None, "an unidentifiable target was not preserved"
+        assert resolution.reason == UNRESOLVED_INSPECTION, (
+            "an identification failure was reported as a missing target"
         )
 
     def test_preserves_a_target_whose_path_cannot_be_resolved(
@@ -192,4 +204,20 @@ class TestResolveTarget:
         with mock.patch.object(Path, "resolve", side_effect=OSError("path is gone")):
             found = resolve_target(tmp_path, lambda _path: identity)
 
-        assert found is None, "a target that could not be resolved was not preserved"
+        assert found.target is None, (
+            "a target that could not be resolved was not preserved"
+        )
+        assert found.reason == UNRESOLVED_INSPECTION, (
+            "an inspection failure was reported as a missing target"
+        )
+
+    def test_reports_a_missing_target_separately(self, tmp_path: Path) -> None:
+        """A path that no longer exists is distinct from an inspection failure."""
+        identity = FilesystemIdentity(tmp_path, 1)
+
+        resolution = resolve_target(tmp_path / "missing", lambda _path: identity)
+
+        assert resolution.target is None, "a missing target was offered"
+        assert resolution.reason == UNRESOLVED_MISSING, (
+            "a missing target was reported as an inspection failure"
+        )

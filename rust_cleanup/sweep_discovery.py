@@ -11,7 +11,11 @@ import dataclasses
 import typing as typ
 
 from rust_cleanup import discovery
-from rust_cleanup.filesystem import ResolvedTarget, resolve_target
+from rust_cleanup.filesystem import (
+    UNRESOLVED_INSPECTION,
+    ResolvedTarget,
+    resolve_target,
+)
 from rust_cleanup.reclaim import ScopeStatus
 
 if typ.TYPE_CHECKING:
@@ -185,15 +189,16 @@ def confine_targets(
 def resolve_targets(
     targets: cabc.Iterable[Path],
     identity_getter: IdentityGetter,
-) -> tuple[list[ResolvedTarget], int]:
+) -> tuple[list[ResolvedTarget], tuple[str, ...]]:
     """Identify each discovered target, preserving the ones that fail.
 
     Canonicalization and mount identification belong to the injected identity
-    adapter, so a target the sweep cannot identify is counted and preserved
-    rather than reaching the planner. Overlapping roots can report the same
-    build output more than once, so a target already resolved under an earlier
-    root is dropped here; de-duplication happens after canonicalization, which
-    is what makes two names for one directory collapse to one candidate.
+    adapter, so a target the sweep cannot identify is preserved rather than
+    reaching the planner, and the fixed reason it was preserved travels back
+    to the caller. Overlapping roots can report the same build output more
+    than once, so a target already resolved under an earlier root is dropped
+    here; de-duplication happens after canonicalization, which is what makes
+    two names for one directory collapse to one candidate.
 
     Parameters
     ----------
@@ -204,26 +209,26 @@ def resolve_targets(
 
     Returns
     -------
-    tuple[list[ResolvedTarget], int]
-        The identified targets, and how many were preserved for want of an
-        identity.
+    tuple[list[ResolvedTarget], tuple[str, ...]]
+        The identified targets, and one fixed reason per preserved target.
 
     Examples
     --------
-    >>> targets, unidentified = resolve_targets((), lambda path: None)
-    >>> targets, unidentified
-    ([], 0)
+    >>> targets, reasons = resolve_targets((), lambda path: None)
+    >>> targets, reasons
+    ([], ())
     """
     resolved: list[ResolvedTarget] = []
     seen: set[Path] = set()
-    unidentified = 0
+    reasons: list[str] = []
     for target_path in targets:
-        found = resolve_target(target_path, identity_getter)
-        if found is None:
-            unidentified += 1
+        resolution = resolve_target(target_path, identity_getter)
+        if resolution.target is None:
+            reasons.append(resolution.reason or UNRESOLVED_INSPECTION)
             continue
+        found = resolution.target
         if found.path in seen:
             continue
         seen.add(found.path)
         resolved.append(found)
-    return resolved, unidentified
+    return resolved, tuple(reasons)

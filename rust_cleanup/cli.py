@@ -17,9 +17,8 @@ from pathlib import Path
 
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
-from rust_cleanup.diagnostics import CleanupOutcome, CleanupRun
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.locking import advisory_lock
+from rust_cleanup.locking import advisory_lock, lock_path
 from rust_cleanup.observability import (
     EventEmitter,
     EventPort,
@@ -32,13 +31,14 @@ from rust_cleanup.roots import (
     select_scan_roots,
     validate_explicit_roots,
 )
+from rust_cleanup.run import CleanupRun
 from rust_cleanup.sweep import cleanup_scan_roots
 from rust_cleanup.timing import Span
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.diagnostics import FilesystemDiagnostics
+    from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
 
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
 
@@ -275,7 +275,7 @@ def _run_cleanup(
     """
     correlation = run.correlation
     try:
-        with advisory_lock() as acquired:
+        with advisory_lock(lock_path()) as acquired:
             if not acquired:
                 events.emit(
                     "lock", "finish", outcome="contended", correlation=correlation

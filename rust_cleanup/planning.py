@@ -18,7 +18,6 @@ or through the warning sink the caller supplied.
 import dataclasses
 import typing as typ
 
-from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
@@ -35,17 +34,21 @@ from rust_cleanup.pressure import (
     mode_cutoff,
     transition_mode,
 )
-from rust_cleanup.reclaim import TargetCandidate, candidate_order, is_eligible
+from rust_cleanup.reclaim import (
+    BuildStatus,
+    TargetCandidate,
+    candidate_order,
+    is_eligible,
+)
 from rust_cleanup.usage import measure_usage
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.filesystem import ResolvedTarget, UsageGetter
-    from rust_cleanup.reclaim import ActivityGetter
+    from rust_cleanup.reclaim import ActiveBuildDetector, ActivityGetter
     from rust_cleanup.state import StateStore
 
 

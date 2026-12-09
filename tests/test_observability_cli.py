@@ -16,7 +16,8 @@ from unittest import mock
 
 from conftest import InactiveBuilds, make_target, recorded_lines, without_correlation
 
-from rust_cleanup import CleanupOutcome, cli, sweep, sweep_telemetry
+from rust_cleanup import CleanupOutcome, cli, sweep
+from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.observability import EVENT_PREFIX, OPERATIONS
 
 if typ.TYPE_CHECKING:
@@ -168,7 +169,7 @@ def test_cli_keeps_stdout_for_the_summary_and_telemetry_on_stderr(
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     make_target(tmp_path, "stale", 1)
     with mock.patch.object(
-        sweep_telemetry.ProcActiveBuildDetector,
+        ProcActiveBuildDetector,
         "snapshot",
         return_value=InactiveBuilds(),
     ):
@@ -232,7 +233,7 @@ def test_cli_emits_the_reviewed_telemetry_transcript(
     with (
         mock.patch.object(sweep, "usage_percent", return_value=_SNAPSHOT_USAGE_PERCENT),
         mock.patch.object(
-            sweep_telemetry.ProcActiveBuildDetector,
+            ProcActiveBuildDetector,
             "snapshot",
             return_value=InactiveBuilds(),
         ),

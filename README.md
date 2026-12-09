@@ -77,6 +77,8 @@ ______________________________________________________________________
 - [Draft roadmap](docs/roadmap.md) – planned artefact pruning in the same
   sweep as whole-target cleanup.
 - [Developer guide](docs/developers-guide.md) – development and validation.
+- [Migration guide](docs/v0-1-0-migration-guide.md) – changes from the
+  generated package.
 - [Documentation contents](docs/contents.md) – the complete documentation index.
 
 ______________________________________________________________________

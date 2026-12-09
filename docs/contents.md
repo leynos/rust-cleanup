@@ -19,6 +19,8 @@ engineering references.
   explained in the user guide.
 - [Developer guide](developers-guide.md) explains the contributor workflow and
   points maintainers to script automation standards.
+- [Migration guide](v0-1-0-migration-guide.md) records the change from the
+  generated greeting package to the imported tool.
 - [Documentation style guide](documentation-style-guide.md) defines the
   spelling, structure, Markdown, Architecture Decision Record (ADR), Request
   for Comments (RFC), and roadmap conventions used by this documentation set.

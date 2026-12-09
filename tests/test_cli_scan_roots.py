@@ -265,7 +265,7 @@ class TestScanRootSelection:
         assert swept_roots == tuple(directory.resolve() for directory in roots), (
             f"the sweep did not receive all three roots: {swept_roots!r}"
         )
-        lock.assert_called_once_with()
+        lock.assert_called_once()
 
     def test_a_nested_explicit_root_is_collapsed_before_the_sweep(
         self, tmp_path: Path
@@ -339,7 +339,7 @@ class TestScanRootSelection:
 
         assert status == 0, "an empty configured list failed the run"
         assert not roots, f"an empty configured list scanned roots: {roots!r}"
-        lock.assert_called_once_with()
+        lock.assert_called_once()
 
     def test_an_uninspectable_root_refuses_to_clean_up(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

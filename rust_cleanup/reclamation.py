@@ -10,7 +10,9 @@ handed.
 
 The immediate re-check is ordered, and the order is the contract. A fresh build
 detector answers first, because a build that started after discovery is the
-race the check exists to close. The Cargo lock probe follows, since a held lock
+race the check narrows. The checks run immediately before the removal, but no
+lock or lease is held through the gap, so they reduce the window rather than
+closing it. The Cargo lock probe follows, since a held lock
 is the same fact observed a different way. Only then is the activity snapshot
 reconfirmed, then the evidence discovery accepted, and finally the scope: a
 candidate that has become a symbolic link, or whose canonical path has left
@@ -27,7 +29,6 @@ so an unreadable filesystem is never reported as recovered.
 import dataclasses
 import typing as typ
 
-from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
@@ -38,7 +39,9 @@ from rust_cleanup.diagnostics import (
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.plans import FilesystemPlan, is_recovered
 from rust_cleanup.reclaim import (
+    ActiveBuildDetector,
     ActivityGetter,
+    BuildStatus,
     EvidenceChecker,
     ScopeResolver,
     ScopeStatus,
@@ -52,7 +55,6 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
-    from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import DirectoryDeleter, UsageGetter
     from rust_cleanup.observability import EventPort
@@ -165,7 +167,7 @@ class Reclaimer:
     def _delete_candidate(
         self, plan: FilesystemPlan, candidate: TargetCandidate
     ) -> None:
-        """Revalidate and delete one candidate, retaining race-safe skips."""
+        """Revalidate and delete one candidate, preserving any that fail a check."""
         reason = self._protection_reason(plan, candidate)
         if reason is not None:
             record_protected(plan.diagnostics, candidate, reason)
@@ -302,21 +304,34 @@ class Reclaimer:
             return PROTECT_EVIDENCE_LOST
         return None
 
-    def complete(self, plan: FilesystemPlan) -> None:
-        """Record the selected mode and report the recovery outcome.
+    def record_outcome(self, plan: FilesystemPlan) -> None:
+        """Report the recovery outcome of one completed plan.
+
+        This step reads no persisted state and writes none: it records the
+        recovery result the caller renders. Persisting the selected mode is
+        :meth:`persist_mode`, a separate step the sweep invokes only after the
+        outcome is recorded.
 
         Parameters
         ----------
         plan : FilesystemPlan
-            Completed plan whose mode is stored and whose recovery outcome is
-            reported. Rendering the diagnostics is the caller's step, so this
-            module reports only through the injected ports.
+            Completed plan whose recovery outcome is recorded.
         """
-        diagnostics = plan.diagnostics
         if plan.watermark is not None:
             self._record_recovery(plan)
+
+    def persist_mode(self, plan: FilesystemPlan) -> None:
+        """Persist the selected mode for a completed, measurable sweep.
+
+        Parameters
+        ----------
+        plan : FilesystemPlan
+            Completed plan whose selected mode is stored.
+        """
         if not self.dry_run and not plan.usage_failed:
-            self.store.set_mode(diagnostics.identity, diagnostics.selected_mode)
+            self.store.set_mode(
+                plan.diagnostics.identity, plan.diagnostics.selected_mode
+            )
 
     def _record_recovery(self, plan: FilesystemPlan) -> None:
         """Emit the bounded recovery-watermark and unresolved-pressure outcome."""

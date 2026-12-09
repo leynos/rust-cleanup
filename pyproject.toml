@@ -432,8 +432,8 @@ reason = "Independent command invocations retain explicit lock, configuration, c
 members = ["tests/test_cargo_discovery.py::test_a_directory_holding_a_repository_is_a_source_tree", "tests/test_cargo_discovery.py::test_a_marked_source_tree_is_still_refused"]
 reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, and preservation assertions for distinct safety conditions. Imported locations: tests/test_cargo_discovery.py:224-251, tests/test_cargo_discovery.py:210-220. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/planning.py", "rust_cleanup/reclamation.py", "tests/conftest.py"]
-reason = "Explicit imports expose the same domain types to runtime collaborators and their boundary tests; they contain no duplicated runtime algorithm. Imported locations: tests/conftest.py:22-31, rust_cleanup/planning.py:40-48, rust_cleanup/reclamation.py:46-54. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["rust_cleanup/planning.py", "rust_cleanup/reclamation.py", "tests/test_reclamation_support.py"]
+reason = "Explicit imports expose the same domain types to runtime collaborators and their boundary tests; they contain no duplicated runtime algorithm. Imported locations: tests/test_reclamation_support.py:43-49, rust_cleanup/planning.py:45-52, rust_cleanup/reclamation.py:54-61. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 unit = "tests/test_observability_sweep.py"
 reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_sweep.py:221-231, tests/test_observability_sweep.py:237-247. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

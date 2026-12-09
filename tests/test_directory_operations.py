@@ -22,10 +22,10 @@ from rust_cleanup import (
     cleanup_scan_roots,
     delete_directory,
     find_target_dirs,
-    has_recent_files,
     is_cache_dir,
     should_skip_dir,
 )
+from rust_cleanup.discovery import inspect_activity
 from rust_cleanup.state import StateStore
 
 
@@ -77,69 +77,84 @@ class TestIsCacheDir:
         )
 
 
-class TestHasRecentFiles:
-    """Tests for has_recent_files."""
+class TestInspectActivity:
+    """Tests for inspect_activity."""
 
-    def test_returns_true_for_recent_file(self, tmp_path: Path) -> None:
-        """Verify that returns true for recent file."""
+    def test_reports_a_recent_artefact(self, tmp_path: Path) -> None:
+        """A recent artefact is reported with its mtime."""
         test_file = tmp_path / "recent.txt"
         test_file.write_text("content")
-        current_time = time.time()
-        cutoff_time = current_time - CUTOFF_SECONDS
-        assert has_recent_files(tmp_path, cutoff_time) is True, (
-            "has_recent_files should detect recent file"
+        cutoff_time = time.time() - CUTOFF_SECONDS
+
+        inspection = inspect_activity(tmp_path)
+
+        assert not inspection.uncertain, "a readable target was reported uncertain"
+        assert inspection.newest_mtime is not None, "a recent inspection lost its mtime"
+        assert inspection.newest_mtime >= cutoff_time, (
+            "a recent artefact was not at or after the cutoff"
         )
 
-    def test_returns_false_for_old_file(self, tmp_path: Path) -> None:
-        """Verify that returns false for old file."""
+    def test_reports_an_old_artefact(self, tmp_path: Path) -> None:
+        """An old artefact keeps its observed mtime below the cutoff."""
         test_file = tmp_path / "old.txt"
         test_file.write_text("content")
         old_time = time.time() - CUTOFF_SECONDS - 3600
         os.utime(test_file, times=(old_time, old_time))
         cutoff_time = time.time() - CUTOFF_SECONDS
-        assert has_recent_files(tmp_path, cutoff_time) is False, (
-            "has_recent_files should ignore old file"
+
+        inspection = inspect_activity(tmp_path)
+
+        assert not inspection.uncertain, "an old artefact was reported uncertain"
+        assert inspection.newest_mtime is not None, "an old inspection lost its mtime"
+        assert inspection.newest_mtime < cutoff_time, (
+            "an old artefact was not before the cutoff"
         )
 
-    def test_returns_false_for_empty_directory(self, tmp_path: Path) -> None:
-        """Verify that returns false for empty directory."""
-        cutoff_time = time.time() - CUTOFF_SECONDS
-        assert has_recent_files(tmp_path, cutoff_time) is False, (
-            "has_recent_files should reject empty directory"
+    def test_reports_an_empty_directory_as_established(self, tmp_path: Path) -> None:
+        """An empty target is established, not uncertain."""
+        inspection = inspect_activity(tmp_path)
+
+        assert not inspection.uncertain, "an empty target was reported uncertain"
+        assert inspection.newest_mtime == float("-inf"), (
+            "an empty target did not report negative infinity"
         )
 
     def test_checks_nested_files(self, tmp_path: Path) -> None:
-        """Verify that checks nested files."""
+        """Activity includes every nested artefact."""
         nested = tmp_path / "a" / "b" / "c"
         nested.mkdir(parents=True)
-        test_file = nested / "deep.txt"
-        test_file.write_text("content")
+        (nested / "deep.txt").write_text("content")
         cutoff_time = time.time() - CUTOFF_SECONDS
-        assert has_recent_files(tmp_path, cutoff_time) is True, (
-            "has_recent_files should check nested files"
+
+        inspection = inspect_activity(tmp_path)
+
+        assert not inspection.uncertain, "a nested target was reported uncertain"
+        assert inspection.newest_mtime is not None, "a nested inspection lost its mtime"
+        assert inspection.newest_mtime >= cutoff_time, (
+            "a nested recent artefact was not at or after the cutoff"
         )
 
     def test_checks_files_in_nested_directories(self, tmp_path: Path) -> None:
-        """Verify activity calculation includes every nested target file.
-
-        Parameters
-        ----------
-        tmp_path : Path
-            Root holding the nested ``.git`` directory under test.
-        """
+        """Activity includes files under a nested ``.git`` directory."""
         git_dir = tmp_path / ".git"
         git_dir.mkdir()
-        test_file = git_dir / "recent.txt"
-        test_file.write_text("content")
+        (git_dir / "recent.txt").write_text("content")
         cutoff_time = time.time() - CUTOFF_SECONDS
-        assert has_recent_files(tmp_path, cutoff_time) is True, (
-            "has_recent_files should inspect every target file"
+
+        inspection = inspect_activity(tmp_path)
+
+        assert not inspection.uncertain, "a git-contained target was reported uncertain"
+        assert inspection.newest_mtime is not None, (
+            "a git-contained inspection lost its mtime"
+        )
+        assert inspection.newest_mtime >= cutoff_time, (
+            "a git-contained recent artefact was not at or after the cutoff"
         )
 
     def test_a_file_that_disappears_after_enumeration_is_uncertain(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A file removed after enumeration protects as uncertain activity."""
+        """A file removed after enumeration leaves activity uncertain."""
         test_file = tmp_path / "temp.txt"
         test_file.write_text("content", encoding="utf-8")
         real_stat = Path.stat
@@ -169,10 +184,14 @@ class TestHasRecentFiles:
             return real_stat(path, follow_symlinks=follow_symlinks)
 
         monkeypatch.setattr(Path, "stat", disappearing)
-        cutoff_time = time.time() - CUTOFF_SECONDS
 
-        assert has_recent_files(tmp_path, cutoff_time) is True, (
+        inspection = inspect_activity(tmp_path)
+
+        assert inspection.uncertain is True, (
             "a file that vanished after enumeration must count as uncertain"
+        )
+        assert inspection.newest_mtime is None, (
+            "a vanished file must not leave a measured mtime"
         )
 
 
