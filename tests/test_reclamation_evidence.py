@@ -13,14 +13,17 @@ own; :mod:`test_reclamation` holds them.
 
 import shutil
 import typing as typ
+from unittest import mock
 
 from test_reclamation_support import ReclaimCase, one_reason, plan_for, reclaim
 
-from rust_cleanup import CACHEDIR_TAG
+from rust_cleanup import CACHEDIR_TAG, discovery
 from rust_cleanup.diagnostics import PROTECT_EVIDENCE_LOST
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
+
+    import pytest
 
 
 def test_output_whose_marker_was_removed_is_not_deleted(tmp_path: Path) -> None:
@@ -98,6 +101,21 @@ def test_output_outside_every_effective_root_is_not_deleted(tmp_path: Path) -> N
 
     assert not deleter.deleted, "a candidate outside every root was deleted"
     assert plan.candidates[0].path.exists(), "the out-of-scope directory was removed"
+    one_reason(plan.diagnostics, PROTECT_EVIDENCE_LOST)
+
+
+def test_unreadable_cargo_evidence_preserves_the_candidate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An evidence probe that fails is treated as lost, not as permission."""
+    plan = plan_for(tmp_path, last_activity=100.0)
+    unreadable = mock.Mock(side_effect=OSError("cannot inspect candidate"))
+
+    monkeypatch.setattr(discovery, "decline_reason", unreadable)
+
+    deleter = reclaim(plan, ReclaimCase(current_activity=100.0))
+
+    assert not deleter.deleted, "an unreadable candidate was deleted"
     one_reason(plan.diagnostics, PROTECT_EVIDENCE_LOST)
 
 

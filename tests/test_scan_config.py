@@ -74,8 +74,16 @@ def test_an_empty_scan_list_is_retained_as_empty(home: Path) -> None:
         "[scan]\nroots = [1]\n",
         '[scan]\nroots = ["~user/x"]\n',
         '[scan]\nroots = ["relative/x"]\n',
+        'scan = "~/Projects"\n',
     ],
-    ids=["unknown-key", "not-a-list", "not-strings", "user-tilde", "relative"],
+    ids=[
+        "unknown-key",
+        "not-a-list",
+        "not-strings",
+        "user-tilde",
+        "relative",
+        "scan-not-a-table",
+    ],
 )
 def test_invalid_scan_configuration_is_rejected(home: Path, contents: str) -> None:
     """Every malformed ``[scan]`` shape is a configuration error."""

@@ -150,9 +150,12 @@ actions under `.github/`.
   `if: github.actor != 'dependabot[bot]'`. The Markdown target includes
   repository-wide spelling. CI provisions Go and Rust/Cargo toolchains for
   installing CLI tools, then delegates coverage generation to the shared
-  coverage action. Rust lint and test tools are installed and
-  `rust_extension/Cargo.toml` is passed to coverage only when the Rust
-  extension is enabled.
+  coverage action. The Python ratchet is scoped to the shipped `rust_cleanup`
+  package, so test helpers and the host-only systemd harness, which no
+  pull-request runner executes, do not depress it; `coverage-main.yml`
+  publishes the trunk baseline on the same scope. Rust lint and test tools are
+  installed and `rust_extension/Cargo.toml` is passed to coverage only when the
+  Rust extension is enabled.
 - `.github/workflows/audit.yml` runs `make audit` against the default branch
   weekly as the compensating control for the Dependabot CI bypass.
 - `.github/workflows/act-validation.yml` runs rendered workflow validation in a

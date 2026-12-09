@@ -23,6 +23,7 @@ from conftest import (
 )
 
 from rust_cleanup import cleanup_scan_roots
+from rust_cleanup.diagnostics import CleanupOutcome
 from rust_cleanup.observability import configure_logging
 from rust_cleanup.pressure import Mode
 from rust_cleanup.state import StateStore
@@ -314,3 +315,14 @@ def test_sweep_counts_targets_it_could_not_identify(tmp_path: Path) -> None:
     ]
     assert finish, "an unidentified target went unreported"
     assert finish[0]["unidentified"] == 1, "an unidentified target went unreported"
+
+
+def test_cleanup_outcome_unpacks_as_scanned_then_deleted() -> None:
+    """The historical two-value unpacking keeps its scanned, deleted order."""
+    outcome = CleanupOutcome(
+        scanned=7, deleted=3, unresolved_pressure=False, filesystems=()
+    )
+
+    scanned, deleted = outcome
+
+    assert (scanned, deleted) == (7, 3), "outcome unpacking lost its order"

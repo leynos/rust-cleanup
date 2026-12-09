@@ -8,13 +8,11 @@ alone.
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - fixed-argv child verifies cross-process exclusion.
 import sys
-import typing as typ
 from pathlib import Path
 
-from rust_cleanup import advisory_lock
+import pytest
 
-if typ.TYPE_CHECKING:
-    import pytest
+from rust_cleanup import CleanupError, advisory_lock
 
 
 def test_advisory_lock_rejects_an_overlapping_local_invocation(
@@ -49,3 +47,48 @@ def test_advisory_lock_rejects_an_overlapping_subprocess(
             text=True,
         )
     assert result.stdout.strip() == "False", "subprocess acquired held lock"
+
+
+def test_a_lock_file_that_cannot_be_secured_is_closed_and_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A descriptor that cannot be re-secured is closed before the error."""
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    closed: list[int] = []
+    real_close = os.close
+
+    def refuse_securing(_descriptor: int, _mode: int) -> None:
+        """Simulate a lock file whose permissions cannot be tightened.
+
+        Raises
+        ------
+        OSError
+            Always, as the kernel would for an unsupported operation.
+        """
+        message = "cannot secure the lock file"
+        raise OSError(message)
+
+    def record_close(descriptor: int) -> None:
+        """Record the release and then really close the descriptor.
+
+        Parameters
+        ----------
+        descriptor : int
+            Descriptor the code under test is releasing.
+        """
+        closed.append(descriptor)
+        real_close(descriptor)
+
+    monkeypatch.setattr(os, "fchmod", refuse_securing)
+    monkeypatch.setattr(os, "close", record_close)
+
+    with (
+        pytest.raises(CleanupError, match="failed to open cleanup lock") as excinfo,
+        advisory_lock(),
+    ):
+        pass
+
+    assert isinstance(excinfo.value.__cause__, OSError), (
+        "the securing failure was not preserved as the cause"
+    )
+    assert len(closed) == 1, f"the rejected descriptor was not closed: {closed!r}"

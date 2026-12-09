@@ -146,14 +146,32 @@ def test_unknown_toml_section_keys_are_rejected(tmp_path: Path, section: str) ->
         "[cleanup.pressure]\nenter_percent = 75\nexit_percent = 75\n",
         "[cleanup.critical]\nenter_percent = 80\nexit_percent = 70\n",
         "[cleanup.normal]\nstale_after = '0m'\n",
+        pytest.param('cleanup = "not a table"\n', id="cleanup-not-a-table"),
+        pytest.param(
+            "[cleanup.normal]\nstale_after = 1.5\n", id="duration-not-a-string"
+        ),
+        pytest.param(
+            "[cleanup.pressure]\nenter_percent = 80.5\n", id="percent-not-an-integer"
+        ),
+        pytest.param("[cleanup.unexpected]\nvalue = 1\n", id="unknown-cleanup-section"),
+        pytest.param(
+            "[cleanup.critical]\nenter_percent = 90\nexit_percent = 90\n",
+            id="critical-watermarks-inverted",
+        ),
     ],
 )
 def test_invalid_config_fails_safely(tmp_path: Path, contents: str) -> None:
-    """Unsafe watermarks and cutoffs fail while configuration is still loading."""
+    """Unsafe watermarks, shapes, and cutoffs fail while configuration loads."""
     path = tmp_path / "config.toml"
     path.write_text(contents, encoding="utf-8")
     with pytest.raises(ConfigError):
         load_config(path)
+
+
+def test_a_non_positive_duration_override_is_rejected(tmp_path: Path) -> None:
+    """A zero-second CLI cutoff cannot disable the retention floor."""
+    with pytest.raises(ConfigError, match=r"normal\.stale_after must be positive"):
+        load_config(tmp_path / "missing.toml", {"normal_stale_after": 0})
 
 
 @pytest.mark.parametrize(
