@@ -166,6 +166,61 @@ def test_no_wait_refuses_a_tree_another_holder_owns(
     )
 
 
+def _fake_cargo(tmp_path: Path) -> tuple[Path, Path]:
+    """Create a fake Cargo that records whether it was started.
+
+    Returns
+    -------
+    tuple[pathlib.Path, pathlib.Path]
+        The executable named ``cargo`` and its marker path.
+    """
+    marker = tmp_path / "cargo-started"
+    executable = tmp_path / "bin" / "cargo"
+    executable.parent.mkdir()
+    executable.write_text(f'#!/bin/sh\ntouch "{marker}"\n', encoding="utf-8")
+    executable.chmod(0o700)
+    return executable, marker
+
+
+@pytest.mark.parametrize("source", ["configured", "environment"])
+def test_an_alias_refuses_before_the_workload_starts(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    source: str,
+) -> None:
+    """A configured or environment alias is refused before execution."""
+    executable, marker = _fake_cargo(workspace)
+    if source == "configured":
+        config = workspace / ".cargo"
+        config.mkdir()
+        (config / "config.toml").write_text(
+            '[alias]\nci = "build --target-dir /cache/ci/target"\n',
+            encoding="utf-8",
+        )
+    else:
+        monkeypatch.setenv("CARGO_ALIAS_CI", "build --target-dir /cache/ci/target")
+
+    status = main(["--", str(executable), "+stable", "ci"])
+
+    assert status == EXIT_REFUSED, "the alias invocation was not refused"
+    assert not marker.exists(), "the workload started despite the alias refusal"
+    assert "alias" in capsys.readouterr().err, "the refusal did not name the alias"
+
+
+def test_an_unused_alias_does_not_block_a_build(workspace: Path) -> None:
+    """An alias that the invocation does not name leaves the build unaffected."""
+    executable, marker = _fake_cargo(workspace)
+    config = workspace / ".cargo"
+    config.mkdir()
+    (config / "config.toml").write_text('[alias]\nother = "build"\n', encoding="utf-8")
+
+    status = main(["--", str(executable), "build"])
+
+    assert status == 0, "an unused alias blocked a normal build"
+    assert marker.exists(), "the workload did not start"
+
+
 def test_changed_output_settings_refuse_the_start(
     workspace: Path,
     monkeypatch: pytest.MonkeyPatch,
