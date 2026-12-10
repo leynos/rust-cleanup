@@ -235,11 +235,10 @@ def test_a_failed_receipt_warns_once_and_never_raises(tmp_path: Path) -> None:
             False,
             {
                 ("kept", PROTECT_LEASE_HELD),
-                ("gone", DECISION_DELETED),
                 ("failed", DECISION_DELETION_FAILED),
                 ("stopped", DECISION_RECOVERY_WATERMARK),
             },
-            {("planned", DECISION_WOULD_DELETE)},
+            {("planned", DECISION_WOULD_DELETE), ("gone", DECISION_DELETED)},
             id="real-run",
         ),
         pytest.param(

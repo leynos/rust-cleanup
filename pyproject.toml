@@ -554,9 +554,6 @@ reason = "End-to-end workflow cases share the two-tree fixture but assert distin
 members = ["tests/test_reclamation.py", "tests/test_reclamation_leases.py"]
 reason = "Both suites import the same reclamation domain types to test different contracts; the explicit imports are not duplicated runtime logic. Imported locations: tests/test_reclamation.py:21-40, tests/test_reclamation_leases.py:17-30. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_planning_queries.py", "tests/test_planning_leases.py"]
-reason = "Both planning suites construct the production Planner with scripted ports to assert different query contracts; the shared constructor shape keeps each boundary readable. Imported locations: tests/test_planning_queries.py:39-44, tests/test_planning_leases.py:61-65. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["tests/test_lease_launcher.py", "tests/test_safety_regressions.py", "tests/test_state.py"]
 reason = "Each suite isolates Cargo or XDG environment variables independently so its contract cannot depend on another suite teardown order. Imported locations: tests/test_lease_launcher.py:50-52, tests/test_safety_regressions.py:98-98, tests/test_state.py:229-229. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
@@ -575,8 +572,8 @@ reason = "Both suites exercise Cargo wrapper and workspace resolution with real 
 unit = "tests/test_lease_faults.py"
 reason = "Fault cases independently arrange registry and marker state to assert distinct refusal and cleanup outcomes. Imported locations: tests/test_lease_faults.py:340-346. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_lease_faults.py::_unit", "tests/test_lease_registry.py::_unit"]
-reason = "Both helpers create one plain directory for a lease identity; they are independent fixtures in separate suites. Imported locations: tests/test_lease_faults.py:24-34, tests/test_lease_registry.py:48-58. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/test_lease_faults.py::_unit", "tests/test_lease_inspection.py::_unit", "tests/test_lease_registry.py::_unit"]
+reason = "The helper creates one plain directory for a lease identity; each suite keeps its own fixture beside its contracts. Imported locations: tests/test_lease_faults.py:27-37, tests/test_lease_inspection.py:20-30, tests/test_lease_registry.py:64-74. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_lease_edges.py", "tests/test_lease_registry.py"]
 reason = "Both suites build a registry and probe an unsafe entry; the repeated arrangement keeps each rejection fact readable. Imported locations: tests/test_lease_edges.py:249-268, tests/test_lease_registry.py:198-211. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
@@ -628,6 +625,13 @@ reason = "Both suites decode local receipts to assert different completed-decisi
 [[tool.duplication_gate.allow]]
 members = ["tests/test_lease_faults.py", "tests/test_lease_registry.py"]
 reason = "Both suites build private registries and one plain unit for distinct fault and protocol contracts; the small shared fixtures are not duplicated logic. Imported locations: tests/test_lease_faults.py:49-52, tests/test_lease_registry.py:45-48, tests/test_lease_registry.py:365-370, tests/test_lease_faults.py:211-215. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_resolution.py", "tests/test_cargo_wrapper.py", "tests/test_lease_edges.py"]
+reason = "Three resolution suites arrange real workspaces and assert distinct template, default-target, and unused-alias outcomes; the shared setup is the public resolver contract. Imported locations: tests/test_cargo_resolution.py:131-150, tests/test_lease_edges.py:89-102, tests/test_cargo_wrapper.py:139-150. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
+reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [build-system]
 requires = ["hatchling"]

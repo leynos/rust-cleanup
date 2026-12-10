@@ -23,13 +23,43 @@ from rust_cleanup.diagnostics import (
 from rust_cleanup.filesystem import ResolvedTarget
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.planning import Planner
-from rust_cleanup.reclaim import LeaseGuard, LeaseStatus, TargetCandidate
+from rust_cleanup.reclaim import (
+    ActiveBuildDetector,
+    LeaseGuard,
+    LeaseStatus,
+    TargetCandidate,
+)
 from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.plans import FilesystemPlan
+
+
+def _planner(
+    tmp_path: Path,
+    leases: LeaseGuard,
+    detector: ActiveBuildDetector | None = None,
+) -> Planner:
+    """Build the standard planner over the supplied lease port.
+
+    Returns
+    -------
+    Planner
+        A planner with deterministic test ports.
+    """
+    return Planner(
+        config=DEFAULT_CONFIG,
+        store=StateStore(tmp_path / "state.json"),
+        usage_getter=lambda _path: 50.0,
+        activity_getter=lambda _path: 100.0,
+        detector=InactiveBuilds() if detector is None else detector,
+        lock_probe=UnheldLocks(),
+        lease_probe=leases,
+        now=10000.0,
+        warn=lambda _message: None,
+    )
 
 
 def _plan(
@@ -44,17 +74,7 @@ def _plan(
     """
     target = make_target(tmp_path, "stale", 1)
     identity = synthetic_identity(tmp_path)
-    planner = Planner(
-        config=DEFAULT_CONFIG,
-        store=StateStore(tmp_path / "state.json"),
-        usage_getter=lambda _path: 50.0,
-        activity_getter=lambda _path: 100.0,
-        detector=InactiveBuilds(),
-        lock_probe=UnheldLocks(),
-        lease_probe=leases,
-        now=10000.0,
-        warn=lambda _message: None,
-    )
+    planner = _planner(tmp_path, leases)
     snapshot = planner.snapshot([ResolvedTarget(target, identity)])
     plan = planner.plan(identity, snapshot.grouped[identity])
     return list(plan.candidates), plan
@@ -91,17 +111,7 @@ def test_planning_observes_a_real_shared_lease(tmp_path: Path) -> None:
     assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the target"
     assert lease is not None, "an acquired lease returned no holder"
     try:
-        planner = Planner(
-            config=DEFAULT_CONFIG,
-            store=StateStore(tmp_path / "state.json"),
-            usage_getter=lambda _path: 50.0,
-            activity_getter=lambda _path: 100.0,
-            detector=InactiveBuilds(),
-            lock_probe=UnheldLocks(),
-            lease_probe=registry,
-            now=10000.0,
-            warn=lambda _message: None,
-        )
+        planner = _planner(tmp_path, registry)
         snapshot = planner.snapshot([ResolvedTarget(target, identity)])
         plan = planner.plan(identity, snapshot.grouped[identity])
     finally:
@@ -139,16 +149,8 @@ def test_the_build_check_outranks_the_lease_probe(tmp_path: Path) -> None:
     """A live build is named before a lease that would also protect it."""
     target = make_target(tmp_path, "stale", 1)
     identity = synthetic_identity(tmp_path)
-    planner = Planner(
-        config=DEFAULT_CONFIG,
-        store=StateStore(tmp_path / "state.json"),
-        usage_getter=lambda _path: 50.0,
-        activity_getter=lambda _path: 100.0,
-        detector=ProtectEverything(),
-        lock_probe=UnheldLocks(),
-        lease_probe=RefusingLeases(LeaseStatus.BUSY),
-        now=10000.0,
-        warn=lambda _message: None,
+    planner = _planner(
+        tmp_path, RefusingLeases(LeaseStatus.BUSY), detector=ProtectEverything()
     )
     snapshot = planner.snapshot([ResolvedTarget(target, identity)])
     plan = planner.plan(identity, snapshot.grouped[identity])

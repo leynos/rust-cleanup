@@ -271,6 +271,22 @@ def test_a_non_regular_lock_file_is_unknown(tmp_path: Path) -> None:
     )
 
 
+def _isolate_launcher_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cwd: Path
+) -> None:
+    """Keep the real launcher away from host Cargo configuration."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CARGO_HOME", str(tmp_path / "cargo-home"))
+    for variable in (
+        "CARGO_TARGET_DIR",
+        "CARGO_BUILD_TARGET_DIR",
+        "CARGO_BUILD_BUILD_DIR",
+        "CARGO_ALIAS_BUILD",
+    ):
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.chdir(cwd)
+
+
 def test_an_incompatible_registry_refusal_is_described(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -283,6 +299,7 @@ def test_an_incompatible_registry_refusal_is_described(
     (leases / MARKER_NAME).write_text("another version\n", encoding="utf-8")
     monkeypatch.setenv("XDG_STATE_HOME", str(state_home))
     workspace = make_workspace(tmp_path / "ws")
+    _isolate_launcher_environment(tmp_path, monkeypatch, workspace)
 
     status = main([
         "--",
@@ -307,7 +324,8 @@ def test_a_non_executable_workload_reports_its_status(
 ) -> None:
     """A workload that cannot be executed reports the shell status."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    monkeypatch.chdir(make_workspace(tmp_path / "ws"))
+    workspace = make_workspace(tmp_path / "ws")
+    _isolate_launcher_environment(tmp_path, monkeypatch, workspace)
     script = tmp_path / "script"
     script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     script.chmod(stat.S_IRUSR)

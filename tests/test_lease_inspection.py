@@ -1,0 +1,101 @@
+"""Contracts for read-only lease inspection and advisory sidecars.
+
+The registry's write path is covered in :mod:`test_lease_registry`; these
+cases pin the exact-path shared lease, the lock-table parser, and a non-fatal
+sidecar failure.
+"""
+
+import typing as typ
+from pathlib import Path
+from unittest import mock
+
+from rust_cleanup.lease_inspection import inspect_lock, lock_table_identities
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import pytest
+
+
+def _unit(tmp_path: Path) -> Path:
+    """Create a plain directory to lease.
+
+    Returns
+    -------
+    pathlib.Path
+        The managed unit.
+    """
+    unit = tmp_path / "build-tree"
+    unit.mkdir()
+    return unit.resolve()
+
+
+def test_a_shared_lease_keeps_the_exact_unit_after_marker_loss(
+    tmp_path: Path,
+) -> None:
+    """The build also locks its exact output, not only the current ancestor."""
+    outer = tmp_path / "cache"
+    outer.mkdir()
+    marker = outer / ".rustc_info.json"
+    marker.write_text("{}", encoding="utf-8")
+    child = outer / "build" / "target"
+    child.mkdir(parents=True)
+    (child / "CACHEDIR.TAG").touch()
+    registry = LeaseRegistry(tmp_path / "leases")
+    status, lease = registry.acquire_shared(child)
+    assert status is LeaseStatus.ACQUIRED, "the shared lease was refused"
+    assert lease is not None, "an acquired lease returned no holder"
+    try:
+        marker.unlink()
+        assert registry.inspect(child) is LeaseStatus.BUSY, (
+            "losing the ancestor marker exposed the exact build unit"
+        )
+    finally:
+        lease.release()
+    assert registry.inspect(child) is LeaseStatus.ACQUIRED, (
+        "the exact unit stayed leased after its holder released"
+    )
+
+
+def test_the_lock_table_matches_an_inode_across_devices(tmp_path: Path) -> None:
+    """Btrfs reports a superblock device that differs from os.stat."""
+    lock = tmp_path / "entry.lock"
+    lock.write_text("", encoding="utf-8")
+    status = lock.stat()
+    table = f"1: FLOCK ADVISORY WRITE 1 00:00:{status.st_ino} 0 EOF\n"
+
+    with mock.patch.object(Path, "open", mock.mock_open(read_data=table)):
+        identities = lock_table_identities()
+
+    assert identities == frozenset({str(status.st_ino)}), (
+        "the parser lost the inode when the device differed"
+    )
+    assert inspect_lock(lock, identities) is LeaseStatus.BUSY, (
+        "a held lock was missed because the device number differed"
+    )
+    assert inspect_lock(lock, frozenset()) is LeaseStatus.ACQUIRED, (
+        "an unlisted inode was reported as held"
+    )
+
+
+def test_a_sidecar_write_failure_is_non_fatal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed sidecar write leaves the lock usable and publishes no empty file."""
+    monkeypatch.setattr(
+        "rust_cleanup.lease_sidecar._write_bytes", lambda *_arguments: False
+    )
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = _unit(tmp_path)
+
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "a sidecar failure refused the lease"
+    assert lease is not None, "an acquired lease returned no holder"
+    lease.release()
+
+    assert not list(registry.directory.glob("*.unit")), (
+        "an incomplete sidecar was published"
+    )
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
+        "the lock was unusable after its sidecar failed"
+    )

@@ -32,7 +32,19 @@ class Lease:
     descriptor: int
     unit: Path
     on_release: cabc.Callable[[], None] | None = None
+    extra_descriptors: tuple[int, ...] = ()
     _released: bool = dataclasses.field(default=False)
+
+    @property
+    def descriptors(self) -> tuple[int, ...]:
+        """Every descriptor that keeps this lease protected.
+
+        Returns
+        -------
+        tuple[int, ...]
+            The primary descriptor followed by any exact-path extras.
+        """
+        return (self.descriptor, *self.extra_descriptors)
 
     def release(self) -> None:
         """Close this holder's descriptor, releasing its lock when last closed.
@@ -43,7 +55,8 @@ class Lease:
         if self._released:
             return
         self._released = True
-        os.close(self.descriptor)
+        for descriptor in self.descriptors:
+            os.close(descriptor)
         if self.on_release is not None:
             self.on_release()
 

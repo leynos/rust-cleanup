@@ -18,7 +18,6 @@ import typing as typ
 from rust_cleanup import discovery, sweep_discovery
 from rust_cleanup.diagnostics import CleanupOutcome
 from rust_cleanup.receipts import (
-    DECISION_DELETED,
     DECISION_DELETION_FAILED,
     DECISION_TARGET_UNRESOLVED,
     DECISION_WOULD_DELETE,
@@ -185,10 +184,6 @@ def record_receipts(
                 path=path,
             )
         return
-    for path in diagnostics.deleted_paths:
-        receipts.record(
-            sweep_id=sweep_id, mode=mode, decision=DECISION_DELETED, path=path
-        )
     for failure in diagnostics.deletion_failures:
         receipts.record(
             sweep_id=sweep_id,

@@ -9,7 +9,7 @@ target directory the cleaner may not share.
 
 import tomllib
 import typing as typ
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from rust_cleanup.cargo_settings import MANIFEST_PATH_OPTION, _argument_value
 from rust_cleanup.lease_identity import (
@@ -74,10 +74,10 @@ def _explicit_member(workspace: cabc.Mapping[str, object], relative: Path) -> bo
     """
     match workspace.get("members"):
         case list() as members:
-            path = PurePosixPath(str(relative))
+            # Cargo's explicit-member check compares raw path prefixes and does
+            # not expand member globs, so neither does this override.
             return any(
-                isinstance(member, str)
-                and (path.full_match(member) or _is_within(relative, member))
+                isinstance(member, str) and _is_within(relative, member)
                 for member in members
             )
         case _:

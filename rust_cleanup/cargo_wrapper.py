@@ -25,6 +25,7 @@ from rust_cleanup.cargo_env import (
     merge_chdir,
     option_value,
 )
+from rust_cleanup.cargo_supervision import hides_cargo
 from rust_cleanup.lease_identity import LeaseIdentityError
 
 if typ.TYPE_CHECKING:
@@ -90,22 +91,6 @@ def parse_invocation(
     )
 
 
-_WRAPPER_PROGRAMS = frozenset({
-    "chrt",
-    "doas",
-    "flatpak-spawn",
-    "ionice",
-    "nice",
-    "rustup",
-    "stdbuf",
-    "sudo",
-    "systemd-run",
-    "taskset",
-    "timeout",
-})
-_SHELL_PROGRAMS = frozenset({"bash", "dash", "fish", "sh", "zsh"})
-
-
 def _reject_unsupported_wrapper(command: list[str]) -> None:
     """Refuse a command that nests Cargo behind a wrapper we do not parse.
 
@@ -114,41 +99,8 @@ def _reject_unsupported_wrapper(command: list[str]) -> None:
     LeaseIdentityError
         If ``command`` invokes Cargo after a known wrapper or shell.
     """  # ruff: ignore[docstring-extraneous-exception] - _refuse_wrapper raises it.
-    if not command or Path(command[0]).name == CARGO_PROGRAM:
-        return
-    program = Path(command[0]).name
-    if _shell_runs_cargo(program, command) or _wrapper_runs_cargo(program, command):
+    if hides_cargo(command):
         _refuse_wrapper()
-
-
-def _shell_runs_cargo(program: str, command: list[str]) -> bool:
-    """Report whether a shell command string names Cargo.
-
-    Returns
-    -------
-    bool
-        Whether the shell's ``-c`` operand contains a Cargo invocation.
-    """
-    if program not in _SHELL_PROGRAMS:
-        return False
-    try:
-        index = command.index("-c")
-    except ValueError:
-        return False
-    return any("cargo" in word for word in command[index + 1 :])
-
-
-def _wrapper_runs_cargo(program: str, command: list[str]) -> bool:
-    """Report whether a known wrapper later names the Cargo program.
-
-    Returns
-    -------
-    bool
-        Whether Cargo appears after a recognized wrapper.
-    """
-    return program in _WRAPPER_PROGRAMS and any(
-        Path(word).name == CARGO_PROGRAM for word in command[1:]
-    )
 
 
 def _refuse_wrapper() -> None:

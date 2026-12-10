@@ -140,7 +140,8 @@ Tests script the ports instead of patching module attributes.
   under the lease. `lease_registry.py` implements the guard with persistent
   `flock` files; `lease_inspection.py` is its read-only query half;
   `lease_handle.py` owns one holder descriptor and `lease_sidecar.py` publishes
-  the advisory unit path; `cargo_env.py` interprets the GNU `env` wrapper;
+  the advisory unit path; `cargo_env.py` interprets the GNU `env` wrapper and
+  `cargo_supervision.py` refuses shells and process wrappers that hide Cargo;
   `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`, and
   `cargo_dirs.py` resolve and normalize units; `lease_launcher.py` is the
   build-side adapter.

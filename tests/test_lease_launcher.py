@@ -7,6 +7,7 @@ as any process that inherited it. These cases drive the command line against
 real temporary workspaces and real child processes.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -96,7 +97,9 @@ def test_an_unresolvable_invocation_is_refused_before_it_runs(
 
 
 def test_a_moved_working_directory_refuses_the_start(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A cwd renamed during the lease wait cannot be covered by the leases."""
     calls: list[int] = []
@@ -117,6 +120,10 @@ def test_a_moved_working_directory_refuses_the_start(
     status = main(["--", sys.executable, "-c", "raise SystemExit(0)"])
 
     assert status == EXIT_REFUSED, "a moved working directory was not refused"
+    assert len(calls) >= 2, "the working directory was never rechecked"
+    assert "working directory changed" in capsys.readouterr().err, (
+        "the refusal did not name the moved working directory"
+    )
 
 
 def test_a_missing_workload_command_is_refused(workspace: Path) -> None:
@@ -171,6 +178,32 @@ def test_an_unrecognized_executable_format_reports_status_126(
     assert status == EXIT_NOT_EXECUTABLE, (
         "an ENOEXEC workload reported the wrong status"
     )
+
+
+def test_inherited_lease_descriptors_reach_the_workload(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A nested launcher passes the outer lease descriptors on."""
+    outer = os.open(tmp_path / "outer-lease", os.O_CREAT | os.O_RDWR, 0o600)
+    os.set_inheritable(
+        outer,
+        True,  # ruff: ignore[boolean-positional-value-in-call] - the API is positional.
+    )
+    output = tmp_path / "fds"
+    script = (
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "Path(sys.argv[1]).write_text(os.environ['RUST_CLEANUP_LEASE_FDS'])\n"
+    )
+    monkeypatch.setenv("RUST_CLEANUP_LEASE_FDS", str(outer))
+    try:
+        status = main(["--", sys.executable, "-c", script, str(output)])
+    finally:
+        os.close(outer)
+
+    assert status == 0, "the nested launcher did not run the workload"
+    reported = output.read_text(encoding="utf-8").split(",")
+    assert str(outer) in reported, "the outer lease descriptor was dropped"
 
 
 def test_a_missing_workload_reports_the_shell_status(workspace: Path) -> None:
@@ -313,8 +346,8 @@ def test_a_busy_tree_is_waited_for_by_default(workspace: Path, tmp_path: Path) -
     script = (
         "from pathlib import Path\n"
         "import sys\n"
-        "Path(sys.argv[1]).write_text('started')\n"
         "from rust_cleanup.lease_launcher import main\n"
+        "Path(sys.argv[1]).write_text('started')\n"
         "raise SystemExit(main(['--', sys.executable, '-c', "
         "'import sys; from pathlib import Path; "
         'Path(sys.argv[1]).write_text("ran")\', sys.argv[2]]))\n'

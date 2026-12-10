@@ -23,6 +23,7 @@ an unleased one by itself.
 """
 
 import argparse
+import contextlib
 import errno
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
@@ -224,15 +225,37 @@ def _inherited_descriptors(
     """
     descriptors: list[int] = []
     for lease in leases:
+        for descriptor in lease.descriptors:
+            try:
+                os.set_inheritable(descriptor, _INHERITABLE)
+            except OSError:
+                print(
+                    "rust-cleanup-lease: cannot pass the build-tree lease to "
+                    "the workload",
+                    file=sys.stderr,
+                )
+                return None
+            descriptors.append(descriptor)
+    return tuple(descriptors)
+
+
+def _inherited_lease_descriptors() -> tuple[int, ...]:
+    """Return valid lease descriptors inherited from an outer launcher.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Descriptors named by ``RUST_CLEANUP_LEASE_FDS`` that are open.
+    """
+    configured = os.environ.get(LEASE_FDS_VARIABLE, "")
+    descriptors: list[int] = []
+    for value in configured.split(","):
         try:
-            os.set_inheritable(lease.descriptor, _INHERITABLE)
-        except OSError:
-            print(
-                "rust-cleanup-lease: cannot pass the build-tree lease to the workload",
-                file=sys.stderr,
-            )
-            return None
-        descriptors.append(lease.descriptor)
+            descriptor = int(value)
+            os.fstat(descriptor)
+        except ValueError, OSError:
+            continue
+        descriptors.append(descriptor)
     return tuple(descriptors)
 
 
@@ -287,9 +310,14 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
         If starting the workload fails for a reason other than a known
         shell-style status.
     """
-    descriptors = _inherited_descriptors(leases)
-    if descriptors is None:
+    own = _inherited_descriptors(leases)
+    if own is None:
         return EXIT_REFUSED
+    inherited = _inherited_lease_descriptors()
+    for descriptor in inherited:
+        with contextlib.suppress(OSError):
+            os.set_inheritable(descriptor, _INHERITABLE)
+    descriptors = tuple(dict.fromkeys((*inherited, *own)))
     environment = _child_environment(descriptors)
     try:
         with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - operator's argv, no shell.

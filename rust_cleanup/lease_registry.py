@@ -21,6 +21,7 @@ exclusive lease without waiting. ``flock`` reports an incompatible holder as
 unknown rather than as free, so the cleaner preserves the tree.
 """
 
+import contextlib
 import errno
 import fcntl
 import os
@@ -217,10 +218,49 @@ class LeaseRegistry:
             # an exclusive (deletion) acquisition refuses for this reason; a
             # build legitimately leases ancestors such as the filesystem root.
             return LeaseStatus.UNKNOWN, None
-        descriptor = self._open_if_usable(unit)
-        if descriptor is None:
-            return LeaseStatus.UNKNOWN, None
-        return self._lock(descriptor, unit, operation, wait=wait)
+        targets = (
+            (unit,)
+            if operation == fcntl.LOCK_EX
+            else tuple(dict.fromkeys((unit, candidate)))
+        )
+        status, descriptors = self._lock_targets(targets, operation, wait=wait)
+        if status is not LeaseStatus.ACQUIRED or not descriptors:
+            return status, None
+        return LeaseStatus.ACQUIRED, Lease(
+            descriptors[0],
+            unit,
+            self._invalidate_lock_table,
+            extra_descriptors=tuple(descriptors[1:]),
+        )
+
+    def _lock_targets(
+        self, targets: tuple[Path, ...], operation: int, *, wait: bool
+    ) -> tuple[LeaseStatus, list[int]]:
+        """Lock every target, releasing a partial acquisition on failure.
+
+        Returns
+        -------
+        tuple[LeaseStatus, list[int]]
+            The status and the held descriptors.
+        """
+        descriptors: list[int] = []
+        for target in targets:
+            descriptor = self._open_if_usable(target)
+            if descriptor is None:
+                _close_all(descriptors)
+                return LeaseStatus.UNKNOWN, []
+            try:
+                status = _flock(descriptor, operation, wait=wait)
+            except BaseException:
+                os.close(descriptor)
+                _close_all(descriptors)
+                raise
+            if status is not LeaseStatus.ACQUIRED:
+                os.close(descriptor)
+                _close_all(descriptors)
+                return status, []
+            descriptors.append(descriptor)
+        return LeaseStatus.ACQUIRED, descriptors
 
     def _locate(self, path: Path) -> tuple[Path, Path, Path] | None:
         """Return the unit, candidate, and registry paths.
@@ -251,28 +291,6 @@ class LeaseRegistry:
         if not self._is_usable():
             return None
         return self._open_lock(unit)
-
-    def _lock(
-        self, descriptor: int, unit: Path, operation: int, *, wait: bool
-    ) -> tuple[LeaseStatus, Lease | None]:
-        """Apply one lock operation, closing the descriptor unless it is held.
-
-        Returns
-        -------
-        tuple[LeaseStatus, Lease | None]
-            The status, and the held lease when it was acquired.
-        """
-        try:
-            status = _flock(descriptor, operation, wait=wait)
-        except BaseException:
-            os.close(descriptor)
-            raise
-        if status is not LeaseStatus.ACQUIRED:
-            os.close(descriptor)
-            return status, None
-        return LeaseStatus.ACQUIRED, Lease(
-            descriptor, unit, self._invalidate_lock_table
-        )
 
     def _is_usable(self) -> bool:
         """Return whether the registry is private, owned, and versioned.
@@ -330,6 +348,13 @@ class LeaseRegistry:
             return None
         publish_unit(self.directory, unit)
         return descriptor
+
+
+def _close_all(descriptors: list[int]) -> None:
+    """Close every descriptor in a partial acquisition."""
+    for descriptor in descriptors:
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
 
 
 def _inside(registry: Path, candidate: Path) -> bool:

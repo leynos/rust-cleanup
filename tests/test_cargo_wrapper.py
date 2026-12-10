@@ -63,16 +63,23 @@ def test_a_non_cargo_argument_named_cargo_is_not_a_wrapper(
     )
 
 
-def test_shell_wrapped_cargo_is_refused(tmp_path: Path) -> None:
-    """A shell command string that runs Cargo cannot have its arguments leased."""
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("sh", "-c", "cargo build --target-dir /x"), id="short-c"),
+        pytest.param(("bash", "-lc", "cargo build --target-dir /x"), id="combined-c"),
+        pytest.param(("setsid", "cargo", "build"), id="setsid"),
+        pytest.param(("nohup", "cargo", "build"), id="nohup"),
+    ],
+)
+def test_shell_wrapped_cargo_is_refused(
+    tmp_path: Path, arguments: tuple[str, ...]
+) -> None:
+    """A shell or process wrapper that runs Cargo cannot have it leased."""
     workspace = make_workspace(tmp_path / "ws")
 
     with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
-        resolve_build_directories(
-            workspace,
-            ("sh", "-c", "cargo build --target-dir /x"),
-            cargo_environment(tmp_path),
-        )
+        resolve_build_directories(workspace, arguments, cargo_environment(tmp_path))
 
 
 def test_cargo_behind_another_wrapper_is_refused(tmp_path: Path) -> None:

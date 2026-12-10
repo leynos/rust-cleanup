@@ -13,13 +13,20 @@ import pytest
 from fault_support import fail_with_os_error
 
 from rust_cleanup import lease_marker
-from rust_cleanup.lease_marker import MARKER_NAME, create_marker, read_marker
+from rust_cleanup.lease_marker import (
+    MARKER_CONTENT,
+    MARKER_NAME,
+    create_marker,
+    read_marker,
+)
 
 
 def test_a_symlinked_marker_is_unreadable(tmp_path: Path) -> None:
     """A marker link is not followed."""
+    target = tmp_path / "elsewhere"
+    target.write_text(MARKER_CONTENT, encoding="utf-8")
     marker = tmp_path / MARKER_NAME
-    marker.symlink_to(tmp_path / "elsewhere")
+    marker.symlink_to(target)
 
     assert read_marker(marker) is None, "a symlinked marker was read"
 
@@ -55,39 +62,20 @@ def test_a_marker_publication_failure_is_reported(
         "link": (lease_marker.os, "link"),
     }[failure]
 
-    def fail(*_arguments: object, **_keywords: object) -> None:
-        """Fail the selected publication step.
-
-        Raises
-        ------
-        OSError
-            Always.
-        """
-        raise OSError(errno.EIO, failure)
-
-    monkeypatch.setattr(target[0], target[1], fail)
+    monkeypatch.setattr(target[0], target[1], fail_with_os_error(failure, errno.EIO))
 
     assert not create_marker(tmp_path / MARKER_NAME), (
         f"a marker with a failed {failure} was accepted"
     )
+    assert not list(tmp_path.iterdir()), "a failed publication left files behind"
 
 
 def test_marker_cleanup_failure_does_not_mask_the_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A cleanup failure after a link failure cannot escape the publication."""
-    monkeypatch.setattr(
-        lease_marker.os,
-        "link",
-        lambda *_arguments: (_ for _ in ()).throw(OSError(errno.EIO, "link")),
-    )
-    monkeypatch.setattr(
-        Path,
-        "unlink",
-        lambda *_arguments, **_keywords: (_ for _ in ()).throw(
-            OSError(errno.EROFS, "read-only")
-        ),
-    )
+    monkeypatch.setattr(lease_marker.os, "link", fail_with_os_error("link", errno.EIO))
+    monkeypatch.setattr(Path, "unlink", fail_with_os_error("read-only", errno.EROFS))
 
     assert not create_marker(tmp_path / MARKER_NAME), (
         "a marker whose cleanup failed was accepted or raised"
