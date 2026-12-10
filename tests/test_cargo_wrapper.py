@@ -48,14 +48,24 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
     )
 
 
-def test_a_non_cargo_argument_named_cargo_is_not_a_wrapper(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("git", "add", "docs/cargo"), id="path-argument"),
+        pytest.param(
+            ("setsid", "bash", "-lc", "printf '%s\\n' hello"),
+            id="nested-shell",
+        ),
+    ],
+)
+def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
+    tmp_path: Path, arguments: tuple[str, ...]
 ) -> None:
-    """A path argument named cargo does not make the command a wrapper."""
+    """A path argument or shell command that names no Cargo stays resolvable."""
     workspace = make_workspace(tmp_path / "ws")
 
     directories = resolve_build_directories(
-        workspace, ("git", "add", "docs/cargo"), cargo_environment(tmp_path)
+        workspace, arguments, cargo_environment(tmp_path)
     )
 
     assert directories.target_dir == workspace / "target", (
@@ -70,6 +80,14 @@ def test_a_non_cargo_argument_named_cargo_is_not_a_wrapper(
         pytest.param(("bash", "-lc", "cargo build --target-dir /x"), id="combined-c"),
         pytest.param(("setsid", "cargo", "build"), id="setsid"),
         pytest.param(("nohup", "cargo", "build"), id="nohup"),
+        pytest.param(
+            ("setsid", "bash", "-lc", "cargo build --target-dir /x"),
+            id="setsid-shell",
+        ),
+        pytest.param(
+            ("timeout", "600", "sh", "-c", "cargo build --target-dir /x"),
+            id="timeout-shell",
+        ),
     ],
 )
 def test_shell_wrapped_cargo_is_refused(

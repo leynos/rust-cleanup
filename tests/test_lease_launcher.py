@@ -256,6 +256,41 @@ def _fake_cargo(tmp_path: Path) -> tuple[Path, Path]:
     return executable, marker
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("setsid", "cargo", "build"), id="setsid-cargo"),
+        pytest.param(
+            ("bash", "-lc", "cargo build --target-dir /cache/ci/target"),
+            id="shell-command",
+        ),
+        pytest.param(
+            ("setsid", "bash", "-lc", "cargo build --target-dir /cache/ci/target"),
+            id="setsid-shell-command",
+        ),
+    ],
+)
+def test_a_wrapper_hiding_cargo_refuses_before_the_workload_starts(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    arguments: tuple[str, ...],
+) -> None:
+    """A nested shell or process wrapper is refused before execution."""
+    executable, marker = _fake_cargo(workspace.parent)
+    monkeypatch.setenv(
+        "PATH", os.pathsep.join((str(executable.parent), os.environ.get("PATH", "")))
+    )
+
+    status = main(["--", *arguments])
+
+    assert status == EXIT_REFUSED, "the wrapped Cargo invocation was not refused"
+    assert not marker.exists(), "the workload started despite the wrapper refusal"
+    assert "unsupported wrapper" in capsys.readouterr().err, (
+        "the refusal did not explain the unsupported wrapper"
+    )
+
+
 @pytest.mark.parametrize("source", ["configured", "environment"])
 def test_an_alias_refuses_before_the_workload_starts(
     workspace: Path,

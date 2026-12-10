@@ -56,18 +56,27 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
     program = Path(command[0]).name
-    return _shell_runs_cargo(program, command) or _wrapper_runs_cargo(program, command)
+    return _shell_runs_cargo(command) or _wrapper_runs_cargo(program, command)
 
 
-def _shell_runs_cargo(program: str, command: cabc.Sequence[str]) -> bool:
-    """Report whether a shell command string names Cargo.
+def _shell_runs_cargo(command: cabc.Sequence[str]) -> bool:
+    """Report whether any shell in the command string names Cargo.
+
+    A process wrapper can put the shell after its own name, as in
+    ``setsid bash -lc 'cargo build'``, so every word is considered. The
+    over-approximation refuses a command whose arguments merely mention
+    Cargo, which is the safe direction for a lease refusal.
 
     Returns
     -------
     bool
-        Whether an option cluster containing ``c`` has a Cargo operand.
+        Whether a shell option cluster containing ``c`` has a Cargo operand.
     """
-    return program in _SHELL_PROGRAMS and _shell_command_runs_cargo(command)
+    return any(
+        Path(word).name in _SHELL_PROGRAMS
+        and _shell_command_runs_cargo(command[index:])
+        for index, word in enumerate(command)
+    )
 
 
 def _shell_command_runs_cargo(command: cabc.Sequence[str]) -> bool:
