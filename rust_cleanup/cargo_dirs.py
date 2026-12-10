@@ -309,8 +309,9 @@ def resolve_build_directories(
         Working directory the managed invocation starts in.
     arguments : collections.abc.Sequence[str]
         The invocation's arguments, inspected for Cargo's naming options. The
-        launcher passes the whole wrapped command line, so an option nested
-        inside a wrapper is still seen.
+        launcher passes the whole wrapped command line, so a direct Cargo
+        invocation and one beneath GNU ``env`` expose those options. An
+        opaque wrapper or non-Cargo program hides them.
     environment : collections.abc.Mapping[str, str]
         Environment the invocation inherits.
 

@@ -8,6 +8,7 @@ arrangement in one place so neither suite can quietly fork the fixture shape.
 import contextlib
 import os
 import shutil
+import signal
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it starts the launcher under test.
 import sys
 import time
@@ -161,10 +162,10 @@ def run_blocked_child(
 ) -> None:
     """Run a child that must block until ``lease`` is released, then finish.
 
-    The child writes ``started`` before it requests the lease. Waiting for that
-    file and then holding the lease through a short grace period proves the
-    child really blocked; a non-blocking regression writes the marker inside
-    the grace period and fails.
+    The child reports ``BUSY`` from a non-blocking request and then writes
+    ``started`` before its blocking request. Waiting for that file and holding
+    the lease through a short grace period proves the child really blocked; a
+    non-blocking regression writes the marker inside the grace period.
 
     Parameters
     ----------
@@ -250,6 +251,8 @@ def start_barrier_build(tmp_path: Path, target_workspace: Path) -> BarrierBuild:
         "ready.write_text('ready')\n"
         "while not release.exists():\n"
         "    time.sleep(0.02)\n"
+        "artefact = sentinel.parent / 'build.o'\n"
+        "assert artefact.read_text() == sentinel.parent.parent.name\n"
         "sentinel.write_text('built')\n"
     )
     launcher = start_launcher(
@@ -267,8 +270,11 @@ def start_barrier_build(tmp_path: Path, target_workspace: Path) -> BarrierBuild:
     return BarrierBuild(launcher, ready, release, sentinel)
 
 
-def launcher_environment(tmp_path: Path) -> dict[str, str]:
+def launcher_environment(tmp_path: Path, cwd: Path) -> dict[str, str]:
     """Return an isolated environment for one launcher child.
+
+    The target is pinned to the fixture workspace so an ancestor Cargo config
+    cannot redirect the lease away from the tree the test seeds.
 
     Returns
     -------
@@ -280,12 +286,9 @@ def launcher_environment(tmp_path: Path) -> dict[str, str]:
         "CARGO_HOME": str(tmp_path / "cargo-home"),
         "HOME": str(tmp_path / "home"),
         "XDG_STATE_HOME": str(tmp_path / "state"),
+        "CARGO_TARGET_DIR": str(cwd / "target"),
     }
-    for variable in (
-        "CARGO_TARGET_DIR",
-        "CARGO_BUILD_TARGET_DIR",
-        "CARGO_BUILD_BUILD_DIR",
-    ):
+    for variable in ("CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
         environment.pop(variable, None)
     return environment
 
@@ -306,10 +309,28 @@ def start_launcher(
     return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
         [sys.executable, "-c", LAUNCHER, "--", *command_tail],
         cwd=cwd,
-        env=launcher_environment(tmp_path),
+        env=launcher_environment(tmp_path, cwd),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        start_new_session=True,
     )
+
+
+def terminate_launcher(launcher: subprocess.Popen[bytes]) -> None:
+    """Terminate a launcher's process group and reap it.
+
+    The workload is the launcher's child and inherits its output pipes, so a
+    timeout must end the whole group rather than only the launcher.
+    """
+    if launcher.poll() is None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(launcher.pid, signal.SIGTERM)
+    try:
+        launcher.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(launcher.pid, signal.SIGKILL)
+        launcher.communicate()
 
 
 class SharedProbeDeleter:

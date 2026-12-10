@@ -144,7 +144,8 @@ Tests script the ports instead of patching module attributes.
   `cargo_supervision.py` refuses shells and process wrappers that hide Cargo;
   `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`, and
   `cargo_dirs.py` resolve and normalize units; `lease_launcher.py` is the
-  build-side adapter.
+  build-side adapter, `lease_handoff.py` validates and passes descriptors to
+  the workload, and `lease_lock.py` maps kernel `flock` outcomes.
 - `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
   `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
@@ -165,7 +166,8 @@ following boundaries when changing it:
   marker atomically and reads it without blocking.
 - `lease_launcher` takes leases before starting the workload and passes the
   descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
-  that would lose the outer lifetime.
+  that would lose the outer lifetime. `lease_handoff` accepts an inherited
+  descriptor only when it names a regular file above the standard streams.
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. Only the reclaimer's exclusive acquisition
   authorizes deletion, and it must be held through the removal.

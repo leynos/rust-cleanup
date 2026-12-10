@@ -200,19 +200,21 @@ def record_receipts(
         )
 
 
-def close_receipts(receipts: ReceiptPort | None) -> None:
-    """Close the concrete local receipt sink however the sweep ends.
+def close_receipts(receipts: ReceiptPort | None, *, owned: bool) -> None:
+    """Close the receipt sink only when the sweep created it.
 
-    Only :class:`~rust_cleanup.receipts.LocalReceipts` owns a descriptor; the
-    receipt port has no ``close`` contract, so an injected sink is left to its
-    owner.
+    Only :class:`~rust_cleanup.receipts.LocalReceipts` owns a descriptor, and
+    the receipt port has no ``close`` contract. A sink the caller injected
+    remains with its owner even when it is concrete.
 
     Parameters
     ----------
     receipts : ReceiptPort | None
         Receipt sink, or ``None`` when the run cannot anchor one.
+    owned : bool
+        Whether this sweep created ``receipts`` and must close it.
     """
-    if isinstance(receipts, LocalReceipts):
+    if owned and isinstance(receipts, LocalReceipts):
         receipts.close()
 
 

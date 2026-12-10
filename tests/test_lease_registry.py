@@ -246,7 +246,8 @@ def test_a_registry_inside_a_deletion_candidate_is_refused(
 def test_an_incompatible_registry_marker_is_unknown(tmp_path: Path) -> None:
     """Participants with different registry versions must not interoperate."""
     registry = LeaseRegistry(tmp_path / "leases")
-    registry.directory.mkdir()
+    registry.directory.mkdir(mode=0o700)
+    registry.directory.chmod(0o700)
     (registry.directory / MARKER_NAME).write_text("another version\n", encoding="utf-8")
 
     assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
@@ -324,6 +325,8 @@ def test_a_child_process_can_wait_for_the_cleaner_to_finish(
         "from rust_cleanup.lease_registry import LeaseRegistry\n"
         "from rust_cleanup.reclaim import LeaseStatus\n"
         "registry = LeaseRegistry(Path(sys.argv[1]))\n"
+        "contended, _ = registry.acquire_shared(Path(sys.argv[2]), wait=False)\n"
+        "assert contended is LeaseStatus.BUSY, contended\n"
         "Path(sys.argv[4]).write_text('started', encoding='utf-8')\n"
         "status, held = registry.acquire_shared(Path(sys.argv[2]), wait=True)\n"
         "assert status is LeaseStatus.ACQUIRED, status\n"

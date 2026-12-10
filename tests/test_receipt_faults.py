@@ -8,6 +8,7 @@ import errno
 import os
 import types
 import typing as typ
+from pathlib import Path
 
 import pytest
 from fault_support import fail_with_os_error
@@ -18,7 +19,6 @@ from rust_cleanup.receipts import LocalReceipts
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
 
 def _record(
@@ -109,9 +109,14 @@ def test_receipt_retention_tolerates_an_unremovable_entry(tmp_path: Path) -> Non
         directory, warn=lambda _message: None, keep_files=1, max_bytes=1 << 20
     )
 
-    _record(sink, tmp_path / "target", sweep_id="run_new")
+    try:
+        _record(sink, tmp_path / "target", sweep_id="run_new")
 
-    assert (directory / "run_new.jsonl").is_file(), "the new receipt was not written"
+        assert (directory / "run_new.jsonl").is_file(), (
+            "the new receipt was not written"
+        )
+    finally:
+        sink.close()
 
 
 def test_receipt_pruning_survives_a_glob_failure(
@@ -132,11 +137,14 @@ def test_receipt_pruning_survives_a_glob_failure(
 
     monkeypatch.setattr(receipts, "_receipt_files", refuse_glob)
 
-    _record(sink, tmp_path / "target", sweep_id="run_new")
+    try:
+        _record(sink, tmp_path / "target", sweep_id="run_new")
 
-    assert (tmp_path / "receipts" / "run_new.jsonl").is_file(), (
-        "a glob failure stopped the receipt"
-    )
+        assert (tmp_path / "receipts" / "run_new.jsonl").is_file(), (
+            "a glob failure stopped the receipt"
+        )
+    finally:
+        sink.close()
 
 
 def test_truncation_with_an_unusable_directory_warns(tmp_path: Path) -> None:
@@ -194,12 +202,19 @@ def test_a_short_write_completes_the_line(
         """
         return real_write(descriptor, data[:1])
 
-    monkeypatch.setattr(receipts.os, "write", write_one_byte)
-    _record(sink, tmp_path / "target")
+    monkeypatch.setattr(
+        receipts,
+        "os",
+        types.SimpleNamespace(**{**vars(os), "write": write_one_byte}),
+    )
+    try:
+        _record(sink, tmp_path / "target")
 
-    records = decode_receipts(tmp_path / "receipts")
-    assert len(records) == 1, f"the short write produced {len(records)} records"
-    assert records[0]["decision"] == "deleted", "the short write corrupted the line"
+        records = decode_receipts(tmp_path / "receipts")
+        assert len(records) == 1, f"the short write produced {len(records)} records"
+        assert records[0]["decision"] == "deleted", "the short write corrupted the line"
+    finally:
+        sink.close()
 
 
 def test_no_line_follows_the_truncation_marker(tmp_path: Path) -> None:
@@ -207,8 +222,10 @@ def test_no_line_follows_the_truncation_marker(tmp_path: Path) -> None:
     sink = LocalReceipts(
         tmp_path / "receipts", warn=lambda _message: None, max_bytes=400
     )
-    _record(sink, tmp_path / ("x" * 300))
-    _record(sink, tmp_path / "short")
+    # Fixed path lengths keep the short second line inside the remaining
+    # budget, so only the truncation guard can reject it.
+    _record(sink, Path("/" + "x" * 300))
+    _record(sink, Path("/short"))
     sink.close()
 
     records = decode_receipts(tmp_path / "receipts")
@@ -239,12 +256,24 @@ def test_a_close_failure_does_not_escape_the_warning(
     """A close error during failure handling still emits one warning."""
     warnings: list[str] = []
     sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append)
+    real_close = os.close
 
-    fail = fail_with_os_error("write and close failed", errno.EIO)
+    def close_then_fail(descriptor: int) -> None:
+        """Release the descriptor, then report a close failure.
+
+        Raises
+        ------
+        OSError
+            Always, after the descriptor is closed.
+        """
+        real_close(descriptor)
+        raise OSError(errno.EIO, "write and close failed")
+
+    fail = fail_with_os_error("write failed", errno.EIO)
     monkeypatch.setattr(
         receipts,
         "os",
-        types.SimpleNamespace(**{**vars(os), "write": fail, "close": fail}),
+        types.SimpleNamespace(**{**vars(os), "write": fail, "close": close_then_fail}),
     )
     _record(sink, tmp_path / "target")
 

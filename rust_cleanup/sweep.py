@@ -7,8 +7,7 @@ ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
 is sequencing and composition.
 
 This is the composition point for the library entry point: it wires missing
-adapters and returns observed diagnostics in
-:class:`~rust_cleanup.diagnostics.CleanupOutcome`, writing nothing itself.
+adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
 """
 
 import typing as typ
@@ -199,6 +198,7 @@ class _CleanupSweep:
         # The registry identity is shared with the launcher, which always
         # derives it from the environment; receipts must not split it.
         self.lease_guard = run.lease_guard or LeaseRegistry()
+        self._owns_receipts = run.receipts is None
         self.receipts = run.receipts or LocalReceipts(
             state_directory / RECEIPT_DIR_NAME, warn=self.warn
         )
@@ -290,7 +290,7 @@ class _CleanupSweep:
                 omissions=(*scan.omissions, *escaped),
             )
         finally:
-            close_receipts(self.receipts)
+            close_receipts(self.receipts, owned=self._owns_receipts)
         self.events.emit(
             "sweep",
             "finish",

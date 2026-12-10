@@ -19,6 +19,7 @@ from test_lease_workflow_support import (
     receipts,
     run_sweep,
     start_barrier_build,
+    terminate_launcher,
     wait_for,
     workspace,
 )
@@ -118,12 +119,15 @@ def test_a_queued_managed_build_keeps_its_tree_while_an_equal_control_is_reclaim
             "the control deletion was not receipted"
         )
     finally:
-        build.release.write_text("release", encoding="utf-8")
+        try:
+            build.release.write_text("release", encoding="utf-8")
+        except BaseException:
+            terminate_launcher(build.launcher)
+            raise
         try:
             _out, error = build.launcher.communicate(timeout=BARRIER_TIMEOUT)
         except subprocess.TimeoutExpired:
-            build.launcher.kill()
-            build.launcher.communicate()
+            terminate_launcher(build.launcher)
             raise
     assert build.launcher.returncode == 0, error.decode()
     assert build.sentinel.exists(), (

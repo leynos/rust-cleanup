@@ -225,13 +225,7 @@ def test_every_named_target_directory_is_leased(tmp_path: Path) -> None:
 
 
 def _assert_config_refused(tmp_path: Path, body: str, match: str) -> None:
-    """Assert that a workspace config is refused with ``match``.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the resolver accepts the configuration.
-    """  # ruff: ignore[docstring-extraneous-exception] - pytest.raises handles it.
+    """Assert that a workspace config is refused with ``match``."""
     root = make_workspace(tmp_path / "ws")
     write_config(root, body)
     with pytest.raises(LeaseIdentityError, match=match):

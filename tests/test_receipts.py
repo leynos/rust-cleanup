@@ -8,6 +8,7 @@ performs.
 """
 
 import os
+import typing as typ
 from pathlib import Path
 
 import pytest
@@ -33,18 +34,39 @@ from rust_cleanup.sweep_telemetry import (
     record_unresolved_receipts,
 )
 
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
-def _receipts(tmp_path: Path, **options: int) -> tuple[LocalReceipts, list[str]]:
-    """Return a receipts sink and the warnings it produced.
+    type ReceiptFactory = cabc.Callable[..., tuple[LocalReceipts, list[str]]]
 
-    Returns
-    -------
-    tuple[LocalReceipts, list[str]]
-        The sink and its warning sink.
+
+@pytest.fixture
+def make_receipts(tmp_path: Path) -> cabc.Iterator[ReceiptFactory]:
+    """Return a factory that closes every sink it creates at teardown.
+
+    Yields
+    ------
+    ReceiptFactory
+        A factory whose sinks are closed after the test.
     """
-    warnings: list[str] = []
-    receipts = LocalReceipts(tmp_path / "receipts", warn=warnings.append, **options)
-    return receipts, warnings
+    created: list[LocalReceipts] = []
+
+    def make(**options: int) -> tuple[LocalReceipts, list[str]]:
+        """Create one receipt sink and register it for closing.
+
+        Returns
+        -------
+        tuple[LocalReceipts, list[str]]
+            The sink and its warning sink.
+        """
+        warnings: list[str] = []
+        sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append, **options)
+        created.append(sink)
+        return sink, warnings
+
+    yield make
+    for sink in created:
+        sink.close()
 
 
 def _diagnostics(tmp_path: Path) -> FilesystemDiagnostics:
@@ -78,9 +100,11 @@ def _diagnostics(tmp_path: Path) -> FilesystemDiagnostics:
     return diagnostics
 
 
-def test_a_receipt_names_the_sweep_path_mode_and_decision(tmp_path: Path) -> None:
+def test_a_receipt_names_the_sweep_path_mode_and_decision(
+    tmp_path: Path, make_receipts: ReceiptFactory
+) -> None:
     """The local receipt is resolvable without carrying unrelated context."""
-    receipts, warnings = _receipts(tmp_path)
+    receipts, warnings = make_receipts()
     receipts.record(
         sweep_id="run_abc123",
         mode="pressure",
@@ -105,9 +129,11 @@ def test_a_receipt_names_the_sweep_path_mode_and_decision(tmp_path: Path) -> Non
     )
 
 
-def test_a_surrogate_escaped_path_round_trips(tmp_path: Path) -> None:
+def test_a_surrogate_escaped_path_round_trips(
+    tmp_path: Path, make_receipts: ReceiptFactory
+) -> None:
     """A filename with an undecodable byte is preserved as a JSON escape."""
-    receipts, _warnings = _receipts(tmp_path)
+    receipts, _warnings = make_receipts()
     path = Path(os.fsdecode(b"target-\xff"))
 
     receipts.record(
@@ -123,9 +149,11 @@ def test_a_surrogate_escaped_path_round_trips(tmp_path: Path) -> None:
     )
 
 
-def test_a_receipt_rejects_values_outside_its_vocabulary(tmp_path: Path) -> None:
+def test_a_receipt_rejects_values_outside_its_vocabulary(
+    tmp_path: Path, make_receipts: ReceiptFactory
+) -> None:
     """A path-like decision or an unbounded sweep token is never written."""
-    receipts, _warnings = _receipts(tmp_path)
+    receipts, _warnings = make_receipts()
 
     receipts.record(
         sweep_id="../../etc/passwd",
@@ -143,9 +171,11 @@ def test_a_receipt_rejects_values_outside_its_vocabulary(tmp_path: Path) -> None
     assert not (tmp_path / "receipts").exists(), "an invalid receipt was written"
 
 
-def test_receipts_are_private_to_the_owner(tmp_path: Path) -> None:
+def test_receipts_are_private_to_the_owner(
+    tmp_path: Path, make_receipts: ReceiptFactory
+) -> None:
     """The directory and its files are owner-only."""
-    receipts, _warnings = _receipts(tmp_path)
+    receipts, _warnings = make_receipts()
     receipts.record(
         sweep_id="run_abc123",
         mode="normal",
@@ -161,10 +191,10 @@ def test_receipts_are_private_to_the_owner(tmp_path: Path) -> None:
 
 
 def test_receipts_stop_at_the_byte_bound_and_mark_truncation(
-    tmp_path: Path,
+    tmp_path: Path, make_receipts: ReceiptFactory
 ) -> None:
     """A large sweep cannot grow its receipt without bound."""
-    receipts, _warnings = _receipts(tmp_path, max_bytes=600)
+    receipts, _warnings = make_receipts(max_bytes=600)
 
     for index in range(100):
         receipts.record(
@@ -181,7 +211,9 @@ def test_receipts_stop_at_the_byte_bound_and_mark_truncation(
     assert records[-1].get("truncated") is True, "the truncated receipt did not say so"
 
 
-def test_receipts_retain_only_the_newest_sweeps(tmp_path: Path) -> None:
+def test_receipts_retain_only_the_newest_sweeps(
+    tmp_path: Path, make_receipts: ReceiptFactory
+) -> None:
     """Old sweep files are removed rather than accumulating for ever."""
     directory = tmp_path / "receipts"
     directory.mkdir()
@@ -189,7 +221,7 @@ def test_receipts_retain_only_the_newest_sweeps(tmp_path: Path) -> None:
         old = directory / f"run_old{index}.jsonl"
         old.write_text("{}\n", encoding="utf-8")
         os.utime(old, (index, index))
-    receipts, _warnings = _receipts(tmp_path, keep_files=2)
+    receipts, _warnings = make_receipts(keep_files=2)
 
     receipts.record(
         sweep_id="run_new",
@@ -228,54 +260,79 @@ def test_a_failed_receipt_warns_once_and_never_raises(tmp_path: Path) -> None:
     assert "receipt" in warnings[0], "the warning did not name receipts"
 
 
+class _ProjectionCase(typ.NamedTuple):
+    """One projection mode and the decisions it must include or omit.
+
+    Attributes
+    ----------
+    dry_run : bool
+        Whether the projection only plans its deletions.
+    present : set[tuple[str, str]]
+        Candidate names and decisions that must appear.
+    absent : set[tuple[str, str]]
+        Candidate names and decisions that must not appear.
+    """
+
+    dry_run: bool
+    present: set[tuple[str, str]]
+    absent: set[tuple[str, str]]
+
+
 @pytest.mark.parametrize(
-    ("dry_run", "present", "absent"),
+    "case",
     [
         pytest.param(
-            False,
-            {
-                ("kept", PROTECT_LEASE_HELD),
-                ("failed", DECISION_DELETION_FAILED),
-                ("stopped", DECISION_RECOVERY_WATERMARK),
-            },
-            {("planned", DECISION_WOULD_DELETE), ("gone", DECISION_DELETED)},
+            _ProjectionCase(
+                dry_run=False,
+                present={
+                    ("kept", PROTECT_LEASE_HELD),
+                    ("failed", DECISION_DELETION_FAILED),
+                    ("stopped", DECISION_RECOVERY_WATERMARK),
+                },
+                absent={
+                    ("planned", DECISION_WOULD_DELETE),
+                    ("gone", DECISION_DELETED),
+                },
+            ),
             id="real-run",
         ),
         pytest.param(
-            True,
-            {("kept", PROTECT_LEASE_HELD), ("planned", DECISION_WOULD_DELETE)},
-            {
-                ("gone", DECISION_DELETED),
-                ("stopped", DECISION_RECOVERY_WATERMARK),
-            },
+            _ProjectionCase(
+                dry_run=True,
+                present={
+                    ("kept", PROTECT_LEASE_HELD),
+                    ("planned", DECISION_WOULD_DELETE),
+                },
+                absent={
+                    ("gone", DECISION_DELETED),
+                    ("failed", DECISION_DELETION_FAILED),
+                    ("stopped", DECISION_RECOVERY_WATERMARK),
+                },
+            ),
             id="dry-run",
         ),
     ],
 )
 def test_the_sweep_projection_records_each_decision(
-    tmp_path: Path,
-    *,
-    dry_run: bool,
-    present: set[tuple[str, str]],
-    absent: set[tuple[str, str]],
+    tmp_path: Path, make_receipts: ReceiptFactory, case: _ProjectionCase
 ) -> None:
     """Protected, deleted, planned, and failed paths follow the run mode."""
-    receipts, _warnings = _receipts(tmp_path)
+    receipts, _warnings = make_receipts()
     diagnostics = _diagnostics(tmp_path)
-    if dry_run:
+    if case.dry_run:
         diagnostics.deleted_paths.clear()
 
-    record_receipts(receipts, diagnostics, sweep_id="run_abc123", dry_run=dry_run)
+    record_receipts(receipts, diagnostics, sweep_id="run_abc123", dry_run=case.dry_run)
 
     decisions = {
         (record["path"], record["decision"])
         for record in decode_receipts(tmp_path / "receipts")
     }
-    for name, decision in present:
+    for name, decision in case.present:
         assert (str(tmp_path / name), decision) in decisions, (
             f"the {decision} decision was not receipted"
         )
-    for name, decision in absent:
+    for name, decision in case.absent:
         assert (str(tmp_path / name), decision) not in decisions, (
             f"the run receipted {decision} unexpectedly"
         )

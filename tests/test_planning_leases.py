@@ -9,6 +9,7 @@ conservative checks.
 
 import typing as typ
 
+import pytest
 from conftest import InactiveBuilds, make_target, synthetic_identity
 from lease_support import GrantedLeases, RefusingLeases
 from proc_support import UnheldLocks
@@ -123,25 +124,22 @@ def test_planning_observes_a_real_shared_lease(tmp_path: Path) -> None:
     )
 
 
-def test_a_busy_lease_is_recorded_as_lease_held(tmp_path: Path) -> None:
-    """A managed build's shared lease keeps the tree out of the plan."""
-    candidates, plan = _plan(tmp_path, RefusingLeases(LeaseStatus.BUSY))
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        pytest.param(LeaseStatus.BUSY, PROTECT_LEASE_HELD, id="busy"),
+        pytest.param(LeaseStatus.UNKNOWN, PROTECT_LEASE_UNKNOWN, id="unknown"),
+    ],
+)
+def test_a_refused_lease_is_recorded_with_its_reason(
+    tmp_path: Path, status: LeaseStatus, reason: str
+) -> None:
+    """A busy or unanswerable lease keeps the tree out of the plan."""
+    candidates, plan = _plan(tmp_path, RefusingLeases(status))
 
     assert not candidates, "a leased candidate was planned for deletion"
-    assert plan.diagnostics.protection_reasons[PROTECT_LEASE_HELD] == 1, (
-        "the busy lease did not record its reason"
-    )
-
-
-def test_an_unanswerable_lease_is_recorded_as_lease_unknown(
-    tmp_path: Path,
-) -> None:
-    """An unsupported or unreadable lease keeps the tree out of the plan."""
-    candidates, plan = _plan(tmp_path, RefusingLeases(LeaseStatus.UNKNOWN))
-
-    assert not candidates, "a candidate with an unknown lease was planned"
-    assert plan.diagnostics.protection_reasons[PROTECT_LEASE_UNKNOWN] == 1, (
-        "the unknown lease did not record its reason"
+    assert plan.diagnostics.protection_reasons[reason] == 1, (
+        "the refused lease did not record its reason"
     )
 
 

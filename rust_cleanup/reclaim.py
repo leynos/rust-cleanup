@@ -75,7 +75,9 @@ class LeaseStatus(enum.Enum):
     Attributes
     ----------
     ACQUIRED
-        This caller now holds the lease.
+        This caller now holds the lease. An acquisition result and a
+        read-only inspection result share this value: for an inspection it
+        means no holder exists, so the unit is free to acquire.
     BUSY
         Another holder has the lease, so the tree is in use.
     UNKNOWN
