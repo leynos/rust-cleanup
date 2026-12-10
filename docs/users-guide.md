@@ -595,7 +595,7 @@ rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 | Option          | Purpose                                                              |
 | --------------- | -------------------------------------------------------------------- |
 | `--help`, `-h`  | Display the installed launcher's help.                               |
-| `--no-wait`     | Refuse when another holder owns the tree instead of waiting.         |
+| `--no-wait`     | Refuse when the cleaner holds an exclusive lease instead of waiting. |
 | `--print-units` | Print the resolved lease units and exit without running the command. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a

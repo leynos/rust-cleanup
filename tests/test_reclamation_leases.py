@@ -93,14 +93,74 @@ def test_a_completed_deletion_writes_its_receipt_immediately(tmp_path: Path) -> 
     plan = plan_for(tmp_path, last_activity=0.0)
 
     reclaim(plan, ReclaimCase(0.0, receipts=receipts))
+    records = decode_receipts(tmp_path / "receipts")
     receipts.close()
 
-    records = decode_receipts(tmp_path / "receipts")
     assert any(
         record["decision"] == "deleted"
         and record["path"] == str(plan.candidates[0].path)
         for record in records
     ), "a completed deletion was not recorded before the pass returned"
+
+
+class ReceiptProbe(RecordingDeleter):
+    """Read the receipt file during the deletion that follows the first."""
+
+    def __init__(self, directory: Path) -> None:
+        """Bind the receipt directory the probe reads.
+
+        Parameters
+        ----------
+        directory : pathlib.Path
+            Receipt directory written by the same reclamation pass.
+        """
+        super().__init__()
+        self.directory = directory
+        self.visible: list[list[dict[str, object]]] = []
+
+    def __call__(self, target: Path, /) -> bool:
+        """Read the receipts before recording the next deletion.
+
+        Returns
+        -------
+        bool
+            Always ``True``.
+        """
+        if self.deleted:
+            self.visible.append(decode_receipts(self.directory))
+        return super().__call__(target)
+
+
+def _two_candidate_plan(tmp_path: Path) -> FilesystemPlan:
+    """Build a plan with two eligible candidates.
+
+    Returns
+    -------
+    FilesystemPlan
+        A plan whose candidates are examined at the cutoff time.
+    """
+    candidates = [
+        TargetCandidate(
+            make_target(tmp_path, name, 0.0), synthetic_identity(tmp_path), 0.0
+        )
+        for name in ("first-crate", "second-crate")
+    ]
+    return FilesystemPlan(diagnostic_record(tmp_path), candidates, CUTOFF, None)
+
+
+def test_a_receipt_is_visible_before_the_next_deletion(tmp_path: Path) -> None:
+    """A decision written during one deletion is readable during the next."""
+    receipts = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
+    plan = _two_candidate_plan(tmp_path)
+    probe = ReceiptProbe(tmp_path / "receipts")
+
+    reclaim(plan, ReclaimCase(0.0, receipts=receipts, delete_directory=probe))
+    receipts.close()
+
+    assert len(probe.visible) == 1, "the second deletion did not run"
+    assert any(record["decision"] == "deleted" for record in probe.visible[0]), (
+        "the first deletion's receipt was not visible during the next deletion"
+    )
 
 
 def test_reclamation_creates_the_lock_and_sidecar(tmp_path: Path) -> None:

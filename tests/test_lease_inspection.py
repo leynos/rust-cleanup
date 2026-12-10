@@ -5,12 +5,15 @@ cases pin the exact-path shared lease, the lock-table parser, and a non-fatal
 sidecar failure.
 """
 
+import errno
+import os
 import typing as typ
 from pathlib import Path
 from unittest import mock
 
 from rust_cleanup.lease_inspection import inspect_lock, lock_table_identities
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.lease_sidecar import digest, publish_unit
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -98,4 +101,65 @@ def test_a_sidecar_write_failure_is_non_fatal(
     )
     assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the lock was unusable after its sidecar failed"
+    )
+
+
+class _CloseFailingOS:
+    """Delegate every sidecar OS call except a failing ``close``."""
+
+    def __getattr__(self, name: str) -> object:
+        """Return the real ``os`` attribute ``name``.
+
+        Returns
+        -------
+        object
+            The delegated attribute.
+        """
+        return getattr(os, name)
+
+    def close(self, descriptor: int) -> None:
+        """Fail the advisory descriptor's close.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        del descriptor
+        raise OSError(errno.EIO, "close failed")
+
+
+def test_a_sidecar_close_failure_is_non_fatal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A close failure cannot escape publication and refuse the lock."""
+    monkeypatch.setattr("rust_cleanup.lease_sidecar.os", _CloseFailingOS())
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = _unit(tmp_path)
+
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "a close failure refused the lease"
+    assert lease is not None, "an acquired lease returned no holder"
+    lease.release()
+
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
+        "the lock was unusable after its sidecar close failed"
+    )
+
+
+def test_a_stale_pid_temporary_file_does_not_block_publication(
+    tmp_path: Path,
+) -> None:
+    """A crashed publication cannot disable the sidecar after PID reuse."""
+    directory = tmp_path / "leases"
+    unit = _unit(tmp_path)
+    directory.mkdir()
+    sidecar = directory / f"{digest(unit)}.unit"
+    stale = directory / f".{sidecar.name}.{os.getpid()}.tmp"
+    stale.write_text("stale", encoding="utf-8")
+
+    publish_unit(directory, unit)
+
+    assert sidecar.read_text(encoding="utf-8") == f"{unit}\n", (
+        "the sidecar was not published past a stale temporary file"
     )

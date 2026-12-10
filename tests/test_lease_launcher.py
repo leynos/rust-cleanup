@@ -193,7 +193,10 @@ def test_inherited_lease_descriptors_reach_the_workload(
     script = (
         "import os, sys\n"
         "from pathlib import Path\n"
-        "Path(sys.argv[1]).write_text(os.environ['RUST_CLEANUP_LEASE_FDS'])\n"
+        "descriptors = os.environ['RUST_CLEANUP_LEASE_FDS']\n"
+        "for value in descriptors.split(','):\n"
+        "    os.fstat(int(value))\n"
+        "Path(sys.argv[1]).write_text(descriptors)\n"
     )
     monkeypatch.setenv("RUST_CLEANUP_LEASE_FDS", str(outer))
     try:

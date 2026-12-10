@@ -17,6 +17,7 @@ ignore = [
   '(?m)^FORBIDDEN_SHORT = "UPn"$',
   # External linker executable, not the English noun.
   '(?m)^    "mold",$',
+  '(?m)^            \("mold", "-run", "cargo", "build", "--target-dir", "/x"\),$',
   # Inline code spans were masked by the previous dictionary snapshot; kept
   # until the shared dictionary rules on it.
   '`[^`\n]+`',

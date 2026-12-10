@@ -24,6 +24,7 @@ _WRAPPER_PROGRAMS = frozenset({
     "flatpak-spawn",
     "flock",
     "ionice",
+    "mold",
     "nice",
     "nohup",
     "nsenter",
@@ -42,21 +43,41 @@ _WRAPPER_PROGRAMS = frozenset({
     "unshare",
     "xargs",
 })
-_SHELL_PROGRAMS = frozenset({"bash", "dash", "fish", "sh", "zsh"})
+_SHELL_PROGRAMS = frozenset({
+    "ash",
+    "bash",
+    "csh",
+    "dash",
+    "fish",
+    "ksh",
+    "pwsh",
+    "sh",
+    "tcsh",
+    "zsh",
+})
 
 
 def hides_cargo(command: cabc.Sequence[str]) -> bool:
     """Report whether ``command`` invokes Cargo behind an opaque wrapper.
 
+    A bare ``cargo`` word is refused even after an unrecognized wrapper, as
+    in ``mold -run cargo``. A path-qualified argument such as ``docs/cargo``
+    is not a program word and stays resolvable.
+
     Returns
     -------
     bool
-        Whether a shell command string or known process wrapper names Cargo.
+        Whether a shell command string, a bare Cargo word after the program,
+        or a known process wrapper names Cargo.
     """
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
     program = Path(command[0]).name
-    return _shell_runs_cargo(command) or _wrapper_runs_cargo(program, command)
+    return (
+        _shell_runs_cargo(command)
+        or _names_bare_cargo(command[1:])
+        or _wrapper_runs_cargo(program, command)
+    )
 
 
 def _shell_runs_cargo(command: cabc.Sequence[str]) -> bool:
@@ -85,14 +106,44 @@ def _shell_command_runs_cargo(command: cabc.Sequence[str]) -> bool:
     Returns
     -------
     bool
-        Whether an option cluster containing ``c`` has a Cargo operand.
+        Whether a single-dash option cluster containing ``c`` has a Cargo
+        operand.
     """
     for index, word in enumerate(command[1:], start=1):
         if word == "--":
             return False
-        if word.startswith("-") and "c" in word[1:]:
-            return any("cargo" in operand for operand in command[index + 1 :])
+        if _names_command(word) and any(
+            "cargo" in operand for operand in command[index + 1 :]
+        ):
+            return True
     return False
+
+
+def _names_command(word: str) -> bool:
+    """Report whether ``word`` is a single-dash cluster naming ``-c``.
+
+    ``--norc`` is a long option, not a command selector, even though its text
+    contains a ``c``. PowerShell's ``-Command`` is case-insensitive.
+
+    Returns
+    -------
+    bool
+        Whether the single-dash option cluster contains ``c``.
+    """
+    if word.startswith("--") or not word.startswith("-"):
+        return False
+    return "c" in word[1:].lower()
+
+
+def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
+    """Report whether any word is exactly the Cargo program.
+
+    Returns
+    -------
+    bool
+        Whether a bare ``cargo`` word appears.
+    """
+    return any(word == CARGO_PROGRAM for word in words)
 
 
 def _wrapper_runs_cargo(program: str, command: cabc.Sequence[str]) -> bool:

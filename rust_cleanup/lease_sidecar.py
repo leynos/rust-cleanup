@@ -10,6 +10,7 @@ failure never makes the lock unsafe.
 import contextlib
 import hashlib
 import os
+import secrets
 import typing as typ
 
 if typ.TYPE_CHECKING:
@@ -32,7 +33,9 @@ def digest(unit: Path) -> str:
 def publish_unit(directory: Path, unit: Path) -> None:
     """Record ``unit`` beside its digest, once and never round-robin."""
     sidecar = directory / f"{digest(unit)}{UNIT_SUFFIX}"
-    temporary = sidecar.with_name(f".{sidecar.name}.{os.getpid()}.tmp")
+    temporary = sidecar.with_name(
+        f".{sidecar.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
+    )
     try:
         descriptor = os.open(
             temporary,
@@ -49,7 +52,10 @@ def publish_unit(directory: Path, unit: Path) -> None:
     except OSError:
         published = False
     finally:
-        os.close(descriptor)
+        # A close failure says nothing about the lock's safety, and it must
+        # not escape to the caller, which has just opened the lock descriptor.
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
         if published:
             with contextlib.suppress(OSError):
                 os.link(temporary, sidecar)

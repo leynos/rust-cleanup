@@ -9,6 +9,7 @@ import fcntl
 import hashlib
 import os
 import stat
+import typing as typ
 from pathlib import Path
 
 import pytest
@@ -301,6 +302,7 @@ def test_a_later_acquisition_failure_releases_earlier_leases(
             """Start unreleased."""
             self.released = False
 
+        @typ.override
         def release(self) -> None:
             """Record the release."""
             self.released = True

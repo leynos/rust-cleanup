@@ -56,6 +56,10 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
             ("setsid", "bash", "-lc", "printf '%s\\n' hello"),
             id="nested-shell",
         ),
+        pytest.param(
+            ("bash", "--norc", "./run-cargo-tests.sh"),
+            id="long-option",
+        ),
     ],
 )
 def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
@@ -87,6 +91,23 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
         pytest.param(
             ("timeout", "600", "sh", "-c", "cargo build --target-dir /x"),
             id="timeout-shell",
+        ),
+        pytest.param(("ksh", "-c", "cargo build --target-dir /x"), id="ksh-c"),
+        pytest.param(
+            ("pwsh", "-Command", "cargo build --target-dir /x"),
+            id="pwsh-command",
+        ),
+        pytest.param(
+            ("bash", "-o", "pipefail", "-c", "cargo build --target-dir /x"),
+            id="pipefail-c",
+        ),
+        pytest.param(
+            ("mold", "-run", "cargo", "build", "--target-dir", "/x"),
+            id="linker-run",
+        ),
+        pytest.param(
+            ("strace", "cargo", "build", "--target-dir", "/x"),
+            id="unlisted-wrapper",
         ),
     ],
 )
