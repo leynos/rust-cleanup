@@ -40,7 +40,7 @@ def _registry(tmp_path: Path) -> LeaseRegistry:
     Returns
     -------
     LeaseRegistry
-        A registry that is not yet initialised.
+        A registry that is not yet initialized.
     """
     return LeaseRegistry(tmp_path / "leases")
 
