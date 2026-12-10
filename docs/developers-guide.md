@@ -156,7 +156,8 @@ following boundaries when changing it:
   build and cleanup sides. Do not add a second path identity rule.
 - `lease_registry` owns descriptor lifetime. Never unlink or rotate a lock
   file, and never unlock a shared open file description explicitly while
-  another legitimate holder may use it.
+  another legitimate holder may use it. `lease_marker` publishes the version
+  marker atomically and reads it without blocking.
 - `lease_launcher` takes leases before starting the workload and passes the
   descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
   that would lose the outer lifetime.

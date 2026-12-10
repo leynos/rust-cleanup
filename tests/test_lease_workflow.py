@@ -80,7 +80,7 @@ def _workflow_fixture(tmp_path: Path) -> _WorkflowFixture:
     """
     leased = workspace(tmp_path / "fixture", "leased", time.time() - OLD_SECONDS)
     control = workspace(leased.parent, "control", time.time() - OLD_SECONDS)
-    registry = LeaseRegistry(tmp_path / "state" / "leases")
+    registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
     return _WorkflowFixture(
         leased, control, registry, tmp_path / "state" / "state.json"
     )
@@ -91,7 +91,7 @@ def test_a_queued_managed_build_keeps_its_tree_while_an_equal_control_is_reclaim
 ) -> None:
     """The incident fixture: a waiting build's tree survives a sweep."""
     fixture = _workflow_fixture(tmp_path)
-    build = start_barrier_build(tmp_path, fixture.leased, fixture.registry.directory)
+    build = start_barrier_build(tmp_path, fixture.leased)
     try:
         wait_for(build.ready.exists, "the managed build never reached the barrier")
         outcome = run_sweep(

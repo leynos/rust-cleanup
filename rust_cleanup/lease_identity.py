@@ -1,19 +1,19 @@
 """Stable lease identities for managed reclamation units.
 
-A managed build and the cleaner must agree on exactly which directory each of
-them may touch. This module owns the path side of that agreement: it
+A managed build and the cleaner must agree on exactly which directories each
+of them may touch. This module owns the path side of that agreement: it
 canonicalizes paths, recognizes the ancestors shaped like reclaimable output,
-and maps both a build's output directories and a discovered cleanup candidate
-through the same function.
+and maps a discovered cleanup candidate to its managed unit.
 
 Cargo's own directory resolution - configuration, environment, command line,
 and workspace discovery - lives in :mod:`rust_cleanup.cargo_dirs` so this
 module stays a small, directly testable path contract.
 
-The unit is the outermost ancestor that is named ``target`` or carries Cargo's
-own output markers. Mapping both sides through it makes a lease for a nested
-tree cover every ancestor candidate that contains it, which an exact-path hash
-cannot do.
+The cleaner's unit is the outermost ancestor that is named ``target`` or
+carries Cargo's own output markers. A managed build leases its resolved output
+directories *and every ancestor* of them. It therefore holds the cleaner's
+unit and any ancestor that later gains a marker, which an exact-path hash alone
+cannot express.
 """
 
 import os
@@ -40,6 +40,10 @@ class LeaseIdentityError(CleanupError):
 def canonical_path(path: Path) -> Path:
     """Return the canonical form of ``path``, allowing a missing tail.
 
+    The nearest existing ancestor is resolved with ``strict=True`` so a
+    symbolic link loop or an unreadable prefix is reported rather than silently
+    hashed as an unresolved string. The missing components are then reattached.
+
     Parameters
     ----------
     path : pathlib.Path
@@ -58,25 +62,62 @@ def canonical_path(path: Path) -> Path:
         loop or an unreadable parent.
     """
     try:
-        return path.resolve(strict=False)
+        existing, missing = _split_existing_prefix(path)
+        resolved = existing.resolve(strict=True)
     except _RESOLUTION_FAILURES as error:
         msg = f"cannot resolve a build lease identity: {error}"
         raise LeaseIdentityError(msg) from error
+    return resolved.joinpath(*reversed(missing)) if missing else resolved
 
 
-def _is_regular_marker(path: Path) -> bool:
+def _split_existing_prefix(path: Path) -> tuple[Path, list[str]]:
+    """Return the nearest existing ancestor and the missing names below it.
+
+    Returns
+    -------
+    tuple[pathlib.Path, list[str]]
+        The existing prefix and the missing components from the path downward.
+
+    Raises
+    ------
+    OSError
+        If a component cannot be inspected for a reason other than absence.
+    """  # ruff: ignore[docstring-extraneous-exception] - os.lstat raises it.
+    missing: list[str] = []
+    current = path
+    while True:
+        try:
+            os.lstat(current)
+        except FileNotFoundError, NotADirectoryError:
+            if current.parent == current:
+                return current, missing
+            missing.append(current.name)
+            current = current.parent
+            continue
+        return current, missing
+
+
+def is_regular_file(path: Path) -> bool:
     """Report whether ``path`` is a regular file without following links.
 
     Returns
     -------
     bool
-        Whether the entry exists as a regular file. An uninspectable entry is
-        not evidence of output.
+        Whether the entry exists as a regular file.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the entry exists but cannot be inspected. A transient inspection
+        failure must not be mistaken for absence.
     """
     try:
         mode = path.stat(follow_symlinks=False).st_mode
-    except OSError:
+    except FileNotFoundError, NotADirectoryError:
         return False
+    except OSError as error:
+        msg = f"cannot inspect {path}: {error}"
+        raise LeaseIdentityError(msg) from error
     return stat.S_ISREG(mode)
 
 
@@ -98,21 +139,25 @@ def is_reclaim_root(path: Path) -> bool:
     bool
         Whether the directory is named ``target`` or holds a Cargo output or
         cache marker.
-    """
+
+    Raises
+    ------
+    LeaseIdentityError
+        If a marker exists but cannot be inspected.
+    """  # ruff: ignore[docstring-extraneous-exception] - _is_regular_marker raises it.
     return (
         path.name == TARGET_DIR_NAME
-        or _is_regular_marker(path / CARGO_INFO)
-        or _is_regular_marker(path / CACHE_MARKER)
+        or is_regular_file(path / CARGO_INFO)
+        or is_regular_file(path / CACHE_MARKER)
     )
 
 
 def reclaim_unit(path: Path) -> Path:
-    """Map a target or build directory to its managed reclamation unit.
+    """Map a cleanup candidate to its managed reclamation unit.
 
     The unit is the outermost ancestor, including ``path`` itself, that looks
-    like a reclaimable output root. Mapping both sides of the protocol through
-    this function makes a lease for a nested tree cover every ancestor
-    candidate that contains it, which an exact-path hash cannot do.
+    like a reclaimable output root. A build leases every ancestor of its
+    output, so the unit it must match is always among its leases.
 
     Parameters
     ----------
@@ -128,8 +173,8 @@ def reclaim_unit(path: Path) -> Path:
     Raises
     ------
     LeaseIdentityError
-        If ``path`` cannot be resolved.
-    """  # ruff: ignore[docstring-extraneous-exception] - canonical_path raises it.
+        If ``path`` or a marker cannot be resolved.
+    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     current = canonical_path(path)
     unit = current
     for ancestor in current.parents:
@@ -139,26 +184,32 @@ def reclaim_unit(path: Path) -> Path:
 
 
 def lease_units(paths: cabc.Iterable[Path]) -> tuple[Path, ...]:
-    """Return the distinct units for ``paths`` in deterministic order.
+    """Return every unit a build must lease for ``paths``, in stable order.
 
-    Acquisitions must happen in one order for every participant, so the units
-    are de-duplicated and sorted by their bytewise filesystem encoding rather
-    than by a locale-dependent string comparison.
+    Each path contributes itself and every ancestor up to the filesystem root.
+    Leasing ancestors means a marker that appears after the build acquired its
+    leases cannot move the cleaner's unit outside the held set. The set is
+    de-duplicated and sorted by bytewise filesystem encoding so every
+    participant acquires in the same order.
 
     Parameters
     ----------
     paths : collections.abc.Iterable[pathlib.Path]
-        Directories a build may write, or cleanup candidates to protect.
+        Directories a build may write.
 
     Returns
     -------
     tuple[pathlib.Path, ...]
-        Canonical managed units, sorted bytewise.
+        Canonical units, sorted bytewise.
 
     Raises
     ------
     LeaseIdentityError
-        If a path cannot be resolved.
-    """  # ruff: ignore[docstring-extraneous-exception] - reclaim_unit raises it.
-    units = {reclaim_unit(path) for path in paths}
+        If a path or a marker cannot be resolved.
+    """  # ruff: ignore[docstring-extraneous-exception] - canonical_path raises it.
+    units: set[Path] = set()
+    for path in paths:
+        current = canonical_path(path)
+        units.add(current)
+        units.update(current.parents)
     return tuple(sorted(units, key=lambda unit: os.fsencode(str(unit))))

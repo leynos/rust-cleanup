@@ -22,7 +22,7 @@ from conftest import (
     synthetic_identity,
 )
 from deletion_support import FailingDeleter, RecordingDeleter
-from lease_support import GrantedLeases
+from lease_support import granted_leases
 from proc_support import UnheldLocks
 
 from rust_cleanup import sweep_discovery
@@ -58,7 +58,6 @@ _CORRELATION = "run_reclamation_test"
 # Named so the defaults read as values rather than constructing ports at import
 # time, which ruff's B008 rejects.
 _FREE_LOCKS = UnheldLocks()
-_GRANTED_LEASES = GrantedLeases()
 
 
 def _unreadable_identity(_path: Path) -> None:
@@ -80,8 +79,8 @@ class ReclaimCase(typ.NamedTuple):
         Builds the detector consulted before the deletion.
     lock_probe : LockProbe
         Probe reporting the candidate's Cargo lock state.
-    lease_guard : LeaseGuard
-        Managed tree-lease port; defaults to granting every lease.
+    lease_guard : LeaseGuard | None
+        Managed tree-lease port, or ``None`` to grant every lease.
     path_identity : FileIdentityGetter
         Live identity reader; defaults to an unreadable identity, which keeps
         replacement detection out of cases that do not arrange it.
@@ -104,7 +103,7 @@ class ReclaimCase(typ.NamedTuple):
     current_activity: float | None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] = InactiveBuilds
     lock_probe: LockProbe = _FREE_LOCKS
-    lease_guard: LeaseGuard = _GRANTED_LEASES
+    lease_guard: LeaseGuard | None = None
     path_identity: FileIdentityGetter = _unreadable_identity
     dry_run: bool = False
     roots: tuple[Path, ...] | None = None
@@ -224,7 +223,7 @@ def reclaim(
         delete_directory=deleter,
         detector_factory=case.detector_factory,
         lock_probe=case.lock_probe,
-        lease_guard=case.lease_guard,
+        lease_guard=case.lease_guard or granted_leases(),
         path_identity=case.path_identity,
         roots=(mount_point,) if case.roots is None else case.roots,
         evidence=case.evidence,

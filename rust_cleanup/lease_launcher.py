@@ -13,6 +13,8 @@ inheritable and passed to the child, so the kernel keeps the lease until the
 last process holding one of them exits. Killing the launcher therefore does
 not release protection while a supervised child still runs; closing every
 copy releases it immediately, with no PID, timestamp, or heartbeat inference.
+The descriptor numbers are also published in ``RUST_CLEANUP_LEASE_FDS`` so a
+supervisor that closes descriptors by default can pass them on explicitly.
 
 A workload whose lease identity or registry cannot be established is refused
 before it starts. Running without a lease would let the cleaner delete the
@@ -43,6 +45,11 @@ EXIT_NOT_FOUND = 127
 # workload's children must inherit the lease descriptor.
 _INHERITABLE = True
 
+# A supervisor that starts the real workload with ``close_fds=True`` must pass
+# these descriptors explicitly. Publishing their numbers keeps that hand-off
+# possible without guessing.
+LEASE_FDS_VARIABLE = "RUST_CLEANUP_LEASE_FDS"
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the lease launcher's command-line parser.
@@ -57,11 +64,6 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Hold shared Cargo build-tree leases while running a managed workload."
         ),
-    )
-    parser.add_argument(
-        "--registry",
-        type=Path,
-        help="lease registry directory; defaults beside the cleanup state",
     )
     parser.add_argument(
         "--no-wait",
@@ -116,13 +118,18 @@ def _acquire_all(
         The outcome and the held leases. A failed outcome holds none.
     """
     held: list[Lease] = []
-    for unit in units:
-        status, lease = registry.acquire_shared(unit, wait=wait)
-        if status is not LeaseStatus.ACQUIRED or lease is None:
-            for acquired in reversed(held):
-                acquired.release()
-            return status, []
-        held.append(lease)
+    try:
+        for unit in units:
+            status, lease = registry.acquire_shared(unit, wait=wait)
+            if status is not LeaseStatus.ACQUIRED or lease is None:
+                for acquired in reversed(held):
+                    acquired.release()
+                return status, []
+            held.append(lease)
+    except BaseException:
+        for acquired in reversed(held):
+            acquired.release()
+        raise
     return LeaseStatus.ACQUIRED, held
 
 
@@ -165,9 +172,11 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
             )
             return EXIT_REFUSED
         descriptors.append(lease.descriptor)
+    environment = dict(os.environ)
+    environment[LEASE_FDS_VARIABLE] = ",".join(str(fd) for fd in descriptors)
     try:
         with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - operator's argv, no shell.
-            list(command), pass_fds=tuple(descriptors)
+            list(command), env=environment, pass_fds=tuple(descriptors)
         ) as process:
             while True:
                 try:
@@ -217,7 +226,7 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     if not command:
         print("rust-cleanup-lease: no workload command was given", file=sys.stderr)
         return EXIT_REFUSED
-    registry = LeaseRegistry(args.registry)
+    registry = LeaseRegistry()
     status, leases = _acquire_all(registry, units, wait=not args.no_wait)
     if status is not LeaseStatus.ACQUIRED:
         print(

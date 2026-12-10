@@ -20,6 +20,7 @@ from rust_cleanup.diagnostics import CleanupOutcome
 from rust_cleanup.receipts import (
     DECISION_DELETED,
     DECISION_DELETION_FAILED,
+    DECISION_TARGET_UNRESOLVED,
     DECISION_WOULD_DELETE,
 )
 from rust_cleanup.timing import Monotonic, Span
@@ -32,6 +33,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.observability import EventPort
     from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.state import StateStore
+    from rust_cleanup.sweep_discovery import UnresolvedTarget
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -190,6 +192,37 @@ def record_receipts(
             mode=mode,
             decision=DECISION_DELETION_FAILED,
             path=failure.path,
+        )
+
+
+def record_unresolved_receipts(
+    receipts: ReceiptPort | None,
+    unresolved: cabc.Iterable[UnresolvedTarget],
+    *,
+    sweep_id: str,
+) -> None:
+    """Record one bounded receipt for each target that was never identified.
+
+    These targets never reach a filesystem plan, so their mode is recorded as
+    ``unknown`` rather than borrowing a policy that was never selected.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor one.
+    unresolved : collections.abc.Iterable[UnresolvedTarget]
+        Discovered targets preserved before planning.
+    sweep_id : str
+        Bounded per-invocation token tying the entries to one sweep.
+    """
+    if receipts is None:
+        return
+    for target in unresolved:
+        receipts.record(
+            sweep_id=sweep_id,
+            mode="unknown",
+            decision=DECISION_TARGET_UNRESOLVED,
+            path=target.path,
         )
 
 

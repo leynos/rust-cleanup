@@ -31,7 +31,13 @@ import stat
 import typing as typ
 
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.lease_identity import reclaim_unit
+from rust_cleanup.lease_identity import canonical_path, reclaim_unit
+from rust_cleanup.lease_marker import (
+    MARKER_CONTENT,
+    MARKER_NAME,
+    create_marker,
+    read_marker,
+)
 from rust_cleanup.private_directory import prepare_private_directory
 from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.state import default_state_path
@@ -40,8 +46,6 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 REGISTRY_DIR_NAME = "leases"
-MARKER_NAME = "registry-v1"
-MARKER_CONTENT = "rust-cleanup lease registry version 1\n"
 LOCK_SUFFIX = ".lock"
 UNIT_SUFFIX = ".unit"
 
@@ -203,14 +207,26 @@ class LeaseRegistry:
         """
         try:
             unit = reclaim_unit(path)
+            candidate = canonical_path(path)
+            registry = canonical_path(self.directory)
         except CleanupError:
+            return LeaseStatus.UNKNOWN, None
+        if operation == fcntl.LOCK_EX and _inside(registry, candidate):
+            # Deleting this candidate would remove the registry, letting a new
+            # inode replace the lock while this descriptor is still held. Only
+            # an exclusive (deletion) acquisition refuses for this reason; a
+            # build legitimately leases ancestors such as the filesystem root.
             return LeaseStatus.UNKNOWN, None
         if not self._is_usable():
             return LeaseStatus.UNKNOWN, None
         descriptor = self._open_lock(unit)
         if descriptor is None:
             return LeaseStatus.UNKNOWN, None
-        status = _flock(descriptor, operation, wait=wait)
+        try:
+            status = _flock(descriptor, operation, wait=wait)
+        except BaseException:
+            os.close(descriptor)
+            raise
         if status is not LeaseStatus.ACQUIRED:
             os.close(descriptor)
             return status, None
@@ -237,12 +253,12 @@ class LeaseRegistry:
             Whether the marker matches this version exactly.
         """
         marker = self.directory / MARKER_NAME
-        try:
-            return marker.read_text(encoding="utf-8") == MARKER_CONTENT
-        except FileNotFoundError:
-            return _create_marker(marker)
-        except OSError, UnicodeError:
+        content = read_marker(marker)
+        if content == MARKER_CONTENT:
+            return True
+        if content is not None:
             return False
+        return create_marker(marker)
 
     def _open_lock(self, unit: Path) -> int | None:
         """Open and validate the persistent lock file for ``unit``.
@@ -295,35 +311,15 @@ class LeaseRegistry:
             os.close(descriptor)
 
 
-def _create_marker(marker: Path) -> bool:
-    """Create the version marker once, accepting a concurrent creator.
+def _inside(registry: Path, candidate: Path) -> bool:
+    """Report whether ``registry`` is the candidate or lies below it.
 
     Returns
     -------
     bool
-        Whether the marker now has this version's content.
+        Whether deleting the candidate would remove the registry.
     """
-    try:
-        descriptor = os.open(
-            marker,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
-            0o600,
-        )
-    except FileExistsError:
-        try:
-            return marker.read_text(encoding="utf-8") == MARKER_CONTENT
-        except OSError, UnicodeError:
-            return False
-    except OSError:
-        return False
-    try:
-        os.write(descriptor, MARKER_CONTENT.encode())
-    except OSError:
-        return False
-    else:
-        return True
-    finally:
-        os.close(descriptor)
+    return registry == candidate or candidate in registry.parents
 
 
 def _flock(descriptor: int, operation: int, *, wait: bool) -> LeaseStatus:

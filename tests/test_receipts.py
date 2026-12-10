@@ -95,6 +95,9 @@ def test_a_receipt_names_the_sweep_path_mode_and_decision(tmp_path: Path) -> Non
     assert record["path"] == str(tmp_path / "crate" / "target"), (
         "the receipt lost its candidate path"
     )
+    assert set(record) == {"version", "sweep", "mode", "decision", "path"}, (
+        "the receipt carried an unexpected field"
+    )
 
 
 def test_a_receipt_rejects_values_outside_its_vocabulary(tmp_path: Path) -> None:
@@ -250,3 +253,10 @@ def test_the_sweep_projection_records_each_decision(
         assert (str(tmp_path / name), decision) not in decisions, (
             f"the run receipted {decision} unexpectedly"
         )
+    serialized = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in (tmp_path / "receipts").glob("*.jsonl")
+    )
+    assert "not disclosed" not in serialized, (
+        "a deletion failure message leaked into a receipt"
+    )

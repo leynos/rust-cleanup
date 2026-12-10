@@ -105,23 +105,29 @@ Use option C with a process-lifetime `flock` protocol.
 
 - `lease_identity.reclaim_unit` maps a path to its outermost ancestor that is
   named `target` or holds `.rustc_info.json` or `CACHEDIR.TAG`.
-- `cargo_dirs.resolve_build_directories` resolves Cargo's target and build
-  directories from configuration, environment, command line, and workspace
-  discovery without creating output or invoking Cargo. `build_lease_units`
-  leases every directory any visible spelling names.
+- `cargo_settings`, `cargo_config`, `cargo_workspace`, and `cargo_dirs` resolve
+  Cargo's target and build directories from configuration, environment, command
+  line, and workspace discovery without creating output or invoking Cargo.
+  Configuration includes, unknown path templates, and a workspace-excluded
+  package are refused rather than guessed. `build_lease_units` leases every
+  directory any visible spelling names and every ancestor of each one, so a
+  marker that appears later cannot move the cleaner's unit outside the held set.
 - `lease_registry.LeaseRegistry` stores one persistent lock file per unit
   beneath `$XDG_STATE_HOME/rust-cleanup/leases` (with the home fallback), with a
   `.unit` sidecar recording the canonical path and a versioned marker file.
 - `lease_launcher` acquires shared leases in bytewise order, then passes the
   descriptors into the wrapped workload. The descriptors are inheritable, so
-  the lock lasts until the last process holding one exits.
+  the lock lasts until the last process holding one exits. Their numbers are
+  published in `RUST_CLEANUP_LEASE_FDS` for a supervisor that must pass them on
+  explicitly.
 - The planner probes the exclusive lease as an observation. The reclaimer
   acquires it non-blocking, revalidates the recorded device and inode, the
   build and Cargo-lock checks, activity, evidence, and scope under the held
   lease, deletes, and only then releases.
 - `receipts.LocalReceipts` writes one bounded JSONL file per sweep under
-  `$XDG_STATE_HOME/rust-cleanup/receipts`. Exported telemetry keeps aggregate,
-  path-free counters.
+  `$XDG_STATE_HOME/rust-cleanup/receipts`, including targets preserved before
+  planning with decision `target-unresolved` and mode `unknown`. Exported
+  telemetry keeps aggregate, path-free counters.
 
 ### Supervisor lifetime contract
 
@@ -137,9 +143,11 @@ that open file description closes, so:
 A deployment that supervises the workload through systemd should keep the
 workload and its consumers in one cgroup (`ExitType=cgroup`, group-wide
 cancellation) and must not let a detached consumer outlive the lease without an
-explicit handoff. The launcher never releases protection early to compensate
-for a supervisor that cannot express that lifetime; unsupported supervision is
-a deployment defect, not a reason to weaken the lease.
+explicit handoff. A wrapper that starts the real workload with `close_fds=True`
+must pass the descriptors named by `RUST_CLEANUP_LEASE_FDS`. The launcher never
+releases protection early to compensate for a supervisor that cannot express
+that lifetime; unsupported supervision is a deployment defect, not a reason to
+weaken the lease.
 
 ### Registry compatibility
 
@@ -191,6 +199,9 @@ publication remain operator actions.
 
 - A writer that does not participate can still be deleted under the existing
   snapshot checks; the strict guarantee applies only to participating trees.
+- A workload that drops its inherited descriptors without passing them on is
+  outside the guarantee; the launcher publishes the descriptor numbers to make
+  an explicit handoff possible.
 - A path replaced between the final identity check and `shutil.rmtree` remains
   a residual race shared with the previous design.
 - Bind mounts, hard-linked directories, and conflicting registry identities

@@ -461,15 +461,16 @@ The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
 a deletion it raced has finished.
 
-The registry is `$XDG_STATE_HOME/rust-cleanup/leases` by default; use
-`--registry DIR` only when both the launcher and the cleaner use the same
-directory. Participants must share one user, `HOME`, and `XDG_STATE_HOME`, and
-therefore one registry marker version. Do not run a launcher and a cleaner
-against different registry identities and expect protection.
+The registry is `$XDG_STATE_HOME/rust-cleanup/leases`. There is no
+per-invocation registry override: participants must share one user, `HOME`, and
+`XDG_STATE_HOME`, and therefore one registry marker version. Do not run a
+launcher and a cleaner with different environments and expect protection.
 
 ### Lifetime and supervisors
 
-The launcher passes its lease descriptors into the workload, so the lease
+The launcher leases the target and build directories together with every
+ancestor, so a marker that appears later cannot move the tree outside the
+protected set. It passes its lease descriptors into the workload, so the lease
 survives an admission wait, compilation, and any supervised tool that still
 reads the artefacts. A normal exit releases the lease when the last process
 holding a descriptor exits. Killing the launcher does not release it while a
@@ -477,9 +478,11 @@ supervised child still runs, and killing every holder releases it immediately;
 no PID, timestamp, or heartbeat is consulted.
 
 A systemd supervisor should keep the workload and its output consumers in one
-cgroup and use group-wide cancellation. A detached consumer that outlives the
-lease without an explicit handoff breaks the guarantee; fix the supervisor
-rather than shortening the lease.
+cgroup and use group-wide cancellation. A wrapper that starts the real workload
+with `close_fds=True` must pass the descriptors named in
+`RUST_CLEANUP_LEASE_FDS`. A detached consumer that outlives the lease without
+an explicit handoff breaks the guarantee; fix the supervisor rather than
+shortening the lease.
 
 ### Cleaner decisions and receipts
 
@@ -491,7 +494,8 @@ removed. Existing process, Cargo-lock, activity, evidence, and scope checks
 continue to apply; they are the only protection for unmanaged writers.
 
 Each sweep writes bounded local receipts naming the sweep, candidate path,
-selected mode, and decision:
+selected mode, and decision. Targets preserved before planning are recorded
+with decision `target-unresolved` and mode `unknown`:
 
 ```json
 {"decision": "lease-held", "mode": "pressure", "path": "/work/crate/target", "sweep": "run_abc123", "version": 1}

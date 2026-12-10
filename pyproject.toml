@@ -560,14 +560,17 @@ reason = "Explicit domain imports expose the same types to runtime collaborators
 members = ["rust_cleanup/reclamation.py", "rust_cleanup/run.py"]
 reason = "The reclaimer and run options both import the ports they expose; the import block is a vocabulary, not a duplicated algorithm. Imported locations: rust_cleanup/reclamation.py:60-68, rust_cleanup/run.py:26-34. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/cargo_config.py", "rust_cleanup/proc_inspection.py"]
-reason = "Both modules parse command-line environment assignments with the same partition idiom; extracting a cross-purpose parser would couple configuration discovery to process inspection for four lines. Imported locations: rust_cleanup/cargo_config.py:220-224, rust_cleanup/proc_inspection.py:216-220. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["tests/test_planning_queries.py", "tests/test_planning_leases.py"]
 reason = "Both planning suites construct the production Planner with scripted ports to assert different query contracts; the shared constructor shape keeps each boundary readable. Imported locations: tests/test_planning_queries.py:39-44, tests/test_planning_leases.py:61-65. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_lease_launcher.py", "tests/test_safety_regressions.py", "tests/test_state.py"]
 reason = "Each suite isolates Cargo or XDG environment variables independently so its contract cannot depend on another suite teardown order. Imported locations: tests/test_lease_launcher.py:50-52, tests/test_safety_regressions.py:98-98, tests/test_state.py:229-229. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+unit = "tests/test_cargo_resolution.py"
+reason = "Cargo-resolution cases independently build workspaces and assert distinct precedence, refusal, wrapper, and split-root outcomes; the repeated setup keeps each contract readable. Imported locations: tests/test_cargo_resolution.py:27-343. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_registry.py", "tests/test_lease_launcher.py"]
+reason = "Both suites import their lease and pytest dependencies directly; the overlapping import block is not shared logic. Imported locations: tests/test_lease_registry.py:15-27, tests/test_lease_launcher.py:10-16. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

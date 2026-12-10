@@ -8,18 +8,17 @@ surviving child proves the lease lasts exactly as long as a legitimate holder.
 
 import os
 import signal
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - a real child proves lifetime.
 import sys
 import time
 import typing as typ
 
 from test_lease_workflow_support import (
     BARRIER_TIMEOUT,
-    LAUNCHER,
     OLD_SECONDS,
     SharedProbeDeleter,
     SweepOptions,
     run_sweep,
+    start_launcher,
     wait_for,
     workspace,
 )
@@ -59,7 +58,7 @@ def _race_fixture(tmp_path: Path) -> _RaceFixture:
         The workspace, registry, and state document.
     """
     crate = workspace(tmp_path / "fixture", "crate", time.time() - OLD_SECONDS)
-    registry = LeaseRegistry(tmp_path / "state" / "leases")
+    registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
     return _RaceFixture(crate, registry, tmp_path / "state" / "state.json")
 
 
@@ -156,7 +155,7 @@ def test_a_builder_cannot_touch_the_tree_while_cleanup_deletes_it(
     )
 
 
-def test_a_killed_launcher_does_not_release_a_surviving_childs_lease(
+def test_a_killed_launcher_does_not_release_a_surviving_child_lease(
     tmp_path: Path,
 ) -> None:
     """Protection lasts until the last process holding the descriptor exits."""
@@ -165,36 +164,26 @@ def test_a_killed_launcher_does_not_release_a_surviving_childs_lease(
     workload = (
         "import os, sys, time\n"
         "from pathlib import Path\n"
-        "Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+        "temporary = Path(sys.argv[1] + '.tmp')\n"
+        "temporary.write_text(str(os.getpid()))\n"
+        "temporary.replace(sys.argv[1])\n"
         "time.sleep(60)\n"
     )
-    environment: dict[str, str] = {
-        **os.environ,
-        "CARGO_HOME": str(tmp_path / "cargo-home"),
-        "HOME": str(tmp_path / "home"),
-    }
     child_pid = 0
     try:
-        with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
-            [
-                sys.executable,
-                "-c",
-                LAUNCHER,
-                "--registry",
-                str(fixture.registry.directory),
-                "--",
-                sys.executable,
-                "-c",
-                workload,
-                str(pid_file),
-            ],
-            cwd=fixture.crate,
-            env=environment,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+        with start_launcher(
+            tmp_path,
+            fixture.crate,
+            [sys.executable, "-c", workload, str(pid_file)],
         ) as launcher:
             try:
-                wait_for(pid_file.exists, "the workload never started")
+                wait_for(
+                    lambda: (
+                        pid_file.exists()
+                        and pid_file.read_text(encoding="utf-8").strip().isdigit()
+                    ),
+                    "the workload never recorded its PID",
+                )
                 child_pid = int(pid_file.read_text(encoding="utf-8"))
                 wait_for(
                     lambda: (

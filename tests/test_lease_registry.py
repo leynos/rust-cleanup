@@ -16,7 +16,7 @@ import sys
 import typing as typ
 
 import pytest
-from test_lease_workflow_support import run_blocked_child
+from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
 from rust_cleanup.lease_registry import (
     MARKER_CONTENT,
@@ -188,6 +188,18 @@ def test_a_symlinked_lock_file_is_reported_as_unknown(tmp_path: Path) -> None:
     )
 
 
+def test_a_registry_inside_a_deletion_candidate_is_refused(
+    tmp_path: Path,
+) -> None:
+    """Deleting the candidate would remove the lock the cleaner holds."""
+    unit = _unit(tmp_path)
+    registry = LeaseRegistry(unit / "leases")
+
+    assert registry.probe(unit) is LeaseStatus.UNKNOWN, (
+        "a registry inside its own deletion candidate was accepted"
+    )
+
+
 def test_an_incompatible_registry_marker_is_unknown(tmp_path: Path) -> None:
     """Participants with different registry versions must not interoperate."""
     registry = LeaseRegistry(tmp_path / "leases")
@@ -269,6 +281,7 @@ def test_a_child_process_can_wait_for_the_cleaner_to_finish(
     registry = LeaseRegistry(tmp_path / "leases")
     unit = _unit(tmp_path)
     marker = tmp_path / "child-ran"
+    started = tmp_path / "child-started"
     lease = _exclusive(registry, unit)
     script = (
         "import sys\n"
@@ -276,6 +289,7 @@ def test_a_child_process_can_wait_for_the_cleaner_to_finish(
         "from rust_cleanup.lease_registry import LeaseRegistry\n"
         "from rust_cleanup.reclaim import LeaseStatus\n"
         "registry = LeaseRegistry(Path(sys.argv[1]))\n"
+        "Path(sys.argv[4]).write_text('started', encoding='utf-8')\n"
         "status, held = registry.acquire_shared(Path(sys.argv[2]), wait=True)\n"
         "assert status is LeaseStatus.ACQUIRED, status\n"
         "Path(sys.argv[3]).write_text('ran', encoding='utf-8')\n"
@@ -289,8 +303,9 @@ def test_a_child_process_can_wait_for_the_cleaner_to_finish(
             str(registry.directory),
             str(unit),
             str(marker),
+            str(started),
         ],
-        marker,
+        ChildBarrier(marker, started),
         lease,
     )
 

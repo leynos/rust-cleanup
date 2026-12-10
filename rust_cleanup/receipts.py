@@ -46,11 +46,13 @@ DEFAULT_KEEP_FILES = 32
 DECISION_DELETED = "deleted"
 DECISION_WOULD_DELETE = "would-delete"
 DECISION_DELETION_FAILED = "deletion-failed"
+DECISION_TARGET_UNRESOLVED = "target-unresolved"
 
 DECISIONS = frozenset({
     DECISION_DELETED,
     DECISION_WOULD_DELETE,
     DECISION_DELETION_FAILED,
+    DECISION_TARGET_UNRESOLVED,
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
     PROTECT_UNKNOWN_ACTIVITY,
@@ -63,7 +65,7 @@ DECISIONS = frozenset({
     PROTECT_PATH_REPLACED,
 })
 
-MODES = frozenset({"normal", "pressure", "critical"})
+MODES = frozenset({"normal", "pressure", "critical", "unknown"})
 _SWEEP_TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _RECEIPT_VERSION = 1
 

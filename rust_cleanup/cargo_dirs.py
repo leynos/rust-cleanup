@@ -7,29 +7,30 @@ workspace discovery and template rules, and maps them to managed units through
 :mod:`rust_cleanup.lease_identity`.
 
 Resolution is read-only and refuses to guess: a missing workspace, an unknown
-template, or a ``--config`` that could redirect output raises
+template, an unresolved config include, a workspace-excluded package, or a
+``--config`` that could redirect output raises
 :class:`~rust_cleanup.lease_identity.LeaseIdentityError` before anything runs.
 """
 
 import dataclasses
-import tomllib
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_config import (
+from rust_cleanup.cargo_config import _configured_value
+from rust_cleanup.cargo_settings import (
     BUILD_DIR_ENVS,
     BUILD_DIR_OPTION,
     CONFIG_OPTION,
-    MANIFEST_PATH_OPTION,
     TARGET_DIR_ENVS,
     TARGET_DIR_OPTION,
-    _argument_value,
-    _configured_value,
     _ConfiguredValue,
     _named_values,
     _raw_value,
     _ResolutionContext,
+    cargo_arguments,
+    effective_environment,
 )
+from rust_cleanup.cargo_workspace import workspace_for
 from rust_cleanup.lease_identity import (
     TARGET_DIR_NAME,
     LeaseIdentityError,
@@ -41,6 +42,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 WORKSPACE_ROOT_PLACEHOLDER = "{workspace-root}"
+CHDIR_OPTIONS = ("--chdir", "-C")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -61,121 +63,79 @@ class BuildDirectories:
     build_dir: Path
 
 
-def _workspace_root(start: Path) -> Path | None:
-    """Return the workspace root containing ``start``, or a package root.
-
-    The search follows Cargo's workspace discovery: the first ancestor manifest
-    with a ``[workspace]`` table wins, otherwise the nearest manifest is treated
-    as a standalone package. A ``package.workspace`` pointer is followed when
-    an ancestor declares it.
-
-    Returns
-    -------
-    pathlib.Path | None
-        The root directory, or ``None`` when no manifest is reachable.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If an encountered manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
-    nearest: Path | None = None
-    nearest_manifest: Path | None = None
-    for directory in (start, *start.parents):
-        manifest = directory / "Cargo.toml"
-        if not manifest.is_file():
-            continue
-        if nearest is None:
-            nearest = directory
-            nearest_manifest = manifest
-        if _declares_workspace(manifest):
-            return directory
-    if nearest is not None and nearest_manifest is not None:
-        pointer = _workspace_pointer(nearest_manifest)
-        if pointer is not None:
-            candidate = canonical_path(nearest / pointer)
-            if (candidate / "Cargo.toml").is_file() and _declares_workspace(
-                candidate / "Cargo.toml"
-            ):
-                return candidate
-    return nearest
-
-
-def _declares_workspace(manifest: Path) -> bool:
-    """Report whether a manifest declares a ``[workspace]`` table.
+def _is_assignment(argument: str) -> bool:
+    """Report whether ``argument`` is a ``NAME=value`` environment assignment.
 
     Returns
     -------
     bool
-        Whether the table is present.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
-    return "workspace" in _manifest_data(manifest)
-
-
-def _workspace_pointer(manifest: Path) -> str | None:
-    """Return the raw ``package.workspace`` pointer in ``manifest``, if any.
-
-    Returns
-    -------
-    str | None
-        The configured pointer, or ``None`` when absent or not a string.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
-    package = _manifest_data(manifest).get("package")
-    if not isinstance(package, dict):
-        return None
-    pointer = package.get("workspace")
-    return pointer if isinstance(pointer, str) else None
-
-
-def _manifest_data(manifest: Path) -> dict[str, object]:
-    """Return the parsed root table of one Cargo manifest.
-
-    Returns
-    -------
-    dict[str, object]
-        The manifest's root table.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the manifest cannot be read or parsed.
+        Whether the argument contains a name and value.
     """
+    name, separator, _value = argument.partition("=")
+    return bool(separator) and bool(name)
+
+
+def _chdir_values(arguments: cabc.Sequence[str]) -> list[str]:
+    """Return ``env --chdir`` values from a wrapped command, if any.
+
+    Only GNU ``env`` options are interpreted, and only before the command it
+    runs. A ``--chdir`` belonging to another program is left alone.
+
+    Returns
+    -------
+    list[str]
+        Raw directory values supplied to ``env``.
+    """
+    words = cargo_arguments(arguments)
     try:
-        with manifest.open("rb") as manifest_file:
-            data: object = tomllib.load(manifest_file)
-    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
-        msg = f"cannot read Cargo manifest {manifest}: {error}"
-        raise LeaseIdentityError(msg) from error
-    return data if isinstance(data, dict) else {}
+        command_index = next(
+            index for index, word in enumerate(words) if not _is_assignment(word)
+        )
+    except StopIteration:
+        return []
+    if Path(words[command_index]).name != "env":
+        return []
+    values: list[str] = []
+    index = command_index + 1
+    while index < len(words):
+        argument = words[index]
+        if not argument.startswith("-"):
+            break
+        if argument in CHDIR_OPTIONS and index + 1 < len(words):
+            values.append(words[index + 1])
+            index += 1
+        elif argument.startswith(f"{CHDIR_OPTIONS[0]}="):
+            values.append(argument.removeprefix(f"{CHDIR_OPTIONS[0]}="))
+        elif argument.startswith("-C") and argument != "-C":
+            values.append(argument.removeprefix("-C"))
+        index += 1
+    return values
 
 
-def _workspace_for(current: Path, arguments: cabc.Sequence[str]) -> Path | None:
-    """Return the workspace root for one invocation's working directory.
+def _effective_cwd(cwd: Path, arguments: cabc.Sequence[str]) -> Path:
+    """Return the working directory Cargo observes after wrapper options.
 
     Returns
     -------
-    pathlib.Path | None
-        The workspace root, or ``None`` when no manifest is reachable.
+    pathlib.Path
+        The canonical directory Cargo runs in.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If ``env`` changes directory more than once with different targets.
     """
-    manifest_value = _argument_value(arguments, MANIFEST_PATH_OPTION)
-    manifest = None
-    if manifest_value is not None:
-        raw_manifest = Path(manifest_value)
-        manifest = (
-            raw_manifest if raw_manifest.is_absolute() else current / raw_manifest
-        )
-    start = manifest.parent if manifest is not None else current
-    return _workspace_root(canonical_path(start))
+    values = _chdir_values(arguments)
+    if not values:
+        return cwd
+    resolved = {
+        canonical_path(Path(value) if Path(value).is_absolute() else cwd / value)
+        for value in values
+    }
+    if len(resolved) != 1:
+        msg = "the wrapped env changes directory more than once; refusing to guess"
+        raise LeaseIdentityError(msg)
+    return resolved.pop()
 
 
 def _substitute_workspace_root(value: str, workspace: Path | None) -> str:
@@ -184,15 +144,19 @@ def _substitute_workspace_root(value: str, workspace: Path | None) -> str:
     Returns
     -------
     str
-        The value with every supported template expanded.
+        The value with the supported template expanded.
 
     Raises
     ------
     LeaseIdentityError
-        If the value uses a template this resolver does not understand.
+        If the value uses any other template, which Cargo may expand to a
+        directory this resolver cannot lease.
     """
-    if WORKSPACE_ROOT_PLACEHOLDER not in value:
+    if "{" not in value:
         return value
+    if WORKSPACE_ROOT_PLACEHOLDER not in value:
+        msg = f"unsupported Cargo path template in {value!r}"
+        raise LeaseIdentityError(msg)
     if workspace is None:
         msg = "a Cargo output path uses {workspace-root} but no workspace was found"
         raise LeaseIdentityError(msg)
@@ -215,10 +179,86 @@ def _resolve_setting(setting: _ConfiguredValue, workspace: Path | None) -> Path:
     ------
     LeaseIdentityError
         If the value uses an unsupported template.
-    """  # ruff: ignore[docstring-extraneous-exception] - _substitute_workspace_root raises it.
+    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     expanded = _substitute_workspace_root(setting.value, workspace)
     raw = Path(expanded)
     return canonical_path(raw if raw.is_absolute() else setting.base / raw)
+
+
+def _reject_config_override(arguments: cabc.Sequence[str]) -> None:
+    """Refuse an invocation whose ``--config`` may redirect Cargo output.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If Cargo's own arguments contain ``--config``.
+    """
+    cargo_argv = cargo_arguments(arguments)
+    if CONFIG_OPTION in cargo_argv or any(
+        argument.startswith(f"{CONFIG_OPTION}=") for argument in cargo_argv
+    ):
+        msg = (
+            "--config may override Cargo's output directories and is not "
+            "resolved by the lease launcher"
+        )
+        raise LeaseIdentityError(msg)
+
+
+def _context(
+    cwd: Path, arguments: cabc.Sequence[str], environment: cabc.Mapping[str, str]
+) -> _ResolutionContext:
+    """Return one shared resolution context for the invocation.
+
+    Returns
+    -------
+    _ResolutionContext
+        The effective working directory, environment, arguments, and workspace.
+    """
+    _reject_config_override(arguments)
+    current = _effective_cwd(canonical_path(cwd), arguments)
+    merged = effective_environment(arguments, environment)
+    workspace = workspace_for(current, arguments)
+    return _ResolutionContext(current, arguments, merged, workspace)
+
+
+def _directories_from_context(context: _ResolutionContext) -> BuildDirectories:
+    """Resolve both Cargo output directories from one context.
+
+    Returns
+    -------
+    BuildDirectories
+        The canonical target and build directories.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If no identity can be established without guessing.
+    """
+    configured_target, configured_build = _configured_value(
+        context.cwd, context.environment
+    )
+    target_setting = _raw_value(
+        context, TARGET_DIR_OPTION, TARGET_DIR_ENVS, configured_target
+    )
+    build_setting = _raw_value(
+        context, BUILD_DIR_OPTION, BUILD_DIR_ENVS, configured_build
+    )
+    if target_setting is None:
+        if context.workspace is None:
+            msg = (
+                "cannot determine Cargo's target directory: no manifest was "
+                "found and no target directory was named"
+            )
+            raise LeaseIdentityError(msg)
+        target_setting = _ConfiguredValue(
+            str(context.workspace / TARGET_DIR_NAME), context.cwd
+        )
+    target_dir = _resolve_setting(target_setting, context.workspace)
+    if build_setting is None:
+        return BuildDirectories(target_dir, target_dir)
+    return BuildDirectories(
+        target_dir, _resolve_setting(build_setting, context.workspace)
+    )
 
 
 def resolve_build_directories(
@@ -231,10 +271,10 @@ def resolve_build_directories(
     The precedence for both directories is Cargo's: command-line option,
     environment variable, configuration file, then the workspace default.
     Configuration is read from ``$CARGO_HOME`` and every ``.cargo`` directory
-    between the filesystem root and ``cwd``, with deeper files overriding
-    ancestor files. Relative values resolve against the documented base: the
-    working directory for command-line and environment values, and the
-    directory containing ``.cargo`` for configuration values.
+    between the filesystem root and Cargo's working directory, with deeper
+    files overriding ancestor files. Relative values resolve against the
+    documented base: the working directory for command-line and environment
+    values, and the directory containing ``.cargo`` for configuration values.
 
     Parameters
     ----------
@@ -255,39 +295,11 @@ def resolve_build_directories(
     Raises
     ------
     LeaseIdentityError
-        If ``--config`` could override an output directory, or no identity can
-        be established without guessing.
-    """
-    if CONFIG_OPTION in arguments or any(
-        argument.startswith(f"{CONFIG_OPTION}=") for argument in arguments
-    ):
-        msg = (
-            "--config may override Cargo's output directories and is not "
-            "resolved by the lease launcher"
-        )
-        raise LeaseIdentityError(msg)
-    current = canonical_path(cwd)
-    workspace = _workspace_for(current, arguments)
-    context = _ResolutionContext(current, arguments, environment, workspace)
-    configured_target, configured_build = _configured_value(current, environment)
-    target_setting = _raw_value(
-        context, TARGET_DIR_OPTION, TARGET_DIR_ENVS, configured_target
-    )
-    build_setting = _raw_value(
-        context, BUILD_DIR_OPTION, BUILD_DIR_ENVS, configured_build
-    )
-    if target_setting is None:
-        if workspace is None:
-            msg = (
-                "cannot determine Cargo's target directory: no manifest was "
-                "found and no target directory was named"
-            )
-            raise LeaseIdentityError(msg)
-        target_setting = _ConfiguredValue(str(workspace / TARGET_DIR_NAME), current)
-    target_dir = _resolve_setting(target_setting, workspace)
-    if build_setting is None:
-        return BuildDirectories(target_dir, target_dir)
-    return BuildDirectories(target_dir, _resolve_setting(build_setting, workspace))
+        If ``--config`` could override an output directory, an ``env`` wrapper
+        changes directory ambiguously, or no identity can be established
+        without guessing.
+    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    return _directories_from_context(_context(cwd, arguments, environment))
 
 
 def build_lease_units(
@@ -296,6 +308,10 @@ def build_lease_units(
     environment: cabc.Mapping[str, str],
 ) -> tuple[Path, ...]:
     """Return the managed units one invocation must hold as shared leases.
+
+    Every resolved output directory contributes itself and every ancestor, so
+    a marker that appears after acquisition cannot move the cleaner's unit
+    outside the held set.
 
     Parameters
     ----------
@@ -315,14 +331,12 @@ def build_lease_units(
     ------
     LeaseIdentityError
         If the directories cannot be resolved.
-    """  # ruff: ignore[docstring-extraneous-exception] - resolve_build_directories raises it.
-    current = canonical_path(cwd)
-    directories = resolve_build_directories(cwd, arguments, environment)
-    workspace = _workspace_for(current, arguments)
-    context = _ResolutionContext(current, arguments, environment, workspace)
+    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    context = _context(cwd, arguments, environment)
+    directories = _directories_from_context(context)
     named = [
         *_named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS),
         *_named_values(context, BUILD_DIR_OPTION, BUILD_DIR_ENVS),
     ]
-    extra = tuple(_resolve_setting(setting, workspace) for setting in named)
+    extra = tuple(_resolve_setting(setting, context.workspace) for setting in named)
     return lease_units((directories.target_dir, directories.build_dir, *extra))

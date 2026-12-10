@@ -11,17 +11,14 @@ import sys
 import typing as typ
 
 import pytest
-from test_lease_workflow_support import run_blocked_child
+from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
-from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_launcher import EXIT_NOT_FOUND, EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
-
-_UNRESOLVABLE = "cannot resolve the workspace"
 
 
 @pytest.fixture
@@ -44,84 +41,98 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def _isolated_cargo_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Keep Cargo configuration and output variables out of the host."""
+    """Keep Cargo configuration, state, and output variables out of the host."""
     monkeypatch.setenv("CARGO_HOME", str(tmp_path / "cargo-home"))
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
     monkeypatch.delenv("CARGO_BUILD_TARGET_DIR", raising=False)
     monkeypatch.delenv("CARGO_BUILD_BUILD_DIR", raising=False)
 
 
+def _registry(tmp_path: Path) -> LeaseRegistry:
+    """Return the registry the launcher derives from the isolated state home.
+
+    Returns
+    -------
+    LeaseRegistry
+        The registry at the launcher's default location.
+    """
+    return LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
+
+
 def test_the_launcher_prints_the_resolved_units(
-    workspace: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``--print-units`` exposes the identity without running anything."""
+    """``--print-units`` includes the target and every ancestor."""
     status = main(["--print-units"])
 
     assert status == 0, "the launcher reported a refusal"
-    assert capsys.readouterr().out.strip() == str(workspace / "target"), (
-        "the launcher printed a different unit"
+    printed = capsys.readouterr().out.splitlines()
+    assert str(workspace / "target") in printed, (
+        "the launcher did not print the target unit"
     )
+    assert str(workspace) in printed, "the launcher did not print an ancestor unit"
 
 
 def test_an_unresolvable_invocation_is_refused_before_it_runs(
-    workspace: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An identity failure stops the workload instead of running unleased."""
-
-    def refuse(*_arguments: object, **_keywords: object) -> None:
-        """Fail the way an unresolvable Cargo invocation does.
-
-        Raises
-        ------
-        LeaseIdentityError
-            Always.
-        """
-        raise LeaseIdentityError(_UNRESOLVABLE)
-
-    monkeypatch.setattr("rust_cleanup.lease_launcher.build_lease_units", refuse)
-
-    status = main(["--", sys.executable, "-c", "print('must not run')"])
+    """The real resolver refuses a config override instead of running."""
+    status = main([
+        "--",
+        "cargo",
+        "build",
+        "--config",
+        "build.target-dir=elsewhere",
+    ])
 
     assert status == EXIT_REFUSED, "the launcher did not refuse"
-    assert _UNRESOLVABLE in capsys.readouterr().err, (
-        "the refusal did not name the resolution failure"
+    assert "--config" in capsys.readouterr().err, (
+        "the refusal did not name the config override"
     )
 
 
-def test_a_missing_workload_command_is_refused(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_missing_workload_command_is_refused(workspace: Path) -> None:
     """The launcher will not take leases for an empty workload."""
     assert main([]) == EXIT_REFUSED, "an empty workload was accepted"
 
 
 def test_the_workload_runs_and_its_status_is_propagated(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    workspace: Path, tmp_path: Path
 ) -> None:
     """The wrapped command runs under the lease and its status is returned."""
-    registry = tmp_path / "leases"
-
-    status = main([
-        "--registry",
-        str(registry),
-        "--",
-        sys.executable,
-        "-c",
-        "raise SystemExit(7)",
-    ])
+    status = main(["--", sys.executable, "-c", "raise SystemExit(7)"])
 
     assert status == 7, "the workload's exit status was not propagated"
-    assert registry.is_dir(), "the launcher never contacted the lease registry"
+    assert _registry(tmp_path).directory.is_dir(), (
+        "the launcher never contacted the derived registry"
+    )
 
 
-def test_a_missing_workload_reports_the_shell_status(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_launcher_publishes_its_descriptor_numbers(
+    workspace: Path, tmp_path: Path
 ) -> None:
+    """A supervisor can pass the inherited lease descriptors on explicitly."""
+    output = tmp_path / "fds"
+    script = (
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "fds = os.environ['RUST_CLEANUP_LEASE_FDS'].split(',')\n"
+        "for descriptor in fds:\n"
+        "    os.fstat(int(descriptor))\n"
+        "Path(sys.argv[1]).write_text(','.join(fds))\n"
+    )
+
+    status = main(["--", sys.executable, "-c", script, str(output)])
+
+    assert status == 0, "the workload did not run"
+    assert output.read_text(encoding="utf-8").strip(), (
+        "the launcher published no descriptor numbers"
+    )
+
+
+def test_a_missing_workload_reports_the_shell_status(workspace: Path) -> None:
     """A command that cannot be found reports the conventional status."""
     status = main(["--", "rust-cleanup-no-such-command"])
 
@@ -130,19 +141,16 @@ def test_a_missing_workload_reports_the_shell_status(
 
 def test_no_wait_refuses_a_tree_another_holder_owns(
     workspace: Path,
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A non-waiting launcher fails before it touches the tree."""
-    registry = LeaseRegistry(tmp_path / "leases")
+    registry = _registry(tmp_path)
     status, lease = registry.try_exclusive(workspace / "target")
     assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the tree"
     assert lease is not None, "an acquired lease returned no holder"
     try:
         status = main([
-            "--registry",
-            str(registry.directory),
             "--no-wait",
             "--",
             sys.executable,
@@ -158,25 +166,25 @@ def test_no_wait_refuses_a_tree_another_holder_owns(
     )
 
 
-def test_a_busy_tree_is_waited_for_by_default(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_busy_tree_is_waited_for_by_default(workspace: Path, tmp_path: Path) -> None:
     """The default launcher waits for the cleaner, then touches the tree."""
-    registry = LeaseRegistry(tmp_path / "leases")
+    registry = _registry(tmp_path)
     marker = tmp_path / "workload-ran"
+    started = tmp_path / "launcher-started"
     status, lease = registry.try_exclusive(workspace / "target")
     assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the tree"
     assert lease is not None, "an acquired lease returned no holder"
     script = (
         "from pathlib import Path\n"
         "import sys\n"
+        "Path(sys.argv[1]).write_text('started')\n"
         "from rust_cleanup.lease_launcher import main\n"
-        "raise SystemExit(main(['--registry', sys.argv[1], '--', sys.executable, "
-        "'-c', 'import sys; from pathlib import Path; "
+        "raise SystemExit(main(['--', sys.executable, '-c', "
+        "'import sys; from pathlib import Path; "
         'Path(sys.argv[1]).write_text("ran")\', sys.argv[2]]))\n'
     )
     run_blocked_child(
-        [sys.executable, "-c", script, str(registry.directory), str(marker)],
-        marker,
+        [sys.executable, "-c", script, str(started), str(marker)],
+        ChildBarrier(marker, started),
         lease,
     )

@@ -32,10 +32,12 @@ from rust_cleanup.filesystem import path_identity
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.plans import FilesystemPlan
 from rust_cleanup.pressure import Mode
-from rust_cleanup.reclaim import LeaseStatus, TargetCandidate
+from rust_cleanup.reclaim import FileIdentity, LeaseStatus, TargetCandidate
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
+
+    from rust_cleanup.reclaim import FileIdentityGetter
 
 
 class ProbingDeleter(RecordingDeleter):
@@ -151,15 +153,45 @@ def test_a_failed_deletion_still_releases_the_lease(tmp_path: Path) -> None:
     )
 
 
-def test_a_replaced_candidate_path_is_preserved(tmp_path: Path) -> None:
-    """A path holding a different directory is not the object that was planned."""
+def _shifted_identity(identity: FileIdentity) -> FileIdentity:
+    """Return a different inode on the same device.
+
+    Returns
+    -------
+    FileIdentity
+        The recorded device with an incremented inode.
+    """
+    return FileIdentity(identity.device, identity.inode + 1)
+
+
+@pytest.mark.parametrize("replacement", ["regular-file", "different-inode"])
+def test_a_replaced_candidate_path_is_preserved(
+    tmp_path: Path, replacement: str
+) -> None:
+    """A path holding a different object is not what was planned."""
     target, plan = _identity_plan(tmp_path)
-    shutil.rmtree(target)
-    target.write_text("replacement", encoding="utf-8")
+    if replacement == "regular-file":
+        shutil.rmtree(target)
+        target.write_text("replacement", encoding="utf-8")
+        path_getter: FileIdentityGetter = path_identity
+    else:
+        recorded = plan.candidates[0].identity
+        assert recorded is not None, "the plan recorded no directory identity"
 
-    deleter = reclaim(plan, ReclaimCase(100.0, path_identity=path_identity))
+        def path_getter(path: Path) -> FileIdentity | None:
+            """Read a different inode for the same path.
 
-    assert not deleter.deleted, "a replacement directory was deleted"
+            Returns
+            -------
+            FileIdentity | None
+                The recorded device with an incremented inode.
+            """
+            del path
+            return _shifted_identity(recorded)
+
+    deleter = reclaim(plan, ReclaimCase(100.0, path_identity=path_getter))
+
+    assert not deleter.deleted, "a replacement object was deleted"
     one_reason(plan.diagnostics, PROTECT_PATH_REPLACED)
 
 

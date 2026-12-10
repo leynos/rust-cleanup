@@ -275,6 +275,11 @@ def resolve_target(target: Path, identity_getter: IdentityGetter) -> TargetResol
         filesystem = identity_getter(canonical)
     except OSError:
         return TargetResolution(None, UNRESOLVED_INSPECTION)
+    if path_identity(canonical) != identity:
+        # A mount or replacement appeared between the two observations. The
+        # recorded inode and mount would then describe different objects, so
+        # the target is preserved rather than planned under a stale policy.
+        return TargetResolution(None, UNRESOLVED_INSPECTION)
     return TargetResolution(ResolvedTarget(canonical, filesystem, identity), None)
 
 

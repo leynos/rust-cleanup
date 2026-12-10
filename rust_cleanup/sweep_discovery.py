@@ -186,10 +186,25 @@ def confine_targets(
     return kept, escaped
 
 
+class UnresolvedTarget(typ.NamedTuple):
+    """One discovered target that could not be identified.
+
+    Attributes
+    ----------
+    path : pathlib.Path
+        Discovered path that was preserved.
+    reason : str
+        Fixed reason: ``missing`` or ``inspection-failed``.
+    """
+
+    path: Path
+    reason: str
+
+
 def resolve_targets(
     targets: cabc.Iterable[Path],
     identity_getter: IdentityGetter,
-) -> tuple[list[ResolvedTarget], tuple[str, ...]]:
+) -> tuple[list[ResolvedTarget], tuple[UnresolvedTarget, ...]]:
     """Identify each discovered target, preserving the ones that fail.
 
     Canonicalization and mount identification belong to the injected identity
@@ -209,26 +224,31 @@ def resolve_targets(
 
     Returns
     -------
-    tuple[list[ResolvedTarget], tuple[str, ...]]
-        The identified targets, and one fixed reason per preserved target.
+    tuple[list[ResolvedTarget], tuple[UnresolvedTarget, ...]]
+        The identified targets, and one preserved path with its reason per
+        target that could not be identified.
 
     Examples
     --------
-    >>> targets, reasons = resolve_targets((), lambda path: None)
-    >>> targets, reasons
+    >>> targets, unresolved = resolve_targets((), lambda path: None)
+    >>> targets, unresolved
     ([], ())
     """
     resolved: list[ResolvedTarget] = []
     seen: set[Path] = set()
-    reasons: list[str] = []
+    unresolved: list[UnresolvedTarget] = []
     for target_path in targets:
         resolution = resolve_target(target_path, identity_getter)
         if resolution.target is None:
-            reasons.append(resolution.reason or UNRESOLVED_INSPECTION)
+            unresolved.append(
+                UnresolvedTarget(
+                    target_path, resolution.reason or UNRESOLVED_INSPECTION
+                )
+            )
             continue
         found = resolution.target
         if found.path in seen:
             continue
         seen.add(found.path)
         resolved.append(found)
-    return resolved, tuple(reasons)
+    return resolved, tuple(unresolved)

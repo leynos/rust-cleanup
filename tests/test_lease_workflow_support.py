@@ -31,12 +31,9 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.lease_registry import Lease
     from rust_cleanup.reclaim import LeaseGuard, LeaseStatus
 
-# The helper returns a running launcher the test drives across barriers, so its
-# constructor cannot be wrapped in a ``with`` block here.
-# pylint: disable=consider-using-with
-
 OLD_SECONDS = 100.0
 BARRIER_TIMEOUT = 20.0
+BLOCK_GRACE_SECONDS = 0.5
 LAUNCHER = "from rust_cleanup.lease_launcher import main; raise SystemExit(main())"
 SHORT_CONFIG = CleanupConfig(
     normal=RetentionPolicy(stale_after=1),
@@ -139,21 +136,41 @@ def age_tree(target: Path) -> None:
             os.utime(Path(root) / name, (when, when))
 
 
+class ChildBarrier(typ.NamedTuple):
+    """Files a blocked child writes before and after its lease request.
+
+    Attributes
+    ----------
+    marker : pathlib.Path
+        File written once the child proceeds.
+    started : pathlib.Path
+        File written immediately before the child requests the lease.
+    """
+
+    marker: Path
+    started: Path
+
+
 def run_blocked_child(
     command: cabc.Sequence[str],
-    marker: Path,
+    barrier: ChildBarrier,
     lease: Lease,
     *,
     timeout: float = 15.0,
 ) -> None:
     """Run a child that must block until ``lease`` is released, then finish.
 
+    The child writes ``started`` before it requests the lease. Waiting for that
+    file and then holding the lease through a short grace period proves the
+    child really blocked; a non-blocking regression writes the marker inside
+    the grace period and fails.
+
     Parameters
     ----------
     command : collections.abc.Sequence[str]
         Child command words.
-    marker : pathlib.Path
-        File the child writes once it proceeds.
+    barrier : ChildBarrier
+        Files the child writes before and after its lease request.
     lease : Lease
         Held exclusive lease the child's shared acquisition waits on.
     timeout : float, default=15.0
@@ -165,13 +182,19 @@ def run_blocked_child(
         stderr=subprocess.PIPE,
     ) as child:
         try:
+            wait_for(
+                barrier.started.exists, "the child never reached its lease request"
+            )
+            time.sleep(BLOCK_GRACE_SECONDS)
             assert child.poll() is None, "the child did not block on the lease"
-            assert not marker.exists(), "the child touched the tree while it was leased"
+            assert not barrier.marker.exists(), (
+                "the child touched the tree while it was leased"
+            )
         finally:
             lease.release()
         _out, error = child.communicate(timeout=timeout)
     assert child.returncode == 0, error.decode()
-    assert marker.exists(), "the child did not run after the lease was released"
+    assert barrier.marker.exists(), "the child did not run after the lease was released"
 
 
 class BarrierBuild(typ.NamedTuple):
@@ -195,9 +218,7 @@ class BarrierBuild(typ.NamedTuple):
     sentinel: Path
 
 
-def start_barrier_build(
-    tmp_path: Path, target_workspace: Path, registry: Path
-) -> BarrierBuild:
+def start_barrier_build(tmp_path: Path, target_workspace: Path) -> BarrierBuild:
     """Start one managed launcher whose workload waits without writing.
 
     Returns
@@ -217,25 +238,10 @@ def start_barrier_build(
         "    time.sleep(0.02)\n"
         "sentinel.write_text('built')\n"
     )
-    environment: dict[str, str] = {
-        **os.environ,
-        "CARGO_HOME": str(tmp_path / "cargo-home"),
-        "HOME": str(tmp_path / "home"),
-    }
-    for variable in (
-        "CARGO_TARGET_DIR",
-        "CARGO_BUILD_TARGET_DIR",
-        "CARGO_BUILD_BUILD_DIR",
-    ):
-        environment.pop(variable, None)
-    launcher = subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+    launcher = start_launcher(
+        tmp_path,
+        target_workspace,
         [
-            sys.executable,
-            "-c",
-            LAUNCHER,
-            "--registry",
-            str(registry),
-            "--",
             sys.executable,
             "-c",
             barrier,
@@ -243,12 +249,53 @@ def start_barrier_build(
             str(release),
             str(sentinel),
         ],
-        cwd=target_workspace,
-        env=environment,
+    )
+    return BarrierBuild(launcher, ready, release, sentinel)
+
+
+def launcher_environment(tmp_path: Path) -> dict[str, str]:
+    """Return an isolated environment for one launcher child.
+
+    Returns
+    -------
+    dict[str, str]
+        The inherited environment with private Cargo, home, and state paths.
+    """
+    environment: dict[str, str] = {
+        **os.environ,
+        "CARGO_HOME": str(tmp_path / "cargo-home"),
+        "HOME": str(tmp_path / "home"),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+    }
+    for variable in (
+        "CARGO_TARGET_DIR",
+        "CARGO_BUILD_TARGET_DIR",
+        "CARGO_BUILD_BUILD_DIR",
+    ):
+        environment.pop(variable, None)
+    return environment
+
+
+def start_launcher(
+    tmp_path: Path, cwd: Path, command_tail: cabc.Sequence[str]
+) -> subprocess.Popen[bytes]:
+    """Start the launcher around ``command_tail`` with isolated paths.
+
+    Returns
+    -------
+    subprocess.Popen[bytes]
+        The running launcher process.
+    """
+    # The caller drives the launcher's lifetime across barriers, so its
+    # constructor cannot be wrapped in a ``with`` block here.
+    # pylint: disable-next=consider-using-with
+    return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+        [sys.executable, "-c", LAUNCHER, "--", *command_tail],
+        cwd=cwd,
+        env=launcher_environment(tmp_path),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
-    return BarrierBuild(launcher, ready, release, sentinel)
 
 
 class SharedProbeDeleter:

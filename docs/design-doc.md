@@ -814,8 +814,11 @@ passes the descriptors into the workload. The lease covers admission waits,
 compilation, and supervised tools because it is taken before the workload
 starts. Descriptors are inheritable: `flock` releases the lease when the last
 process holding one exits, so a killed launcher does not release protection
-while a supervised child still runs. A workload whose identity, registry, or
-lock capability cannot be established is refused before it starts.
+while a supervised child still runs. Their numbers are published in
+`RUST_CLEANUP_LEASE_FDS` so a supervisor that closes descriptors by default can
+pass them on explicitly. A workload whose identity, registry, or lock
+capability cannot be established is refused before it starts, as is one whose
+Cargo arguments contain `--config`.
 
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
@@ -835,21 +838,23 @@ tree may be removed.
 
 Every protected or deleted candidate produces a bounded local receipt under
 `$XDG_STATE_HOME/rust-cleanup/receipts`, naming the sweep, candidate path,
-selected mode, and decision. Each sweep file is size-capped, and only the
-newest files are retained. Exported telemetry keeps aggregate counters including
-`protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`; it never carries a path. An unresolved pressure
+selected mode, and decision. Targets preserved before planning are recorded
+with decision `target-unresolved` and mode `unknown`. Each sweep file is
+size-capped, and only the newest files are retained. Exported telemetry keeps
+aggregate counters including `protected_lease_held`, `protected_lease_unknown`,
+and `protected_path_replaced`; it never carries a path. An unresolved pressure
 warning names how many candidates were protected, distinguishing protected
 space from a reclaim that freed too little.
 
 ### 12.5. Guarantee boundary and verification
 
 The strict guarantee applies only to trees whose writers and cleaner all
-participate. Unmanaged writers remain covered only by the process snapshot,
+participate and whose workload preserves or explicitly passes on the lease
+descriptors. Unmanaged writers remain covered only by the process snapshot,
 Cargo-lock probe, activity, evidence, and scope checks. The registry must be
-private, on a filesystem with working advisory locks, and shared by every
-participant; a different marker version is reported as unknown and preserves
-the tree.
+private, outside every deletion candidate, on a filesystem with working
+advisory locks, and shared by every participant; a different marker version is
+reported as unknown and preserves the tree.
 
 The suite exercises real registries and child processes: an equally old leased
 tree survives while an unleased control is reclaimed; the held build then

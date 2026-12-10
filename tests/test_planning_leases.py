@@ -10,9 +10,15 @@ import typing as typ
 
 from conftest import InactiveBuilds, make_target, synthetic_identity
 from lease_support import GrantedLeases, RefusingLeases
+from proc_support import UnheldLocks
+from test_reclamation_support import ProtectEverything
 
 from rust_cleanup.config import DEFAULT_CONFIG
-from rust_cleanup.diagnostics import PROTECT_LEASE_HELD, PROTECT_LEASE_UNKNOWN
+from rust_cleanup.diagnostics import (
+    PROTECT_ACTIVE_BUILD,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+)
 from rust_cleanup.filesystem import ResolvedTarget
 from rust_cleanup.planning import Planner
 from rust_cleanup.reclaim import LeaseGuard, LeaseStatus, TargetCandidate
@@ -22,20 +28,6 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.plans import FilesystemPlan
-
-
-class _FreeLocks:
-    """Report every Cargo lock as free."""
-
-    def holds_lock(self, candidate: Path) -> bool:
-        """Report a free lock.
-
-        Returns
-        -------
-        bool
-            Always ``False``.
-        """
-        return False
 
 
 def _plan(
@@ -56,7 +48,7 @@ def _plan(
         usage_getter=lambda _path: 50.0,
         activity_getter=lambda _path: 100.0,
         detector=InactiveBuilds(),
-        lock_probe=_FreeLocks(),
+        lock_probe=UnheldLocks(),
         lease_probe=leases,
         now=10000.0,
         warn=lambda _message: None,
@@ -95,4 +87,31 @@ def test_an_unanswerable_lease_is_recorded_as_lease_unknown(
     assert not candidates, "a candidate with an unknown lease was planned"
     assert plan.diagnostics.protection_reasons[PROTECT_LEASE_UNKNOWN] == 1, (
         "the unknown lease did not record its reason"
+    )
+
+
+def test_the_build_check_outranks_the_lease_probe(tmp_path: Path) -> None:
+    """A live build is named before a lease that would also protect it."""
+    target = make_target(tmp_path, "stale", 1)
+    identity = synthetic_identity(tmp_path)
+    planner = Planner(
+        config=DEFAULT_CONFIG,
+        store=StateStore(tmp_path / "state.json"),
+        usage_getter=lambda _path: 50.0,
+        activity_getter=lambda _path: 100.0,
+        detector=ProtectEverything(),
+        lock_probe=UnheldLocks(),
+        lease_probe=RefusingLeases(LeaseStatus.BUSY),
+        now=10000.0,
+        warn=lambda _message: None,
+    )
+    snapshot = planner.snapshot([ResolvedTarget(target, identity)])
+    plan = planner.plan(identity, snapshot.grouped[identity])
+
+    assert not plan.candidates, "a live build was planned for deletion"
+    assert plan.diagnostics.protection_reasons[PROTECT_ACTIVE_BUILD] == 1, (
+        "the active-build reason was not recorded before the lease"
+    )
+    assert PROTECT_LEASE_HELD not in plan.diagnostics.protection_reasons, (
+        "the lease probe outranked the build detector"
     )
