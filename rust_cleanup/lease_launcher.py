@@ -23,6 +23,7 @@ an unleased one by itself.
 """
 
 import argparse
+import dataclasses
 import errno
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
@@ -327,8 +328,51 @@ def main(
     if not command:
         print("rust-cleanup-lease: no workload command was given", file=sys.stderr)
         return EXIT_REFUSED
-    registry = lease_registry or LeaseRegistry()
-    status, leases = _acquire_all(registry, units, wait=not args.no_wait)
+    execution = _Execution(
+        command=command,
+        units=units,
+        cwd=cwd,
+        environment=environment,
+        registry=lease_registry,
+    )
+    return _execute(execution, wait=not args.no_wait)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Execution:
+    """The resolved invocation one launcher execution runs.
+
+    Attributes
+    ----------
+    command : collections.abc.Sequence[str]
+        Workload command words.
+    units : collections.abc.Sequence[pathlib.Path]
+        Managed units to lease in order.
+    cwd : pathlib.Path
+        Working directory the workload starts in.
+    environment : collections.abc.Mapping[str, str]
+        Environment snapshot Cargo's output directories were resolved from.
+    registry : LeaseRegistry | None
+        Injected registry, or ``None`` for the default user registry.
+    """
+
+    command: cabc.Sequence[str]
+    units: cabc.Sequence[Path]
+    cwd: Path
+    environment: cabc.Mapping[str, str]
+    registry: LeaseRegistry | None
+
+
+def _execute(execution: _Execution, *, wait: bool) -> int:
+    """Acquire every unit, re-check the environment, and run the workload.
+
+    Returns
+    -------
+    int
+        The workload's status, or a refusal status before anything ran.
+    """
+    registry = execution.registry or LeaseRegistry()
+    status, leases = _acquire_all(registry, execution.units, wait=wait)
     if status is not LeaseStatus.ACQUIRED:
         print(
             f"rust-cleanup-lease: refusing to start: {_describe(status)}",
@@ -336,9 +380,14 @@ def main(
         )
         return EXIT_REFUSED
     try:
-        if _environment_changed(cwd, command, units, environment):
+        if _environment_changed(
+            execution.cwd,
+            execution.command,
+            execution.units,
+            execution.environment,
+        ):
             return EXIT_REFUSED
-        return _run(command, leases, environment)
+        return _run(execution.command, leases, execution.environment)
     finally:
         for lease in leases:
             lease.release()
