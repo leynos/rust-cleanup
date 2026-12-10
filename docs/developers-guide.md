@@ -142,10 +142,18 @@ Tests script the ports instead of patching module attributes.
   `lease_handle.py` owns one holder descriptor and `lease_sidecar.py` publishes
   the advisory unit path; `cargo_env.py` interprets the GNU `env` wrapper and
   `cargo_supervision.py` refuses shells and process wrappers that hide Cargo;
-  `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`, and
-  `cargo_dirs.py` resolve and normalize units; `lease_launcher.py` is the
-  build-side adapter, `lease_handoff.py` validates and passes descriptors to
-  the workload, and `lease_lock.py` maps kernel `flock` outcomes.
+  `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`,
+  `cargo_settings.py`, `cargo_workspace.py`, and `cargo_dirs.py` resolve and
+  normalize units; `cargo_workspace.py` refuses unreadable or malformed
+  manifests. `lease_launcher.py` is the build-side adapter,
+  `lease_handoff.py` validates and passes descriptors to the workload, and
+  `lease_lock.py` maps kernel `flock` outcomes.
+- `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
+  checks. Its order and fixed rejection reasons are an observable contract:
+  add a new check there rather than reordering callers.
+- `private_directory.py` is the shared owner-only (`0o700`) rule for the
+  registry, receipts, and any new per-user state directory. It refuses a
+  symlinked directory before changing its mode.
 - `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
   `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
@@ -155,8 +163,10 @@ Tests script the ports instead of patching module attributes.
 
 The lease protocol is documented in
 [ADR 002](adr-002-process-lifetime-build-tree-leases.md) and
-[design §12](design-doc.md#12-process-lifetime-build-tree-leases). Keep the
-following boundaries when changing it:
+[design §12](design-doc.md#12-process-lifetime-build-tree-leases).
+`rust-cleanup-lease` is the build-side console script described in the
+[users' guide](users-guide.md#coordinate-builds-with-process-lifetime-leases).
+Keep the following boundaries when changing it:
 
 - `lease_identity.reclaim_unit` is the single normalization shared by the
   build and cleanup sides. Do not add a second path identity rule.
