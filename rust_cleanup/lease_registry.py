@@ -205,23 +205,62 @@ class LeaseRegistry:
         tuple[LeaseStatus, Lease | None]
             The status, and the held lease when it was acquired.
         """
-        try:
-            unit = reclaim_unit(path)
-            candidate = canonical_path(path)
-            registry = canonical_path(self.directory)
-        except CleanupError:
+        located = self._locate(path)
+        if located is None:
             return LeaseStatus.UNKNOWN, None
+        unit, candidate, registry = located
         if operation == fcntl.LOCK_EX and _inside(registry, candidate):
             # Deleting this candidate would remove the registry, letting a new
             # inode replace the lock while this descriptor is still held. Only
             # an exclusive (deletion) acquisition refuses for this reason; a
             # build legitimately leases ancestors such as the filesystem root.
             return LeaseStatus.UNKNOWN, None
-        if not self._is_usable():
-            return LeaseStatus.UNKNOWN, None
-        descriptor = self._open_lock(unit)
+        descriptor = self._open_if_usable(unit)
         if descriptor is None:
             return LeaseStatus.UNKNOWN, None
+        return self._lock(descriptor, unit, operation, wait=wait)
+
+    def _locate(self, path: Path) -> tuple[Path, Path, Path] | None:
+        """Return the unit, candidate, and registry paths.
+
+        Returns
+        -------
+        tuple[pathlib.Path, pathlib.Path, pathlib.Path] | None
+            The managed unit, canonical candidate, and canonical registry, or
+            ``None`` when the identity cannot be resolved.
+        """
+        try:
+            unit = reclaim_unit(path)
+            candidate = canonical_path(path)
+            registry = canonical_path(self.directory)
+        except CleanupError:
+            return None
+        return unit, candidate, registry
+
+    def _open_if_usable(self, unit: Path) -> int | None:
+        """Return a validated lock descriptor when the registry is usable.
+
+        Returns
+        -------
+        int | None
+            The lock descriptor, or ``None`` when the registry or entry is
+            unusable.
+        """
+        if not self._is_usable():
+            return None
+        return self._open_lock(unit)
+
+    @staticmethod
+    def _lock(
+        descriptor: int, unit: Path, operation: int, *, wait: bool
+    ) -> tuple[LeaseStatus, Lease | None]:
+        """Apply one lock operation, closing the descriptor unless it is held.
+
+        Returns
+        -------
+        tuple[LeaseStatus, Lease | None]
+            The status, and the held lease when it was acquired.
+        """
         try:
             status = _flock(descriptor, operation, wait=wait)
         except BaseException:

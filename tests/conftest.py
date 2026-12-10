@@ -334,22 +334,26 @@ def make_target(root: Path, name: str, activity: float) -> Path:
     return target
 
 
-def synthetic_identity(root: Path, device: int = 1) -> FilesystemIdentity:
+def synthetic_identity(root: Path, device: int | None = None) -> FilesystemIdentity:
     """Return a stable synthetic filesystem identity for a test root.
 
     Parameters
     ----------
     root : Path
         Directory whose backing filesystem is identified.
-    device : int
-        Device number pairing the identity, distinct for separate mounts.
+    device : int | None, default=None
+        Device number pairing the identity, distinct for simulated mounts.
+        ``None`` uses the directory's real device, which target resolution
+        requires of an identity sampled for an existing directory.
 
     Returns
     -------
     FilesystemIdentity
         The canonical root paired with the requested device number.
     """
-    return FilesystemIdentity(root.resolve(), device)
+    resolved = root.resolve()
+    actual = resolved.stat().st_dev if device is None else device
+    return FilesystemIdentity(resolved, actual)
 
 
 def recorded_lines(text: str) -> list[dict[str, object]]:

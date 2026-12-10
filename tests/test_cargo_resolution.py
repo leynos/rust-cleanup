@@ -296,56 +296,72 @@ def test_a_wrapper_cargo_home_selects_its_config(tmp_path: Path) -> None:
     )
 
 
-def test_options_after_the_cargo_separator_are_not_outputs(tmp_path: Path) -> None:
-    """``cargo run -- --target-dir`` belongs to the program, not Cargo."""
-    workspace = make_workspace(tmp_path / "ws")
+class ExclusionCase(typ.NamedTuple):
+    """One workspace-exclusion arrangement and the target owner it selects.
 
-    directories = resolve_build_directories(
-        workspace,
-        ("cargo", "run", "--", "--target-dir", "report"),
-        cargo_environment(tmp_path),
-    )
+    Attributes
+    ----------
+    members : str
+        TOML array literal for the workspace's ``members`` key.
+    exclude : str
+        TOML array literal for the workspace's ``exclude`` key.
+    package : str
+        Workspace-relative path of the package under test.
+    is_standalone : bool
+        Whether the package keeps its own target instead of the workspace's.
+    """
 
-    assert directories.target_dir == workspace / "target", (
-        "a program argument was treated as Cargo's target directory"
-    )
-
-
-def test_an_env_chdir_changes_cargo_discovery(tmp_path: Path) -> None:
-    """``env --chdir`` is the working directory Cargo observes."""
-    first = make_workspace(tmp_path / "first")
-    second = make_workspace(tmp_path / "second")
-
-    directories = resolve_build_directories(
-        first,
-        ("env", f"--chdir={second}", "cargo", "build"),
-        cargo_environment(tmp_path),
-    )
-
-    assert directories.target_dir == second / "target", (
-        "the wrapper working directory was ignored"
-    )
+    members: str
+    exclude: str
+    package: str
+    is_standalone: bool
 
 
-def test_a_workspace_excluded_member_uses_its_own_target(tmp_path: Path) -> None:
-    """An excluded package is standalone, not part of the workspace target."""
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            ExclusionCase(
+                "[]",
+                '["tools/standalone"]',
+                "tools/standalone",
+                is_standalone=True,
+            ),
+            id="excluded",
+        ),
+        pytest.param(
+            ExclusionCase(
+                '["tools/demo"]',
+                '["demo"]',
+                "tools/demo",
+                is_standalone=False,
+            ),
+            id="relative-not-matched",
+        ),
+    ],
+)
+def test_workspace_exclusions_match_workspace_relative_paths(
+    tmp_path: Path, case: ExclusionCase
+) -> None:
+    """An exclusion matches the relative path Cargo uses, not a basename."""
     workspace = make_workspace(tmp_path / "ws")
     (workspace / "Cargo.toml").write_text(
-        '[workspace]\nmembers = []\nexclude = ["tools/standalone"]\n',
+        f"[workspace]\nmembers = {case.members}\nexclude = {case.exclude}\n",
         encoding="utf-8",
     )
-    standalone = workspace / "tools" / "standalone"
-    standalone.mkdir(parents=True)
-    (standalone / "Cargo.toml").write_text(
-        '[package]\nname = "standalone"\nversion = "0.1.0"\n', encoding="utf-8"
+    member = workspace / case.package
+    member.mkdir(parents=True)
+    (member / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8"
     )
 
     directories = resolve_build_directories(
-        standalone, ("cargo", "build"), cargo_environment(tmp_path)
+        member, ("cargo", "build"), cargo_environment(tmp_path)
     )
 
-    assert directories.target_dir == standalone / "target", (
-        "an excluded package was assigned the workspace target"
+    expected = member / "target" if case.is_standalone else workspace / "target"
+    assert directories.target_dir == expected, (
+        "the workspace exclusion did not follow Cargo's relative-path rule"
     )
 
 

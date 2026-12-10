@@ -13,6 +13,7 @@ template, an unresolved config include, a workspace-excluded package, or a
 """
 
 import dataclasses
+import re
 import typing as typ
 from pathlib import Path
 
@@ -27,10 +28,9 @@ from rust_cleanup.cargo_settings import (
     _named_values,
     _raw_value,
     _ResolutionContext,
-    cargo_arguments,
-    effective_environment,
 )
 from rust_cleanup.cargo_workspace import workspace_for
+from rust_cleanup.cargo_wrapper import parse_invocation
 from rust_cleanup.lease_identity import (
     TARGET_DIR_NAME,
     LeaseIdentityError,
@@ -42,7 +42,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 WORKSPACE_ROOT_PLACEHOLDER = "{workspace-root}"
-CHDIR_OPTIONS = ("--chdir", "-C")
+_TEMPLATE_TOKEN = re.compile(r"\{[^}]*\}")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -63,79 +63,43 @@ class BuildDirectories:
     build_dir: Path
 
 
-def _is_assignment(argument: str) -> bool:
-    """Report whether ``argument`` is a ``NAME=value`` environment assignment.
-
-    Returns
-    -------
-    bool
-        Whether the argument contains a name and value.
-    """
-    name, separator, _value = argument.partition("=")
-    return bool(separator) and bool(name)
-
-
-def _chdir_values(arguments: cabc.Sequence[str]) -> list[str]:
-    """Return ``env --chdir`` values from a wrapped command, if any.
-
-    Only GNU ``env`` options are interpreted, and only before the command it
-    runs. A ``--chdir`` belonging to another program is left alone.
-
-    Returns
-    -------
-    list[str]
-        Raw directory values supplied to ``env``.
-    """
-    words = cargo_arguments(arguments)
-    try:
-        command_index = next(
-            index for index, word in enumerate(words) if not _is_assignment(word)
-        )
-    except StopIteration:
-        return []
-    if Path(words[command_index]).name != "env":
-        return []
-    values: list[str] = []
-    index = command_index + 1
-    while index < len(words):
-        argument = words[index]
-        if not argument.startswith("-"):
-            break
-        if argument in CHDIR_OPTIONS and index + 1 < len(words):
-            values.append(words[index + 1])
-            index += 1
-        elif argument.startswith(f"{CHDIR_OPTIONS[0]}="):
-            values.append(argument.removeprefix(f"{CHDIR_OPTIONS[0]}="))
-        elif argument.startswith("-C") and argument != "-C":
-            values.append(argument.removeprefix("-C"))
-        index += 1
-    return values
-
-
-def _effective_cwd(cwd: Path, arguments: cabc.Sequence[str]) -> Path:
+def _effective_cwd(cwd: Path, chdir: str | None) -> Path:
     """Return the working directory Cargo observes after wrapper options.
 
     Returns
     -------
     pathlib.Path
         The canonical directory Cargo runs in.
+    """
+    if chdir is not None:
+        raw = Path(chdir)
+        return canonical_path(raw if raw.is_absolute() else cwd / raw)
+    return cwd
+
+
+def _template_tokens(value: str) -> list[str]:
+    """Return the supported template tokens, refusing any other spelling.
+
+    Returns
+    -------
+    list[str]
+        The template tokens in ``value``.
 
     Raises
     ------
     LeaseIdentityError
-        If ``env`` changes directory more than once with different targets.
+        If a brace is unbalanced or names an unsupported template.
     """
-    values = _chdir_values(arguments)
-    if not values:
-        return cwd
-    resolved = {
-        canonical_path(Path(value) if Path(value).is_absolute() else cwd / value)
-        for value in values
-    }
-    if len(resolved) != 1:
-        msg = "the wrapped env changes directory more than once; refusing to guess"
+    if "{" not in value and "}" not in value:
+        return []
+    if value.count("{") != value.count("}"):
+        msg = f"unsupported Cargo path template in {value!r}"
         raise LeaseIdentityError(msg)
-    return resolved.pop()
+    tokens = _TEMPLATE_TOKEN.findall(value)
+    if any(token != WORKSPACE_ROOT_PLACEHOLDER for token in tokens):
+        msg = f"unsupported Cargo path template in {value!r}"
+        raise LeaseIdentityError(msg)
+    return tokens
 
 
 def _substitute_workspace_root(value: str, workspace: Path | None) -> str:
@@ -152,22 +116,17 @@ def _substitute_workspace_root(value: str, workspace: Path | None) -> str:
         If the value uses any other template, which Cargo may expand to a
         directory this resolver cannot lease.
     """
-    if "{" not in value:
+    if not _template_tokens(value):
         return value
-    if WORKSPACE_ROOT_PLACEHOLDER not in value:
-        msg = f"unsupported Cargo path template in {value!r}"
-        raise LeaseIdentityError(msg)
     if workspace is None:
         msg = "a Cargo output path uses {workspace-root} but no workspace was found"
         raise LeaseIdentityError(msg)
-    expanded = value.replace(WORKSPACE_ROOT_PLACEHOLDER, str(workspace))
-    if "{" in expanded:
-        msg = f"unsupported Cargo path template in {value!r}"
-        raise LeaseIdentityError(msg)
-    return expanded
+    return value.replace(WORKSPACE_ROOT_PLACEHOLDER, str(workspace))
 
 
-def _resolve_setting(setting: _ConfiguredValue, workspace: Path | None) -> Path:
+def _resolve_setting(
+    setting: _ConfiguredValue, workspace: Path | None, *, expand_template: bool
+) -> Path:
     """Resolve one raw setting to a canonical absolute directory.
 
     Returns
@@ -180,12 +139,16 @@ def _resolve_setting(setting: _ConfiguredValue, workspace: Path | None) -> Path:
     LeaseIdentityError
         If the value uses an unsupported template.
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
-    expanded = _substitute_workspace_root(setting.value, workspace)
-    raw = Path(expanded)
+    value = (
+        _substitute_workspace_root(setting.value, workspace)
+        if expand_template
+        else setting.value
+    )
+    raw = Path(value)
     return canonical_path(raw if raw.is_absolute() else setting.base / raw)
 
 
-def _reject_config_override(arguments: cabc.Sequence[str]) -> None:
+def _reject_config_override(cargo_argv: cabc.Sequence[str]) -> None:
     """Refuse an invocation whose ``--config`` may redirect Cargo output.
 
     Raises
@@ -193,7 +156,6 @@ def _reject_config_override(arguments: cabc.Sequence[str]) -> None:
     LeaseIdentityError
         If Cargo's own arguments contain ``--config``.
     """
-    cargo_argv = cargo_arguments(arguments)
     if CONFIG_OPTION in cargo_argv or any(
         argument.startswith(f"{CONFIG_OPTION}=") for argument in cargo_argv
     ):
@@ -214,11 +176,13 @@ def _context(
     _ResolutionContext
         The effective working directory, environment, arguments, and workspace.
     """
-    _reject_config_override(arguments)
-    current = _effective_cwd(canonical_path(cwd), arguments)
-    merged = effective_environment(arguments, environment)
-    workspace = workspace_for(current, arguments)
-    return _ResolutionContext(current, arguments, merged, workspace)
+    invocation = parse_invocation(arguments, environment)
+    _reject_config_override(invocation.cargo_argv)
+    current = _effective_cwd(canonical_path(cwd), invocation.chdir)
+    workspace = workspace_for(current, invocation.cargo_argv)
+    return _ResolutionContext(
+        current, invocation.cargo_argv, invocation.environment, workspace
+    )
 
 
 def _directories_from_context(context: _ResolutionContext) -> BuildDirectories:
@@ -253,11 +217,14 @@ def _directories_from_context(context: _ResolutionContext) -> BuildDirectories:
         target_setting = _ConfiguredValue(
             str(context.workspace / TARGET_DIR_NAME), context.cwd
         )
-    target_dir = _resolve_setting(target_setting, context.workspace)
+    target_dir = _resolve_setting(
+        target_setting, context.workspace, expand_template=False
+    )
     if build_setting is None:
         return BuildDirectories(target_dir, target_dir)
     return BuildDirectories(
-        target_dir, _resolve_setting(build_setting, context.workspace)
+        target_dir,
+        _resolve_setting(build_setting, context.workspace, expand_template=True),
     )
 
 
@@ -334,9 +301,13 @@ def build_lease_units(
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     context = _context(cwd, arguments, environment)
     directories = _directories_from_context(context)
-    named = [
-        *_named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS),
-        *_named_values(context, BUILD_DIR_OPTION, BUILD_DIR_ENVS),
-    ]
-    extra = tuple(_resolve_setting(setting, context.workspace) for setting in named)
+    target_names = _named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS)
+    build_names = _named_values(context, BUILD_DIR_OPTION, BUILD_DIR_ENVS)
+    extra = tuple(
+        _resolve_setting(setting, context.workspace, expand_template=False)
+        for setting in target_names
+    ) + tuple(
+        _resolve_setting(setting, context.workspace, expand_template=True)
+        for setting in build_names
+    )
     return lease_units((directories.target_dir, directories.build_dir, *extra))

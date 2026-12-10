@@ -134,7 +134,7 @@ def test_a_package_workspace_pointer_is_followed(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("pointer", ["missing", "not-a-workspace"])
-def test_an_unusable_package_workspace_pointer_falls_back_to_the_package(
+def test_an_unusable_package_workspace_pointer_is_refused(
     tmp_path: Path, pointer: str
 ) -> None:
     """A pointer to a missing or non-workspace directory names no root."""
@@ -145,19 +145,16 @@ def test_an_unusable_package_workspace_pointer_falls_back_to_the_package(
         encoding="utf-8",
     )
     if pointer == "not-a-workspace":
-        target = tmp_path / pointer
+        target = package / pointer
         target.mkdir()
         (target / "Cargo.toml").write_text(
             '[package]\nname = "other"\nversion = "0.1.0"\n', encoding="utf-8"
         )
 
-    directories = resolve_build_directories(
-        package, ("cargo", "build"), cargo_environment(tmp_path)
-    )
-
-    assert directories.target_dir == package / "target", (
-        "an unusable workspace pointer changed the package target"
-    )
+    with pytest.raises(LeaseIdentityError, match=r"package\.workspace"):
+        resolve_build_directories(
+            package, ("cargo", "build"), cargo_environment(tmp_path)
+        )
 
 
 def test_a_manifest_without_a_package_section_is_a_package_root(
@@ -214,7 +211,9 @@ def test_workspace_discovery_without_manifests_returns_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An empty tree has no workspace root and no manifest."""
-    monkeypatch.setattr(cargo_workspace, "is_regular_file", lambda _path: False)
+    monkeypatch.setattr(
+        cargo_workspace, "is_regular_file_following", lambda _path: False
+    )
 
     assert cargo_workspace.workspace_for(tmp_path, ()) is None, (
         "an empty tree produced a workspace root"

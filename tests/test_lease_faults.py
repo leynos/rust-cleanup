@@ -253,48 +253,31 @@ def test_a_marker_read_error_is_unusable(
     assert read_marker(marker) is None, "a marker read error was treated as content"
 
 
-def test_a_marker_creation_failure_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("failure", ["temporary-file", "write", "link"])
+def test_a_marker_publication_failure_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
-    """A temporary-file failure publishes no marker."""
-    monkeypatch.setattr(
-        lease_marker.tempfile,
-        "mkstemp",
-        lambda **_kwargs: (_ for _ in ()).throw(OSError(errno.EIO, "no temp")),
-    )
+    """A failure at any publication step leaves no marker behind."""
+    target = {
+        "temporary-file": (lease_marker.tempfile, "mkstemp"),
+        "write": (lease_marker.os, "fsync"),
+        "link": (lease_marker.os, "link"),
+    }[failure]
+
+    def fail(*_arguments: object, **_keywords: object) -> None:
+        """Fail the selected publication step.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError(errno.EIO, failure)
+
+    monkeypatch.setattr(target[0], target[1], fail)
 
     assert not create_marker(tmp_path / MARKER_NAME), (
-        "a marker with a failed temp file was accepted"
-    )
-
-
-def test_a_marker_write_failure_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A failed fsync publishes no marker."""
-    monkeypatch.setattr(
-        lease_marker.os,
-        "fsync",
-        lambda _descriptor: (_ for _ in ()).throw(OSError(errno.EIO, "fsync")),
-    )
-
-    assert not create_marker(tmp_path / MARKER_NAME), (
-        "a marker with a failed write was accepted"
-    )
-
-
-def test_a_marker_link_failure_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A link failure other than an existing marker publishes nothing."""
-    monkeypatch.setattr(
-        lease_marker.os,
-        "link",
-        lambda *_arguments: (_ for _ in ()).throw(OSError(errno.EIO, "link")),
-    )
-
-    assert not create_marker(tmp_path / MARKER_NAME), (
-        "a marker with a failed link was accepted"
+        f"a marker with a failed {failure} was accepted"
     )
 
 

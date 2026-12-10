@@ -146,6 +146,91 @@ def _describe(status: LeaseStatus) -> str:
     return "the build-tree lease registry is unavailable or unsupported"
 
 
+def _outputs_changed(
+    cwd: Path, command: cabc.Sequence[str], units: cabc.Sequence[Path]
+) -> bool:
+    """Report whether Cargo's output directories changed after the wait.
+
+    The launcher may wait behind a cleaner's exclusive lease. Configuration can
+    change during that wait, so the lease set is resolved again immediately
+    before the workload starts; a different set cannot be covered by the leases
+    already held. The remaining instruction-to-exec gap is unavoidable, but a
+    stale set across an unbounded wait is not.
+
+    Returns
+    -------
+    bool
+        Whether the start must be refused.
+    """
+    try:
+        current = build_lease_units(cwd, command, os.environ)
+    except LeaseIdentityError as error:
+        print(f"rust-cleanup-lease: {error}", file=sys.stderr)
+        return True
+    if current == tuple(units):
+        return False
+    print(
+        "rust-cleanup-lease: refusing to start: Cargo's output directories "
+        "changed after the lease was acquired",
+        file=sys.stderr,
+    )
+    return True
+
+
+def _inherited_descriptors(
+    leases: cabc.Sequence[Lease],
+) -> tuple[int, ...] | None:
+    """Make every lease descriptor inheritable and return its number.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        The descriptor numbers, or ``None`` when the hand-off failed.
+    """
+    descriptors: list[int] = []
+    for lease in leases:
+        try:
+            os.set_inheritable(lease.descriptor, _INHERITABLE)
+        except OSError:
+            print(
+                "rust-cleanup-lease: cannot pass the build-tree lease to the workload",
+                file=sys.stderr,
+            )
+            return None
+        descriptors.append(lease.descriptor)
+    return tuple(descriptors)
+
+
+def _child_environment(descriptors: cabc.Sequence[int]) -> dict[str, str]:
+    """Return the workload environment naming the inherited descriptors.
+
+    Returns
+    -------
+    dict[str, str]
+        The launcher's environment with the descriptor numbers published.
+    """
+    environment = dict(os.environ)
+    environment[LEASE_FDS_VARIABLE] = ",".join(str(fd) for fd in descriptors)
+    return environment
+
+
+def _wait_for(process: subprocess.Popen) -> int:
+    """Wait for the workload, surviving terminal interrupts it also receives.
+
+    Returns
+    -------
+    int
+        The workload's raw wait status.
+    """
+    while True:
+        try:
+            return process.wait()
+        except KeyboardInterrupt:
+            # The terminal delivered the signal to the child too. Wait for it
+            # rather than abandoning a workload that still holds the lease.
+            continue
+
+
 def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
     """Run ``command`` with the lease descriptors inherited by every child.
 
@@ -161,32 +246,15 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
     int
         The workload's exit status, or a shell-style error status.
     """
-    descriptors: list[int] = []
-    for lease in leases:
-        try:
-            os.set_inheritable(lease.descriptor, _INHERITABLE)
-        except OSError:
-            print(
-                "rust-cleanup-lease: cannot pass the build-tree lease to the workload",
-                file=sys.stderr,
-            )
-            return EXIT_REFUSED
-        descriptors.append(lease.descriptor)
-    environment = dict(os.environ)
-    environment[LEASE_FDS_VARIABLE] = ",".join(str(fd) for fd in descriptors)
+    descriptors = _inherited_descriptors(leases)
+    if descriptors is None:
+        return EXIT_REFUSED
+    environment = _child_environment(descriptors)
     try:
         with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - operator's argv, no shell.
-            list(command), env=environment, pass_fds=tuple(descriptors)
+            list(command), env=environment, pass_fds=descriptors
         ) as process:
-            while True:
-                try:
-                    status = process.wait()
-                    break
-                except KeyboardInterrupt:
-                    # The terminal delivered the signal to the child too. Wait
-                    # for it rather than abandoning a workload that still holds
-                    # the lease.
-                    continue
+            status = _wait_for(process)
     except FileNotFoundError:
         print(f"rust-cleanup-lease: command not found: {command[0]}", file=sys.stderr)
         return EXIT_NOT_FOUND
@@ -214,8 +282,9 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     command = _command_words(args.command)
+    cwd = Path.cwd()
     try:
-        units = build_lease_units(Path.cwd(), command, os.environ)
+        units = build_lease_units(cwd, command, os.environ)
     except LeaseIdentityError as error:
         print(f"rust-cleanup-lease: {error}", file=sys.stderr)
         return EXIT_REFUSED
@@ -235,6 +304,8 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
         )
         return EXIT_REFUSED
     try:
+        if _outputs_changed(cwd, command, units):
+            return EXIT_REFUSED
         return _run(command, leases)
     finally:
         for lease in leases:

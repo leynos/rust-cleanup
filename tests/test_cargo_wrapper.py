@@ -1,0 +1,216 @@
+"""Contracts for wrapper interpretation, workspace pointers, and config links.
+
+A managed launcher may wrap Cargo in GNU ``env``, change directory with
+``env -C`` or Cargo's own ``-C``, unset an inherited output override, and read
+symlinked manifests or configuration. These cases assert that the lease set
+follows what Cargo actually observes rather than the wrapper's spelling.
+"""
+
+import typing as typ
+
+import pytest
+from cargo_resolution_support import (
+    cargo_environment,
+    make_member,
+    make_workspace,
+)
+
+from rust_cleanup.cargo_dirs import resolve_build_directories
+from rust_cleanup.lease_identity import LeaseIdentityError, canonical_path
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+
+@pytest.mark.parametrize("mode", ["unset", "ignore"])
+def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) -> None:
+    """``env -u`` and ``env -i`` both remove the override Cargo observes."""
+    workspace = make_workspace(tmp_path / "ws")
+    environment = cargo_environment(
+        tmp_path, CARGO_TARGET_DIR=str(tmp_path / "alternate")
+    )
+    if mode == "unset":
+        wrapper = ("env", "-u", "CARGO_TARGET_DIR")
+    else:
+        wrapper = ("env", "-i", f"CARGO_HOME={tmp_path / 'cargo-home'}")
+
+    directories = resolve_build_directories(
+        workspace, (*wrapper, "cargo", "build"), environment
+    )
+
+    assert directories.target_dir == workspace / "target", (
+        "an env change still allowed an inherited output override"
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "match"),
+    [
+        pytest.param(
+            ("env", "--", "cargo", "build", "--config", "build.target-dir='x'"),
+            "--config",
+            id="config-after-env-terminator",
+        ),
+        pytest.param(
+            ("env", "--split-string", "cargo build", "cargo", "build"),
+            "unsupported env option",
+            id="unsupported-option",
+        ),
+    ],
+)
+def test_unresolvable_wrappers_are_refused(
+    tmp_path: Path, arguments: tuple[str, ...], match: str
+) -> None:
+    """A wrapper this resolver cannot interpret is refused, not guessed."""
+    workspace = make_workspace(tmp_path / "ws")
+
+    with pytest.raises(LeaseIdentityError, match=match):
+        resolve_build_directories(workspace, arguments, cargo_environment(tmp_path))
+
+
+def test_cargos_own_separator_hides_the_run_program_options(tmp_path: Path) -> None:
+    """``cargo run -- --config`` belongs to the program, not Cargo."""
+    workspace = make_workspace(tmp_path / "ws")
+
+    directories = resolve_build_directories(
+        workspace,
+        ("env", "--", "cargo", "run", "--", "--config", "unrelated"),
+        cargo_environment(tmp_path),
+    )
+
+    assert directories.target_dir == workspace / "target", (
+        "a run-program argument was treated as Cargo's config override"
+    )
+
+
+def test_cargo_chdir_changes_discovery(tmp_path: Path) -> None:
+    """``cargo -C DIR`` is a working directory Cargo observes."""
+    first = make_workspace(tmp_path / "first")
+    second = make_workspace(tmp_path / "second")
+
+    directories = resolve_build_directories(
+        first,
+        ("cargo", "-C", str(second), "build"),
+        cargo_environment(tmp_path),
+    )
+
+    assert directories.target_dir == second / "target", (
+        "Cargo's own directory change was ignored"
+    )
+
+
+@pytest.mark.parametrize("mode", ["env-only", "mixed"])
+def test_conflicting_directory_changes_are_refused(tmp_path: Path, mode: str) -> None:
+    """Two different directory changes are not guessed."""
+    first = make_workspace(tmp_path / "first")
+    second = make_workspace(tmp_path / "second")
+    if mode == "env-only":
+        arguments = (
+            "env",
+            "--chdir",
+            str(first),
+            "--chdir",
+            str(second),
+            "cargo",
+            "build",
+        )
+    else:
+        arguments = (
+            "env",
+            "-C",
+            str(first),
+            "cargo",
+            "-C",
+            str(second),
+            "build",
+        )
+
+    with pytest.raises(LeaseIdentityError, match="more than once"):
+        resolve_build_directories(first, arguments, cargo_environment(tmp_path))
+
+
+def test_a_symlinked_manifest_is_followed(tmp_path: Path) -> None:
+    """Cargo reads a manifest through a symbolic link."""
+    workspace = make_workspace(tmp_path / "ws")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "workspace.toml").write_text(
+        "[workspace]\nmembers = []\n", encoding="utf-8"
+    )
+    manifest = workspace / "Cargo.toml"
+    manifest.unlink()
+    manifest.symlink_to(shared / "workspace.toml")
+    member = make_member(workspace, "member")
+    environment = cargo_environment(tmp_path)
+
+    directories = resolve_build_directories(member, ("cargo", "build"), environment)
+
+    assert directories.target_dir == workspace / "target", (
+        "a symlinked workspace manifest was skipped"
+    )
+    assert directories.build_dir == directories.target_dir, (
+        "a symlinked manifest changed the default build directory"
+    )
+
+
+def test_a_broken_manifest_link_is_refused(tmp_path: Path) -> None:
+    """A manifest link with no target is an unknown identity."""
+    package = tmp_path / "package"
+    package.mkdir()
+    (package / "Cargo.toml").symlink_to(tmp_path / "missing.toml")
+
+    with pytest.raises(LeaseIdentityError, match="cannot inspect"):
+        resolve_build_directories(
+            package, ("cargo", "build"), cargo_environment(tmp_path)
+        )
+
+
+def test_a_symlinked_config_is_read(tmp_path: Path) -> None:
+    """Cargo reads ``.cargo/config`` through a symbolic link."""
+    workspace = make_workspace(tmp_path / "ws")
+    shared = tmp_path / "shared.toml"
+    shared.write_text('[build]\ntarget-dir = "linked"\n', encoding="utf-8")
+    config_dir = workspace / ".cargo"
+    config_dir.mkdir()
+    (config_dir / "config").symlink_to(shared)
+    (config_dir / "config.toml").write_text(
+        '[build]\ntarget-dir = "ignored"\n', encoding="utf-8"
+    )
+
+    directories = resolve_build_directories(
+        workspace, ("cargo", "build"), cargo_environment(tmp_path)
+    )
+
+    assert directories.target_dir == workspace / "linked", (
+        "a symlinked extensionless config was skipped"
+    )
+
+
+def test_a_package_workspace_pointer_wins_over_an_enclosing_workspace(
+    tmp_path: Path,
+) -> None:
+    """Cargo follows ``package.workspace`` before searching ancestors."""
+    outer = make_workspace(tmp_path / "outer")
+    member = make_member(outer, "member")
+    (member / "Cargo.toml").write_text(
+        '[package]\nname = "member"\nversion = "0.1.0"\nworkspace = "../../other"\n',
+        encoding="utf-8",
+    )
+    other = make_workspace(tmp_path / "other")
+
+    directories = resolve_build_directories(
+        member, ("cargo", "build"), cargo_environment(tmp_path)
+    )
+
+    assert directories.target_dir == other / "target", (
+        "the explicit package.workspace pointer was ignored"
+    )
+
+
+def test_a_missing_tail_with_parent_components_is_normalised(tmp_path: Path) -> None:
+    """A missing ``..`` component names the directory Cargo will create."""
+    candidate = tmp_path / "new" / ".." / "target"
+
+    assert canonical_path(candidate) == tmp_path / "target", (
+        "the missing tail kept a parent component Cargo collapses"
+    )

@@ -22,7 +22,7 @@ from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_identity import (
     LeaseIdentityError,
     canonical_path,
-    is_regular_file,
+    is_regular_file_following,
 )
 from rust_cleanup.xdg import user_home
 
@@ -35,30 +35,23 @@ CONFIG_FILE_NAMES = ("config", "config.toml")
 
 
 def _read_build_settings(path: Path) -> dict[str, str]:
-    """Return the ``build`` table's directory settings from one config file.
-
-    Parameters
-    ----------
-    path : pathlib.Path
-        Cargo configuration file to read.
+    """Return the directory settings from one Cargo configuration file.
 
     Returns
     -------
     dict[str, str]
-        Present ``target-dir`` and ``build-dir`` values, keyed by their TOML
-        names.
+        Present ``target-dir`` and ``build-dir`` values.
 
     Raises
     ------
     LeaseIdentityError
-        If the file cannot be parsed, uses an unsupported include, or holds a
-        non-string setting.
+        If the file cannot be parsed or holds an invalid setting.
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     return _build_settings(path, _load_config_table(path))
 
 
 def _load_config_table(path: Path) -> dict[str, object]:
-    """Load and validate the root table of one Cargo configuration file.
+    """Load the root table of one Cargo configuration file.
 
     Returns
     -------
@@ -68,7 +61,7 @@ def _load_config_table(path: Path) -> dict[str, object]:
     Raises
     ------
     LeaseIdentityError
-        If the file cannot be parsed, is not a table, or uses an include.
+        If the file cannot be parsed or uses an include.
     """
     try:
         with path.open("rb") as config_file:
@@ -140,6 +133,26 @@ def _cargo_home(cwd: Path, environment: cabc.Mapping[str, str]) -> Path:
         raise LeaseIdentityError(msg) from error
 
 
+def _config_in(directory: Path) -> Path | None:
+    """Return the preferred configuration file in ``directory``, if any.
+
+    Returns
+    -------
+    pathlib.Path | None
+        The extensionless file, then ``config.toml``, or ``None``.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If an entry cannot be inspected.
+    """  # ruff: ignore[docstring-extraneous-exception] - is_regular_file_following raises it.
+    for name in CONFIG_FILE_NAMES:
+        config = directory / name
+        if is_regular_file_following(config):
+            return config
+    return None
+
+
 def _config_candidates(
     cwd: Path, environment: cabc.Mapping[str, str]
 ) -> list[tuple[Path, Path]]:
@@ -149,27 +162,16 @@ def _config_candidates(
     -------
     list[tuple[pathlib.Path, pathlib.Path]]
         ``(base, config)`` pairs. Later entries override earlier ones.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If a candidate cannot be inspected. A transient error must not select
-        the default output.
-    """  # ruff: ignore[docstring-extraneous-exception] - is_regular_file raises it.
-    candidates: list[tuple[Path, Path]] = []
+    """
     cargo_home = _cargo_home(cwd, environment)
-    for name in CONFIG_FILE_NAMES:
-        config = cargo_home / name
-        if is_regular_file(config):
-            candidates.append((cargo_home.parent, config))
-            break
-    ancestors = list(reversed((cwd, *cwd.parents)))
-    for directory in ancestors:
-        for name in CONFIG_FILE_NAMES:
-            config = directory / ".cargo" / name
-            if is_regular_file(config):
-                candidates.append((directory, config))
-                break
+    candidates: list[tuple[Path, Path]] = []
+    selected = _config_in(cargo_home)
+    if selected is not None:
+        candidates.append((cargo_home.parent, selected))
+    for directory in reversed((cwd, *cwd.parents)):
+        selected = _config_in(directory / ".cargo")
+        if selected is not None:
+            candidates.append((directory, selected))
     return candidates
 
 
@@ -177,8 +179,6 @@ def _configured_value(
     cwd: Path, environment: cabc.Mapping[str, str]
 ) -> tuple[_ConfiguredValue | None, _ConfiguredValue | None]:
     """Return configured target and build directories, lowest precedence first.
-
-    Later configuration files override earlier ones, as Cargo documents.
 
     Returns
     -------
@@ -189,8 +189,24 @@ def _configured_value(
     build: _ConfiguredValue | None = None
     for base, config in _config_candidates(cwd, environment):
         settings = _read_build_settings(config)
-        if "target-dir" in settings:
-            target = _ConfiguredValue(settings["target-dir"], base)
-        if "build-dir" in settings:
-            build = _ConfiguredValue(settings["build-dir"], base)
+        target = _setting_or(settings, "target-dir", base, target)
+        build = _setting_or(settings, "build-dir", base, build)
     return target, build
+
+
+def _setting_or(
+    settings: dict[str, str],
+    key: str,
+    base: Path,
+    current: _ConfiguredValue | None,
+) -> _ConfiguredValue | None:
+    """Return the configured setting when present, otherwise the current one.
+
+    Returns
+    -------
+    _ConfiguredValue | None
+        The effective setting for ``key``.
+    """
+    if key in settings:
+        return _ConfiguredValue(settings[key], base)
+    return current

@@ -136,7 +136,7 @@ class TestResolveTarget:
         """
         canonical = tmp_path / "canonical"
         canonical.mkdir()
-        identity = FilesystemIdentity(canonical, 3)
+        identity = FilesystemIdentity(canonical, canonical.stat().st_dev)
         identified: list[Path] = []
 
         def recording_identity(path: Path) -> FilesystemIdentity:
@@ -210,6 +210,24 @@ class TestResolveTarget:
         )
         assert found.reason == UNRESOLVED_INSPECTION, (
             "an inspection failure was reported as a missing target"
+        )
+
+    def test_preserves_a_target_identified_on_another_device(
+        self, tmp_path: Path
+    ) -> None:
+        """A mount that appeared during sampling cannot select the policy."""
+        target = tmp_path / "target"
+        target.mkdir()
+        device = target.stat().st_dev
+        sampled = FilesystemIdentity(tmp_path, device + 1)
+
+        resolution = resolve_target(target, lambda _path: sampled)
+
+        assert resolution.target is None, (
+            "a target identified on another device was accepted"
+        )
+        assert resolution.reason == UNRESOLVED_INSPECTION, (
+            "a device mismatch was not reported as an inspection failure"
         )
 
     def test_reports_a_missing_target_separately(self, tmp_path: Path) -> None:

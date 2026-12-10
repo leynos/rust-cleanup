@@ -5,8 +5,12 @@ unencodable value must all degrade to one bounded warning or a clean stop.
 """
 
 import errno
+import os
 import typing as typ
 from pathlib import Path
+
+import pytest
+from receipts_support import decode_receipts
 
 from rust_cleanup import receipts
 from rust_cleanup.receipts import LocalReceipts
@@ -14,15 +18,23 @@ from rust_cleanup.receipts import LocalReceipts
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    import pytest
 
-
+@pytest.mark.parametrize(
+    "max_bytes",
+    [
+        pytest.param(None, id="record-line"),
+        pytest.param(100, id="truncation-marker"),
+    ],
+)
 def test_a_receipt_write_failure_warns_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    max_bytes: int | None,
 ) -> None:
-    """A failed write disables receipts with one bounded warning."""
+    """A failed line or truncation write disables receipts with one warning."""
     warnings: list[str] = []
-    sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append)
+    options = {} if max_bytes is None else {"max_bytes": max_bytes}
+    sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append, **options)
 
     def refuse_write(*_arguments: object, **_keywords: object) -> int:
         """Fail the way a full disk does.
@@ -41,6 +53,8 @@ def test_a_receipt_write_failure_warns_once(
         decision="deleted",
         path=tmp_path / "target",
     )
+    warnings_before = len(warnings)
+
     sink.record(
         sweep_id="run_abc123",
         mode="normal",
@@ -48,7 +62,8 @@ def test_a_receipt_write_failure_warns_once(
         path=tmp_path / "other",
     )
 
-    assert len(warnings) == 1, f"the failure warned {len(warnings)} times"
+    assert warnings_before == 1, f"the failure warned {warnings_before} times"
+    assert len(warnings) == 1, "a disabled receipt warned again"
 
 
 def test_a_truncation_marker_that_cannot_fit_stops_cleanly(
@@ -155,43 +170,6 @@ def test_truncation_with_an_unusable_directory_warns(tmp_path: Path) -> None:
     assert len(warnings) == 1, f"the failure warned {len(warnings)} times"
 
 
-def test_a_truncation_write_failure_warns(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A failed truncation write disables receipts once."""
-    warnings: list[str] = []
-    sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append, max_bytes=100)
-
-    def refuse_write(*_arguments: object, **_keywords: object) -> int:
-        """Fail the way a full disk does.
-
-        Raises
-        ------
-        OSError
-            Always.
-        """
-        raise OSError(errno.ENOSPC, "no space")
-
-    monkeypatch.setattr(receipts.os, "write", refuse_write)
-    sink.record(
-        sweep_id="run_abc123",
-        mode="normal",
-        decision="deleted",
-        path=tmp_path / "target",
-    )
-    warnings_before = len(warnings)
-
-    sink.record(
-        sweep_id="run_abc123",
-        mode="normal",
-        decision="deleted",
-        path=tmp_path / "other",
-    )
-
-    assert warnings_before == 1, f"the failure warned {warnings_before} times"
-    assert len(warnings) == 1, "a disabled receipt warned again"
-
-
 def test_a_receipt_path_that_cannot_be_encoded_is_dropped(tmp_path: Path) -> None:
     """An unprintable path is not written or raised."""
 
@@ -221,6 +199,64 @@ def test_a_receipt_path_that_cannot_be_encoded_is_dropped(tmp_path: Path) -> Non
         path=bad_path,
     )
     assert not (tmp_path / "receipts").exists(), "an unencodable receipt was written"
+
+
+def test_a_short_write_completes_the_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A partial ``os.write`` is resumed rather than accepted as complete."""
+    sink = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
+    real_write = os.write
+
+    def write_one_byte(descriptor: int, data: bytes) -> int:
+        """Write at most one byte, as a nearly full disk may.
+
+        Returns
+        -------
+        int
+            The number of bytes written.
+        """
+        return real_write(descriptor, data[:1])
+
+    monkeypatch.setattr(receipts.os, "write", write_one_byte)
+    sink.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision="deleted",
+        path=tmp_path / "target",
+    )
+
+    records = decode_receipts(tmp_path / "receipts")
+    assert len(records) == 1, f"the short write produced {len(records)} records"
+    assert records[0]["decision"] == "deleted", "the short write corrupted the line"
+
+
+def test_close_releases_the_descriptor_and_stops_writes(tmp_path: Path) -> None:
+    """A completed sweep closes its descriptor and reopens nothing."""
+    sink = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
+    sink.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision="deleted",
+        path=tmp_path / "target",
+    )
+    descriptor = sink._descriptor
+    assert descriptor >= 0, "the receipt was never opened"
+
+    sink.close()
+    sink.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision="deleted",
+        path=tmp_path / "other",
+    )
+
+    assert sink._descriptor == -1, "the receipt descriptor was not released"
+    with pytest.raises(OSError, match="Bad file descriptor"):
+        os.fstat(descriptor)
+    assert len(decode_receipts(tmp_path / "receipts")) == 1, (
+        "a closed receipt accepted another record"
+    )
 
 
 def test_repeated_receipt_failures_warn_once(tmp_path: Path) -> None:

@@ -18,11 +18,13 @@ from rust_cleanup.diagnostics import (
     DeletionFailure,
     FilesystemDiagnostics,
     ProtectedTarget,
+    UnprocessedTarget,
 )
 from rust_cleanup.pressure import FilesystemIdentity, Mode
 from rust_cleanup.receipts import (
     DECISION_DELETED,
     DECISION_DELETION_FAILED,
+    DECISION_RECOVERY_WATERMARK,
     DECISION_WOULD_DELETE,
     LocalReceipts,
 )
@@ -72,6 +74,9 @@ def _diagnostics(tmp_path: Path) -> FilesystemDiagnostics:
     diagnostics.planned_deletions.append(tmp_path / "planned")
     diagnostics.deletion_failures.append(
         DeletionFailure(tmp_path / "failed", "not disclosed")
+    )
+    diagnostics.unprocessed.append(
+        UnprocessedTarget(tmp_path / "stopped", DECISION_RECOVERY_WATERMARK)
     )
     return diagnostics
 
@@ -217,6 +222,7 @@ def test_a_failed_receipt_warns_once_and_never_raises(tmp_path: Path) -> None:
                 ("kept", PROTECT_LEASE_HELD),
                 ("gone", DECISION_DELETED),
                 ("failed", DECISION_DELETION_FAILED),
+                ("stopped", DECISION_RECOVERY_WATERMARK),
             },
             {("planned", DECISION_WOULD_DELETE)},
             id="real-run",
@@ -224,7 +230,10 @@ def test_a_failed_receipt_warns_once_and_never_raises(tmp_path: Path) -> None:
         pytest.param(
             True,
             {("kept", PROTECT_LEASE_HELD), ("planned", DECISION_WOULD_DELETE)},
-            {("gone", DECISION_DELETED)},
+            {
+                ("gone", DECISION_DELETED),
+                ("stopped", DECISION_RECOVERY_WATERMARK),
+            },
             id="dry-run",
         ),
     ],

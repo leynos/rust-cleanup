@@ -16,7 +16,7 @@ from rust_cleanup.cargo_settings import MANIFEST_PATH_OPTION, _argument_value
 from rust_cleanup.lease_identity import (
     LeaseIdentityError,
     canonical_path,
-    is_regular_file,
+    is_regular_file_following,
 )
 
 if typ.TYPE_CHECKING:
@@ -25,6 +25,11 @@ if typ.TYPE_CHECKING:
 
 def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
     """Report whether ``package_dir`` is excluded from its enclosing workspace.
+
+    Cargo matches ``workspace.exclude`` patterns against the package's path
+    relative to the workspace root, so ``exclude = ["demo"]`` does not match
+    the member ``tools/demo``. Matching a bare basename would move that member
+    to its own target directory.
 
     Returns
     -------
@@ -47,11 +52,7 @@ def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
     except ValueError:
         return False
     return any(
-        isinstance(pattern, str)
-        and (
-            fnmatch.fnmatch(str(relative), pattern)
-            or fnmatch.fnmatch(relative.name, pattern)
-        )
+        isinstance(pattern, str) and fnmatch.fnmatch(str(relative), pattern)
         for pattern in patterns
     )
 
@@ -59,10 +60,12 @@ def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
 def _workspace_root(start: Path) -> Path | None:
     """Return the workspace root containing ``start``, or a package root.
 
-    The search follows Cargo's workspace discovery: the first ancestor manifest
-    with a ``[workspace]`` table wins, unless its ``workspace.exclude`` list
-    matches the nearest package, in which case that package is standalone. A
-    ``package.workspace`` pointer is followed when an ancestor declares it.
+    The search follows Cargo's workspace discovery. A ``package.workspace``
+    pointer on the nearest manifest wins, because Cargo follows it even when an
+    ancestor manifest also declares a workspace. Without a pointer, the first
+    ancestor manifest with a ``[workspace]`` table wins, unless its
+    ``workspace.exclude`` list matches the nearest package, in which case that
+    package is standalone.
 
     Returns
     -------
@@ -72,17 +75,20 @@ def _workspace_root(start: Path) -> Path | None:
     Raises
     ------
     LeaseIdentityError
-        If an encountered manifest cannot be inspected or parsed.
+        If an encountered manifest cannot be inspected or parsed, or a
+        ``package.workspace`` pointer names no usable workspace.
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     nearest, nearest_manifest = _nearest_manifest(start)
-    workspace = _first_workspace(start)
-    if workspace is not None:
-        if _excluded_from(workspace, nearest):
-            return nearest
-        return workspace
     if nearest is None or nearest_manifest is None:
+        return None
+    if _workspace_pointer(nearest_manifest) is not None:
+        return _pointer_workspace(nearest, nearest_manifest)
+    workspace = _first_workspace(start)
+    if workspace is None:
         return nearest
-    return _pointer_workspace(nearest, nearest_manifest) or nearest
+    if _excluded_from(workspace, nearest):
+        return nearest
+    return workspace
 
 
 def _excluded_from(workspace: Path, nearest: Path | None) -> bool:
@@ -118,7 +124,7 @@ def _nearest_manifest(start: Path) -> tuple[Path | None, Path | None]:
     """  # ruff: ignore[docstring-extraneous-exception] - is_regular_file raises it.
     for directory in (start, *start.parents):
         manifest = directory / "Cargo.toml"
-        if is_regular_file(manifest):
+        if is_regular_file_following(manifest):
             return directory, manifest
     return None, None
 
@@ -138,37 +144,54 @@ def _first_workspace(start: Path) -> Path | None:
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     for directory in (start, *start.parents):
         manifest = directory / "Cargo.toml"
-        if is_regular_file(manifest) and _declares_workspace(manifest):
+        if is_regular_file_following(manifest) and _declares_workspace(manifest):
             return directory
     return None
 
 
-def _pointer_workspace(nearest: Path, nearest_manifest: Path) -> Path | None:
+def _pointer_workspace(nearest: Path, nearest_manifest: Path) -> Path:
     """Resolve the workspace named by a ``package.workspace`` pointer.
 
     Returns
     -------
-    pathlib.Path | None
-        The pointed-to workspace, or ``None`` when it is absent, not a
-        workspace, or excludes the package.
+    pathlib.Path
+        The verified pointed-to workspace.
 
     Raises
     ------
     LeaseIdentityError
-        If the pointer target cannot be inspected or parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+        If the pointer target cannot be inspected, is not a workspace, or
+        excludes the package. Cargo rejects such a manifest, so falling back
+        to the enclosing tree could lease a directory Cargo never writes.
+    """
     pointer = _workspace_pointer(nearest_manifest)
     if pointer is None:
-        return None
+        msg = f"Cargo manifest {nearest_manifest} has no package.workspace pointer"
+        raise LeaseIdentityError(msg)
     candidate = canonical_path(nearest / pointer)
-    candidate_manifest = candidate / "Cargo.toml"
-    if not is_regular_file(candidate_manifest):
-        return None
-    if not _declares_workspace(candidate_manifest):
-        return None
-    if _excluded_member(candidate_manifest, nearest):
-        return None
+    _verify_workspace(candidate, nearest)
     return candidate
+
+
+def _verify_workspace(candidate: Path, nearest: Path) -> None:
+    """Refuse a pointer target Cargo would reject.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the target has no manifest, is not a workspace, or excludes the
+        package.
+    """
+    candidate_manifest = candidate / "Cargo.toml"
+    if not is_regular_file_following(candidate_manifest):
+        msg = f"package.workspace points to no manifest: {candidate_manifest}"
+        raise LeaseIdentityError(msg)
+    if not _declares_workspace(candidate_manifest):
+        msg = f"package.workspace target is not a workspace: {candidate_manifest}"
+        raise LeaseIdentityError(msg)
+    if _excluded_member(candidate_manifest, nearest):
+        msg = f"package.workspace excludes its own package: {candidate_manifest}"
+        raise LeaseIdentityError(msg)
 
 
 def _declares_workspace(manifest: Path) -> bool:
@@ -229,15 +252,22 @@ def _manifest_data(manifest: Path) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def workspace_for(current: Path, arguments: cabc.Sequence[str]) -> Path | None:
+def workspace_for(current: Path, cargo_argv: cabc.Sequence[str]) -> Path | None:
     """Return the workspace root for one invocation's working directory.
+
+    Parameters
+    ----------
+    current : pathlib.Path
+        Canonical directory Cargo runs in.
+    cargo_argv : collections.abc.Sequence[str]
+        Cargo's own arguments, inspected for ``--manifest-path``.
 
     Returns
     -------
     pathlib.Path | None
         The workspace root, or ``None`` when no manifest is reachable.
     """
-    manifest_value = _argument_value(arguments, MANIFEST_PATH_OPTION)
+    manifest_value = _argument_value(cargo_argv, MANIFEST_PATH_OPTION)
     manifest = None
     if manifest_value is not None:
         raw_manifest = Path(manifest_value)

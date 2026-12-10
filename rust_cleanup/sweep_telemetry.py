@@ -22,6 +22,7 @@ from rust_cleanup.receipts import (
     DECISION_DELETION_FAILED,
     DECISION_TARGET_UNRESOLVED,
     DECISION_WOULD_DELETE,
+    LocalReceipts,
 )
 from rust_cleanup.timing import Monotonic, Span
 
@@ -193,6 +194,25 @@ def record_receipts(
             decision=DECISION_DELETION_FAILED,
             path=failure.path,
         )
+    for target in diagnostics.unprocessed:
+        receipts.record(
+            sweep_id=sweep_id,
+            mode=mode,
+            decision=target.decision,
+            path=target.path,
+        )
+
+
+def close_receipts(receipts: ReceiptPort | None) -> None:
+    """Close a local receipt sink however the sweep ends.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor one.
+    """
+    if isinstance(receipts, LocalReceipts):
+        receipts.close()
 
 
 def record_unresolved_receipts(

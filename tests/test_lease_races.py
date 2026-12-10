@@ -6,6 +6,7 @@ holds the exclusive lease while a builder waits. A killed launcher with a
 surviving child proves the lease lasts exactly as long as a legitimate holder.
 """
 
+import contextlib
 import os
 import signal
 import sys
@@ -203,7 +204,10 @@ def test_a_killed_launcher_does_not_release_a_surviving_child_lease(
                     launcher.wait(timeout=BARRIER_TIMEOUT)
     finally:
         if child_pid:
-            os.kill(child_pid, signal.SIGKILL)
+            # The assertion may have observed the workload already gone; a
+            # missing process must not replace the real failure.
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(child_pid, signal.SIGKILL)
     wait_for(
         lambda: (
             fixture.registry.probe(fixture.crate / "target") is LeaseStatus.ACQUIRED

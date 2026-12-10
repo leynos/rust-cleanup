@@ -58,30 +58,25 @@ def _unit(tmp_path: Path) -> Path:
     return unit.resolve()
 
 
-def _shared(registry: LeaseRegistry, unit: Path, *, wait: bool = True) -> Lease:
-    """Acquire a shared lease and return it, failing if it was refused.
+def _lease(
+    registry: LeaseRegistry,
+    unit: Path,
+    *,
+    exclusive: bool = False,
+    wait: bool = True,
+) -> Lease:
+    """Acquire one lease and return it, failing if it was refused.
 
     Returns
     -------
     Lease
-        The held shared lease.
+        The held lease.
     """
-    status, lease = registry.acquire_shared(unit, wait=wait)
-    assert status is LeaseStatus.ACQUIRED, "the shared lease was refused"
-    assert lease is not None, "an acquired lease returned no holder"
-    return lease
-
-
-def _exclusive(registry: LeaseRegistry, unit: Path) -> Lease:
-    """Acquire the exclusive lease and return it, failing if it was refused.
-
-    Returns
-    -------
-    Lease
-        The held exclusive lease.
-    """
-    status, lease = registry.try_exclusive(unit)
-    assert status is LeaseStatus.ACQUIRED, "the exclusive lease was refused"
+    if exclusive:
+        status, lease = registry.try_exclusive(unit)
+    else:
+        status, lease = registry.acquire_shared(unit, wait=wait)
+    assert status is LeaseStatus.ACQUIRED, "the lease was refused"
     assert lease is not None, "an acquired lease returned no holder"
     return lease
 
@@ -93,8 +88,8 @@ def test_shared_leases_coexist_and_block_the_exclusive_lease(
     registry = LeaseRegistry(tmp_path / "leases")
     unit = _unit(tmp_path)
 
-    first = _shared(registry, unit)
-    second = _shared(registry, unit)
+    first = _lease(registry, unit)
+    second = _lease(registry, unit)
     try:
         assert registry.probe(unit) is LeaseStatus.BUSY, (
             "cleanup was offered a tree two builds still hold"
@@ -113,8 +108,8 @@ def test_one_released_shared_holder_does_not_release_another(
     """Closing one holder's descriptor leaves the other holder protected."""
     registry = LeaseRegistry(tmp_path / "leases")
     unit = _unit(tmp_path)
-    first = _shared(registry, unit)
-    second = _shared(registry, unit)
+    first = _lease(registry, unit)
+    second = _lease(registry, unit)
 
     first.release()
 
@@ -134,7 +129,7 @@ def test_an_exclusive_lease_is_busy_until_its_holder_releases_it(
     registry = LeaseRegistry(tmp_path / "leases")
     unit = _unit(tmp_path)
 
-    lease = _exclusive(registry, unit)
+    lease = _lease(registry, unit, exclusive=True)
     assert registry.probe(unit) is LeaseStatus.BUSY, (
         "a probe took a lease already held exclusively"
     )
@@ -151,7 +146,7 @@ def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
     """A lock inode stays in place across acquisitions and a deleted tree."""
     registry = LeaseRegistry(tmp_path / "leases")
     unit = _unit(tmp_path)
-    _shared(registry, unit).release()
+    _lease(registry, unit).release()
     lock = _lock_path(registry, unit)
     before = lock.stat()
 
@@ -268,7 +263,7 @@ def test_a_signal_interrupting_a_waiting_lock_is_retried(
 
     monkeypatch.setattr("fcntl.flock", interrupted_once)
 
-    lease = _shared(registry, unit, wait=True)
+    lease = _lease(registry, unit, wait=True)
 
     assert calls["count"] == 2, "the interrupted lock was not retried exactly once"
     lease.release()
@@ -282,7 +277,7 @@ def test_a_child_process_can_wait_for_the_cleaner_to_finish(
     unit = _unit(tmp_path)
     marker = tmp_path / "child-ran"
     started = tmp_path / "child-started"
-    lease = _exclusive(registry, unit)
+    lease = _lease(registry, unit, exclusive=True)
     script = (
         "import sys\n"
         "from pathlib import Path\n"
@@ -316,7 +311,7 @@ def test_an_inherited_descriptor_keeps_protection_after_the_parent_releases(
     """The lease survives until the last process holding it exits."""
     registry = LeaseRegistry(tmp_path / "leases")
     unit = _unit(tmp_path)
-    lease = _shared(registry, unit)
+    lease = _lease(registry, unit)
     descriptor = lease.descriptor
     os.set_inheritable(descriptor, _INHERITABLE)
     with subprocess.Popen(

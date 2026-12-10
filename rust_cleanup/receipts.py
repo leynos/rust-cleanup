@@ -14,6 +14,7 @@ Writing a receipt can fail without endangering cleanup, so a failure warns
 once and disables receipts for that sweep rather than raising.
 """
 
+import contextlib
 import dataclasses
 import json
 import os
@@ -47,12 +48,14 @@ DECISION_DELETED = "deleted"
 DECISION_WOULD_DELETE = "would-delete"
 DECISION_DELETION_FAILED = "deletion-failed"
 DECISION_TARGET_UNRESOLVED = "target-unresolved"
+DECISION_RECOVERY_WATERMARK = "recovery-watermark"
 
 DECISIONS = frozenset({
     DECISION_DELETED,
     DECISION_WOULD_DELETE,
     DECISION_DELETION_FAILED,
     DECISION_TARGET_UNRESOLVED,
+    DECISION_RECOVERY_WATERMARK,
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
     PROTECT_UNKNOWN_ACTIVITY,
@@ -128,6 +131,7 @@ class LocalReceipts:
     _written: int = dataclasses.field(default=0, init=False)
     _truncated: bool = dataclasses.field(default=False, init=False)
     _failed: bool = dataclasses.field(default=False, init=False)
+    _closed: bool = dataclasses.field(default=False, init=False)
     _pruned: bool = dataclasses.field(default=False, init=False)
     _sweep_id: str = dataclasses.field(default="", init=False)
 
@@ -145,7 +149,9 @@ class LocalReceipts:
         path : pathlib.Path
             Candidate the decision applies to.
         """
-        if self._failed or not _is_bounded(sweep_id, mode, decision):
+        if self._failed or self._closed:
+            return
+        if not _is_bounded(sweep_id, mode, decision):
             return
         self._sweep_id = sweep_id
         line = self._encode(sweep_id, mode, decision, path)
@@ -153,12 +159,48 @@ class LocalReceipts:
             return
         if not self._ensure_open(sweep_id):
             return
-        try:
-            os.write(self._descriptor, line)
-        except OSError:
-            self._fail()
+        if self._write_line(line):
+            self._written += len(line)
+
+    def close(self) -> None:
+        """Close this sweep's receipt descriptor without failing the sweep.
+
+        A sweep that wrote receipts would otherwise keep its descriptor open
+        until the process exits, which leaks one descriptor per sweep in a
+        long-running caller.
+        """
+        self._closed = True
+        if self._descriptor < 0:
             return
-        self._written += len(line)
+        with contextlib.suppress(OSError):
+            os.close(self._descriptor)
+        self._descriptor = -1
+
+    def _write_line(self, line: bytes) -> bool:
+        """Write every byte of ``line``, failing receipts on a short write.
+
+        ``os.write`` may write fewer bytes than requested without raising, so
+        accepting its return value without checking would interleave a later
+        document into an incomplete one.
+
+        Returns
+        -------
+        bool
+            Whether the complete line was written.
+        """
+        offset = 0
+        while offset < len(line):
+            try:
+                written = os.write(self._descriptor, line[offset:])
+            except OSError:
+                self._fail()
+                return False
+            if written <= 0:
+                # A zero-byte write is a stalled descriptor, not progress.
+                self._fail()
+                return False
+            offset += written
+        return True
 
     @staticmethod
     def _encode(sweep_id: str, mode: str, decision: str, path: Path) -> bytes | None:
@@ -203,10 +245,7 @@ class LocalReceipts:
             return False
         if not self._ensure_open(self._sweep_id):
             return False
-        try:
-            os.write(self._descriptor, truncation)
-        except OSError:
-            self._fail()
+        if not self._write_line(truncation):
             return False
         self._written += len(truncation)
         self._truncated = True
@@ -240,6 +279,8 @@ class LocalReceipts:
         bool
             Whether a descriptor is ready for writing.
         """
+        if self._closed:
+            return False
         if self._descriptor >= 0:
             return True
         if not self._prepare_directory():

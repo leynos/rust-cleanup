@@ -166,6 +166,46 @@ def test_no_wait_refuses_a_tree_another_holder_owns(
     )
 
 
+def test_changed_output_settings_refuse_the_start(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Configuration changed during the lease wait cannot go unleased."""
+    from lease_support import GrantedLease
+
+    config_dir = workspace / ".cargo"
+    config_dir.mkdir()
+    acquired = {"count": 0}
+
+    def acquire(
+        self: LeaseRegistry, unit: Path, *, wait: bool = True
+    ) -> tuple[LeaseStatus, GrantedLease]:
+        """Redirect Cargo once, then grant every lease.
+
+        Returns
+        -------
+        tuple[LeaseStatus, GrantedLease]
+            An acquired disposable lease.
+        """
+        del self, unit, wait
+        acquired["count"] += 1
+        if acquired["count"] == 1:
+            (config_dir / "config.toml").write_text(
+                '[build]\ntarget-dir = "changed"\n', encoding="utf-8"
+            )
+        return LeaseStatus.ACQUIRED, GrantedLease()
+
+    monkeypatch.setattr(LeaseRegistry, "acquire_shared", acquire)
+
+    status = main(["--", sys.executable, "-c", "raise SystemExit(0)"])
+
+    assert status == EXIT_REFUSED, "the changed output set was not refused"
+    assert "changed" in capsys.readouterr().err, (
+        "the refusal did not explain the changed output set"
+    )
+
+
 def test_a_busy_tree_is_waited_for_by_default(workspace: Path, tmp_path: Path) -> None:
     """The default launcher waits for the cleaner, then touches the tree."""
     registry = _registry(tmp_path)

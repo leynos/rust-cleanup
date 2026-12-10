@@ -2,9 +2,9 @@
 
 Cargo's output paths can be named on the command line, in environment
 variables, or in configuration files. This module owns the small vocabulary
-those sources share: the option and variable names, the argument separator
-handling, the effective environment of a wrapped invocation, and the raw
-setting values with the base each resolves against.
+those sources share: the option and variable names and the raw setting values
+with the base each resolves against. Wrapper interpretation lives in
+:mod:`rust_cleanup.cargo_wrapper`.
 
 Configuration-file discovery lives in :mod:`rust_cleanup.cargo_config`;
 workspace discovery and final resolution live in
@@ -28,8 +28,6 @@ MANIFEST_PATH_OPTION = "--manifest-path"
 CONFIG_OPTION = "--config"
 CARGO_HOME_VARIABLE = "CARGO_HOME"
 
-_ARGUMENT_SEPARATOR = "--"
-
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ConfiguredValue:
@@ -48,20 +46,6 @@ class _ConfiguredValue:
     base: Path
 
 
-def cargo_arguments(arguments: cabc.Sequence[str]) -> cabc.Sequence[str]:
-    """Return the arguments that belong to Cargo rather than its run program.
-
-    Returns
-    -------
-    collections.abc.Sequence[str]
-        The arguments before the first ``--`` separator.
-    """
-    for index, argument in enumerate(arguments):
-        if argument == _ARGUMENT_SEPARATOR:
-            return arguments[:index]
-    return arguments
-
-
 def _argument_value(arguments: cabc.Sequence[str], option: str) -> str | None:
     """Return the last value supplied for ``option`` in Cargo's arguments.
 
@@ -70,48 +54,21 @@ def _argument_value(arguments: cabc.Sequence[str], option: str) -> str | None:
     str | None
         The last raw value, or ``None`` when the option is absent.
     """
-    values = _all_option_values(arguments, option)
+    values = option_values(arguments, option)
     return values[-1] if values else None
 
 
-def _environment_assignments(arguments: cabc.Sequence[str]) -> dict[str, str]:
-    """Return ``NAME=value`` arguments that set Cargo's own variables.
-
-    A launcher may wrap ``env CARGO_HOME=... CARGO_TARGET_DIR=... cargo ...``,
-    which changes Cargo's configuration lookup and output just as the inherited
-    environment does. Only values before Cargo's ``--`` separator count.
-
-    Returns
-    -------
-    dict[str, str]
-        The last assignment seen for each relevant variable.
-    """
-    names = {CARGO_HOME_VARIABLE, *TARGET_DIR_ENVS, *BUILD_DIR_ENVS}
-    found: dict[str, str] = {}
-    for argument in cargo_arguments(arguments):
-        name, separator, value = argument.partition("=")
-        if separator and name in names:
-            found[name] = value
-    return found
-
-
-def effective_environment(
-    arguments: cabc.Sequence[str], environment: cabc.Mapping[str, str]
-) -> dict[str, str]:
-    """Return the environment Cargo observes for this wrapped invocation.
-
-    Returns
-    -------
-    dict[str, str]
-        The inherited environment overlaid with relevant wrapper assignments.
-    """
-    merged = dict(environment)
-    merged.update(_environment_assignments(arguments))
-    return merged
-
-
-def _all_option_values(arguments: cabc.Sequence[str], option: str) -> list[str]:
+def option_values(arguments: cabc.Sequence[str], option: str) -> list[str]:
     """Return every value supplied for ``option`` in Cargo's arguments.
+
+    Both the space-separated and ``option=value`` spellings are read.
+
+    Parameters
+    ----------
+    arguments : collections.abc.Sequence[str]
+        Cargo's own arguments.
+    option : str
+        Option spelling to inspect, such as ``--target-dir``.
 
     Returns
     -------
@@ -120,11 +77,10 @@ def _all_option_values(arguments: cabc.Sequence[str], option: str) -> list[str]:
     """
     values: list[str] = []
     index = 0
-    cargo_argv = cargo_arguments(arguments)
-    while index < len(cargo_argv):
-        argument = cargo_argv[index]
-        if argument == option and index + 1 < len(cargo_argv):
-            values.append(cargo_argv[index + 1])
+    while index < len(arguments):
+        argument = arguments[index]
+        if argument == option and index + 1 < len(arguments):
+            values.append(arguments[index + 1])
             index += 1
         elif argument.startswith(f"{option}="):
             values.append(argument.removeprefix(f"{option}="))
@@ -140,16 +96,16 @@ class _ResolutionContext:
     ----------
     cwd : pathlib.Path
         Canonical working directory Cargo will observe.
-    arguments : collections.abc.Sequence[str]
-        Wrapped invocation arguments.
+    cargo_argv : collections.abc.Sequence[str]
+        Cargo's own arguments, without the wrapper or its run program.
     environment : collections.abc.Mapping[str, str]
-        Effective environment, including relevant wrapper assignments.
+        Environment Cargo observes after wrapper changes.
     workspace : pathlib.Path | None
         Workspace root used by the default and the template.
     """
 
     cwd: Path
-    arguments: cabc.Sequence[str]
+    cargo_argv: cabc.Sequence[str]
     environment: cabc.Mapping[str, str]
     workspace: Path | None
 
@@ -167,7 +123,7 @@ def _raw_value(
     _ConfiguredValue | None
         The effective raw setting, or ``None`` when none was supplied.
     """
-    from_option = _argument_value(context.arguments, option)
+    from_option = _argument_value(context.cargo_argv, option)
     if from_option is not None:
         return _ConfiguredValue(from_option, context.cwd)
     for variable in variables:
@@ -196,7 +152,7 @@ def _named_values(
     """
     values = [
         _ConfiguredValue(value, context.cwd)
-        for value in _all_option_values(context.arguments, option)
+        for value in option_values(context.cargo_argv, option)
     ]
     values.extend(
         _ConfiguredValue(context.environment[variable], context.cwd)

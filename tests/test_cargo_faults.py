@@ -17,52 +17,36 @@ from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_identity import LeaseIdentityError
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     import os
 
 _NO_HOME = "no home"
 
 
-def test_an_env_chdir_space_form_is_supported(tmp_path: Path) -> None:
-    """``env --chdir DIR`` is the working directory Cargo observes."""
+@pytest.mark.parametrize(
+    "chdir",
+    [
+        pytest.param(lambda path: ("--chdir", str(path)), id="space-separated"),
+        pytest.param(lambda path: (f"--chdir={path}",), id="long-option"),
+        pytest.param(lambda path: (f"-C{path}",), id="short-option"),
+    ],
+)
+def test_an_env_chdir_form_is_supported(
+    tmp_path: Path, chdir: cabc.Callable[[Path], tuple[str, ...]]
+) -> None:
+    """Both ``env --chdir DIR`` and ``env -CDIR`` name Cargo's directory."""
     first = make_workspace(tmp_path / "first")
     second = make_workspace(tmp_path / "second")
 
     directories = resolve_build_directories(
         first,
-        ("env", "--chdir", str(second), "cargo", "build"),
+        ("env", *chdir(second), "cargo", "build"),
         cargo_environment(tmp_path),
     )
 
     assert directories.target_dir == second / "target", (
-        "the space-separated chdir was ignored"
+        "the env directory change was ignored"
     )
-
-
-def test_an_env_short_chdir_is_supported(tmp_path: Path) -> None:
-    """``env -CDIR`` is the working directory Cargo observes."""
-    first = make_workspace(tmp_path / "first")
-    second = make_workspace(tmp_path / "second")
-
-    directories = resolve_build_directories(
-        first,
-        ("env", f"-C{second}", "cargo", "build"),
-        cargo_environment(tmp_path),
-    )
-
-    assert directories.target_dir == second / "target", "the short chdir was ignored"
-
-
-def test_conflicting_env_chdirs_are_refused(tmp_path: Path) -> None:
-    """Two different directory changes are not guessed."""
-    first = make_workspace(tmp_path / "first")
-    second = make_workspace(tmp_path / "second")
-
-    with pytest.raises(LeaseIdentityError, match="more than once"):
-        resolve_build_directories(
-            first,
-            ("env", f"--chdir={first}", f"--chdir={second}", "cargo", "build"),
-            cargo_environment(tmp_path),
-        )
 
 
 def test_a_workspace_root_template_without_a_workspace_is_refused(
@@ -71,7 +55,11 @@ def test_a_workspace_root_template_without_a_workspace_is_refused(
     """The template cannot be expanded without a workspace."""
     monkeypatch.setattr(cargo_workspace, "_workspace_root", lambda _start: None)
     root = make_workspace(tmp_path / "ws")
-    environment = cargo_environment(tmp_path, CARGO_TARGET_DIR="{workspace-root}/out")
+    environment = cargo_environment(
+        tmp_path,
+        CARGO_TARGET_DIR=str(tmp_path / "literal-target"),
+        CARGO_BUILD_BUILD_DIR="{workspace-root}/out",
+    )
 
     with pytest.raises(LeaseIdentityError, match="no workspace"):
         resolve_build_directories(root, ("cargo", "build"), environment)
@@ -81,11 +69,42 @@ def test_a_second_template_after_expansion_is_refused(tmp_path: Path) -> None:
     """An unsupported token next to the workspace root is not leased literally."""
     root = make_workspace(tmp_path / "ws")
     environment = cargo_environment(
-        tmp_path, CARGO_TARGET_DIR="{workspace-root}/{other}"
+        tmp_path, CARGO_BUILD_BUILD_DIR="{workspace-root}/{other}"
     )
 
     with pytest.raises(LeaseIdentityError, match="unsupported"):
         resolve_build_directories(root, ("cargo", "build"), environment)
+
+
+def test_a_target_directory_template_is_a_literal_path(tmp_path: Path) -> None:
+    """Cargo expands templates only in build-directory settings."""
+    root = make_workspace(tmp_path / "ws")
+    environment = cargo_environment(
+        tmp_path, CARGO_TARGET_DIR="{workspace-root}/literal-out"
+    )
+
+    directories = resolve_build_directories(root, ("cargo", "build"), environment)
+
+    assert directories.target_dir == root / "{workspace-root}" / "literal-out", (
+        "a target directory template was expanded instead of leased literally"
+    )
+
+
+def test_a_workspace_path_with_braces_is_not_a_template(tmp_path: Path) -> None:
+    """A checkout directory named with braces keeps Cargo's default target."""
+    root = make_workspace(tmp_path / "repo{local}")
+    environment = cargo_environment(
+        tmp_path, CARGO_BUILD_BUILD_DIR="{workspace-root}/intermediate"
+    )
+
+    directories = resolve_build_directories(root, ("cargo", "build"), environment)
+
+    assert directories.target_dir == root / "target", (
+        "the workspace path was mistaken for a template"
+    )
+    assert directories.build_dir == root / "intermediate", (
+        "the build-directory template was not expanded"
+    )
 
 
 def test_a_home_lookup_failure_is_refused(

@@ -19,12 +19,12 @@ cannot express.
 import os
 import stat
 import typing as typ
+from pathlib import Path
 
 from rust_cleanup.errors import CleanupError
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
 TARGET_DIR_NAME = "target"
 CARGO_INFO = ".rustc_info.json"
@@ -67,7 +67,11 @@ def canonical_path(path: Path) -> Path:
     except _RESOLUTION_FAILURES as error:
         msg = f"cannot resolve a build lease identity: {error}"
         raise LeaseIdentityError(msg) from error
-    return resolved.joinpath(*reversed(missing)) if missing else resolved
+    if not missing:
+        return resolved
+    # The missing tail cannot contain links, so collapsing ``..`` lexically
+    # names the directory Cargo creates when it builds the path.
+    return Path(os.path.normpath(resolved.joinpath(*reversed(missing))))
 
 
 def _split_existing_prefix(path: Path) -> tuple[Path, list[str]]:
@@ -119,6 +123,40 @@ def is_regular_file(path: Path) -> bool:
         msg = f"cannot inspect {path}: {error}"
         raise LeaseIdentityError(msg) from error
     return stat.S_ISREG(mode)
+
+
+def is_regular_file_following(path: Path) -> bool:
+    """Report whether ``path`` is a regular file, following symbolic links.
+
+    Cargo reads a symlinked ``Cargo.toml`` or ``.cargo/config`` through the
+    link, so discovery must inspect the same file. A broken or looping link is
+    an inspection failure, not an absent entry.
+
+    Returns
+    -------
+    bool
+        Whether the entry resolves to a regular file.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the entry exists but its target cannot be inspected.
+    """
+    try:
+        link_status = os.lstat(path)
+    except FileNotFoundError, NotADirectoryError:
+        return False
+    except OSError as error:
+        msg = f"cannot inspect {path}: {error}"
+        raise LeaseIdentityError(msg) from error
+    if not stat.S_ISLNK(link_status.st_mode):
+        return stat.S_ISREG(link_status.st_mode)
+    try:
+        target_status = path.stat()
+    except OSError as error:
+        msg = f"cannot inspect {path}: {error}"
+        raise LeaseIdentityError(msg) from error
+    return stat.S_ISREG(target_status.st_mode)
 
 
 def is_reclaim_root(path: Path) -> bool:

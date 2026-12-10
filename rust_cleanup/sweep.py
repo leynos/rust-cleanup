@@ -53,6 +53,7 @@ from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_telemetry import (
     SweepTrace,
     abandon_sweep,
+    close_receipts,
     load_state,
     log_warning,
     record_receipts,
@@ -200,8 +201,7 @@ class _CleanupSweep:
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
         state_directory = self.store.path.parent
         # The registry identity is shared with the launcher, which always
-        # derives it from the environment. A custom state store may place
-        # receipts elsewhere, but it must not split the lease registry.
+        # derives it from the environment; receipts must not split it.
         self.lease_guard = run.lease_guard or LeaseRegistry()
         self.receipts = run.receipts or LocalReceipts(
             state_directory / RECEIPT_DIR_NAME, warn=self.warn
@@ -210,11 +210,8 @@ class _CleanupSweep:
     def _build_ports(self, run: CleanupRun) -> None:
         """Build the planner and reclaimer over the ports this sweep adopted.
 
-        Planning asks the opening build snapshot and a Cargo lock probe, while
-        reclamation builds its detector afresh before each deletion. The two
-        passes therefore agree on what they consult and on the order they
-        consult it, but only reclamation can see a build that started after the
-        sweep began.
+        Both passes consult the opening snapshot and a Cargo lock probe; only
+        reclamation rebuilds its detector before deletion, seeing later builds.
         """
         self.lock_probe = run.lock_probe or FileLockProbe()
         self.planner = Planner(
@@ -274,23 +271,28 @@ class _CleanupSweep:
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)
         targets, unresolved, escaped = self._resolve_targets(scan.targets)
-        record_unresolved_receipts(self.receipts, unresolved, sweep_id=self.correlation)
         unidentified = len(unresolved)
-        grouped = self.planner.snapshot(targets).grouped
-        diagnostics = [
-            self._process_filesystem(identity, grouped[identity])
-            for identity in sorted(grouped, key=filesystem_sort_key)
-        ]
-        if not self.run.dry_run:
-            save_state(self.store, self.trace)
-        outcome = CleanupOutcome(
-            scanned=len(scan.targets),
-            deleted=sum(item.deleted for item in diagnostics),
-            unresolved_pressure=any(not item.exit_reached for item in diagnostics),
-            filesystems=tuple(diagnostics),
-            roots=self.roots,
-            omissions=(*scan.omissions, *escaped),
-        )
+        try:
+            record_unresolved_receipts(
+                self.receipts, unresolved, sweep_id=self.correlation
+            )
+            grouped = self.planner.snapshot(targets).grouped
+            diagnostics = [
+                self._process_filesystem(identity, grouped[identity])
+                for identity in sorted(grouped, key=filesystem_sort_key)
+            ]
+            if not self.run.dry_run:
+                save_state(self.store, self.trace)
+            outcome = CleanupOutcome(
+                scanned=len(scan.targets),
+                deleted=sum(item.deleted for item in diagnostics),
+                unresolved_pressure=any(not item.exit_reached for item in diagnostics),
+                filesystems=tuple(diagnostics),
+                roots=self.roots,
+                omissions=(*scan.omissions, *escaped),
+            )
+        finally:
+            close_receipts(self.receipts)
         self.events.emit(
             "sweep",
             "finish",

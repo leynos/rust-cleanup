@@ -41,11 +41,14 @@ from rust_cleanup.deletion_checks import DeletionChecks
 from rust_cleanup.diagnostics import (
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
+    PROTECT_USAGE_UNAVAILABLE,
     DeletionFailure,
+    UnprocessedTarget,
     record_protected,
 )
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.plans import FilesystemPlan, is_recovered
+from rust_cleanup.receipts import DECISION_RECOVERY_WATERMARK
 from rust_cleanup.reclaim import LeaseStatus, TargetCandidate
 from rust_cleanup.timing import Monotonic, Span
 from rust_cleanup.usage import refresh_usage
@@ -165,8 +168,20 @@ class Reclaimer:
             mode=plan.diagnostics.selected_mode.value,
             correlation=self.correlation,
         )
-        for candidate in plan.candidates:
-            if plan.usage_failed or is_recovered(plan):
+        for index, candidate in enumerate(plan.candidates):
+            if plan.usage_failed:
+                self._record_unprocessed(
+                    plan,
+                    plan.candidates[index:],
+                    PROTECT_USAGE_UNAVAILABLE,
+                )
+                break
+            if is_recovered(plan):
+                self._record_unprocessed(
+                    plan,
+                    plan.candidates[index:],
+                    DECISION_RECOVERY_WATERMARK,
+                )
                 break
             self._delete_candidate(plan, candidate)
         self.events.emit(
@@ -177,6 +192,17 @@ class Reclaimer:
             failed=plan.diagnostics.failed,
             duration_ms=span.close(),
             correlation=self.correlation,
+        )
+
+    @staticmethod
+    def _record_unprocessed(
+        plan: FilesystemPlan,
+        remaining: cabc.Sequence[TargetCandidate],
+        decision: str,
+    ) -> None:
+        """Record every planned candidate the stopped pass never attempted."""
+        plan.diagnostics.unprocessed.extend(
+            UnprocessedTarget(candidate.path, decision) for candidate in remaining
         )
 
     def _delete_candidate(

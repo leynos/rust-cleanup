@@ -105,13 +105,15 @@ Use option C with a process-lifetime `flock` protocol.
 
 - `lease_identity.reclaim_unit` maps a path to its outermost ancestor that is
   named `target` or holds `.rustc_info.json` or `CACHEDIR.TAG`.
-- `cargo_settings`, `cargo_config`, `cargo_workspace`, and `cargo_dirs` resolve
-  Cargo's target and build directories from configuration, environment, command
-  line, and workspace discovery without creating output or invoking Cargo.
-  Configuration includes, unknown path templates, and a workspace-excluded
-  package are refused rather than guessed. `build_lease_units` leases every
-  directory any visible spelling names and every ancestor of each one, so a
-  marker that appears later cannot move the cleaner's unit outside the held set.
+- `cargo_settings`, `cargo_wrapper`, `cargo_config`, `cargo_workspace`, and
+  `cargo_dirs` resolve Cargo's target and build directories from configuration,
+  environment, command line, and workspace discovery without creating output or
+  invoking Cargo. Wrapper environment changes are applied before resolution.
+  Configuration includes, unsupported build-directory templates, and an
+  unverifiable `package.workspace` pointer are refused rather than guessed.
+  `build_lease_units` leases every directory any visible spelling names and
+  every ancestor of each one, so a marker that appears later cannot move the
+  cleaner's unit outside the held set.
 - `lease_registry.LeaseRegistry` stores one persistent lock file per unit
   beneath `$XDG_STATE_HOME/rust-cleanup/leases` (with the home fallback), with a
   `.unit` sidecar recording the canonical path and a versioned marker file.

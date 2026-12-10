@@ -272,9 +272,10 @@ def test_candidates_are_grouped_by_their_backing_filesystem(tmp_path: Path) -> N
     """One sweep makes separate decisions for distinct filesystem identities."""
     first = make_target(tmp_path, "first", 1)
     second = make_target(tmp_path, "second", 1)
+    device = tmp_path.stat().st_dev
     identities = {
-        first.resolve(): synthetic_identity(tmp_path / "one", 1),
-        second.resolve(): synthetic_identity(tmp_path / "two", 2),
+        first.resolve(): synthetic_identity(tmp_path / "one", device),
+        second.resolve(): synthetic_identity(tmp_path / "two", device),
     }
     outcome = cleanup_scan_roots(
         (tmp_path,),

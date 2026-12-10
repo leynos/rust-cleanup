@@ -795,11 +795,16 @@ A build and the cleaner must name the same directory before either acts.
 `lease_identity.reclaim_unit` maps any path to the outermost ancestor,
 including itself, that is named `target` or holds `.rustc_info.json` or
 `CACHEDIR.TAG`. Both sides apply that function, so a lease on a nested build
-covers every ancestor candidate that contains it. `cargo_dirs` resolves Cargo's
-target and build directories from configuration, environment, command line, and
-workspace discovery without creating output or invoking Cargo. Every visible
-spelling of a directory is leased, which can over-protect but never
-under-protect.
+covers every ancestor candidate that contains it. `cargo_wrapper` interprets
+the GNU `env` wrapper, including unset and assignment forms, so the resolver
+sees the environment and arguments Cargo observes. `cargo_dirs` then resolves
+Cargo's target and build directories from configuration, environment, command
+line, and workspace discovery without creating output or invoking Cargo.
+`package.workspace` pointers take precedence over ancestor workspaces, and
+exclusions match workspace-relative paths. Workspace-root templates are
+expanded only in build-directory settings; target-directory values stay
+literal. Every visible spelling of a directory is leased, which can
+over-protect but never under-protect.
 
 `lease_registry` stores one persistent lock file per unit under
 `$XDG_STATE_HOME/rust-cleanup/leases`, with a `.unit` sidecar recording the
@@ -839,10 +844,13 @@ tree may be removed.
 Every protected or deleted candidate produces a bounded local receipt under
 `$XDG_STATE_HOME/rust-cleanup/receipts`, naming the sweep, candidate path,
 selected mode, and decision. Targets preserved before planning are recorded
-with decision `target-unresolved` and mode `unknown`. Each sweep file is
-size-capped, and only the newest files are retained. Exported telemetry keeps
-aggregate counters including `protected_lease_held`, `protected_lease_unknown`,
-and `protected_path_replaced`; it never carries a path. An unresolved pressure
+with decision `target-unresolved` and mode `unknown`. Candidates the deletion
+pass never attempted are still recorded: `recovery-watermark` when the exit
+threshold stopped it, and `usage-unavailable` when usage could no longer be
+measured. Each sweep file is size-capped, and only the newest files are
+retained. Exported telemetry keeps aggregate counters including
+`protected_lease_held`, `protected_lease_unknown`, and
+`protected_path_replaced`; it never carries a path. An unresolved pressure
 warning names how many candidates were protected, distinguishing protected
 space from a reclaim that freed too little.
 

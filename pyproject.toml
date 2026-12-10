@@ -434,8 +434,11 @@ reason = "Independent command invocations retain explicit lock, configuration, c
 members = ["tests/test_cargo_discovery.py::test_a_directory_holding_a_repository_is_a_source_tree", "tests/test_cargo_discovery.py::test_a_marked_source_tree_is_still_refused"]
 reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, and preservation assertions for distinct safety conditions. Imported locations: tests/test_cargo_discovery.py:224-251, tests/test_cargo_discovery.py:210-220. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/planning.py", "rust_cleanup/reclamation.py", "tests/test_reclamation_support.py"]
-reason = "Explicit imports expose the same domain types to runtime collaborators and their boundary tests; they contain no duplicated runtime algorithm. Imported locations: tests/test_reclamation_support.py:43-49, rust_cleanup/planning.py:45-52, rust_cleanup/reclamation.py:54-61. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["rust_cleanup/planning.py", "rust_cleanup/reclamation.py", "tests/conftest.py", "tests/test_reclamation_support.py"]
+reason = "Explicit imports expose the same domain types to runtime collaborators and their shared boundary fixtures; they contain no duplicated runtime algorithm. Imported locations: tests/conftest.py:24-41, rust_cleanup/reclamation.py:56-71, rust_cleanup/planning.py:48-59, tests/test_reclamation_support.py:44-51. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/receipts.py", "tests/test_reclamation.py"]
+reason = "The receipt writer and the ordered-deletion boundary tests import the same closed decision vocabulary; the overlap is the fixed reason set, not duplicated logic. Imported locations: rust_cleanup/receipts.py:24-36, tests/test_reclamation.py:34-42. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 unit = "tests/test_observability_sweep.py"
 reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_sweep.py:221-231, tests/test_observability_sweep.py:237-247. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
@@ -506,9 +509,6 @@ reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inpu
 members = ["tests/test_config_and_pressure.py::test_invalid_config_fails_safely", "tests/test_scan_config.py::_write_config"]
 reason = "Scan-root cases explicitly construct different filesystem and configuration boundaries and assert selection or rejection. Imported locations: tests/test_scan_config.py:19-29, tests/test_config_and_pressure.py:151-156. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_cli.py::TestMain", "tests/test_cli.py::TestMainFailures"]
-reason = "Independent command invocations retain explicit lock, configuration, capture, and exit-status assertions for distinct CLI failure and precedence cases. Imported locations: tests/test_cli.py:148-390, tests/test_cli.py:108-144. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["tests/test_cli.py", "tests/test_cli_home_errors.py"]
 reason = "Independent command invocations retain explicit lock, configuration, capture, and exit-status assertions for distinct CLI failure and precedence cases. Imported locations: tests/test_cli_home_errors.py:15-42, tests/test_cli.py:151-173. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
@@ -554,9 +554,6 @@ reason = "End-to-end workflow cases share the two-tree fixture but assert distin
 members = ["tests/test_reclamation.py", "tests/test_reclamation_leases.py"]
 reason = "Both suites import the same reclamation domain types to test different contracts; the explicit imports are not duplicated runtime logic. Imported locations: tests/test_reclamation.py:21-40, tests/test_reclamation_leases.py:17-30. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/reclamation.py", "tests/conftest.py"]
-reason = "Explicit domain imports expose the same types to runtime collaborators and their boundary tests; no runtime algorithm is duplicated. Imported locations: rust_cleanup/reclamation.py:53-68, tests/conftest.py:23-33. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["tests/test_planning_queries.py", "tests/test_planning_leases.py"]
 reason = "Both planning suites construct the production Planner with scripted ports to assert different query contracts; the shared constructor shape keeps each boundary readable. Imported locations: tests/test_planning_queries.py:39-44, tests/test_planning_leases.py:61-65. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
@@ -581,26 +578,14 @@ reason = "Fault cases independently arrange registry and marker state to assert 
 members = ["tests/test_lease_faults.py::_unit", "tests/test_lease_registry.py::_unit"]
 reason = "Both helpers create one plain directory for a lease identity; they are independent fixtures in separate suites. Imported locations: tests/test_lease_faults.py:24-34, tests/test_lease_registry.py:48-58. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-unit = "tests/test_receipt_faults.py"
-reason = "Receipt fault cases independently arrange write, directory, and budget failures while asserting distinct bounded degradation outcomes. Imported locations: tests/test_receipt_faults.py:20-192. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
-members = ["tests/test_cargo_faults.py::test_an_env_chdir_space_form_is_supported", "tests/test_cargo_faults.py::test_an_env_short_chdir_is_supported", "tests/test_cargo_resolution.py::test_an_env_chdir_changes_cargo_discovery"]
-reason = "The three chdir cases assert the same wrapper option in its space, short, and relative forms; keeping each form named beside its assertion is clearer than a parameter table for two contract files. Imported locations: tests/test_cargo_faults.py:25-52, tests/test_cargo_resolution.py:314-327. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["tests/test_lease_edges.py", "tests/test_lease_registry.py"]
 reason = "Both suites build a registry and probe an unsafe entry; the repeated arrangement keeps each rejection fact readable. Imported locations: tests/test_lease_edges.py:249-268, tests/test_lease_registry.py:198-211. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
-members = ["tests/test_receipt_faults.py", "tests/test_receipts.py"]
-reason = "Both suites arrange receipt writes and assert bounded failure behavior; each scenario keeps its own fault and warning contract visible. Imported locations: tests/test_receipt_faults.py:38-51, tests/test_receipts.py:194-207. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_cargo_resolution.py", "tests/test_lease_edges.py"]
 reason = "Both suites resolve workspace defaults and configuration variants; the repeated setup keeps each precedence fact readable. Imported locations: tests/test_cargo_resolution.py:137-149, tests/test_lease_edges.py:88-97. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/reclamation.py", "rust_cleanup/run.py", "tests/conftest.py"]
 reason = "Explicit domain imports expose the same types to runtime collaborators and their boundary tests; no runtime algorithm is duplicated. Imported locations: rust_cleanup/reclamation.py:60-68, rust_cleanup/run.py:26-34, tests/conftest.py:33-40. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
-members = ["tests/test_cargo_faults.py::test_an_env_chdir_space_form_is_supported", "tests/test_cargo_faults.py::test_an_env_short_chdir_is_supported", "tests/test_cargo_faults.py::test_conflicting_env_chdirs_are_refused", "tests/test_cargo_resolution.py::test_an_env_chdir_changes_cargo_discovery"]
-reason = "The four chdir cases assert the same wrapper option in space, short, equal, and conflicting forms; naming each form beside its assertion keeps the refusal contract visible. Imported locations: tests/test_cargo_faults.py:25-65, tests/test_cargo_resolution.py:314-327. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_cargo_resolution.py", "tests/test_cargo_faults.py"]
 reason = "Both suites arrange real workspaces and env-chdir wrappers; the overlapping block asserts distinct wrapper forms and a refusal case across two contract files. Imported locations: tests/test_cargo_resolution.py:309-349, tests/test_cargo_faults.py:36-65. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

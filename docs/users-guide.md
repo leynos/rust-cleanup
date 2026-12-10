@@ -495,7 +495,11 @@ continue to apply; they are the only protection for unmanaged writers.
 
 Each sweep writes bounded local receipts naming the sweep, candidate path,
 selected mode, and decision. Targets preserved before planning are recorded
-with decision `target-unresolved` and mode `unknown`:
+with decision `target-unresolved` and mode `unknown`. Candidates that a real
+run never attempted because the recovery watermark stopped the pass are
+recorded with decision `recovery-watermark`; candidates left after usage became
+unreadable use `usage-unavailable`. A dry run records every eligible candidate
+as `would-delete`, and a completed real run records each removal as `deleted`:
 
 ```json
 {"decision": "lease-held", "mode": "pressure", "path": "/work/crate/target", "sweep": "run_abc123", "version": 1}
@@ -568,12 +572,11 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option           | Purpose                                                              |
-| ---------------- | -------------------------------------------------------------------- |
-| `--help`, `-h`   | Display the installed launcher's help.                               |
-| `--registry DIR` | Use `DIR` as the lease registry shared with the cleaner.             |
-| `--no-wait`      | Refuse when another holder owns the tree instead of waiting.         |
-| `--print-units`  | Print the resolved lease units and exit without running the command. |
+| Option          | Purpose                                                              |
+| --------------- | -------------------------------------------------------------------- |
+| `--help`, `-h`  | Display the installed launcher's help.                               |
+| `--no-wait`     | Refuse when another holder owns the tree instead of waiting.         |
+| `--print-units` | Print the resolved lease units and exit without running the command. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an

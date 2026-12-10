@@ -64,6 +64,23 @@ class ProtectedTarget:
     reason: str
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class UnprocessedTarget:
+    """One planned candidate left in place when the deletion pass stopped.
+
+    Attributes
+    ----------
+    path : pathlib.Path
+        Candidate that was never offered to the deletion checks.
+    decision : str
+        Fixed reason token recording why the pass stopped: the recovery
+        watermark was reached, or usage could no longer be measured.
+    """
+
+    path: Path
+    decision: str
+
+
 @dataclasses.dataclass(slots=True)
 class FilesystemDiagnostics:
     """Observable outcome of processing candidates on one filesystem.
@@ -111,6 +128,9 @@ class FilesystemDiagnostics:
         Candidate paths this run actually deleted, in deletion order.
     deletion_failures : list[DeletionFailure]
         Deletion failures with their bounded reasons.
+    unprocessed : list[UnprocessedTarget]
+        Planned candidates the deletion pass never attempted because it
+        reached the recovery watermark or lost its usage reading.
     protection_reasons : collections.Counter[str]
         How many candidates were preserved for each fixed reason token.
     protected_details : list[ProtectedTarget]
@@ -135,6 +155,7 @@ class FilesystemDiagnostics:
     planned_deletions: list[Path] = dataclasses.field(default_factory=list)
     deleted_paths: list[Path] = dataclasses.field(default_factory=list)
     deletion_failures: list[DeletionFailure] = dataclasses.field(default_factory=list)
+    unprocessed: list[UnprocessedTarget] = dataclasses.field(default_factory=list)
     protection_reasons: collections.Counter[str] = dataclasses.field(
         default_factory=collections.Counter
     )

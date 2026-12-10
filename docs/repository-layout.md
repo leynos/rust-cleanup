@@ -16,10 +16,11 @@ installed `rust-cleanup` command.
   `filesystem.py` coordinate and revalidate deletion through injectable
   filesystem interfaces. `evidence.py` adapts discovery's acceptance rule to
   the reclaimer's evidence port, and `run.py` carries the injected run options.
-- `lease_identity.py`, `cargo_settings.py`, `cargo_config.py`,
-  `cargo_workspace.py`, `cargo_dirs.py`, `lease_marker.py`, `lease_registry.py`,
-  `private_directory.py`, and `lease_launcher.py` implement process-lifetime
-  build-tree leases and the `rust-cleanup-lease` command.
+- `lease_identity.py`, `cargo_settings.py`, `cargo_wrapper.py`,
+  `cargo_config.py`, `cargo_workspace.py`, `cargo_dirs.py`, `lease_marker.py`,
+  `lease_registry.py`, `private_directory.py`, and `lease_launcher.py`
+  implement process-lifetime build-tree leases and the `rust-cleanup-lease`
+  command.
 - `receipts.py` writes bounded local decision receipts.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
   lifecycle telemetry.
