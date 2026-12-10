@@ -145,12 +145,12 @@ Tests script the ports instead of patching module attributes.
   `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`,
   `cargo_settings.py`, `cargo_workspace.py`, and `cargo_dirs.py` resolve and
   normalize units; `cargo_workspace.py` refuses unreadable or malformed
-  manifests. `lease_launcher.py` is the build-side adapter,
-  `lease_handoff.py` validates and passes descriptors to the workload, and
-  `lease_lock.py` maps kernel `flock` outcomes.
+  manifests. `lease_launcher.py` is the build-side adapter, `lease_handoff.py`
+  validates and passes descriptors to the workload, and `lease_lock.py` maps
+  kernel `flock` outcomes.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
-  checks. Its order and fixed rejection reasons are an observable contract:
-  add a new check there rather than reordering callers.
+  checks. Its order and fixed rejection reasons are an observable contract: add
+  a new check there rather than reordering callers.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode.

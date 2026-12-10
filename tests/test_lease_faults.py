@@ -16,6 +16,10 @@ import pytest
 
 from rust_cleanup import lease_registry
 from rust_cleanup.errors import CleanupError
+from rust_cleanup.lease_handoff import (
+    LEASE_FDS_VARIABLE,
+    inherited_lease_descriptors,
+)
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -285,6 +289,24 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
         )
     finally:
         lease.release()
+
+
+def test_inherited_descriptors_must_name_regular_files(tmp_path: Path) -> None:
+    """Standard streams, pipes, and overflowing numbers are not leases."""
+    descriptor = os.open(tmp_path / "lease", os.O_CREAT | os.O_RDWR, 0o600)
+    read_end, write_end = os.pipe()
+    environment = {
+        LEASE_FDS_VARIABLE: f"0,{read_end},{descriptor},99999999999999999999"
+    }
+
+    try:
+        assert inherited_lease_descriptors(environment) == (descriptor,), (
+            "an invalid inherited descriptor was passed to the workload"
+        )
+    finally:
+        os.close(descriptor)
+        os.close(read_end)
+        os.close(write_end)
 
 
 def test_a_later_acquisition_failure_releases_earlier_leases(
