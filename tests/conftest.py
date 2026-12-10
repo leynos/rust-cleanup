@@ -13,6 +13,7 @@ import typing as typ
 from unittest import mock
 
 import pytest
+from lease_support import granted_leases
 
 from rust_cleanup import CACHEDIR_TAG, CleanupOutcome, CleanupRun, cli
 from rust_cleanup.active_build import BuildStatus
@@ -28,7 +29,14 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.filesystem import DirectoryDeleter
-    from rust_cleanup.reclaim import ActivityGetter, EvidenceChecker, ScopeResolver
+    from rust_cleanup.receipts import ReceiptPort
+    from rust_cleanup.reclaim import (
+        ActivityGetter,
+        EvidenceChecker,
+        FileIdentityGetter,
+        LeaseGuard,
+        ScopeResolver,
+    )
     from rust_cleanup.state import StateStore
     from rust_cleanup.timing import Monotonic
 
@@ -169,6 +177,12 @@ class RunOptions(typ.TypedDict, total=False):
         Factory consulted afresh before each deletion.
     lock_probe : LockProbe
         Cargo-lock probe shared by planning and reclamation.
+    lease_guard : LeaseGuard
+        Managed tree-lease port shared by planning and reclamation.
+    file_identity : FileIdentityGetter
+        Live device and inode reader used to detect a replaced candidate.
+    receipts : ReceiptPort
+        Local decision-receipt sink.
     evidence : EvidenceChecker
         Discovery-evidence port for the pre-deletion re-check.
     scope_resolver : ScopeResolver
@@ -197,6 +211,9 @@ class RunOptions(typ.TypedDict, total=False):
     active_build_detector: ActiveBuildDetector
     detector_factory: cabc.Callable[[], ActiveBuildDetector]
     lock_probe: LockProbe
+    lease_guard: LeaseGuard
+    file_identity: FileIdentityGetter
+    receipts: ReceiptPort
     evidence: EvidenceChecker
     scope_resolver: ScopeResolver
     usage_getter: cabc.Callable[[Path], float]
@@ -231,11 +248,15 @@ def without_correlation(record: cabc.Mapping[str, object]) -> dict[str, object]:
 def build_run(**kwargs: typ.Unpack[RunOptions]) -> CleanupRun:
     """Construct one injected cleanup run for a focused contract test.
 
+    A granted lease guard is injected unless the case supplies its own, so a
+    unit test never touches the host's shared lease registry.
+
     Returns
     -------
     CleanupRun
         The injected run with only the supplied overrides applied.
     """
+    kwargs.setdefault("lease_guard", granted_leases())
     return CleanupRun(**kwargs)
 
 

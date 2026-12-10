@@ -169,14 +169,14 @@ class LocalReceipts:
         bytes | None
             The encoded line, including its newline.
         """
-        document = {
-            "version": _RECEIPT_VERSION,
-            "sweep": sweep_id,
-            "mode": mode,
-            "decision": decision,
-            "path": str(path),
-        }
         try:
+            document = {
+                "version": _RECEIPT_VERSION,
+                "sweep": sweep_id,
+                "mode": mode,
+                "decision": decision,
+                "path": str(path),
+            }
             return (
                 json.dumps(document, ensure_ascii=False, sort_keys=True) + "\n"
             ).encode("utf-8")

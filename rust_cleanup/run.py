@@ -105,9 +105,11 @@ class CleanupRun:
     active_build_detector: ActiveBuildDetector | None = None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] | None = None
     lock_probe: LockProbe | None = None
-    lease_guard: LeaseGuard | None = None
-    file_identity: FileIdentityGetter | None = None
-    receipts: ReceiptPort | None = None
+    lease_guard: LeaseGuard | None = dataclasses.field(default=None, kw_only=True)
+    file_identity: FileIdentityGetter | None = dataclasses.field(
+        default=None, kw_only=True
+    )
+    receipts: ReceiptPort | None = dataclasses.field(default=None, kw_only=True)
     evidence: EvidenceChecker | None = None
     scope_resolver: ScopeResolver | None = None
     usage_getter: UsageGetter | None = None

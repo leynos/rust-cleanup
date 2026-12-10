@@ -38,7 +38,7 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
-from rust_cleanup.lease_registry import REGISTRY_DIR_NAME, LeaseRegistry
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import (
     EventEmitter,
     emit_diagnostics,
@@ -199,9 +199,10 @@ class _CleanupSweep:
         self.store = run.state_store or StateStore()
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
         state_directory = self.store.path.parent
-        self.lease_guard = run.lease_guard or LeaseRegistry(
-            state_directory / REGISTRY_DIR_NAME
-        )
+        # The registry identity is shared with the launcher, which always
+        # derives it from the environment. A custom state store may place
+        # receipts elsewhere, but it must not split the lease registry.
+        self.lease_guard = run.lease_guard or LeaseRegistry()
         self.receipts = run.receipts or LocalReceipts(
             state_directory / RECEIPT_DIR_NAME, warn=self.warn
         )

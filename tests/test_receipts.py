@@ -26,7 +26,10 @@ from rust_cleanup.receipts import (
     DECISION_WOULD_DELETE,
     LocalReceipts,
 )
-from rust_cleanup.sweep_telemetry import record_receipts
+from rust_cleanup.sweep_telemetry import (
+    record_receipts,
+    record_unresolved_receipts,
+)
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -260,3 +263,11 @@ def test_the_sweep_projection_records_each_decision(
     assert "not disclosed" not in serialized, (
         "a deletion failure message leaked into a receipt"
     )
+
+
+def test_receipt_projection_tolerates_a_missing_sink(tmp_path: Path) -> None:
+    """A run without a receipt directory skips both projections."""
+    diagnostics = _diagnostics(tmp_path)
+
+    record_receipts(None, diagnostics, sweep_id="run_abc123", dry_run=False)
+    record_unresolved_receipts(None, [], sweep_id="run_abc123")

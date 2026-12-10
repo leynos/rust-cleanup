@@ -5,6 +5,7 @@ the real sweep with deterministic protection ports. This module keeps that
 arrangement in one place so neither suite can quietly fork the fixture shape.
 """
 
+import contextlib
 import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it starts the launcher under test.
@@ -33,7 +34,7 @@ if typ.TYPE_CHECKING:
 
 OLD_SECONDS = 100.0
 BARRIER_TIMEOUT = 20.0
-BLOCK_GRACE_SECONDS = 0.5
+BLOCK_GRACE_SECONDS = 1.0
 LAUNCHER = "from rust_cleanup.lease_launcher import main; raise SystemExit(main())"
 SHORT_CONFIG = CleanupConfig(
     normal=RetentionPolicy(stale_after=1),
@@ -190,11 +191,24 @@ def run_blocked_child(
             assert not barrier.marker.exists(), (
                 "the child touched the tree while it was leased"
             )
+            lease.release()
+            _out, error = child.communicate(timeout=timeout)
+        except BaseException:
+            _terminate(child)
+            raise
         finally:
             lease.release()
-        _out, error = child.communicate(timeout=timeout)
     assert child.returncode == 0, error.decode()
     assert barrier.marker.exists(), "the child did not run after the lease was released"
+
+
+def _terminate(child: subprocess.Popen[bytes]) -> None:
+    """Kill and reap a blocked child so a failed test cannot hang on exit."""
+    if child.poll() is not None:
+        return
+    child.kill()
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        child.wait(timeout=5)
 
 
 class BarrierBuild(typ.NamedTuple):

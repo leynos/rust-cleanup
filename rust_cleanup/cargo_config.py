@@ -51,11 +51,9 @@ def _read_build_settings(path: Path) -> dict[str, str]:
     Raises
     ------
     LeaseIdentityError
-        If the file cannot be parsed, is not a regular file, uses an
-        unsupported include, or holds a non-string setting.
+        If the file cannot be parsed, uses an unsupported include, or holds a
+        non-string setting.
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
-    if not is_regular_file(path):
-        return {}
     return _build_settings(path, _load_config_table(path))
 
 
@@ -74,13 +72,10 @@ def _load_config_table(path: Path) -> dict[str, object]:
     """
     try:
         with path.open("rb") as config_file:
-            data: object = tomllib.load(config_file)
+            data = tomllib.load(config_file)
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         msg = f"cannot read Cargo configuration {path}: {error}"
         raise LeaseIdentityError(msg) from error
-    if not isinstance(data, dict):
-        msg = f"Cargo configuration {path} is not a table"
-        raise LeaseIdentityError(msg)
     if "include" in data:
         msg = (
             f"Cargo configuration {path} uses an include; included settings "
