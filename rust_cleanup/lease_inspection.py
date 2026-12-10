@@ -35,7 +35,33 @@ def readable_registry(directory: Path) -> bool:
     return read_marker(directory / MARKER_NAME) == MARKER_CONTENT
 
 
-def inspect_lock(lock: Path) -> LeaseStatus:
+def lock_table_identities() -> frozenset[str] | None:
+    """Return the inode identities of every ``flock`` holder.
+
+    Returns
+    -------
+    frozenset[str] | None
+        The inode numbers, or ``None`` when the table cannot be read.
+    """
+    identities: set[str] = set()
+    try:
+        with Path("/proc/locks").open(encoding="ascii", errors="replace") as table:
+            for line in table:
+                fields = line.split()
+                if len(fields) < _LOCK_TABLE_FIELDS:
+                    continue
+                if fields[1] != "FLOCK":
+                    continue
+                # The kernel reports the superblock device, which differs from
+                # os.stat's anonymous btrfs device. An inode match can collide
+                # across filesystems, but a false BUSY only preserves a tree.
+                identities.add(fields[5].rpartition(":")[2])
+    except OSError:
+        return None
+    return frozenset(identities)
+
+
+def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
     """Report who holds an existing lock file, without locking it.
 
     Returns
@@ -49,9 +75,11 @@ def inspect_lock(lock: Path) -> LeaseStatus:
         status = _checked_lock(lock)
     except FileNotFoundError:
         return LeaseStatus.ACQUIRED
-    if status is None:
+    if status is None or identities is None:
         return LeaseStatus.UNKNOWN
-    return _lock_table_status(status)
+    return (
+        LeaseStatus.BUSY if str(status.st_ino) in identities else LeaseStatus.ACQUIRED
+    )
 
 
 def _checked_lock(lock: Path) -> os.stat_result | None:
@@ -73,31 +101,3 @@ def _checked_lock(lock: Path) -> os.stat_result | None:
     descriptor, status = opened
     os.close(descriptor)
     return status
-
-
-def _lock_table_status(status: os.stat_result) -> LeaseStatus:
-    """Report whether the kernel lock table shows a holder for ``status``.
-
-    Returns
-    -------
-    LeaseStatus
-        ``BUSY`` for any shared or exclusive ``flock`` holder, ``ACQUIRED``
-        when none is listed, and ``UNKNOWN`` when the table cannot be read.
-    """
-    inode = str(status.st_ino)
-    try:
-        with Path("/proc/locks").open(encoding="ascii", errors="replace") as table:
-            for line in table:
-                fields = line.split()
-                if len(fields) < _LOCK_TABLE_FIELDS:
-                    continue
-                if fields[1] != "FLOCK":
-                    continue
-                # The kernel reports the superblock device, which differs from
-                # os.stat's anonymous btrfs device. An inode match can collide
-                # across filesystems, but a false BUSY only preserves a tree.
-                if fields[5].rpartition(":")[2] == inode:
-                    return LeaseStatus.BUSY
-    except OSError:
-        return LeaseStatus.UNKNOWN
-    return LeaseStatus.ACQUIRED

@@ -107,6 +107,18 @@ def test_a_link_exposed_by_a_missing_parent_is_resolved(tmp_path: Path) -> None:
     ), "an existing link exposed by a missing parent was not resolved"
 
 
+def test_a_link_before_a_parent_step_is_resolved_first(tmp_path: Path) -> None:
+    """A symlink followed by ``..`` resolves the link before the parent step."""
+    real = tmp_path / "other" / "project"
+    real.mkdir(parents=True)
+    alias = tmp_path / "alias"
+    alias.symlink_to(real, target_is_directory=True)
+
+    assert canonical_path(tmp_path / "missing" / ".." / "alias" / ".." / "target") == (
+        tmp_path / "other" / "target"
+    ), "a symlink before a parent step was collapsed lexically"
+
+
 def test_a_symlink_loop_is_refused(tmp_path: Path) -> None:
     """A loop is not hashed as if it were a stable identity."""
     loop = tmp_path / "loop"

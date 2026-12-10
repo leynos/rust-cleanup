@@ -77,6 +77,12 @@ class RacingLeases:
         self.registry = registry
         self.held: list[TreeLease] = []
 
+    def begin_inspection(self) -> None:
+        """Start a planning pass; the race takes its lease in ``inspect``."""
+
+    def end_inspection(self) -> None:
+        """Finish a planning pass; the race keeps its held lease."""
+
     def inspect(self, path: Path) -> LeaseStatus:
         """Take a shared lease and report the unit as free.
 

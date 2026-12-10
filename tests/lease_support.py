@@ -40,6 +40,12 @@ class GrantedLeases:
         """Start with no handed-out leases."""
         self.acquired: list[GrantedLease] = []
 
+    def begin_inspection(self) -> None:
+        """Start a planning pass; this fake keeps no cache."""
+
+    def end_inspection(self) -> None:
+        """Finish a planning pass; this fake keeps no cache."""
+
     def inspect(  # ruff: ignore[no-self-use] - implements the lease protocol.
         self, path: Path
     ) -> LeaseStatus:
@@ -77,6 +83,12 @@ class RefusingLeases:
             The fixed status, normally ``BUSY`` or ``UNKNOWN``.
         """
         self.status = status
+
+    def begin_inspection(self) -> None:
+        """Start a planning pass; this fake keeps no cache."""
+
+    def end_inspection(self) -> None:
+        """Finish a planning pass; this fake keeps no cache."""
 
     def inspect(self, path: Path) -> LeaseStatus:
         """Report the configured status.

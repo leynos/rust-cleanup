@@ -139,9 +139,11 @@ Tests script the ports instead of patching module attributes.
   leases, and `FileIdentityGetter` re-reads a candidate's device and inode
   under the lease. `lease_registry.py` implements the guard with persistent
   `flock` files; `lease_inspection.py` is its read-only query half;
-  `cargo_env.py` interprets the GNU `env` wrapper; `lease_identity.py`,
-  `cargo_wrapper.py`, `cargo_config.py`, and `cargo_dirs.py` resolve and
-  normalize units; `lease_launcher.py` is the build-side adapter.
+  `lease_handle.py` owns one holder descriptor and `lease_sidecar.py` publishes
+  the advisory unit path; `cargo_env.py` interprets the GNU `env` wrapper;
+  `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`, and
+  `cargo_dirs.py` resolve and normalize units; `lease_launcher.py` is the
+  build-side adapter.
 - `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
   `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.

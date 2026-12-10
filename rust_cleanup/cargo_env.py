@@ -291,7 +291,9 @@ def merge_chdir(current: str | None, new: str | None) -> str | None:
     """
     if new is None:
         return current
-    if current is not None and current != new:
+    if current is not None:
+        # Relative changes compose when wrappers nest, so even an identical
+        # spelling can name a different final directory.
         msg = (
             "the managed invocation changes directory more than once; refusing to guess"
         )

@@ -865,7 +865,9 @@ descriptors. Unmanaged writers remain covered only by the process snapshot,
 Cargo-lock probe, activity, evidence, and scope checks. The registry must be
 private, outside every deletion candidate, on a filesystem with working
 advisory locks, and shared by every participant; a different marker version is
-reported as unknown and preserves the tree.
+reported as unknown and preserves the tree. Planning reads the kernel lock
+table, so launcher and cleaner must share a PID namespace for the read-only
+query to observe a shared holder; deletion takes the exclusive lock regardless.
 
 The suite exercises real registries and child processes: an equally old leased
 tree survives while an unleased control is reclaimed; the held build then

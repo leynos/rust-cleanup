@@ -258,7 +258,8 @@ def test_a_registry_path_that_is_a_file_is_unusable(tmp_path: Path) -> None:
 def test_a_non_regular_lock_file_is_unknown(tmp_path: Path) -> None:
     """A directory where the lock file belongs cannot be locked."""
     registry = LeaseRegistry(tmp_path / "leases")
-    registry.directory.mkdir()
+    registry.directory.mkdir(mode=0o700)
+    registry.directory.chmod(0o700)
     (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
     unit = tmp_path / "target"
     unit.mkdir()

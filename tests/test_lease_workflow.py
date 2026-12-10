@@ -7,6 +7,7 @@ build must then finish against its own artefacts, and the released tree must
 become reclaimable once it is eligible again.
 """
 
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - it reaps the test-owned launcher.
 import time
 import typing as typ
 
@@ -89,7 +90,13 @@ def _workflow_fixture(tmp_path: Path) -> _WorkflowFixture:
 def test_a_queued_managed_build_keeps_its_tree_while_an_equal_control_is_reclaimed(
     tmp_path: Path,
 ) -> None:
-    """The incident fixture: a waiting build's tree survives a sweep."""
+    """The incident fixture: a waiting build's tree survives a sweep.
+
+    Raises
+    ------
+    subprocess.TimeoutExpired
+        If the launcher does not exit after the release.
+    """
     fixture = _workflow_fixture(tmp_path)
     build = start_barrier_build(tmp_path, fixture.leased)
     try:
@@ -112,7 +119,12 @@ def test_a_queued_managed_build_keeps_its_tree_while_an_equal_control_is_reclaim
         )
     finally:
         build.release.write_text("release", encoding="utf-8")
-        _out, error = build.launcher.communicate(timeout=BARRIER_TIMEOUT)
+        try:
+            _out, error = build.launcher.communicate(timeout=BARRIER_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            build.launcher.kill()
+            build.launcher.communicate()
+            raise
     assert build.launcher.returncode == 0, error.decode()
     assert build.sentinel.exists(), (
         "the build did not complete against its own artefacts"

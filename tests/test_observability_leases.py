@@ -33,6 +33,12 @@ class _ScriptedLeases:
         """Bind the status keyed by the candidate's parent directory name."""
         self.statuses = statuses
 
+    def begin_inspection(self) -> None:
+        """Start a planning pass; this fake keeps no cache."""
+
+    def end_inspection(self) -> None:
+        """Finish a planning pass; this fake keeps no cache."""
+
     def inspect(self, path: Path) -> LeaseStatus:
         """Report every unit free during planning.
 

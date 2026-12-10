@@ -112,6 +112,12 @@ class LeaseGuard(typ.Protocol):
             Whether the unit is free, busy, or unanswerable without writing.
         """
 
+    def begin_inspection(self) -> None:
+        """Start one planning pass that may cache read-only lease state."""
+
+    def end_inspection(self) -> None:
+        """Finish the planning pass and discard any cached state."""
+
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, TreeLease | None]:
         """Take the exclusive lease without waiting.
 

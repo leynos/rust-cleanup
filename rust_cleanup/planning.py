@@ -199,20 +199,24 @@ class Planner:
             Safe stale candidates in deterministic deletion order.
         """
         eligible = []
-        for candidate in candidates:
-            reason = _protection_reason(
-                candidate, self.detector, self.lock_probe, self.lease_probe
-            )
-            if reason is not None:
-                record_protected(diagnostics, candidate, reason)
-            elif is_eligible(candidate, cutoff_time):
-                eligible.append(candidate)
-            else:
-                # Protection checks passed, so the only remaining way to be
-                # ineligible is recent activity. Record it: without this the
-                # candidate drops through silently and a scan that kept
-                # everything for recency reports no reason at all.
-                record_protected(diagnostics, candidate, PROTECT_RECENT)
+        self.lease_probe.begin_inspection()
+        try:
+            for candidate in candidates:
+                reason = _protection_reason(
+                    candidate, self.detector, self.lock_probe, self.lease_probe
+                )
+                if reason is not None:
+                    record_protected(diagnostics, candidate, reason)
+                elif is_eligible(candidate, cutoff_time):
+                    eligible.append(candidate)
+                else:
+                    # Protection checks passed, so the only remaining way to
+                    # be ineligible is recent activity. Record it: without this
+                    # the candidate drops through silently and a scan that kept
+                    # everything for recency reports no reason at all.
+                    record_protected(diagnostics, candidate, PROTECT_RECENT)
+        finally:
+            self.lease_probe.end_inspection()
         eligible.sort(key=candidate_order)
         diagnostics.eligible = len(eligible)
         return eligible

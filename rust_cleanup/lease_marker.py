@@ -125,6 +125,6 @@ def create_marker(marker: Path) -> bool:
         if descriptor >= 0:
             with contextlib.suppress(OSError):
                 os.close(descriptor)
-        with contextlib.suppress(FileNotFoundError):
+        with contextlib.suppress(OSError):
             (marker.parent / temporary_name).unlink()
     return read_marker(marker) == MARKER_CONTENT

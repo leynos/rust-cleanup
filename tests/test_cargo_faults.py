@@ -117,13 +117,12 @@ def test_a_home_lookup_failure_is_refused(
         resolve_build_directories(root, ("cargo", "build"), {"HOME": "relative"})
 
 
-def test_a_pointer_to_an_excluding_sibling_workspace_is_accepted(
-    tmp_path: Path,
-) -> None:
-    """An exclusion pattern outside the package tree does not match it."""
+def test_a_pointer_to_a_sibling_workspace_is_followed(tmp_path: Path) -> None:
+    """A pointer to a workspace that lists the package is followed."""
     workspace = make_workspace(tmp_path / "other-ws")
     (workspace / "Cargo.toml").write_text(
-        '[workspace]\nmembers = []\nexclude = ["package"]\n', encoding="utf-8"
+        '[workspace]\nmembers = ["../package"]\nexclude = ["package"]\n',
+        encoding="utf-8",
     )
     package = tmp_path / "package"
     package.mkdir()

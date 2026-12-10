@@ -90,22 +90,80 @@ def parse_invocation(
     )
 
 
+_WRAPPER_PROGRAMS = frozenset({
+    "chrt",
+    "doas",
+    "flatpak-spawn",
+    "ionice",
+    "nice",
+    "rustup",
+    "stdbuf",
+    "sudo",
+    "systemd-run",
+    "taskset",
+    "timeout",
+})
+_SHELL_PROGRAMS = frozenset({"bash", "dash", "fish", "sh", "zsh"})
+
+
 def _reject_unsupported_wrapper(command: list[str]) -> None:
     """Refuse a command that nests Cargo behind a wrapper we do not parse.
 
     Raises
     ------
     LeaseIdentityError
-        If ``command`` invokes Cargo after another program.
-    """
+        If ``command`` invokes Cargo after a known wrapper or shell.
+    """  # ruff: ignore[docstring-extraneous-exception] - _refuse_wrapper raises it.
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return
-    if any(Path(word).name == CARGO_PROGRAM for word in command):
-        msg = (
-            "unsupported wrapper around Cargo; invoke Cargo directly or "
-            "beneath env so its output directories can be leased"
-        )
-        raise LeaseIdentityError(msg)
+    program = Path(command[0]).name
+    if _shell_runs_cargo(program, command) or _wrapper_runs_cargo(program, command):
+        _refuse_wrapper()
+
+
+def _shell_runs_cargo(program: str, command: list[str]) -> bool:
+    """Report whether a shell command string names Cargo.
+
+    Returns
+    -------
+    bool
+        Whether the shell's ``-c`` operand contains a Cargo invocation.
+    """
+    if program not in _SHELL_PROGRAMS:
+        return False
+    try:
+        index = command.index("-c")
+    except ValueError:
+        return False
+    return any("cargo" in word for word in command[index + 1 :])
+
+
+def _wrapper_runs_cargo(program: str, command: list[str]) -> bool:
+    """Report whether a known wrapper later names the Cargo program.
+
+    Returns
+    -------
+    bool
+        Whether Cargo appears after a recognized wrapper.
+    """
+    return program in _WRAPPER_PROGRAMS and any(
+        Path(word).name == CARGO_PROGRAM for word in command[1:]
+    )
+
+
+def _refuse_wrapper() -> None:
+    """Raise the bounded refusal for an unsupported Cargo wrapper.
+
+    Raises
+    ------
+    LeaseIdentityError
+        Always.
+    """
+    msg = (
+        "unsupported wrapper around Cargo; invoke Cargo directly or "
+        "beneath env so its output directories can be leased"
+    )
+    raise LeaseIdentityError(msg)
 
 
 def _cargo_arguments(command: list[str]) -> tuple[str, ...]:

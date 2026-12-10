@@ -19,12 +19,12 @@ cannot express.
 import os
 import stat
 import typing as typ
-from pathlib import Path
 
 from rust_cleanup.errors import CleanupError
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
 TARGET_DIR_NAME = "target"
 CARGO_INFO = ".rustc_info.json"
@@ -62,34 +62,42 @@ def canonical_path(path: Path) -> Path:
         loop or an unreadable parent.
     """
     try:
-        # Collapsing ``..`` in the missing tail can expose an existing symbolic
-        # link below the original prefix, so a second pass resolves the result.
-        return _resolve_once(_resolve_once(path))
+        return _resolve_once(path)
     except _RESOLUTION_FAILURES as error:
         msg = f"cannot resolve a build lease identity: {error}"
         raise LeaseIdentityError(msg) from error
 
 
 def _resolve_once(path: Path) -> Path:
-    """Resolve one path, collapsing ``..`` in its missing tail.
+    """Resolve one path component by component, allowing a missing tail.
+
+    Components are visited in order so a symbolic link before a ``..`` is
+    resolved before that parent step, which lexical normalization cannot do.
 
     Returns
     -------
     pathlib.Path
-        The canonical existing prefix with its lexically normalized tail.
+        The canonical path.
 
     Raises
     ------
     OSError
-        If the existing prefix cannot be resolved.
+        If an existing component cannot be resolved.
     RuntimeError
         If resolution fails with a loop on platforms that report it there.
     """  # ruff: ignore[docstring-extraneous-exception] - Path.resolve raises it.
     existing, missing = _split_existing_prefix(path)
-    resolved = existing.resolve(strict=True)
-    if not missing:
-        return resolved
-    return Path(os.path.normpath(resolved.joinpath(*reversed(missing))))
+    current = existing.resolve(strict=True)
+    for name in reversed(missing):
+        if name == "..":
+            current = current.parent
+            continue
+        candidate = current / name
+        if os.path.lexists(candidate):
+            current = candidate.resolve(strict=True)
+        else:
+            current = candidate
+    return current
 
 
 def _split_existing_prefix(path: Path) -> tuple[Path, list[str]]:

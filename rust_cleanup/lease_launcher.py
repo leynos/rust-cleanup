@@ -23,6 +23,7 @@ an unleased one by itself.
 """
 
 import argparse
+import errno
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
 import sys
@@ -146,6 +147,20 @@ def _describe(status: LeaseStatus) -> str:
     return "the build-tree lease registry is unavailable or unsupported"
 
 
+def _working_directory_changed(cwd: Path) -> bool:
+    """Report whether the process working directory no longer names ``cwd``.
+
+    Returns
+    -------
+    bool
+        Whether the directory moved, vanished, or cannot be read.
+    """
+    try:
+        return Path.cwd() != cwd
+    except OSError:
+        return True
+
+
 def _outputs_changed(
     cwd: Path, command: cabc.Sequence[str], units: cabc.Sequence[Path]
 ) -> bool:
@@ -175,6 +190,26 @@ def _outputs_changed(
         file=sys.stderr,
     )
     return True
+
+
+def _environment_changed(
+    cwd: Path, command: cabc.Sequence[str], units: cabc.Sequence[Path]
+) -> bool:
+    """Report whether the leased environment no longer matches the workload.
+
+    Returns
+    -------
+    bool
+        Whether the start must be refused.
+    """
+    if _working_directory_changed(cwd):
+        print(
+            "rust-cleanup-lease: refusing to start: the working directory "
+            "changed after the lease was acquired",
+            file=sys.stderr,
+        )
+        return True
+    return _outputs_changed(cwd, command, units)
 
 
 def _inherited_descriptors(
@@ -245,6 +280,12 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
     -------
     int
         The workload's exit status, or a shell-style error status.
+
+    Raises
+    ------
+    OSError
+        If starting the workload fails for a reason other than a known
+        shell-style status.
     """
     descriptors = _inherited_descriptors(leases)
     if descriptors is None:
@@ -264,6 +305,15 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
             file=sys.stderr,
         )
         return EXIT_NOT_EXECUTABLE
+    except OSError as error:
+        if error.errno == errno.ENOEXEC:
+            print(
+                f"rust-cleanup-lease: command has an unrecognized executable "
+                f"format: {command[0]}",
+                file=sys.stderr,
+            )
+            return EXIT_NOT_EXECUTABLE
+        raise
     return status if status >= 0 else 128 - status
 
 
@@ -304,7 +354,7 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
         )
         return EXIT_REFUSED
     try:
-        if _outputs_changed(cwd, command, units):
+        if _environment_changed(cwd, command, units):
             return EXIT_REFUSED
         return _run(command, leases)
     finally:

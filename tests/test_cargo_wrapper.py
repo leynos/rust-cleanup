@@ -48,6 +48,33 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
     )
 
 
+def test_a_non_cargo_argument_named_cargo_is_not_a_wrapper(
+    tmp_path: Path,
+) -> None:
+    """A path argument named cargo does not make the command a wrapper."""
+    workspace = make_workspace(tmp_path / "ws")
+
+    directories = resolve_build_directories(
+        workspace, ("git", "add", "docs/cargo"), cargo_environment(tmp_path)
+    )
+
+    assert directories.target_dir == workspace / "target", (
+        "a non-Cargo command was mistaken for a Cargo wrapper"
+    )
+
+
+def test_shell_wrapped_cargo_is_refused(tmp_path: Path) -> None:
+    """A shell command string that runs Cargo cannot have its arguments leased."""
+    workspace = make_workspace(tmp_path / "ws")
+
+    with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
+        resolve_build_directories(
+            workspace,
+            ("sh", "-c", "cargo build --target-dir /x"),
+            cargo_environment(tmp_path),
+        )
+
+
 def test_cargo_behind_another_wrapper_is_refused(tmp_path: Path) -> None:
     """A wrapper that hides Cargo's arguments cannot be leased safely."""
     workspace = make_workspace(tmp_path / "ws")
@@ -189,6 +216,18 @@ def test_cargo_chdir_changes_discovery(tmp_path: Path) -> None:
     assert directories.target_dir == second / "target", (
         "Cargo's own directory change was ignored"
     )
+
+
+def test_a_repeated_relative_directory_change_is_refused(tmp_path: Path) -> None:
+    """Nested relative changes compose even when their spelling is identical."""
+    workspace = make_workspace(tmp_path / "ws")
+
+    with pytest.raises(LeaseIdentityError, match="more than once"):
+        resolve_build_directories(
+            workspace,
+            ("env", "-C", "sub", "env", "-C", "sub", "cargo", "build"),
+            cargo_environment(tmp_path),
+        )
 
 
 @pytest.mark.parametrize("mode", ["env-only", "mixed"])

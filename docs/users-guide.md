@@ -542,7 +542,9 @@ publication remain separate operator actions.
 The strict guarantee applies only to trees whose writers and cleaner all use
 this protocol. Unmanaged writers remain covered by the snapshot checks, and an
 ambiguous identity, unsupported filesystem lock capability, or different
-registry marker always preserves the tree.
+registry marker always preserves the tree. Planning reads the kernel lock
+table, so the launcher and cleaner must share a PID namespace for a dry run to
+observe a shared holder; deletion still takes the exclusive lock.
 
 ## Troubleshoot a run
 

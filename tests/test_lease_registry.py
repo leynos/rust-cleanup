@@ -20,7 +20,7 @@ import pytest
 from fault_support import fail_with_os_error
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
-from rust_cleanup.lease_inspection import _lock_table_status
+from rust_cleanup.lease_inspection import inspect_lock
 from rust_cleanup.lease_registry import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -31,6 +31,21 @@ from rust_cleanup.lease_registry import (
 from rust_cleanup.reclaim import LeaseStatus
 
 _INHERITABLE = True
+
+
+def _usable_registry(tmp_path: Path) -> LeaseRegistry:
+    """Return a private, versioned registry for corrupt-entry cases.
+
+    Returns
+    -------
+    LeaseRegistry
+        A registry whose directory is mode 0700 and carries the marker.
+    """
+    registry = LeaseRegistry(tmp_path / "leases")
+    registry.directory.mkdir(mode=0o700)
+    registry.directory.chmod(0o700)
+    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
+    return registry
 
 
 def _lock_path(registry: LeaseRegistry, unit: Path) -> Path:
@@ -168,9 +183,7 @@ def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
 
 def test_a_symlinked_lock_file_is_reported_as_unknown(tmp_path: Path) -> None:
     """A link cannot redirect the registry onto another file."""
-    registry = LeaseRegistry(tmp_path / "leases")
-    registry.directory.mkdir()
-    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
+    registry = _usable_registry(tmp_path)
     unit = _unit(tmp_path)
     victim = tmp_path / "victim"
     victim.write_text("unchanged", encoding="utf-8")
@@ -336,9 +349,32 @@ def test_the_lock_table_matches_an_inode_across_devices(tmp_path: Path) -> None:
     table = f"1: FLOCK ADVISORY WRITE 1 00:00:{status.st_ino} 0 EOF\n"
 
     with mock.patch.object(Path, "open", mock.mock_open(read_data=table)):
-        assert _lock_table_status(status) is LeaseStatus.BUSY, (
-            "a held lock was missed because the device number differed"
-        )
+        assert (
+            inspect_lock(lock, frozenset({str(status.st_ino)})) is LeaseStatus.BUSY
+        ), "a held lock was missed because the device number differed"
+
+
+def test_a_sidecar_write_failure_is_non_fatal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed sidecar write leaves the lock usable and publishes no empty file."""
+    monkeypatch.setattr(
+        "rust_cleanup.lease_sidecar._write_bytes", lambda *_arguments: False
+    )
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = _unit(tmp_path)
+
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "a sidecar failure refused the lease"
+    assert lease is not None, "an acquired lease returned no holder"
+    lease.release()
+
+    assert not list(registry.directory.glob("*.unit")), (
+        "an incomplete sidecar was published"
+    )
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
+        "the lock was unusable after its sidecar failed"
+    )
 
 
 def test_the_default_registry_lives_beside_the_cleanup_state() -> None:

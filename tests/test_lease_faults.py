@@ -12,15 +12,12 @@ import stat
 from pathlib import Path
 
 import pytest
-from fault_support import fail_with_os_error
 
-from rust_cleanup import lease_marker, lease_registry
+from rust_cleanup import lease_registry
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
-    create_marker,
-    read_marker,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.private_directory import prepare_private_directory
@@ -38,6 +35,21 @@ def _unit(tmp_path: Path) -> Path:
     unit = tmp_path / "target"
     unit.mkdir()
     return unit.resolve()
+
+
+def _usable_registry(tmp_path: Path) -> LeaseRegistry:
+    """Return a private, versioned registry for corrupt-entry cases.
+
+    Returns
+    -------
+    LeaseRegistry
+        A registry whose directory is mode 0700 and carries the marker.
+    """
+    registry = _registry(tmp_path)
+    registry.directory.mkdir(mode=0o700)
+    registry.directory.chmod(0o700)
+    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
+    return registry
 
 
 def _registry(tmp_path: Path) -> LeaseRegistry:
@@ -81,11 +93,12 @@ def test_a_permissive_directory_that_cannot_be_tightened_is_unusable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A directory that stays group-accessible is refused."""
-    registry = _registry(tmp_path)
-    registry.directory.mkdir(mode=0o777)
-    registry.directory.chmod(0o777)
+    directory = tmp_path / "leases"
+    directory.mkdir(mode=0o777)
+    directory.chmod(0o777)
+    attempted: list[Path] = []
 
-    def refuse_chmod(*_arguments: object, **_keywords: object) -> None:
+    def refuse_chmod(self: Path, *_arguments: object, **_keywords: object) -> None:
         """Fail the way a read-only parent does.
 
         Raises
@@ -93,13 +106,15 @@ def test_a_permissive_directory_that_cannot_be_tightened_is_unusable(
         OSError
             Always.
         """
+        attempted.append(self)
         raise OSError(errno.EACCES, "cannot chmod")
 
     monkeypatch.setattr(Path, "chmod", refuse_chmod)
 
-    assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert not prepare_private_directory(directory), (
         "a permissive directory was accepted"
     )
+    assert attempted == [directory], "the preparation never attempted to tighten it"
 
 
 def test_a_context_managed_lease_releases_once(tmp_path: Path) -> None:
@@ -178,9 +193,7 @@ def test_an_interrupted_lock_closes_its_descriptor(
 
 def test_a_fifo_lock_entry_is_unknown(tmp_path: Path) -> None:
     """A special file where the lock belongs cannot be locked."""
-    registry = _registry(tmp_path)
-    registry.directory.mkdir()
-    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
+    registry = _usable_registry(tmp_path)
     unit = _unit(tmp_path)
     digest = hashlib.sha256(os.fsencode(str(unit))).hexdigest()
     os.mkfifo(registry.directory / f"{digest}.lock")
@@ -240,62 +253,6 @@ def test_a_non_waiting_interrupt_is_busy(
 
     assert status is LeaseStatus.BUSY, "a non-waiting interrupt was not busy"
     assert lease is None, "a busy acquisition returned a lease"
-
-
-def test_a_symlinked_marker_is_unreadable(tmp_path: Path) -> None:
-    """A marker link is not followed."""
-    marker = tmp_path / MARKER_NAME
-    marker.symlink_to(tmp_path / "elsewhere")
-
-    assert read_marker(marker) is None, "a symlinked marker was read"
-
-
-def test_an_invalid_utf8_marker_is_unusable(tmp_path: Path) -> None:
-    """Marker bytes that are not UTF-8 do not supply a version."""
-    marker = tmp_path / MARKER_NAME
-    marker.write_bytes(b"\xff\xfe")
-
-    assert read_marker(marker) is None, "invalid UTF-8 marker was read"
-
-
-def test_a_marker_read_error_is_unusable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An I/O failure while reading the marker is unknown, not absent."""
-    marker = tmp_path / MARKER_NAME
-    marker.write_text("content", encoding="utf-8")
-
-    monkeypatch.setattr(os, "read", fail_with_os_error("read failed", errno.EIO))
-
-    assert read_marker(marker) is None, "a marker read error was treated as content"
-
-
-@pytest.mark.parametrize("failure", ["temporary-file", "write", "link"])
-def test_a_marker_publication_failure_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
-) -> None:
-    """A failure at any publication step leaves no marker behind."""
-    target = {
-        "temporary-file": (lease_marker.tempfile, "mkstemp"),
-        "write": (lease_marker.os, "fsync"),
-        "link": (lease_marker.os, "link"),
-    }[failure]
-
-    def fail(*_arguments: object, **_keywords: object) -> None:
-        """Fail the selected publication step.
-
-        Raises
-        ------
-        OSError
-            Always.
-        """
-        raise OSError(errno.EIO, failure)
-
-    monkeypatch.setattr(target[0], target[1], fail)
-
-    assert not create_marker(tmp_path / MARKER_NAME), (
-        f"a marker with a failed {failure} was accepted"
-    )
 
 
 def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(

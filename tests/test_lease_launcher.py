@@ -8,17 +8,19 @@ real temporary workspaces and real child processes.
 """
 
 import sys
-import typing as typ
+from pathlib import Path
 
 import pytest
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
-from rust_cleanup.lease_launcher import EXIT_NOT_FOUND, EXIT_REFUSED, main
+from rust_cleanup.lease_launcher import (
+    EXIT_NOT_EXECUTABLE,
+    EXIT_NOT_FOUND,
+    EXIT_REFUSED,
+    main,
+)
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 
 @pytest.fixture
@@ -93,6 +95,30 @@ def test_an_unresolvable_invocation_is_refused_before_it_runs(
     )
 
 
+def test_a_moved_working_directory_refuses_the_start(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cwd renamed during the lease wait cannot be covered by the leases."""
+    calls: list[int] = []
+
+    def moved_cwd() -> Path:
+        """Return the original directory once, then a different one.
+
+        Returns
+        -------
+        pathlib.Path
+            The workspace or its parent.
+        """
+        calls.append(1)
+        return workspace if len(calls) == 1 else workspace.parent
+
+    monkeypatch.setattr(Path, "cwd", moved_cwd)
+
+    status = main(["--", sys.executable, "-c", "raise SystemExit(0)"])
+
+    assert status == EXIT_REFUSED, "a moved working directory was not refused"
+
+
 def test_a_missing_workload_command_is_refused(workspace: Path) -> None:
     """The launcher will not take leases for an empty workload."""
     assert main([]) == EXIT_REFUSED, "an empty workload was accepted"
@@ -129,6 +155,21 @@ def test_the_launcher_publishes_its_descriptor_numbers(
     assert status == 0, "the workload did not run"
     assert output.read_text(encoding="utf-8").strip(), (
         "the launcher published no descriptor numbers"
+    )
+
+
+def test_an_unrecognized_executable_format_reports_status_126(
+    workspace: Path, tmp_path: Path
+) -> None:
+    """A file without a shebang or ELF header reports the shell status."""
+    script = tmp_path / "bad-format"
+    script.write_text("this is not an executable format\n", encoding="utf-8")
+    script.chmod(0o700)
+
+    status = main(["--", str(script)])
+
+    assert status == EXIT_NOT_EXECUTABLE, (
+        "an ENOEXEC workload reported the wrong status"
     )
 
 

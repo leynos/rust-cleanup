@@ -21,24 +21,28 @@ exclusive lease without waiting. ``flock`` reports an incompatible holder as
 unknown rather than as free, so the cleaner preserves the tree.
 """
 
-import contextlib
-import dataclasses
 import errno
 import fcntl
-import hashlib
 import os
 import stat
+import time
 import typing as typ
 
 from rust_cleanup.errors import CleanupError
+from rust_cleanup.lease_handle import Lease
 from rust_cleanup.lease_identity import canonical_path, reclaim_unit
-from rust_cleanup.lease_inspection import inspect_lock, readable_registry
+from rust_cleanup.lease_inspection import (
+    inspect_lock,
+    lock_table_identities,
+    readable_registry,
+)
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
     create_marker,
     read_marker,
 )
+from rust_cleanup.lease_sidecar import digest, publish_unit
 from rust_cleanup.private_directory import prepare_private_directory
 from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.state import default_state_path
@@ -48,7 +52,6 @@ if typ.TYPE_CHECKING:
 
 REGISTRY_DIR_NAME = "leases"
 LOCK_SUFFIX = ".lock"
-UNIT_SUFFIX = ".unit"
 
 # ``flock`` reports an incompatible holder as ``EWOULDBLOCK``, which is
 # ``EAGAIN`` on Linux. Every other error - an unsupported mount, an exhausted
@@ -65,59 +68,6 @@ def default_registry_path() -> Path:
         A per-user directory outside the default scan roots.
     """
     return default_state_path().parent / REGISTRY_DIR_NAME
-
-
-@dataclasses.dataclass(slots=True)
-class Lease:
-    """One acquired lease and the descriptor that keeps it alive.
-
-    Attributes
-    ----------
-    descriptor : int
-        Open file descriptor holding the ``flock``.
-    unit : pathlib.Path
-        Managed unit the lease covers.
-    """
-
-    descriptor: int
-    unit: Path
-    _released: bool = dataclasses.field(default=False)
-
-    def release(self) -> None:
-        """Close this holder's descriptor, releasing its lock when last closed.
-
-        The descriptor belongs only to this acquisition, so closing it cannot
-        release a shared lock another process legitimately holds.
-        """
-        if self._released:
-            return
-        self._released = True
-        os.close(self.descriptor)
-
-    def __enter__(self) -> Lease:
-        """Return this already-acquired lease.
-
-        Returns
-        -------
-        Lease
-            This lease.
-        """
-        return self
-
-    def __exit__(self, *_exc_info: object) -> None:
-        """Release the lease however the guarded block ends."""
-        self.release()
-
-
-def _digest(unit: Path) -> str:
-    """Return the stable digest naming one managed unit.
-
-    Returns
-    -------
-    str
-        Hex-encoded SHA-256 of the canonical unit path bytes.
-    """
-    return hashlib.sha256(os.fsencode(str(unit))).hexdigest()
 
 
 class LeaseRegistry:
@@ -139,6 +89,8 @@ class LeaseRegistry:
             Registry directory. ``None`` selects :func:`default_registry_path`.
         """
         self.directory = directory or default_registry_path()
+        self._lock_table_cache: tuple[float, frozenset[str] | None] | None = None
+        self._inspection_active = False
 
     def inspect(self, path: Path) -> LeaseStatus:
         """Report the lease state without creating or locking anything.
@@ -169,7 +121,45 @@ class LeaseRegistry:
             return LeaseStatus.ACQUIRED
         if not readable_registry(self.directory):
             return LeaseStatus.UNKNOWN
-        return inspect_lock(self.directory / f"{_digest(unit)}{LOCK_SUFFIX}")
+        return inspect_lock(
+            self.directory / f"{digest(unit)}{LOCK_SUFFIX}",
+            self._lock_table(),
+        )
+
+    def _invalidate_lock_table(self) -> None:
+        """Discard the cached lock-table snapshot after a local change."""
+        self._lock_table_cache = None
+
+    def begin_inspection(self) -> None:
+        """Start one planning pass that may reuse a lock-table snapshot."""
+        self._inspection_active = True
+        self._lock_table_cache = None
+
+    def end_inspection(self) -> None:
+        """Finish the planning pass and discard its snapshot."""
+        self._inspection_active = False
+        self._lock_table_cache = None
+
+    def _lock_table(self) -> frozenset[str] | None:
+        """Return the lock-table snapshot for this planning pass.
+
+        Repeated lookups within the same second reuse one read, so a pass
+        over many candidates parses the table once rather than per candidate.
+
+        Returns
+        -------
+        frozenset[str] | None
+            The holder identities, or ``None`` when unreadable.
+        """
+        if not self._inspection_active:
+            return lock_table_identities()
+        now = time.monotonic()
+        cache = self._lock_table_cache
+        if cache is not None and now - cache[0] < 1.0:
+            return cache[1]
+        identities = lock_table_identities()
+        self._lock_table_cache = (now, identities)
+        return identities
 
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, Lease | None]:
         """Take the exclusive lease for ``path`` without waiting.
@@ -262,9 +252,8 @@ class LeaseRegistry:
             return None
         return self._open_lock(unit)
 
-    @staticmethod
     def _lock(
-        descriptor: int, unit: Path, operation: int, *, wait: bool
+        self, descriptor: int, unit: Path, operation: int, *, wait: bool
     ) -> tuple[LeaseStatus, Lease | None]:
         """Apply one lock operation, closing the descriptor unless it is held.
 
@@ -281,7 +270,9 @@ class LeaseRegistry:
         if status is not LeaseStatus.ACQUIRED:
             os.close(descriptor)
             return status, None
-        return LeaseStatus.ACQUIRED, Lease(descriptor, unit)
+        return LeaseStatus.ACQUIRED, Lease(
+            descriptor, unit, self._invalidate_lock_table
+        )
 
     def _is_usable(self) -> bool:
         """Return whether the registry is private, owned, and versioned.
@@ -319,7 +310,7 @@ class LeaseRegistry:
         int | None
             A validated descriptor, or ``None`` when the entry is unsafe.
         """
-        path = self.directory / f"{_digest(unit)}{LOCK_SUFFIX}"
+        path = self.directory / f"{digest(unit)}{LOCK_SUFFIX}"
         try:
             descriptor = os.open(
                 path,
@@ -337,29 +328,8 @@ class LeaseRegistry:
         except OSError:
             os.close(descriptor)
             return None
-        self._publish_unit(unit)
+        publish_unit(self.directory, unit)
         return descriptor
-
-    def _publish_unit(self, unit: Path) -> None:
-        """Record the unit path beside its digest, once and never round-robin.
-
-        The sidecar is advisory: failing to write it cannot make the lease
-        unsafe, so the failure is ignored and the lock file alone governs.
-        """
-        sidecar = self.directory / f"{_digest(unit)}{UNIT_SUFFIX}"
-        try:
-            descriptor = os.open(
-                sidecar,
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
-                0o600,
-            )
-        except OSError:
-            return
-        try:
-            with contextlib.suppress(OSError):
-                os.write(descriptor, os.fsencode(str(unit)) + b"\n")
-        finally:
-            os.close(descriptor)
 
 
 def _inside(registry: Path, candidate: Path) -> bool:

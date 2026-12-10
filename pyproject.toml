@@ -339,7 +339,7 @@ ignore_names = [
     "_isolate_xdg", "_isolated_cargo_environment", "__call__", "dry_run",
     "state_store", "file_identity",
     "active_build_detector", "usage_getter", "identity_getter", "events",
-    "correlation",
+    "correlation", "begin_inspection", "end_inspection",
 ]
 min_confidence = 60
 
@@ -624,6 +624,10 @@ reason = "The registry and its boundary tests import the same marker and status 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_reclamation_leases.py", "tests/test_sweep_operator_log.py"]
 reason = "Both suites decode local receipts to assert different completed-decision contracts; the shared projection call is the receipt boundary. Imported locations: tests/test_reclamation_leases.py:98-103, tests/test_sweep_operator_log.py:70-74. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_faults.py", "tests/test_lease_registry.py"]
+reason = "Both suites build private registries and one plain unit for distinct fault and protocol contracts; the small shared fixtures are not duplicated logic. Imported locations: tests/test_lease_faults.py:49-52, tests/test_lease_registry.py:45-48, tests/test_lease_registry.py:365-370, tests/test_lease_faults.py:211-215. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [build-system]
 requires = ["hatchling"]
