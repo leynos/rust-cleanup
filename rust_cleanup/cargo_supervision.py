@@ -92,7 +92,7 @@ def _wrapper_runs_cargo(program: str, command: cabc.Sequence[str]) -> bool:
     Returns
     -------
     bool
-        Whether Cargo appears after a recognised wrapper.
+        Whether Cargo appears after a recognized wrapper.
     """
     return program in _WRAPPER_PROGRAMS and _names_cargo(command[1:])
 
