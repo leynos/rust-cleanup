@@ -11,12 +11,15 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import] - it reaps the t
 import time
 import typing as typ
 
+import pytest
 from test_lease_workflow_support import (
     BARRIER_TIMEOUT,
     OLD_SECONDS,
+    ChildBarrier,
     SweepOptions,
     age_tree,
     receipts,
+    run_blocked_child,
     run_sweep,
     start_barrier_build,
     terminate_launcher,
@@ -168,4 +171,27 @@ def test_a_dry_run_never_deletes_and_receipts_each_decision(
     decisions = _decisions(fixture.state_path)
     assert (str(fixture.control / "target"), "would-delete") in decisions, (
         "the planned deletion was not receipted"
+    )
+
+
+def test_a_child_start_failure_releases_the_exclusive_lease(
+    tmp_path: Path,
+) -> None:
+    """A workload that cannot start cannot leave the tree leased."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = tmp_path / "target"
+    unit.mkdir()
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the tree"
+    assert lease is not None, "an acquired lease returned no holder"
+
+    with pytest.raises(FileNotFoundError):
+        run_blocked_child(
+            [str(tmp_path / "missing")],
+            ChildBarrier(tmp_path / "marker", tmp_path / "started"),
+            lease,
+        )
+
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
+        "a failed child start left the tree leased"
     )

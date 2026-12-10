@@ -178,11 +178,16 @@ def run_blocked_child(
     timeout : float, default=15.0
         Seconds to wait for the child after releasing the lease.
     """
-    with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
-        list(command),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    ) as child:
+    try:
+        child = subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+            list(command),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except BaseException:
+        lease.release()
+        raise
+    with child:
         try:
             wait_for(
                 barrier.started.exists, "the child never reached its lease request"
