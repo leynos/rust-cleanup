@@ -77,7 +77,7 @@ def _explicit_member(workspace: cabc.Mapping[str, object], relative: Path) -> bo
             path = PurePosixPath(str(relative))
             return any(
                 isinstance(member, str)
-                and (path.match(member) or _is_within(relative, member))
+                and (path.full_match(member) or _is_within(relative, member))
                 for member in members
             )
         case _:

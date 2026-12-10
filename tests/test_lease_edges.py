@@ -19,7 +19,12 @@ from rust_cleanup import cargo_workspace
 from rust_cleanup.cargo_dirs import build_lease_units, resolve_build_directories
 from rust_cleanup.lease_identity import LeaseIdentityError, lease_units
 from rust_cleanup.lease_launcher import EXIT_NOT_EXECUTABLE, EXIT_REFUSED, main
-from rust_cleanup.lease_marker import MARKER_NAME, create_marker, read_marker
+from rust_cleanup.lease_marker import (
+    MARKER_CONTENT,
+    MARKER_NAME,
+    create_marker,
+    read_marker,
+)
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.receipts import (
     DECISION_TARGET_UNRESOLVED,
@@ -254,9 +259,7 @@ def test_a_non_regular_lock_file_is_unknown(tmp_path: Path) -> None:
     """A directory where the lock file belongs cannot be locked."""
     registry = LeaseRegistry(tmp_path / "leases")
     registry.directory.mkdir()
-    (registry.directory / MARKER_NAME).write_text(
-        "rust-cleanup lease registry version 1\n", encoding="utf-8"
-    )
+    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
     unit = tmp_path / "target"
     unit.mkdir()
     digest = hashlib.sha256(os.fsencode(str(unit.resolve()))).hexdigest()
@@ -268,7 +271,9 @@ def test_a_non_regular_lock_file_is_unknown(tmp_path: Path) -> None:
 
 
 def test_an_incompatible_registry_refusal_is_described(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A launcher refusal names an unavailable registry, not a busy tree."""
     state_home = tmp_path / "state"
@@ -287,6 +292,13 @@ def test_an_incompatible_registry_refusal_is_described(
     ])
 
     assert status == EXIT_REFUSED, "the launcher did not refuse"
+    error = capsys.readouterr().err
+    assert "unavailable or unsupported" in error, (
+        "the refusal did not name the unavailable registry"
+    )
+    assert "another holder owns" not in error, (
+        "an incompatible registry was described as a busy tree"
+    )
 
 
 def test_a_non_executable_workload_reports_its_status(

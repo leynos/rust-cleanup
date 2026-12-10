@@ -73,6 +73,17 @@ _SWEEP_TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _RECEIPT_VERSION = 1
 
 
+def _receipt_files(directory: Path) -> cabc.Iterable[Path]:
+    """Return the receipt files in ``directory``.
+
+    Returns
+    -------
+    collections.abc.Iterable[pathlib.Path]
+        The matching ``.jsonl`` entries.
+    """
+    return directory.glob(f"*{RECEIPT_SUFFIX}")
+
+
 def _is_bounded(sweep_id: str, mode: str, decision: str) -> bool:
     """Report whether all fixed fields are inside their vocabularies.
 
@@ -134,6 +145,7 @@ class LocalReceipts:
     _closed: bool = dataclasses.field(default=False, init=False)
     _pruned: bool = dataclasses.field(default=False, init=False)
     _sweep_id: str = dataclasses.field(default="", init=False)
+    _seen: set[bytes] = dataclasses.field(default_factory=set, init=False)
 
     def record(self, *, sweep_id: str, mode: str, decision: str, path: Path) -> None:
         """Write one bounded receipt line.
@@ -153,14 +165,21 @@ class LocalReceipts:
             return
         if not _is_bounded(sweep_id, mode, decision):
             return
-        self._sweep_id = sweep_id
         line = self._encode(sweep_id, mode, decision, path)
-        if line is None or not self._within_budget(len(line)):
+        if line is None or line in self._seen:
+            return
+        self._append(line, sweep_id)
+
+    def _append(self, line: bytes, sweep_id: str) -> None:
+        """Append one encoded line when it fits and the sink is usable."""
+        self._sweep_id = sweep_id
+        if not self._within_budget(len(line)):
             return
         if not self._ensure_open(sweep_id):
             return
         if self._write_line(line):
             self._written += len(line)
+            self._seen.add(line)
 
     def close(self) -> None:
         """Close this sweep's receipt descriptor without failing the sweep.
@@ -332,7 +351,7 @@ class LocalReceipts:
         """Unlink the oldest receipt files beyond the retention bound."""
         try:
             candidates = sorted(
-                self.directory.glob(f"*{RECEIPT_SUFFIX}"),
+                _receipt_files(self.directory),
                 key=lambda path: path.stat().st_mtime,
                 reverse=True,
             )

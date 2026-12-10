@@ -39,6 +39,8 @@ import typing as typ
 
 from rust_cleanup.deletion_checks import DeletionChecks
 from rust_cleanup.diagnostics import (
+    DECISION_DELETED,
+    DECISION_DELETION_FAILED,
     DECISION_RECOVERY_WATERMARK,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
@@ -60,6 +62,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import DirectoryDeleter, UsageGetter
     from rust_cleanup.observability import EventPort
+    from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import (
         ActiveBuildDetector,
         ActivityGetter,
@@ -132,6 +135,8 @@ class Reclaimer:
     correlation: str
     monotonic: Monotonic
     warn: cabc.Callable[[str], None]
+    receipts: ReceiptPort | None = None
+    sweep_id: str = ""
 
     def reclaim(self, plan: FilesystemPlan) -> None:
         """Record the dry-run plan, or reclaim until recovery is reached.
@@ -194,6 +199,21 @@ class Reclaimer:
             correlation=self.correlation,
         )
 
+    def _record(self, plan: FilesystemPlan, path: Path, decision: str) -> None:
+        """Write one receipt as the decision completes, when a sink is bound.
+
+        Writing each completed decision immediately keeps earlier receipts
+        even if the process is terminated by a signal before the pass returns.
+        """
+        if self.receipts is None:
+            return
+        self.receipts.record(
+            sweep_id=self.sweep_id,
+            mode=plan.diagnostics.selected_mode.value,
+            decision=decision,
+            path=path,
+        )
+
     @staticmethod
     def _record_unprocessed(
         plan: FilesystemPlan,
@@ -218,9 +238,11 @@ class Reclaimer:
         status, lease = self.lease_guard.try_exclusive(candidate.path)
         if status is LeaseStatus.BUSY:
             record_protected(plan.diagnostics, candidate, PROTECT_LEASE_HELD)
+            self._record(plan, candidate.path, PROTECT_LEASE_HELD)
             return
         if status is not LeaseStatus.ACQUIRED or lease is None:
             record_protected(plan.diagnostics, candidate, PROTECT_LEASE_UNKNOWN)
+            self._record(plan, candidate.path, PROTECT_LEASE_UNKNOWN)
             return
         try:
             self._delete_leased(plan, candidate)
@@ -232,6 +254,7 @@ class Reclaimer:
         reason = self._protection_reason(plan, candidate)
         if reason is not None:
             record_protected(plan.diagnostics, candidate, reason)
+            self._record(plan, candidate.path, reason)
             return
         try:
             self.delete_directory(candidate.path)
@@ -240,12 +263,14 @@ class Reclaimer:
             plan.diagnostics.deletion_failures.append(
                 DeletionFailure(candidate.path, str(error))
             )
+            self._record(plan, candidate.path, DECISION_DELETION_FAILED)
             # A recursive removal can free space before it raises, so a failed
             # attempt still needs a fresh reading before the next decision.
             refresh_usage(plan, self.usage_getter, warn=self.warn)
             return
         plan.diagnostics.deleted += 1
         plan.diagnostics.deleted_paths.append(candidate.path)
+        self._record(plan, candidate.path, DECISION_DELETED)
         refresh_usage(plan, self.usage_getter, warn=self.warn)
 
     def _protection_reason(

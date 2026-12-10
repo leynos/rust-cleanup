@@ -13,6 +13,7 @@ argument and environment vocabulary lives in
 :mod:`rust_cleanup.cargo_settings`.
 """
 
+import dataclasses
 import tomllib
 import typing as typ
 from pathlib import Path
@@ -197,9 +198,38 @@ def _configured_value(
     return target, build
 
 
-def configured_aliases(
-    cwd: Path, environment: cabc.Mapping[str, str]
-) -> frozenset[str]:
+@dataclasses.dataclass(frozen=True, slots=True)
+class CargoAliases:
+    """Alias names visible to one Cargo invocation.
+
+    Attributes
+    ----------
+    configured : frozenset[str]
+        Literal ``[alias]`` keys from the configuration hierarchy.
+    environment : frozenset[str]
+        Upper-case keys of ``CARGO_ALIAS_<KEY>`` variables.
+    """
+
+    configured: frozenset[str]
+    environment: frozenset[str]
+
+    def contains(self, name: str) -> bool:
+        """Report whether ``name`` names a visible alias.
+
+        Cargo looks up an alias by upper-casing the requested key and mapping
+        dashes and dots to underscores for environment variables, so the
+        invoked subcommand is normalized the same way.
+
+        Returns
+        -------
+        bool
+            Whether the subcommand is a configured or environment alias.
+        """
+        environment_key = name.upper().replace("-", "_").replace(".", "_")
+        return name in self.configured or environment_key in self.environment
+
+
+def configured_aliases(cwd: Path, environment: cabc.Mapping[str, str]) -> CargoAliases:
     """Return Cargo command aliases that could redirect output.
 
     Cargo expands ``[alias]`` entries and ``CARGO_ALIAS_<NAME>`` variables
@@ -208,22 +238,22 @@ def configured_aliases(
 
     Returns
     -------
-    frozenset[str]
+    CargoAliases
         Alias names visible to the invocation.
     """
-    aliases: set[str] = set()
+    configured: set[str] = set()
     for _base, config in _config_candidates(cwd, environment):
         data = _load_config_table(config)
         match data.get("alias"):
             case dict() as table:
-                aliases.update(str(name) for name in table)
+                configured.update(str(name) for name in table)
     prefix = "CARGO_ALIAS_"
-    aliases.update(
-        name.removeprefix(prefix).lower().replace("_", "-")
+    environment_keys = frozenset(
+        name.removeprefix(prefix).upper()
         for name in environment
         if name.startswith(prefix)
     )
-    return frozenset(aliases)
+    return CargoAliases(frozenset(configured), environment_keys)
 
 
 def _setting_or(

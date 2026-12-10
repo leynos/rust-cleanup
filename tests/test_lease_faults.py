@@ -8,6 +8,7 @@ import errno
 import fcntl
 import hashlib
 import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -15,11 +16,15 @@ from fault_support import fail_with_os_error
 
 from rust_cleanup import lease_marker, lease_registry
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.lease_marker import MARKER_NAME, create_marker, read_marker
+from rust_cleanup.lease_marker import (
+    MARKER_CONTENT,
+    MARKER_NAME,
+    create_marker,
+    read_marker,
+)
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.private_directory import prepare_private_directory
 from rust_cleanup.reclaim import LeaseStatus
-
-_NO_HOME = "no home"
 
 
 def _unit(tmp_path: Path) -> Path:
@@ -55,6 +60,20 @@ def test_a_symlinked_registry_directory_is_unusable(tmp_path: Path) -> None:
 
     assert _registry(tmp_path).inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "a symlinked registry directory was accepted"
+    )
+
+
+def test_a_symlinked_private_directory_is_not_chmodded(tmp_path: Path) -> None:
+    """A link is refused without changing its target's mode."""
+    target = tmp_path / "target"
+    target.mkdir()
+    target.chmod(0o755)
+    link = tmp_path / "leases"
+    link.symlink_to(target, target_is_directory=True)
+
+    assert not prepare_private_directory(link), "a symlinked directory was accepted"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o755, (
+        "the link target's mode was changed"
     )
 
 
@@ -130,7 +149,9 @@ def test_an_interrupted_lock_closes_its_descriptor(
     registry = _registry(tmp_path)
     unit = _unit(tmp_path)
 
-    def interrupt(*_arguments: object, **_keywords: object) -> None:
+    opened: list[int] = []
+
+    def interrupt(descriptor: int, *_arguments: object, **_keywords: object) -> None:
         """Interrupt the lock request.
 
         Raises
@@ -138,6 +159,7 @@ def test_an_interrupted_lock_closes_its_descriptor(
         KeyboardInterrupt
             Always.
         """
+        opened.append(descriptor)
         raise KeyboardInterrupt
 
     monkeypatch.setattr(lease_registry, "_flock", interrupt)
@@ -145,6 +167,9 @@ def test_an_interrupted_lock_closes_its_descriptor(
     with pytest.raises(KeyboardInterrupt):
         registry.acquire_shared(unit)
 
+    assert opened, "the lock request received no descriptor"
+    with pytest.raises(OSError, match="Bad file descriptor"):
+        os.fstat(opened[0])
     monkeypatch.undo()
     assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the interrupted acquisition left the lock held"
@@ -155,9 +180,7 @@ def test_a_fifo_lock_entry_is_unknown(tmp_path: Path) -> None:
     """A special file where the lock belongs cannot be locked."""
     registry = _registry(tmp_path)
     registry.directory.mkdir()
-    (registry.directory / MARKER_NAME).write_text(
-        "rust-cleanup lease registry version 1\n", encoding="utf-8"
-    )
+    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
     unit = _unit(tmp_path)
     digest = hashlib.sha256(os.fsencode(str(unit))).hexdigest()
     os.mkfifo(registry.directory / f"{digest}.lock")

@@ -618,6 +618,13 @@ reason = "Both suites resolve real workspaces and assert distinct alias, default
 members = ["tests/test_cargo_faults.py", "tests/test_cargo_wrapper.py"]
 reason = "Template-refusal and environment-alias cases assert distinct boundary failures while sharing the temporary-workspace arrangement. Imported locations: tests/test_cargo_faults.py:65-73, tests/test_cargo_wrapper.py:65-73. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_registry.py", "tests/test_lease_edges.py", "tests/test_lease_faults.py"]
+reason = "The registry and its boundary tests import the same marker and status vocabulary; the overlap is imports, not shared logic. Imported locations: rust_cleanup/lease_registry.py:36-42, tests/test_lease_edges.py:22-28, tests/test_lease_faults.py:19-25. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_reclamation_leases.py", "tests/test_sweep_operator_log.py"]
+reason = "Both suites decode local receipts to assert different completed-decision contracts; the shared projection call is the receipt boundary. Imported locations: tests/test_reclamation_leases.py:98-103, tests/test_sweep_operator_log.py:70-74. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

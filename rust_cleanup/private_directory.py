@@ -51,7 +51,10 @@ def prepare_private_directory(directory: Path) -> bool:
     """
     try:
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        status = directory.lstat()
     except OSError:
+        return False
+    if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
         return False
     if is_private_directory(directory):
         return True

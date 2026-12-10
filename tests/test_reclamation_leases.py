@@ -14,6 +14,7 @@ import pytest
 from conftest import make_target, synthetic_identity
 from deletion_support import FailingDeleter, RecordingDeleter
 from lease_support import GrantedLeases, RefusingLeases
+from receipts_support import decode_receipts
 from test_reclamation_support import (
     CUTOFF,
     ReclaimCase,
@@ -32,6 +33,7 @@ from rust_cleanup.filesystem import path_identity
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.plans import FilesystemPlan
 from rust_cleanup.pressure import Mode
+from rust_cleanup.receipts import LocalReceipts
 from rust_cleanup.reclaim import FileIdentity, LeaseStatus, TargetCandidate
 
 if typ.TYPE_CHECKING:
@@ -83,6 +85,22 @@ def _reclaim_with_registry(
         plan,
         ReclaimCase(100.0, lease_guard=registry, delete_directory=deleter),
     )
+
+
+def test_a_completed_deletion_writes_its_receipt_immediately(tmp_path: Path) -> None:
+    """The reclaimer records a deletion before the pass returns."""
+    receipts = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
+    plan = plan_for(tmp_path, last_activity=0.0)
+
+    reclaim(plan, ReclaimCase(0.0, receipts=receipts))
+    receipts.close()
+
+    records = decode_receipts(tmp_path / "receipts")
+    assert any(
+        record["decision"] == "deleted"
+        and record["path"] == str(plan.candidates[0].path)
+        for record in records
+    ), "a completed deletion was not recorded before the pass returned"
 
 
 def test_reclamation_creates_the_lock_and_sidecar(tmp_path: Path) -> None:

@@ -5,6 +5,7 @@ homes, inline option values, and pointers to sibling workspaces.
 """
 
 import errno
+import pwd
 import typing as typ
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from cargo_resolution_support import cargo_environment, make_workspace
 from fault_support import missing_account
 
 from rust_cleanup.cargo_dirs import resolve_build_directories
-from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -110,7 +111,7 @@ def test_a_home_lookup_failure_is_refused(
     """No usable home and no CARGO_HOME is an unresolved identity."""
     root = make_workspace(tmp_path / "ws")
 
-    monkeypatch.setattr("rust_cleanup.xdg.pwd.getpwuid", missing_account)
+    monkeypatch.setattr(pwd, "getpwuid", missing_account)
 
     with pytest.raises(LeaseIdentityError, match="cannot locate Cargo home"):
         resolve_build_directories(root, ("cargo", "build"), {"HOME": "relative"})
@@ -159,8 +160,6 @@ def test_a_marker_inspection_failure_is_an_unknown_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A stat failure on an ancestor marker is not treated as absence."""
-    from rust_cleanup.lease_identity import reclaim_unit
-
     candidate = tmp_path / "crate" / "target"
     candidate.mkdir(parents=True)
     real_stat = Path.stat

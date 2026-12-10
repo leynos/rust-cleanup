@@ -175,6 +175,8 @@ def record_receipts(
             sweep_id=sweep_id, mode=mode, decision=detail.reason, path=detail.path
         )
     if dry_run:
+        # A dry run has no reclamation pass, so no candidate is left
+        # unprocessed; the ordered plan is the complete decision set.
         for path in diagnostics.planned_deletions:
             receipts.record(
                 sweep_id=sweep_id,
@@ -204,7 +206,11 @@ def record_receipts(
 
 
 def close_receipts(receipts: ReceiptPort | None) -> None:
-    """Close a local receipt sink however the sweep ends.
+    """Close the concrete local receipt sink however the sweep ends.
+
+    Only :class:`~rust_cleanup.receipts.LocalReceipts` owns a descriptor; the
+    receipt port has no ``close`` contract, so an injected sink is left to its
+    owner.
 
     Parameters
     ----------

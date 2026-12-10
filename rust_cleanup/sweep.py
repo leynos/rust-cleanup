@@ -8,8 +8,7 @@ is sequencing and composition.
 
 This is the composition point for the library entry point: it wires missing
 adapters and returns observed diagnostics in
-:class:`~rust_cleanup.diagnostics.CleanupOutcome`; it writes nothing to the
-console itself.
+:class:`~rust_cleanup.diagnostics.CleanupOutcome`, writing nothing itself.
 """
 
 import typing as typ
@@ -240,6 +239,8 @@ class _CleanupSweep:
             correlation=self.correlation,
             monotonic=self.monotonic,
             warn=self.warn,
+            receipts=self.receipts,
+            sweep_id=self.correlation,
         )
 
     def execute(self) -> CleanupOutcome:
@@ -356,8 +357,7 @@ class _CleanupSweep:
         try:
             self.reclaimer.reclaim(plan)
         finally:
-            # A cancellation mid-pass still leaves completed decisions worth
-            # recording; the interrupted candidate is simply absent.
+            # Reclaimer decisions are written live; this covers dry-run and stops.
             record_receipts(
                 self.receipts,
                 plan.diagnostics,

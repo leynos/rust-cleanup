@@ -1,9 +1,7 @@
 """Contracts for resolving Cargo output directories and lease units.
 
 The resolver reads Cargo configuration, environment, command line, and
-workspace manifests without invoking Cargo. These tests build real workspaces
-and assert precedence, refusal, wrapper options, split build roots, and the
-lease units derived from both resolved directories.
+workspace manifests without invoking Cargo; these tests assert its contracts.
 """
 
 import typing as typ
@@ -354,6 +352,15 @@ class ExclusionCase(typ.NamedTuple):
                 is_standalone=True,
             ),
             id="prefix-excluded",
+        ),
+        pytest.param(
+            ExclusionCase(
+                '["demo"]',
+                '["tools"]',
+                "tools/demo",
+                is_standalone=True,
+            ),
+            id="unanchored-member-does-not-win",
         ),
     ],
 )

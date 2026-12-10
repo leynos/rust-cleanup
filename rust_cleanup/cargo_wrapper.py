@@ -25,6 +25,7 @@ from rust_cleanup.cargo_env import (
     merge_chdir,
     option_value,
 )
+from rust_cleanup.lease_identity import LeaseIdentityError
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -81,10 +82,30 @@ def parse_invocation(
     chdir: str | None = None
     while index < len(words) and Path(words[index]).name == ENV_PROGRAM:
         index, chdir = apply_env(words, index + 1, effective, chdir)
-    cargo_argv = _cargo_arguments(words[index:])
+    command = words[index:]
+    _reject_unsupported_wrapper(command)
+    cargo_argv = _cargo_arguments(command)
     return WrappedInvocation(
         cargo_argv, effective, merge_chdir(chdir, _cargo_chdir(cargo_argv))
     )
+
+
+def _reject_unsupported_wrapper(command: list[str]) -> None:
+    """Refuse a command that nests Cargo behind a wrapper we do not parse.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If ``command`` invokes Cargo after another program.
+    """
+    if not command or Path(command[0]).name == CARGO_PROGRAM:
+        return
+    if any(Path(word).name == CARGO_PROGRAM for word in command):
+        msg = (
+            "unsupported wrapper around Cargo; invoke Cargo directly or "
+            "beneath env so its output directories can be leased"
+        )
+        raise LeaseIdentityError(msg)
 
 
 def _cargo_arguments(command: list[str]) -> tuple[str, ...]:

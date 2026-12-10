@@ -13,12 +13,14 @@ import hashlib
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - real child processes prove lock lifetime.
 import sys
-import typing as typ
+from pathlib import Path
+from unittest import mock
 
 import pytest
 from fault_support import fail_with_os_error
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
+from rust_cleanup.lease_inspection import _lock_table_status
 from rust_cleanup.lease_registry import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -27,9 +29,6 @@ from rust_cleanup.lease_registry import (
     default_registry_path,
 )
 from rust_cleanup.reclaim import LeaseStatus
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 _INHERITABLE = True
 
@@ -153,8 +152,9 @@ def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
 
     unit.rmdir()
     assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
-        "a lease could not be taken for a tree that does not exist yet"
+        "a free lock was reported as held for a tree that does not exist yet"
     )
+    _lease(registry, unit).release()
     after = lock.stat()
 
     assert (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino), (
@@ -326,6 +326,19 @@ def test_an_inherited_descriptor_keeps_protection_after_the_parent_releases(
     assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the lease outlived the last process holding it"
     )
+
+
+def test_the_lock_table_matches_an_inode_across_devices(tmp_path: Path) -> None:
+    """Btrfs reports a superblock device that differs from os.stat."""
+    lock = tmp_path / "entry.lock"
+    lock.write_text("", encoding="utf-8")
+    status = lock.stat()
+    table = f"1: FLOCK ADVISORY WRITE 1 00:00:{status.st_ino} 0 EOF\n"
+
+    with mock.patch.object(Path, "open", mock.mock_open(read_data=table)):
+        assert _lock_table_status(status) is LeaseStatus.BUSY, (
+            "a held lock was missed because the device number differed"
+        )
 
 
 def test_the_default_registry_lives_beside_the_cleanup_state() -> None:

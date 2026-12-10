@@ -6,8 +6,8 @@ unencodable value must all degrade to one bounded warning or a clean stop.
 
 import errno
 import os
+import types
 import typing as typ
-from pathlib import Path
 
 import pytest
 from fault_support import fail_with_os_error
@@ -18,6 +18,7 @@ from rust_cleanup.receipts import LocalReceipts
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
 
 def _record(
@@ -53,7 +54,12 @@ def test_a_receipt_write_failure_warns_once(
     sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append, **options)
 
     monkeypatch.setattr(
-        receipts.os, "write", fail_with_os_error("no space", errno.ENOSPC)
+        receipts,
+        "os",
+        types.SimpleNamespace(**{
+            **vars(os),
+            "write": fail_with_os_error("no space", errno.ENOSPC),
+        }),
     )
     _record(sink, tmp_path / "target")
     warnings_before = len(warnings)
@@ -114,9 +120,7 @@ def test_receipt_pruning_survives_a_glob_failure(
     """A directory listing failure does not stop the current receipt."""
     sink = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
 
-    def refuse_glob(
-        self: Path, *_arguments: object, **_kwargs: object
-    ) -> cabc.Iterator[Path]:
+    def refuse_glob(_directory: Path) -> cabc.Iterable[Path]:
         """Fail the way an unreadable directory does.
 
         Raises
@@ -126,7 +130,7 @@ def test_receipt_pruning_survives_a_glob_failure(
         """
         raise OSError(errno.EACCES, "cannot list")
 
-    monkeypatch.setattr(Path, "glob", refuse_glob)
+    monkeypatch.setattr(receipts, "_receipt_files", refuse_glob)
 
     _record(sink, tmp_path / "target", sweep_id="run_new")
 
@@ -237,8 +241,11 @@ def test_a_close_failure_does_not_escape_the_warning(
     sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append)
 
     fail = fail_with_os_error("write and close failed", errno.EIO)
-    monkeypatch.setattr(receipts.os, "write", fail)
-    monkeypatch.setattr(receipts.os, "close", fail)
+    monkeypatch.setattr(
+        receipts,
+        "os",
+        types.SimpleNamespace(**{**vars(os), "write": fail, "close": fail}),
+    )
     _record(sink, tmp_path / "target")
 
     assert len(warnings) == 1, f"the failure warned {len(warnings)} times"

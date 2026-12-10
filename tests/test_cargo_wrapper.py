@@ -48,7 +48,28 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
     )
 
 
-def test_a_configured_cargo_alias_is_refused(tmp_path: Path) -> None:
+def test_cargo_behind_another_wrapper_is_refused(tmp_path: Path) -> None:
+    """A wrapper that hides Cargo's arguments cannot be leased safely."""
+    workspace = make_workspace(tmp_path / "ws")
+
+    with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
+        resolve_build_directories(
+            workspace,
+            ("timeout", "600", "cargo", "build", "--target-dir", "/x"),
+            cargo_environment(tmp_path),
+        )
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("cargo", "ci"), id="plain"),
+        pytest.param(("cargo", "+nightly", "ci"), id="toolchain-selector"),
+    ],
+)
+def test_a_configured_cargo_alias_is_refused(
+    tmp_path: Path, arguments: tuple[str, ...]
+) -> None:
     """An alias can name an output tree the launcher never resolves."""
     workspace = make_workspace(tmp_path / "ws")
     write_config(
@@ -57,20 +78,28 @@ def test_a_configured_cargo_alias_is_refused(tmp_path: Path) -> None:
     )
 
     with pytest.raises(LeaseIdentityError, match="alias"):
-        resolve_build_directories(
-            workspace, ("cargo", "ci"), cargo_environment(tmp_path)
-        )
+        resolve_build_directories(workspace, arguments, cargo_environment(tmp_path))
 
 
-def test_an_environment_cargo_alias_is_refused(tmp_path: Path) -> None:
-    """``CARGO_ALIAS_<NAME>`` is expanded by Cargo just like a config alias."""
+@pytest.mark.parametrize(
+    ("variable", "subcommand"),
+    [
+        pytest.param("CARGO_ALIAS_CI", "ci", id="simple"),
+        pytest.param("CARGO_ALIAS_MY_CI", "my_ci", id="underscore"),
+        pytest.param("CARGO_ALIAS_MY_CI", "my-ci", id="dash-normalized"),
+    ],
+)
+def test_an_environment_cargo_alias_is_refused(
+    tmp_path: Path, variable: str, subcommand: str
+) -> None:
+    """``CARGO_ALIAS_<KEY>`` is matched through Cargo's key normalization."""
     workspace = make_workspace(tmp_path / "ws")
     environment = cargo_environment(
-        tmp_path, CARGO_ALIAS_CI="build --target-dir /cache/ci/target"
+        tmp_path, **{variable: "build --target-dir /cache/ci/target"}
     )
 
     with pytest.raises(LeaseIdentityError, match="alias"):
-        resolve_build_directories(workspace, ("cargo", "ci"), environment)
+        resolve_build_directories(workspace, ("cargo", subcommand), environment)
 
 
 def test_an_unused_alias_does_not_block_resolution(tmp_path: Path) -> None:

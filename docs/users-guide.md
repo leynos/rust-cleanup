@@ -457,7 +457,11 @@ same directory to the launcher, for example
 workspace default; otherwise cleanup may treat the recipe's directory as
 unleased. Cargo command aliases from `[alias]` or `CARGO_ALIAS_<NAME>` are
 refused, because Cargo can expand one to an output directory the launcher never
-sees; invoke the expanded command instead.
+sees; invoke the expanded command instead. A command that nests Cargo behind
+another wrapper, such as `timeout`, `nice`, or `rustup run`, is also refused:
+run Cargo directly under the launcher, or use `env` for environment changes. A
+Makefile that invokes Cargo internally remains the documented recipe-local
+limitation above.
 
 The launcher resolves Cargo's target directory and, when separate, its build
 directory before starting anything. It reads Cargo configuration from

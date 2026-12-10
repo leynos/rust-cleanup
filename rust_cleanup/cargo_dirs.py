@@ -17,7 +17,11 @@ import re
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_config import _configured_value, configured_aliases
+from rust_cleanup.cargo_config import (
+    CargoAliases,
+    _configured_value,
+    configured_aliases,
+)
 from rust_cleanup.cargo_settings import (
     BUILD_DIR_ENVS,
     BUILD_DIR_OPTION,
@@ -190,13 +194,16 @@ def _cargo_subcommand(arguments: cabc.Sequence[str]) -> str | None:
         word = arguments[index]
         if word == "--":
             return None
+        if word.startswith("+"):
+            index += 1
+            continue
         if not word.startswith("-"):
             return word
         index += 2 if word in _GLOBAL_VALUE_OPTIONS else 1
     return None
 
 
-def _reject_alias(arguments: cabc.Sequence[str], aliases: frozenset[str]) -> None:
+def _reject_alias(arguments: cabc.Sequence[str], aliases: CargoAliases) -> None:
     """Refuse an invocation whose subcommand is a Cargo alias.
 
     Cargo expands aliases before parsing, and an alias can name an output
@@ -209,7 +216,7 @@ def _reject_alias(arguments: cabc.Sequence[str], aliases: frozenset[str]) -> Non
         If the subcommand names a configured or environment alias.
     """
     subcommand = _cargo_subcommand(arguments)
-    if subcommand is not None and subcommand in aliases:
+    if subcommand is not None and aliases.contains(subcommand):
         msg = (
             f"Cargo alias {subcommand!r} can redirect output and is not "
             "expanded by the lease launcher"

@@ -804,7 +804,9 @@ discovery without creating output or invoking Cargo. `package.workspace`
 pointers take precedence over ancestor workspaces, and exclusions match
 workspace-relative path prefixes as Cargo does. Workspace-root templates are
 expanded only in build-directory settings; target-directory values stay
-literal. Every visible spelling of a directory is leased, which can
+literal. Cargo command aliases from `[alias]` or `CARGO_ALIAS_<NAME>` are
+refused, because Cargo could expand one to an output directory the launcher
+cannot see. Every visible spelling of a directory is leased, which can
 over-protect but never under-protect.
 
 `lease_registry` stores one persistent lock file per unit under

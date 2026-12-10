@@ -110,10 +110,11 @@ Use option C with a process-lifetime `flock` protocol.
   directories from configuration, environment, command line, and workspace
   discovery without creating output or invoking Cargo. Wrapper environment
   changes are applied before resolution. Configuration includes, unsupported
-  build-directory templates, and an unverifiable `package.workspace` pointer
-  are refused rather than guessed. `build_lease_units` leases every directory
-  any visible spelling names and every ancestor of each one, so a marker that
-  appears later cannot move the cleaner's unit outside the held set.
+  build-directory templates, an unverifiable `package.workspace` pointer, and
+  Cargo command aliases are refused rather than guessed. `build_lease_units`
+  leases every directory any visible spelling names and every ancestor of each
+  one, so a marker that appears later cannot move the cleaner's unit outside
+  the held set.
 - `lease_registry.LeaseRegistry` stores one persistent lock file per unit
   beneath `$XDG_STATE_HOME/rust-cleanup/leases` (with the home fallback), with a
   `.unit` sidecar recording the canonical path and a versioned marker file.

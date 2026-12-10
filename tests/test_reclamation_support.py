@@ -48,6 +48,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import UsageGetter
+    from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import FileIdentityGetter, LeaseGuard
 
 # Every case rests on this cutoff: a candidate whose newest activity is 100
@@ -112,6 +113,7 @@ class ReclaimCase(typ.NamedTuple):
     scope_resolver: ScopeResolver = sweep_discovery.FilesystemScopeResolver()
     delete_directory: RecordingDeleter | FailingDeleter | None = None
     usage_getter: UsageGetter | None = None
+    receipts: ReceiptPort | None = None
 
 
 def diagnostic_record(root: Path) -> FilesystemDiagnostics:
@@ -227,6 +229,8 @@ def reclaimer_for(
         correlation=_CORRELATION,
         monotonic=lambda: 0.0,
         warn=warn or (lambda _message: None),
+        receipts=case.receipts,
+        sweep_id=_CORRELATION,
     )
 
 
