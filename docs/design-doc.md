@@ -801,9 +801,9 @@ sees the environment and arguments Cargo observes. `cargo_dirs` then resolves
 Cargo's target and build directories from configuration, environment, command
 line, and workspace discovery without creating output or invoking Cargo.
 `package.workspace` pointers take precedence over ancestor workspaces, and
-exclusions match workspace-relative paths. Workspace-root templates are
-expanded only in build-directory settings; target-directory values stay
-literal. Every visible spelling of a directory is leased, which can
+exclusions match workspace-relative path prefixes as Cargo does. Workspace-root
+templates are expanded only in build-directory settings; target-directory
+values stay literal. Every visible spelling of a directory is leased, which can
 over-protect but never under-protect.
 
 `lease_registry` stores one persistent lock file per unit under

@@ -449,6 +449,14 @@ rust-cleanup-lease -- make lint
 rust-cleanup-lease -- cargo test --workspace
 ```
 
+The launcher resolves output settings from its own environment and the wrapped
+Cargo command. A Makefile that assigns `CARGO_TARGET_DIR` or passes
+`--target-dir` only inside its recipe is invisible to the launcher. Pass the
+same directory to the launcher, for example
+`CARGO_TARGET_DIR=/work/out rust-cleanup-lease -- make lint`, or keep the
+workspace default; otherwise cleanup may treat the recipe's directory as
+unleased.
+
 The launcher resolves Cargo's target directory and, when separate, its build
 directory before starting anything. It reads Cargo configuration from
 `$CARGO_HOME` and every `.cargo` directory between the filesystem root and the
@@ -505,10 +513,12 @@ as `would-delete`, and a completed real run records each removal as `deleted`:
 {"decision": "lease-held", "mode": "pressure", "path": "/work/crate/target", "sweep": "run_abc123", "version": 1}
 ```
 
-Each file is size-capped and only the newest files are retained. Receipts never
-contain command lines, environment values, or exception text. Exported
-telemetry keeps path-free counters, including `protected_lease_held`,
-`protected_lease_unknown`, and `protected_path_replaced`.
+Each file is size-capped and only the newest files are retained. A repeated
+sweep token never reuses a file; a numeric suffix keeps each sweep's byte cap
+independent. Receipts never contain command lines, environment values, or
+exception text. Exported telemetry keeps path-free counters, including
+`protected_lease_held`, `protected_lease_unknown`, and
+`protected_path_replaced`.
 
 ### Deploy and rehearse
 

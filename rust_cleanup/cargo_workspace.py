@@ -7,7 +7,6 @@ Cargo. It refuses an unreadable or malformed manifest rather than guessing a
 target directory the cleaner may not share.
 """
 
-import fnmatch
 import tomllib
 import typing as typ
 from pathlib import Path
@@ -26,15 +25,15 @@ if typ.TYPE_CHECKING:
 def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
     """Report whether ``package_dir`` is excluded from its enclosing workspace.
 
-    Cargo matches ``workspace.exclude`` patterns against the package's path
-    relative to the workspace root, so ``exclude = ["demo"]`` does not match
-    the member ``tools/demo``. Matching a bare basename would move that member
-    to its own target directory.
+    Cargo matches each ``workspace.exclude`` entry as a path prefix relative to
+    the workspace root: ``exclude = ["tools"]`` excludes the package at
+    ``tools/demo``, while ``exclude = ["demo"]`` does not. Entries are not glob
+    patterns, so they are compared component by component.
 
     Returns
     -------
     bool
-        Whether a ``workspace.exclude`` pattern matches the package.
+        Whether a ``workspace.exclude`` entry contains the package.
 
     Raises
     ------
@@ -52,9 +51,24 @@ def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
     except ValueError:
         return False
     return any(
-        isinstance(pattern, str) and fnmatch.fnmatch(str(relative), pattern)
+        isinstance(pattern, str) and _is_within(relative, pattern)
         for pattern in patterns
     )
+
+
+def _is_within(relative: Path, excluded: str) -> bool:
+    """Report whether ``relative`` is ``excluded`` or lies beneath it.
+
+    Returns
+    -------
+    bool
+        Whether the path components place the package inside the entry.
+    """
+    try:
+        relative.relative_to(Path(excluded))
+    except ValueError:
+        return False
+    return True
 
 
 def _workspace_root(start: Path) -> Path | None:

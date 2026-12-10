@@ -338,6 +338,15 @@ class ExclusionCase(typ.NamedTuple):
             ),
             id="relative-not-matched",
         ),
+        pytest.param(
+            ExclusionCase(
+                '["tools/demo"]',
+                '["tools"]',
+                "tools/demo",
+                is_standalone=True,
+            ),
+            id="prefix-matched",
+        ),
     ],
 )
 def test_workspace_exclusions_match_workspace_relative_paths(

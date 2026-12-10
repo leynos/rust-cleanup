@@ -22,17 +22,21 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.mark.parametrize("mode", ["unset", "ignore"])
+@pytest.mark.parametrize("mode", ["unset", "ignore", "bare-dash"])
 def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) -> None:
-    """``env -u`` and ``env -i`` both remove the override Cargo observes."""
+    """``env -u``, ``env -i``, and ``env -`` remove the inherited override."""
     workspace = make_workspace(tmp_path / "ws")
     environment = cargo_environment(
         tmp_path, CARGO_TARGET_DIR=str(tmp_path / "alternate")
     )
-    if mode == "unset":
-        wrapper = ("env", "-u", "CARGO_TARGET_DIR")
-    else:
-        wrapper = ("env", "-i", f"CARGO_HOME={tmp_path / 'cargo-home'}")
+    cargo_home = f"CARGO_HOME={tmp_path / 'cargo-home'}"
+    match mode:
+        case "unset":
+            wrapper = ("env", "-u", "CARGO_TARGET_DIR")
+        case "ignore":
+            wrapper = ("env", "-i", cargo_home)
+        case _:
+            wrapper = ("env", "-", cargo_home)
 
     directories = resolve_build_directories(
         workspace, (*wrapper, "cargo", "build"), environment
@@ -40,6 +44,25 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
 
     assert directories.target_dir == workspace / "target", (
         "an env change still allowed an inherited output override"
+    )
+
+
+def test_assignments_after_the_env_separator_reach_cargo(tmp_path: Path) -> None:
+    """``env -- NAME=value cargo`` still sets the variable Cargo observes."""
+    workspace = make_workspace(tmp_path / "ws")
+    environment = cargo_environment(tmp_path)
+    arguments = (
+        "env",
+        "--",
+        "CARGO_TARGET_DIR=assigned",
+        "cargo",
+        "build",
+    )
+
+    directories = resolve_build_directories(workspace, arguments, environment)
+
+    assert directories.target_dir == workspace / "assigned", (
+        "an assignment after env's separator was dropped"
     )
 
 
@@ -207,7 +230,7 @@ def test_a_package_workspace_pointer_wins_over_an_enclosing_workspace(
     )
 
 
-def test_a_missing_tail_with_parent_components_is_normalised(tmp_path: Path) -> None:
+def test_a_missing_tail_with_parent_components_is_normalized(tmp_path: Path) -> None:
     """A missing ``..`` component names the directory Cargo will create."""
     candidate = tmp_path / "new" / ".." / "target"
 

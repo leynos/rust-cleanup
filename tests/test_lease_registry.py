@@ -16,6 +16,7 @@ import sys
 import typing as typ
 
 import pytest
+from fault_support import fail_with_os_error
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
 from rust_cleanup.lease_registry import (
@@ -222,17 +223,7 @@ def test_an_unanswerable_lock_capability_is_unknown(
     """A mount that cannot lock, or a full lock table, is never free."""
     registry = LeaseRegistry(tmp_path / "leases")
 
-    def fail(*_arguments: object) -> None:
-        """Fail the way an unanswerable lock request does.
-
-        Raises
-        ------
-        OSError
-            With the parametrized error number.
-        """
-        raise OSError(error_number, message)
-
-    monkeypatch.setattr("fcntl.flock", fail)
+    monkeypatch.setattr("fcntl.flock", fail_with_os_error(message, error_number))
 
     assert registry.probe(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "an unanswerable lock capability was reported as free"

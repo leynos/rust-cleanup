@@ -43,6 +43,7 @@ RECEIPT_DIR_NAME = "receipts"
 RECEIPT_SUFFIX = ".jsonl"
 DEFAULT_MAX_BYTES = 1 << 20
 DEFAULT_KEEP_FILES = 32
+_MAX_RECEIPT_FILES = 100
 
 DECISION_DELETED = "deleted"
 DECISION_WOULD_DELETE = "would-delete"
@@ -220,7 +221,7 @@ class LocalReceipts:
                 "path": str(path),
             }
             return (
-                json.dumps(document, ensure_ascii=False, sort_keys=True) + "\n"
+                json.dumps(document, ensure_ascii=True, sort_keys=True) + "\n"
             ).encode("utf-8")
         except TypeError, ValueError:
             return None
@@ -289,17 +290,34 @@ class LocalReceipts:
         if not self._pruned:
             self._prune_old_files()
             self._pruned = True
-        path = self.directory / f"{sweep_id}{RECEIPT_SUFFIX}"
-        try:
-            self._descriptor = os.open(
-                path,
-                os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_CLOEXEC,
-                0o600,
-            )
-        except OSError:
+        self._descriptor = self._open_receipt(sweep_id)
+        if self._descriptor < 0:
             self._fail()
             return False
         return True
+
+    def _open_receipt(self, sweep_id: str) -> int:
+        """Open a fresh receipt file, suffixing a repeated sweep token.
+
+        Returns
+        -------
+        int
+            The opened descriptor, or ``-1`` when no file could be created.
+        """
+        for attempt in range(1, _MAX_RECEIPT_FILES + 1):
+            suffix = "" if attempt == 1 else f"-{attempt}"
+            path = self.directory / f"{sweep_id}{suffix}{RECEIPT_SUFFIX}"
+            try:
+                return os.open(
+                    path,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                    0o600,
+                )
+            except FileExistsError:
+                continue
+            except OSError:
+                return -1
+        return -1
 
     def _prepare_directory(self) -> bool:
         """Create the private receipt directory and tighten its mode.
@@ -336,6 +354,7 @@ class LocalReceipts:
             return
         self._failed = True
         if self._descriptor >= 0:
-            os.close(self._descriptor)
+            with contextlib.suppress(OSError):
+                os.close(self._descriptor)
             self._descriptor = -1
         self.warn("Warning: cannot write a local cleanup receipt")

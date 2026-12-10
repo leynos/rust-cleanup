@@ -8,7 +8,7 @@ performs.
 """
 
 import os
-import typing as typ
+from pathlib import Path
 
 import pytest
 from receipts_support import decode_receipts
@@ -32,9 +32,6 @@ from rust_cleanup.sweep_telemetry import (
     record_receipts,
     record_unresolved_receipts,
 )
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 
 def _receipts(tmp_path: Path, **options: int) -> tuple[LocalReceipts, list[str]]:
@@ -105,6 +102,24 @@ def test_a_receipt_names_the_sweep_path_mode_and_decision(tmp_path: Path) -> Non
     )
     assert set(record) == {"version", "sweep", "mode", "decision", "path"}, (
         "the receipt carried an unexpected field"
+    )
+
+
+def test_a_surrogate_escaped_path_round_trips(tmp_path: Path) -> None:
+    """A filename with an undecodable byte is preserved as a JSON escape."""
+    receipts, _warnings = _receipts(tmp_path)
+    path = Path(os.fsdecode(b"target-\xff"))
+
+    receipts.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision=DECISION_DELETED,
+        path=path,
+    )
+
+    records = decode_receipts(tmp_path / "receipts")
+    assert records[0]["path"] == str(path), (
+        "the surrogate-escaped path was not preserved"
     )
 
 

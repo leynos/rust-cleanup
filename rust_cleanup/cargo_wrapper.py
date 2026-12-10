@@ -13,6 +13,7 @@ would lease a directory Cargo does not write or miss one it does.
 """
 
 import dataclasses
+import re
 import typing as typ
 from pathlib import Path
 
@@ -24,14 +25,34 @@ if typ.TYPE_CHECKING:
 CARGO_PROGRAM = "cargo"
 ENV_PROGRAM = "env"
 ARGUMENT_SEPARATOR = "--"
-_ASSIGNMENT = "="
-_CHDIR_LONG = "--chdir"
-_CHDIR_SHORT = "-C"
-_UNSET_LONG = "--unset"
-_UNSET_SHORT = "-u"
-_IGNORE_LONG = "--ignore-environment"
-_IGNORE_SHORT = "-i"
-_HARMLESS_SHORT = frozenset({"-0", "-v"})
+
+_IGNORE_KIND = "ignore"
+_HARMLESS_KIND = "harmless"
+_UNSET_KIND = "unset"
+_CHDIR_KIND = "chdir"
+_FLAG_OPTIONS = {
+    "-": _IGNORE_KIND,
+    "-i": _IGNORE_KIND,
+    "--ignore-environment": _IGNORE_KIND,
+    "-0": _HARMLESS_KIND,
+    "-v": _HARMLESS_KIND,
+    "--null": _HARMLESS_KIND,
+    "--debug": _HARMLESS_KIND,
+}
+_VALUE_OPTIONS = {
+    "-u": _UNSET_KIND,
+    "--unset": _UNSET_KIND,
+    "-C": _CHDIR_KIND,
+    "--chdir": _CHDIR_KIND,
+}
+_ATTACHED_OPTIONS = (
+    ("-u", _UNSET_KIND),
+    ("--unset=", _UNSET_KIND),
+    ("-C", _CHDIR_KIND),
+    ("--chdir=", _CHDIR_KIND),
+)
+_CHDIR_FLAGS = frozenset({"-C", "--chdir"})
+_ASSIGNMENT = re.compile(r"\A[^-=][^=]*=")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -56,12 +77,40 @@ class WrappedInvocation:
 
 @dataclasses.dataclass(slots=True)
 class _EnvOptions:
-    """Changes one ``env`` wrapper applies to its command."""
+    """Changes one ``env`` wrapper applies to its command.
+
+    Attributes
+    ----------
+    chdir : str | None
+        Directory change named by the wrapper, or ``None``.
+    ignore_environment : bool
+        Whether the wrapper starts from an empty environment.
+    unsets : list[str]
+        Variables the wrapper removes.
+    assignments : list[tuple[str, str]]
+        Variables the wrapper sets, in command-line order.
+    """
 
     chdir: str | None = None
     ignore_environment: bool = False
     unsets: list[str] = dataclasses.field(default_factory=list)
     assignments: list[tuple[str, str]] = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _OptionSpec:
+    """One recognized ``env`` option and any attached value.
+
+    Attributes
+    ----------
+    kind : str
+        Option family: ignore, harmless, unset, or chdir.
+    value : str | None
+        Attached value, or ``None`` when the value is a separate word.
+    """
+
+    kind: str
+    value: str | None = None
 
 
 def parse_invocation(
@@ -94,8 +143,9 @@ def parse_invocation(
     while index < len(words) and Path(words[index]).name == ENV_PROGRAM:
         index, chdir = _apply_env(words, index + 1, effective, chdir)
     cargo_argv = _cargo_arguments(words[index:])
-    chdir = _merge_chdir(chdir, _cargo_chdir(cargo_argv))
-    return WrappedInvocation(cargo_argv, effective, chdir)
+    return WrappedInvocation(
+        cargo_argv, effective, _merge_chdir(chdir, _cargo_chdir(cargo_argv))
+    )
 
 
 def _apply_env(
@@ -117,119 +167,122 @@ def _apply_env(
         If an option is not supported or names a conflicting directory.
     """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
     options = _EnvOptions()
+    index = _collect_env_options(words, index, options)
+    _apply_environment(options, environment)
+    return index, _merge_chdir(chdir, options.chdir)
+
+
+def _collect_env_options(words: list[str], index: int, options: _EnvOptions) -> int:
+    """Consume ``env`` options and assignments up to the wrapped command.
+
+    Returns
+    -------
+    int
+        The index of the wrapped command.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If an option is not supported or has no value.
+    """
     while index < len(words):
         word = words[index]
         if word == ARGUMENT_SEPARATOR:
-            index += 1
-            break
+            return _consume_separator_assignments(words, index + 1, options)
         if _is_assignment(word):
-            name, _separator, value = word.partition(_ASSIGNMENT)
-            options.assignments.append((name, value))
+            _record_assignment(word, options)
             index += 1
             continue
-        if not word.startswith("-") or word == "-":
-            break
-        index = _consume_env_option(words, index, options)
+        if not word.startswith("-"):
+            return index
+        spec = _option_spec(word)
+        if spec is None:
+            msg = f"unsupported env option in the managed invocation: {word}"
+            raise LeaseIdentityError(msg)
+        index = _apply_option(words, index, options, spec)
+    return index
+
+
+def _consume_separator_assignments(
+    words: list[str], index: int, options: _EnvOptions
+) -> int:
+    """Record assignments that follow ``--`` and return the command index.
+
+    Returns
+    -------
+    int
+        The index of the wrapped command.
+    """
+    while index < len(words) and _is_assignment(words[index]):
+        _record_assignment(words[index], options)
+        index += 1
+    return index
+
+
+def _record_assignment(word: str, options: _EnvOptions) -> None:
+    """Record one ``NAME=value`` operand on ``options``."""
+    name, _separator, value = word.partition("=")
+    options.assignments.append((name, value))
+
+
+def _option_spec(word: str) -> _OptionSpec | None:
+    """Return the recognized option specification for ``word``.
+
+    Returns
+    -------
+    _OptionSpec | None
+        The matching specification, or ``None`` for an unsupported option.
+    """
+    kind = _FLAG_OPTIONS.get(word) or _VALUE_OPTIONS.get(word)
+    if kind is not None:
+        return _OptionSpec(kind)
+    for prefix, attached_kind in _ATTACHED_OPTIONS:
+        if word.startswith(prefix):
+            return _OptionSpec(attached_kind, word.removeprefix(prefix))
+    return None
+
+
+def _apply_option(
+    words: list[str],
+    index: int,
+    options: _EnvOptions,
+    spec: _OptionSpec,
+) -> int:
+    """Apply one recognized option and return the next word index.
+
+    Returns
+    -------
+    int
+        The index of the next word to examine.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the option's separate value is missing.
+    """  # ruff: ignore[docstring-extraneous-exception] - _option_value raises it.
+    word = words[index]
+    if spec.kind == _IGNORE_KIND:
+        options.ignore_environment = True
+        return index + 1
+    if spec.kind == _HARMLESS_KIND:
+        return index + 1
+    value = spec.value
+    if value is None:
+        value = _option_value(words, index, word)
+    if spec.kind == _UNSET_KIND:
+        options.unsets.append(value)
+    else:
+        options.chdir = _merge_chdir(options.chdir, value)
+    return index + 1 if spec.value is not None else index + 2
+
+
+def _apply_environment(options: _EnvOptions, environment: dict[str, str]) -> None:
+    """Apply one wrapper's environment changes to ``environment``."""
     if options.ignore_environment:
         environment.clear()
     for name in options.unsets:
         environment.pop(name, None)
     environment.update(options.assignments)
-    return index, _merge_chdir(chdir, options.chdir)
-
-
-def _consume_env_option(words: list[str], index: int, options: _EnvOptions) -> int:
-    """Apply one ``env`` option and return the next word index.
-
-    Returns
-    -------
-    int
-        The index of the next word to examine.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the option is not supported or has no value.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
-    word = words[index]
-    if word == "-":
-        options.ignore_environment = True
-        return index + 1
-    if word.startswith("--"):
-        return _consume_long_option(words, index, options)
-    return _consume_short_option(words, index, options)
-
-
-def _consume_long_option(words: list[str], index: int, options: _EnvOptions) -> int:
-    """Apply one long ``env`` option.
-
-    Returns
-    -------
-    int
-        The index of the next word to examine.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the option is not supported or has no value.
-    """
-    word = words[index]
-    if word == _IGNORE_LONG:
-        options.ignore_environment = True
-        return index + 1
-    if word in {"--null", "--debug"}:
-        return index + 1
-    if word == _UNSET_LONG:
-        options.unsets.append(_option_value(words, index, word))
-        return index + 2
-    if word.startswith(f"{_UNSET_LONG}="):
-        options.unsets.append(word.removeprefix(f"{_UNSET_LONG}="))
-        return index + 1
-    if word == _CHDIR_LONG:
-        options.chdir = _merge_chdir(options.chdir, _option_value(words, index, word))
-        return index + 2
-    if word.startswith(f"{_CHDIR_LONG}="):
-        options.chdir = _merge_chdir(
-            options.chdir, word.removeprefix(f"{_CHDIR_LONG}=")
-        )
-        return index + 1
-    msg = f"unsupported env option in the managed invocation: {word}"
-    raise LeaseIdentityError(msg)
-
-
-def _consume_short_option(words: list[str], index: int, options: _EnvOptions) -> int:
-    """Apply one short ``env`` option.
-
-    Returns
-    -------
-    int
-        The index of the next word to examine.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the option is not supported or has no value.
-    """
-    word = words[index]
-    if word == _IGNORE_SHORT:
-        options.ignore_environment = True
-        return index + 1
-    if word in _HARMLESS_SHORT:
-        return index + 1
-    if word == _UNSET_SHORT:
-        options.unsets.append(_option_value(words, index, word))
-        return index + 2
-    if word.startswith(_UNSET_SHORT):
-        options.unsets.append(word.removeprefix(_UNSET_SHORT))
-        return index + 1
-    if word == _CHDIR_SHORT:
-        options.chdir = _merge_chdir(options.chdir, _option_value(words, index, word))
-        return index + 2
-    if word.startswith(_CHDIR_SHORT):
-        options.chdir = _merge_chdir(options.chdir, word.removeprefix(_CHDIR_SHORT))
-        return index + 1
-    msg = f"unsupported env option in the managed invocation: {word}"
-    raise LeaseIdentityError(msg)
 
 
 def _option_value(words: list[str], index: int, option: str) -> str:
@@ -259,8 +312,7 @@ def _is_assignment(word: str) -> bool:
     bool
         Whether the word carries a name and value.
     """
-    name, separator, _value = word.partition(_ASSIGNMENT)
-    return bool(separator) and bool(name) and not name.startswith("-")
+    return _ASSIGNMENT.match(word) is not None
 
 
 def _cargo_arguments(command: list[str]) -> tuple[str, ...]:
@@ -293,19 +345,27 @@ def _cargo_chdir(arguments: cabc.Sequence[str]) -> str | None:
         If two different directory changes are named.
     """  # ruff: ignore[docstring-extraneous-exception] - _merge_chdir raises it.
     chdir: str | None = None
-    index = 0
-    while index < len(arguments):
-        word = arguments[index]
-        if word in {_CHDIR_SHORT, _CHDIR_LONG}:
+    for index, word in enumerate(arguments):
+        attached = _attached_chdir(word)
+        if attached is not None:
+            chdir = _merge_chdir(chdir, attached)
+        elif word in _CHDIR_FLAGS:
             chdir = _merge_chdir(chdir, _option_value(list(arguments), index, word))
-            index += 2
-            continue
-        if word.startswith(f"{_CHDIR_LONG}="):
-            chdir = _merge_chdir(chdir, word.removeprefix(f"{_CHDIR_LONG}="))
-        elif word.startswith(_CHDIR_SHORT) and word != _CHDIR_SHORT:
-            chdir = _merge_chdir(chdir, word.removeprefix(_CHDIR_SHORT))
-        index += 1
     return chdir
+
+
+def _attached_chdir(word: str) -> str | None:
+    """Return a directory attached to ``-C`` or ``--chdir=``, if any.
+
+    Returns
+    -------
+    str | None
+        The attached directory, or ``None``.
+    """
+    for prefix in ("--chdir=", "-C"):
+        if word.startswith(prefix) and word != prefix:
+            return word.removeprefix(prefix)
+    return None
 
 
 def _merge_chdir(current: str | None, new: str | None) -> str | None:

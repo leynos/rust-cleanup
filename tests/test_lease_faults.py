@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 import pytest
+from fault_support import fail_with_os_error
 
 from rust_cleanup import lease_marker, lease_registry
 from rust_cleanup.errors import CleanupError
@@ -238,17 +239,7 @@ def test_a_marker_read_error_is_unusable(
     marker = tmp_path / MARKER_NAME
     marker.write_text("content", encoding="utf-8")
 
-    def refuse_read(*_arguments: object, **_keywords: object) -> bytes:
-        """Fail the way an unreadable descriptor does.
-
-        Raises
-        ------
-        OSError
-            Always.
-        """
-        raise OSError(errno.EIO, "read failed")
-
-    monkeypatch.setattr(os, "read", refuse_read)
+    monkeypatch.setattr(os, "read", fail_with_os_error("read failed", errno.EIO))
 
     assert read_marker(marker) is None, "a marker read error was treated as content"
 
@@ -304,9 +295,12 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
 
     monkeypatch.setattr(os, "set_inheritable", refuse)
 
-    assert _run(["true"], [lease]) == EXIT_REFUSED, (
-        "a failed descriptor hand-off was not refused"
-    )
+    try:
+        assert _run(["true"], [lease]) == EXIT_REFUSED, (
+            "a failed descriptor hand-off was not refused"
+        )
+    finally:
+        lease.release()
 
 
 def test_a_later_acquisition_failure_releases_earlier_leases(
