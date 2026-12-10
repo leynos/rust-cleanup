@@ -12,6 +12,17 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 
+def missing_account(uid: int) -> typ.NoReturn:
+    """Stand in for a uid the user database does not describe.
+
+    Raises
+    ------
+    KeyError
+        Whenever the account lookup is attempted.
+    """
+    raise KeyError(uid)
+
+
 def fail_with_os_error(
     message: str, error_number: int = errno.EIO
 ) -> cabc.Callable[..., typ.NoReturn]:

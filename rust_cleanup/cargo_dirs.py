@@ -17,7 +17,7 @@ import re
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_config import _configured_value
+from rust_cleanup.cargo_config import _configured_value, configured_aliases
 from rust_cleanup.cargo_settings import (
     BUILD_DIR_ENVS,
     BUILD_DIR_OPTION,
@@ -166,6 +166,57 @@ def _reject_config_override(cargo_argv: cabc.Sequence[str]) -> None:
         raise LeaseIdentityError(msg)
 
 
+_GLOBAL_VALUE_OPTIONS = frozenset({
+    "--color",
+    "--config",
+    "-Z",
+    "-C",
+    "--manifest-path",
+    "--target-dir",
+    "--build-dir",
+})
+
+
+def _cargo_subcommand(arguments: cabc.Sequence[str]) -> str | None:
+    """Return Cargo's subcommand word, skipping global options and values.
+
+    Returns
+    -------
+    str | None
+        The subcommand, or ``None`` when only options were supplied.
+    """
+    index = 0
+    while index < len(arguments):
+        word = arguments[index]
+        if word == "--":
+            return None
+        if not word.startswith("-"):
+            return word
+        index += 2 if word in _GLOBAL_VALUE_OPTIONS else 1
+    return None
+
+
+def _reject_alias(arguments: cabc.Sequence[str], aliases: frozenset[str]) -> None:
+    """Refuse an invocation whose subcommand is a Cargo alias.
+
+    Cargo expands aliases before parsing, and an alias can name an output
+    directory the launcher never sees. The launcher does not expand them, so a
+    named alias is refused instead of leasing the default tree.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the subcommand names a configured or environment alias.
+    """
+    subcommand = _cargo_subcommand(arguments)
+    if subcommand is not None and subcommand in aliases:
+        msg = (
+            f"Cargo alias {subcommand!r} can redirect output and is not "
+            "expanded by the lease launcher"
+        )
+        raise LeaseIdentityError(msg)
+
+
 def _context(
     cwd: Path, arguments: cabc.Sequence[str], environment: cabc.Mapping[str, str]
 ) -> _ResolutionContext:
@@ -179,6 +230,8 @@ def _context(
     invocation = parse_invocation(arguments, environment)
     _reject_config_override(invocation.cargo_argv)
     current = _effective_cwd(canonical_path(cwd), invocation.chdir)
+    aliases = configured_aliases(current, invocation.environment)
+    _reject_alias(invocation.cargo_argv, aliases)
     workspace = workspace_for(current, invocation.cargo_argv)
     return _ResolutionContext(
         current, invocation.cargo_argv, invocation.environment, workspace

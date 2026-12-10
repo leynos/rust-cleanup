@@ -170,15 +170,14 @@ def test_a_manifest_path_selects_its_workspace(tmp_path: Path) -> None:
 
 
 def test_an_invocation_without_a_manifest_or_named_directory_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Resolution refuses to guess instead of substituting a workspace default."""
-    monkeypatch.setattr("rust_cleanup.cargo_workspace._workspace_root", lambda _: None)
+    root = tmp_path / "empty"
+    root.mkdir()
 
     with pytest.raises(LeaseIdentityError, match="no manifest"):
-        resolve_build_directories(
-            tmp_path, ("cargo", "build"), cargo_environment(tmp_path)
-        )
+        resolve_build_directories(root, ("cargo", "build"), cargo_environment(tmp_path))
 
 
 def test_a_config_override_option_is_refused(tmp_path: Path) -> None:
@@ -343,9 +342,18 @@ class ExclusionCase(typ.NamedTuple):
                 '["tools/demo"]',
                 '["tools"]',
                 "tools/demo",
+                is_standalone=False,
+            ),
+            id="explicit-member-wins",
+        ),
+        pytest.param(
+            ExclusionCase(
+                "[]",
+                '["tools"]',
+                "tools/demo",
                 is_standalone=True,
             ),
-            id="prefix-matched",
+            id="prefix-excluded",
         ),
     ],
 )

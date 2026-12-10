@@ -512,11 +512,11 @@ reason = "Scan-root cases explicitly construct different filesystem and configur
 members = ["tests/test_cli.py", "tests/test_cli_home_errors.py"]
 reason = "Independent command invocations retain explicit lock, configuration, capture, and exit-status assertions for distinct CLI failure and precedence cases. Imported locations: tests/test_cli_home_errors.py:15-42, tests/test_cli.py:151-173. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_pressure_cleanup.py", "tests/test_safety_regressions.py", "tests/test_sweep_reporting.py"]
-reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, and preservation assertions for distinct safety conditions. Imported locations: tests/test_pressure_cleanup.py:250-260, tests/test_sweep_reporting.py:185-194, tests/test_safety_regressions.py:201-209. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/test_pressure_cleanup.py", "tests/test_safety_regressions.py", "tests/test_sweep_operator_log.py", "tests/test_sweep_reporting.py"]
+reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, interruption handling, and preservation assertions for distinct safety conditions. Imported locations: tests/test_pressure_cleanup.py:255-265, tests/test_sweep_operator_log.py:58-68, tests/test_sweep_operator_log.py:83-93, tests/test_sweep_reporting.py:226-235, tests/test_safety_regressions.py:201-209. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_observability_secrecy.py", "tests/test_observability_sweep.py", "tests/test_safety_regressions.py", "tests/test_sweep_coverage.py", "tests/test_sweep_reporting.py", "tests/test_timing.py"]
-reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_secrecy.py:69-69, tests/test_observability_secrecy.py:92-92, tests/test_observability_secrecy.py:141-141, tests/test_observability_sweep.py:31-31, tests/test_observability_sweep.py:149-149, tests/test_observability_sweep.py:219-219, tests/test_observability_sweep.py:286-286, tests/test_observability_sweep.py:310-310, tests/test_observability_sweep.py:336-336, tests/test_safety_regressions.py:196-196, tests/test_sweep_coverage.py:144-144, tests/test_sweep_coverage.py:191-191, tests/test_sweep_coverage.py:209-209, tests/test_sweep_reporting.py:182-182, tests/test_sweep_reporting.py:214-214, tests/test_sweep_reporting.py:277-277, tests/test_timing.py:93-93. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/test_observability_leases.py", "tests/test_observability_secrecy.py", "tests/test_observability_sweep.py", "tests/test_safety_regressions.py", "tests/test_sweep_coverage.py", "tests/test_sweep_operator_log.py", "tests/test_sweep_reporting.py", "tests/test_timing.py"]
+reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_leases.py:74-74, tests/test_observability_secrecy.py:69-69, tests/test_observability_secrecy.py:92-92, tests/test_observability_secrecy.py:141-141, tests/test_observability_sweep.py:31-31, tests/test_observability_sweep.py:149-149, tests/test_observability_sweep.py:219-219, tests/test_observability_sweep.py:286-286, tests/test_observability_sweep.py:310-310, tests/test_observability_sweep.py:336-336, tests/test_safety_regressions.py:196-196, tests/test_sweep_coverage.py:144-144, tests/test_sweep_coverage.py:191-191, tests/test_sweep_coverage.py:209-209, tests/test_sweep_operator_log.py:81-81, tests/test_sweep_reporting.py:182-182, tests/test_sweep_reporting.py:214-214, tests/test_sweep_reporting.py:277-277, tests/test_timing.py:93-93. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_filesystem_adapters.py::unidentifiable", "tests/test_safety_regressions.py::failing_usage"]
 reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, and preservation assertions for distinct safety conditions. Imported locations: tests/test_filesystem_adapters.py:167-181, tests/test_safety_regressions.py:157-171. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
@@ -589,6 +589,35 @@ reason = "Explicit domain imports expose the same types to runtime collaborators
 [[tool.duplication_gate.allow]]
 members = ["tests/test_cargo_resolution.py", "tests/test_cargo_faults.py"]
 reason = "Both suites arrange real workspaces and env-chdir wrappers; the overlapping block asserts distinct wrapper forms and a refusal case across two contract files. Imported locations: tests/test_cargo_resolution.py:309-349, tests/test_cargo_faults.py:36-65. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_observability_leases.py", "tests/test_observability_secrecy.py"]
+reason = "Telemetry cases construct fresh sinks and sweeps and assert distinct lease-counter or secrecy contracts; the repeated arrangement keeps each boundary visible. Imported locations: tests/test_observability_leases.py:80-95, tests/test_observability_secrecy.py:42-52, tests/test_observability_secrecy.py:147-157. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_observability_leases.py", "tests/test_observability_secrecy.py", "tests/test_observability_sweep.py"]
+reason = "The telemetry suites import the same sink and sweep fixtures; the overlapping import block is not shared logic. Imported locations: tests/test_observability_leases.py:10-17, tests/test_observability_secrecy.py:16-23, tests/test_observability_sweep.py:13-21. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_sweep_operator_log.py", "tests/test_sweep_reporting.py"]
+reason = "Operator-log and interruption cases share the sweep arrangement but assert distinct counter and receipt outcomes. Imported locations: tests/test_sweep_operator_log.py:91-100, tests/test_sweep_reporting.py:233-249. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+unit = "tests/test_lease_registry_properties.py"
+reason = "The shared and exclusive model helpers are deliberately parallel so each contract names its own precondition; they are not interchangeable. Imported locations: tests/test_lease_registry_properties.py:71-81, tests/test_lease_registry_properties.py:92-100. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_pressure_cleanup.py", "tests/test_sweep_operator_log.py"]
+reason = "Both suites import the same cleanup fixtures; the shared import block is not logic. Imported locations: tests/test_pressure_cleanup.py:11-17, tests/test_sweep_operator_log.py:12-18. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+unit = "tests/test_lease_identity.py"
+reason = "The fixed example and the property check the same ancestor-membership relation with different levels of evidence; the shared assertion block keeps their contract aligned. Imported locations: tests/test_lease_identity.py:86-95, tests/test_lease_identity.py:149-156. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_wrapper.py", "tests/test_lease_edges.py"]
+reason = "Alias-refusal and malformed-configuration cases arrange a workspace and assert distinct refusal causes across two wrapper-contract files. Imported locations: tests/test_cargo_wrapper.py:51-62, tests/test_lease_edges.py:57-81. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_resolution.py", "tests/test_cargo_wrapper.py"]
+reason = "Both suites resolve real workspaces and assert distinct alias, default-target, and precedence contracts; the shared call shape is the public resolver contract. Imported locations: tests/test_cargo_resolution.py:137-149, tests/test_cargo_wrapper.py:76-87. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_faults.py", "tests/test_cargo_wrapper.py"]
+reason = "Template-refusal and environment-alias cases assert distinct boundary failures while sharing the temporary-workspace arrangement. Imported locations: tests/test_cargo_faults.py:65-73, tests/test_cargo_wrapper.py:65-73. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

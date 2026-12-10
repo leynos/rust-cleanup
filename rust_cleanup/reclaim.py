@@ -98,8 +98,8 @@ class TreeLease(typ.Protocol):
 class LeaseGuard(typ.Protocol):
     """Coordinate managed builds and cleanup through shared tree leases."""
 
-    def probe(self, path: Path) -> LeaseStatus:
-        """Momentarily take the exclusive lease and report what happened.
+    def inspect(self, path: Path) -> LeaseStatus:
+        """Report a managed unit's lease state without writing or locking.
 
         Parameters
         ----------
@@ -109,7 +109,7 @@ class LeaseGuard(typ.Protocol):
         Returns
         -------
         LeaseStatus
-            Whether the lease was acquired and released, busy, or unanswerable.
+            Whether the unit is free, busy, or unanswerable without writing.
         """
 
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, TreeLease | None]:

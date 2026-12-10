@@ -193,6 +193,43 @@ def phantom_plan(root: Path) -> FilesystemPlan:
     return FilesystemPlan(diagnostic_record(root), [candidate], CUTOFF, None)
 
 
+def reclaimer_for(
+    plan: FilesystemPlan,
+    case: ReclaimCase,
+    *,
+    warn: cabc.Callable[[str], None] | None = None,
+) -> Reclaimer:
+    """Build a reclaimer over the collaborators ``case`` scripts.
+
+    Returns
+    -------
+    Reclaimer
+        The configured reclaimer.
+    """
+    deleter = case.delete_directory or RecordingDeleter()
+    mount_point = plan.diagnostics.identity.mount_point
+    activity_getter = case.activity_getter or constant_activity(case.current_activity)
+    usage_getter: UsageGetter = case.usage_getter or (lambda _path: 1.0)
+    return Reclaimer(
+        dry_run=case.dry_run,
+        store=StateStore(mount_point / "state.json"),
+        usage_getter=usage_getter,
+        activity_getter=activity_getter,
+        delete_directory=deleter,
+        detector_factory=case.detector_factory,
+        lock_probe=case.lock_probe,
+        lease_guard=case.lease_guard or granted_leases(),
+        path_identity=case.path_identity,
+        roots=(mount_point,) if case.roots is None else case.roots,
+        evidence=case.evidence,
+        scope_resolver=case.scope_resolver,
+        events=EventEmitter(sink=RecordingSink()),
+        correlation=_CORRELATION,
+        monotonic=lambda: 0.0,
+        warn=warn or (lambda _message: None),
+    )
+
+
 def reclaim(
     plan: FilesystemPlan, case: ReclaimCase
 ) -> RecordingDeleter | FailingDeleter:
@@ -212,27 +249,7 @@ def reclaim(
         The deletion port; a failing port records no deletions.
     """
     deleter = case.delete_directory or RecordingDeleter()
-    mount_point = plan.diagnostics.identity.mount_point
-    activity_getter = case.activity_getter or constant_activity(case.current_activity)
-    usage_getter: UsageGetter = case.usage_getter or (lambda _path: 1.0)
-    Reclaimer(
-        dry_run=case.dry_run,
-        store=StateStore(mount_point / "state.json"),
-        usage_getter=usage_getter,
-        activity_getter=activity_getter,
-        delete_directory=deleter,
-        detector_factory=case.detector_factory,
-        lock_probe=case.lock_probe,
-        lease_guard=case.lease_guard or granted_leases(),
-        path_identity=case.path_identity,
-        roots=(mount_point,) if case.roots is None else case.roots,
-        evidence=case.evidence,
-        scope_resolver=case.scope_resolver,
-        events=EventEmitter(sink=RecordingSink()),
-        correlation=_CORRELATION,
-        monotonic=lambda: 0.0,
-        warn=lambda _message: None,
-    ).reclaim(plan)
+    reclaimer_for(plan, case._replace(delete_directory=deleter)).reclaim(plan)
     return deleter
 
 

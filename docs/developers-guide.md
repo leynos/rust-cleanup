@@ -135,12 +135,13 @@ Tests script the ports instead of patching module attributes.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown.
-- `LeaseGuard` and `TreeLease` (`reclaim.py`) probe or acquire managed tree
+- `LeaseGuard` and `TreeLease` (`reclaim.py`) inspect or acquire managed tree
   leases, and `FileIdentityGetter` re-reads a candidate's device and inode
   under the lease. `lease_registry.py` implements the guard with persistent
-  `flock` files; `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`, and
-  `cargo_dirs.py` resolve and normalize units; `lease_launcher.py` is the
-  build-side adapter.
+  `flock` files; `lease_inspection.py` is its read-only query half;
+  `cargo_env.py` interprets the GNU `env` wrapper; `lease_identity.py`,
+  `cargo_wrapper.py`, `cargo_config.py`, and `cargo_dirs.py` resolve and
+  normalize units; `lease_launcher.py` is the build-side adapter.
 - `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
   `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
@@ -162,8 +163,9 @@ following boundaries when changing it:
 - `lease_launcher` takes leases before starting the workload and passes the
   descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
   that would lose the outer lifetime.
-- The planner's lease probe is an observation. Only the reclaimer's exclusive
-  acquisition authorizes deletion, and it must be held through the removal.
+- The planner's lease query is read-only: it reads the kernel lock table and
+  creates no registry state. Only the reclaimer's exclusive acquisition
+  authorizes deletion, and it must be held through the removal.
 
 Lease contracts use real registries and child processes rather than mocked
 `flock` calls: shared holders, a blocked builder, an inherited descriptor that

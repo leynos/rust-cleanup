@@ -29,6 +29,7 @@ from test_reclamation_support import (
     one_reason,
     plan_for,
     reclaim,
+    reclaimer_for,
 )
 
 from rust_cleanup.diagnostics import (
@@ -267,6 +268,39 @@ def test_a_protected_build_is_named_before_the_lock_is_consulted(
 
     assert not deleter.deleted, "a candidate owned by a live build was deleted"
     one_reason(plan.diagnostics, PROTECT_ACTIVE_BUILD)
+
+
+def test_the_unresolved_warning_names_the_protected_count(tmp_path: Path) -> None:
+    """An unmet watermark names how many candidates protection left in place."""
+    protected = plan_for(tmp_path / "protected", last_activity=0.0, watermark=90)
+    protected.diagnostics.usage_after = 95.0
+    protected.diagnostics.protected = 1
+    warnings: list[str] = []
+
+    reclaimer_for(
+        protected,
+        ReclaimCase(current_activity=0.0),
+        warn=warnings.append,
+    ).record_outcome(protected)
+
+    assert any("1 candidate(s) were protected" in message for message in warnings), (
+        f"the protected count was missing from the warning: {warnings!r}"
+    )
+
+    unprotected = plan_for(tmp_path / "unprotected", last_activity=0.0, watermark=90)
+    unprotected.diagnostics.usage_after = 95.0
+    unprotected_warnings: list[str] = []
+
+    reclaimer_for(
+        unprotected,
+        ReclaimCase(current_activity=0.0),
+        warn=unprotected_warnings.append,
+    ).record_outcome(unprotected)
+
+    assert unprotected_warnings, "the unprotected recovery warning was not emitted"
+    assert not any("candidate(s)" in message for message in unprotected_warnings), (
+        "an unprotected recovery warning invented a protected count"
+    )
 
 
 def test_candidates_after_the_recovery_stop_are_recorded(tmp_path: Path) -> None:

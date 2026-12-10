@@ -260,6 +260,15 @@ PROTECT_LEASE_HELD = "lease-held"
 PROTECT_LEASE_UNKNOWN = "lease-unknown"
 PROTECT_PATH_REPLACED = "path-replaced"
 
+# Decisions a cleanup pass can produce. They live beside the protection reasons
+# so domain modules name their own outcomes without importing the receipt
+# adapter; receipts.py re-exports them for its writer and its callers.
+DECISION_DELETED = "deleted"
+DECISION_WOULD_DELETE = "would-delete"
+DECISION_DELETION_FAILED = "deletion-failed"
+DECISION_TARGET_UNRESOLVED = "target-unresolved"
+DECISION_RECOVERY_WATERMARK = "recovery-watermark"
+
 
 def record_protected(
     diagnostics: FilesystemDiagnostics,

@@ -62,15 +62,33 @@ def canonical_path(path: Path) -> Path:
         loop or an unreadable parent.
     """
     try:
-        existing, missing = _split_existing_prefix(path)
-        resolved = existing.resolve(strict=True)
+        # Collapsing ``..`` in the missing tail can expose an existing symbolic
+        # link below the original prefix, so a second pass resolves the result.
+        return _resolve_once(_resolve_once(path))
     except _RESOLUTION_FAILURES as error:
         msg = f"cannot resolve a build lease identity: {error}"
         raise LeaseIdentityError(msg) from error
+
+
+def _resolve_once(path: Path) -> Path:
+    """Resolve one path, collapsing ``..`` in its missing tail.
+
+    Returns
+    -------
+    pathlib.Path
+        The canonical existing prefix with its lexically normalized tail.
+
+    Raises
+    ------
+    OSError
+        If the existing prefix cannot be resolved.
+    RuntimeError
+        If resolution fails with a loop on platforms that report it there.
+    """  # ruff: ignore[docstring-extraneous-exception] - Path.resolve raises it.
+    existing, missing = _split_existing_prefix(path)
+    resolved = existing.resolve(strict=True)
     if not missing:
         return resolved
-    # The missing tail cannot contain links, so collapsing ``..`` lexically
-    # names the directory Cargo creates when it builds the path.
     return Path(os.path.normpath(resolved.joinpath(*reversed(missing))))
 
 

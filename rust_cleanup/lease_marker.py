@@ -19,6 +19,42 @@ MARKER_NAME = "registry-v1"
 MARKER_CONTENT = "rust-cleanup lease registry version 1\n"
 
 
+def open_regular_file(
+    path: Path, *, require_owner: bool = False
+) -> tuple[int, os.stat_result] | None:
+    """Open a regular file without following links or blocking.
+
+    Returns
+    -------
+    tuple[int, os.stat_result] | None
+        The descriptor and its status, or ``None`` when the entry is unsafe.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the entry does not exist.
+    """
+    try:
+        descriptor = os.open(
+            path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+        )
+    except FileNotFoundError:
+        raise
+    except OSError:
+        return None
+    try:
+        status = os.fstat(descriptor)
+    except OSError:
+        os.close(descriptor)
+        return None
+    is_regular = stat.S_ISREG(status.st_mode)
+    owned = not require_owner or status.st_uid == os.geteuid()
+    if not is_regular or not owned:
+        os.close(descriptor)
+        return None
+    return descriptor, status
+
+
 def read_marker(marker: Path) -> str | None:
     """Read the version marker without following links or blocking.
 
@@ -32,15 +68,13 @@ def read_marker(marker: Path) -> str | None:
         The marker content, or ``None`` when it is absent or unusable.
     """
     try:
-        descriptor = os.open(
-            marker, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-        )
-    except OSError:
+        opened = open_regular_file(marker)
+    except FileNotFoundError:
         return None
+    if opened is None:
+        return None
+    descriptor, _status = opened
     try:
-        status = os.fstat(descriptor)
-        if not stat.S_ISREG(status.st_mode):
-            return None
         data = os.read(descriptor, len(MARKER_CONTENT.encode()) + 1)
     except OSError:
         return None

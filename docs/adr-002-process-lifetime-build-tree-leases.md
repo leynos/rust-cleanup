@@ -105,15 +105,15 @@ Use option C with a process-lifetime `flock` protocol.
 
 - `lease_identity.reclaim_unit` maps a path to its outermost ancestor that is
   named `target` or holds `.rustc_info.json` or `CACHEDIR.TAG`.
-- `cargo_settings`, `cargo_wrapper`, `cargo_config`, `cargo_workspace`, and
-  `cargo_dirs` resolve Cargo's target and build directories from configuration,
-  environment, command line, and workspace discovery without creating output or
-  invoking Cargo. Wrapper environment changes are applied before resolution.
-  Configuration includes, unsupported build-directory templates, and an
-  unverifiable `package.workspace` pointer are refused rather than guessed.
-  `build_lease_units` leases every directory any visible spelling names and
-  every ancestor of each one, so a marker that appears later cannot move the
-  cleaner's unit outside the held set.
+- `cargo_settings`, `cargo_env`, `cargo_wrapper`, `cargo_config`,
+  `cargo_workspace`, and `cargo_dirs` resolve Cargo's target and build
+  directories from configuration, environment, command line, and workspace
+  discovery without creating output or invoking Cargo. Wrapper environment
+  changes are applied before resolution. Configuration includes, unsupported
+  build-directory templates, and an unverifiable `package.workspace` pointer
+  are refused rather than guessed. `build_lease_units` leases every directory
+  any visible spelling names and every ancestor of each one, so a marker that
+  appears later cannot move the cleaner's unit outside the held set.
 - `lease_registry.LeaseRegistry` stores one persistent lock file per unit
   beneath `$XDG_STATE_HOME/rust-cleanup/leases` (with the home fallback), with a
   `.unit` sidecar recording the canonical path and a versioned marker file.
@@ -122,10 +122,10 @@ Use option C with a process-lifetime `flock` protocol.
   the lock lasts until the last process holding one exits. Their numbers are
   published in `RUST_CLEANUP_LEASE_FDS` for a supervisor that must pass them on
   explicitly.
-- The planner probes the exclusive lease as an observation. The reclaimer
-  acquires it non-blocking, revalidates the recorded device and inode, the
-  build and Cargo-lock checks, activity, evidence, and scope under the held
-  lease, deletes, and only then releases.
+- The planner inspects the kernel lock table without writing registry state.
+  The reclaimer acquires it non-blocking, revalidates the recorded device and
+  inode, the build and Cargo-lock checks, activity, evidence, and scope under
+  the held lease, deletes, and only then releases.
 - `receipts.LocalReceipts` writes one bounded JSONL file per sweep under
   `$XDG_STATE_HOME/rust-cleanup/receipts`, including targets preserved before
   planning with decision `target-unresolved` and mode `unknown`. Exported

@@ -32,6 +32,7 @@ import typing as typ
 
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_identity import canonical_path, reclaim_unit
+from rust_cleanup.lease_inspection import inspect_lock, readable_registry
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -139,8 +140,14 @@ class LeaseRegistry:
         """
         self.directory = directory or default_registry_path()
 
-    def probe(self, path: Path) -> LeaseStatus:
-        """Momentarily take the exclusive lease and release it.
+    def inspect(self, path: Path) -> LeaseStatus:
+        """Report the lease state without creating or locking anything.
+
+        Planning is a query. This method therefore never creates the registry,
+        marker, lock file, or unit sidecar, and never takes a ``flock``. It
+        reads the kernel's lock table for the existing lock file instead. A
+        missing registry cannot conceal a held lock, because a lock requires
+        the lock file; an existing but unusable registry is unknown.
 
         Parameters
         ----------
@@ -150,14 +157,19 @@ class LeaseRegistry:
         Returns
         -------
         LeaseStatus
-            ``ACQUIRED`` when the probe obtained and released the lease,
-            ``BUSY`` when another holder has it, and ``UNKNOWN`` when the
-            question could not be answered.
+            ``ACQUIRED`` when no holder exists, ``BUSY`` when any shared or
+            exclusive holder holds the unit, and ``UNKNOWN`` when the question
+            cannot be answered without writing.
         """
-        status, lease = self.try_exclusive(path)
-        if lease is not None:
-            lease.release()
-        return status
+        located = self._locate(path)
+        if located is None:
+            return LeaseStatus.UNKNOWN
+        unit, _candidate, _registry = located
+        if not os.path.lexists(self.directory):
+            return LeaseStatus.ACQUIRED
+        if not readable_registry(self.directory):
+            return LeaseStatus.UNKNOWN
+        return inspect_lock(self.directory / f"{_digest(unit)}{LOCK_SUFFIX}")
 
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, Lease | None]:
         """Take the exclusive lease for ``path`` without waiting.

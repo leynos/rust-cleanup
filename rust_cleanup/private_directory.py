@@ -15,6 +15,26 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 
+def is_private_directory(directory: Path) -> bool:
+    """Report whether an existing directory is private and owned.
+
+    Returns
+    -------
+    bool
+        Whether the entry is a real directory owned by this user with no group
+        or other permissions.
+    """
+    try:
+        status = directory.lstat()
+    except OSError:
+        return False
+    return (
+        stat.S_ISDIR(status.st_mode)
+        and status.st_uid == os.geteuid()
+        and not status.st_mode & 0o077
+    )
+
+
 def prepare_private_directory(directory: Path) -> bool:
     """Create or tighten one private directory, reporting whether it is usable.
 
@@ -31,14 +51,12 @@ def prepare_private_directory(directory: Path) -> bool:
     """
     try:
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-        status = directory.lstat()
     except OSError:
         return False
-    if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
+    if is_private_directory(directory):
+        return True
+    try:
+        directory.chmod(0o700)
+    except OSError:
         return False
-    if status.st_mode & 0o077:
-        try:
-            directory.chmod(0o700)
-        except OSError:
-            return False
-    return True
+    return is_private_directory(directory)

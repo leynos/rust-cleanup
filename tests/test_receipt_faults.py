@@ -198,6 +198,20 @@ def test_a_short_write_completes_the_line(
     assert records[0]["decision"] == "deleted", "the short write corrupted the line"
 
 
+def test_no_line_follows_the_truncation_marker(tmp_path: Path) -> None:
+    """A shorter later record cannot reopen a truncated receipt."""
+    sink = LocalReceipts(
+        tmp_path / "receipts", warn=lambda _message: None, max_bytes=400
+    )
+    _record(sink, tmp_path / ("x" * 300))
+    _record(sink, tmp_path / "short")
+    sink.close()
+
+    records = decode_receipts(tmp_path / "receipts")
+    assert len(records) == 1, f"a record followed the truncation marker: {records!r}"
+    assert records[0]["truncated"] is True, "the truncation marker was not recorded"
+
+
 def test_a_repeated_sweep_token_uses_a_fresh_file(tmp_path: Path) -> None:
     """A repeated sweep token cannot grow an existing file past the cap."""
     for _attempt in range(2):

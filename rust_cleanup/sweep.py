@@ -6,13 +6,10 @@ the query half of a decision lives in :mod:`rust_cleanup.planning` and the
 ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
 is sequencing and composition.
 
-This module is the composition point for the library entry point: it wires the
-concrete adapters, the telemetry emitter, and the per-run correlation token
-whenever a run injects only some of them, and it renders the operator-facing
-diagnostics line for each filesystem once reclamation is done. Nothing is
-written to the console here, so what it observed travels back in
-:class:`~rust_cleanup.diagnostics.CleanupOutcome` for the command line to
-render.
+This is the composition point for the library entry point: it wires missing
+adapters and returns observed diagnostics in
+:class:`~rust_cleanup.diagnostics.CleanupOutcome`; it writes nothing to the
+console itself.
 """
 
 import typing as typ
@@ -356,16 +353,20 @@ class _CleanupSweep:
             dry_run=self.run.dry_run,
             correlation=self.correlation,
         )
-        self.reclaimer.reclaim(plan)
+        try:
+            self.reclaimer.reclaim(plan)
+        finally:
+            # A cancellation mid-pass still leaves completed decisions worth
+            # recording; the interrupted candidate is simply absent.
+            record_receipts(
+                self.receipts,
+                plan.diagnostics,
+                sweep_id=self.correlation,
+                dry_run=self.run.dry_run,
+            )
         self.reclaimer.record_outcome(plan)
         self.reclaimer.persist_mode(plan)
         emit_diagnostics(plan.diagnostics, dry_run=self.run.dry_run)
-        record_receipts(
-            self.receipts,
-            plan.diagnostics,
-            sweep_id=self.correlation,
-            dry_run=self.run.dry_run,
-        )
         diagnostics = plan.diagnostics
         self.events.emit(
             "filesystem_decision",

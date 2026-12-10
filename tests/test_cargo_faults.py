@@ -10,17 +10,14 @@ from pathlib import Path
 
 import pytest
 from cargo_resolution_support import cargo_environment, make_workspace
+from fault_support import missing_account
 
-from rust_cleanup import cargo_workspace
 from rust_cleanup.cargo_dirs import resolve_build_directories
-from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_identity import LeaseIdentityError
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     import os
-
-_NO_HOME = "no home"
 
 
 @pytest.mark.parametrize(
@@ -50,11 +47,11 @@ def test_an_env_chdir_form_is_supported(
 
 
 def test_a_workspace_root_template_without_a_workspace_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """The template cannot be expanded without a workspace."""
-    monkeypatch.setattr(cargo_workspace, "_workspace_root", lambda _start: None)
-    root = make_workspace(tmp_path / "ws")
+    root = tmp_path / "empty"
+    root.mkdir()
     environment = cargo_environment(
         tmp_path,
         CARGO_TARGET_DIR=str(tmp_path / "literal-target"),
@@ -113,22 +110,10 @@ def test_a_home_lookup_failure_is_refused(
     """No usable home and no CARGO_HOME is an unresolved identity."""
     root = make_workspace(tmp_path / "ws")
 
-    def refuse(_environment: object) -> Path:
-        """Fail the way an unusable account home does.
-
-        Raises
-        ------
-        CleanupError
-            Always.
-        """
-        raise CleanupError(_NO_HOME)
-
-    monkeypatch.setattr("rust_cleanup.cargo_config.user_home", refuse)
+    monkeypatch.setattr("rust_cleanup.xdg.pwd.getpwuid", missing_account)
 
     with pytest.raises(LeaseIdentityError, match="cannot locate Cargo home"):
-        resolve_build_directories(
-            root, ("cargo", "build"), {"HOME": str(tmp_path / "missing")}
-        )
+        resolve_build_directories(root, ("cargo", "build"), {"HOME": "relative"})
 
 
 def test_a_pointer_to_an_excluding_sibling_workspace_is_accepted(

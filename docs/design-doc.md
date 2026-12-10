@@ -795,15 +795,16 @@ A build and the cleaner must name the same directory before either acts.
 `lease_identity.reclaim_unit` maps any path to the outermost ancestor,
 including itself, that is named `target` or holds `.rustc_info.json` or
 `CACHEDIR.TAG`. Both sides apply that function, so a lease on a nested build
-covers every ancestor candidate that contains it. `cargo_wrapper` interprets
-the GNU `env` wrapper, including unset and assignment forms, so the resolver
-sees the environment and arguments Cargo observes. `cargo_dirs` then resolves
-Cargo's target and build directories from configuration, environment, command
-line, and workspace discovery without creating output or invoking Cargo.
-`package.workspace` pointers take precedence over ancestor workspaces, and
-exclusions match workspace-relative path prefixes as Cargo does. Workspace-root
-templates are expanded only in build-directory settings; target-directory
-values stay literal. Every visible spelling of a directory is leased, which can
+covers every ancestor candidate that contains it. `cargo_env` interprets the GNU
+`env` wrapper, including unset and assignment forms, and `cargo_wrapper`
+combines it with Cargo's arguments, so the resolver sees the environment and
+arguments Cargo observes. `cargo_dirs` then resolves Cargo's target and build
+directories from configuration, environment, command line, and workspace
+discovery without creating output or invoking Cargo. `package.workspace`
+pointers take precedence over ancestor workspaces, and exclusions match
+workspace-relative path prefixes as Cargo does. Workspace-root templates are
+expanded only in build-directory settings; target-directory values stay
+literal. Every visible spelling of a directory is leased, which can
 over-protect but never under-protect.
 
 `lease_registry` stores one persistent lock file per unit under
@@ -830,14 +831,14 @@ build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
 ### 12.3. Cleanup-side exclusive leases
 
-Planning probes the exclusive lease as an observation and records `lease-held`
-or `lease-unknown`. Reclamation acquires the exclusive lease without waiting,
-records either reason when it cannot, and otherwise holds the lease until the
-removal returns. Under the lease it revalidates the recorded device and inode,
-then the fresh build detector, Cargo lock, activity snapshot, Cargo evidence,
-and scope. The existing checks remain for unmanaged callers. Pressure and
-critical modes change which unleased trees are eligible, never whether a leased
-tree may be removed.
+Planning inspects the kernel lock table without writing registry state and
+records `lease-held` or `lease-unknown`. Reclamation acquires the exclusive
+lease without waiting, records either reason when it cannot, and otherwise
+holds the lease until the removal returns. Under the lease it revalidates the
+recorded device and inode, then the fresh build detector, Cargo lock, activity
+snapshot, Cargo evidence, and scope. The existing checks remain for unmanaged
+callers. Pressure and critical modes change which unleased trees are eligible,
+never whether a leased tree may be removed.
 
 ### 12.4. Receipts and telemetry
 
@@ -871,7 +872,10 @@ ends; a builder arriving after planning is still protected; a builder cannot
 acquire the tree during deletion; two shared holders coexist; a killed launcher
 does not release a surviving child's lease; split target/build roots, aliases,
 nested candidates, unreadable lock capabilities, replaced paths, dry runs, and
-pressure modes preserve the expected trees; and receipts identify each decision.
+pressure modes preserve the expected trees; and receipts identify each
+decision. Property tests cover generated ancestor sets and outermost-marker
+mapping in `tests/test_lease_identity.py`, and generated
+shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 
 [^cargo-clean]: [Cargo clean reference](https://doc.rust-lang.org/cargo/commands/cargo-clean.html),
                 consulted 2026-11-12.

@@ -63,7 +63,7 @@ class ProbingDeleter(RecordingDeleter):
         bool
             Always ``True``.
         """
-        self.observed.append(self.registry.probe(directory))
+        self.observed.append(self.registry.inspect(directory))
         return super().__call__(directory)
 
 
@@ -82,6 +82,21 @@ def _reclaim_with_registry(
     return reclaim(
         plan,
         ReclaimCase(100.0, lease_guard=registry, delete_directory=deleter),
+    )
+
+
+def test_reclamation_creates_the_lock_and_sidecar(tmp_path: Path) -> None:
+    """The command path, unlike planning, publishes the lease registry."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    plan = plan_for(tmp_path, last_activity=0.0)
+
+    _reclaim_with_registry(plan, registry, RecordingDeleter())
+
+    assert len(list(registry.directory.glob("*.lock"))) == 1, (
+        "reclamation did not create the unit lock file"
+    )
+    assert len(list(registry.directory.glob("*.unit"))) == 1, (
+        "reclamation did not publish the operator-resolvable sidecar"
     )
 
 
@@ -135,7 +150,7 @@ def test_the_exclusive_lease_is_held_through_the_deletion(tmp_path: Path) -> Non
     assert deleter.observed == [LeaseStatus.BUSY], (
         "another holder could acquire the tree during the deletion"
     )
-    assert registry.probe(plan.candidates[0].path) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(plan.candidates[0].path) is LeaseStatus.ACQUIRED, (
         "the lease was not released after the deletion"
     )
 
@@ -148,7 +163,7 @@ def test_a_failed_deletion_still_releases_the_lease(tmp_path: Path) -> None:
     _reclaim_with_registry(plan, registry, FailingDeleter())
 
     assert plan.diagnostics.failed == 1, "the failed removal was not recorded"
-    assert registry.probe(plan.candidates[0].path) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(plan.candidates[0].path) is LeaseStatus.ACQUIRED, (
         "the lease outlived the failed deletion"
     )
 

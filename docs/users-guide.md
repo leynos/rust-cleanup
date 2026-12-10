@@ -455,7 +455,9 @@ Cargo command. A Makefile that assigns `CARGO_TARGET_DIR` or passes
 same directory to the launcher, for example
 `CARGO_TARGET_DIR=/work/out rust-cleanup-lease -- make lint`, or keep the
 workspace default; otherwise cleanup may treat the recipe's directory as
-unleased.
+unleased. Cargo command aliases from `[alias]` or `CARGO_ALIAS_<NAME>` are
+refused, because Cargo can expand one to an output directory the launcher never
+sees; invoke the expanded command instead.
 
 The launcher resolves Cargo's target directory and, when separate, its build
 directory before starting anything. It reads Cargo configuration from

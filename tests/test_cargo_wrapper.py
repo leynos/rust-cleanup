@@ -13,6 +13,7 @@ from cargo_resolution_support import (
     cargo_environment,
     make_member,
     make_workspace,
+    write_config,
 )
 
 from rust_cleanup.cargo_dirs import resolve_build_directories
@@ -44,6 +45,45 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
 
     assert directories.target_dir == workspace / "target", (
         "an env change still allowed an inherited output override"
+    )
+
+
+def test_a_configured_cargo_alias_is_refused(tmp_path: Path) -> None:
+    """An alias can name an output tree the launcher never resolves."""
+    workspace = make_workspace(tmp_path / "ws")
+    write_config(
+        workspace,
+        '[alias]\nci = "build --target-dir /cache/ci/target"\n',
+    )
+
+    with pytest.raises(LeaseIdentityError, match="alias"):
+        resolve_build_directories(
+            workspace, ("cargo", "ci"), cargo_environment(tmp_path)
+        )
+
+
+def test_an_environment_cargo_alias_is_refused(tmp_path: Path) -> None:
+    """``CARGO_ALIAS_<NAME>`` is expanded by Cargo just like a config alias."""
+    workspace = make_workspace(tmp_path / "ws")
+    environment = cargo_environment(
+        tmp_path, CARGO_ALIAS_CI="build --target-dir /cache/ci/target"
+    )
+
+    with pytest.raises(LeaseIdentityError, match="alias"):
+        resolve_build_directories(workspace, ("cargo", "ci"), environment)
+
+
+def test_an_unused_alias_does_not_block_resolution(tmp_path: Path) -> None:
+    """A visible alias is refused only when the invocation names it."""
+    workspace = make_workspace(tmp_path / "ws")
+    write_config(workspace, '[alias]\nci = "build"\n')
+
+    directories = resolve_build_directories(
+        workspace, ("cargo", "build"), cargo_environment(tmp_path)
+    )
+
+    assert directories.target_dir == workspace / "target", (
+        "an unused alias changed the resolved target"
     )
 
 

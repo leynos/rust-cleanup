@@ -91,21 +91,24 @@ def _build_settings(path: Path, data: dict[str, object]) -> dict[str, str]:
     LeaseIdentityError
         If the build section or a setting has the wrong type.
     """
-    build = data.get("build")
-    if build is None:
-        return {}
-    if not isinstance(build, dict):
-        msg = f"Cargo configuration {path} has a non-table build section"
-        raise LeaseIdentityError(msg)
+    match data.get("build"):
+        case None:
+            return {}
+        case dict() as build:
+            pass
+        case _:
+            msg = f"Cargo configuration {path} has a non-table build section"
+            raise LeaseIdentityError(msg)
     settings: dict[str, str] = {}
     for key in ("target-dir", "build-dir"):
-        value = build.get(key)
-        if value is None:
-            continue
-        if not isinstance(value, str):
-            msg = f"Cargo configuration {path} has a non-string build.{key}"
-            raise LeaseIdentityError(msg)
-        settings[key] = value
+        match build.get(key):
+            case None:
+                continue
+            case str() as value:
+                settings[key] = value
+            case _:
+                msg = f"Cargo configuration {path} has a non-string build.{key}"
+                raise LeaseIdentityError(msg)
     return settings
 
 
@@ -192,6 +195,35 @@ def _configured_value(
         target = _setting_or(settings, "target-dir", base, target)
         build = _setting_or(settings, "build-dir", base, build)
     return target, build
+
+
+def configured_aliases(
+    cwd: Path, environment: cabc.Mapping[str, str]
+) -> frozenset[str]:
+    """Return Cargo command aliases that could redirect output.
+
+    Cargo expands ``[alias]`` entries and ``CARGO_ALIAS_<NAME>`` variables
+    before it parses a subcommand. The launcher does not expand them, so it
+    refuses an invocation that names one rather than leasing the wrong tree.
+
+    Returns
+    -------
+    frozenset[str]
+        Alias names visible to the invocation.
+    """
+    aliases: set[str] = set()
+    for _base, config in _config_candidates(cwd, environment):
+        data = _load_config_table(config)
+        match data.get("alias"):
+            case dict() as table:
+                aliases.update(str(name) for name in table)
+    prefix = "CARGO_ALIAS_"
+    aliases.update(
+        name.removeprefix(prefix).lower().replace("_", "-")
+        for name in environment
+        if name.startswith(prefix)
+    )
+    return frozenset(aliases)
 
 
 def _setting_or(

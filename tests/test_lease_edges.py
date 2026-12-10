@@ -245,7 +245,7 @@ def test_a_registry_path_that_is_a_file_is_unusable(tmp_path: Path) -> None:
     unit = tmp_path / "target"
     unit.mkdir()
 
-    assert registry.probe(unit) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(unit) is LeaseStatus.UNKNOWN, (
         "a file used as a registry was accepted"
     )
 
@@ -262,7 +262,7 @@ def test_a_non_regular_lock_file_is_unknown(tmp_path: Path) -> None:
     digest = hashlib.sha256(os.fsencode(str(unit.resolve()))).hexdigest()
     (registry.directory / f"{digest}.lock").mkdir()
 
-    assert registry.probe(unit) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(unit) is LeaseStatus.UNKNOWN, (
         "a non-regular lock entry was accepted"
     )
 

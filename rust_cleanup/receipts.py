@@ -22,6 +22,11 @@ import re
 import typing as typ
 
 from rust_cleanup.diagnostics import (
+    DECISION_DELETED,
+    DECISION_DELETION_FAILED,
+    DECISION_RECOVERY_WATERMARK,
+    DECISION_TARGET_UNRESOLVED,
+    DECISION_WOULD_DELETE,
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
     PROTECT_EVIDENCE_LOST,
@@ -44,12 +49,6 @@ RECEIPT_SUFFIX = ".jsonl"
 DEFAULT_MAX_BYTES = 1 << 20
 DEFAULT_KEEP_FILES = 32
 _MAX_RECEIPT_FILES = 100
-
-DECISION_DELETED = "deleted"
-DECISION_WOULD_DELETE = "would-delete"
-DECISION_DELETION_FAILED = "deletion-failed"
-DECISION_TARGET_UNRESOLVED = "target-unresolved"
-DECISION_RECOVERY_WATERMARK = "recovery-watermark"
 
 DECISIONS = frozenset({
     DECISION_DELETED,
@@ -234,13 +233,13 @@ class LocalReceipts:
         bool
             Whether the caller may write its line.
         """
+        if self._truncated:
+            return False
         truncation = self._truncation_line()
         # Reserve room for the truncation marker, so a receipt that stops
         # early can always say that it did.
         if self._written + line_length + len(truncation) <= self.max_bytes:
             return True
-        if self._truncated:
-            return False
         if self._written + len(truncation) > self.max_bytes:
             self._truncated = True
             return False

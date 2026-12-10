@@ -1,9 +1,10 @@
 """Contracts for the planner's managed-lease protection.
 
-Planning is a query: it probes the exclusive lease, releases it, and records
-a fixed reason when a managed build holds the tree or the lease cannot be
-answered. Reclamation repeats the acquisition around the deletion; these
-cases pin the planning half and its place after the conservative checks.
+Planning is a query: it inspects the kernel lock table and records a fixed
+reason when a managed build holds the tree or the lease cannot be answered.
+It creates no registry state. Reclamation acquires the exclusive lease around
+the deletion; these cases pin the planning half and its place after the
+conservative checks.
 """
 
 import typing as typ
@@ -20,6 +21,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_LEASE_UNKNOWN,
 )
 from rust_cleanup.filesystem import ResolvedTarget
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.planning import Planner
 from rust_cleanup.reclaim import LeaseGuard, LeaseStatus, TargetCandidate
 from rust_cleanup.state import StateStore
@@ -65,6 +67,49 @@ def test_a_free_lease_leaves_a_stale_candidate_eligible(tmp_path: Path) -> None:
     assert len(candidates) == 1, "an unleased stale candidate was not planned"
     assert not plan.diagnostics.protection_reasons, (
         "an eligible candidate recorded a protection reason"
+    )
+
+
+def test_planning_creates_no_registry_state(tmp_path: Path) -> None:
+    """The planning query leaves an absent registry absent."""
+    registry = LeaseRegistry(tmp_path / "leases")
+
+    candidates, _plan_result = _plan(tmp_path, registry)
+
+    assert len(candidates) == 1, "an unleased stale candidate was not planned"
+    assert not registry.directory.exists(), (
+        "planning created registry state through the lease query"
+    )
+
+
+def test_planning_observes_a_real_shared_lease(tmp_path: Path) -> None:
+    """A real shared holder is reported busy without a planning acquisition."""
+    target = make_target(tmp_path, "stale", 1)
+    identity = synthetic_identity(tmp_path)
+    registry = LeaseRegistry(tmp_path / "leases")
+    status, lease = registry.acquire_shared(target)
+    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the target"
+    assert lease is not None, "an acquired lease returned no holder"
+    try:
+        planner = Planner(
+            config=DEFAULT_CONFIG,
+            store=StateStore(tmp_path / "state.json"),
+            usage_getter=lambda _path: 50.0,
+            activity_getter=lambda _path: 100.0,
+            detector=InactiveBuilds(),
+            lock_probe=UnheldLocks(),
+            lease_probe=registry,
+            now=10000.0,
+            warn=lambda _message: None,
+        )
+        snapshot = planner.snapshot([ResolvedTarget(target, identity)])
+        plan = planner.plan(identity, snapshot.grouped[identity])
+    finally:
+        lease.release()
+
+    assert not plan.candidates, "a shared holder's tree was planned for deletion"
+    assert plan.diagnostics.protection_reasons[PROTECT_LEASE_HELD] == 1, (
+        "the real shared lease did not record its reason"
     )
 
 

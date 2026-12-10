@@ -9,7 +9,7 @@ target directory the cleaner may not share.
 
 import tomllib
 import typing as typ
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from rust_cleanup.cargo_settings import MANIFEST_PATH_OPTION, _argument_value
 from rust_cleanup.lease_identity import (
@@ -40,20 +40,48 @@ def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
     LeaseIdentityError
         If the workspace manifest cannot be parsed.
     """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
-    workspace = _manifest_data(workspace_manifest).get("workspace")
-    if not isinstance(workspace, dict):
-        return False
-    patterns = workspace.get("exclude")
-    if not isinstance(patterns, list):
-        return False
+    match _manifest_data(workspace_manifest).get("workspace"):
+        case dict() as workspace:
+            pass
+        case _:
+            return False
     try:
         relative = package_dir.relative_to(workspace_manifest.parent)
     except ValueError:
         return False
-    return any(
-        isinstance(pattern, str) and _is_within(relative, pattern)
-        for pattern in patterns
-    )
+    if _explicit_member(typ.cast("dict[str, object]", workspace), relative):
+        return False
+    match workspace.get("exclude"):
+        case list() as patterns:
+            return any(
+                isinstance(pattern, str) and _is_within(relative, pattern)
+                for pattern in patterns
+            )
+        case _:
+            return False
+
+
+def _explicit_member(workspace: cabc.Mapping[str, object], relative: Path) -> bool:
+    """Report whether ``relative`` is explicitly listed in ``members``.
+
+    Cargo gives an explicit member precedence over a matching ``exclude``
+    prefix. Member entries support filename globs.
+
+    Returns
+    -------
+    bool
+        Whether a member entry names the package.
+    """
+    match workspace.get("members"):
+        case list() as members:
+            path = PurePosixPath(str(relative))
+            return any(
+                isinstance(member, str)
+                and (path.match(member) or _is_within(relative, member))
+                for member in members
+            )
+        case _:
+            return False
 
 
 def _is_within(relative: Path, excluded: str) -> bool:
@@ -237,11 +265,15 @@ def _workspace_pointer(manifest: Path) -> str | None:
     LeaseIdentityError
         If the manifest cannot be parsed.
     """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
-    package = _manifest_data(manifest).get("package")
-    if not isinstance(package, dict):
-        return None
-    pointer = package.get("workspace")
-    return pointer if isinstance(pointer, str) else None
+    match _manifest_data(manifest).get("package"):
+        case dict() as package:
+            match package.get("workspace"):
+                case str() as pointer:
+                    return pointer
+                case _:
+                    return None
+        case _:
+            return None
 
 
 def _manifest_data(manifest: Path) -> dict[str, object]:
@@ -263,7 +295,11 @@ def _manifest_data(manifest: Path) -> dict[str, object]:
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         msg = f"cannot read Cargo manifest {manifest}: {error}"
         raise LeaseIdentityError(msg) from error
-    return data if isinstance(data, dict) else {}
+    match data:
+        case dict():
+            return data
+        case _:
+            return {}
 
 
 def workspace_for(current: Path, cargo_argv: cabc.Sequence[str]) -> Path | None:

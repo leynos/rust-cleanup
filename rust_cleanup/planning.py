@@ -98,8 +98,8 @@ class Planner:
         Protects targets whose Cargo lock is held or cannot be interrogated.
     lease_probe : LeaseGuard
         Protects targets whose managed build lease is held or cannot be
-        interrogated. The probe releases the lease before planning returns, so
-        it is an observation; reclamation re-acquires it around the deletion.
+        inspected. The planning query never writes registry state or takes a
+        lock; reclamation acquires the exclusive lease around the deletion.
     now : float
         Wall-clock time the sweep started, in seconds.
     warn : collections.abc.Callable[[str], None]
@@ -132,7 +132,10 @@ class Planner:
         grouped: dict[FilesystemIdentity, list[TargetCandidate]] = {}
         for target in targets:
             candidate = TargetCandidate(
-                target.path, target.filesystem, self.activity_getter(target.path)
+                target.path,
+                target.filesystem,
+                self.activity_getter(target.path),
+                target.identity,
             )
             grouped.setdefault(candidate.filesystem, []).append(candidate)
         return CandidateSnapshot(grouped)
@@ -245,7 +248,7 @@ def _protection_reason(
         return PROTECT_ACTIVE_BUILD
     if lock_probe.holds_lock(candidate.path) is not False:
         return PROTECT_CARGO_LOCK
-    lease = lease_probe.probe(candidate.path)
+    lease = lease_probe.inspect(candidate.path)
     if lease is LeaseStatus.BUSY:
         return PROTECT_LEASE_HELD
     if lease is not LeaseStatus.ACQUIRED:

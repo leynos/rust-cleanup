@@ -53,7 +53,7 @@ def test_a_symlinked_registry_directory_is_unusable(tmp_path: Path) -> None:
     link = tmp_path / "leases"
     link.symlink_to(real, target_is_directory=True)
 
-    assert _registry(tmp_path).probe(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert _registry(tmp_path).inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "a symlinked registry directory was accepted"
     )
 
@@ -78,7 +78,7 @@ def test_a_permissive_directory_that_cannot_be_tightened_is_unusable(
 
     monkeypatch.setattr(Path, "chmod", refuse_chmod)
 
-    assert registry.probe(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "a permissive directory was accepted"
     )
 
@@ -95,7 +95,7 @@ def test_a_context_managed_lease_releases_once(tmp_path: Path) -> None:
         assert held is lease, "the context returned a different lease"
 
     lease.release()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "a double release affected another holder"
     )
 
@@ -118,7 +118,7 @@ def test_a_cleanup_error_from_identity_resolution_is_unknown(
 
     monkeypatch.setattr(lease_registry, "reclaim_unit", refuse)
 
-    assert registry.probe(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "a lock without a usable descriptor was accepted"
     )
 
@@ -146,7 +146,7 @@ def test_an_interrupted_lock_closes_its_descriptor(
         registry.acquire_shared(unit)
 
     monkeypatch.undo()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the interrupted acquisition left the lock held"
     )
 
@@ -162,7 +162,9 @@ def test_a_fifo_lock_entry_is_unknown(tmp_path: Path) -> None:
     digest = hashlib.sha256(os.fsencode(str(unit))).hexdigest()
     os.mkfifo(registry.directory / f"{digest}.lock")
 
-    assert registry.probe(unit) is LeaseStatus.UNKNOWN, "a FIFO lock entry was accepted"
+    assert registry.inspect(unit) is LeaseStatus.UNKNOWN, (
+        "a FIFO lock entry was accepted"
+    )
 
 
 def test_a_permission_failure_on_the_lock_is_unknown(
@@ -171,9 +173,10 @@ def test_a_permission_failure_on_the_lock_is_unknown(
     """A descriptor that cannot be secured is not treated as a lease."""
     registry = _registry(tmp_path)
     unit = _unit(tmp_path)
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
-        "the lock stayed held after an interruption"
-    )
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "the fixture could not create the lock"
+    assert lease is not None, "an acquired lease returned no holder"
+    lease.release()
 
     def refuse_fchmod(*_arguments: object, **_keywords: object) -> None:
         """Fail the way an immutable descriptor does.
@@ -187,9 +190,9 @@ def test_a_permission_failure_on_the_lock_is_unknown(
 
     monkeypatch.setattr(os, "fchmod", refuse_fchmod)
 
-    assert registry.probe(unit) is LeaseStatus.UNKNOWN, (
-        "a permission failure was reported as a lease"
-    )
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.UNKNOWN, "a permission failure was reported as a lease"
+    assert lease is None, "an unusable descriptor returned a lease"
 
 
 def test_a_non_waiting_interrupt_is_busy(

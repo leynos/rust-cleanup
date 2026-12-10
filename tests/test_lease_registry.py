@@ -92,13 +92,13 @@ def test_shared_leases_coexist_and_block_the_exclusive_lease(
     first = _lease(registry, unit)
     second = _lease(registry, unit)
     try:
-        assert registry.probe(unit) is LeaseStatus.BUSY, (
+        assert registry.inspect(unit) is LeaseStatus.BUSY, (
             "cleanup was offered a tree two builds still hold"
         )
     finally:
         first.release()
         second.release()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the tree stayed leased after every holder released it"
     )
 
@@ -114,11 +114,11 @@ def test_one_released_shared_holder_does_not_release_another(
 
     first.release()
 
-    assert registry.probe(unit) is LeaseStatus.BUSY, (
+    assert registry.inspect(unit) is LeaseStatus.BUSY, (
         "one holder's release removed another holder's protection"
     )
     second.release()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the tree stayed leased after the last holder released it"
     )
 
@@ -131,14 +131,14 @@ def test_an_exclusive_lease_is_busy_until_its_holder_releases_it(
     unit = _unit(tmp_path)
 
     lease = _lease(registry, unit, exclusive=True)
-    assert registry.probe(unit) is LeaseStatus.BUSY, (
+    assert registry.inspect(unit) is LeaseStatus.BUSY, (
         "a probe took a lease already held exclusively"
     )
     assert registry.acquire_shared(unit, wait=False)[0] is LeaseStatus.BUSY, (
         "a build started on a tree being deleted"
     )
     lease.release()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the exclusive lease was not released"
     )
 
@@ -152,7 +152,7 @@ def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
     before = lock.stat()
 
     unit.rmdir()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "a lease could not be taken for a tree that does not exist yet"
     )
     after = lock.stat()
@@ -176,7 +176,7 @@ def test_a_symlinked_lock_file_is_reported_as_unknown(tmp_path: Path) -> None:
     victim.write_text("unchanged", encoding="utf-8")
     _lock_path(registry, unit).symlink_to(victim)
 
-    assert registry.probe(unit) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(unit) is LeaseStatus.UNKNOWN, (
         "a symlinked lock file was followed"
     )
     assert victim.read_text(encoding="utf-8") == "unchanged", (
@@ -191,9 +191,11 @@ def test_a_registry_inside_a_deletion_candidate_is_refused(
     unit = _unit(tmp_path)
     registry = LeaseRegistry(unit / "leases")
 
-    assert registry.probe(unit) is LeaseStatus.UNKNOWN, (
+    status, lease = registry.try_exclusive(unit)
+    assert status is LeaseStatus.UNKNOWN, (
         "a registry inside its own deletion candidate was accepted"
     )
+    assert lease is None, "a refused deletion candidate returned a lease"
 
 
 def test_an_incompatible_registry_marker_is_unknown(tmp_path: Path) -> None:
@@ -202,7 +204,7 @@ def test_an_incompatible_registry_marker_is_unknown(tmp_path: Path) -> None:
     registry.directory.mkdir()
     (registry.directory / MARKER_NAME).write_text("another version\n", encoding="utf-8")
 
-    assert registry.probe(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "an incompatible registry was accepted"
     )
 
@@ -225,9 +227,11 @@ def test_an_unanswerable_lock_capability_is_unknown(
 
     monkeypatch.setattr("fcntl.flock", fail_with_os_error(message, error_number))
 
-    assert registry.probe(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    status, lease = registry.try_exclusive(_unit(tmp_path))
+    assert status is LeaseStatus.UNKNOWN, (
         "an unanswerable lock capability was reported as free"
     )
+    assert lease is None, "an unanswerable lock returned a lease"
 
 
 def test_a_signal_interrupting_a_waiting_lock_is_retried(
@@ -312,14 +316,14 @@ def test_an_inherited_descriptor_keeps_protection_after_the_parent_releases(
     ) as child:
         try:
             lease.release()
-            assert registry.probe(unit) is LeaseStatus.BUSY, (
+            assert registry.inspect(unit) is LeaseStatus.BUSY, (
                 "the lease was released while a supervised child still held it"
             )
         finally:
             assert child.stdin is not None, "the child exposes no stdin"
             child.stdin.write(b"\n")
             child.stdin.close()
-    assert registry.probe(unit) is LeaseStatus.ACQUIRED, (
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "the lease outlived the last process holding it"
     )
 

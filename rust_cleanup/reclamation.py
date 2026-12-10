@@ -39,6 +39,7 @@ import typing as typ
 
 from rust_cleanup.deletion_checks import DeletionChecks
 from rust_cleanup.diagnostics import (
+    DECISION_RECOVERY_WATERMARK,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_USAGE_UNAVAILABLE,
@@ -48,7 +49,6 @@ from rust_cleanup.diagnostics import (
 )
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.plans import FilesystemPlan, is_recovered
-from rust_cleanup.receipts import DECISION_RECOVERY_WATERMARK
 from rust_cleanup.reclaim import LeaseStatus, TargetCandidate
 from rust_cleanup.timing import Monotonic, Span
 from rust_cleanup.usage import refresh_usage

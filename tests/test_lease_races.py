@@ -77,7 +77,7 @@ class RacingLeases:
         self.registry = registry
         self.held: list[TreeLease] = []
 
-    def probe(self, path: Path) -> LeaseStatus:
+    def inspect(self, path: Path) -> LeaseStatus:
         """Take a shared lease and report the unit as free.
 
         Returns
@@ -151,7 +151,7 @@ def test_a_builder_cannot_touch_the_tree_while_cleanup_deletes_it(
     assert deleter.observed == [LeaseStatus.BUSY], (
         "a builder could acquire the tree during the deletion"
     )
-    assert fixture.registry.probe(fixture.crate / "target") is LeaseStatus.ACQUIRED, (
+    assert fixture.registry.inspect(fixture.crate / "target") is LeaseStatus.ACQUIRED, (
         "the exclusive lease was not released after the deletion"
     )
 
@@ -188,7 +188,7 @@ def test_a_killed_launcher_does_not_release_a_surviving_child_lease(
                 child_pid = int(pid_file.read_text(encoding="utf-8"))
                 wait_for(
                     lambda: (
-                        fixture.registry.probe(fixture.crate / "target")
+                        fixture.registry.inspect(fixture.crate / "target")
                         is LeaseStatus.BUSY
                     ),
                     "the workload did not take its shared lease",
@@ -196,7 +196,8 @@ def test_a_killed_launcher_does_not_release_a_surviving_child_lease(
                 launcher.kill()
                 launcher.wait(timeout=BARRIER_TIMEOUT)
                 assert (
-                    fixture.registry.probe(fixture.crate / "target") is LeaseStatus.BUSY
+                    fixture.registry.inspect(fixture.crate / "target")
+                    is LeaseStatus.BUSY
                 ), "killing the launcher released a lease its child still held"
             finally:
                 if launcher.poll() is None:
@@ -210,7 +211,7 @@ def test_a_killed_launcher_does_not_release_a_surviving_child_lease(
                 os.kill(child_pid, signal.SIGKILL)
     wait_for(
         lambda: (
-            fixture.registry.probe(fixture.crate / "target") is LeaseStatus.ACQUIRED
+            fixture.registry.inspect(fixture.crate / "target") is LeaseStatus.ACQUIRED
         ),
         "the lease outlived the last process holding it",
     )

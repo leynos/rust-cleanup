@@ -40,7 +40,7 @@ class GrantedLeases:
         """Start with no handed-out leases."""
         self.acquired: list[GrantedLease] = []
 
-    def probe(  # ruff: ignore[no-self-use] - implements the lease protocol.
+    def inspect(  # ruff: ignore[no-self-use] - implements the lease protocol.
         self, path: Path
     ) -> LeaseStatus:
         """Report every candidate's lease as free.
@@ -78,7 +78,7 @@ class RefusingLeases:
         """
         self.status = status
 
-    def probe(self, path: Path) -> LeaseStatus:
+    def inspect(self, path: Path) -> LeaseStatus:
         """Report the configured status.
 
         Returns
