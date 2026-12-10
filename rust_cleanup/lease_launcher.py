@@ -23,7 +23,6 @@ an unleased one by itself.
 """
 
 import argparse
-import contextlib
 import errno
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
@@ -32,6 +31,12 @@ import typing as typ
 from pathlib import Path
 
 from rust_cleanup.cargo_dirs import build_lease_units
+from rust_cleanup.lease_handoff import (
+    child_environment,
+    inherit_descriptors,
+    inherited_descriptors,
+    inherited_lease_descriptors,
+)
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
@@ -42,15 +47,6 @@ if typ.TYPE_CHECKING:
 EXIT_REFUSED = 2
 EXIT_NOT_EXECUTABLE = 126
 EXIT_NOT_FOUND = 127
-
-# Named so the call site reads as a policy choice rather than a bare flag: the
-# workload's children must inherit the lease descriptor.
-_INHERITABLE = True
-
-# A supervisor that starts the real workload with ``close_fds=True`` must pass
-# these descriptors explicitly. Publishing their numbers keeps that hand-off
-# possible without guessing.
-LEASE_FDS_VARIABLE = "RUST_CLEANUP_LEASE_FDS"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -163,7 +159,10 @@ def _working_directory_changed(cwd: Path) -> bool:
 
 
 def _outputs_changed(
-    cwd: Path, command: cabc.Sequence[str], units: cabc.Sequence[Path]
+    cwd: Path,
+    command: cabc.Sequence[str],
+    units: cabc.Sequence[Path],
+    environment: cabc.Mapping[str, str],
 ) -> bool:
     """Report whether Cargo's output directories changed after the wait.
 
@@ -179,7 +178,7 @@ def _outputs_changed(
         Whether the start must be refused.
     """
     try:
-        current = build_lease_units(cwd, command, os.environ)
+        current = build_lease_units(cwd, command, environment)
     except LeaseIdentityError as error:
         print(f"rust-cleanup-lease: {error}", file=sys.stderr)
         return True
@@ -194,7 +193,10 @@ def _outputs_changed(
 
 
 def _environment_changed(
-    cwd: Path, command: cabc.Sequence[str], units: cabc.Sequence[Path]
+    cwd: Path,
+    command: cabc.Sequence[str],
+    units: cabc.Sequence[Path],
+    environment: cabc.Mapping[str, str],
 ) -> bool:
     """Report whether the leased environment no longer matches the workload.
 
@@ -210,66 +212,7 @@ def _environment_changed(
             file=sys.stderr,
         )
         return True
-    return _outputs_changed(cwd, command, units)
-
-
-def _inherited_descriptors(
-    leases: cabc.Sequence[Lease],
-) -> tuple[int, ...] | None:
-    """Make every lease descriptor inheritable and return its number.
-
-    Returns
-    -------
-    tuple[int, ...] | None
-        The descriptor numbers, or ``None`` when the hand-off failed.
-    """
-    descriptors: list[int] = []
-    for lease in leases:
-        for descriptor in lease.descriptors:
-            try:
-                os.set_inheritable(descriptor, _INHERITABLE)
-            except OSError:
-                print(
-                    "rust-cleanup-lease: cannot pass the build-tree lease to "
-                    "the workload",
-                    file=sys.stderr,
-                )
-                return None
-            descriptors.append(descriptor)
-    return tuple(descriptors)
-
-
-def _inherited_lease_descriptors() -> tuple[int, ...]:
-    """Return valid lease descriptors inherited from an outer launcher.
-
-    Returns
-    -------
-    tuple[int, ...]
-        Descriptors named by ``RUST_CLEANUP_LEASE_FDS`` that are open.
-    """
-    configured = os.environ.get(LEASE_FDS_VARIABLE, "")
-    descriptors: list[int] = []
-    for value in configured.split(","):
-        try:
-            descriptor = int(value)
-            os.fstat(descriptor)
-        except ValueError, OSError:
-            continue
-        descriptors.append(descriptor)
-    return tuple(descriptors)
-
-
-def _child_environment(descriptors: cabc.Sequence[int]) -> dict[str, str]:
-    """Return the workload environment naming the inherited descriptors.
-
-    Returns
-    -------
-    dict[str, str]
-        The launcher's environment with the descriptor numbers published.
-    """
-    environment = dict(os.environ)
-    environment[LEASE_FDS_VARIABLE] = ",".join(str(fd) for fd in descriptors)
-    return environment
+    return _outputs_changed(cwd, command, units, environment)
 
 
 def _wait_for(process: subprocess.Popen) -> int:
@@ -289,7 +232,11 @@ def _wait_for(process: subprocess.Popen) -> int:
             continue
 
 
-def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
+def _run(
+    command: cabc.Sequence[str],
+    leases: cabc.Sequence[Lease],
+    environment: cabc.Mapping[str, str],
+) -> int:
     """Run ``command`` with the lease descriptors inherited by every child.
 
     Parameters
@@ -298,6 +245,8 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
         Workload command words.
     leases : collections.abc.Sequence[Lease]
         Held leases whose descriptors are passed to the child.
+    environment : collections.abc.Mapping[str, str]
+        The launcher's environment snapshot.
 
     Returns
     -------
@@ -310,18 +259,16 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
         If starting the workload fails for a reason other than a known
         shell-style status.
     """
-    own = _inherited_descriptors(leases)
+    own = inherited_descriptors(leases)
     if own is None:
         return EXIT_REFUSED
-    inherited = _inherited_lease_descriptors()
-    for descriptor in inherited:
-        with contextlib.suppress(OSError):
-            os.set_inheritable(descriptor, _INHERITABLE)
+    inherited = inherited_lease_descriptors(environment)
+    inherit_descriptors(inherited)
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
-    environment = _child_environment(descriptors)
+    environment_for_child = child_environment(environment, descriptors)
     try:
         with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - operator's argv, no shell.
-            list(command), env=environment, pass_fds=descriptors
+            list(command), env=environment_for_child, pass_fds=descriptors
         ) as process:
             status = _wait_for(process)
     except FileNotFoundError:
@@ -345,13 +292,19 @@ def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
     return status if status >= 0 else 128 - status
 
 
-def main(argv: cabc.Sequence[str] | None = None) -> int:
+def main(
+    argv: cabc.Sequence[str] | None = None,
+    *,
+    lease_registry: LeaseRegistry | None = None,
+) -> int:
     """Run one workload under shared leases and return its status.
 
     Parameters
     ----------
     argv : collections.abc.Sequence[str] | None, default=None
         Command-line arguments; ``None`` reads :data:`sys.argv`.
+    lease_registry : LeaseRegistry | None, default=None
+        Registry to acquire from. ``None`` selects the default user registry.
 
     Returns
     -------
@@ -361,8 +314,9 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     command = _command_words(args.command)
     cwd = Path.cwd()
+    environment = dict(os.environ)
     try:
-        units = build_lease_units(cwd, command, os.environ)
+        units = build_lease_units(cwd, command, environment)
     except LeaseIdentityError as error:
         print(f"rust-cleanup-lease: {error}", file=sys.stderr)
         return EXIT_REFUSED
@@ -373,7 +327,7 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     if not command:
         print("rust-cleanup-lease: no workload command was given", file=sys.stderr)
         return EXIT_REFUSED
-    registry = LeaseRegistry()
+    registry = lease_registry or LeaseRegistry()
     status, leases = _acquire_all(registry, units, wait=not args.no_wait)
     if status is not LeaseStatus.ACQUIRED:
         print(
@@ -382,9 +336,9 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
         )
         return EXIT_REFUSED
     try:
-        if _environment_changed(cwd, command, units):
+        if _environment_changed(cwd, command, units, environment):
             return EXIT_REFUSED
-        return _run(command, leases)
+        return _run(command, leases, environment)
     finally:
         for lease in leases:
             lease.release()

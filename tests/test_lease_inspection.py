@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from rust_cleanup.lease_inspection import inspect_lock, lock_table_identities
+from rust_cleanup.lease_marker import MARKER_CONTENT, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_sidecar import digest, publish_unit
 from rust_cleanup.reclaim import LeaseStatus
@@ -129,6 +130,21 @@ class _CloseFailingOS:
         raise OSError(errno.EIO, "close failed")
 
 
+def test_a_failed_publication_reports_an_absent_sidecar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The advisory publication reports whether the sidecar is present."""
+    monkeypatch.setattr(
+        "rust_cleanup.lease_sidecar._write_bytes", lambda *_arguments: False
+    )
+    directory = tmp_path / "leases"
+    directory.mkdir()
+    unit = _unit(tmp_path)
+
+    assert not publish_unit(directory, unit), "a failed publication reported a sidecar"
+    assert not list(directory.glob("*.unit")), "a failed write published a sidecar"
+
+
 def test_a_sidecar_close_failure_is_non_fatal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -158,8 +174,46 @@ def test_a_stale_pid_temporary_file_does_not_block_publication(
     stale = directory / f".{sidecar.name}.{os.getpid()}.tmp"
     stale.write_text("stale", encoding="utf-8")
 
-    publish_unit(directory, unit)
+    published = publish_unit(directory, unit)
 
+    assert published, "publication reported no sidecar"
     assert sidecar.read_text(encoding="utf-8") == f"{unit}\n", (
         "the sidecar was not published past a stale temporary file"
     )
+
+
+def test_the_planning_cache_uses_an_injected_clock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A planning pass re-reads the table only after the clock advances."""
+    reads: list[int] = []
+
+    def identities() -> frozenset[str]:
+        """Return an empty lock table and record the read.
+
+        Returns
+        -------
+        frozenset[str]
+            No held inode identities.
+        """
+        reads.append(1)
+        return frozenset()
+
+    monkeypatch.setattr("rust_cleanup.lease_registry.lock_table_identities", identities)
+    now = [0.0]
+    registry = LeaseRegistry(tmp_path / "leases", monotonic=lambda: now[0])
+    registry.directory.mkdir(mode=0o700)
+    registry.directory.chmod(0o700)
+    (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
+    unit = _unit(tmp_path)
+
+    registry.begin_inspection()
+    try:
+        registry.inspect(unit)
+        registry.inspect(unit)
+        assert len(reads) == 1, "the pass read the lock table more than once"
+        now[0] = 2.0
+        registry.inspect(unit)
+        assert len(reads) == 2, "an advanced clock did not refresh the snapshot"
+    finally:
+        registry.end_inspection()

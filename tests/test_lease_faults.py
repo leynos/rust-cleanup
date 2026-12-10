@@ -280,7 +280,7 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
     monkeypatch.setattr(os, "set_inheritable", refuse)
 
     try:
-        assert _run(["true"], [lease]) == EXIT_REFUSED, (
+        assert _run(["true"], [lease], {}) == EXIT_REFUSED, (
             "a failed descriptor hand-off was not refused"
         )
     finally:

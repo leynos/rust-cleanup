@@ -1,10 +1,7 @@
 """Contracts for the managed workload launcher.
 
-The launcher is where a build takes its shared lease: it resolves Cargo's
-output directories before starting work, acquires every unit in a stable
-order, and passes the descriptors into the workload so the lease lasts as long
-as any process that inherited it. These cases drive the command line against
-real temporary workspaces and real child processes.
+The launcher takes shared leases before starting work, in a stable order, and
+passes descriptors on so protection lasts for inheriting processes.
 """
 
 import os
@@ -320,17 +317,23 @@ def test_an_alias_refuses_before_the_workload_starts(
     assert "alias" in capsys.readouterr().err, "the refusal did not name the alias"
 
 
-def test_an_unused_alias_does_not_block_a_build(workspace: Path) -> None:
+def test_an_unused_alias_does_not_block_a_build(
+    workspace: Path, tmp_path: Path
+) -> None:
     """An alias that the invocation does not name leaves the build unaffected."""
     executable, marker = _fake_cargo(workspace)
+    registry = LeaseRegistry(tmp_path / "injected")
     config = workspace / ".cargo"
     config.mkdir()
     (config / "config.toml").write_text('[alias]\nother = "build"\n', encoding="utf-8")
 
-    status = main(["--", str(executable), "build"])
+    status = main(["--", str(executable), "build"], lease_registry=registry)
 
     assert status == 0, "an unused alias blocked a normal build"
     assert marker.exists(), "the workload did not start"
+    assert list(registry.directory.glob("*.lock")), (
+        "the launcher did not acquire from the injected registry"
+    )
 
 
 def test_changed_output_settings_refuse_the_start(

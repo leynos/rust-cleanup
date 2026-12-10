@@ -30,8 +30,18 @@ def digest(unit: Path) -> str:
     return hashlib.sha256(os.fsencode(str(unit))).hexdigest()
 
 
-def publish_unit(directory: Path, unit: Path) -> None:
-    """Record ``unit`` beside its digest, once and never round-robin."""
+def publish_unit(directory: Path, unit: Path) -> bool:
+    """Record ``unit`` beside its digest, once and never round-robin.
+
+    Publication is advisory and best-effort: no failure escapes, because the
+    lock remains safe without a resolvable sidecar.
+
+    Returns
+    -------
+    bool
+        Whether the sidecar is present after the call, either newly linked or
+        already published by an earlier holder.
+    """
     sidecar = directory / f"{digest(unit)}{UNIT_SUFFIX}"
     temporary = sidecar.with_name(
         f".{sidecar.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
@@ -43,24 +53,43 @@ def publish_unit(directory: Path, unit: Path) -> None:
             0o600,
         )
     except OSError:
-        return
+        return False
+    written = False
     published = False
     try:
-        published = _write_bytes(descriptor, os.fsencode(str(unit)) + b"\n")
-        if published:
+        written = _write_bytes(descriptor, os.fsencode(str(unit)) + b"\n")
+        if written:
             os.fsync(descriptor)
     except OSError:
-        published = False
+        written = False
     finally:
         # A close failure says nothing about the lock's safety, and it must
         # not escape to the caller, which has just opened the lock descriptor.
         with contextlib.suppress(OSError):
             os.close(descriptor)
-        if published:
-            with contextlib.suppress(OSError):
-                os.link(temporary, sidecar)
+        if written:
+            published = _link_sidecar(temporary, sidecar)
         with contextlib.suppress(OSError):
             temporary.unlink()
+    return published
+
+
+def _link_sidecar(temporary: Path, sidecar: Path) -> bool:
+    """Link the complete temporary file into place.
+
+    Returns
+    -------
+    bool
+        Whether the sidecar exists, including when an earlier holder already
+        published the same digest.
+    """
+    try:
+        os.link(temporary, sidecar)
+    except FileExistsError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 def _write_bytes(descriptor: int, data: bytes) -> bool:

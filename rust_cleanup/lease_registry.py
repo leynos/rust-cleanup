@@ -21,8 +21,6 @@ exclusive lease without waiting. ``flock`` reports an incompatible holder as
 unknown rather than as free, so the cleaner preserves the tree.
 """
 
-import contextlib
-import errno
 import fcntl
 import os
 import stat
@@ -37,6 +35,9 @@ from rust_cleanup.lease_inspection import (
     lock_table_identities,
     readable_registry,
 )
+from rust_cleanup.lease_lock import close_all as _close_all
+from rust_cleanup.lease_lock import flock_descriptor as _flock
+from rust_cleanup.lease_lock import inside as _inside
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -49,15 +50,11 @@ from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.state import default_state_path
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 REGISTRY_DIR_NAME = "leases"
 LOCK_SUFFIX = ".lock"
-
-# ``flock`` reports an incompatible holder as ``EWOULDBLOCK``, which is
-# ``EAGAIN`` on Linux. Every other error - an unsupported mount, an exhausted
-# lock table, a bad descriptor - leaves the question unanswered.
-_HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
 
 
 def default_registry_path() -> Path:
@@ -81,15 +78,24 @@ class LeaseRegistry:
         unit sidecars.
     """
 
-    def __init__(self, directory: Path | None = None) -> None:
+    def __init__(
+        self,
+        directory: Path | None = None,
+        *,
+        monotonic: cabc.Callable[[], float] | None = None,
+    ) -> None:
         """Bind the registry directory, defaulting beside the cleanup state.
 
         Parameters
         ----------
         directory : pathlib.Path | None, default=None
             Registry directory. ``None`` selects :func:`default_registry_path`.
+        monotonic : collections.abc.Callable[[], float] | None, default=None
+            Clock for the planning-pass lock-table cache. ``None`` selects
+            :func:`time.monotonic`.
         """
         self.directory = directory or default_registry_path()
+        self._monotonic = monotonic or time.monotonic
         self._lock_table_cache: tuple[float, frozenset[str] | None] | None = None
         self._inspection_active = False
 
@@ -154,7 +160,7 @@ class LeaseRegistry:
         """
         if not self._inspection_active:
             return lock_table_identities()
-        now = time.monotonic()
+        now = self._monotonic()
         cache = self._lock_table_cache
         if cache is not None and now - cache[0] < 1.0:
             return cache[1]
@@ -249,6 +255,7 @@ class LeaseRegistry:
             if descriptor is None:
                 _close_all(descriptors)
                 return LeaseStatus.UNKNOWN, []
+            self._publish_unit(target)
             try:
                 status = _flock(descriptor, operation, wait=wait)
             except BaseException:
@@ -280,7 +287,7 @@ class LeaseRegistry:
         return unit, candidate, registry
 
     def _open_if_usable(self, unit: Path) -> int | None:
-        """Return a validated lock descriptor when the registry is usable.
+        """Prepare the registry and open its validated lock descriptor.
 
         Returns
         -------
@@ -288,12 +295,15 @@ class LeaseRegistry:
             The lock descriptor, or ``None`` when the registry or entry is
             unusable.
         """
-        if not self._is_usable():
+        if not self._prepare_registry():
             return None
         return self._open_lock(unit)
 
-    def _is_usable(self) -> bool:
-        """Return whether the registry is private, owned, and versioned.
+    def _prepare_registry(self) -> bool:
+        """Create and tighten the private registry, then ensure its marker.
+
+        The command path may create the directory and marker; the planning
+        query never calls this method.
 
         Returns
         -------
@@ -302,10 +312,10 @@ class LeaseRegistry:
         """
         if not prepare_private_directory(self.directory):
             return False
-        return self._has_compatible_marker()
+        return self._ensure_marker()
 
-    def _has_compatible_marker(self) -> bool:
-        """Return whether the registry carries the expected version marker.
+    def _ensure_marker(self) -> bool:
+        """Return whether the version marker matches, creating it if absent.
 
         Returns
         -------
@@ -321,7 +331,7 @@ class LeaseRegistry:
         return create_marker(marker)
 
     def _open_lock(self, unit: Path) -> int | None:
-        """Open and validate the persistent lock file for ``unit``.
+        """Open and validate the persistent lock, tightening its mode.
 
         Returns
         -------
@@ -346,49 +356,14 @@ class LeaseRegistry:
         except OSError:
             os.close(descriptor)
             return None
-        publish_unit(self.directory, unit)
         return descriptor
 
+    def _publish_unit(self, unit: Path) -> bool:
+        """Publish the advisory unit sidecar for an acquired lock.
 
-def _close_all(descriptors: list[int]) -> None:
-    """Close every descriptor in a partial acquisition."""
-    for descriptor in descriptors:
-        with contextlib.suppress(OSError):
-            os.close(descriptor)
-
-
-def _inside(registry: Path, candidate: Path) -> bool:
-    """Report whether ``registry`` is the candidate or lies below it.
-
-    Returns
-    -------
-    bool
-        Whether deleting the candidate would remove the registry.
-    """
-    return registry == candidate or candidate in registry.parents
-
-
-def _flock(descriptor: int, operation: int, *, wait: bool) -> LeaseStatus:
-    """Apply one ``flock`` operation, mapping every failure honestly.
-
-    Returns
-    -------
-    LeaseStatus
-        ``ACQUIRED``, ``BUSY``, or ``UNKNOWN``. Waiting calls retry after a
-        signal interrupts the lock; non-waiting calls never block.
-    """
-    while True:
-        try:
-            fcntl.flock(descriptor, operation if wait else operation | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return LeaseStatus.BUSY
-        except InterruptedError:
-            if not wait:
-                return LeaseStatus.BUSY
-            continue
-        except OSError as error:
-            return (
-                LeaseStatus.BUSY if error.errno in _HELD_ERRNOS else LeaseStatus.UNKNOWN
-            )
-        else:
-            return LeaseStatus.ACQUIRED
+        Returns
+        -------
+        bool
+            Whether the sidecar is present after the call.
+        """
+        return publish_unit(self.directory, unit)

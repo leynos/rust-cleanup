@@ -11,6 +11,7 @@ import errno
 import fcntl
 import hashlib
 import os
+import stat
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - real child processes prove lock lifetime.
 import sys
 import typing as typ
@@ -180,6 +181,36 @@ def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
     assert sidecar.read_text(encoding="utf-8") == f"{unit}\n", (
         "the operator-resolvable unit sidecar was not written once"
     )
+
+
+def test_inspection_creates_no_registry_state(tmp_path: Path) -> None:
+    """The planning query creates no directory, marker, lock, or sidecar."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = _unit(tmp_path)
+
+    assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
+        "an absent registry was not reported as free"
+    )
+    assert not registry.directory.exists(), "inspection created registry state"
+
+
+def test_acquisition_prepares_the_registry_and_marker(tmp_path: Path) -> None:
+    """Only the acquisition path creates and tightens the registry."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = _unit(tmp_path)
+
+    _lease(registry, unit).release()
+
+    assert stat.S_IMODE(registry.directory.stat().st_mode) == 0o700, (
+        "the registry directory was not made private"
+    )
+    marker = registry.directory / MARKER_NAME
+    assert marker.read_text(encoding="utf-8") == MARKER_CONTENT, (
+        "the acquisition path did not create the version marker"
+    )
+    lock = _lock_path(registry, unit)
+    assert lock.exists(), "the lock file was not created"
+    assert lock.with_suffix(".unit").exists(), "the sidecar was not published"
 
 
 def test_a_symlinked_lock_file_is_reported_as_unknown(tmp_path: Path) -> None:
