@@ -113,28 +113,34 @@ def _build_settings(path: Path, data: dict[str, object]) -> dict[str, str]:
     return settings
 
 
-def _cargo_home(cwd: Path, environment: cabc.Mapping[str, str]) -> Path:
-    """Return the Cargo home directory the configuration lookup reads.
+def _cargo_home(cwd: Path, environment: cabc.Mapping[str, str]) -> tuple[Path, Path]:
+    """Return the Cargo home config directory and its relative-value base.
+
+    The base keeps the configured spelling, because Cargo joins a relative
+    setting to the configured home's parent before following any symlink.
 
     Returns
     -------
-    pathlib.Path
-        The configured or default Cargo home.
+    tuple[pathlib.Path, pathlib.Path]
+        The directory holding ``config.toml`` and the base for relative
+        values.
 
     Raises
     ------
     LeaseIdentityError
-        If a relative ``CARGO_HOME`` cannot be anchored or no home is known.
+        If no home is known.
     """
     configured = environment.get(CARGO_HOME_VARIABLE)
     if configured:
         raw = Path(configured)
-        return canonical_path(raw if raw.is_absolute() else cwd / raw)
+        located = raw if raw.is_absolute() else cwd / raw
+        return canonical_path(located), located.parent
     try:
-        return user_home(environment) / ".cargo"
+        home = user_home(environment)
     except CleanupError as error:
         msg = f"cannot locate Cargo home: {error}"
         raise LeaseIdentityError(msg) from error
+    return home / ".cargo", home
 
 
 def _config_in(directory: Path) -> Path | None:
@@ -167,11 +173,11 @@ def _config_candidates(
     list[tuple[pathlib.Path, pathlib.Path]]
         ``(base, config)`` pairs. Later entries override earlier ones.
     """
-    cargo_home = _cargo_home(cwd, environment)
+    cargo_home, cargo_home_base = _cargo_home(cwd, environment)
     candidates: list[tuple[Path, Path]] = []
     selected = _config_in(cargo_home)
     if selected is not None:
-        candidates.append((cargo_home.parent, selected))
+        candidates.append((cargo_home_base, selected))
     for directory in reversed((cwd, *cwd.parents)):
         selected = _config_in(directory / ".cargo")
         if selected is not None:

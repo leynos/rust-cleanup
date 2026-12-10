@@ -287,6 +287,29 @@ def test_a_wrapper_cargo_home_selects_its_config(tmp_path: Path) -> None:
     )
 
 
+def test_a_symlinked_cargo_home_keeps_its_configured_base(tmp_path: Path) -> None:
+    """A relative setting joins the configured home spelling, as Cargo does."""
+    workspace = make_workspace(tmp_path / "ws")
+    real = tmp_path / "state" / "cargo"
+    real.mkdir(parents=True)
+    (real / "config.toml").write_text(
+        '[build]\ntarget-dir = "from-home"\n', encoding="utf-8"
+    )
+    link = tmp_path / "links" / "cargo"
+    link.parent.mkdir()
+    link.symlink_to(real)
+
+    directories = resolve_build_directories(
+        workspace,
+        ("cargo", "build"),
+        cargo_environment(tmp_path, CARGO_HOME=str(link)),
+    )
+
+    assert directories.target_dir == tmp_path / "links" / "from-home", (
+        "the configured Cargo home spelling was replaced by its target"
+    )
+
+
 def test_the_build_units_include_both_resolved_directories(tmp_path: Path) -> None:
     """A split target and build directory each contribute one unit."""
     root = make_workspace(tmp_path / "ws")
@@ -296,3 +319,32 @@ def test_the_build_units_include_both_resolved_directories(tmp_path: Path) -> No
 
     assert root / "target" in units, "the target directory was not leased"
     assert root / "intermediate" in units, "the separate build directory was not leased"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        pytest.param(("-C", "{second}"), id="separate"),
+        pytest.param(("-C={second}",), id="attached-equals"),
+        pytest.param(("-vC", "{second}"), id="cluster"),
+    ],
+)
+def test_cargo_chdir_changes_discovery(
+    tmp_path: Path, options: tuple[str, ...]
+) -> None:
+    """Every spelling of Cargo's ``-C`` is a working directory it observes."""
+    first = make_workspace(tmp_path / "first")
+    second = make_workspace(tmp_path / "second")
+    arguments = (
+        "cargo",
+        *(part.format(second=second) for part in options),
+        "build",
+    )
+
+    directories = resolve_build_directories(
+        first, arguments, cargo_environment(tmp_path)
+    )
+
+    assert directories.target_dir == second / "target", (
+        "Cargo's own directory change was ignored"
+    )

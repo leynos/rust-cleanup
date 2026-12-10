@@ -17,6 +17,7 @@ from lease_support import GrantedLeases, RefusingLeases
 from receipts_support import decode_receipts
 from test_reclamation_support import (
     CUTOFF,
+    RECORDED_IDENTITY,
     ReclaimCase,
     diagnostic_record,
     one_reason,
@@ -28,6 +29,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
+    PROTECT_PATH_UNIDENTIFIED,
 )
 from rust_cleanup.filesystem import path_identity
 from rust_cleanup.lease_registry import LeaseRegistry
@@ -141,7 +143,10 @@ def _two_candidate_plan(tmp_path: Path) -> FilesystemPlan:
     """
     candidates = [
         TargetCandidate(
-            make_target(tmp_path, name, 0.0), synthetic_identity(tmp_path), 0.0
+            make_target(tmp_path, name, 0.0),
+            synthetic_identity(tmp_path),
+            0.0,
+            RECORDED_IDENTITY,
         )
         for name in ("first-crate", "second-crate")
     ]
@@ -212,6 +217,20 @@ def test_a_refused_lease_preserves_the_candidate(
 
     assert not deleter.deleted, "a candidate with a refused lease was deleted"
     one_reason(plan.diagnostics, reason)
+
+
+def test_a_candidate_without_a_recorded_identity_is_preserved(
+    tmp_path: Path,
+) -> None:
+    """An unidentifiable path cannot be shown to hold the planned directory."""
+    target = make_target(tmp_path, "crate", 1)
+    candidate = TargetCandidate(target, synthetic_identity(tmp_path), 0.0)
+    plan = FilesystemPlan(diagnostic_record(tmp_path), [candidate], CUTOFF, None)
+
+    deleter = reclaim(plan, ReclaimCase(0.0))
+
+    assert not deleter.deleted, "a candidate without an identity was deleted"
+    one_reason(plan.diagnostics, PROTECT_PATH_UNIDENTIFIED)
 
 
 def test_the_exclusive_lease_is_held_through_the_deletion(tmp_path: Path) -> None:

@@ -148,24 +148,51 @@ def _cargo_chdir(arguments: cabc.Sequence[str]) -> str | None:
         If two different directory changes are named.
     """  # ruff: ignore[docstring-extraneous-exception] - merge_chdir raises it.
     chdir: str | None = None
-    for index, word in enumerate(arguments):
-        attached = _attached_chdir(word)
-        if attached is not None:
-            chdir = merge_chdir(chdir, attached)
-        elif word in CHDIR_FLAGS:
-            chdir = merge_chdir(chdir, option_value(list(arguments), index, word))
+    words = list(arguments)
+    for index, word in enumerate(words):
+        selected, attached = _attached_chdir(word)
+        if not selected:
+            continue
+        value = attached if attached is not None else option_value(words, index, word)
+        chdir = merge_chdir(chdir, value)
     return chdir
 
 
-def _attached_chdir(word: str) -> str | None:
-    """Return a directory attached to ``-C`` or ``--chdir=``, if any.
+def _attached_chdir(word: str) -> tuple[bool, str | None]:
+    """Return whether ``word`` selects ``-C`` and any attached value.
+
+    A short cluster may end in ``C`` with its value in the next argument, as
+    in ``-vC /work``. An attached value may carry one leading ``=``, which
+    Cargo accepts and ignores.
 
     Returns
     -------
-    str | None
-        The attached directory, or ``None``.
+    tuple[bool, str | None]
+        Whether ``word`` names ``-C``, and its attached value when present.
     """
-    for prefix in ("--chdir=", "-C"):
-        if word.startswith(prefix) and word != prefix:
-            return word.removeprefix(prefix)
-    return None
+    if word.startswith("--chdir="):
+        return True, word.removeprefix("--chdir=")
+    if word in CHDIR_FLAGS:
+        return True, None
+    return _cluster_chdir(word)
+
+
+def _cluster_chdir(word: str) -> tuple[bool, str | None]:
+    """Return the ``-C`` option embedded in a short option cluster.
+
+    Returns
+    -------
+    tuple[bool, str | None]
+        Whether the cluster names ``-C``, and its attached value when present.
+    """
+    if word == "-" or word.startswith("--"):
+        return False, None
+    if not word.startswith("-"):
+        return False, None
+    position = word[1:].find("C")
+    if position < 0:
+        return False, None
+    value = word[position + 2 :]
+    if not value:
+        return True, None
+    return True, value.removeprefix("=")

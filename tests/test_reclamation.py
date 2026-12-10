@@ -20,6 +20,7 @@ from conftest import make_target, synthetic_identity
 from deletion_support import FailingDeleter
 from test_reclamation_support import (
     CUTOFF,
+    RECORDED_IDENTITY,
     FixedLock,
     ProtectEverything,
     ReclaimCase,
@@ -127,6 +128,7 @@ def test_a_failed_removal_refreshes_usage_before_the_next_decision(
             make_target(tmp_path, f"crate{index}", 1),
             synthetic_identity(tmp_path),
             100.0,
+            RECORDED_IDENTITY,
         )
         for index in range(2)
     ]

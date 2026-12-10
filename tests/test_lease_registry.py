@@ -18,6 +18,7 @@ import typing as typ
 
 import pytest
 from fault_support import fail_with_os_error
+from lease_support import make_unit
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
 from rust_cleanup.lease_registry import (
@@ -62,19 +63,6 @@ def _lock_path(registry: LeaseRegistry, unit: Path) -> Path:
     return registry.directory / f"{digest}.lock"
 
 
-def _unit(tmp_path: Path) -> Path:
-    """Create a plain directory to lease.
-
-    Returns
-    -------
-    pathlib.Path
-        The managed unit.
-    """
-    unit = tmp_path / "build-tree"
-    unit.mkdir()
-    return unit.resolve()
-
-
 def _lease(
     registry: LeaseRegistry,
     unit: Path,
@@ -103,7 +91,7 @@ def test_shared_leases_coexist_and_block_the_exclusive_lease(
 ) -> None:
     """Several builds share a tree; cleanup cannot take it meanwhile."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     first = _lease(registry, unit)
     second = _lease(registry, unit)
@@ -124,7 +112,7 @@ def test_one_released_shared_holder_does_not_release_another(
 ) -> None:
     """Closing one holder's descriptor leaves the other holder protected."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     first = _lease(registry, unit)
     second = _lease(registry, unit)
 
@@ -144,7 +132,7 @@ def test_an_exclusive_lease_is_busy_until_its_holder_releases_it(
 ) -> None:
     """The cleaner's own exclusive lease excludes every other acquisition."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     lease = _lease(registry, unit, exclusive=True)
     assert registry.inspect(unit) is LeaseStatus.BUSY, (
@@ -162,7 +150,7 @@ def test_an_exclusive_lease_is_busy_until_its_holder_releases_it(
 def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
     """A lock inode stays in place across acquisitions and a deleted tree."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     _lease(registry, unit).release()
     lock = _lock_path(registry, unit)
     before = lock.stat()
@@ -186,7 +174,7 @@ def test_lock_files_are_not_rotated_or_replaced(tmp_path: Path) -> None:
 def test_inspection_creates_no_registry_state(tmp_path: Path) -> None:
     """The planning query creates no directory, marker, lock, or sidecar."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "an absent registry was not reported as free"
@@ -197,7 +185,7 @@ def test_inspection_creates_no_registry_state(tmp_path: Path) -> None:
 def test_acquisition_prepares_the_registry_and_marker(tmp_path: Path) -> None:
     """Only the acquisition path creates and tightens the registry."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     _lease(registry, unit).release()
 
@@ -216,7 +204,7 @@ def test_acquisition_prepares_the_registry_and_marker(tmp_path: Path) -> None:
 def test_a_symlinked_lock_file_is_reported_as_unknown(tmp_path: Path) -> None:
     """A link cannot redirect the registry onto another file."""
     registry = _usable_registry(tmp_path)
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     victim = tmp_path / "victim"
     victim.write_text("unchanged", encoding="utf-8")
     _lock_path(registry, unit).symlink_to(victim)
@@ -233,7 +221,7 @@ def test_a_registry_inside_a_deletion_candidate_is_refused(
     tmp_path: Path,
 ) -> None:
     """Deleting the candidate would remove the lock the cleaner holds."""
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     registry = LeaseRegistry(unit / "leases")
 
     status, lease = registry.try_exclusive(unit)
@@ -249,10 +237,16 @@ def test_an_incompatible_registry_marker_is_unknown(tmp_path: Path) -> None:
     registry.directory.mkdir(mode=0o700)
     registry.directory.chmod(0o700)
     (registry.directory / MARKER_NAME).write_text("another version\n", encoding="utf-8")
+    unit = make_unit(tmp_path, "build-tree")
 
-    assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(unit) is LeaseStatus.UNKNOWN, (
         "an incompatible registry was accepted"
     )
+    status, lease = registry.acquire_shared(unit)
+    assert status is LeaseStatus.UNKNOWN, (
+        "an acquisition ignored the incompatible marker"
+    )
+    assert lease is None, "a refused acquisition returned a lease"
 
 
 @pytest.mark.parametrize(
@@ -273,7 +267,7 @@ def test_an_unanswerable_lock_capability_is_unknown(
 
     monkeypatch.setattr("fcntl.flock", fail_with_os_error(message, error_number))
 
-    status, lease = registry.try_exclusive(_unit(tmp_path))
+    status, lease = registry.try_exclusive(make_unit(tmp_path, "build-tree"))
     assert status is LeaseStatus.UNKNOWN, (
         "an unanswerable lock capability was reported as free"
     )
@@ -285,7 +279,7 @@ def test_a_signal_interrupting_a_waiting_lock_is_retried(
 ) -> None:
     """A blocking acquisition retries rather than reporting a busy tree."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     real_flock = fcntl.flock
     calls = {"count": 0}
 
@@ -315,7 +309,7 @@ def test_a_child_process_can_wait_for_the_cleaner_to_finish(
 ) -> None:
     """A managed builder blocks on the exclusive lease, then proceeds."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     marker = tmp_path / "child-ran"
     started = tmp_path / "child-started"
     lease = _lease(registry, unit, exclusive=True)
@@ -353,7 +347,7 @@ def test_an_inherited_descriptor_keeps_protection_after_the_parent_releases(
 ) -> None:
     """The lease survives until the last process holding it exits."""
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     lease = _lease(registry, unit)
     descriptor = lease.descriptor
     os.set_inheritable(descriptor, _INHERITABLE)

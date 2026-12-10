@@ -119,6 +119,47 @@ def test_receipt_retention_tolerates_an_unremovable_entry(tmp_path: Path) -> Non
         sink.close()
 
 
+def test_a_writable_receipt_ancestor_disables_writes(tmp_path: Path) -> None:
+    """A receipt directory below a writable ancestor is refused."""
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o777)
+    warnings: list[str] = []
+    sink = LocalReceipts(shared / "receipts", warn=warnings.append)
+
+    try:
+        _record(sink, tmp_path / "target")
+    finally:
+        sink.close()
+
+    assert warnings, "an untrusted receipt directory produced no warning"
+    assert not list((shared / "receipts").glob("*.jsonl")), (
+        "a receipt was written below a writable ancestor"
+    )
+
+
+def test_a_dangling_receipt_link_does_not_stop_pruning(tmp_path: Path) -> None:
+    """An unreadable entry is skipped while valid receipts are still pruned."""
+    directory = tmp_path / "receipts"
+    directory.mkdir()
+    for index in range(4):
+        old = directory / f"run_old{index}.jsonl"
+        old.write_text("{}\n", encoding="utf-8")
+        os.utime(old, (index, index))
+    (directory / "broken.jsonl").symlink_to(directory / "missing")
+    sink = LocalReceipts(directory, warn=lambda _message: None, keep_files=2)
+
+    try:
+        _record(sink, tmp_path / "target", sweep_id="run_new")
+    finally:
+        sink.close()
+
+    names = sorted(path.name for path in directory.glob("*.jsonl"))
+    assert names == ["broken.jsonl", "run_new.jsonl", "run_old3.jsonl"], (
+        f"a dangling link disabled receipt pruning: {names!r}"
+    )
+
+
 def test_receipt_pruning_survives_a_glob_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

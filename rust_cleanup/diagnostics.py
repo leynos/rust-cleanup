@@ -259,6 +259,7 @@ PROTECT_USAGE_UNAVAILABLE = "usage-unavailable"
 PROTECT_LEASE_HELD = "lease-held"
 PROTECT_LEASE_UNKNOWN = "lease-unknown"
 PROTECT_PATH_REPLACED = "path-replaced"
+PROTECT_PATH_UNIDENTIFIED = "path-unidentified"
 
 # Decisions a cleanup pass can produce. They live beside the protection reasons
 # so domain modules name their own outcomes without importing the receipt

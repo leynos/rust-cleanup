@@ -21,6 +21,7 @@ exclusive lease without waiting. ``flock`` reports an incompatible holder as
 unknown rather than as free, so the cleaner preserves the tree.
 """
 
+import contextlib
 import fcntl
 import os
 import stat
@@ -41,11 +42,11 @@ from rust_cleanup.lease_lock import inside as _inside
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
-    create_marker,
-    read_marker,
+    create_marker_at,
+    read_marker_at,
 )
 from rust_cleanup.lease_sidecar import digest, publish_unit
-from rust_cleanup.private_directory import prepare_private_directory
+from rust_cleanup.private_directory import open_private_directory
 from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.state import default_state_path
 
@@ -55,6 +56,16 @@ if typ.TYPE_CHECKING:
 
 REGISTRY_DIR_NAME = "leases"
 LOCK_SUFFIX = ".lock"
+
+__all__ = [
+    "LOCK_SUFFIX",
+    "MARKER_CONTENT",
+    "MARKER_NAME",
+    "REGISTRY_DIR_NAME",
+    "Lease",
+    "LeaseRegistry",
+    "default_registry_path",
+]
 
 
 def default_registry_path() -> Path:
@@ -229,7 +240,16 @@ class LeaseRegistry:
             if operation == fcntl.LOCK_EX
             else tuple(dict.fromkeys((unit, candidate)))
         )
-        status, descriptors = self._lock_targets(targets, operation, wait=wait)
+        directory_fd = self._prepare_registry()
+        if directory_fd is None:
+            return LeaseStatus.UNKNOWN, None
+        try:
+            status, descriptors = self._lock_targets(
+                targets, operation, wait=wait, directory_fd=directory_fd
+            )
+        finally:
+            with contextlib.suppress(OSError):
+                os.close(directory_fd)
         if status is not LeaseStatus.ACQUIRED or not descriptors:
             return status, None
         return LeaseStatus.ACQUIRED, Lease(
@@ -240,7 +260,12 @@ class LeaseRegistry:
         )
 
     def _lock_targets(
-        self, targets: tuple[Path, ...], operation: int, *, wait: bool
+        self,
+        targets: tuple[Path, ...],
+        operation: int,
+        *,
+        wait: bool,
+        directory_fd: int,
     ) -> tuple[LeaseStatus, list[int]]:
         """Lock every target, releasing a partial acquisition on failure.
 
@@ -251,11 +276,11 @@ class LeaseRegistry:
         """
         descriptors: list[int] = []
         for target in targets:
-            descriptor = self._open_if_usable(target)
+            descriptor = self._open_lock(target, directory_fd)
             if descriptor is None:
                 _close_all(descriptors)
                 return LeaseStatus.UNKNOWN, []
-            self._publish_unit(target)
+            self._publish_unit(target, directory_fd)
             try:
                 status = _flock(descriptor, operation, wait=wait)
             except BaseException:
@@ -286,35 +311,29 @@ class LeaseRegistry:
             return None
         return unit, candidate, registry
 
-    def _open_if_usable(self, unit: Path) -> int | None:
-        """Prepare the registry and open its validated lock descriptor.
+    def _prepare_registry(self) -> int | None:
+        """Create, tighten, and open the private registry.
+
+        The command path may create the directory and marker; the planning
+        query never calls this method. Every entry that follows is created
+        relative to the returned descriptor, so a pathname swap cannot move
+        the registry between validation and use.
 
         Returns
         -------
         int | None
-            The lock descriptor, or ``None`` when the registry or entry is
-            unusable.
+            An open registry descriptor, or ``None`` when it is unusable.
         """
-        if not self._prepare_registry():
+        descriptor = open_private_directory(self.directory)
+        if descriptor is None:
             return None
-        return self._open_lock(unit)
+        if not self._ensure_marker(descriptor):
+            os.close(descriptor)
+            return None
+        return descriptor
 
-    def _prepare_registry(self) -> bool:
-        """Create and tighten the private registry, then ensure its marker.
-
-        The command path may create the directory and marker; the planning
-        query never calls this method.
-
-        Returns
-        -------
-        bool
-            Whether the registry can hold leases for this account.
-        """
-        if not prepare_private_directory(self.directory):
-            return False
-        return self._ensure_marker()
-
-    def _ensure_marker(self) -> bool:
+    @staticmethod
+    def _ensure_marker(directory_fd: int) -> bool:
         """Return whether the version marker matches, creating it if absent.
 
         Returns
@@ -322,15 +341,15 @@ class LeaseRegistry:
         bool
             Whether the marker matches this version exactly.
         """
-        marker = self.directory / MARKER_NAME
-        content = read_marker(marker)
+        content = read_marker_at(directory_fd)
         if content == MARKER_CONTENT:
             return True
         if content is not None:
             return False
-        return create_marker(marker)
+        return create_marker_at(directory_fd)
 
-    def _open_lock(self, unit: Path) -> int | None:
+    @staticmethod
+    def _open_lock(unit: Path, directory_fd: int) -> int | None:
         """Open and validate the persistent lock, tightening its mode.
 
         Returns
@@ -338,12 +357,13 @@ class LeaseRegistry:
         int | None
             A validated descriptor, or ``None`` when the entry is unsafe.
         """
-        path = self.directory / f"{digest(unit)}{LOCK_SUFFIX}"
+        name = f"{digest(unit)}{LOCK_SUFFIX}"
         try:
             descriptor = os.open(
-                path,
+                name,
                 os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
                 0o600,
+                dir_fd=directory_fd,
             )
         except OSError:
             return None
@@ -358,7 +378,7 @@ class LeaseRegistry:
             return None
         return descriptor
 
-    def _publish_unit(self, unit: Path) -> bool:
+    def _publish_unit(self, unit: Path, directory_fd: int) -> bool:
         """Publish the advisory unit sidecar for an acquired lock.
 
         Returns
@@ -366,4 +386,4 @@ class LeaseRegistry:
         bool
             Whether the sidecar is present after the call.
         """
-        return publish_unit(self.directory, unit)
+        return publish_unit(self.directory, unit, directory_fd=directory_fd)

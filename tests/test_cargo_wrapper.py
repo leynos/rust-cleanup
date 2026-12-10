@@ -248,22 +248,6 @@ def test_cargos_own_separator_hides_the_run_program_options(tmp_path: Path) -> N
     )
 
 
-def test_cargo_chdir_changes_discovery(tmp_path: Path) -> None:
-    """``cargo -C DIR`` is a working directory Cargo observes."""
-    first = make_workspace(tmp_path / "first")
-    second = make_workspace(tmp_path / "second")
-
-    directories = resolve_build_directories(
-        first,
-        ("cargo", "-C", str(second), "build"),
-        cargo_environment(tmp_path),
-    )
-
-    assert directories.target_dir == second / "target", (
-        "Cargo's own directory change was ignored"
-    )
-
-
 def test_a_repeated_relative_directory_change_is_refused(tmp_path: Path) -> None:
     """Nested relative changes compose even when their spelling is identical."""
     workspace = make_workspace(tmp_path / "ws")

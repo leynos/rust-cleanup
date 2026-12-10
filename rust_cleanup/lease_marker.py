@@ -8,12 +8,16 @@ special file cannot block or mislead a cleanup or launch.
 
 import contextlib
 import os
+import secrets
 import stat
 import tempfile
-import typing as typ
+from pathlib import Path
 
-if typ.TYPE_CHECKING:
-    from pathlib import Path
+from rust_cleanup.atomic_publish import (
+    link_into_place,
+    open_temporary,
+    write_all,
+)
 
 MARKER_NAME = "registry-v1"
 MARKER_CONTENT = "rust-cleanup lease registry version 1\n"
@@ -128,3 +132,64 @@ def create_marker(marker: Path) -> bool:
         with contextlib.suppress(OSError):
             (marker.parent / temporary_name).unlink()
     return read_marker(marker) == MARKER_CONTENT
+
+
+def read_marker_at(directory_fd: int, name: str = MARKER_NAME) -> str | None:
+    """Read the version marker relative to an open registry directory.
+
+    Returns
+    -------
+    str | None
+        The marker content, or ``None`` when it is absent or unusable.
+    """
+    try:
+        descriptor = os.open(
+            name,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+            dir_fd=directory_fd,
+        )
+    except OSError:
+        return None
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode):
+            return None
+        data = os.read(descriptor, len(MARKER_CONTENT.encode()) + 1)
+    except OSError:
+        return None
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
+    try:
+        return data.decode("utf-8")
+    except UnicodeError:
+        return None
+
+
+def create_marker_at(directory_fd: int, name: str = MARKER_NAME) -> bool:
+    """Publish the version marker relative to an open registry directory.
+
+    Returns
+    -------
+    bool
+        Whether the marker now has this version's content.
+    """
+    temporary = f".{name}.{secrets.token_hex(8)}.tmp"
+    descriptor = open_temporary(directory_fd, temporary)
+    if descriptor is None:
+        return False
+    written = False
+    try:
+        written = write_all(descriptor, MARKER_CONTENT.encode())
+        if written:
+            os.fsync(descriptor)
+    except OSError:
+        written = False
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
+        if written:
+            written = link_into_place(Path(temporary), Path(name), directory_fd)
+        with contextlib.suppress(OSError):
+            os.unlink(temporary, dir_fd=directory_fd)
+    return written and read_marker_at(directory_fd, name) == MARKER_CONTENT

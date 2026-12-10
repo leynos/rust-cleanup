@@ -11,6 +11,8 @@ import typing as typ
 from pathlib import Path
 from unittest import mock
 
+from lease_support import make_unit
+
 from rust_cleanup.lease_inspection import inspect_lock, lock_table_identities
 from rust_cleanup.lease_marker import MARKER_CONTENT, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
@@ -19,19 +21,6 @@ from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import pytest
-
-
-def _unit(tmp_path: Path) -> Path:
-    """Create a plain directory to lease.
-
-    Returns
-    -------
-    pathlib.Path
-        The managed unit.
-    """
-    unit = tmp_path / "build-tree"
-    unit.mkdir()
-    return unit.resolve()
 
 
 def test_a_shared_lease_keeps_the_exact_unit_after_marker_loss(
@@ -87,10 +76,10 @@ def test_a_sidecar_write_failure_is_non_fatal(
 ) -> None:
     """A failed sidecar write leaves the lock usable and publishes no empty file."""
     monkeypatch.setattr(
-        "rust_cleanup.lease_sidecar._write_bytes", lambda *_arguments: False
+        "rust_cleanup.lease_sidecar.write_all", lambda *_arguments: False
     )
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     status, lease = registry.try_exclusive(unit)
     assert status is LeaseStatus.ACQUIRED, "a sidecar failure refused the lease"
@@ -135,11 +124,11 @@ def test_a_failed_publication_reports_an_absent_sidecar(
 ) -> None:
     """The advisory publication reports whether the sidecar is present."""
     monkeypatch.setattr(
-        "rust_cleanup.lease_sidecar._write_bytes", lambda *_arguments: False
+        "rust_cleanup.lease_sidecar.write_all", lambda *_arguments: False
     )
     directory = tmp_path / "leases"
     directory.mkdir()
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     assert not publish_unit(directory, unit), "a failed publication reported a sidecar"
     assert not list(directory.glob("*.unit")), "a failed write published a sidecar"
@@ -151,7 +140,7 @@ def test_a_sidecar_close_failure_is_non_fatal(
     """A close failure cannot escape publication and refuse the lock."""
     monkeypatch.setattr("rust_cleanup.lease_sidecar.os", _CloseFailingOS())
     registry = LeaseRegistry(tmp_path / "leases")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     status, lease = registry.try_exclusive(unit)
     assert status is LeaseStatus.ACQUIRED, "a close failure refused the lease"
@@ -168,7 +157,7 @@ def test_a_stale_pid_temporary_file_does_not_block_publication(
 ) -> None:
     """A crashed publication cannot disable the sidecar after PID reuse."""
     directory = tmp_path / "leases"
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
     directory.mkdir()
     sidecar = directory / f"{digest(unit)}.unit"
     stale = directory / f".{sidecar.name}.{os.getpid()}.tmp"
@@ -205,7 +194,7 @@ def test_the_planning_cache_uses_an_injected_clock(
     registry.directory.mkdir(mode=0o700)
     registry.directory.chmod(0o700)
     (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
 
     registry.begin_inspection()
     try:

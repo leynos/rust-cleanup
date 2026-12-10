@@ -237,6 +237,7 @@ def _run(
     command: cabc.Sequence[str],
     leases: cabc.Sequence[Lease],
     environment: cabc.Mapping[str, str],
+    lock_directory: Path,
 ) -> int:
     """Run ``command`` with the lease descriptors inherited by every child.
 
@@ -248,6 +249,8 @@ def _run(
         Held leases whose descriptors are passed to the child.
     environment : collections.abc.Mapping[str, str]
         The launcher's environment snapshot.
+    lock_directory : pathlib.Path
+        Registry directory an inherited descriptor must belong to.
 
     Returns
     -------
@@ -263,7 +266,7 @@ def _run(
     own = inherited_descriptors(leases)
     if own is None:
         return EXIT_REFUSED
-    inherited = inherited_lease_descriptors(environment)
+    inherited = inherited_lease_descriptors(environment, lock_directory)
     inherit_descriptors(inherited)
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
     environment_for_child = child_environment(environment, descriptors)
@@ -387,7 +390,9 @@ def _execute(execution: _Execution, *, wait: bool) -> int:
             execution.environment,
         ):
             return EXIT_REFUSED
-        return _run(execution.command, leases, execution.environment)
+        return _run(
+            execution.command, leases, execution.environment, registry.directory
+        )
     finally:
         for lease in leases:
             lease.release()

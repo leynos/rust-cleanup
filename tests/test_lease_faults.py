@@ -13,13 +13,10 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from lease_support import make_unit
 
 from rust_cleanup import lease_registry
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.lease_handoff import (
-    LEASE_FDS_VARIABLE,
-    inherited_lease_descriptors,
-)
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -27,19 +24,6 @@ from rust_cleanup.lease_marker import (
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.private_directory import prepare_private_directory
 from rust_cleanup.reclaim import LeaseStatus
-
-
-def _unit(tmp_path: Path) -> Path:
-    """Create one plain unit directory.
-
-    Returns
-    -------
-    pathlib.Path
-        The resolved unit.
-    """
-    unit = tmp_path / "target"
-    unit.mkdir()
-    return unit.resolve()
 
 
 def _usable_registry(tmp_path: Path) -> LeaseRegistry:
@@ -75,7 +59,7 @@ def test_a_symlinked_registry_directory_is_unusable(tmp_path: Path) -> None:
     link = tmp_path / "leases"
     link.symlink_to(real, target_is_directory=True)
 
-    assert _registry(tmp_path).inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert _registry(tmp_path).inspect(make_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "a symlinked registry directory was accepted"
     )
 
@@ -125,7 +109,7 @@ def test_a_permissive_directory_that_cannot_be_tightened_is_unusable(
 def test_a_context_managed_lease_releases_once(tmp_path: Path) -> None:
     """The lease context manager closes its descriptor idempotently."""
     registry = _registry(tmp_path)
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path)
     status, lease = registry.acquire_shared(unit)
     assert status is LeaseStatus.ACQUIRED, "a context-managed acquisition failed"
     assert lease is not None, "an acquired lease returned no holder"
@@ -157,7 +141,7 @@ def test_a_cleanup_error_from_identity_resolution_is_unknown(
 
     monkeypatch.setattr(lease_registry, "reclaim_unit", refuse)
 
-    assert registry.inspect(_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
+    assert registry.inspect(make_unit(tmp_path)) is LeaseStatus.UNKNOWN, (
         "a lock without a usable descriptor was accepted"
     )
 
@@ -167,7 +151,7 @@ def test_an_interrupted_lock_closes_its_descriptor(
 ) -> None:
     """A cancellation while waiting does not leak the in-flight descriptor."""
     registry = _registry(tmp_path)
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path)
 
     opened: list[int] = []
 
@@ -199,7 +183,7 @@ def test_an_interrupted_lock_closes_its_descriptor(
 def test_a_fifo_lock_entry_is_unknown(tmp_path: Path) -> None:
     """A special file where the lock belongs cannot be locked."""
     registry = _usable_registry(tmp_path)
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path)
     digest = hashlib.sha256(os.fsencode(str(unit))).hexdigest()
     os.mkfifo(registry.directory / f"{digest}.lock")
 
@@ -213,7 +197,7 @@ def test_a_permission_failure_on_the_lock_is_unknown(
 ) -> None:
     """A descriptor that cannot be secured is not treated as a lease."""
     registry = _registry(tmp_path)
-    unit = _unit(tmp_path)
+    unit = make_unit(tmp_path)
     status, lease = registry.try_exclusive(unit)
     assert status is LeaseStatus.ACQUIRED, "the fixture could not create the lock"
     assert lease is not None, "an acquired lease returned no holder"
@@ -254,7 +238,7 @@ def test_a_non_waiting_interrupt_is_busy(
 
     monkeypatch.setattr(fcntl, "flock", interrupt)
 
-    status, lease = registry.acquire_shared(_unit(tmp_path), wait=False)
+    status, lease = registry.acquire_shared(make_unit(tmp_path), wait=False)
 
     assert status is LeaseStatus.BUSY, "a non-waiting interrupt was not busy"
     assert lease is None, "a busy acquisition returned a lease"
@@ -267,7 +251,7 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
     from rust_cleanup.lease_launcher import EXIT_REFUSED, _run
 
     registry = _registry(tmp_path)
-    status, lease = registry.acquire_shared(_unit(tmp_path))
+    status, lease = registry.acquire_shared(make_unit(tmp_path))
     assert status is LeaseStatus.ACQUIRED, "the first acquisition was not shared"
     assert lease is not None, "an acquired lease returned no holder"
 
@@ -284,29 +268,11 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
     monkeypatch.setattr(os, "set_inheritable", refuse)
 
     try:
-        assert _run(["true"], [lease], {}) == EXIT_REFUSED, (
+        assert _run(["true"], [lease], {}, registry.directory) == EXIT_REFUSED, (
             "a failed descriptor hand-off was not refused"
         )
     finally:
         lease.release()
-
-
-def test_inherited_descriptors_must_name_regular_files(tmp_path: Path) -> None:
-    """Standard streams, pipes, and overflowing numbers are not leases."""
-    descriptor = os.open(tmp_path / "lease", os.O_CREAT | os.O_RDWR, 0o600)
-    read_end, write_end = os.pipe()
-    environment = {
-        LEASE_FDS_VARIABLE: f"0,{read_end},{descriptor},99999999999999999999"
-    }
-
-    try:
-        assert inherited_lease_descriptors(environment) == (descriptor,), (
-            "an invalid inherited descriptor was passed to the workload"
-        )
-    finally:
-        os.close(descriptor)
-        os.close(read_end)
-        os.close(write_end)
 
 
 def test_a_later_acquisition_failure_releases_earlier_leases(

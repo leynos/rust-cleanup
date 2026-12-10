@@ -12,6 +12,20 @@ from rust_cleanup.reclaim import LeaseStatus
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+
+def make_unit(root: Path, name: str = "target") -> Path:
+    """Create and return one plain managed unit.
+
+    Returns
+    -------
+    pathlib.Path
+        The resolved unit directory.
+    """
+    unit = root / name
+    unit.mkdir()
+    return unit.resolve()
+
+
 # A mapping keeps the probe free of a method that only forwards its own field,
 # which DF12's ``trivial-attribute-wrapper`` rejects.
 _REFUSAL_ANSWERS: dict[LeaseStatus, LeaseStatus] = {

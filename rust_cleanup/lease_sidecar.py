@@ -13,6 +13,12 @@ import os
 import secrets
 import typing as typ
 
+from rust_cleanup.atomic_publish import (
+    link_into_place,
+    open_temporary,
+    write_all,
+)
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -30,11 +36,14 @@ def digest(unit: Path) -> str:
     return hashlib.sha256(os.fsencode(str(unit))).hexdigest()
 
 
-def publish_unit(directory: Path, unit: Path) -> bool:
+def publish_unit(
+    directory: Path, unit: Path, *, directory_fd: int | None = None
+) -> bool:
     """Record ``unit`` beside its digest, once and never round-robin.
 
     Publication is advisory and best-effort: no failure escapes, because the
-    lock remains safe without a resolvable sidecar.
+    lock remains safe without a resolvable sidecar. When ``directory_fd`` is
+    supplied, every entry is created relative to that validated descriptor.
 
     Returns
     -------
@@ -46,18 +55,13 @@ def publish_unit(directory: Path, unit: Path) -> bool:
     temporary = sidecar.with_name(
         f".{sidecar.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
     )
-    try:
-        descriptor = os.open(
-            temporary,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
-            0o600,
-        )
-    except OSError:
+    descriptor = open_temporary(directory_fd, temporary)
+    if descriptor is None:
         return False
     written = False
     published = False
     try:
-        written = _write_bytes(descriptor, os.fsencode(str(unit)) + b"\n")
+        written = write_all(descriptor, os.fsencode(str(unit)) + b"\n")
         if written:
             os.fsync(descriptor)
     except OSError:
@@ -68,45 +72,10 @@ def publish_unit(directory: Path, unit: Path) -> bool:
         with contextlib.suppress(OSError):
             os.close(descriptor)
         if written:
-            published = _link_sidecar(temporary, sidecar)
+            published = link_into_place(temporary, sidecar, directory_fd)
         with contextlib.suppress(OSError):
-            temporary.unlink()
+            if directory_fd is None:
+                temporary.unlink()
+            else:
+                os.unlink(temporary, dir_fd=directory_fd)
     return published
-
-
-def _link_sidecar(temporary: Path, sidecar: Path) -> bool:
-    """Link the complete temporary file into place.
-
-    Returns
-    -------
-    bool
-        Whether the sidecar exists, including when an earlier holder already
-        published the same digest.
-    """
-    try:
-        os.link(temporary, sidecar)
-    except FileExistsError:
-        return True
-    except OSError:
-        return False
-    return True
-
-
-def _write_bytes(descriptor: int, data: bytes) -> bool:
-    """Write every byte of ``data`` to ``descriptor``.
-
-    Returns
-    -------
-    bool
-        Whether the complete value was written.
-    """
-    offset = 0
-    while offset < len(data):
-        try:
-            written = os.write(descriptor, data[offset:])
-        except OSError:
-            return False
-        if written <= 0:
-            return False
-        offset += written
-    return True

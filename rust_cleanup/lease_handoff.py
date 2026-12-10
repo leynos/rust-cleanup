@@ -19,6 +19,7 @@ import typing as typ
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
     from rust_cleanup.lease_handle import Lease
 
@@ -65,32 +66,33 @@ def inherit_descriptors(descriptors: cabc.Iterable[int]) -> None:
 
 
 def inherited_lease_descriptors(
-    environment: cabc.Mapping[str, str],
+    environment: cabc.Mapping[str, str], lock_directory: Path
 ) -> tuple[int, ...]:
     """Return validated lease descriptors inherited from an outer launcher.
 
     Returns
     -------
     tuple[int, ...]
-        Open regular-file descriptors above the standard streams that are
-        named by ``RUST_CLEANUP_LEASE_FDS``.
+        Open registry lock-file descriptors above the standard streams that
+        are named by ``RUST_CLEANUP_LEASE_FDS``.
     """
     configured = environment.get(LEASE_FDS_VARIABLE, "")
     descriptors: list[int] = []
     for value in configured.split(","):
-        descriptor = _validated_descriptor(value)
+        descriptor = _validated_descriptor(value, lock_directory)
         if descriptor is not None:
             descriptors.append(descriptor)
     return tuple(descriptors)
 
 
-def _validated_descriptor(value: str) -> int | None:
+def _validated_descriptor(value: str, lock_directory: Path) -> int | None:
     """Return ``value`` as a plausible lease descriptor.
 
     Returns
     -------
     int | None
-        A regular-file descriptor above the standard streams, or ``None``.
+        A registry lock-file descriptor above the standard streams, or
+        ``None``.
     """
     try:
         descriptor = int(value)
@@ -99,7 +101,31 @@ def _validated_descriptor(value: str) -> int | None:
         return None
     if descriptor < _FIRST_LEASE_DESCRIPTOR or not stat.S_ISREG(status.st_mode):
         return None
+    if not _names_registry_lock(status, lock_directory):
+        return None
     return descriptor
+
+
+def _names_registry_lock(status: os.stat_result, lock_directory: Path) -> bool:
+    """Report whether ``status`` names one of the registry's lock files.
+
+    Returns
+    -------
+    bool
+        Whether the device and inode match a persistent ``.lock`` entry.
+    """
+    try:
+        entries = tuple(lock_directory.glob("*.lock"))
+    except OSError:
+        return False
+    for entry in entries:
+        try:
+            candidate = entry.stat()
+        except OSError:
+            continue
+        if (candidate.st_dev, candidate.st_ino) == (status.st_dev, status.st_ino):
+            return True
+    return False
 
 
 def child_environment(

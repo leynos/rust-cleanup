@@ -17,6 +17,7 @@ once and disables receipts for that sweep rather than raising.
 import contextlib
 import dataclasses
 import json
+import operator
 import os
 import re
 import typing as typ
@@ -33,6 +34,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
+    PROTECT_PATH_UNIDENTIFIED,
     PROTECT_RECENT,
     PROTECT_REVALIDATION_CHANGED,
     PROTECT_UNKNOWN_ACTIVITY,
@@ -66,6 +68,7 @@ DECISIONS = frozenset({
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
+    PROTECT_PATH_UNIDENTIFIED,
 })
 
 MODES = frozenset({"normal", "pressure", "critical", "unknown"})
@@ -350,16 +353,20 @@ class LocalReceipts:
     def _prune_old_files(self) -> None:
         """Unlink the oldest receipt files beyond the retention bound."""
         try:
-            candidates = sorted(
-                _receipt_files(self.directory),
-                key=lambda path: path.stat().st_mtime,
-                reverse=True,
-            )
+            entries = list(_receipt_files(self.directory))
         except OSError:
             return
+        readable: list[tuple[float, Path]] = []
+        for path in entries:
+            try:
+                readable.append((path.stat().st_mtime, path))
+            except OSError:
+                # A dangling link or vanished entry must not disable pruning.
+                continue
+        readable.sort(key=operator.itemgetter(0), reverse=True)
         # Keep one slot for the file about to be opened, so the retained
         # total stays within ``keep_files`` including the current sweep.
-        retained = candidates[max(self.keep_files - 1, 0) :]
+        retained = [path for _mtime, path in readable[max(self.keep_files - 1, 0) :]]
         for stale in retained:
             try:
                 stale.unlink()

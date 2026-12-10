@@ -4,11 +4,8 @@ Two modules script the same deletion pass: one pins the order of the
 pre-deletion checks and the reason each failed check records, the other pins
 the evidence and scope failures. They share one candidate builder and one
 reclaimer harness here so a later split cannot quietly fork the plan layout and
-let the two modules assert against different deletion passes.
-
-This follows the suite's established naming for helper modules that are
-collected but contribute no contracts of their own, as
-``test_yaml_task_utils.py`` does for the role tests.
+let the two modules assert against different deletion passes. The module adds
+no contracts of its own.
 """
 
 import dataclasses
@@ -35,6 +32,7 @@ from rust_cleanup.pressure import Mode
 from rust_cleanup.reclaim import (
     ActivityGetter,
     EvidenceChecker,
+    FileIdentity,
     ScopeResolver,
     TargetCandidate,
 )
@@ -51,19 +49,25 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import FileIdentityGetter, LeaseGuard
 
-# Every case rests on this cutoff: a candidate whose newest activity is 100
-# seconds old is stale against it, and one at 50 seconds is not.
 CUTOFF = 1000.0
 _CORRELATION = "run_reclamation_test"
 
-# Named so the defaults read as values rather than constructing ports at import
-# time, which ruff's B008 rejects.
+# Named so defaults read as values, which ruff's B008 rejects at call sites.
 _FREE_LOCKS = UnheldLocks()
 
 
-def _unreadable_identity(_path: Path) -> None:
-    """Report no live identity, which skips replacement detection."""
-    return
+RECORDED_IDENTITY = FileIdentity(0, 1)
+
+
+def _matching_identity(_path: Path) -> FileIdentity:
+    """Report the identity the fixture candidates recorded.
+
+    Returns
+    -------
+    FileIdentity
+        The recorded device and inode pair.
+    """
+    return RECORDED_IDENTITY
 
 
 class ReclaimCase(typ.NamedTuple):
@@ -83,8 +87,8 @@ class ReclaimCase(typ.NamedTuple):
     lease_guard : LeaseGuard | None
         Managed tree-lease port, or ``None`` to grant every lease.
     path_identity : FileIdentityGetter
-        Live identity reader; defaults to an unreadable identity, which keeps
-        replacement detection out of cases that do not arrange it.
+        Live identity reader; defaults to the identity the fixture candidates
+        recorded, so replacement detection stays out of unrelated cases.
     dry_run : bool
         Whether the reclaimer records the plan without leasing or deleting.
     roots : tuple[pathlib.Path, ...] | None
@@ -105,7 +109,7 @@ class ReclaimCase(typ.NamedTuple):
     detector_factory: cabc.Callable[[], ActiveBuildDetector] = InactiveBuilds
     lock_probe: LockProbe = _FREE_LOCKS
     lease_guard: LeaseGuard | None = None
-    path_identity: FileIdentityGetter = _unreadable_identity
+    path_identity: FileIdentityGetter = _matching_identity
     dry_run: bool = False
     roots: tuple[Path, ...] | None = None
     activity_getter: cabc.Callable[[Path], float | None] | None = None
@@ -170,7 +174,9 @@ def plan_for(
         A plan whose only candidate has the requested discovery snapshot.
     """
     target = make_target(root, "crate", 1)
-    candidate = TargetCandidate(target, synthetic_identity(root), last_activity)
+    candidate = TargetCandidate(
+        target, synthetic_identity(root), last_activity, RECORDED_IDENTITY
+    )
     return FilesystemPlan(diagnostic_record(root), [candidate], cutoff_time, watermark)
 
 
@@ -191,7 +197,9 @@ def phantom_plan(root: Path) -> FilesystemPlan:
         A plan whose only candidate path is not present on disk.
     """
     candidate_path = root / "crate" / "target"
-    candidate = TargetCandidate(candidate_path, synthetic_identity(root), 100.0)
+    candidate = TargetCandidate(
+        candidate_path, synthetic_identity(root), 100.0, RECORDED_IDENTITY
+    )
     return FilesystemPlan(diagnostic_record(root), [candidate], CUTOFF, None)
 
 

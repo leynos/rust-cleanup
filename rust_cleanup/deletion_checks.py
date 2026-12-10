@@ -17,6 +17,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_CARGO_LOCK,
     PROTECT_EVIDENCE_LOST,
     PROTECT_PATH_REPLACED,
+    PROTECT_PATH_UNIDENTIFIED,
 )
 from rust_cleanup.reclaim import (
     ActiveBuildDetector,
@@ -109,17 +110,18 @@ class DeletionChecks:
         Discovery recorded the directory's device and inode. Re-reading them
         under the lease turns "the path still exists" into "the path still
         names the object that was planned". A candidate supplied without a
-        recorded identity cannot be compared and keeps the earlier checks as
-        its protection.
+        recorded identity cannot be compared, so it is preserved rather than
+        trusted on the remaining checks.
 
         Returns
         -------
         str | None
+            ``PROTECT_PATH_UNIDENTIFIED`` when no identity was recorded,
             ``PROTECT_PATH_REPLACED`` when the identity changed or cannot be
             read, otherwise ``None``.
         """
         if candidate.identity is None:
-            return None
+            return PROTECT_PATH_UNIDENTIFIED
         live = self.path_identity(candidate.path)
         if live != candidate.identity:
             return PROTECT_PATH_REPLACED

@@ -572,9 +572,6 @@ reason = "Both suites exercise Cargo wrapper and workspace resolution with real 
 unit = "tests/test_lease_faults.py"
 reason = "Fault cases independently arrange registry and marker state to assert distinct refusal and cleanup outcomes. Imported locations: tests/test_lease_faults.py:340-346. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_lease_faults.py::_unit", "tests/test_lease_inspection.py::_unit", "tests/test_lease_registry.py::_unit"]
-reason = "The helper creates one plain directory for a lease identity; each suite keeps its own fixture beside its contracts. Imported locations: tests/test_lease_faults.py:27-37, tests/test_lease_inspection.py:20-30, tests/test_lease_registry.py:64-74. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["tests/test_lease_edges.py", "tests/test_lease_registry.py"]
 reason = "Both suites build a registry and probe an unsafe entry; the repeated arrangement keeps each rejection fact readable. Imported locations: tests/test_lease_edges.py:249-268, tests/test_lease_registry.py:198-211. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]

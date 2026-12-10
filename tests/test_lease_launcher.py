@@ -180,12 +180,12 @@ def test_an_unrecognized_executable_format_reports_status_126(
 def test_inherited_lease_descriptors_reach_the_workload(
     workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A nested launcher passes the outer lease descriptors on."""
-    outer = os.open(tmp_path / "outer-lease", os.O_CREAT | os.O_RDWR, 0o600)
-    os.set_inheritable(
-        outer,
-        True,  # ruff: ignore[boolean-positional-value-in-call] - the API is positional.
-    )
+    """A nested launcher passes an outer registry lock descriptor on."""
+    registry = _registry(tmp_path)
+    status, lease = registry.acquire_shared(tmp_path / "outer-unit")
+    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the unit"
+    assert lease is not None, "an acquired lease returned no holder"
+    outer = lease.descriptor
     output = tmp_path / "fds"
     script = (
         "import os, sys\n"
@@ -199,7 +199,7 @@ def test_inherited_lease_descriptors_reach_the_workload(
     try:
         status = main(["--", sys.executable, "-c", script, str(output)])
     finally:
-        os.close(outer)
+        lease.release()
 
     assert status == 0, "the nested launcher did not run the workload"
     reported = output.read_text(encoding="utf-8").split(",")

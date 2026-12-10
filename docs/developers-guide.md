@@ -153,7 +153,9 @@ Tests script the ports instead of patching module attributes.
   a new check there rather than reordering callers.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
-  symlinked directory before changing its mode.
+  symlinked directory before changing its mode, and refuses an ancestor another
+  account may write unless it is sticky. The registry opens the validated
+  directory once and creates its marker and locks relative to that descriptor.
 - `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
   `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.

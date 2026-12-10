@@ -6,6 +6,7 @@ safe. An optional release callback lets the registry drop read-only caches
 that a local acquisition or release has made stale.
 """
 
+import contextlib
 import dataclasses
 import os
 import typing as typ
@@ -55,10 +56,15 @@ class Lease:
         if self._released:
             return
         self._released = True
-        for descriptor in self.descriptors:
-            os.close(descriptor)
-        if self.on_release is not None:
-            self.on_release()
+        try:
+            for descriptor in self.descriptors:
+                # The descriptor number is released even when the kernel
+                # reports a close error; one failure must not strand the rest.
+                with contextlib.suppress(OSError):
+                    os.close(descriptor)
+        finally:
+            if self.on_release is not None:
+                self.on_release()
 
     def __enter__(self) -> Lease:
         """Return this already-acquired lease.
