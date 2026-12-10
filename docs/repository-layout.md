@@ -12,10 +12,14 @@ installed `rust-cleanup` command.
   filesystem pressure policy.
 - `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
   build output.
-- `sweep.py`, `reclaim.py`, `reclamation.py`, and `filesystem.py` coordinate and
-  revalidate deletion through injectable filesystem interfaces. `evidence.py`
-  adapts discovery's acceptance rule to the reclaimer's evidence port, and
-  `run.py` carries the injected run options.
+- `sweep.py`, `reclaim.py`, `reclamation.py`, `deletion_checks.py`, and
+  `filesystem.py` coordinate and revalidate deletion through injectable
+  filesystem interfaces. `evidence.py` adapts discovery's acceptance rule to
+  the reclaimer's evidence port, and `run.py` carries the injected run options.
+- `lease_identity.py`, `cargo_config.py`, `cargo_dirs.py`, `lease_registry.py`,
+  `private_directory.py`, and `lease_launcher.py` implement process-lifetime
+  build-tree leases and the `rust-cleanup-lease` command.
+- `receipts.py` writes bounded local decision receipts.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
   lifecycle telemetry.
 

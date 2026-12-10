@@ -135,8 +135,40 @@ Tests script the ports instead of patching module attributes.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown.
+- `LeaseGuard` and `TreeLease` (`reclaim.py`) probe or acquire managed tree
+  leases, and `FileIdentityGetter` re-reads a candidate's device and inode
+  under the lease. `lease_registry.py` implements the guard with persistent
+  `flock` files; `lease_identity.py`, `cargo_config.py`, and `cargo_dirs.py`
+  resolve and normalize units; `lease_launcher.py` is the build-side adapter.
+- `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
+  `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
 - `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
+
+## Build-tree leases
+
+The lease protocol is documented in
+[ADR 002](adr-002-process-lifetime-build-tree-leases.md) and
+[design §12](design-doc.md#12-process-lifetime-build-tree-leases). Keep the
+following boundaries when changing it:
+
+- `lease_identity.reclaim_unit` is the single normalization shared by the
+  build and cleanup sides. Do not add a second path identity rule.
+- `lease_registry` owns descriptor lifetime. Never unlink or rotate a lock
+  file, and never unlock a shared open file description explicitly while
+  another legitimate holder may use it.
+- `lease_launcher` takes leases before starting the workload and passes the
+  descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
+  that would lose the outer lifetime.
+- The planner's lease probe is an observation. Only the reclaimer's exclusive
+  acquisition authorizes deletion, and it must be held through the removal.
+
+Lease contracts use real registries and child processes rather than mocked
+`flock` calls: shared holders, a blocked builder, an inherited descriptor that
+outlives its launcher, and both race orders. Keep barrier timeouts bounded and
+the registry in an isolated temporary directory. The vulture exception
+`_isolated_cargo_environment` names the autouse fixture that keeps host Cargo
+configuration out of those cases.
 
 `CleanupRun` (`run.py`) carries optional overrides for these ports.
 `_CleanupSweep._build_ports` in `sweep.py` supplies the live adapters when a

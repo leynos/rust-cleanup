@@ -29,6 +29,8 @@ engineering references.
 
 - [Draft roadmap](roadmap.md) sequences combined target and artefact cleanup
   through compatibility, preview, mutation, pressure, and deployment gates.
+- [Accepted ADR 002](adr-002-process-lifetime-build-tree-leases.md) records the
+  process-lifetime lease protocol shared by managed builds and the cleaner.
 - [Proposed ADR 001](adr-001-combined-target-and-artefact-cleanup.md) compares
   integration choices and records the proposed shared-inventory design.
 - [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL

@@ -273,6 +273,12 @@ config and state overrides, the runtime-directory value is currently used as
 supplied: provide an absolute, private directory. A competing command using the
 same lock path reports contention and returns 0 without a sweep.
 
+Build-tree leases live in `$XDG_STATE_HOME/rust-cleanup/leases` (with the same
+home fallback), and local decision receipts live in
+`$XDG_STATE_HOME/rust-cleanup/receipts`. Both are private, owner-controlled
+directories outside the default scan roots. See
+[coordinate builds with process-lifetime leases](#coordinate-builds-with-process-lifetime-leases).
+
 ### Install a systemd user timer
 
 The [service example](../examples/systemd/rust-cleanup.service) and
@@ -424,6 +430,96 @@ remains an acceptance-test fixture; use the examples above for installation.
 [^systemd-unit]: [systemd unit specifiers](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Specifiers).
 [^systemd-timer]: [systemd timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnActiveSec=).
 
+## Coordinate builds with process-lifetime leases
+
+A Cargo build can own its tree for a long time without writing to it, for
+example while it waits behind a shared compiler-admission limit. A sweep that
+used only inactivity would delete that tree. The `rust-cleanup-lease` command
+lets a managed build hold a shared kernel lease on its tree for as long as any
+process using the output runs; the cleaner then takes the matching exclusive
+lease before deletion.
+
+### Run a workload under a lease
+
+Wrap the build or gate command at its outer launcher, not at each
+`RUSTC_WRAPPER` invocation:
+
+```bash
+rust-cleanup-lease -- make lint
+rust-cleanup-lease -- cargo test --workspace
+```
+
+The launcher resolves Cargo's target directory and, when separate, its build
+directory before starting anything. It reads Cargo configuration from
+`$CARGO_HOME` and every `.cargo` directory between the filesystem root and the
+working directory, then applies command-line, environment, and workspace
+defaults. A `--config` option that could redirect output, an unresolvable
+workspace, or an unavailable registry refuses the workload before it touches
+the tree. `--print-units` shows the resolved units without running anything.
+
+The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
+Both behaviours are deliberate: a managed builder must not touch the tree until
+a deletion it raced has finished.
+
+The registry is `$XDG_STATE_HOME/rust-cleanup/leases` by default; use
+`--registry DIR` only when both the launcher and the cleaner use the same
+directory. Participants must share one user, `HOME`, and `XDG_STATE_HOME`, and
+therefore one registry marker version. Do not run a launcher and a cleaner
+against different registry identities and expect protection.
+
+### Lifetime and supervisors
+
+The launcher passes its lease descriptors into the workload, so the lease
+survives an admission wait, compilation, and any supervised tool that still
+reads the artefacts. A normal exit releases the lease when the last process
+holding a descriptor exits. Killing the launcher does not release it while a
+supervised child still runs, and killing every holder releases it immediately;
+no PID, timestamp, or heartbeat is consulted.
+
+A systemd supervisor should keep the workload and its output consumers in one
+cgroup and use group-wide cancellation. A detached consumer that outlives the
+lease without an explicit handoff breaks the guarantee; fix the supervisor
+rather than shortening the lease.
+
+### Cleaner decisions and receipts
+
+Planning and reclamation record `lease-held` when another holder owns the tree
+and `lease-unknown` when the identity, registry, or lock capability cannot be
+established. Either reason preserves the candidate. Pressure and critical modes
+change which unleased trees are eligible, never whether a leased tree may be
+removed. Existing process, Cargo-lock, activity, evidence, and scope checks
+continue to apply; they are the only protection for unmanaged writers.
+
+Each sweep writes bounded local receipts naming the sweep, candidate path,
+selected mode, and decision:
+
+```json
+{"decision": "lease-held", "mode": "pressure", "path": "/work/crate/target", "sweep": "run_abc123", "version": 1}
+```
+
+Each file is size-capped and only the newest files are retained. Receipts never
+contain command lines, environment values, or exception text. Exported
+telemetry keeps path-free counters, including `protected_lease_held`,
+`protected_lease_unknown`, and `protected_path_replaced`.
+
+### Deploy and rehearse
+
+For `dev-env-rocky`, wrap one opted-in gate workload in the deployed launcher
+and identify both the installed package revision and the launcher revision.
+Rehearse with one queued managed build beside an equally old unleased control:
+the build's receipt must say `lease-held` while the control's says `deleted`.
+Widen coverage only after the rehearsal succeeds.
+
+Do not disable the timer globally, raise a threshold, or depend on the
+admission service as the correctness fix. Roll back the paired launcher and
+cleaner integration only after participating work drains; deployment and
+publication remain separate operator actions.
+
+The strict guarantee applies only to trees whose writers and cleaner all use
+this protocol. Unmanaged writers remain covered by the snapshot checks, and an
+ambiguous identity, unsupported filesystem lock capability, or different
+registry marker always preserves the tree.
+
 ## Troubleshoot a run
 
 | Symptom                                    | Next action                                                                                                            |
@@ -461,3 +557,20 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                 |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
+
+The managed launcher has its own reference:
+
+```text
+rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
+```
+
+| Option           | Purpose                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `--help`, `-h`   | Display the installed launcher's help.                               |
+| `--registry DIR` | Use `DIR` as the lease registry shared with the cleaner.             |
+| `--no-wait`      | Refuse when another holder owns the tree instead of waiting.         |
+| `--print-units`  | Print the resolved lease units and exit without running the command. |
+
+The launcher exits 0 for success, the workload's status when it ran, 2 for a
+refusal before the workload started, and the shell's 126 or 127 statuses for an
+executable that cannot be run or found.
