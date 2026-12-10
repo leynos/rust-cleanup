@@ -21,6 +21,8 @@ import typing as typ
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
     PROTECT_RECENT,
     PROTECT_UNKNOWN_ACTIVITY,
     FilesystemDiagnostics,
@@ -36,6 +38,7 @@ from rust_cleanup.pressure import (
 )
 from rust_cleanup.reclaim import (
     BuildStatus,
+    LeaseStatus,
     TargetCandidate,
     candidate_order,
     is_eligible,
@@ -48,7 +51,11 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.filesystem import ResolvedTarget, UsageGetter
-    from rust_cleanup.reclaim import ActiveBuildDetector, ActivityGetter
+    from rust_cleanup.reclaim import (
+        ActiveBuildDetector,
+        ActivityGetter,
+        LeaseGuard,
+    )
     from rust_cleanup.state import StateStore
 
 
@@ -89,6 +96,10 @@ class Planner:
         Protects targets owned by live build work.
     lock_probe : LockProbe
         Protects targets whose Cargo lock is held or cannot be interrogated.
+    lease_probe : LeaseGuard
+        Protects targets whose managed build lease is held or cannot be
+        interrogated. The probe releases the lease before planning returns, so
+        it is an observation; reclamation re-acquires it around the deletion.
     now : float
         Wall-clock time the sweep started, in seconds.
     warn : collections.abc.Callable[[str], None]
@@ -101,6 +112,7 @@ class Planner:
     activity_getter: ActivityGetter
     detector: ActiveBuildDetector
     lock_probe: LockProbe
+    lease_probe: LeaseGuard
     now: float
     warn: cabc.Callable[[str], None]
 
@@ -185,7 +197,9 @@ class Planner:
         """
         eligible = []
         for candidate in candidates:
-            reason = _protection_reason(candidate, self.detector, self.lock_probe)
+            reason = _protection_reason(
+                candidate, self.detector, self.lock_probe, self.lease_probe
+            )
             if reason is not None:
                 record_protected(diagnostics, candidate, reason)
             elif is_eligible(candidate, cutoff_time):
@@ -205,16 +219,20 @@ def _protection_reason(
     candidate: TargetCandidate,
     detector: ActiveBuildDetector,
     lock_probe: LockProbe,
+    lease_probe: LeaseGuard,
 ) -> str | None:
     """Return the fixed reason to preserve a candidate, or ``None``.
 
     Unknown activity outranks build detection because it is the broader
     uncertainty: a candidate whose contents could not be read cannot be shown
-    to be inactive at all. The build probe follows, and the cargo-lock probe
-    last, so the planning pass names the same cause in the same order as the
-    deletion pass that repeats these checks. An uncertain build inspection
-    protects under the active-build reason: both mean ownership cannot be
-    ruled out, and the sweep records the inspection outcome separately.
+    to be inactive at all. The build probe follows, then the cargo-lock probe,
+    and the managed lease probe last. The planning pass names the same causes
+    in the same order as the deletion pass that repeats these checks, with one
+    deliberate difference: reclamation must hold the lease while it works, so
+    it takes that lease first and reports a busy or unanswerable lease before
+    consulting the other protections. An uncertain build inspection protects
+    under the active-build reason: both mean ownership cannot be ruled out, and
+    the sweep records the inspection outcome separately.
 
     Returns
     -------
@@ -227,4 +245,9 @@ def _protection_reason(
         return PROTECT_ACTIVE_BUILD
     if lock_probe.holds_lock(candidate.path) is not False:
         return PROTECT_CARGO_LOCK
+    lease = lease_probe.probe(candidate.path)
+    if lease is LeaseStatus.BUSY:
+        return PROTECT_LEASE_HELD
+    if lease is not LeaseStatus.ACQUIRED:
+        return PROTECT_LEASE_UNKNOWN
     return None

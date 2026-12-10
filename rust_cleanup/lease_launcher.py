@@ -1,0 +1,232 @@
+"""Run one managed workload under shared build-tree leases.
+
+A gate launcher wraps the work that may write Cargo output - the admission
+wait, the compilation, and any supervised test or tool that still reads the
+artefacts - in a single invocation of this command::
+
+    rust-cleanup-lease -- make lint
+
+The launcher resolves Cargo's target and build directories before it starts
+anything, takes the shared lease for every managed unit in deterministic
+order, and only then runs the workload. The lease descriptors are made
+inheritable and passed to the child, so the kernel keeps the lease until the
+last process holding one of them exits. Killing the launcher therefore does
+not release protection while a supervised child still runs; closing every
+copy releases it immediately, with no PID, timestamp, or heartbeat inference.
+
+A workload whose lease identity or registry cannot be established is refused
+before it starts. Running without a lease would let the cleaner delete the
+tree this workload is about to use, so a managed invocation never degrades to
+an unleased one by itself.
+"""
+
+import argparse
+import os
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
+import sys
+import typing as typ
+from pathlib import Path
+
+from rust_cleanup.cargo_dirs import build_lease_units
+from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_registry import Lease, LeaseRegistry
+from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+EXIT_REFUSED = 2
+EXIT_NOT_EXECUTABLE = 126
+EXIT_NOT_FOUND = 127
+
+# Named so the call site reads as a policy choice rather than a bare flag: the
+# workload's children must inherit the lease descriptor.
+_INHERITABLE = True
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the lease launcher's command-line parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        The configured parser.
+    """
+    parser = argparse.ArgumentParser(
+        prog="rust-cleanup-lease",
+        description=(
+            "Hold shared Cargo build-tree leases while running a managed workload."
+        ),
+    )
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        help="lease registry directory; defaults beside the cleanup state",
+    )
+    parser.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="refuse instead of waiting when another holder owns the tree",
+    )
+    parser.add_argument(
+        "--print-units",
+        action="store_true",
+        help="print the resolved managed units and exit without running",
+    )
+    parser.add_argument(
+        "command",
+        nargs=argparse.REMAINDER,
+        metavar="COMMAND",
+        help="workload to run under the leases, usually after --",
+    )
+    return parser
+
+
+def _command_words(remainder: cabc.Sequence[str]) -> list[str]:
+    """Return the wrapped command without an argparse remainder separator.
+
+    Returns
+    -------
+    list[str]
+        The command words.
+    """
+    words = list(remainder)
+    if words and words[0] == "--":
+        return words[1:]
+    return words
+
+
+def _acquire_all(
+    registry: LeaseRegistry, units: cabc.Sequence[Path], *, wait: bool
+) -> tuple[LeaseStatus, list[Lease]]:
+    """Acquire every unit's shared lease in order, releasing partial success.
+
+    Parameters
+    ----------
+    registry : LeaseRegistry
+        Registry the leases are taken from.
+    units : collections.abc.Sequence[pathlib.Path]
+        Managed units in acquisition order.
+    wait : bool
+        Whether to wait for an exclusive holder instead of refusing.
+
+    Returns
+    -------
+    tuple[LeaseStatus, list[Lease]]
+        The outcome and the held leases. A failed outcome holds none.
+    """
+    held: list[Lease] = []
+    for unit in units:
+        status, lease = registry.acquire_shared(unit, wait=wait)
+        if status is not LeaseStatus.ACQUIRED or lease is None:
+            for acquired in reversed(held):
+                acquired.release()
+            return status, []
+        held.append(lease)
+    return LeaseStatus.ACQUIRED, held
+
+
+def _describe(status: LeaseStatus) -> str:
+    """Return a bounded explanation of a refused acquisition.
+
+    Returns
+    -------
+    str
+        Human-readable refusal text.
+    """
+    if status is LeaseStatus.BUSY:
+        return "another holder owns a managed build tree"
+    return "the build-tree lease registry is unavailable or unsupported"
+
+
+def _run(command: cabc.Sequence[str], leases: cabc.Sequence[Lease]) -> int:
+    """Run ``command`` with the lease descriptors inherited by every child.
+
+    Parameters
+    ----------
+    command : collections.abc.Sequence[str]
+        Workload command words.
+    leases : collections.abc.Sequence[Lease]
+        Held leases whose descriptors are passed to the child.
+
+    Returns
+    -------
+    int
+        The workload's exit status, or a shell-style error status.
+    """
+    descriptors: list[int] = []
+    for lease in leases:
+        try:
+            os.set_inheritable(lease.descriptor, _INHERITABLE)
+        except OSError:
+            print(
+                "rust-cleanup-lease: cannot pass the build-tree lease to the workload",
+                file=sys.stderr,
+            )
+            return EXIT_REFUSED
+        descriptors.append(lease.descriptor)
+    try:
+        with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - operator's argv, no shell.
+            list(command), pass_fds=tuple(descriptors)
+        ) as process:
+            while True:
+                try:
+                    status = process.wait()
+                    break
+                except KeyboardInterrupt:
+                    # The terminal delivered the signal to the child too. Wait
+                    # for it rather than abandoning a workload that still holds
+                    # the lease.
+                    continue
+    except FileNotFoundError:
+        print(f"rust-cleanup-lease: command not found: {command[0]}", file=sys.stderr)
+        return EXIT_NOT_FOUND
+    except PermissionError:
+        print(
+            f"rust-cleanup-lease: command is not executable: {command[0]}",
+            file=sys.stderr,
+        )
+        return EXIT_NOT_EXECUTABLE
+    return status if status >= 0 else 128 - status
+
+
+def main(argv: cabc.Sequence[str] | None = None) -> int:
+    """Run one workload under shared leases and return its status.
+
+    Parameters
+    ----------
+    argv : collections.abc.Sequence[str] | None, default=None
+        Command-line arguments; ``None`` reads :data:`sys.argv`.
+
+    Returns
+    -------
+    int
+        The workload's status, or a refusal status before anything ran.
+    """
+    args = build_parser().parse_args(argv)
+    command = _command_words(args.command)
+    try:
+        units = build_lease_units(Path.cwd(), command, os.environ)
+    except LeaseIdentityError as error:
+        print(f"rust-cleanup-lease: {error}", file=sys.stderr)
+        return EXIT_REFUSED
+    if args.print_units:
+        for unit in units:
+            print(unit)
+        return 0
+    if not command:
+        print("rust-cleanup-lease: no workload command was given", file=sys.stderr)
+        return EXIT_REFUSED
+    registry = LeaseRegistry(args.registry)
+    status, leases = _acquire_all(registry, units, wait=not args.no_wait)
+    if status is not LeaseStatus.ACQUIRED:
+        print(
+            f"rust-cleanup-lease: refusing to start: {_describe(status)}",
+            file=sys.stderr,
+        )
+        return EXIT_REFUSED
+    try:
+        return _run(command, leases)
+    finally:
+        for lease in leases:
+            lease.release()

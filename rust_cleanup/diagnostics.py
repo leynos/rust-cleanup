@@ -55,8 +55,9 @@ class ProtectedTarget:
         Candidate directory that was preserved.
     reason : str
         One of ``active-build``, ``cargo-lock``, ``unknown-activity``,
-        ``revalidation-changed``, ``recent-activity``, ``evidence-lost``, or
-        ``usage-unavailable``.
+        ``revalidation-changed``, ``recent-activity``, ``evidence-lost``,
+        ``usage-unavailable``, ``lease-held``, ``lease-unknown``, or
+        ``path-replaced``.
     """
 
     path: Path
@@ -106,6 +107,8 @@ class FilesystemDiagnostics:
         Paths of every preserved candidate, in preservation order.
     planned_deletions : list[pathlib.Path]
         Candidate paths a dry run would have deleted.
+    deleted_paths : list[pathlib.Path]
+        Candidate paths this run actually deleted, in deletion order.
     deletion_failures : list[DeletionFailure]
         Deletion failures with their bounded reasons.
     protection_reasons : collections.Counter[str]
@@ -130,6 +133,7 @@ class FilesystemDiagnostics:
     unknown_activity: int = 0
     protected_targets: list[Path] = dataclasses.field(default_factory=list)
     planned_deletions: list[Path] = dataclasses.field(default_factory=list)
+    deleted_paths: list[Path] = dataclasses.field(default_factory=list)
     deletion_failures: list[DeletionFailure] = dataclasses.field(default_factory=list)
     protection_reasons: collections.Counter[str] = dataclasses.field(
         default_factory=collections.Counter
@@ -231,6 +235,9 @@ PROTECT_REVALIDATION_CHANGED = "revalidation-changed"
 PROTECT_RECENT = "recent-activity"
 PROTECT_EVIDENCE_LOST = "evidence-lost"
 PROTECT_USAGE_UNAVAILABLE = "usage-unavailable"
+PROTECT_LEASE_HELD = "lease-held"
+PROTECT_LEASE_UNKNOWN = "lease-unknown"
+PROTECT_PATH_REPLACED = "path-replaced"
 
 
 def record_protected(

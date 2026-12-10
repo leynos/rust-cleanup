@@ -1,0 +1,204 @@
+"""Contracts for lease-guarded reclamation.
+
+These cases pin the ordering that makes the lease the deletion's safety
+boundary: the exclusive lease is taken before any other check and released
+after the removal, a busy or unanswerable lease preserves the tree, and a
+path replaced after planning is named as a replacement. The registry's own
+kernel-level contracts live in :mod:`test_lease_registry`.
+"""
+
+import shutil
+import typing as typ
+
+import pytest
+from conftest import make_target, synthetic_identity
+from deletion_support import FailingDeleter, RecordingDeleter
+from lease_support import GrantedLeases, RefusingLeases
+from test_reclamation_support import (
+    CUTOFF,
+    ReclaimCase,
+    diagnostic_record,
+    one_reason,
+    plan_for,
+    reclaim,
+)
+
+from rust_cleanup.diagnostics import (
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+    PROTECT_PATH_REPLACED,
+)
+from rust_cleanup.filesystem import path_identity
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.plans import FilesystemPlan
+from rust_cleanup.pressure import Mode
+from rust_cleanup.reclaim import LeaseStatus, TargetCandidate
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+
+class ProbingDeleter(RecordingDeleter):
+    """Record the lease state observed while the deletion is in progress."""
+
+    def __init__(self, registry: LeaseRegistry) -> None:
+        """Bind the registry whose exclusion is observed.
+
+        Parameters
+        ----------
+        registry : LeaseRegistry
+            Registry the reclaimer holds its exclusive lease in.
+        """
+        super().__init__()
+        self.registry = registry
+        self.observed: list[LeaseStatus] = []
+
+    def __call__(self, directory: Path, /) -> bool:
+        """Probe ``directory`` and report whether the lease excludes others.
+
+        Returns
+        -------
+        bool
+            Always ``True``.
+        """
+        self.observed.append(self.registry.probe(directory))
+        return super().__call__(directory)
+
+
+def _reclaim_with_registry(
+    plan: FilesystemPlan,
+    registry: LeaseRegistry,
+    deleter: RecordingDeleter | FailingDeleter,
+) -> RecordingDeleter | FailingDeleter:
+    """Reclaim ``plan`` while holding the real registry's exclusive lease.
+
+    Returns
+    -------
+    RecordingDeleter | FailingDeleter
+        The deletion port the reclaimer used.
+    """
+    return reclaim(
+        plan,
+        ReclaimCase(100.0, lease_guard=registry, delete_directory=deleter),
+    )
+
+
+def _identity_plan(tmp_path: Path) -> tuple[Path, FilesystemPlan]:
+    """Create a real candidate whose identity was captured before planning.
+
+    Returns
+    -------
+    tuple[pathlib.Path, FilesystemPlan]
+        The candidate path and the plan holding its recorded identity.
+    """
+    target = make_target(tmp_path, "crate", 1).resolve()
+    identity = path_identity(target)
+    assert identity is not None, "the fixture did not expose a directory identity"
+    candidate = TargetCandidate(target, synthetic_identity(tmp_path), 100.0, identity)
+    return target, FilesystemPlan(
+        diagnostic_record(tmp_path), [candidate], CUTOFF, None
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        pytest.param(LeaseStatus.BUSY, PROTECT_LEASE_HELD, id="busy"),
+        pytest.param(LeaseStatus.UNKNOWN, PROTECT_LEASE_UNKNOWN, id="unknown"),
+    ],
+)
+def test_a_refused_lease_preserves_the_candidate(
+    tmp_path: Path, status: LeaseStatus, reason: str
+) -> None:
+    """A held or unanswerable lease protects before any other check runs."""
+    plan = plan_for(tmp_path, last_activity=100.0)
+
+    deleter = reclaim(plan, ReclaimCase(100.0, lease_guard=RefusingLeases(status)))
+
+    assert not deleter.deleted, "a candidate with a refused lease was deleted"
+    one_reason(plan.diagnostics, reason)
+
+
+def test_the_exclusive_lease_is_held_through_the_deletion(tmp_path: Path) -> None:
+    """A managed builder cannot acquire the tree while it is being removed."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    plan = plan_for(tmp_path, last_activity=100.0)
+    deleter = ProbingDeleter(registry)
+
+    _reclaim_with_registry(plan, registry, deleter)
+
+    assert deleter.deleted == [plan.candidates[0].path], (
+        "the deletion did not run under the lease"
+    )
+    assert deleter.observed == [LeaseStatus.BUSY], (
+        "another holder could acquire the tree during the deletion"
+    )
+    assert registry.probe(plan.candidates[0].path) is LeaseStatus.ACQUIRED, (
+        "the lease was not released after the deletion"
+    )
+
+
+def test_a_failed_deletion_still_releases_the_lease(tmp_path: Path) -> None:
+    """A recursive removal that raises does not leave an immortal lease."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    plan = plan_for(tmp_path, last_activity=100.0)
+
+    _reclaim_with_registry(plan, registry, FailingDeleter())
+
+    assert plan.diagnostics.failed == 1, "the failed removal was not recorded"
+    assert registry.probe(plan.candidates[0].path) is LeaseStatus.ACQUIRED, (
+        "the lease outlived the failed deletion"
+    )
+
+
+def test_a_replaced_candidate_path_is_preserved(tmp_path: Path) -> None:
+    """A path holding a different directory is not the object that was planned."""
+    target, plan = _identity_plan(tmp_path)
+    shutil.rmtree(target)
+    target.write_text("replacement", encoding="utf-8")
+
+    deleter = reclaim(plan, ReclaimCase(100.0, path_identity=path_identity))
+
+    assert not deleter.deleted, "a replacement directory was deleted"
+    one_reason(plan.diagnostics, PROTECT_PATH_REPLACED)
+
+
+def test_the_recorded_identity_must_match_the_live_directory(tmp_path: Path) -> None:
+    """An unchanged directory passes the identity check and is deleted."""
+    target, plan = _identity_plan(tmp_path)
+
+    deleter = reclaim(plan, ReclaimCase(100.0, path_identity=path_identity))
+
+    assert deleter.deleted == [target], "an unchanged candidate was not deleted"
+
+
+@pytest.mark.parametrize("mode", [Mode.PRESSURE, Mode.CRITICAL])
+def test_no_pressure_mode_bypasses_a_busy_lease(tmp_path: Path, mode: Mode) -> None:
+    """Critical pressure never becomes permission to delete a leased tree."""
+    plan = plan_for(tmp_path, last_activity=100.0, watermark=90)
+    plan.diagnostics.selected_mode = mode
+    plan.diagnostics.usage_after = 95.0
+
+    deleter = reclaim(
+        plan,
+        ReclaimCase(100.0, lease_guard=RefusingLeases(LeaseStatus.BUSY)),
+    )
+
+    assert not deleter.deleted, f"{mode.value} mode deleted a leased tree"
+    one_reason(plan.diagnostics, PROTECT_LEASE_HELD)
+
+
+def test_a_dry_run_takes_no_lease_and_deletes_nothing(tmp_path: Path) -> None:
+    """A preview records planned deletions without claiming the tree."""
+    plan = plan_for(tmp_path, last_activity=100.0)
+    guard = GrantedLeases()
+    deleter = RecordingDeleter()
+
+    reclaim(
+        plan,
+        ReclaimCase(100.0, lease_guard=guard, delete_directory=deleter, dry_run=True),
+    )
+
+    assert not deleter.deleted, "a dry run called the deleter"
+    assert not guard.acquired, "a dry run took a lease"
+    assert plan.diagnostics.deleted == 1, "the dry run did not record its plan"

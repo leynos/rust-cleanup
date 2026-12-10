@@ -69,6 +69,100 @@ class BuildStatus(enum.Enum):
     FREE = enum.auto()
 
 
+class LeaseStatus(enum.Enum):
+    """Outcome of asking a managed tree's lease.
+
+    Attributes
+    ----------
+    ACQUIRED
+        This caller now holds the lease.
+    BUSY
+        Another holder has the lease, so the tree is in use.
+    UNKNOWN
+        The identity, registry, or kernel lock capability could not be
+        established, so the tree must be preserved.
+    """
+
+    ACQUIRED = enum.auto()
+    BUSY = enum.auto()
+    UNKNOWN = enum.auto()
+
+
+class TreeLease(typ.Protocol):
+    """An acquired process-lifetime lease on one managed tree."""
+
+    def release(self) -> None:
+        """Release this holder's descriptor without disturbing other holders."""
+
+
+class LeaseGuard(typ.Protocol):
+    """Coordinate managed builds and cleanup through shared tree leases."""
+
+    def probe(self, path: Path) -> LeaseStatus:
+        """Momentarily take the exclusive lease and report what happened.
+
+        Parameters
+        ----------
+        path : Path
+            Candidate or build directory whose managed unit is examined.
+
+        Returns
+        -------
+        LeaseStatus
+            Whether the lease was acquired and released, busy, or unanswerable.
+        """
+
+    def try_exclusive(self, path: Path) -> tuple[LeaseStatus, TreeLease | None]:
+        """Take the exclusive lease without waiting.
+
+        Parameters
+        ----------
+        path : Path
+            Candidate directory whose managed unit is claimed.
+
+        Returns
+        -------
+        tuple[LeaseStatus, TreeLease | None]
+            The status, and the held lease when it was acquired. The caller
+            must release it.
+        """
+
+
+class FileIdentityGetter(typ.Protocol):
+    """Read the live device and inode identity of a candidate directory."""
+
+    def __call__(self, path: Path, /) -> FileIdentity | None:
+        """Return the live identity, or ``None`` when it cannot be read.
+
+        Parameters
+        ----------
+        path : Path
+            Candidate directory whose identity is read without following a
+            symbolic link.
+
+        Returns
+        -------
+        FileIdentity | None
+            The live identity, or ``None`` when the entry is gone, is not a
+            directory, or cannot be inspected.
+        """
+
+
+class FileIdentity(typ.NamedTuple):
+    """Device and inode pair identifying one directory entry.
+
+    Attributes
+    ----------
+    device : int
+        Device number the entry resides on.
+    inode : int
+        Inode number of the directory.
+    """
+
+    device: int
+    inode: int
+
+
 class ActiveBuildDetector(typ.Protocol):
     """Answers whether deleting a target could disrupt a live build."""
 
@@ -164,11 +258,16 @@ class TargetCandidate:
         Mounted filesystem that backs the candidate.
     last_activity : float | None
         Newest non-marker mtime, or ``None`` when inspection was unsafe.
+    identity : FileIdentity | None
+        Device and inode captured when the candidate was resolved, or ``None``
+        for a candidate supplied without one. The reclaimer re-reads the live
+        identity before deletion and preserves a replacement.
     """
 
     path: Path
     filesystem: FilesystemIdentity
     last_activity: float | None
+    identity: FileIdentity | None = None
 
 
 def candidate_order(candidate: TargetCandidate) -> tuple[float, str]:

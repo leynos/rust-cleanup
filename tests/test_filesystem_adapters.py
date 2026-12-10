@@ -135,6 +135,7 @@ class TestResolveTarget:
         target to whichever filesystem the link itself happened to sit on.
         """
         canonical = tmp_path / "canonical"
+        canonical.mkdir()
         identity = FilesystemIdentity(canonical, 3)
         identified: list[Path] = []
 

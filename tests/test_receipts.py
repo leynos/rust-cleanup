@@ -1,0 +1,252 @@
+"""Contracts for bounded local decision receipts.
+
+Receipts are the operator-resolvable counterpart to the aggregate telemetry:
+they name the candidate, mode, and decision, never a command line or an
+environment value. These cases pin the recorded shape, the vocabulary
+boundary, the byte and retention bounds, and the decision projection a sweep
+performs.
+"""
+
+import os
+import typing as typ
+
+import pytest
+from receipts_support import decode_receipts
+
+from rust_cleanup.diagnostics import (
+    PROTECT_LEASE_HELD,
+    DeletionFailure,
+    FilesystemDiagnostics,
+    ProtectedTarget,
+)
+from rust_cleanup.pressure import FilesystemIdentity, Mode
+from rust_cleanup.receipts import (
+    DECISION_DELETED,
+    DECISION_DELETION_FAILED,
+    DECISION_WOULD_DELETE,
+    LocalReceipts,
+)
+from rust_cleanup.sweep_telemetry import record_receipts
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+
+def _receipts(tmp_path: Path, **options: int) -> tuple[LocalReceipts, list[str]]:
+    """Return a receipts sink and the warnings it produced.
+
+    Returns
+    -------
+    tuple[LocalReceipts, list[str]]
+        The sink and its warning sink.
+    """
+    warnings: list[str] = []
+    receipts = LocalReceipts(tmp_path / "receipts", warn=warnings.append, **options)
+    return receipts, warnings
+
+
+def _diagnostics(tmp_path: Path) -> FilesystemDiagnostics:
+    """Return one per-filesystem record with every decision kind.
+
+    Returns
+    -------
+    FilesystemDiagnostics
+        A record carrying protected, deleted, planned, and failed decisions.
+    """
+    diagnostics = FilesystemDiagnostics(
+        identity=FilesystemIdentity(tmp_path, 1),
+        usage_before=0.0,
+        usage_after=0.0,
+        previous_mode=None,
+        selected_mode=Mode.PRESSURE,
+        cutoff_seconds=600,
+        scanned=4,
+    )
+    diagnostics.protected_details.append(
+        ProtectedTarget(tmp_path / "kept", PROTECT_LEASE_HELD)
+    )
+    diagnostics.deleted_paths.append(tmp_path / "gone")
+    diagnostics.planned_deletions.append(tmp_path / "planned")
+    diagnostics.deletion_failures.append(
+        DeletionFailure(tmp_path / "failed", "not disclosed")
+    )
+    return diagnostics
+
+
+def test_a_receipt_names_the_sweep_path_mode_and_decision(tmp_path: Path) -> None:
+    """The local receipt is resolvable without carrying unrelated context."""
+    receipts, warnings = _receipts(tmp_path)
+    receipts.record(
+        sweep_id="run_abc123",
+        mode="pressure",
+        decision=DECISION_DELETED,
+        path=tmp_path / "crate" / "target",
+    )
+
+    records = decode_receipts(tmp_path / "receipts")
+
+    assert not warnings, f"a valid receipt produced warnings: {warnings!r}"
+    assert len(records) == 1, f"the receipt wrote {len(records)} lines"
+    record = records[0]
+    assert record["version"] == 1, "the receipt version changed"
+    assert record["sweep"] == "run_abc123", "the receipt lost its sweep token"
+    assert record["mode"] == "pressure", "the receipt lost its mode"
+    assert record["decision"] == "deleted", "the receipt lost its decision"
+    assert record["path"] == str(tmp_path / "crate" / "target"), (
+        "the receipt lost its candidate path"
+    )
+
+
+def test_a_receipt_rejects_values_outside_its_vocabulary(tmp_path: Path) -> None:
+    """A path-like decision or an unbounded sweep token is never written."""
+    receipts, _warnings = _receipts(tmp_path)
+
+    receipts.record(
+        sweep_id="../../etc/passwd",
+        mode="pressure",
+        decision=DECISION_DELETED,
+        path=tmp_path / "target",
+    )
+    receipts.record(
+        sweep_id="run_abc123",
+        mode="pressure",
+        decision="../../delete-anything",
+        path=tmp_path / "target",
+    )
+
+    assert not (tmp_path / "receipts").exists(), "an invalid receipt was written"
+
+
+def test_receipts_are_private_to_the_owner(tmp_path: Path) -> None:
+    """The directory and its files are owner-only."""
+    receipts, _warnings = _receipts(tmp_path)
+    receipts.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision=DECISION_DELETED,
+        path=tmp_path / "target",
+    )
+
+    directory = tmp_path / "receipts"
+    receipt = next(directory.glob("*.jsonl"))
+
+    assert directory.stat().st_mode & 0o777 == 0o700, "the directory was not private"
+    assert receipt.stat().st_mode & 0o777 == 0o600, "the receipt was not private"
+
+
+def test_receipts_stop_at_the_byte_bound_and_mark_truncation(
+    tmp_path: Path,
+) -> None:
+    """A large sweep cannot grow its receipt without bound."""
+    receipts, _warnings = _receipts(tmp_path, max_bytes=600)
+
+    for index in range(100):
+        receipts.record(
+            sweep_id="run_abc123",
+            mode="pressure",
+            decision=DECISION_DELETED,
+            path=tmp_path / f"crate-{index}" / "target",
+        )
+
+    records = decode_receipts(tmp_path / "receipts")
+    receipt = next((tmp_path / "receipts").glob("*.jsonl"))
+
+    assert receipt.stat().st_size <= 600, "the receipt exceeded its byte budget"
+    assert records[-1].get("truncated") is True, "the truncated receipt did not say so"
+
+
+def test_receipts_retain_only_the_newest_sweeps(tmp_path: Path) -> None:
+    """Old sweep files are removed rather than accumulating for ever."""
+    directory = tmp_path / "receipts"
+    directory.mkdir()
+    for index in range(5):
+        old = directory / f"run_old{index}.jsonl"
+        old.write_text("{}\n", encoding="utf-8")
+        os.utime(old, (index, index))
+    receipts, _warnings = _receipts(tmp_path, keep_files=2)
+
+    receipts.record(
+        sweep_id="run_new",
+        mode="normal",
+        decision=DECISION_DELETED,
+        path=tmp_path / "target",
+    )
+
+    names = sorted(path.name for path in directory.glob("*.jsonl"))
+    assert len(names) == 2, f"retention kept the wrong number of files: {names}"
+    assert "run_new.jsonl" in names, "the current sweep's receipt was pruned"
+    assert "run_old4.jsonl" in names, "the newest previous sweep was pruned"
+
+
+def test_a_failed_receipt_warns_once_and_never_raises(tmp_path: Path) -> None:
+    """A receipt failure cannot endanger the cleanup it describes."""
+    blocker = tmp_path / "receipts"
+    blocker.write_text("not a directory", encoding="utf-8")
+    warnings: list[str] = []
+    receipts = LocalReceipts(blocker, warn=warnings.append)
+
+    receipts.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision=DECISION_DELETED,
+        path=tmp_path / "target",
+    )
+    receipts.record(
+        sweep_id="run_abc123",
+        mode="normal",
+        decision=DECISION_DELETED,
+        path=tmp_path / "other",
+    )
+
+    assert len(warnings) == 1, f"the failure warned {len(warnings)} times"
+    assert "receipt" in warnings[0], "the warning did not name receipts"
+
+
+@pytest.mark.parametrize(
+    ("dry_run", "present", "absent"),
+    [
+        pytest.param(
+            False,
+            {
+                ("kept", PROTECT_LEASE_HELD),
+                ("gone", DECISION_DELETED),
+                ("failed", DECISION_DELETION_FAILED),
+            },
+            {("planned", DECISION_WOULD_DELETE)},
+            id="real-run",
+        ),
+        pytest.param(
+            True,
+            {("kept", PROTECT_LEASE_HELD), ("planned", DECISION_WOULD_DELETE)},
+            {("gone", DECISION_DELETED)},
+            id="dry-run",
+        ),
+    ],
+)
+def test_the_sweep_projection_records_each_decision(
+    tmp_path: Path,
+    *,
+    dry_run: bool,
+    present: set[tuple[str, str]],
+    absent: set[tuple[str, str]],
+) -> None:
+    """Protected, deleted, planned, and failed paths follow the run mode."""
+    receipts, _warnings = _receipts(tmp_path)
+    diagnostics = _diagnostics(tmp_path)
+    if dry_run:
+        diagnostics.deleted_paths.clear()
+
+    record_receipts(receipts, diagnostics, sweep_id="run_abc123", dry_run=dry_run)
+
+    decisions = {
+        (record["path"], record["decision"])
+        for record in decode_receipts(tmp_path / "receipts")
+    }
+    for name, decision in present:
+        assert (str(tmp_path / name), decision) in decisions, (
+            f"the {decision} decision was not receipted"
+        )
+    for name, decision in absent:
+        assert (str(tmp_path / name), decision) not in decisions, (
+            f"the run receipted {decision} unexpectedly"
+        )

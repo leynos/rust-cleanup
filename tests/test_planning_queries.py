@@ -10,6 +10,7 @@ import typing as typ
 from unittest import mock
 
 from conftest import InactiveBuilds, build_run, make_target, synthetic_identity
+from lease_support import granted_leases
 
 from rust_cleanup import cleanup_scan_roots
 from rust_cleanup.config import DEFAULT_CONFIG
@@ -34,6 +35,7 @@ def test_planning_probes_locks_but_writes_no_state(tmp_path: Path) -> None:
         activity_getter=lambda _path: 100.0,
         detector=InactiveBuilds(),
         lock_probe=lock,
+        lease_probe=granted_leases(),
         now=10000.0,
         warn=lambda _message: None,
     )

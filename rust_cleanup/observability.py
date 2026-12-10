@@ -14,6 +14,8 @@ import secrets
 import sys
 import typing as typ
 
+from rust_cleanup.diagnostics import PROTECT_LEASE_HELD, PROTECT_LEASE_UNKNOWN
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -71,6 +73,9 @@ _COUNTER_FIELDS = frozenset({
     "roots",
     "protected_active_build",
     "protected_changed",
+    "protected_lease_held",
+    "protected_lease_unknown",
+    "protected_path_replaced",
 })
 _TOKEN_FIELDS = frozenset({
     "operation",
@@ -300,7 +305,7 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
     _DIAGNOSTICS_LOGGER.info(
         "rust-cleanup filesystem=%s usage=%.2f%%->%.2f%% previous=%s mode=%s "
         "cutoff=%ss scanned=%d protected=%d unknown-activity=%d eligible=%d "
-        "%s=%d failed=%d exit-watermark=%s",
+        "%s=%d failed=%d lease-held=%d lease-unknown=%d exit-watermark=%s",
         mount,
         diagnostics.usage_before,
         diagnostics.usage_after,
@@ -314,6 +319,8 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
         action,
         diagnostics.deleted,
         diagnostics.failed,
+        diagnostics.protection_reasons.get(PROTECT_LEASE_HELD, 0),
+        diagnostics.protection_reasons.get(PROTECT_LEASE_UNKNOWN, 0),
         exit_status,
     )
 

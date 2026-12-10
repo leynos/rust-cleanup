@@ -22,10 +22,13 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import DirectoryDeleter, IdentityGetter, UsageGetter
     from rust_cleanup.observability import EventPort
+    from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import (
         ActiveBuildDetector,
         ActivityGetter,
         EvidenceChecker,
+        FileIdentityGetter,
+        LeaseGuard,
         ScopeResolver,
     )
     from rust_cleanup.state import StateStore
@@ -54,6 +57,15 @@ class CleanupRun:
     lock_probe : LockProbe | None
         Cargo-lock probe shared by planning and reclamation, or ``None`` to
         probe the default lock files.
+    lease_guard : LeaseGuard | None
+        Managed tree-lease port shared by planning and reclamation, or ``None``
+        to use the local lease registry.
+    file_identity : FileIdentityGetter | None
+        Live device and inode reader used to detect a replaced candidate, or
+        ``None`` to inspect the filesystem directly.
+    receipts : ReceiptPort | None
+        Local decision-receipt sink, or ``None`` to write bounded receipts
+        beside the persisted state.
     evidence : EvidenceChecker | None
         Discovery-evidence port for the pre-deletion re-check, or ``None`` to
         reapply the default acceptance rule.
@@ -93,6 +105,9 @@ class CleanupRun:
     active_build_detector: ActiveBuildDetector | None = None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] | None = None
     lock_probe: LockProbe | None = None
+    lease_guard: LeaseGuard | None = None
+    file_identity: FileIdentityGetter | None = None
+    receipts: ReceiptPort | None = None
     evidence: EvidenceChecker | None = None
     scope_resolver: ScopeResolver | None = None
     usage_getter: UsageGetter | None = None

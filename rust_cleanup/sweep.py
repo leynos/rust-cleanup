@@ -22,6 +22,9 @@ from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+    PROTECT_PATH_REPLACED,
     PROTECT_REVALIDATION_CHANGED,
     CleanupOutcome,
     FilesystemDiagnostics,
@@ -32,8 +35,10 @@ from rust_cleanup.filesystem import (
     ResolvedTarget,
     delete_directory,
     filesystem_identity,
+    path_identity,
     usage_percent,
 )
+from rust_cleanup.lease_registry import REGISTRY_DIR_NAME, LeaseRegistry
 from rust_cleanup.observability import (
     EventEmitter,
     emit_diagnostics,
@@ -41,6 +46,7 @@ from rust_cleanup.observability import (
 )
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
+from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
@@ -49,6 +55,7 @@ from rust_cleanup.sweep_telemetry import (
     abandon_sweep,
     load_state,
     log_warning,
+    record_receipts,
     save_state,
     scan_every_root,
 )
@@ -190,6 +197,13 @@ class _CleanupSweep:
         self.correlation = run.correlation or new_correlation()
         self.store = run.state_store or StateStore()
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
+        state_directory = self.store.path.parent
+        self.lease_guard = run.lease_guard or LeaseRegistry(
+            state_directory / REGISTRY_DIR_NAME
+        )
+        self.receipts = run.receipts or LocalReceipts(
+            state_directory / RECEIPT_DIR_NAME, warn=self.warn
+        )
 
     def _build_ports(self, run: CleanupRun) -> None:
         """Build the planner and reclaimer over the ports this sweep adopted.
@@ -208,6 +222,7 @@ class _CleanupSweep:
             activity_getter=self.activity_getter,
             detector=self.detector,
             lock_probe=self.lock_probe,
+            lease_probe=self.lease_guard,
             now=self.now,
             warn=self.warn,
         )
@@ -219,6 +234,8 @@ class _CleanupSweep:
             delete_directory=self.delete_directory,
             detector_factory=active_build_factory(run),
             lock_probe=self.lock_probe,
+            lease_guard=self.lease_guard,
+            path_identity=run.file_identity or path_identity,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
             evidence=run.evidence or DeclineReasonChecker(),
             scope_resolver=run.scope_resolver
@@ -331,6 +348,12 @@ class _CleanupSweep:
         self.reclaimer.record_outcome(plan)
         self.reclaimer.persist_mode(plan)
         emit_diagnostics(plan.diagnostics, dry_run=self.run.dry_run)
+        record_receipts(
+            self.receipts,
+            plan.diagnostics,
+            sweep_id=self.correlation,
+            dry_run=self.run.dry_run,
+        )
         diagnostics = plan.diagnostics
         self.events.emit(
             "filesystem_decision",
@@ -348,6 +371,15 @@ class _CleanupSweep:
             ),
             protected_changed=diagnostics.protection_reasons.get(
                 PROTECT_REVALIDATION_CHANGED, 0
+            ),
+            protected_lease_held=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_HELD, 0
+            ),
+            protected_lease_unknown=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_UNKNOWN, 0
+            ),
+            protected_path_replaced=diagnostics.protection_reasons.get(
+                PROTECT_PATH_REPLACED, 0
             ),
             duration_ms=span.close(),
             correlation=self.correlation,

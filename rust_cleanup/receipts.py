@@ -1,0 +1,298 @@
+"""Bounded local decision receipts for cleanup candidates.
+
+The exported telemetry schema deliberately carries aggregate counters and no
+target paths. An operator investigating a skip or a deletion still needs to
+know which candidate was decided, in which mode, and why, so each sweep also
+writes a private local receipt beside its persisted state. A receipt line
+names the sweep, the candidate path, the selected mode, and one bounded
+decision token. It never carries command lines, environment contents, or raw
+exception text.
+
+Receipts are bounded in both directions: one file per sweep is capped at a
+fixed number of bytes, and only a fixed number of sweep files is retained.
+Writing a receipt can fail without endangering cleanup, so a failure warns
+once and disables receipts for that sweep rather than raising.
+"""
+
+import dataclasses
+import json
+import os
+import re
+import typing as typ
+
+from rust_cleanup.diagnostics import (
+    PROTECT_ACTIVE_BUILD,
+    PROTECT_CARGO_LOCK,
+    PROTECT_EVIDENCE_LOST,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+    PROTECT_PATH_REPLACED,
+    PROTECT_RECENT,
+    PROTECT_REVALIDATION_CHANGED,
+    PROTECT_UNKNOWN_ACTIVITY,
+    PROTECT_USAGE_UNAVAILABLE,
+)
+from rust_cleanup.private_directory import prepare_private_directory
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+RECEIPT_DIR_NAME = "receipts"
+RECEIPT_SUFFIX = ".jsonl"
+DEFAULT_MAX_BYTES = 1 << 20
+DEFAULT_KEEP_FILES = 32
+
+DECISION_DELETED = "deleted"
+DECISION_WOULD_DELETE = "would-delete"
+DECISION_DELETION_FAILED = "deletion-failed"
+
+DECISIONS = frozenset({
+    DECISION_DELETED,
+    DECISION_WOULD_DELETE,
+    DECISION_DELETION_FAILED,
+    PROTECT_ACTIVE_BUILD,
+    PROTECT_CARGO_LOCK,
+    PROTECT_UNKNOWN_ACTIVITY,
+    PROTECT_REVALIDATION_CHANGED,
+    PROTECT_RECENT,
+    PROTECT_EVIDENCE_LOST,
+    PROTECT_USAGE_UNAVAILABLE,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+    PROTECT_PATH_REPLACED,
+})
+
+MODES = frozenset({"normal", "pressure", "critical"})
+_SWEEP_TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
+_RECEIPT_VERSION = 1
+
+
+def _is_bounded(sweep_id: str, mode: str, decision: str) -> bool:
+    """Report whether all fixed fields are inside their vocabularies.
+
+    Returns
+    -------
+    bool
+        Whether the values may be written.
+    """
+    return (
+        bool(_SWEEP_TOKEN.fullmatch(sweep_id))
+        and mode in MODES
+        and decision in DECISIONS
+    )
+
+
+class ReceiptPort(typ.Protocol):
+    """Record one bounded local decision receipt."""
+
+    def record(self, *, sweep_id: str, mode: str, decision: str, path: Path) -> None:
+        """Write one decision entry, or disable receipts after a failure.
+
+        Parameters
+        ----------
+        sweep_id : str
+            Bounded per-invocation token tying the entries to one sweep.
+        mode : str
+            Selected retention mode: ``normal``, ``pressure``, or ``critical``.
+        decision : str
+            One bounded decision token such as ``lease-held`` or ``deleted``.
+        path : pathlib.Path
+            Candidate the decision applies to.
+        """
+
+
+@dataclasses.dataclass(slots=True)
+class LocalReceipts:
+    """Write size- and retention-bounded private receipt files.
+
+    Attributes
+    ----------
+    directory : pathlib.Path
+        Private directory holding one ``.jsonl`` file per sweep.
+    warn : collections.abc.Callable[[str], None]
+        Sink for the one bounded warning a receipt failure produces.
+    max_bytes : int
+        Maximum bytes written to one sweep's receipt file.
+    keep_files : int
+        Number of newest sweep receipt files retained.
+    """
+
+    directory: Path
+    warn: cabc.Callable[[str], None]
+    max_bytes: int = DEFAULT_MAX_BYTES
+    keep_files: int = DEFAULT_KEEP_FILES
+    _descriptor: int = dataclasses.field(default=-1, init=False)
+    _written: int = dataclasses.field(default=0, init=False)
+    _truncated: bool = dataclasses.field(default=False, init=False)
+    _failed: bool = dataclasses.field(default=False, init=False)
+    _pruned: bool = dataclasses.field(default=False, init=False)
+    _sweep_id: str = dataclasses.field(default="", init=False)
+
+    def record(self, *, sweep_id: str, mode: str, decision: str, path: Path) -> None:
+        """Write one bounded receipt line.
+
+        Parameters
+        ----------
+        sweep_id : str
+            Bounded per-invocation token tying the entries to one sweep.
+        mode : str
+            Selected retention mode.
+        decision : str
+            One bounded decision token.
+        path : pathlib.Path
+            Candidate the decision applies to.
+        """
+        if self._failed or not _is_bounded(sweep_id, mode, decision):
+            return
+        self._sweep_id = sweep_id
+        line = self._encode(sweep_id, mode, decision, path)
+        if line is None or not self._within_budget(len(line)):
+            return
+        if not self._ensure_open(sweep_id):
+            return
+        try:
+            os.write(self._descriptor, line)
+        except OSError:
+            self._fail()
+            return
+        self._written += len(line)
+
+    @staticmethod
+    def _encode(sweep_id: str, mode: str, decision: str, path: Path) -> bytes | None:
+        """Return one UTF-8 JSON line, or ``None`` when it cannot encode.
+
+        Returns
+        -------
+        bytes | None
+            The encoded line, including its newline.
+        """
+        document = {
+            "version": _RECEIPT_VERSION,
+            "sweep": sweep_id,
+            "mode": mode,
+            "decision": decision,
+            "path": str(path),
+        }
+        try:
+            return (
+                json.dumps(document, ensure_ascii=False, sort_keys=True) + "\n"
+            ).encode("utf-8")
+        except TypeError, ValueError:
+            return None
+
+    def _within_budget(self, line_length: int) -> bool:
+        """Account for the line, writing a truncation marker once at the cap.
+
+        Returns
+        -------
+        bool
+            Whether the caller may write its line.
+        """
+        truncation = self._truncation_line()
+        # Reserve room for the truncation marker, so a receipt that stops
+        # early can always say that it did.
+        if self._written + line_length + len(truncation) <= self.max_bytes:
+            return True
+        if self._truncated:
+            return False
+        if self._written + len(truncation) > self.max_bytes:
+            self._truncated = True
+            return False
+        if not self._ensure_open(self._sweep_id):
+            return False
+        try:
+            os.write(self._descriptor, truncation)
+        except OSError:
+            self._fail()
+            return False
+        self._written += len(truncation)
+        self._truncated = True
+        return False
+
+    def _truncation_line(self) -> bytes:
+        """Return the encoded marker that closes a truncated receipt.
+
+        Returns
+        -------
+        bytes
+            The marker line, including its newline.
+        """
+        return (
+            json.dumps(
+                {
+                    "version": _RECEIPT_VERSION,
+                    "sweep": self._sweep_id,
+                    "truncated": True,
+                },
+                sort_keys=True,
+            )
+            + "\n"
+        ).encode()
+
+    def _ensure_open(self, sweep_id: str) -> bool:
+        """Open this sweep's receipt file and prune older files once.
+
+        Returns
+        -------
+        bool
+            Whether a descriptor is ready for writing.
+        """
+        if self._descriptor >= 0:
+            return True
+        if not self._prepare_directory():
+            self._fail()
+            return False
+        if not self._pruned:
+            self._prune_old_files()
+            self._pruned = True
+        path = self.directory / f"{sweep_id}{RECEIPT_SUFFIX}"
+        try:
+            self._descriptor = os.open(
+                path,
+                os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_CLOEXEC,
+                0o600,
+            )
+        except OSError:
+            self._fail()
+            return False
+        return True
+
+    def _prepare_directory(self) -> bool:
+        """Create the private receipt directory and tighten its mode.
+
+        Returns
+        -------
+        bool
+            Whether the directory is usable.
+        """
+        return prepare_private_directory(self.directory)
+
+    def _prune_old_files(self) -> None:
+        """Unlink the oldest receipt files beyond the retention bound."""
+        try:
+            candidates = sorted(
+                self.directory.glob(f"*{RECEIPT_SUFFIX}"),
+                key=lambda path: path.stat().st_mtime,
+                reverse=True,
+            )
+        except OSError:
+            return
+        # Keep one slot for the file about to be opened, so the retained
+        # total stays within ``keep_files`` including the current sweep.
+        retained = candidates[max(self.keep_files - 1, 0) :]
+        for stale in retained:
+            try:
+                stale.unlink()
+            except OSError:
+                continue
+
+    def _fail(self) -> None:
+        """Warn once and disable further receipt writes for this sweep."""
+        if self._failed:
+            return
+        self._failed = True
+        if self._descriptor >= 0:
+            os.close(self._descriptor)
+            self._descriptor = -1
+        self.warn("Warning: cannot write a local cleanup receipt")

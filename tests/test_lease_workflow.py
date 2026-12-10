@@ -1,0 +1,155 @@
+"""End-to-end contracts for builds and cleanup sharing tree leases.
+
+The incident fixture seeds two equally old workspaces, starts a managed build
+that is held at a barrier without writing, and runs a sweep while it waits.
+The leased tree must survive while the unleased control is reclaimed, the
+build must then finish against its own artefacts, and the released tree must
+become reclaimable once it is eligible again.
+"""
+
+import time
+import typing as typ
+
+from test_lease_workflow_support import (
+    BARRIER_TIMEOUT,
+    OLD_SECONDS,
+    SweepOptions,
+    age_tree,
+    receipts,
+    run_sweep,
+    start_barrier_build,
+    wait_for,
+    workspace,
+)
+
+from rust_cleanup.diagnostics import PROTECT_LEASE_HELD
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+
+class _WorkflowFixture(typ.NamedTuple):
+    """Two equally old workspaces and the lease registry they share.
+
+    Attributes
+    ----------
+    leased : pathlib.Path
+        Workspace whose target the managed build leases.
+    control : pathlib.Path
+        Equally old workspace with no managed build.
+    registry : LeaseRegistry
+        Registry the launcher and sweep share.
+    state_path : pathlib.Path
+        State document anchoring receipts and persisted modes.
+    """
+
+    leased: Path
+    control: Path
+    registry: LeaseRegistry
+    state_path: Path
+
+
+def _decisions(state_path: Path) -> set[tuple[object, object]]:
+    """Return the receipted ``(path, decision)`` pairs for one sweep.
+
+    Returns
+    -------
+    set[tuple[object, object]]
+        The path and decision of every receipt line.
+    """
+    return {(record["path"], record["decision"]) for record in receipts(state_path)}
+
+
+def _assert_lease_held_receipted(state_path: Path, leased: Path) -> None:
+    """Assert the leased tree's decision was receipted as ``lease-held``."""
+    decisions = _decisions(state_path)
+    assert (str(leased / "target"), PROTECT_LEASE_HELD) in decisions, (
+        "the lease-held decision was not receipted"
+    )
+
+
+def _workflow_fixture(tmp_path: Path) -> _WorkflowFixture:
+    """Create the two-tree fixture used by the workflow contracts.
+
+    Returns
+    -------
+    _WorkflowFixture
+        The workspaces, registry, and state document.
+    """
+    leased = workspace(tmp_path / "fixture", "leased", time.time() - OLD_SECONDS)
+    control = workspace(leased.parent, "control", time.time() - OLD_SECONDS)
+    registry = LeaseRegistry(tmp_path / "state" / "leases")
+    return _WorkflowFixture(
+        leased, control, registry, tmp_path / "state" / "state.json"
+    )
+
+
+def test_a_queued_managed_build_keeps_its_tree_while_an_equal_control_is_reclaimed(
+    tmp_path: Path,
+) -> None:
+    """The incident fixture: a waiting build's tree survives a sweep."""
+    fixture = _workflow_fixture(tmp_path)
+    build = start_barrier_build(tmp_path, fixture.leased, fixture.registry.directory)
+    try:
+        wait_for(build.ready.exists, "the managed build never reached the barrier")
+        outcome = run_sweep(
+            fixture.leased.parent,
+            SweepOptions(fixture.registry.directory, fixture.state_path),
+        )
+        assert outcome.protection_reasons[PROTECT_LEASE_HELD] == 1, (
+            "the waiting build's tree was not protected by its lease"
+        )
+        assert (fixture.leased / "target").exists(), "the leased tree was reclaimed"
+        assert not (fixture.control / "target").exists(), (
+            "the equally old unleased control survived"
+        )
+        _assert_lease_held_receipted(fixture.state_path, fixture.leased)
+        decisions = _decisions(fixture.state_path)
+        assert (str(fixture.control / "target"), "deleted") in decisions, (
+            "the control deletion was not receipted"
+        )
+    finally:
+        build.release.write_text("release", encoding="utf-8")
+        _out, error = build.launcher.communicate(timeout=BARRIER_TIMEOUT)
+    assert build.launcher.returncode == 0, error.decode()
+    assert build.sentinel.exists(), (
+        "the build did not complete against its own artefacts"
+    )
+    assert (fixture.leased / "target" / "CACHEDIR.TAG").exists(), (
+        "the build reconstructed a deleted tree instead of reusing it"
+    )
+    age_tree(fixture.leased / "target")
+    second = run_sweep(
+        fixture.leased.parent,
+        SweepOptions(fixture.registry.directory, fixture.state_path),
+    )
+    assert second.deleted == 1, "the released tree was not reclaimable"
+    assert not (fixture.leased / "target").exists(), (
+        "the tree survived after its lease ended and it aged past the cutoff"
+    )
+
+
+def test_a_dry_run_never_deletes_and_receipts_each_decision(
+    tmp_path: Path,
+) -> None:
+    """A preview keeps both trees and records planned and protected decisions."""
+    fixture = _workflow_fixture(tmp_path)
+    status, lease = fixture.registry.acquire_shared(fixture.leased / "target")
+    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the tree"
+    assert lease is not None, "an acquired lease returned no holder"
+    options = SweepOptions(fixture.registry.directory, fixture.state_path, dry_run=True)
+    try:
+        outcome = run_sweep(fixture.leased.parent, options)
+    finally:
+        lease.release()
+
+    assert outcome.deleted == 1, "the dry run did not record its planned deletion"
+    assert (fixture.leased / "target").exists(), "the dry run deleted a leased tree"
+    assert (fixture.control / "target").exists(), "the dry run deleted the control"
+    _assert_lease_held_receipted(fixture.state_path, fixture.leased)
+    decisions = _decisions(fixture.state_path)
+    assert (str(fixture.control / "target"), "would-delete") in decisions, (
+        "the planned deletion was not receipted"
+    )

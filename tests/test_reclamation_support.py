@@ -22,6 +22,7 @@ from conftest import (
     synthetic_identity,
 )
 from deletion_support import FailingDeleter, RecordingDeleter
+from lease_support import GrantedLeases
 from proc_support import UnheldLocks
 
 from rust_cleanup import sweep_discovery
@@ -47,15 +48,22 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import UsageGetter
+    from rust_cleanup.reclaim import FileIdentityGetter, LeaseGuard
 
 # Every case rests on this cutoff: a candidate whose newest activity is 100
 # seconds old is stale against it, and one at 50 seconds is not.
 CUTOFF = 1000.0
 _CORRELATION = "run_reclamation_test"
 
-# Named so the default reads as a value rather than constructing a probe at
-# import time, which ruff's B008 rejects.
+# Named so the defaults read as values rather than constructing ports at import
+# time, which ruff's B008 rejects.
 _FREE_LOCKS = UnheldLocks()
+_GRANTED_LEASES = GrantedLeases()
+
+
+def _unreadable_identity(_path: Path) -> None:
+    """Report no live identity, which skips replacement detection."""
+    return
 
 
 class ReclaimCase(typ.NamedTuple):
@@ -72,6 +80,13 @@ class ReclaimCase(typ.NamedTuple):
         Builds the detector consulted before the deletion.
     lock_probe : LockProbe
         Probe reporting the candidate's Cargo lock state.
+    lease_guard : LeaseGuard
+        Managed tree-lease port; defaults to granting every lease.
+    path_identity : FileIdentityGetter
+        Live identity reader; defaults to an unreadable identity, which keeps
+        replacement detection out of cases that do not arrange it.
+    dry_run : bool
+        Whether the reclaimer records the plan without leasing or deleting.
     roots : tuple[pathlib.Path, ...] | None
         Effective roots, or ``None`` for the candidate's filesystem root.
     activity_getter : collections.abc.Callable[[pathlib.Path], float | None] | None
@@ -89,6 +104,9 @@ class ReclaimCase(typ.NamedTuple):
     current_activity: float | None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] = InactiveBuilds
     lock_probe: LockProbe = _FREE_LOCKS
+    lease_guard: LeaseGuard = _GRANTED_LEASES
+    path_identity: FileIdentityGetter = _unreadable_identity
+    dry_run: bool = False
     roots: tuple[Path, ...] | None = None
     activity_getter: cabc.Callable[[Path], float | None] | None = None
     evidence: EvidenceChecker = DeclineReasonChecker()
@@ -122,7 +140,11 @@ def diagnostic_record(root: Path) -> FilesystemDiagnostics:
 
 
 def plan_for(
-    root: Path, *, last_activity: float, cutoff_time: float = CUTOFF
+    root: Path,
+    *,
+    last_activity: float,
+    cutoff_time: float = CUTOFF,
+    watermark: int | None = None,
 ) -> FilesystemPlan:
     """Build a one-candidate plan examined against ``cutoff_time``.
 
@@ -138,6 +160,8 @@ def plan_for(
         Activity snapshot discovery recorded for the candidate.
     cutoff_time : float, default=CUTOFF
         Instant the candidate's activity must precede to remain eligible.
+    watermark : int | None, default=None
+        Recovery watermark the plan stops at, or ``None`` in normal mode.
 
     Returns
     -------
@@ -146,7 +170,7 @@ def plan_for(
     """
     target = make_target(root, "crate", 1)
     candidate = TargetCandidate(target, synthetic_identity(root), last_activity)
-    return FilesystemPlan(diagnostic_record(root), [candidate], cutoff_time, None)
+    return FilesystemPlan(diagnostic_record(root), [candidate], cutoff_time, watermark)
 
 
 def phantom_plan(root: Path) -> FilesystemPlan:
@@ -193,13 +217,15 @@ def reclaim(
     activity_getter = case.activity_getter or constant_activity(case.current_activity)
     usage_getter: UsageGetter = case.usage_getter or (lambda _path: 1.0)
     Reclaimer(
-        dry_run=False,
+        dry_run=case.dry_run,
         store=StateStore(mount_point / "state.json"),
         usage_getter=usage_getter,
         activity_getter=activity_getter,
         delete_directory=deleter,
         detector_factory=case.detector_factory,
         lock_probe=case.lock_probe,
+        lease_guard=case.lease_guard,
+        path_identity=case.path_identity,
         roots=(mount_point,) if case.roots is None else case.roots,
         evidence=case.evidence,
         scope_resolver=case.scope_resolver,
