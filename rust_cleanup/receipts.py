@@ -87,6 +87,32 @@ def _receipt_files(directory: Path) -> cabc.Iterable[Path]:
     return directory.glob(f"*{RECEIPT_SUFFIX}")
 
 
+def _prunable_receipts(directory: Path, keep_files: int) -> list[Path]:
+    """Return the oldest receipt entries that pruning should remove.
+
+    Unreadable entries, such as a dangling link, are skipped so one bad entry
+    cannot disable retention for the whole directory. One slot is reserved for
+    the file about to be opened, keeping the total within ``keep_files``.
+
+    Returns
+    -------
+    list[pathlib.Path]
+        Receipt paths beyond the retained newest files.
+    """
+    try:
+        entries = list(_receipt_files(directory))
+    except OSError:
+        return []
+    readable: list[tuple[float, Path]] = []
+    for path in entries:
+        try:
+            readable.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    readable.sort(key=operator.itemgetter(0), reverse=True)
+    return [path for _mtime, path in readable[max(keep_files - 1, 0) :]]
+
+
 def _is_bounded(sweep_id: str, mode: str, decision: str) -> bool:
     """Report whether all fixed fields are inside their vocabularies.
 
@@ -352,22 +378,7 @@ class LocalReceipts:
 
     def _prune_old_files(self) -> None:
         """Unlink the oldest receipt files beyond the retention bound."""
-        try:
-            entries = list(_receipt_files(self.directory))
-        except OSError:
-            return
-        readable: list[tuple[float, Path]] = []
-        for path in entries:
-            try:
-                readable.append((path.stat().st_mtime, path))
-            except OSError:
-                # A dangling link or vanished entry must not disable pruning.
-                continue
-        readable.sort(key=operator.itemgetter(0), reverse=True)
-        # Keep one slot for the file about to be opened, so the retained
-        # total stays within ``keep_files`` including the current sweep.
-        retained = [path for _mtime, path in readable[max(self.keep_files - 1, 0) :]]
-        for stale in retained:
+        for stale in _prunable_receipts(self.directory, self.keep_files):
             try:
                 stale.unlink()
             except OSError:
