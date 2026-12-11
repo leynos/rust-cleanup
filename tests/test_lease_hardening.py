@@ -43,6 +43,20 @@ def test_open_private_directory_returns_a_validated_descriptor(
         os.close(descriptor)
 
 
+def test_open_private_directory_tightens_an_opened_directory(
+    tmp_path: Path,
+) -> None:
+    """A directory left permissive by another worker is tightened in place."""
+    directory = tmp_path / "private"
+    directory.mkdir()
+    directory.chmod(0o755)
+    descriptor = open_private_directory(directory)
+    assert descriptor is not None, "a permissive directory was refused"
+    mode = directory.stat().st_mode
+    os.close(descriptor)
+    assert mode & 0o777 == 0o700, "the opened directory was not tightened"
+
+
 def test_open_private_directory_refuses_a_regular_file(tmp_path: Path) -> None:
     """A regular file cannot stand in for the private directory."""
     path = tmp_path / "file"

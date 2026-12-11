@@ -87,6 +87,18 @@ def open_private_directory(directory: Path) -> int | None:
         status = os.fstat(descriptor)
     except OSError:
         return None
+    if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
+        os.close(descriptor)
+        return None
+    if status.st_mode & 0o077:
+        # Another worker may have created the directory before tightening it,
+        # so tighten the opened descriptor rather than failing the lease.
+        try:
+            os.fchmod(descriptor, 0o700)
+            status = os.fstat(descriptor)
+        except OSError:
+            os.close(descriptor)
+            return None
     if not _is_private_status(status):
         os.close(descriptor)
         return None
