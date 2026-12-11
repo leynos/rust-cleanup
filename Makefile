@@ -58,7 +58,7 @@ PYLINT_TARGETS ?= $(PYTHON_TARGETS)
 PYLINT = $(UV_ENV) $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint
 
 
-.PHONY: help all audit clean build build-release lint lint-python fmt check-fmt \
+.PHONY: help all audit clean build lint lint-python fmt check-fmt \
         check-python-sources \
         markdownlint nixie spelling test typecheck dead-code duplication install-nose lint-actions validate $(TOOLS) $(VENV_TOOLS)
 
@@ -71,9 +71,6 @@ all: check-python-sources build check-fmt lint typecheck test
 
 build: ## Build virtual-env and install deps
 	$(UV_ENV) $(UV_GATE) prepare --group dev
-
-build-release: ## Build artefacts (sdist & wheel)
-	$(UV_ENV) $(UV_GATE) run -- python -m build --sdist --wheel
 
 clean: ## Remove build artefacts
 	rm -rf build dist *.egg-info \
