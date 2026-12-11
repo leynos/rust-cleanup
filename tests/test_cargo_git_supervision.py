@@ -57,6 +57,18 @@ if typ.TYPE_CHECKING:
             ),
             id="configured-filter",
         ),
+        pytest.param(
+            (
+                "env",
+                "GIT_CONFIG_COUNT=1",
+                "GIT_CONFIG_KEY_0=filter.example.clean",
+                "GIT_CONFIG_VALUE_0=cargo build --target-dir /x && cat",
+                "git",
+                "add",
+                "docs/input",
+            ),
+            id="environment-config",
+        ),
     ],
 )
 def test_a_git_command_runner_is_refused(
@@ -68,3 +80,24 @@ def test_a_git_command_runner_is_refused(
 
     with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
         resolve_build_directories(workspace, arguments, environment)
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        pytest.param(
+            {"GIT_CONFIG_VALUE_0": "cargo build --target-dir /x && cat"},
+            id="value",
+        ),
+        pytest.param({"GIT_CONFIG_GLOBAL": "/etc/gitconfig"}, id="file-override"),
+    ],
+)
+def test_an_inherited_git_configuration_is_refused(
+    tmp_path: Path, override: dict[str, str]
+) -> None:
+    """A Git configuration inherited from the environment is refused."""
+    workspace = make_workspace(tmp_path / "ws")
+    environment = cargo_environment(tmp_path, **override)
+
+    with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
+        resolve_build_directories(workspace, ("git", "add", "docs/input"), environment)
