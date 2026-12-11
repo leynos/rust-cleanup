@@ -58,6 +58,14 @@ if typ.TYPE_CHECKING:
             id="configured-filter",
         ),
         pytest.param(
+            ("timeout", "600", "git", "add", "docs/input"),
+            id="wrapped-git",
+        ),
+        pytest.param(
+            ("bash", "-c", "git add docs/input"),
+            id="shell-git",
+        ),
+        pytest.param(
             (
                 "env",
                 "GIT_CONFIG_COUNT=1",

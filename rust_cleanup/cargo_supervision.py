@@ -14,6 +14,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 CARGO_PROGRAM = "cargo"
+GIT_PROGRAM = "git"
+_UNSAFE_PROGRAMS = frozenset({CARGO_PROGRAM, GIT_PROGRAM})
 _WRAPPER_PROGRAMS = frozenset({
     "bwrap",
     "chroot",
@@ -74,11 +76,13 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
         path-shaped Cargo word after the program, or a known process wrapper
         names Cargo.
     """
-    if not command or Path(command[0]).name == CARGO_PROGRAM:
+    if not command:
         return False
     program = Path(command[0]).name
+    if program == CARGO_PROGRAM:
+        return False
     return (
-        program == "git"
+        program == GIT_PROGRAM
         or _shell_runs_cargo(command)
         or _names_bare_cargo(command[1:])
         or _names_path_cargo(command[1:])
@@ -119,7 +123,7 @@ def _shell_command_runs_cargo(command: cabc.Sequence[str]) -> bool:
         if word == "--":
             return False
         if _names_command(word) and any(
-            "cargo" in operand for operand in command[index + 1 :]
+            "cargo" in operand or "git" in operand for operand in command[index + 1 :]
         ):
             return True
     return False
@@ -142,51 +146,50 @@ def _names_command(word: str) -> bool:
 
 
 def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
-    """Report whether any word is exactly the Cargo program.
+    """Report whether any word is exactly an unsafe program.
 
     Returns
     -------
     bool
-        Whether a bare ``cargo`` word appears.
+        Whether a bare ``cargo`` or ``git`` word appears.
     """
-    return any(word == CARGO_PROGRAM for word in words)
+    return any(word in _UNSAFE_PROGRAMS for word in words)
 
 
 def _names_path_cargo(words: cabc.Iterable[str]) -> bool:
-    """Report whether any word is a path-shaped Cargo executable.
+    """Report whether any word is a path-shaped unsafe executable.
 
-    The check is fail-closed: a relative path such as ``bin/cargo`` can be an
-    executable just as easily as a file argument. The caller exempts commands
-    whose documented job is to take file arguments.
+    The check is fail-closed: a relative path such as ``bin/cargo`` or
+    ``bin/git`` can be an executable just as easily as a file argument.
 
     Returns
     -------
     bool
-        Whether a path-shaped word's basename is ``cargo``.
+        Whether a path-shaped word's basename is ``cargo`` or ``git``.
     """
     return any(
-        Path(word).name == CARGO_PROGRAM and ("/" in word or word.startswith("~"))
+        Path(word).name in _UNSAFE_PROGRAMS and ("/" in word or word.startswith("~"))
         for word in words
     )
 
 
 def _wrapper_runs_cargo(program: str, command: cabc.Sequence[str]) -> bool:
-    """Report whether a known wrapper later names the Cargo program.
+    """Report whether a known wrapper later names an unsafe program.
 
     Returns
     -------
     bool
-        Whether Cargo appears after a recognized wrapper.
+        Whether Cargo or Git appears after a recognized wrapper.
     """
     return program in _WRAPPER_PROGRAMS and _names_cargo(command[1:])
 
 
 def _names_cargo(words: cabc.Iterable[str]) -> bool:
-    """Report whether any word names the Cargo program.
+    """Report whether any word names an unsafe program.
 
     Returns
     -------
     bool
-        Whether a word's basename is ``cargo``.
+        Whether a word's basename is ``cargo`` or ``git``.
     """
-    return any(Path(word).name == CARGO_PROGRAM for word in words)
+    return any(Path(word).name in _UNSAFE_PROGRAMS for word in words)
