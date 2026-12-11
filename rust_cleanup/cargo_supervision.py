@@ -61,19 +61,14 @@ _SHELL_PROGRAMS = frozenset({
 # other Git invocation, including a new alias, is treated fail-closed.
 _GIT_PATH_SUBCOMMANDS = frozenset({
     "add",
-    "blame",
     "checkout",
     "clean",
-    "diff",
     "grep",
-    "log",
     "ls-files",
     "mv",
     "reset",
     "restore",
     "rm",
-    "show",
-    "stash",
     "status",
 })
 _GIT_GLOBAL_VALUE_OPTIONS = frozenset({
@@ -111,6 +106,7 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
         _shell_runs_cargo(command)
         or _names_bare_cargo(command[1:])
         or path_cargo
+        or _git_config_names_cargo(command[1:])
         or _wrapper_runs_cargo(program, command)
     )
 
@@ -184,12 +180,48 @@ def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
 def _takes_path_arguments(program: str, words: cabc.Sequence[str]) -> bool:
     """Report whether this is a documented path-taking Git invocation.
 
+    A configuration or external-command option disqualifies the exemption,
+    because it can turn a built-in subcommand into a command runner.
+
     Returns
     -------
     bool
         Whether ``program`` is Git and its subcommand takes file arguments.
     """
-    return program == "git" and _git_subcommand(words) in _GIT_PATH_SUBCOMMANDS
+    if program != "git" or _git_runs_configured_command(words):
+        return False
+    return _git_subcommand(words) in _GIT_PATH_SUBCOMMANDS
+
+
+def _git_runs_configured_command(words: cabc.Sequence[str]) -> bool:
+    """Report whether Git is given configuration or an external command.
+
+    Returns
+    -------
+    bool
+        Whether a configuration or external-command option is present.
+    """
+    return any(
+        word
+        in {"-c", "--config-env", "--ext-diff", "--textconv", "--open-files-in-pager"}
+        or word.startswith(("-c", "--config-env=", "--open-files-in-pager="))
+        for word in words
+    )
+
+
+def _git_config_names_cargo(words: cabc.Sequence[str]) -> bool:
+    """Report whether Git configuration supplied in the argv names Cargo.
+
+    Returns
+    -------
+    bool
+        Whether a ``-c`` value contains the Cargo program name.
+    """
+    configured = any(
+        word == "-c" or word.startswith(("-c", "--config-env=", "--config-env"))
+        for word in words
+    )
+    return configured and any("cargo" in word for word in words)
 
 
 def _git_subcommand(words: cabc.Sequence[str]) -> str | None:

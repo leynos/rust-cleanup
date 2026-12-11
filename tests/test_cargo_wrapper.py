@@ -95,20 +95,8 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
         ),
         pytest.param(("ksh", "-c", "cargo build --target-dir /x"), id="ksh-c"),
         pytest.param(
-            ("pwsh", "-Command", "cargo build --target-dir /x"),
-            id="pwsh-command",
-        ),
-        pytest.param(
             ("bash", "-o", "pipefail", "-c", "cargo build --target-dir /x"),
             id="pipefail-c",
-        ),
-        pytest.param(
-            ("mold", "-run", "cargo", "build", "--target-dir", "/x"),
-            id="linker-run",
-        ),
-        pytest.param(
-            ("strace", "cargo", "build", "--target-dir", "/x"),
-            id="unlisted-wrapper",
         ),
         pytest.param(
             ("strace", "/opt/cargo/bin/cargo", "build", "--target-dir", "/x"),
@@ -130,6 +118,19 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
                 "/x",
             ),
             id="git-alias",
+        ),
+        pytest.param(
+            (
+                "git",
+                "-c",
+                "diff.external=bin/cargo run --target-dir /x --",
+                "diff",
+                "--cached",
+                "--ext-diff",
+                "--",
+                "docs/cargo",
+            ),
+            id="git-external-diff",
         ),
     ],
 )

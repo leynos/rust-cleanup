@@ -100,6 +100,31 @@ def test_a_git_alias_cannot_hide_a_path_cargo(
     assert not marker.exists(), "the workload started despite the refusal"
 
 
+def test_a_git_external_diff_cannot_hide_path_cargo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A configured external diff command cannot run Cargo unleased."""
+    _workspace, cargo, marker = launcher_workspace(tmp_path, monkeypatch)
+    fake_git = cargo.parent / "git"
+    fake_git.write_text("#!/bin/sh\nexec ../bin/cargo build\n", encoding="utf-8")
+    fake_git.chmod(0o700)
+
+    status = main([
+        "--",
+        "git",
+        "-c",
+        "diff.external=../bin/cargo run --target-dir /cache/ci/target --",
+        "diff",
+        "--cached",
+        "--ext-diff",
+        "--",
+        "docs/cargo",
+    ])
+
+    assert status == EXIT_REFUSED, "an external diff hid a path-qualified Cargo"
+    assert not marker.exists(), "the workload started despite the refusal"
+
+
 def test_revalidation_returns_typed_refusals(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
