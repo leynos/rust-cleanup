@@ -39,3 +39,8 @@ jobs:
       # baseline interpreter satisfies the shared workflow's helper
       # scripts.
       python-version: "3.14"
+      # The shared default, mutmut 3.6.0, reads pytest's removed
+      # `Node._nodeid` and fails the baseline under pytest 9.2 (issue #50).
+      # 3.8.1 and later use the public `nodeid`; drop this override once the
+      # shared default moves past 3.8.1.
+      mutmut-version: "3.10.0"
