@@ -6,6 +6,7 @@ rather than repair it (https://github.com/leynos/rust-cleanup/issues/49); this
 check stops it returning unnoticed.
 """
 
+import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - drives make's dry run.
 from pathlib import Path
@@ -23,6 +24,8 @@ def test_build_release_target_is_absent() -> None:
         cwd=REPOSITORY_ROOT,
         check=False,
         capture_output=True,
+        # make translates its diagnostics; the assertion below needs the C text.
+        env={**os.environ, "LC_ALL": "C"},
         text=True,
     )
     assert result.returncode != 0, "build-release must not be a Makefile target"
