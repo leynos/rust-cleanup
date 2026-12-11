@@ -134,7 +134,10 @@ signature or prove ownership.
 
 Discovery omits symbolic links, source trees, unmarked candidates without
 evidence, and lookalikes. Verbose output shows their fixed reasons: `symlink`,
-`source-tree`, `unmarked-no-evidence`, and `lookalike`.
+`source-tree`, `unmarked-no-evidence`, and `lookalike`. A run that finds no
+target but declined candidates says how many on standard output, and
+`--verbose` lists them. That line tells a genuinely quiet filesystem apart from
+a discovery rule that has stopped matching.
 
 The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
@@ -253,6 +256,13 @@ Filtering event records does not make the complete stderr stream path-free.
 | `2`    | Argument parsing, configuration, or home/configured-root resolution error.                                 |
 | `3`    | A processed pressure or critical plan could not establish recovery below its watermark.                    |
 
+Lock contention prints
+`rust-cleanup: another invocation already holds the lock`. Status 3 is the
+journal-visible emergency condition: pressure remains above its recovery
+watermark because no safe target could be reclaimed. It reduces exhaustion risk
+but is not a substitute for placing disposable build output on a separate
+filesystem with a hard capacity boundary.
+
 Status 0 does not guarantee a deletion occurred or that every attempted removal
 succeeded. Review the diagnostic `failed` count and warnings. Initial usage
 failure can preserve all candidates while returning 0. A failed usage reread
@@ -263,9 +273,15 @@ completed before an error are not rolled back.
 
 Selected modes persist at `$XDG_STATE_HOME/rust-cleanup/state.json`, falling
 back to `$HOME/.local/state/rust-cleanup/state.json`. Empty or relative
-`XDG_STATE_HOME` values use the fallback. Missing state derives fresh modes;
-malformed state warns and is ignored. State is private mode `0600` after a
-successful replacement. Dry runs do not save state.
+`XDG_STATE_HOME` values use the fallback. The file records one selected mode
+for each canonical mount point and device identity. Missing state derives fresh
+modes; malformed state warns and is ignored. State is private mode `0600` after
+a successful replacement. Dry runs do not save state.
+
+A host that has never completed a real sweep has no state file, and that needs
+no manual setup. The first successful real sweep derives each filesystem's mode
+from its current utilization and writes the file; hysteresis applies from the
+following sweep onward.
 
 The invocation lock is `$XDG_RUNTIME_DIR/rust-cleanup.lock` when that variable
 is non-empty. Otherwise it is `rust-cleanup.lock` beside the state file. Unlike
@@ -552,6 +568,23 @@ ambiguous identity, unsupported filesystem lock capability, or different
 registry marker always preserves the tree. Planning reads the kernel lock
 table, so the launcher and cleaner must share a PID namespace for a dry run to
 observe a shared holder; deletion still takes the exclusive lock.
+
+## Use the Python API
+
+The runtime is importable. The stable surface is the export list of the
+`rust_cleanup` package, which includes `main`, `cleanup_scan_roots`,
+`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `find_target_dirs`,
+`delete_directory`, and `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire
+the command's invocation lock; pass a path to `advisory_lock` when overlap
+matters.
+
+`rust_cleanup.cleanup` is a compatibility facade that preserves the historical
+import path. It re-exports only the names in its own `__all__`, which omit
+`CUTOFF_SECONDS`: import that constant from `rust_cleanup` or
+`rust_cleanup.config`, where it is the normal-mode cutoff, in seconds. The tool
+no longer has a fixed staleness window, so `is_stale` and `handle_stale_target`
+do not exist. Each sweep selects a retention mode for every filesystem, and
+`rust_cleanup.pressure.mode_cutoff` derives that mode's inactivity cutoff.
 
 ## Troubleshoot a run
 
