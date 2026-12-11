@@ -18,7 +18,7 @@ unreadable roots and linked candidates. Explicit type narrowing records the
 validated TOML table and string-list contracts for the pinned type checker. The
 console entry point remains `rust-cleanup = rust_cleanup:main`. This repository
 retains its generated Python 3.14 baseline and quality tooling; the original
-package declared Python 3.12 or newer.
+package declared an older Python floor.
 
 The runtime uses only the Python standard library. Hypothesis supplies the
 imported property tests, Syrupy preserves the CLI snapshot contracts, and
