@@ -106,6 +106,19 @@ def test_a_git_alias_cannot_hide_a_path_cargo(
             ],
             id="environment-config",
         ),
+        pytest.param(
+            [
+                "env",
+                "GIT_CONFIG_COUNT=1",
+                "GIT_CONFIG_KEY_0=filter.example.clean",
+                "GIT_CONFIG_VALUE_0=$BUILD_CMD",
+                ("BUILD_CMD=../bin/cargo build --target-dir /cache/ci/target && cat"),
+                "git",
+                "add",
+                "docs/input",
+            ],
+            id="environment-reference",
+        ),
     ],
 )
 def test_a_git_command_runner_cannot_hide_cargo(

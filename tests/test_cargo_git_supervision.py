@@ -69,6 +69,19 @@ if typ.TYPE_CHECKING:
             ),
             id="environment-config",
         ),
+        pytest.param(
+            (
+                "env",
+                "GIT_CONFIG_COUNT=1",
+                "GIT_CONFIG_KEY_0=filter.example.clean",
+                "GIT_CONFIG_VALUE_0=$BUILD_CMD",
+                "BUILD_CMD=cargo build --target-dir /x && cat",
+                "git",
+                "add",
+                "docs/input",
+            ),
+            id="environment-reference",
+        ),
     ],
 )
 def test_a_git_command_runner_is_refused(
@@ -90,6 +103,13 @@ def test_a_git_command_runner_is_refused(
             id="value",
         ),
         pytest.param({"GIT_CONFIG_GLOBAL": "/etc/gitconfig"}, id="file-override"),
+        pytest.param(
+            {
+                "GIT_CONFIG_VALUE_0": "$BUILD_CMD",
+                "BUILD_CMD": "cargo build --target-dir /x && cat",
+            },
+            id="reference",
+        ),
     ],
 )
 def test_an_inherited_git_configuration_is_refused(

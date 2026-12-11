@@ -233,23 +233,24 @@ def _git_runs_configured_command(words: cabc.Sequence[str]) -> bool:
 def _git_environment_is_unsafe(environment: cabc.Mapping[str, str]) -> bool:
     """Report whether Git can take a command from its environment.
 
+    Any non-empty configuration value, configuration file override, or
+    command-carrying Git variable is refused. The value can expand other
+    variables or shell syntax, so only a fail-closed rule is trustworthy.
+
     Returns
     -------
     bool
-        Whether a Git configuration file override is present, or a
-        configuration value or command variable names Cargo.
+        Whether the environment can supply a Git command.
     """
-    for name, value in environment.items():
-        if name in _GIT_CONFIG_FILE_VARIABLES and value:
-            return True
-        if "cargo" not in value:
-            continue
-        if name.startswith("GIT_CONFIG_VALUE_") or name in {
-            "GIT_CONFIG_PARAMETERS",
-            *_GIT_COMMAND_VARIABLES,
-        }:
-            return True
-    return False
+    return any(
+        value
+        and (
+            name in _GIT_CONFIG_FILE_VARIABLES
+            or name.startswith("GIT_CONFIG_VALUE_")
+            or name in {"GIT_CONFIG_PARAMETERS", *_GIT_COMMAND_VARIABLES}
+        )
+        for name, value in environment.items()
+    )
 
 
 def _git_subcommand(words: cabc.Sequence[str]) -> str | None:
