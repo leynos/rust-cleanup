@@ -56,9 +56,35 @@ _SHELL_PROGRAMS = frozenset({
     "zsh",
 })
 
-# These commands take file arguments, so a path-shaped ``cargo`` after them is
-# a plausible pathspec. Every other outer program is treated fail-closed.
-_PATH_ARGUMENT_PROGRAMS = frozenset({"git", "hg", "svn"})
+# Git subcommands documented to take file arguments. Aliases cannot shadow a
+# built-in subcommand, so a path-shaped ``cargo`` after one is a pathspec. Any
+# other Git invocation, including a new alias, is treated fail-closed.
+_GIT_PATH_SUBCOMMANDS = frozenset({
+    "add",
+    "blame",
+    "checkout",
+    "clean",
+    "diff",
+    "grep",
+    "log",
+    "ls-files",
+    "mv",
+    "reset",
+    "restore",
+    "rm",
+    "show",
+    "stash",
+    "status",
+})
+_GIT_GLOBAL_VALUE_OPTIONS = frozenset({
+    "-C",
+    "-c",
+    "--config-env",
+    "--exec-path",
+    "--git-dir",
+    "--namespace",
+    "--work-tree",
+})
 
 
 def hides_cargo(command: cabc.Sequence[str]) -> bool:
@@ -78,8 +104,8 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
     program = Path(command[0]).name
-    path_cargo = (
-        _names_path_cargo(command[1:]) and program not in _PATH_ARGUMENT_PROGRAMS
+    path_cargo = _names_path_cargo(command[1:]) and not _takes_path_arguments(
+        program, command[1:]
     )
     return (
         _shell_runs_cargo(command)
@@ -153,6 +179,38 @@ def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
         Whether a bare ``cargo`` word appears.
     """
     return any(word == CARGO_PROGRAM for word in words)
+
+
+def _takes_path_arguments(program: str, words: cabc.Sequence[str]) -> bool:
+    """Report whether this is a documented path-taking Git invocation.
+
+    Returns
+    -------
+    bool
+        Whether ``program`` is Git and its subcommand takes file arguments.
+    """
+    return program == "git" and _git_subcommand(words) in _GIT_PATH_SUBCOMMANDS
+
+
+def _git_subcommand(words: cabc.Sequence[str]) -> str | None:
+    """Return Git's subcommand after its global options.
+
+    Returns
+    -------
+    str | None
+        The first non-option word, or ``None`` when only options are present.
+    """
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word in _GIT_GLOBAL_VALUE_OPTIONS:
+            index += 2
+            continue
+        if word.startswith("-"):
+            index += 1
+            continue
+        return word
+    return None
 
 
 def _names_path_cargo(words: cabc.Iterable[str]) -> bool:

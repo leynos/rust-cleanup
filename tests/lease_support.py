@@ -6,6 +6,7 @@ acquired, busy, or unknown lease without touching a registry or the kernel.
 """
 
 import contextlib
+import os
 import typing as typ
 
 from rust_cleanup.reclaim import LeaseStatus
@@ -13,6 +14,44 @@ from rust_cleanup.reclaim import LeaseStatus
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+    import pytest
+
+
+def launcher_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, Path, Path]:
+    """Create an isolated workspace, fake Cargo, and fake wrapper.
+
+    Returns
+    -------
+    tuple[pathlib.Path, pathlib.Path, pathlib.Path]
+        The workspace, fake Cargo path, and start marker.
+    """
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "cargo-started"
+    cargo = bin_dir / "cargo"
+    cargo.write_text(f'#!/bin/sh\ntouch "{marker}"\n', encoding="utf-8")
+    cargo.chmod(0o700)
+    wrapper = bin_dir / "strace"
+    wrapper.write_text('#!/bin/sh\nexec "$@"\n', encoding="utf-8")
+    wrapper.chmod(0o700)
+    monkeypatch.chdir(workspace)
+    isolated = {
+        "HOME": tmp_path / "home",
+        "CARGO_HOME": tmp_path / "cargo-home",
+        "XDG_STATE_HOME": tmp_path / "state",
+    }
+    for name, value in isolated.items():
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.setenv(
+        "PATH", os.pathsep.join((str(bin_dir), os.environ.get("PATH", "")))
+    )
+    return workspace, cargo, marker
 
 
 def make_unit(root: Path, name: str = "target") -> Path:

@@ -118,6 +118,19 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
             ("strace", "bin/cargo", "build", "--target-dir", "/x"),
             id="relative-path-qualified",
         ),
+        pytest.param(
+            (
+                "git",
+                "-c",
+                'alias.leasecheck=!f() { exec "$@"; }; f',
+                "leasecheck",
+                "bin/cargo",
+                "build",
+                "--target-dir",
+                "/x",
+            ),
+            id="git-alias",
+        ),
     ],
 )
 def test_shell_wrapped_cargo_is_refused(
