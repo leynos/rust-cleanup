@@ -13,6 +13,7 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from fault_support import refuse_set_inheritable
 from lease_support import make_unit
 
 from rust_cleanup import lease_registry
@@ -255,17 +256,7 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
     assert status is LeaseStatus.ACQUIRED, "the first acquisition was not shared"
     assert lease is not None, "an acquired lease returned no holder"
 
-    def refuse(*_arguments: object, **_keywords: object) -> None:
-        """Fail the way a closed descriptor hand-off does.
-
-        Raises
-        ------
-        OSError
-            Always.
-        """
-        raise OSError(errno.EBADF, "not inheritable")
-
-    monkeypatch.setattr(os, "set_inheritable", refuse)
+    monkeypatch.setattr(os, "set_inheritable", refuse_set_inheritable)
 
     try:
         assert _run(["true"], [lease], {}, registry.directory) == EXIT_REFUSED, (

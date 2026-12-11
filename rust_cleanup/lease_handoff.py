@@ -11,10 +11,8 @@ descriptors are refused, and an unrepresentable number is ignored rather than
 aborting the launcher.
 """
 
-import contextlib
 import os
 import stat
-import sys
 import typing as typ
 
 if typ.TYPE_CHECKING:
@@ -48,21 +46,25 @@ def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | Non
             try:
                 os.set_inheritable(descriptor, _INHERITABLE)
             except OSError:
-                print(
-                    "rust-cleanup-lease: cannot pass the build-tree lease to "
-                    "the workload",
-                    file=sys.stderr,
-                )
                 return None
             descriptors.append(descriptor)
     return tuple(descriptors)
 
 
-def inherit_descriptors(descriptors: cabc.Iterable[int]) -> None:
-    """Make each inherited descriptor inheritable, ignoring a lost one."""
+def inherit_descriptors(descriptors: cabc.Iterable[int]) -> bool:
+    """Make each inherited descriptor inheritable.
+
+    Returns
+    -------
+    bool
+        Whether every descriptor was made inheritable.
+    """
     for descriptor in descriptors:
-        with contextlib.suppress(OSError):
+        try:
             os.set_inheritable(descriptor, _INHERITABLE)
+        except OSError:
+            return False
+    return True
 
 
 def inherited_lease_descriptors(

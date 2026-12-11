@@ -7,19 +7,156 @@ ancestor from moving the lease away from the tree a build actually writes.
 import errno
 import os
 import typing as typ
+from pathlib import Path
 
 import pytest
+from fault_support import refuse_set_inheritable
 from lease_support import make_unit
 
+from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_handoff import (
     LEASE_FDS_VARIABLE,
+    inherit_descriptors,
     inherited_lease_descriptors,
 )
+from rust_cleanup.lease_lock import close_all
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
+from rust_cleanup.lease_revalidation import environment_changed, outputs_changed
+from rust_cleanup.private_directory import (
+    _ancestors_are_trusted,
+    _is_private_status,
+    is_private_directory,
+    open_private_directory,
+)
 from rust_cleanup.reclaim import LeaseStatus
 
-if typ.TYPE_CHECKING:
-    from pathlib import Path
+
+def test_open_private_directory_returns_a_validated_descriptor(
+    tmp_path: Path,
+) -> None:
+    """A private directory opens as a validated directory descriptor."""
+    descriptor = open_private_directory(tmp_path / "private")
+    assert descriptor is not None, "a new private directory was refused"
+    try:
+        assert os.fstat(descriptor).st_mode, "the descriptor was not open"
+    finally:
+        os.close(descriptor)
+
+
+def test_open_private_directory_refuses_a_regular_file(tmp_path: Path) -> None:
+    """A regular file cannot stand in for the private directory."""
+    path = tmp_path / "file"
+    path.write_text("not a directory", encoding="utf-8")
+
+    assert open_private_directory(path) is None, "a regular file was accepted"
+
+
+def test_revalidation_returns_typed_refusals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A moved directory or changed output names a reason value."""
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+    monkeypatch.chdir(workspace)
+    environment = {
+        "HOME": str(tmp_path / "home"),
+        "CARGO_HOME": str(tmp_path / "cargo-home"),
+    }
+    command = ("cargo", "build")
+    units = build_lease_units(workspace, command, environment)
+    assert outputs_changed(workspace, command, units, environment) is None, (
+        "an unchanged output set was refused"
+    )
+
+    moved = environment_changed(workspace.parent, command, units, environment)
+    assert moved is not None, "a moved working directory did not name its reason"
+    assert "working directory" in moved.message, "the refusal named the wrong reason"
+
+    config = workspace / ".cargo"
+    config.mkdir()
+    (config / "config.toml").write_text(
+        '[build]\ntarget-dir = "changed"\n', encoding="utf-8"
+    )
+    changed = outputs_changed(workspace, command, units, environment)
+    assert changed is not None, "a changed output set did not name its reason"
+    assert "output directories" in changed.message, "the refusal named the wrong reason"
+
+
+class _Unresolvable:
+    """A path-like value whose resolution fails."""
+
+    def resolve(self, *_arguments: object, **_keywords: object) -> Path:
+        """Fail resolution.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError
+
+
+def test_an_unresolvable_directory_is_refused(tmp_path: Path) -> None:
+    """A directory whose real path cannot be read is not trusted."""
+    assert not _ancestors_are_trusted(typ.cast("Path", _Unresolvable())), (
+        "an unresolvable directory was trusted"
+    )
+
+
+def test_an_unreadable_ancestor_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An ancestor whose metadata cannot be read is not trusted."""
+
+    def refuse(*_arguments: object, **_keywords: object) -> os.stat_result:
+        """Fail the way an unreadable ancestor does.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError
+
+    monkeypatch.setattr(Path, "stat", refuse)
+
+    assert not _ancestors_are_trusted(tmp_path), "an unreadable ancestor was trusted"
+
+
+def test_private_helpers_reject_missing_or_regular_entries(
+    tmp_path: Path,
+) -> None:
+    """A missing path or a regular file is not a private directory."""
+    assert not is_private_directory(tmp_path / "missing"), (
+        "a missing directory was treated as private"
+    )
+    path = tmp_path / "file"
+    path.write_text("not a directory", encoding="utf-8")
+    assert not _is_private_status(path.stat()), (
+        "a regular file was treated as a private directory"
+    )
+
+
+def test_an_untrusted_owner_ancestor_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An ancestor owned by another account cannot anchor the registry."""
+    monkeypatch.setattr("rust_cleanup.private_directory.os.geteuid", lambda: 987654321)
+
+    assert not _ancestors_are_trusted(tmp_path), (
+        "an ancestor owned by another account was trusted"
+    )
+
+
+def test_close_all_ignores_a_bad_descriptor(tmp_path: Path) -> None:
+    """A partial acquisition closes every usable descriptor."""
+    descriptor = os.open(tmp_path / "lock", os.O_CREAT | os.O_RDWR, 0o600)
+
+    close_all([descriptor, -1])
+
+    with pytest.raises(OSError, match="Bad file descriptor"):
+        os.fstat(descriptor)
 
 
 def test_a_writable_ancestor_makes_the_registry_unknown(tmp_path: Path) -> None:
@@ -59,6 +196,89 @@ def test_inherited_descriptors_must_name_registry_locks(tmp_path: Path) -> None:
         os.close(unrelated)
         os.close(read_end)
         os.close(write_end)
+
+
+@pytest.mark.parametrize("kind", ["unlistable", "dangling-entry"])
+def test_lock_directory_failures_name_no_locks(tmp_path: Path, kind: str) -> None:
+    """A lock directory that cannot be searched or stat'ed fails closed."""
+    if kind == "unlistable":
+        lock_directory = tmp_path / "not-a-directory"
+        lock_directory.write_text("file", encoding="utf-8")
+    else:
+        lock_directory = tmp_path / "leases"
+        lock_directory.mkdir()
+        (lock_directory / "broken.lock").symlink_to(lock_directory / "missing")
+    descriptor = os.open(tmp_path / "candidate", os.O_CREAT | os.O_RDWR, 0o600)
+    environment = {LEASE_FDS_VARIABLE: str(descriptor)}
+
+    try:
+        assert not inherited_lease_descriptors(environment, lock_directory), (
+            "an unusable lock directory accepted a descriptor"
+        )
+    finally:
+        os.close(descriptor)
+
+
+def test_open_private_directory_reports_an_open_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A directory that cannot be opened is refused."""
+
+    def refuse(*_arguments: object, **_keywords: object) -> int:
+        """Fail the way an unreadable directory does.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError(errno.EACCES, "cannot open")
+
+    monkeypatch.setattr("rust_cleanup.private_directory.os.open", refuse)
+
+    assert open_private_directory(tmp_path / "private") is None, (
+        "an unopenable directory was accepted"
+    )
+
+
+def test_open_private_directory_rechecks_the_opened_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The opened descriptor must still name a private directory."""
+    real_open = os.open
+    file = tmp_path / "file"
+    file.write_text("not a directory", encoding="utf-8")
+    file_status = file.stat()
+    monkeypatch.setattr(
+        "rust_cleanup.private_directory.os.open",
+        lambda *_arguments, **_keywords: real_open(
+            tmp_path, os.O_RDONLY | os.O_DIRECTORY
+        ),
+    )
+    monkeypatch.setattr(
+        "rust_cleanup.private_directory.os.fstat",
+        lambda _descriptor: file_status,
+    )
+
+    assert open_private_directory(tmp_path / "private") is None, (
+        "an opened non-private entry was accepted"
+    )
+
+
+def test_inherit_descriptors_requires_every_descriptor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed hand-off is reported instead of silently ignored."""
+    descriptor = os.open(tmp_path / "lease", os.O_CREAT | os.O_RDWR, 0o600)
+
+    try:
+        assert inherit_descriptors((descriptor,)), "a valid hand-off was refused"
+        monkeypatch.setattr(os, "set_inheritable", refuse_set_inheritable)
+        assert not inherit_descriptors((descriptor,)), (
+            "a failed hand-off was not reported"
+        )
+    finally:
+        os.close(descriptor)
 
 
 def test_a_close_failure_still_releases_every_descriptor(

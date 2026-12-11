@@ -40,6 +40,7 @@ from rust_cleanup.lease_handoff import (
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
+from rust_cleanup.lease_revalidation import environment_changed
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -145,77 +146,6 @@ def _describe(status: LeaseStatus) -> str:
     return "the build-tree lease registry is unavailable or unsupported"
 
 
-def _working_directory_changed(cwd: Path) -> bool:
-    """Report whether the process working directory no longer names ``cwd``.
-
-    Returns
-    -------
-    bool
-        Whether the directory moved, vanished, or cannot be read.
-    """
-    try:
-        return Path.cwd() != cwd
-    except OSError:
-        return True
-
-
-def _outputs_changed(
-    cwd: Path,
-    command: cabc.Sequence[str],
-    units: cabc.Sequence[Path],
-    environment: cabc.Mapping[str, str],
-) -> bool:
-    """Report whether Cargo's output directories changed after the wait.
-
-    The launcher may wait behind a cleaner's exclusive lease. Configuration can
-    change during that wait, so the lease set is resolved again immediately
-    before the workload starts; a different set cannot be covered by the leases
-    already held. The remaining instruction-to-exec gap is unavoidable, but a
-    stale set across an unbounded wait is not.
-
-    Returns
-    -------
-    bool
-        Whether the start must be refused.
-    """
-    try:
-        current = build_lease_units(cwd, command, environment)
-    except LeaseIdentityError as error:
-        print(f"rust-cleanup-lease: {error}", file=sys.stderr)
-        return True
-    if current == tuple(units):
-        return False
-    print(
-        "rust-cleanup-lease: refusing to start: Cargo's output directories "
-        "changed after the lease was acquired",
-        file=sys.stderr,
-    )
-    return True
-
-
-def _environment_changed(
-    cwd: Path,
-    command: cabc.Sequence[str],
-    units: cabc.Sequence[Path],
-    environment: cabc.Mapping[str, str],
-) -> bool:
-    """Report whether the leased environment no longer matches the workload.
-
-    Returns
-    -------
-    bool
-        Whether the start must be refused.
-    """
-    if _working_directory_changed(cwd):
-        print(
-            "rust-cleanup-lease: refusing to start: the working directory "
-            "changed after the lease was acquired",
-            file=sys.stderr,
-        )
-        return True
-    return _outputs_changed(cwd, command, units, environment)
-
-
 def _wait_for(process: subprocess.Popen) -> int:
     """Wait for the workload, surviving terminal interrupts it also receives.
 
@@ -265,9 +195,19 @@ def _run(
     """
     own = inherited_descriptors(leases)
     if own is None:
+        print(
+            "rust-cleanup-lease: cannot pass the build-tree lease to the workload",
+            file=sys.stderr,
+        )
         return EXIT_REFUSED
     inherited = inherited_lease_descriptors(environment, lock_directory)
-    inherit_descriptors(inherited)
+    if not inherit_descriptors(inherited):
+        print(
+            "rust-cleanup-lease: cannot pass an inherited build-tree lease to "
+            "the workload",
+            file=sys.stderr,
+        )
+        return EXIT_REFUSED
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
     environment_for_child = child_environment(environment, descriptors)
     try:
@@ -383,12 +323,14 @@ def _execute(execution: _Execution, *, wait: bool) -> int:
         )
         return EXIT_REFUSED
     try:
-        if _environment_changed(
+        refusal = environment_changed(
             execution.cwd,
             execution.command,
             execution.units,
             execution.environment,
-        ):
+        )
+        if refusal is not None:
+            print(f"rust-cleanup-lease: {refusal.message}", file=sys.stderr)
             return EXIT_REFUSED
         return _run(
             execution.command, leases, execution.environment, registry.directory

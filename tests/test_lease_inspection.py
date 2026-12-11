@@ -119,6 +119,38 @@ class _CloseFailingOS:
         raise OSError(errno.EIO, "close failed")
 
 
+def test_publication_below_a_missing_directory_reports_absent(
+    tmp_path: Path,
+) -> None:
+    """A missing registry directory publishes no sidecar."""
+    assert not publish_unit(tmp_path / "missing", tmp_path / "unit"), (
+        "a sidecar was published below a missing directory"
+    )
+
+
+def test_a_failed_sidecar_sync_reports_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed sync does not publish an incomplete sidecar."""
+    directory = tmp_path / "leases"
+    directory.mkdir()
+    unit = make_unit(tmp_path, "build-tree")
+
+    def fail_sync(_descriptor: int) -> None:
+        """Fail the way a full disk does.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError(errno.EIO, "sync failed")
+
+    monkeypatch.setattr("rust_cleanup.lease_sidecar.os.fsync", fail_sync)
+
+    assert not publish_unit(directory, unit), "a failed sync reported a sidecar"
+
+
 def test_a_failed_publication_reports_an_absent_sidecar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

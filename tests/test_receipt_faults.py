@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from fault_support import fail_with_os_error
+from io_support import write_one_byte
 from receipts_support import decode_receipts
 
 from rust_cleanup import receipts
@@ -226,23 +227,32 @@ def test_a_receipt_path_that_cannot_be_encoded_is_dropped(tmp_path: Path) -> Non
     assert not (tmp_path / "receipts").exists(), "an unencodable receipt was written"
 
 
+def test_a_zero_byte_write_disables_receipts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stalled descriptor fails once instead of spinning."""
+    warnings: list[str] = []
+    sink = LocalReceipts(tmp_path / "receipts", warn=warnings.append)
+
+    monkeypatch.setattr(
+        receipts,
+        "os",
+        types.SimpleNamespace(**{**vars(os), "write": lambda *_arguments: 0}),
+    )
+    try:
+        _record(sink, tmp_path / "target")
+    finally:
+        monkeypatch.undo()
+        sink.close()
+
+    assert len(warnings) == 1, f"the stall warned {len(warnings)} times"
+
+
 def test_a_short_write_completes_the_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A partial ``os.write`` is resumed rather than accepted as complete."""
     sink = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
-    real_write = os.write
-
-    def write_one_byte(descriptor: int, data: bytes) -> int:
-        """Write at most one byte, as a nearly full disk may.
-
-        Returns
-        -------
-        int
-            The number of bytes written.
-        """
-        return real_write(descriptor, data[:1])
-
     monkeypatch.setattr(
         receipts,
         "os",

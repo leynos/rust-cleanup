@@ -23,6 +23,17 @@ def missing_account(uid: int) -> typ.NoReturn:
     raise KeyError(uid)
 
 
+def refuse_set_inheritable(*_arguments: object, **_keywords: object) -> None:
+    """Fail the way a closed descriptor hand-off does.
+
+    Raises
+    ------
+    OSError
+        Always.
+    """
+    raise OSError(errno.EBADF, "not inheritable")
+
+
 def fail_with_os_error(
     message: str, error_number: int = errno.EIO
 ) -> cabc.Callable[..., typ.NoReturn]:

@@ -215,6 +215,21 @@ def test_a_symlinked_lock_file_is_reported_as_unknown(tmp_path: Path) -> None:
     assert victim.read_text(encoding="utf-8") == "unchanged", (
         "the linked lock file was modified"
     )
+    status, lease = registry.acquire_shared(unit)
+    assert status is LeaseStatus.UNKNOWN, "a symlinked lock was acquired"
+    assert lease is None, "a refused acquisition returned a lease"
+
+
+def test_a_non_regular_lock_refuses_acquisition(tmp_path: Path) -> None:
+    """A FIFO cannot stand in for the persistent lock file."""
+    registry = _usable_registry(tmp_path)
+    unit = make_unit(tmp_path, "build-tree")
+    os.mkfifo(_lock_path(registry, unit))
+
+    status, lease = registry.acquire_shared(unit)
+
+    assert status is LeaseStatus.UNKNOWN, "a FIFO lock was acquired"
+    assert lease is None, "a refused acquisition returned a lease"
 
 
 def test_a_registry_inside_a_deletion_candidate_is_refused(
