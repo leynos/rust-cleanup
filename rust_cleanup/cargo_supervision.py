@@ -87,14 +87,16 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
 
     A bare ``cargo`` word or a path-shaped Cargo executable is refused even
     after an unrecognized wrapper, as in ``mold -run cargo`` or
-    ``strace bin/cargo``. A path argument to a known path-argument command,
-    such as ``git add docs/cargo``, stays resolvable.
+    ``strace bin/cargo``. A Git invocation with configuration or an external
+    command option is refused outright, because it can run a configured
+    command. Ordinary ``git add docs/cargo`` stays resolvable.
 
     Returns
     -------
     bool
         Whether a shell command string, a bare or path-shaped Cargo word
-        after the program, or a known process wrapper names Cargo.
+        after the program, a configured Git command, or a known process
+        wrapper names Cargo.
     """
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
@@ -102,11 +104,12 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
     path_cargo = _names_path_cargo(command[1:]) and not _takes_path_arguments(
         program, command[1:]
     )
+    configured_git = program == "git" and _git_runs_configured_command(command[1:])
     return (
         _shell_runs_cargo(command)
         or _names_bare_cargo(command[1:])
         or path_cargo
-        or _git_config_names_cargo(command[1:])
+        or configured_git
         or _wrapper_runs_cargo(program, command)
     )
 
@@ -207,21 +210,6 @@ def _git_runs_configured_command(words: cabc.Sequence[str]) -> bool:
         or word.startswith(("-c", "--config-env=", "--open-files-in-pager="))
         for word in words
     )
-
-
-def _git_config_names_cargo(words: cabc.Sequence[str]) -> bool:
-    """Report whether Git configuration supplied in the argv names Cargo.
-
-    Returns
-    -------
-    bool
-        Whether a ``-c`` value contains the Cargo program name.
-    """
-    configured = any(
-        word == "-c" or word.startswith(("-c", "--config-env=", "--config-env"))
-        for word in words
-    )
-    return configured and any("cargo" in word for word in words)
 
 
 def _git_subcommand(words: cabc.Sequence[str]) -> str | None:

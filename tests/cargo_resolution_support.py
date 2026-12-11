@@ -7,6 +7,11 @@ setup while leaving each suite to assert its own contract.
 
 import typing as typ
 
+import pytest
+
+from rust_cleanup.cargo_dirs import resolve_build_directories
+from rust_cleanup.lease_identity import LeaseIdentityError
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -62,3 +67,10 @@ def write_config(directory: Path, body: str) -> None:
     config = directory / ".cargo"
     config.mkdir(parents=True, exist_ok=True)
     (config / "config.toml").write_text(body, encoding="utf-8")
+
+
+def assert_wrapper_refused(tmp_path: Path, arguments: tuple[str, ...]) -> None:
+    """Assert that one wrapped invocation is refused as unsupported."""
+    workspace = make_workspace(tmp_path / "ws")
+    with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
+        resolve_build_directories(workspace, arguments, cargo_environment(tmp_path))

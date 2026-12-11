@@ -10,6 +10,7 @@ import typing as typ
 
 import pytest
 from cargo_resolution_support import (
+    assert_wrapper_refused,
     cargo_environment,
     make_member,
     make_workspace,
@@ -106,42 +107,13 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
             ("strace", "bin/cargo", "build", "--target-dir", "/x"),
             id="relative-path-qualified",
         ),
-        pytest.param(
-            (
-                "git",
-                "-c",
-                'alias.leasecheck=!f() { exec "$@"; }; f',
-                "leasecheck",
-                "bin/cargo",
-                "build",
-                "--target-dir",
-                "/x",
-            ),
-            id="git-alias",
-        ),
-        pytest.param(
-            (
-                "git",
-                "-c",
-                "diff.external=bin/cargo run --target-dir /x --",
-                "diff",
-                "--cached",
-                "--ext-diff",
-                "--",
-                "docs/cargo",
-            ),
-            id="git-external-diff",
-        ),
     ],
 )
 def test_shell_wrapped_cargo_is_refused(
     tmp_path: Path, arguments: tuple[str, ...]
 ) -> None:
     """A shell or process wrapper that runs Cargo cannot have it leased."""
-    workspace = make_workspace(tmp_path / "ws")
-
-    with pytest.raises(LeaseIdentityError, match="unsupported wrapper"):
-        resolve_build_directories(workspace, arguments, cargo_environment(tmp_path))
+    assert_wrapper_refused(tmp_path, arguments)
 
 
 def test_cargo_behind_another_wrapper_is_refused(tmp_path: Path) -> None:
