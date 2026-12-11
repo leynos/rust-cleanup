@@ -243,7 +243,8 @@ def test_diagnostics_report_the_policy_and_the_reclamation_counters(
         (
             f"rust-cleanup filesystem={mount} usage=1.00%->1.00% previous=derived "
             "mode=normal cutoff=7200s scanned=1 protected=0 unknown-activity=0 "
-            "eligible=1 deleted=1 failed=0 exit-watermark=reached"
+            "eligible=1 deleted=1 failed=0 lease-held=0 lease-unknown=0 "
+            "exit-watermark=reached"
         )
     ], f"the per-filesystem diagnostics changed: {reported!r}"
 
@@ -276,7 +277,8 @@ def test_dry_run_diagnostics_report_a_plan_instead_of_a_deletion(
         (
             f"rust-cleanup filesystem={mount} usage=85.00%->85.00% previous=derived "
             "mode=pressure cutoff=600s scanned=1 protected=0 unknown-activity=0 "
-            "eligible=1 would delete=1 failed=0 exit-watermark=skipped"
+            "eligible=1 would delete=1 failed=0 lease-held=0 lease-unknown=0 "
+            "exit-watermark=skipped"
         )
     ], f"the dry-run diagnostics changed: {reported!r}"
 

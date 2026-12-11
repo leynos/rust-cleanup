@@ -8,18 +8,26 @@ Everything it does is reported through the injected telemetry port, and it
 renders nothing itself: what it observed travels back in the plan it was
 handed.
 
-The immediate re-check is ordered, and the order is the contract. A fresh build
-detector answers first, because a build that started after discovery is the
-race the check narrows. The checks run immediately before the removal, but no
-lock or lease is held through the gap, so they reduce the window rather than
-closing it. The Cargo lock probe follows, since a held lock
-is the same fact observed a different way. Only then is the activity snapshot
-reconfirmed, then the evidence discovery accepted, and finally the scope: a
-candidate that has become a symbolic link, or whose canonical path has left
-every effective root, is not the directory that was planned. Each failed check
-records its own fixed reason and nothing is deleted. The evidence and scope
-questions are asked through injected ports, so this policy holds no filesystem
-reader of its own and can be exercised with scripted answers.
+Deletion is built around a process-lifetime lease. The reclaimer takes the
+candidate's managed exclusive lease without waiting, preserves the tree when
+it is busy or unanswerable, and holds the lease until the removal returns. A
+managed builder that arrives during the deletion therefore waits or refuses
+before it touches the tree, which a probe that releases its lock before the
+removal cannot achieve. The existing process and Cargo-lock checks remain, so
+an unmanaged writer is still observed as far as a snapshot allows.
+
+The immediate re-check is ordered, and the order is the contract. The recorded
+device and inode are compared first, so a path replaced since planning is
+named as a replacement rather than as a changed build. A fresh build detector
+answers next, because a build that started after discovery is the race the
+check narrows. The Cargo lock probe follows, since a held lock is the same
+fact observed a different way. Only then is the activity snapshot reconfirmed,
+then the evidence discovery accepted, and finally the scope: a candidate that
+has become a symbolic link, or whose canonical path has left every effective
+root, is not the directory that was planned. Each failed check records its own
+fixed reason and nothing is deleted. The evidence and scope questions are
+asked through injected ports, so this policy holds no filesystem reader of its
+own and can be exercised with scripted answers.
 
 A failed usage re-read leaves the plan unmeasurable, which stops the deletion
 loop, keeps the recovery watermark unreached, and suppresses the mode write,
@@ -29,25 +37,21 @@ so an unreadable filesystem is never reported as recovered.
 import dataclasses
 import typing as typ
 
+from rust_cleanup.deletion_checks import DeletionChecks
 from rust_cleanup.diagnostics import (
-    PROTECT_ACTIVE_BUILD,
-    PROTECT_CARGO_LOCK,
-    PROTECT_EVIDENCE_LOST,
+    DECISION_DELETED,
+    DECISION_DELETION_FAILED,
+    DECISION_RECOVERY_WATERMARK,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+    PROTECT_USAGE_UNAVAILABLE,
     DeletionFailure,
+    UnprocessedTarget,
     record_protected,
 )
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.plans import FilesystemPlan, is_recovered
-from rust_cleanup.reclaim import (
-    ActiveBuildDetector,
-    ActivityGetter,
-    BuildStatus,
-    EvidenceChecker,
-    ScopeResolver,
-    ScopeStatus,
-    TargetCandidate,
-    revalidation_failure,
-)
+from rust_cleanup.reclaim import LeaseStatus, TargetCandidate
 from rust_cleanup.timing import Monotonic, Span
 from rust_cleanup.usage import refresh_usage
 
@@ -58,6 +62,15 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import DirectoryDeleter, UsageGetter
     from rust_cleanup.observability import EventPort
+    from rust_cleanup.receipts import ReceiptPort
+    from rust_cleanup.reclaim import (
+        ActiveBuildDetector,
+        ActivityGetter,
+        EvidenceChecker,
+        FileIdentityGetter,
+        LeaseGuard,
+        ScopeResolver,
+    )
     from rust_cleanup.state import StateStore
 
 
@@ -82,6 +95,12 @@ class Reclaimer:
         answer is fresh rather than the sweep's opening snapshot.
     lock_probe : LockProbe
         Reports whether a build currently holds a candidate's Cargo lock.
+    lease_guard : LeaseGuard
+        Takes the managed tree's exclusive lease without waiting and holds it
+        across every remaining check and the deletion itself.
+    path_identity : FileIdentityGetter
+        Re-reads the candidate's device and inode under the lease, so a path
+        replaced after planning is preserved rather than deleted.
     roots : tuple[pathlib.Path, ...]
         Canonical effective scan roots the candidate must still lie inside.
     evidence : EvidenceChecker
@@ -107,6 +126,8 @@ class Reclaimer:
     delete_directory: DirectoryDeleter
     detector_factory: cabc.Callable[[], ActiveBuildDetector]
     lock_probe: LockProbe
+    lease_guard: LeaseGuard
+    path_identity: FileIdentityGetter
     roots: tuple[Path, ...]
     evidence: EvidenceChecker
     scope_resolver: ScopeResolver
@@ -114,6 +135,8 @@ class Reclaimer:
     correlation: str
     monotonic: Monotonic
     warn: cabc.Callable[[str], None]
+    receipts: ReceiptPort | None = None
+    sweep_id: str = ""
 
     def reclaim(self, plan: FilesystemPlan) -> None:
         """Record the dry-run plan, or reclaim until recovery is reached.
@@ -150,8 +173,20 @@ class Reclaimer:
             mode=plan.diagnostics.selected_mode.value,
             correlation=self.correlation,
         )
-        for candidate in plan.candidates:
-            if plan.usage_failed or is_recovered(plan):
+        for index, candidate in enumerate(plan.candidates):
+            if plan.usage_failed:
+                self._record_unprocessed(
+                    plan,
+                    plan.candidates[index:],
+                    PROTECT_USAGE_UNAVAILABLE,
+                )
+                break
+            if is_recovered(plan):
+                self._record_unprocessed(
+                    plan,
+                    plan.candidates[index:],
+                    DECISION_RECOVERY_WATERMARK,
+                )
                 break
             self._delete_candidate(plan, candidate)
         self.events.emit(
@@ -164,13 +199,62 @@ class Reclaimer:
             correlation=self.correlation,
         )
 
+    def _record(self, plan: FilesystemPlan, path: Path, decision: str) -> None:
+        """Write one receipt as the decision completes, when a sink is bound.
+
+        Writing each completed decision immediately keeps earlier receipts
+        even if the process is terminated by a signal before the pass returns.
+        """
+        if self.receipts is None:
+            return
+        self.receipts.record(
+            sweep_id=self.sweep_id,
+            mode=plan.diagnostics.selected_mode.value,
+            decision=decision,
+            path=path,
+        )
+
+    @staticmethod
+    def _record_unprocessed(
+        plan: FilesystemPlan,
+        remaining: cabc.Sequence[TargetCandidate],
+        decision: str,
+    ) -> None:
+        """Record every planned candidate the stopped pass never attempted."""
+        plan.diagnostics.unprocessed.extend(
+            UnprocessedTarget(candidate.path, decision) for candidate in remaining
+        )
+
     def _delete_candidate(
         self, plan: FilesystemPlan, candidate: TargetCandidate
     ) -> None:
-        """Revalidate and delete one candidate, preserving any that fail a check."""
+        """Lease, revalidate, and delete one candidate, or preserve it.
+
+        The exclusive lease is taken first and released last. Every other
+        check therefore observes the tree while a managed builder cannot
+        acquire it, and the lease covers the deletion itself rather than only
+        the decision to attempt one.
+        """
+        status, lease = self.lease_guard.try_exclusive(candidate.path)
+        if status is LeaseStatus.BUSY:
+            record_protected(plan.diagnostics, candidate, PROTECT_LEASE_HELD)
+            self._record(plan, candidate.path, PROTECT_LEASE_HELD)
+            return
+        if status is not LeaseStatus.ACQUIRED or lease is None:
+            record_protected(plan.diagnostics, candidate, PROTECT_LEASE_UNKNOWN)
+            self._record(plan, candidate.path, PROTECT_LEASE_UNKNOWN)
+            return
+        try:
+            self._delete_leased(plan, candidate)
+        finally:
+            lease.release()
+
+    def _delete_leased(self, plan: FilesystemPlan, candidate: TargetCandidate) -> None:
+        """Run the remaining checks and the deletion under the held lease."""
         reason = self._protection_reason(plan, candidate)
         if reason is not None:
             record_protected(plan.diagnostics, candidate, reason)
+            self._record(plan, candidate.path, reason)
             return
         try:
             self.delete_directory(candidate.path)
@@ -179,11 +263,14 @@ class Reclaimer:
             plan.diagnostics.deletion_failures.append(
                 DeletionFailure(candidate.path, str(error))
             )
+            self._record(plan, candidate.path, DECISION_DELETION_FAILED)
             # A recursive removal can free space before it raises, so a failed
             # attempt still needs a fresh reading before the next decision.
             refresh_usage(plan, self.usage_getter, warn=self.warn)
             return
         plan.diagnostics.deleted += 1
+        plan.diagnostics.deleted_paths.append(candidate.path)
+        self._record(plan, candidate.path, DECISION_DELETED)
         refresh_usage(plan, self.usage_getter, warn=self.warn)
 
     def _protection_reason(
@@ -191,11 +278,10 @@ class Reclaimer:
     ) -> str | None:
         """Return the first failed check's fixed reason, or ``None``.
 
-        The checks run in a fixed order, and each one names a distinct fact:
-        a live build, a held Cargo lock, changed or recent activity, evidence
-        that has gone, and a path that has left the planned scope. Iterating
-        over the checks rather than nesting them keeps that order in one place
-        and lets every check be read on its own.
+        The ordered check contract lives in
+        :class:`~rust_cleanup.deletion_checks.DeletionChecks`; this method
+        binds the reclaimer's ports to it. The exclusive lease is held by the
+        caller before these checks run and released after the removal.
 
         Returns
         -------
@@ -203,106 +289,16 @@ class Reclaimer:
             The preserve reason from the first failed check, or ``None`` when
             the candidate may be deleted.
         """
-        for check in (
-            self._build_reason,
-            self._lock_reason,
-            self._activity_reason,
-            self._evidence_reason,
-            self._scope_reason,
-        ):
-            reason = check(plan, candidate)
-            if reason is not None:
-                return reason
-        return None
-
-    def _build_reason(
-        self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Name a build the fresh detector sees, which discovery may have missed.
-
-        An uncertain inspection shares this reason with an active build:
-        ownership cannot be ruled out either way, and the sweep records the
-        inspection outcome in telemetry.
-
-        Returns
-        -------
-        str | None
-            ``PROTECT_ACTIVE_BUILD`` unless the detector observed the target
-            free, otherwise ``None``.
-        """
-        if self.detector_factory().detect(candidate.path) is not BuildStatus.FREE:
-            return PROTECT_ACTIVE_BUILD
-        return None
-
-    def _lock_reason(
-        self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Name a held or unreadable Cargo lock, which only a "free" clears.
-
-        Lock absence is not evidence of inactivity, so only a definite answer
-        lets the candidate proceed.
-
-        Returns
-        -------
-        str | None
-            ``PROTECT_CARGO_LOCK`` unless the probe reported the lock free.
-        """
-        if self.lock_probe.holds_lock(candidate.path) is not False:
-            return PROTECT_CARGO_LOCK
-        return None
-
-    def _activity_reason(
-        self, plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Reconfirm the activity snapshot the candidate was planned against.
-
-        Returns
-        -------
-        str | None
-            The reason activity revalidation failed, or ``None`` when the
-            candidate is still stale.
-        """
-        return revalidation_failure(candidate, plan.cutoff_time, self.activity_getter)
-
-    def _evidence_reason(
-        self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Name output whose Cargo evidence has gone since discovery.
-
-        The evidence port reports an uninspectable directory as declined, so
-        this policy receives only domain values and still protects it.
-
-        Returns
-        -------
-        str | None
-            ``PROTECT_EVIDENCE_LOST`` when discovery would no longer accept the
-            directory, otherwise ``None``.
-        """
-        declined = self.evidence(candidate.path)
-        return None if declined is None else PROTECT_EVIDENCE_LOST
-
-    def _scope_reason(
-        self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Name a candidate that has become a link or left every scan root.
-
-        The path was canonical and in scope when it was planned. A directory
-        replaced by a symbolic link, or one whose canonical path no longer lies
-        inside an effective root, would delete something other than what
-        discovery offered, so it is preserved instead. Every status other than
-        ``IN_SCOPE`` protects, so a future live fact cannot silently permit a
-        deletion.
-
-        Returns
-        -------
-        str | None
-            ``PROTECT_EVIDENCE_LOST`` unless the resolver reports the candidate
-            still in scope, otherwise ``None``.
-        """
-        status = self.scope_resolver(candidate.path, self.roots)
-        if status is not ScopeStatus.IN_SCOPE:
-            return PROTECT_EVIDENCE_LOST
-        return None
+        checks = DeletionChecks(
+            detector_factory=self.detector_factory,
+            lock_probe=self.lock_probe,
+            path_identity=self.path_identity,
+            activity_getter=self.activity_getter,
+            evidence=self.evidence,
+            scope_resolver=self.scope_resolver,
+            roots=self.roots,
+        )
+        return checks.protection_reason(plan, candidate)
 
     def record_outcome(self, plan: FilesystemPlan) -> None:
         """Report the recovery outcome of one completed plan.
@@ -359,12 +355,21 @@ class Reclaimer:
             return
         if not plan.usage_failed:
             # An unmeasurable filesystem was reported as unreadable already: no
-            # reading exists to say where it sits against the watermark.
-            self.warn("Warning: filesystem remains above its recovery watermark")
+            # reading exists to say where it sits against the watermark. Naming
+            # the protected count distinguishes space the sweep declined to
+            # reclaim from a reclaim that simply did not free enough.
+            if diagnostics.protected:
+                self.warn(
+                    "Warning: filesystem remains above its recovery watermark; "
+                    f"{diagnostics.protected} candidate(s) were protected"
+                )
+            else:
+                self.warn("Warning: filesystem remains above its recovery watermark")
         self.events.emit(
             "unresolved_pressure",
             "finish",
             outcome="unresolved",
             mode=mode,
+            protected=diagnostics.protected,
             correlation=self.correlation,
         )

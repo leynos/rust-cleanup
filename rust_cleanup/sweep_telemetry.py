@@ -17,14 +17,23 @@ import typing as typ
 
 from rust_cleanup import discovery, sweep_discovery
 from rust_cleanup.diagnostics import CleanupOutcome
+from rust_cleanup.receipts import (
+    DECISION_DELETION_FAILED,
+    DECISION_TARGET_UNRESOLVED,
+    DECISION_WOULD_DELETE,
+    LocalReceipts,
+)
 from rust_cleanup.timing import Monotonic, Span
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    from rust_cleanup.diagnostics import FilesystemDiagnostics
     from rust_cleanup.observability import EventPort
+    from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.state import StateStore
+    from rust_cleanup.sweep_discovery import UnresolvedTarget
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,6 +136,116 @@ def save_state(store: StateStore, trace: SweepTrace) -> None:
             outcome=outcome,
             duration_ms=span.close(),
             correlation=trace.correlation,
+        )
+
+
+def record_receipts(
+    receipts: ReceiptPort | None,
+    diagnostics: FilesystemDiagnostics,
+    *,
+    sweep_id: str,
+    dry_run: bool,
+) -> None:
+    """Record one bounded local receipt for every candidate decision.
+
+    The exported telemetry records counters; this is the local counterpart
+    that lets an operator resolve which candidate was preserved or deleted.
+    Protected candidates are recorded first, then the planned or completed
+    deletions, so the receipt reads in decision order without carrying any
+    command line, environment value, or raw error text.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor a receipt
+        directory.
+    diagnostics : FilesystemDiagnostics
+        Completed per-filesystem record whose decisions are recorded.
+    sweep_id : str
+        Bounded per-invocation token tying the entries to one sweep.
+    dry_run : bool
+        Whether the run only planned its deletions.
+    """
+    if receipts is None:
+        return
+    mode = diagnostics.selected_mode.value
+    for detail in diagnostics.protected_details:
+        receipts.record(
+            sweep_id=sweep_id, mode=mode, decision=detail.reason, path=detail.path
+        )
+    if dry_run:
+        # A dry run has no reclamation pass, so no candidate is left
+        # unprocessed; the ordered plan is the complete decision set.
+        for path in diagnostics.planned_deletions:
+            receipts.record(
+                sweep_id=sweep_id,
+                mode=mode,
+                decision=DECISION_WOULD_DELETE,
+                path=path,
+            )
+        return
+    for failure in diagnostics.deletion_failures:
+        receipts.record(
+            sweep_id=sweep_id,
+            mode=mode,
+            decision=DECISION_DELETION_FAILED,
+            path=failure.path,
+        )
+    for target in diagnostics.unprocessed:
+        receipts.record(
+            sweep_id=sweep_id,
+            mode=mode,
+            decision=target.decision,
+            path=target.path,
+        )
+
+
+def close_receipts(receipts: ReceiptPort | None, *, owned: bool) -> None:
+    """Close the receipt sink only when the sweep created it.
+
+    Only :class:`~rust_cleanup.receipts.LocalReceipts` owns a descriptor, and
+    the receipt port has no ``close`` contract. A sink the caller injected
+    remains with its owner even when it is concrete.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor one.
+    owned : bool
+        Whether this sweep created ``receipts`` and must close it.
+    """
+    if owned and isinstance(receipts, LocalReceipts):
+        receipts.close()
+
+
+def record_unresolved_receipts(
+    receipts: ReceiptPort | None,
+    unresolved: cabc.Iterable[UnresolvedTarget],
+    *,
+    sweep_id: str,
+) -> None:
+    """Record one bounded receipt for each target that was never identified.
+
+    These targets never reach a filesystem plan, so their mode is recorded as
+    ``unknown`` rather than borrowing a policy that was never selected.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor one.
+    unresolved : collections.abc.Iterable[UnresolvedTarget]
+        Discovered targets preserved before planning.
+    sweep_id : str
+        Bounded per-invocation token tying the entries to one sweep.
+    """
+    if receipts is None:
+        return
+    for target in unresolved:
+        receipts.record(
+            sweep_id=sweep_id,
+            mode="unknown",
+            decision=DECISION_TARGET_UNRESOLVED,
+            path=target.path,
         )
 
 

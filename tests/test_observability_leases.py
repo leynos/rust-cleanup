@@ -1,0 +1,134 @@
+"""Telemetry contracts for lease and replacement protection counters.
+
+The boundary-set suite checks that a decision span closes. These cases check
+that the counters it carries are populated from the reasons the reclaimer
+actually recorded, rather than only carrying zeroes.
+"""
+
+import contextlib
+import typing as typ
+
+from conftest import (
+    InactiveBuilds,
+    RecordingSink,
+    build_sink_run,
+    make_target,
+    synthetic_identity,
+)
+from lease_support import GrantedLease
+from receipts_support import decode_receipts
+
+from rust_cleanup import cleanup_scan_roots
+from rust_cleanup.filesystem import path_identity
+from rust_cleanup.reclaim import FileIdentity, LeaseStatus
+from rust_cleanup.state import StateStore
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+
+class _ScriptedLeases:
+    """Report a fixed exclusive status for selected candidate parents."""
+
+    def __init__(self, statuses: dict[str, LeaseStatus]) -> None:
+        """Bind the status keyed by the candidate's parent directory name."""
+        self.statuses = statuses
+
+    @contextlib.contextmanager
+    def inspection_pass(self) -> cabc.Iterator[None]:
+        """Scope a planning pass; this fake keeps no cache.
+
+        Yields
+        ------
+        None
+            While the pass is active.
+        """
+        yield
+
+    def inspect(self, path: Path) -> LeaseStatus:
+        """Report every unit free during planning.
+
+        Returns
+        -------
+        LeaseStatus
+            Always ``ACQUIRED``.
+        """
+        return LeaseStatus.ACQUIRED
+
+    def try_exclusive(self, path: Path) -> tuple[LeaseStatus, GrantedLease | None]:
+        """Report the scripted status for ``path``'s parent.
+
+        Returns
+        -------
+        tuple[LeaseStatus, GrantedLease | None]
+            The scripted status and a disposable lease when acquired.
+        """
+        status = self.statuses.get(path.parent.name, LeaseStatus.ACQUIRED)
+        lease = GrantedLease() if status is LeaseStatus.ACQUIRED else None
+        return status, lease
+
+
+def _replacement_identity(path: Path) -> FileIdentity | None:
+    """Return a changed identity for the candidate named ``replaced``.
+
+    Returns
+    -------
+    FileIdentity | None
+        The live identity, changed for the replacement candidate.
+    """
+    identity = path_identity(path)
+    if identity is None or path.parent.name != "replaced":
+        return identity
+    return FileIdentity(identity.device, identity.inode + 1)
+
+
+def test_lease_and_replacement_counters_are_not_vacuous(tmp_path: Path) -> None:
+    """Non-zero lease and replacement reasons reach the telemetry boundary."""
+    make_target(tmp_path, "held", 1)
+    make_target(tmp_path, "held-too", 1)
+    make_target(tmp_path, "unknown", 1)
+    make_target(tmp_path, "replaced", 1)
+    sink = RecordingSink()
+    identity = synthetic_identity(tmp_path)
+
+    cleanup_scan_roots(
+        (tmp_path,),
+        build_sink_run(
+            sink,
+            state_store=StateStore(tmp_path / "state.json"),
+            active_build_detector=InactiveBuilds(),
+            usage_getter=lambda _path: 1.0,
+            identity_getter=lambda _path: identity,
+            lease_guard=_ScriptedLeases({
+                "held": LeaseStatus.BUSY,
+                "held-too": LeaseStatus.BUSY,
+                "unknown": LeaseStatus.UNKNOWN,
+            }),
+            file_identity=_replacement_identity,
+            now=10000,
+        ),
+    )
+
+    finishes = [
+        record
+        for record in sink.for_operation("filesystem_decision")
+        if record["lifecycle"] == "finish"
+    ]
+    assert finishes, "the sweep emitted no filesystem decision"
+    counters = finishes[-1]
+    assert counters["protected_lease_held"] == 2, (
+        "the lease-held counter did not count both busy candidates"
+    )
+    assert counters["protected_lease_unknown"] == 1, (
+        "the lease-unknown counter did not count the unanswerable candidate"
+    )
+    assert counters["protected_path_replaced"] == 1, (
+        "the path-replaced counter did not count the replacement"
+    )
+    receipts = decode_receipts(tmp_path / "receipts")
+    assert any(
+        record["decision"] == "path-replaced"
+        and record["path"] == str((tmp_path / "replaced" / "target").resolve())
+        for record in receipts
+    ), "the replaced path did not receive a path-replaced receipt"

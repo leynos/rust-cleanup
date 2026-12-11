@@ -211,3 +211,4 @@ target/
 
 # Verified duplication detector installed by df12-duplication.
 .tools/
+.pyproject.toml.df12.lock

@@ -1,0 +1,145 @@
+"""Pass build-tree lease descriptors into a managed workload.
+
+The launcher makes every held lease descriptor inheritable and publishes the
+numbers in ``RUST_CLEANUP_LEASE_FDS``. A supervisor that closes descriptors by
+default can pass the same numbers on. This module validates an inherited value
+before trusting it, so a stale or unrelated descriptor never reaches the
+workload.
+
+Lease descriptors name regular lock files. Standard streams and non-regular
+descriptors are refused, and an unrepresentable number is ignored rather than
+aborting the launcher.
+"""
+
+import os
+import stat
+import typing as typ
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+    from rust_cleanup.lease_handle import Lease
+
+LEASE_FDS_VARIABLE = "RUST_CLEANUP_LEASE_FDS"
+
+# Named so the call site reads as a policy choice rather than a bare flag: the
+# workload's children must inherit the lease descriptor.
+_INHERITABLE = True
+
+# Standard streams are never lease descriptors, and the workload already owns
+# them.
+_FIRST_LEASE_DESCRIPTOR = 3
+
+
+def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
+    """Make every lease descriptor inheritable and return its number.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        The descriptor numbers, or ``None`` when the hand-off failed.
+    """
+    descriptors: list[int] = []
+    for lease in leases:
+        for descriptor in lease.descriptors:
+            try:
+                os.set_inheritable(descriptor, _INHERITABLE)
+            except OSError:
+                return None
+            descriptors.append(descriptor)
+    return tuple(descriptors)
+
+
+def inherit_descriptors(descriptors: cabc.Iterable[int]) -> bool:
+    """Make each inherited descriptor inheritable.
+
+    Returns
+    -------
+    bool
+        Whether every descriptor was made inheritable.
+    """
+    for descriptor in descriptors:
+        try:
+            os.set_inheritable(descriptor, _INHERITABLE)
+        except OSError:
+            return False
+    return True
+
+
+def inherited_lease_descriptors(
+    environment: cabc.Mapping[str, str], lock_directory: Path
+) -> tuple[int, ...]:
+    """Return validated lease descriptors inherited from an outer launcher.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Open registry lock-file descriptors above the standard streams that
+        are named by ``RUST_CLEANUP_LEASE_FDS``.
+    """
+    configured = environment.get(LEASE_FDS_VARIABLE, "")
+    descriptors: list[int] = []
+    for value in configured.split(","):
+        descriptor = _validated_descriptor(value, lock_directory)
+        if descriptor is not None:
+            descriptors.append(descriptor)
+    return tuple(descriptors)
+
+
+def _validated_descriptor(value: str, lock_directory: Path) -> int | None:
+    """Return ``value`` as a plausible lease descriptor.
+
+    Returns
+    -------
+    int | None
+        A registry lock-file descriptor above the standard streams, or
+        ``None``.
+    """
+    try:
+        descriptor = int(value)
+        status = os.fstat(descriptor)
+    except ValueError, OSError, OverflowError:
+        return None
+    if descriptor < _FIRST_LEASE_DESCRIPTOR or not stat.S_ISREG(status.st_mode):
+        return None
+    if not _names_registry_lock(status, lock_directory):
+        return None
+    return descriptor
+
+
+def _names_registry_lock(status: os.stat_result, lock_directory: Path) -> bool:
+    """Report whether ``status`` names one of the registry's lock files.
+
+    Returns
+    -------
+    bool
+        Whether the device and inode match a persistent ``.lock`` entry.
+    """
+    try:
+        entries = tuple(lock_directory.glob("*.lock"))
+    except OSError:
+        return False
+    for entry in entries:
+        try:
+            candidate = entry.stat()
+        except OSError:
+            continue
+        if (candidate.st_dev, candidate.st_ino) == (status.st_dev, status.st_ino):
+            return True
+    return False
+
+
+def child_environment(
+    environment: cabc.Mapping[str, str], descriptors: cabc.Sequence[int]
+) -> dict[str, str]:
+    """Return the workload environment naming the inherited descriptors.
+
+    Returns
+    -------
+    dict[str, str]
+        The supplied environment with the descriptor numbers published.
+    """
+    child = dict(environment)
+    child[LEASE_FDS_VARIABLE] = ",".join(str(fd) for fd in descriptors)
+    return child

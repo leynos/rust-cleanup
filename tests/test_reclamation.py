@@ -20,6 +20,7 @@ from conftest import make_target, synthetic_identity
 from deletion_support import FailingDeleter
 from test_reclamation_support import (
     CUTOFF,
+    RECORDED_IDENTITY,
     FixedLock,
     ProtectEverything,
     ReclaimCase,
@@ -29,6 +30,7 @@ from test_reclamation_support import (
     one_reason,
     plan_for,
     reclaim,
+    reclaimer_for,
 )
 
 from rust_cleanup.diagnostics import (
@@ -37,8 +39,10 @@ from rust_cleanup.diagnostics import (
     PROTECT_RECENT,
     PROTECT_REVALIDATION_CHANGED,
     PROTECT_UNKNOWN_ACTIVITY,
+    PROTECT_USAGE_UNAVAILABLE,
 )
 from rust_cleanup.plans import FilesystemPlan
+from rust_cleanup.receipts import DECISION_RECOVERY_WATERMARK
 from rust_cleanup.reclaim import TargetCandidate
 
 if typ.TYPE_CHECKING:
@@ -124,6 +128,7 @@ def test_a_failed_removal_refreshes_usage_before_the_next_decision(
             make_target(tmp_path, f"crate{index}", 1),
             synthetic_identity(tmp_path),
             100.0,
+            RECORDED_IDENTITY,
         )
         for index in range(2)
     ]
@@ -265,3 +270,66 @@ def test_a_protected_build_is_named_before_the_lock_is_consulted(
 
     assert not deleter.deleted, "a candidate owned by a live build was deleted"
     one_reason(plan.diagnostics, PROTECT_ACTIVE_BUILD)
+
+
+def test_the_unresolved_warning_names_the_protected_count(tmp_path: Path) -> None:
+    """An unmet watermark names how many candidates protection left in place."""
+    protected = plan_for(tmp_path / "protected", last_activity=0.0, watermark=90)
+    protected.diagnostics.usage_after = 95.0
+    protected.diagnostics.protected = 1
+    warnings: list[str] = []
+
+    reclaimer_for(
+        protected,
+        ReclaimCase(current_activity=0.0),
+        warn=warnings.append,
+    ).record_outcome(protected)
+
+    assert any("1 candidate(s) were protected" in message for message in warnings), (
+        f"the protected count was missing from the warning: {warnings!r}"
+    )
+
+    unprotected = plan_for(tmp_path / "unprotected", last_activity=0.0, watermark=90)
+    unprotected.diagnostics.usage_after = 95.0
+    unprotected_warnings: list[str] = []
+
+    reclaimer_for(
+        unprotected,
+        ReclaimCase(current_activity=0.0),
+        warn=unprotected_warnings.append,
+    ).record_outcome(unprotected)
+
+    assert unprotected_warnings, "the unprotected recovery warning was not emitted"
+    assert not any("candidate(s)" in message for message in unprotected_warnings), (
+        "an unprotected recovery warning invented a protected count"
+    )
+
+
+def test_candidates_after_the_recovery_stop_are_recorded(tmp_path: Path) -> None:
+    """A candidate the watermark leaves in place still receives a decision."""
+    plan = plan_for(tmp_path, last_activity=0.0, watermark=90)
+
+    deleter = reclaim(plan, ReclaimCase(current_activity=0.0))
+
+    assert not deleter.deleted, "a recovered filesystem deleted a candidate"
+    assert [target.path for target in plan.diagnostics.unprocessed] == [
+        candidate.path for candidate in plan.candidates
+    ], "the watermark stop left candidates without a decision"
+    decisions = [target.decision for target in plan.diagnostics.unprocessed]
+    assert decisions == [DECISION_RECOVERY_WATERMARK], (
+        "the watermark stop recorded the wrong decision"
+    )
+
+
+def test_candidates_left_by_unmeasurable_usage_are_recorded(tmp_path: Path) -> None:
+    """An unmeasurable filesystem leaves a diagnosable decision per candidate."""
+    plan = plan_for(tmp_path, last_activity=0.0)
+    plan.usage_failed = True
+    assert plan.usage_failed, "the fixture did not mark usage unmeasurable"
+
+    deleter = reclaim(plan, ReclaimCase(current_activity=0.0))
+
+    assert not deleter.deleted, "an unmeasurable filesystem deleted a candidate"
+    assert [target.decision for target in plan.diagnostics.unprocessed] == [
+        PROTECT_USAGE_UNAVAILABLE
+    ], "the unmeasurable stop recorded the wrong decision"

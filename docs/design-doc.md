@@ -1,13 +1,16 @@
 # rust-cleanup technical design
 
-- **Status:** Implemented design in sections 1–10; proposed combined cleanup
-  in section 11.
+- **Status:** Implemented design in sections 1–10 and 12; proposed combined
+  cleanup in section 11.
 - **Audience:** Maintainers, reviewers, and Linux operators.
-- **Updated:** 2026-11-12.
+- **Updated:** 2026-12-10.
 - **Implementation baseline:** Source imported in `c13079c`, with spelling
-  corrections in `b7b9d05`; Python 3.14 or newer.
-- **Scope:** Discovery, planning, reclamation, persistence, reporting, and a
-  proposed combined target/artefact sweep.
+  corrections in `b7b9d05`; Python 3.14 or newer. Process-lifetime build-tree
+  leases are recorded in
+  [ADR 002](adr-002-process-lifetime-build-tree-leases.md).
+- **Scope:** Discovery, planning, reclamation, persistence, reporting,
+  process-lifetime build-tree leases, and a proposed combined target/artefact
+  sweep.
 - **Companion documents:** See [documentation contents](contents.md).
 
 ## 1. Problem and scope
@@ -239,11 +242,13 @@ Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
 absence only clears that check; it does not independently establish inactivity.
 The probe and process checks are observations rather than a lock held across
-the whole build/deletion protocol. If the mount reports the lock operation as
-unsupported, the probe reports the lock free, and whole-target cleanup accepts
-that result: an otherwise eligible target can proceed without a confirmed free
-lock. The proposed partial cleanup in section 11 keeps its acquired-lease
-requirement separate from this exception.
+the whole build/deletion protocol. Managed trees additionally use the exclusive
+process-lifetime lease in section 12; the process and Cargo-lock checks remain
+the protection for unmanaged writers. If the mount reports the lock operation
+as unsupported, the probe reports the lock free, and whole-target cleanup
+accepts that result: an otherwise eligible target can proceed without a
+confirmed free lock. The proposed partial cleanup in section 11 keeps its
+acquired-lease requirement separate from this exception.
 
 A dry run records the ordered eligible plan, skips destructive revalidation and
 recovery measurement, and saves no mode changes. It still reads configuration,
@@ -325,9 +330,12 @@ complete stderr stream.[^telemetry]
 There is a time-of-check/time-of-use interval between the last guard and
 `shutil.rmtree`. A build can start, a path can change, or a mount can change
 inside that interval. Timestamp equality can also miss modifications whose
-recorded timestamps remain unchanged. Advisory probes do not make deletion an
-atomic transaction with Cargo. The current design makes no hostile-mutation or
-race-freedom claim.[^reclamation]
+recorded timestamps remain unchanged. For a managed tree, the exclusive lease
+in section 12 excludes participating builders for the whole deletion, and the
+recorded device and inode catch a replaced path; a non-participating writer or
+a replacement after the final identity check remains outside the guarantee.
+Advisory probes do not make deletion an atomic transaction with Cargo. The
+current design makes no hostile-mutation or race-freedom claim.[^reclamation]
 
 Permission restrictions can make process inspection uncertain and consequently
 preserve all candidates. Disk capacity can remain exhausted because every
@@ -774,6 +782,105 @@ excludes separate external build-directory discovery, more permissive
 profile-scoped build ownership, Windows support, and any relaxation of active
 build protection in critical mode. Reconsider each only with its own evidence
 and decision; none is a prerequisite for the requested combined sweep.
+
+## 12. Process-lifetime build-tree leases
+
+This section describes implemented behaviour added after the import. It
+strengthens the deletion guards in section 6; it does not replace them.
+[ADR 002](adr-002-process-lifetime-build-tree-leases.md) records the decision.
+
+### 12.1. Shared reclaim-unit identity
+
+A build and the cleaner must name the same directory before either acts.
+`lease_identity.reclaim_unit` maps any path to the outermost ancestor,
+including itself, that is named `target` or holds `.rustc_info.json` or
+`CACHEDIR.TAG`. Both sides apply that function, so a lease on a nested build
+covers every ancestor candidate that contains it. `cargo_env` interprets the GNU
+`env` wrapper, including unset and assignment forms, and `cargo_wrapper`
+combines it with Cargo's arguments, so the resolver sees the environment and
+arguments Cargo observes. `cargo_dirs` then resolves Cargo's target and build
+directories from configuration, environment, command line, and workspace
+discovery without creating output or invoking Cargo. `package.workspace`
+pointers take precedence over ancestor workspaces, and exclusions match
+workspace-relative path prefixes as Cargo does. Workspace-root templates are
+expanded only in build-directory settings; target-directory values stay
+literal. Cargo command aliases from `[alias]` or `CARGO_ALIAS_<NAME>` are
+refused, because Cargo could expand one to an output directory the launcher
+cannot see. Every visible spelling of a directory is leased, which can
+over-protect but never under-protect.
+
+`lease_registry` stores one persistent lock file per unit under
+`$XDG_STATE_HOME/rust-cleanup/leases`, with a `.unit` sidecar recording the
+canonical path and a versioned marker file. Lock files are opened without
+following links and are never truncated, unlinked, or rotated while clients may
+use them. Units are acquired in bytewise order.
+
+### 12.2. Build-side shared leases
+
+`rust-cleanup-lease -- COMMAND...` resolves the units, takes shared leases, and
+passes the descriptors into the workload. The lease covers admission waits,
+compilation, and supervised tools because it is taken before the workload
+starts. Descriptors are inheritable: `flock` releases the lease when the last
+process holding one exits, so a killed launcher does not release protection
+while a supervised child still runs. Their numbers are published in
+`RUST_CLEANUP_LEASE_FDS` so a supervisor that closes descriptors by default can
+pass them on explicitly. A workload whose identity, registry, or lock
+capability cannot be established is refused before it starts, as is one whose
+Cargo arguments contain `--config`.
+
+The launcher is installed as a console script and is intended for the
+build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
+
+### 12.3. Cleanup-side exclusive leases
+
+Planning inspects the kernel lock table without writing registry state and
+records `lease-held` or `lease-unknown`. Reclamation acquires the exclusive
+lease without waiting, records either reason when it cannot, and otherwise
+holds the lease until the removal returns. Under the lease it revalidates the
+recorded device and inode, then the fresh build detector, Cargo lock, activity
+snapshot, Cargo evidence, and scope. The existing checks remain for unmanaged
+callers. Pressure and critical modes change which unleased trees are eligible,
+never whether a leased tree may be removed.
+
+### 12.4. Receipts and telemetry
+
+Every protected or deleted candidate is offered a bounded local receipt under
+`$XDG_STATE_HOME/rust-cleanup/receipts`, naming the sweep, candidate path,
+selected mode, and decision. Targets preserved before planning are recorded
+with decision `target-unresolved` and mode `unknown`. Candidates the deletion
+pass never attempted are still recorded: `recovery-watermark` when the exit
+threshold stopped it, and `usage-unavailable` when usage could no longer be
+measured. Each sweep file is size-capped, and only the newest files are
+retained; a sweep that reaches its byte cap writes one truncation marker, so
+later decisions in that sweep are omitted rather than overflowing the file.
+Exported telemetry keeps aggregate counters including `protected_lease_held`,
+`protected_lease_unknown`, and `protected_path_replaced`; it never carries a
+path. An unresolved pressure warning names how many candidates were protected,
+distinguishing protected space from a reclaim that freed too little.
+
+### 12.5. Guarantee boundary and verification
+
+The strict guarantee applies only to trees whose writers and cleaner all
+participate and whose workload preserves or explicitly passes on the lease
+descriptors. Unmanaged writers remain covered only by the process snapshot,
+Cargo-lock probe, activity, evidence, and scope checks. The registry must be
+private, outside every deletion candidate, on a filesystem with working
+advisory locks, and shared by every participant; a different marker version is
+reported as unknown and preserves the tree. Planning reads the kernel lock
+table, so launcher and cleaner must share a PID namespace for the read-only
+query to observe a shared holder; deletion takes the exclusive lock regardless.
+
+The suite exercises real registries and child processes: an equally old leased
+tree survives while an unleased control is reclaimed; the held build then
+completes against its own artefacts and becomes reclaimable after its lease
+ends; a builder arriving after planning is still protected; a builder cannot
+acquire the tree during deletion; two shared holders coexist; a killed launcher
+does not release a surviving child's lease; split target/build roots, aliases,
+nested candidates, unreadable lock capabilities, replaced paths, dry runs, and
+pressure modes preserve the expected trees; and receipts identify each
+decision. Property tests cover generated ancestor sets and outermost-marker
+mapping in `tests/test_lease_identity.py`, and generated
+shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 
 [^cargo-clean]: [Cargo clean reference](https://doc.rust-lang.org/cargo/commands/cargo-clean.html),
                 consulted 2026-11-12.

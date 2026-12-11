@@ -4,11 +4,8 @@ Two modules script the same deletion pass: one pins the order of the
 pre-deletion checks and the reason each failed check records, the other pins
 the evidence and scope failures. They share one candidate builder and one
 reclaimer harness here so a later split cannot quietly fork the plan layout and
-let the two modules assert against different deletion passes.
-
-This follows the suite's established naming for helper modules that are
-collected but contribute no contracts of their own, as
-``test_yaml_task_utils.py`` does for the role tests.
+let the two modules assert against different deletion passes. The module adds
+no contracts of its own.
 """
 
 import dataclasses
@@ -22,6 +19,7 @@ from conftest import (
     synthetic_identity,
 )
 from deletion_support import FailingDeleter, RecordingDeleter
+from lease_support import granted_leases
 from proc_support import UnheldLocks
 
 from rust_cleanup import sweep_discovery
@@ -34,6 +32,7 @@ from rust_cleanup.pressure import Mode
 from rust_cleanup.reclaim import (
     ActivityGetter,
     EvidenceChecker,
+    FileIdentity,
     ScopeResolver,
     TargetCandidate,
 )
@@ -47,15 +46,28 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.filesystem import UsageGetter
+    from rust_cleanup.receipts import ReceiptPort
+    from rust_cleanup.reclaim import FileIdentityGetter, LeaseGuard
 
-# Every case rests on this cutoff: a candidate whose newest activity is 100
-# seconds old is stale against it, and one at 50 seconds is not.
 CUTOFF = 1000.0
 _CORRELATION = "run_reclamation_test"
 
-# Named so the default reads as a value rather than constructing a probe at
-# import time, which ruff's B008 rejects.
+# Named so defaults read as values, which ruff's B008 rejects at call sites.
 _FREE_LOCKS = UnheldLocks()
+
+
+RECORDED_IDENTITY = FileIdentity(0, 1)
+
+
+def _matching_identity(_path: Path) -> FileIdentity:
+    """Report the identity the fixture candidates recorded.
+
+    Returns
+    -------
+    FileIdentity
+        The recorded device and inode pair.
+    """
+    return RECORDED_IDENTITY
 
 
 class ReclaimCase(typ.NamedTuple):
@@ -72,6 +84,13 @@ class ReclaimCase(typ.NamedTuple):
         Builds the detector consulted before the deletion.
     lock_probe : LockProbe
         Probe reporting the candidate's Cargo lock state.
+    lease_guard : LeaseGuard | None
+        Managed tree-lease port, or ``None`` to grant every lease.
+    path_identity : FileIdentityGetter
+        Live identity reader; defaults to the identity the fixture candidates
+        recorded, so replacement detection stays out of unrelated cases.
+    dry_run : bool
+        Whether the reclaimer records the plan without leasing or deleting.
     roots : tuple[pathlib.Path, ...] | None
         Effective roots, or ``None`` for the candidate's filesystem root.
     activity_getter : collections.abc.Callable[[pathlib.Path], float | None] | None
@@ -89,12 +108,16 @@ class ReclaimCase(typ.NamedTuple):
     current_activity: float | None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] = InactiveBuilds
     lock_probe: LockProbe = _FREE_LOCKS
+    lease_guard: LeaseGuard | None = None
+    path_identity: FileIdentityGetter = _matching_identity
+    dry_run: bool = False
     roots: tuple[Path, ...] | None = None
     activity_getter: cabc.Callable[[Path], float | None] | None = None
     evidence: EvidenceChecker = DeclineReasonChecker()
     scope_resolver: ScopeResolver = sweep_discovery.FilesystemScopeResolver()
     delete_directory: RecordingDeleter | FailingDeleter | None = None
     usage_getter: UsageGetter | None = None
+    receipts: ReceiptPort | None = None
 
 
 def diagnostic_record(root: Path) -> FilesystemDiagnostics:
@@ -122,7 +145,11 @@ def diagnostic_record(root: Path) -> FilesystemDiagnostics:
 
 
 def plan_for(
-    root: Path, *, last_activity: float, cutoff_time: float = CUTOFF
+    root: Path,
+    *,
+    last_activity: float,
+    cutoff_time: float = CUTOFF,
+    watermark: int | None = None,
 ) -> FilesystemPlan:
     """Build a one-candidate plan examined against ``cutoff_time``.
 
@@ -138,6 +165,8 @@ def plan_for(
         Activity snapshot discovery recorded for the candidate.
     cutoff_time : float, default=CUTOFF
         Instant the candidate's activity must precede to remain eligible.
+    watermark : int | None, default=None
+        Recovery watermark the plan stops at, or ``None`` in normal mode.
 
     Returns
     -------
@@ -145,8 +174,10 @@ def plan_for(
         A plan whose only candidate has the requested discovery snapshot.
     """
     target = make_target(root, "crate", 1)
-    candidate = TargetCandidate(target, synthetic_identity(root), last_activity)
-    return FilesystemPlan(diagnostic_record(root), [candidate], cutoff_time, None)
+    candidate = TargetCandidate(
+        target, synthetic_identity(root), last_activity, RECORDED_IDENTITY
+    )
+    return FilesystemPlan(diagnostic_record(root), [candidate], cutoff_time, watermark)
 
 
 def phantom_plan(root: Path) -> FilesystemPlan:
@@ -166,8 +197,49 @@ def phantom_plan(root: Path) -> FilesystemPlan:
         A plan whose only candidate path is not present on disk.
     """
     candidate_path = root / "crate" / "target"
-    candidate = TargetCandidate(candidate_path, synthetic_identity(root), 100.0)
+    candidate = TargetCandidate(
+        candidate_path, synthetic_identity(root), 100.0, RECORDED_IDENTITY
+    )
     return FilesystemPlan(diagnostic_record(root), [candidate], CUTOFF, None)
+
+
+def reclaimer_for(
+    plan: FilesystemPlan,
+    case: ReclaimCase,
+    *,
+    warn: cabc.Callable[[str], None] | None = None,
+) -> Reclaimer:
+    """Build a reclaimer over the collaborators ``case`` scripts.
+
+    Returns
+    -------
+    Reclaimer
+        The configured reclaimer.
+    """
+    deleter = case.delete_directory or RecordingDeleter()
+    mount_point = plan.diagnostics.identity.mount_point
+    activity_getter = case.activity_getter or constant_activity(case.current_activity)
+    usage_getter: UsageGetter = case.usage_getter or (lambda _path: 1.0)
+    return Reclaimer(
+        dry_run=case.dry_run,
+        store=StateStore(mount_point / "state.json"),
+        usage_getter=usage_getter,
+        activity_getter=activity_getter,
+        delete_directory=deleter,
+        detector_factory=case.detector_factory,
+        lock_probe=case.lock_probe,
+        lease_guard=case.lease_guard or granted_leases(),
+        path_identity=case.path_identity,
+        roots=(mount_point,) if case.roots is None else case.roots,
+        evidence=case.evidence,
+        scope_resolver=case.scope_resolver,
+        events=EventEmitter(sink=RecordingSink()),
+        correlation=_CORRELATION,
+        monotonic=lambda: 0.0,
+        warn=warn or (lambda _message: None),
+        receipts=case.receipts,
+        sweep_id=_CORRELATION,
+    )
 
 
 def reclaim(
@@ -189,25 +261,7 @@ def reclaim(
         The deletion port; a failing port records no deletions.
     """
     deleter = case.delete_directory or RecordingDeleter()
-    mount_point = plan.diagnostics.identity.mount_point
-    activity_getter = case.activity_getter or constant_activity(case.current_activity)
-    usage_getter: UsageGetter = case.usage_getter or (lambda _path: 1.0)
-    Reclaimer(
-        dry_run=False,
-        store=StateStore(mount_point / "state.json"),
-        usage_getter=usage_getter,
-        activity_getter=activity_getter,
-        delete_directory=deleter,
-        detector_factory=case.detector_factory,
-        lock_probe=case.lock_probe,
-        roots=(mount_point,) if case.roots is None else case.roots,
-        evidence=case.evidence,
-        scope_resolver=case.scope_resolver,
-        events=EventEmitter(sink=RecordingSink()),
-        correlation=_CORRELATION,
-        monotonic=lambda: 0.0,
-        warn=lambda _message: None,
-    ).reclaim(plan)
+    reclaimer_for(plan, case._replace(delete_directory=deleter)).reclaim(plan)
     return deleter
 
 

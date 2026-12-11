@@ -16,10 +16,12 @@ step rather than leaking into the planner.
 
 import dataclasses
 import shutil
+import stat
 import typing as typ
 
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.pressure import FilesystemIdentity
+from rust_cleanup.reclaim import FileIdentity
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -35,10 +37,14 @@ class ResolvedTarget:
         Canonical path of the discovered target directory.
     filesystem : FilesystemIdentity
         Mounted filesystem that backs ``path``.
+    identity : FileIdentity | None
+        Device and inode observed when the target was resolved. The reclaimer
+        compares it again before deletion and preserves a replacement.
     """
 
     path: Path
     filesystem: FilesystemIdentity
+    identity: FileIdentity | None = None
 
 
 class DirectoryDeleter(typ.Protocol):
@@ -204,16 +210,44 @@ class TargetResolution:
     reason: str | None
 
 
+def path_identity(path: Path) -> FileIdentity | None:
+    """Return the live device and inode identity of a directory.
+
+    The entry is inspected without following a symbolic link, so a candidate
+    replaced by a link is reported as having no directory identity rather than
+    as the identity of whatever the link names.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Directory whose identity is read.
+
+    Returns
+    -------
+    FileIdentity | None
+        The identity, or ``None`` when the entry is missing, is not a
+        directory, or cannot be inspected.
+    """
+    try:
+        status = path.stat(follow_symlinks=False)
+    except OSError:
+        return None
+    if not stat.S_ISDIR(status.st_mode):
+        return None
+    return FileIdentity(status.st_dev, status.st_ino)
+
+
 def resolve_target(target: Path, identity_getter: IdentityGetter) -> TargetResolution:
     """Return the canonical path and backing filesystem for ``target``.
 
     Canonicalization and mount identification are one adapter step, so the
     planner never resolves a path or interprets an adapter's ``OSError``
     itself. The canonical path is resolved once and identified as-is, so the
-    path that is stored cannot diverge from the path that was identified. A
-    target that cannot be offered is reported with the fixed reason it was
-    preserved, which keeps a vanished path distinct from an inspection
-    failure.
+    path that is stored cannot diverge from the path that was identified. The
+    directory's device and inode are captured at the same moment, so a later
+    replacement of the path is detectable. A target that cannot be offered is
+    reported with the fixed reason it was preserved, which keeps a vanished
+    path distinct from an inspection failure.
 
     Parameters
     ----------
@@ -234,11 +268,19 @@ def resolve_target(target: Path, identity_getter: IdentityGetter) -> TargetResol
         return TargetResolution(None, UNRESOLVED_MISSING)
     except OSError:
         return TargetResolution(None, UNRESOLVED_INSPECTION)
+    identity = path_identity(canonical)
+    if identity is None:
+        return TargetResolution(None, UNRESOLVED_INSPECTION)
     try:
-        identity = identity_getter(canonical)
+        filesystem = identity_getter(canonical)
     except OSError:
         return TargetResolution(None, UNRESOLVED_INSPECTION)
-    return TargetResolution(ResolvedTarget(canonical, identity), None)
+    if path_identity(canonical) != identity or filesystem.device != identity.device:
+        # A mount or replacement appeared between the two observations. The
+        # recorded inode and mount would then describe different objects, so
+        # the target is preserved rather than planned under a stale policy.
+        return TargetResolution(None, UNRESOLVED_INSPECTION)
+    return TargetResolution(ResolvedTarget(canonical, filesystem, identity), None)
 
 
 def delete_directory(directory: Path) -> bool:

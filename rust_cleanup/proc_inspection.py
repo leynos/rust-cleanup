@@ -24,13 +24,13 @@ directory when relative, exactly as Cargo resolves them.
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
 
 # Cargo documents both spellings as the environment form of ``build.target-dir``.
 # A process may set either or both, so every one that is set names an output.
 TARGET_DIR_ENVS = ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR")
 TARGET_DIR_OPTION = "--target-dir"
-_OPTION_PREFIX = f"{TARGET_DIR_OPTION}="
 
 # Arguments after these markers belong to a program the build runs, not to
 # Cargo, so a path that looks like a Cargo option there names no output.
@@ -208,18 +208,7 @@ def _target_dir_argument(arguments: list[str]) -> list[str]:
         The raw option values, still relative to the process's working
         directory when Cargo would treat them that way.
     """
-    values: list[str] = []
-    index = 0
-    while index < len(arguments):
-        argument = arguments[index]
-        if argument == TARGET_DIR_OPTION:
-            if index + 1 < len(arguments):
-                values.append(arguments[index + 1])
-                index += 1
-        elif argument.startswith(_OPTION_PREFIX):
-            values.append(argument.removeprefix(_OPTION_PREFIX))
-        index += 1
-    return values
+    return option_values(arguments, TARGET_DIR_OPTION)
 
 
 def _environment_target_dirs(environment: bytes) -> list[str]:

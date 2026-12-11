@@ -6,13 +6,8 @@ the query half of a decision lives in :mod:`rust_cleanup.planning` and the
 ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
 is sequencing and composition.
 
-This module is the composition point for the library entry point: it wires the
-concrete adapters, the telemetry emitter, and the per-run correlation token
-whenever a run injects only some of them, and it renders the operator-facing
-diagnostics line for each filesystem once reclamation is done. Nothing is
-written to the console here, so what it observed travels back in
-:class:`~rust_cleanup.diagnostics.CleanupOutcome` for the command line to
-render.
+This is the composition point for the library entry point: it wires missing
+adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
 """
 
 import typing as typ
@@ -22,6 +17,9 @@ from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+    PROTECT_PATH_REPLACED,
     PROTECT_REVALIDATION_CHANGED,
     CleanupOutcome,
     FilesystemDiagnostics,
@@ -32,8 +30,10 @@ from rust_cleanup.filesystem import (
     ResolvedTarget,
     delete_directory,
     filesystem_identity,
+    path_identity,
     usage_percent,
 )
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import (
     EventEmitter,
     emit_diagnostics,
@@ -41,14 +41,18 @@ from rust_cleanup.observability import (
 )
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
+from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_telemetry import (
     SweepTrace,
     abandon_sweep,
+    close_receipts,
     load_state,
     log_warning,
+    record_receipts,
+    record_unresolved_receipts,
     save_state,
     scan_every_root,
 )
@@ -190,15 +194,20 @@ class _CleanupSweep:
         self.correlation = run.correlation or new_correlation()
         self.store = run.state_store or StateStore()
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
+        state_directory = self.store.path.parent
+        # The registry identity is shared with the launcher, which always
+        # derives it from the environment; receipts must not split it.
+        self.lease_guard = run.lease_guard or LeaseRegistry()
+        self._owns_receipts = run.receipts is None
+        self.receipts = run.receipts or LocalReceipts(
+            state_directory / RECEIPT_DIR_NAME, warn=self.warn
+        )
 
     def _build_ports(self, run: CleanupRun) -> None:
         """Build the planner and reclaimer over the ports this sweep adopted.
 
-        Planning asks the opening build snapshot and a Cargo lock probe, while
-        reclamation builds its detector afresh before each deletion. The two
-        passes therefore agree on what they consult and on the order they
-        consult it, but only reclamation can see a build that started after the
-        sweep began.
+        Both passes consult the opening snapshot and a Cargo lock probe; only
+        reclamation rebuilds its detector before deletion, seeing later builds.
         """
         self.lock_probe = run.lock_probe or FileLockProbe()
         self.planner = Planner(
@@ -208,6 +217,7 @@ class _CleanupSweep:
             activity_getter=self.activity_getter,
             detector=self.detector,
             lock_probe=self.lock_probe,
+            lease_probe=self.lease_guard,
             now=self.now,
             warn=self.warn,
         )
@@ -219,6 +229,8 @@ class _CleanupSweep:
             delete_directory=self.delete_directory,
             detector_factory=active_build_factory(run),
             lock_probe=self.lock_probe,
+            lease_guard=self.lease_guard,
+            path_identity=run.file_identity or path_identity,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
             evidence=run.evidence or DeclineReasonChecker(),
             scope_resolver=run.scope_resolver
@@ -227,6 +239,8 @@ class _CleanupSweep:
             correlation=self.correlation,
             monotonic=self.monotonic,
             warn=self.warn,
+            receipts=self.receipts,
+            sweep_id=self.correlation,
         )
 
     def execute(self) -> CleanupOutcome:
@@ -254,22 +268,29 @@ class _CleanupSweep:
         scan = scan_every_root(self.roots, self.trace)
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)
-        targets, unidentified, escaped = self._resolve_targets(scan.targets)
-        grouped = self.planner.snapshot(targets).grouped
-        diagnostics = [
-            self._process_filesystem(identity, grouped[identity])
-            for identity in sorted(grouped, key=filesystem_sort_key)
-        ]
-        if not self.run.dry_run:
-            save_state(self.store, self.trace)
-        outcome = CleanupOutcome(
-            scanned=len(scan.targets),
-            deleted=sum(item.deleted for item in diagnostics),
-            unresolved_pressure=any(not item.exit_reached for item in diagnostics),
-            filesystems=tuple(diagnostics),
-            roots=self.roots,
-            omissions=(*scan.omissions, *escaped),
-        )
+        targets, unresolved, escaped = self._resolve_targets(scan.targets)
+        unidentified = len(unresolved)
+        try:
+            record_unresolved_receipts(
+                self.receipts, unresolved, sweep_id=self.correlation
+            )
+            grouped = self.planner.snapshot(targets).grouped
+            diagnostics = [
+                self._process_filesystem(identity, grouped[identity])
+                for identity in sorted(grouped, key=filesystem_sort_key)
+            ]
+            if not self.run.dry_run:
+                save_state(self.store, self.trace)
+            outcome = CleanupOutcome(
+                scanned=len(scan.targets),
+                deleted=sum(item.deleted for item in diagnostics),
+                unresolved_pressure=any(not item.exit_reached for item in diagnostics),
+                filesystems=tuple(diagnostics),
+                roots=self.roots,
+                omissions=(*scan.omissions, *escaped),
+            )
+        finally:
+            close_receipts(self.receipts, owned=self._owns_receipts)
         self.events.emit(
             "sweep",
             "finish",
@@ -288,7 +309,11 @@ class _CleanupSweep:
 
     def _resolve_targets(
         self, targets: cabc.Iterable[Path]
-    ) -> tuple[list[ResolvedTarget], int, list[discovery.Omission]]:
+    ) -> tuple[
+        list[ResolvedTarget],
+        list[sweep_discovery.UnresolvedTarget],
+        list[discovery.Omission],
+    ]:
         """Identify each in-root target, preserving the ones that fail.
 
         A target that resolves outside every effective root is returned as an
@@ -297,15 +322,17 @@ class _CleanupSweep:
 
         Returns
         -------
-        tuple[list[ResolvedTarget], int, list[discovery.Omission]]
-            The identified targets, how many were preserved for want of an
-            identity, and any target that escaped the effective roots.
+        tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
+            The identified targets, the preserved targets with their reasons,
+            and any target that escaped the effective roots.
         """
         kept, escaped = sweep_discovery.confine_targets(targets, self.roots)
-        resolved, reasons = sweep_discovery.resolve_targets(kept, self.identity_getter)
-        if reasons:
+        resolved, unresolved = sweep_discovery.resolve_targets(
+            kept, self.identity_getter
+        )
+        if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
-        return resolved, len(reasons), escaped
+        return resolved, list(unresolved), escaped
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
@@ -327,7 +354,16 @@ class _CleanupSweep:
             dry_run=self.run.dry_run,
             correlation=self.correlation,
         )
-        self.reclaimer.reclaim(plan)
+        try:
+            self.reclaimer.reclaim(plan)
+        finally:
+            # Reclaimer decisions are written live; this covers dry-run and stops.
+            record_receipts(
+                self.receipts,
+                plan.diagnostics,
+                sweep_id=self.correlation,
+                dry_run=self.run.dry_run,
+            )
         self.reclaimer.record_outcome(plan)
         self.reclaimer.persist_mode(plan)
         emit_diagnostics(plan.diagnostics, dry_run=self.run.dry_run)
@@ -348,6 +384,15 @@ class _CleanupSweep:
             ),
             protected_changed=diagnostics.protection_reasons.get(
                 PROTECT_REVALIDATION_CHANGED, 0
+            ),
+            protected_lease_held=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_HELD, 0
+            ),
+            protected_lease_unknown=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_UNKNOWN, 0
+            ),
+            protected_path_replaced=diagnostics.protection_reasons.get(
+                PROTECT_PATH_REPLACED, 0
             ),
             duration_ms=span.close(),
             correlation=self.correlation,

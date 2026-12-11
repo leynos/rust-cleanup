@@ -12,6 +12,7 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from fault_support import missing_account
 
 from rust_cleanup import xdg
 from rust_cleanup.errors import CleanupError
@@ -213,17 +214,7 @@ def test_an_unresolvable_home_is_reported_rather_than_guessed(
     monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("HOME", "relative/home")
 
-    def missing(uid: int) -> typ.NoReturn:
-        """Stand in for a uid the user database does not describe.
-
-        Raises
-        ------
-        KeyError
-            Whenever the account lookup is attempted.
-        """
-        raise KeyError(uid)
-
-    monkeypatch.setattr(pwd, "getpwuid", missing)
+    monkeypatch.setattr(pwd, "getpwuid", missing_account)
 
     with pytest.raises(CleanupError, match="absolute home directory"):
         lookup(os.environ)

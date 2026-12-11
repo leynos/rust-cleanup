@@ -18,6 +18,7 @@ from conftest import (
     make_target,
     synthetic_identity,
 )
+from lease_support import granted_leases
 from proc_support import UnheldLocks
 
 from rust_cleanup import cleanup_scan_roots
@@ -197,6 +198,8 @@ def test_reclaimer_measures_its_deletion_span_with_the_injected_clock(
         delete_directory=lambda _path: True,
         detector_factory=InactiveBuilds,
         lock_probe=UnheldLocks(),
+        lease_guard=granted_leases(),
+        path_identity=lambda _path: None,
         roots=(tmp_path.resolve(),),
         evidence=mock.Mock(),
         scope_resolver=mock.Mock(),

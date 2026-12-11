@@ -10,6 +10,9 @@ import time
 import typing as typ
 
 from conftest import InactiveBuilds, make_target
+from lease_support import granted_leases
+from proc_support import UnheldLocks
+from receipts_support import decode_receipts
 
 from rust_cleanup import (
     CACHEDIR_TAG,
@@ -18,6 +21,7 @@ from rust_cleanup import (
     CleanupRun,
     cleanup_scan_roots,
 )
+from rust_cleanup.receipts import DECISION_DELETED, LocalReceipts
 from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
@@ -109,6 +113,36 @@ class TestCleanupTargetDirs:
 
 class TestIntegration:
     """Integration tests for the complete workflow."""
+
+    def test_an_injected_receipts_sink_stays_open(self, tmp_path: Path) -> None:
+        """A caller-owned sink can still record after the sweep returns."""
+        old_time = time.time() - (CUTOFF_SECONDS + 3600)
+        make_target(tmp_path, "project", old_time)
+        receipts = LocalReceipts(tmp_path / "receipts", warn=lambda _message: None)
+
+        outcome = cleanup_scan_roots(
+            (tmp_path,),
+            CleanupRun(
+                state_store=StateStore(tmp_path / "state.json"),
+                active_build_detector=InactiveBuilds(),
+                lease_guard=granted_leases(),
+                lock_probe=UnheldLocks(),
+                receipts=receipts,
+            ),
+        )
+        receipts.record(
+            sweep_id="after_sweep",
+            mode="normal",
+            decision=DECISION_DELETED,
+            path=tmp_path / "manual",
+        )
+        receipts.close()
+
+        assert outcome.deleted == 1, "the injected-sink sweep deleted the target"
+        assert any(
+            str(record["path"]).endswith("manual")
+            for record in decode_receipts(tmp_path / "receipts")
+        ), "the sweep closed a caller-owned receipt sink"
 
     def test_full_cleanup_workflow(self, tmp_path: Path) -> None:
         """Verify that full cleanup workflow."""

@@ -40,10 +40,14 @@ This guide explains the contributor workflow for rust-cleanup.
 ## Static analysis exceptions
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
-pytest plugin registration and the two named autouse fixtures, Python's
-`__call__` protocol, and `RunOptions` fields consumed through keyword expansion
-into `CleanupRun`. These are runtime entry points and typed-dictionary keys;
-removing them changes test behaviour. Other test helpers remain checked.
+pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
+restore fixture (`_restore_package_logging`), the autouse fixtures
+(`_isolate_xdg`, `_isolated_cargo_environment`), Python's `__call__` protocol,
+and `RunOptions` fields consumed through keyword expansion into `CleanupRun`
+(`dry_run`, `state_store`, `file_identity`, `active_build_detector`,
+`usage_getter`, `identity_getter`, `events`, `correlation`). These are runtime
+entry points and typed-dictionary keys; removing them changes test behaviour.
+Other test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
@@ -135,8 +139,65 @@ Tests script the ports instead of patching module attributes.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown.
+- `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
+  inspection from exclusive acquisition, `TreeLease` owns one held lease, and
+  `FileIdentityGetter` re-reads a candidate's device and inode under the lease.
+  `lease_registry.py` implements the guard with persistent `flock` files;
+  `lease_inspection.py` is its read-only query half; `lease_handle.py` owns one
+  holder descriptor and `lease_sidecar.py` publishes the advisory unit path;
+  `cargo_env.py` interprets the GNU `env` wrapper and `cargo_supervision.py`
+  refuses shells and process wrappers that hide Cargo; `lease_identity.py`,
+  `cargo_wrapper.py`, `cargo_config.py`, `cargo_settings.py`,
+  `cargo_workspace.py`, and `cargo_dirs.py` resolve and normalize units;
+  `cargo_workspace.py` refuses unreadable or malformed manifests.
+  `lease_launcher.py` is the build-side adapter, `lease_handoff.py` validates
+  and passes descriptors to the workload, and `lease_lock.py` maps kernel
+  `flock` outcomes. `lease_revalidation.py` owns the pre-execution
+  working-directory, output, and environment checks and the `Refusal` value;
+  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
+  shared by the marker and sidecar writers.
+- `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
+  checks. Its order and fixed rejection reasons are an observable contract: add
+  a new check there rather than reordering callers.
+- `private_directory.py` is the shared owner-only (`0o700`) rule for the
+  registry, receipts, and any new per-user state directory. It refuses a
+  symlinked directory before changing its mode, and refuses an ancestor another
+  account may write unless it is sticky. The registry opens the validated
+  directory once and creates its marker and locks relative to that descriptor.
+- `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
+  `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
 - `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
+
+## Build-tree leases
+
+The lease protocol is documented in
+[ADR 002](adr-002-process-lifetime-build-tree-leases.md) and
+[design §12](design-doc.md#12-process-lifetime-build-tree-leases).
+`rust-cleanup-lease` is the build-side console script described in the
+[users' guide](users-guide.md#coordinate-builds-with-process-lifetime-leases).
+Keep the following boundaries when changing it:
+
+- `lease_identity.reclaim_unit` is the single normalization shared by the
+  build and cleanup sides. Do not add a second path identity rule.
+- `lease_registry` owns descriptor lifetime. Never unlink or rotate a lock
+  file, and never unlock a shared open file description explicitly while
+  another legitimate holder may use it. `lease_marker` publishes the version
+  marker atomically and reads it without blocking.
+- `lease_launcher` takes leases before starting the workload and passes the
+  descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
+  that would lose the outer lifetime. `lease_handoff` accepts an inherited
+  descriptor only when it names a regular file above the standard streams.
+- The planner's lease query is read-only: it reads the kernel lock table and
+  creates no registry state. Only the reclaimer's exclusive acquisition
+  authorizes deletion, and it must be held through the removal.
+
+Lease contracts use real registries and child processes rather than mocked
+`flock` calls: shared holders, a blocked builder, an inherited descriptor that
+outlives its launcher, and both race orders. Keep barrier timeouts bounded and
+the registry in an isolated temporary directory. The vulture exception
+`_isolated_cargo_environment` names the autouse fixture that keeps host Cargo
+configuration out of those cases.
 
 `CleanupRun` (`run.py`) carries optional overrides for these ports.
 `_CleanupSweep._build_ports` in `sweep.py` supplies the live adapters when a

@@ -55,12 +55,30 @@ class ProtectedTarget:
         Candidate directory that was preserved.
     reason : str
         One of ``active-build``, ``cargo-lock``, ``unknown-activity``,
-        ``revalidation-changed``, ``recent-activity``, ``evidence-lost``, or
-        ``usage-unavailable``.
+        ``revalidation-changed``, ``recent-activity``, ``evidence-lost``,
+        ``usage-unavailable``, ``lease-held``, ``lease-unknown``, or
+        ``path-replaced``.
     """
 
     path: Path
     reason: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class UnprocessedTarget:
+    """One planned candidate left in place when the deletion pass stopped.
+
+    Attributes
+    ----------
+    path : pathlib.Path
+        Candidate that was never offered to the deletion checks.
+    decision : str
+        Fixed reason token recording why the pass stopped: the recovery
+        watermark was reached, or usage could no longer be measured.
+    """
+
+    path: Path
+    decision: str
 
 
 @dataclasses.dataclass(slots=True)
@@ -106,8 +124,13 @@ class FilesystemDiagnostics:
         Paths of every preserved candidate, in preservation order.
     planned_deletions : list[pathlib.Path]
         Candidate paths a dry run would have deleted.
+    deleted_paths : list[pathlib.Path]
+        Candidate paths this run actually deleted, in deletion order.
     deletion_failures : list[DeletionFailure]
         Deletion failures with their bounded reasons.
+    unprocessed : list[UnprocessedTarget]
+        Planned candidates the deletion pass never attempted because it
+        reached the recovery watermark or lost its usage reading.
     protection_reasons : collections.Counter[str]
         How many candidates were preserved for each fixed reason token.
     protected_details : list[ProtectedTarget]
@@ -130,7 +153,9 @@ class FilesystemDiagnostics:
     unknown_activity: int = 0
     protected_targets: list[Path] = dataclasses.field(default_factory=list)
     planned_deletions: list[Path] = dataclasses.field(default_factory=list)
+    deleted_paths: list[Path] = dataclasses.field(default_factory=list)
     deletion_failures: list[DeletionFailure] = dataclasses.field(default_factory=list)
+    unprocessed: list[UnprocessedTarget] = dataclasses.field(default_factory=list)
     protection_reasons: collections.Counter[str] = dataclasses.field(
         default_factory=collections.Counter
     )
@@ -231,6 +256,19 @@ PROTECT_REVALIDATION_CHANGED = "revalidation-changed"
 PROTECT_RECENT = "recent-activity"
 PROTECT_EVIDENCE_LOST = "evidence-lost"
 PROTECT_USAGE_UNAVAILABLE = "usage-unavailable"
+PROTECT_LEASE_HELD = "lease-held"
+PROTECT_LEASE_UNKNOWN = "lease-unknown"
+PROTECT_PATH_REPLACED = "path-replaced"
+PROTECT_PATH_UNIDENTIFIED = "path-unidentified"
+
+# Decisions a cleanup pass can produce. They live beside the protection reasons
+# so domain modules name their own outcomes without importing the receipt
+# adapter; receipts.py re-exports them for its writer and its callers.
+DECISION_DELETED = "deleted"
+DECISION_WOULD_DELETE = "would-delete"
+DECISION_DELETION_FAILED = "deletion-failed"
+DECISION_TARGET_UNRESOLVED = "target-unresolved"
+DECISION_RECOVERY_WATERMARK = "recovery-watermark"
 
 
 def record_protected(
