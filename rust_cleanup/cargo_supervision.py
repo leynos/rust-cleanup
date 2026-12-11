@@ -56,78 +56,32 @@ _SHELL_PROGRAMS = frozenset({
     "zsh",
 })
 
-# Git subcommands documented to take file arguments. Aliases cannot shadow a
-# built-in subcommand, so a path-shaped ``cargo`` after one is a pathspec. Any
-# other Git invocation, including a new alias, is treated fail-closed.
-_GIT_PATH_SUBCOMMANDS = frozenset({
-    "add",
-    "checkout",
-    "clean",
-    "grep",
-    "ls-files",
-    "mv",
-    "reset",
-    "restore",
-    "rm",
-    "status",
-})
-_GIT_CONFIG_FILE_VARIABLES = frozenset({"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"})
-_GIT_COMMAND_VARIABLES = frozenset({
-    "GIT_ASKPASS",
-    "GIT_EDITOR",
-    "GIT_EXTERNAL_DIFF",
-    "GIT_PAGER",
-    "GIT_PROXY_COMMAND",
-    "GIT_SEQUENCE_EDITOR",
-    "GIT_SSH",
-    "GIT_SSH_COMMAND",
-})
-_GIT_GLOBAL_VALUE_OPTIONS = frozenset({
-    "-C",
-    "-c",
-    "--config-env",
-    "--exec-path",
-    "--git-dir",
-    "--namespace",
-    "--work-tree",
-})
 
-
-def hides_cargo(
-    command: cabc.Sequence[str],
-    environment: cabc.Mapping[str, str] | None = None,
-) -> bool:
+def hides_cargo(command: cabc.Sequence[str]) -> bool:
     """Report whether ``command`` invokes Cargo behind an opaque wrapper.
 
     A bare ``cargo`` word or a path-shaped Cargo executable is refused even
     after an unrecognized wrapper, as in ``mold -run cargo`` or
-    ``strace bin/cargo``. A Git invocation with configuration or an external
-    command option is refused outright, because it can run a configured
-    command; a Git command environment carrying Cargo is refused too.
-    Ordinary ``git add docs/cargo`` stays resolvable.
+    ``strace bin/cargo``. Git is refused outright: its configuration,
+    attributes, and hooks can run clean filters, external diffs, or aliases
+    that invoke Cargo, and that configuration is not bounded by the launcher's
+    arguments.
 
     Returns
     -------
     bool
-        Whether a shell command string, a bare or path-shaped Cargo word
-        after the program, a configured Git command or environment, or a
-        known process wrapper names Cargo.
+        Whether a shell command string, a Git invocation, a bare or
+        path-shaped Cargo word after the program, or a known process wrapper
+        names Cargo.
     """
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
     program = Path(command[0]).name
-    path_cargo = _names_path_cargo(command[1:]) and not _takes_path_arguments(
-        program, command[1:]
-    )
-    configured_git = program == "git" and (
-        _git_runs_configured_command(command[1:])
-        or (environment is not None and _git_environment_is_unsafe(environment))
-    )
     return (
-        _shell_runs_cargo(command)
+        program == "git"
+        or _shell_runs_cargo(command)
         or _names_bare_cargo(command[1:])
-        or path_cargo
-        or configured_git
+        or _names_path_cargo(command[1:])
         or _wrapper_runs_cargo(program, command)
     )
 
@@ -196,82 +150,6 @@ def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
         Whether a bare ``cargo`` word appears.
     """
     return any(word == CARGO_PROGRAM for word in words)
-
-
-def _takes_path_arguments(program: str, words: cabc.Sequence[str]) -> bool:
-    """Report whether this is a documented path-taking Git invocation.
-
-    A configuration or external-command option disqualifies the exemption,
-    because it can turn a built-in subcommand into a command runner.
-
-    Returns
-    -------
-    bool
-        Whether ``program`` is Git and its subcommand takes file arguments.
-    """
-    if program != "git" or _git_runs_configured_command(words):
-        return False
-    return _git_subcommand(words) in _GIT_PATH_SUBCOMMANDS
-
-
-def _git_runs_configured_command(words: cabc.Sequence[str]) -> bool:
-    """Report whether Git is given configuration or an external command.
-
-    Returns
-    -------
-    bool
-        Whether a configuration or external-command option is present.
-    """
-    return any(
-        word
-        in {"-c", "--config-env", "--ext-diff", "--textconv", "--open-files-in-pager"}
-        or word.startswith(("-c", "--config-env=", "--open-files-in-pager="))
-        for word in words
-    )
-
-
-def _git_environment_is_unsafe(environment: cabc.Mapping[str, str]) -> bool:
-    """Report whether Git can take a command from its environment.
-
-    Any non-empty configuration value, configuration file override, or
-    command-carrying Git variable is refused. The value can expand other
-    variables or shell syntax, so only a fail-closed rule is trustworthy.
-
-    Returns
-    -------
-    bool
-        Whether the environment can supply a Git command.
-    """
-    return any(
-        value
-        and (
-            name in _GIT_CONFIG_FILE_VARIABLES
-            or name.startswith("GIT_CONFIG_VALUE_")
-            or name in {"GIT_CONFIG_PARAMETERS", *_GIT_COMMAND_VARIABLES}
-        )
-        for name, value in environment.items()
-    )
-
-
-def _git_subcommand(words: cabc.Sequence[str]) -> str | None:
-    """Return Git's subcommand after its global options.
-
-    Returns
-    -------
-    str | None
-        The first non-option word, or ``None`` when only options are present.
-    """
-    index = 0
-    while index < len(words):
-        word = words[index]
-        if word in _GIT_GLOBAL_VALUE_OPTIONS:
-            index += 2
-            continue
-        if word.startswith("-"):
-            index += 1
-            continue
-        return word
-    return None
 
 
 def _names_path_cargo(words: cabc.Iterable[str]) -> bool:

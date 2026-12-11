@@ -52,7 +52,6 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
 @pytest.mark.parametrize(
     "arguments",
     [
-        pytest.param(("git", "add", "docs/cargo"), id="path-argument"),
         pytest.param(
             ("setsid", "bash", "-lc", "printf '%s\\n' hello"),
             id="nested-shell",
@@ -61,7 +60,6 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
             ("bash", "--norc", "./run-cargo-tests.sh"),
             id="long-option",
         ),
-        pytest.param(("git", "add", "bin/cargo"), id="relative-path-argument"),
     ],
 )
 def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
@@ -84,6 +82,7 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
     [
         pytest.param(("sh", "-c", "cargo build --target-dir /x"), id="short-c"),
         pytest.param(("bash", "-lc", "cargo build --target-dir /x"), id="combined-c"),
+        pytest.param(("git", "add", "docs/cargo"), id="git-path-argument"),
         pytest.param(("setsid", "cargo", "build"), id="setsid"),
         pytest.param(("nohup", "cargo", "build"), id="nohup"),
         pytest.param(

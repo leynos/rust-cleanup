@@ -84,16 +84,14 @@ def parse_invocation(
     while index < len(words) and Path(words[index]).name == ENV_PROGRAM:
         index, chdir = apply_env(words, index + 1, effective, chdir)
     command = words[index:]
-    _reject_unsupported_wrapper(command, effective)
+    _reject_unsupported_wrapper(command)
     cargo_argv = _cargo_arguments(command)
     return WrappedInvocation(
         cargo_argv, effective, merge_chdir(chdir, _cargo_chdir(cargo_argv))
     )
 
 
-def _reject_unsupported_wrapper(
-    command: list[str], environment: cabc.Mapping[str, str]
-) -> None:
+def _reject_unsupported_wrapper(command: list[str]) -> None:
     """Refuse a command that nests Cargo behind a wrapper we do not parse.
 
     Raises
@@ -101,7 +99,7 @@ def _reject_unsupported_wrapper(
     LeaseIdentityError
         If ``command`` invokes Cargo after a known wrapper or shell.
     """  # ruff: ignore[docstring-extraneous-exception] - _refuse_wrapper raises it.
-    if hides_cargo(command, environment):
+    if hides_cargo(command):
         _refuse_wrapper()
 
 

@@ -459,10 +459,13 @@ unleased. Cargo command aliases from `[alias]` or `CARGO_ALIAS_<NAME>` are
 refused, because Cargo can expand one to an output directory the launcher never
 sees; invoke the expanded command instead. A command that nests Cargo behind
 another wrapper, such as `timeout`, `nice`, `setsid`, or `rustup run`, is also
-refused, as is a shell command string that runs Cargo through `-c`. Run Cargo
-directly under the launcher, or use `env` for environment changes. A Makefile
-that invokes Cargo internally remains the documented recipe-local limitation
-above.
+refused, as is a shell command string that runs Cargo through `-c`. Git is
+refused as an opaque command runner: its configuration, attributes, and hooks
+can run clean filters, external diffs, or aliases that invoke Cargo, so the
+launcher cannot establish the output set from the arguments. Run Cargo directly
+under the launcher, or use `env` for environment changes and set the output
+directory explicitly. A Makefile that invokes Cargo internally remains the
+documented recipe-local limitation above.
 
 The launcher resolves Cargo's target directory and, when separate, its build
 directory before starting anything. It reads Cargo configuration from
