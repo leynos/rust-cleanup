@@ -109,6 +109,10 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
             ("strace", "cargo", "build", "--target-dir", "/x"),
             id="unlisted-wrapper",
         ),
+        pytest.param(
+            ("strace", "/opt/cargo/bin/cargo", "build", "--target-dir", "/x"),
+            id="path-qualified",
+        ),
     ],
 )
 def test_shell_wrapped_cargo_is_refused(

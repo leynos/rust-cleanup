@@ -60,15 +60,16 @@ _SHELL_PROGRAMS = frozenset({
 def hides_cargo(command: cabc.Sequence[str]) -> bool:
     """Report whether ``command`` invokes Cargo behind an opaque wrapper.
 
-    A bare ``cargo`` word is refused even after an unrecognized wrapper, as
-    in ``mold -run cargo``. A path-qualified argument such as ``docs/cargo``
-    is not a program word and stays resolvable.
+    A bare ``cargo`` word or a rooted Cargo executable is refused even after
+    an unrecognized wrapper, as in ``mold -run cargo`` or
+    ``strace /opt/cargo/bin/cargo``. A relative argument such as
+    ``docs/cargo`` is not a program word and stays resolvable.
 
     Returns
     -------
     bool
-        Whether a shell command string, a bare Cargo word after the program,
-        or a known process wrapper names Cargo.
+        Whether a shell command string, a bare or path-qualified Cargo word
+        after the program, or a known process wrapper names Cargo.
     """
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
@@ -76,6 +77,7 @@ def hides_cargo(command: cabc.Sequence[str]) -> bool:
     return (
         _shell_runs_cargo(command)
         or _names_bare_cargo(command[1:])
+        or _names_path_cargo(command[1:])
         or _wrapper_runs_cargo(program, command)
     )
 
@@ -144,6 +146,23 @@ def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
         Whether a bare ``cargo`` word appears.
     """
     return any(word == CARGO_PROGRAM for word in words)
+
+
+def _names_path_cargo(words: cabc.Iterable[str]) -> bool:
+    """Report whether any word is a path-qualified Cargo executable.
+
+    A relative path such as ``docs/cargo`` is a plausible file argument, so
+    only rooted, dot-relative, and home-relative paths count as programs.
+
+    Returns
+    -------
+    bool
+        Whether a path-shaped word's basename is ``cargo``.
+    """
+    return any(
+        Path(word).name == CARGO_PROGRAM and word.startswith(("/", "./", "../", "~"))
+        for word in words
+    )
 
 
 def _wrapper_runs_cargo(program: str, command: cabc.Sequence[str]) -> bool:

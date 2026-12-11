@@ -19,6 +19,7 @@ from rust_cleanup.lease_handoff import (
     inherit_descriptors,
     inherited_lease_descriptors,
 )
+from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_lock import close_all
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed, outputs_changed
@@ -49,6 +50,47 @@ def test_open_private_directory_refuses_a_regular_file(tmp_path: Path) -> None:
     path.write_text("not a directory", encoding="utf-8")
 
     assert open_private_directory(path) is None, "a regular file was accepted"
+
+
+def test_a_path_qualified_cargo_behind_a_wrapper_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unknown wrapper cannot hide a rooted Cargo executable."""
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "cargo-started"
+    cargo = bin_dir / "cargo"
+    cargo.write_text(f'#!/bin/sh\ntouch "{marker}"\n', encoding="utf-8")
+    cargo.chmod(0o700)
+    wrapper = bin_dir / "strace"
+    wrapper.write_text('#!/bin/sh\nexec "$@"\n', encoding="utf-8")
+    wrapper.chmod(0o700)
+    monkeypatch.chdir(workspace)
+    isolated = {
+        "HOME": tmp_path / "home",
+        "CARGO_HOME": tmp_path / "cargo-home",
+        "XDG_STATE_HOME": tmp_path / "state",
+    }
+    for name, value in isolated.items():
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.setenv(
+        "PATH", os.pathsep.join((str(bin_dir), os.environ.get("PATH", "")))
+    )
+
+    status = main([
+        "--",
+        str(wrapper),
+        str(cargo),
+        "build",
+        "--target-dir",
+        "/cache/ci/target",
+    ])
+
+    assert status == EXIT_REFUSED, "a path-qualified Cargo wrapper was not refused"
+    assert not marker.exists(), "the workload started despite the refusal"
 
 
 def test_revalidation_returns_typed_refusals(
