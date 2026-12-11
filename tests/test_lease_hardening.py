@@ -52,10 +52,11 @@ def test_open_private_directory_refuses_a_regular_file(tmp_path: Path) -> None:
     assert open_private_directory(path) is None, "a regular file was accepted"
 
 
+@pytest.mark.parametrize("relative", [False, True])
 def test_a_path_qualified_cargo_behind_a_wrapper_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, relative: bool
 ) -> None:
-    """An unknown wrapper cannot hide a rooted Cargo executable."""
+    """An unknown wrapper cannot hide a path-shaped Cargo executable."""
     workspace = tmp_path / "ws"
     workspace.mkdir()
     (workspace / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
@@ -80,10 +81,11 @@ def test_a_path_qualified_cargo_behind_a_wrapper_is_refused(
         "PATH", os.pathsep.join((str(bin_dir), os.environ.get("PATH", "")))
     )
 
+    cargo_argument = os.path.relpath(cargo, workspace) if relative else str(cargo)
     status = main([
         "--",
         str(wrapper),
-        str(cargo),
+        cargo_argument,
         "build",
         "--target-dir",
         "/cache/ci/target",

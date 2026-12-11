@@ -56,28 +56,35 @@ _SHELL_PROGRAMS = frozenset({
     "zsh",
 })
 
+# These commands take file arguments, so a path-shaped ``cargo`` after them is
+# a plausible pathspec. Every other outer program is treated fail-closed.
+_PATH_ARGUMENT_PROGRAMS = frozenset({"git", "hg", "svn"})
+
 
 def hides_cargo(command: cabc.Sequence[str]) -> bool:
     """Report whether ``command`` invokes Cargo behind an opaque wrapper.
 
-    A bare ``cargo`` word or a rooted Cargo executable is refused even after
-    an unrecognized wrapper, as in ``mold -run cargo`` or
-    ``strace /opt/cargo/bin/cargo``. A relative argument such as
-    ``docs/cargo`` is not a program word and stays resolvable.
+    A bare ``cargo`` word or a path-shaped Cargo executable is refused even
+    after an unrecognized wrapper, as in ``mold -run cargo`` or
+    ``strace bin/cargo``. A path argument to a known path-argument command,
+    such as ``git add docs/cargo``, stays resolvable.
 
     Returns
     -------
     bool
-        Whether a shell command string, a bare or path-qualified Cargo word
+        Whether a shell command string, a bare or path-shaped Cargo word
         after the program, or a known process wrapper names Cargo.
     """
     if not command or Path(command[0]).name == CARGO_PROGRAM:
         return False
     program = Path(command[0]).name
+    path_cargo = (
+        _names_path_cargo(command[1:]) and program not in _PATH_ARGUMENT_PROGRAMS
+    )
     return (
         _shell_runs_cargo(command)
         or _names_bare_cargo(command[1:])
-        or _names_path_cargo(command[1:])
+        or path_cargo
         or _wrapper_runs_cargo(program, command)
     )
 
@@ -149,10 +156,11 @@ def _names_bare_cargo(words: cabc.Iterable[str]) -> bool:
 
 
 def _names_path_cargo(words: cabc.Iterable[str]) -> bool:
-    """Report whether any word is a path-qualified Cargo executable.
+    """Report whether any word is a path-shaped Cargo executable.
 
-    A relative path such as ``docs/cargo`` is a plausible file argument, so
-    only rooted, dot-relative, and home-relative paths count as programs.
+    The check is fail-closed: a relative path such as ``bin/cargo`` can be an
+    executable just as easily as a file argument. The caller exempts commands
+    whose documented job is to take file arguments.
 
     Returns
     -------
@@ -160,7 +168,7 @@ def _names_path_cargo(words: cabc.Iterable[str]) -> bool:
         Whether a path-shaped word's basename is ``cargo``.
     """
     return any(
-        Path(word).name == CARGO_PROGRAM and word.startswith(("/", "./", "../", "~"))
+        Path(word).name == CARGO_PROGRAM and ("/" in word or word.startswith("~"))
         for word in words
     )
 

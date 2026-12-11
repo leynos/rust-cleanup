@@ -60,6 +60,7 @@ def test_env_changes_drop_inherited_output_overrides(tmp_path: Path, mode: str) 
             ("bash", "--norc", "./run-cargo-tests.sh"),
             id="long-option",
         ),
+        pytest.param(("git", "add", "bin/cargo"), id="relative-path-argument"),
     ],
 )
 def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
@@ -112,6 +113,10 @@ def test_a_non_cargo_command_is_not_treated_as_a_wrapper(
         pytest.param(
             ("strace", "/opt/cargo/bin/cargo", "build", "--target-dir", "/x"),
             id="path-qualified",
+        ),
+        pytest.param(
+            ("strace", "bin/cargo", "build", "--target-dir", "/x"),
+            id="relative-path-qualified",
         ),
     ],
 )
