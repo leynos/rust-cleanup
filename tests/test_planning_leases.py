@@ -7,6 +7,7 @@ the deletion; these cases pin the planning half and its place after the
 conservative checks.
 """
 
+import contextlib
 import typing as typ
 
 import pytest
@@ -26,13 +27,14 @@ from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.planning import Planner
 from rust_cleanup.reclaim import (
     ActiveBuildDetector,
-    LeaseGuard,
+    LeaseInspector,
     LeaseStatus,
     TargetCandidate,
 )
 from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     from rust_cleanup.plans import FilesystemPlan
@@ -40,7 +42,7 @@ if typ.TYPE_CHECKING:
 
 def _planner(
     tmp_path: Path,
-    leases: LeaseGuard,
+    leases: LeaseInspector,
     detector: ActiveBuildDetector | None = None,
 ) -> Planner:
     """Build the standard planner over the supplied lease port.
@@ -64,7 +66,7 @@ def _planner(
 
 
 def _plan(
-    tmp_path: Path, leases: LeaseGuard
+    tmp_path: Path, leases: LeaseInspector
 ) -> tuple[list[TargetCandidate], FilesystemPlan]:
     """Plan one stale candidate with the supplied lease port.
 
@@ -88,6 +90,46 @@ def test_a_free_lease_leaves_a_stale_candidate_eligible(tmp_path: Path) -> None:
     assert len(candidates) == 1, "an unleased stale candidate was not planned"
     assert not plan.diagnostics.protection_reasons, (
         "an eligible candidate recorded a protection reason"
+    )
+
+
+def test_the_planner_accepts_a_read_only_inspector(tmp_path: Path) -> None:
+    """Planning needs inspection only, not exclusive acquisition."""
+
+    class ReadOnly:
+        """A lease probe with no command-side capability."""
+
+        def inspect(self, path: Path) -> LeaseStatus:
+            """Report the unit as free.
+
+            Returns
+            -------
+            LeaseStatus
+                Always ``ACQUIRED``.
+            """
+            del path
+            return LeaseStatus.ACQUIRED
+
+        @contextlib.contextmanager
+        def inspection_pass(self) -> cabc.Iterator[None]:
+            """Scope a pass with no cached state.
+
+            Yields
+            ------
+            None
+                While the pass is active.
+            """
+            yield
+
+    target = make_target(tmp_path, "stale", 1)
+    identity = synthetic_identity(tmp_path)
+    planner = _planner(tmp_path, ReadOnly())
+    snapshot = planner.snapshot([ResolvedTarget(target, identity)])
+    plan = planner.plan(identity, snapshot.grouped[identity])
+
+    assert len(plan.candidates) == 1, "the read-only inspector lost the candidate"
+    assert not hasattr(ReadOnly(), "try_exclusive"), (
+        "the read-only fixture unexpectedly exposes acquisition"
     )
 
 

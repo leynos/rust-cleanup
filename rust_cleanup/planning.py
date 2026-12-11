@@ -54,7 +54,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.reclaim import (
         ActiveBuildDetector,
         ActivityGetter,
-        LeaseGuard,
+        LeaseInspector,
     )
     from rust_cleanup.state import StateStore
 
@@ -96,7 +96,7 @@ class Planner:
         Protects targets owned by live build work.
     lock_probe : LockProbe
         Protects targets whose Cargo lock is held or cannot be interrogated.
-    lease_probe : LeaseGuard
+    lease_probe : LeaseInspector
         Protects targets whose managed build lease is held or cannot be
         inspected. The planning query never writes registry state or takes a
         lock; reclamation acquires the exclusive lease around the deletion.
@@ -112,7 +112,7 @@ class Planner:
     activity_getter: ActivityGetter
     detector: ActiveBuildDetector
     lock_probe: LockProbe
-    lease_probe: LeaseGuard
+    lease_probe: LeaseInspector
     now: float
     warn: cabc.Callable[[str], None]
 
@@ -199,8 +199,7 @@ class Planner:
             Safe stale candidates in deterministic deletion order.
         """
         eligible = []
-        self.lease_probe.begin_inspection()
-        try:
+        with self.lease_probe.inspection_pass():
             for candidate in candidates:
                 reason = _protection_reason(
                     candidate, self.detector, self.lock_probe, self.lease_probe
@@ -215,8 +214,6 @@ class Planner:
                     # the candidate drops through silently and a scan that kept
                     # everything for recency reports no reason at all.
                     record_protected(diagnostics, candidate, PROTECT_RECENT)
-        finally:
-            self.lease_probe.end_inspection()
         eligible.sort(key=candidate_order)
         diagnostics.eligible = len(eligible)
         return eligible
@@ -226,7 +223,7 @@ def _protection_reason(
     candidate: TargetCandidate,
     detector: ActiveBuildDetector,
     lock_probe: LockProbe,
-    lease_probe: LeaseGuard,
+    lease_probe: LeaseInspector,
 ) -> str | None:
     """Return the fixed reason to preserve a candidate, or ``None``.
 

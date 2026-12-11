@@ -23,6 +23,7 @@ from rust_cleanup.diagnostics import (
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    import contextlib
     from pathlib import Path
 
     from rust_cleanup.pressure import FilesystemIdentity
@@ -97,8 +98,8 @@ class TreeLease(typ.Protocol):
         """Release this holder's descriptor without disturbing other holders."""
 
 
-class LeaseGuard(typ.Protocol):
-    """Coordinate managed builds and cleanup through shared tree leases."""
+class LeaseInspector(typ.Protocol):
+    """Read-only lease view used by planning."""
 
     def inspect(self, path: Path) -> LeaseStatus:
         """Report a managed unit's lease state without writing or locking.
@@ -114,11 +115,12 @@ class LeaseGuard(typ.Protocol):
             Whether the unit is free, busy, or unanswerable without writing.
         """
 
-    def begin_inspection(self) -> None:
-        """Start one planning pass that may cache read-only lease state."""
+    def inspection_pass(self) -> contextlib.AbstractContextManager[None]:
+        """Scope one planning pass whose cached state cannot outlive it."""
 
-    def end_inspection(self) -> None:
-        """Finish the planning pass and discard any cached state."""
+
+class LeaseGuard(LeaseInspector, typ.Protocol):
+    """Command-side port that can take an exclusive lease."""
 
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, TreeLease | None]:
         """Take the exclusive lease without waiting.

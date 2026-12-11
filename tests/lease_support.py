@@ -5,11 +5,13 @@ The policy suites instead need deterministic answers, so these fakes report an
 acquired, busy, or unknown lease without touching a registry or the kernel.
 """
 
+import contextlib
 import typing as typ
 
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 
@@ -54,11 +56,18 @@ class GrantedLeases:
         """Start with no handed-out leases."""
         self.acquired: list[GrantedLease] = []
 
-    def begin_inspection(self) -> None:
-        """Start a planning pass; this fake keeps no cache."""
+    @contextlib.contextmanager
+    def inspection_pass(  # ruff: ignore[no-self-use] - implements the lease protocol.
+        self,
+    ) -> cabc.Iterator[None]:
+        """Scope a planning pass; this fake keeps no cache.
 
-    def end_inspection(self) -> None:
-        """Finish a planning pass; this fake keeps no cache."""
+        Yields
+        ------
+        None
+            While the pass is active.
+        """
+        yield
 
     def inspect(  # ruff: ignore[no-self-use] - implements the lease protocol.
         self, path: Path
@@ -98,11 +107,18 @@ class RefusingLeases:
         """
         self.status = status
 
-    def begin_inspection(self) -> None:
-        """Start a planning pass; this fake keeps no cache."""
+    @contextlib.contextmanager
+    def inspection_pass(  # ruff: ignore[no-self-use] - implements the lease protocol.
+        self,
+    ) -> cabc.Iterator[None]:
+        """Scope a planning pass; this fake keeps no cache.
 
-    def end_inspection(self) -> None:
-        """Finish a planning pass; this fake keeps no cache."""
+        Yields
+        ------
+        None
+            While the pass is active.
+        """
+        yield
 
     def inspect(self, path: Path) -> LeaseStatus:
         """Report the configured status.

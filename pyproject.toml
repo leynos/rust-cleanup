@@ -339,7 +339,7 @@ ignore_names = [
     "_isolate_xdg", "_isolated_cargo_environment", "__call__", "dry_run",
     "state_store", "file_identity",
     "active_build_detector", "usage_getter", "identity_getter", "events",
-    "correlation", "begin_inspection", "end_inspection",
+    "correlation",
 ]
 min_confidence = 60
 

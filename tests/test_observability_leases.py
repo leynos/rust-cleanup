@@ -5,6 +5,7 @@ that the counters it carries are populated from the reasons the reclaimer
 actually recorded, rather than only carrying zeroes.
 """
 
+import contextlib
 import typing as typ
 
 from conftest import (
@@ -23,6 +24,7 @@ from rust_cleanup.reclaim import FileIdentity, LeaseStatus
 from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 
@@ -33,11 +35,16 @@ class _ScriptedLeases:
         """Bind the status keyed by the candidate's parent directory name."""
         self.statuses = statuses
 
-    def begin_inspection(self) -> None:
-        """Start a planning pass; this fake keeps no cache."""
+    @contextlib.contextmanager
+    def inspection_pass(self) -> cabc.Iterator[None]:
+        """Scope a planning pass; this fake keeps no cache.
 
-    def end_inspection(self) -> None:
-        """Finish a planning pass; this fake keeps no cache."""
+        Yields
+        ------
+        None
+            While the pass is active.
+        """
+        yield
 
     def inspect(self, path: Path) -> LeaseStatus:
         """Report every unit free during planning.

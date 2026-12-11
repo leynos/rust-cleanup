@@ -225,3 +225,11 @@ existing conservative checks rather than replacing them, keeps one scheduled
 cleaner and one pressure budget, and makes the remaining trust boundary
 explicit. The kernel's own close-on-last-descriptor behaviour is the only
 lifetime mechanism, which avoids inventing a second liveness protocol.
+
+## Addendum: 2026-12-11
+
+The planner now depends on the narrower `LeaseInspector` port, which exposes
+`inspect` and one scoped `inspection_pass`; the command-side `LeaseGuard` adds
+`try_exclusive`, so the query path never receives an acquisition capability.
+`atomic_publish` and `lease_revalidation` are the shared publication and
+pre-execution helpers described in the developers' guide.

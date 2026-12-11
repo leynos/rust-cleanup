@@ -29,6 +29,7 @@ from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus, TreeLease
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 
@@ -77,11 +78,16 @@ class RacingLeases:
         self.registry = registry
         self.held: list[TreeLease] = []
 
-    def begin_inspection(self) -> None:
-        """Start a planning pass; the race takes its lease in ``inspect``."""
+    @contextlib.contextmanager
+    def inspection_pass(self) -> cabc.Iterator[None]:
+        """Scope a pass in which ``inspect`` takes the race lease.
 
-    def end_inspection(self) -> None:
-        """Finish a planning pass; the race keeps its held lease."""
+        Yields
+        ------
+        None
+            While the pass is active.
+        """
+        yield
 
     def inspect(self, path: Path) -> LeaseStatus:
         """Take a shared lease and report the unit as free.

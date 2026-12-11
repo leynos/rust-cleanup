@@ -40,10 +40,14 @@ This guide explains the contributor workflow for rust-cleanup.
 ## Static analysis exceptions
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
-pytest plugin registration and the two named autouse fixtures, Python's
-`__call__` protocol, and `RunOptions` fields consumed through keyword expansion
-into `CleanupRun`. These are runtime entry points and typed-dictionary keys;
-removing them changes test behaviour. Other test helpers remain checked.
+pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
+restore fixture (`_restore_package_logging`), the autouse fixtures
+(`_isolate_xdg`, `_isolated_cargo_environment`), Python's `__call__` protocol,
+and `RunOptions` fields consumed through keyword expansion into `CleanupRun`
+(`dry_run`, `state_store`, `file_identity`, `active_build_detector`,
+`usage_getter`, `identity_getter`, `events`, `correlation`). These are runtime
+entry points and typed-dictionary keys; removing them changes test behaviour.
+Other test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
@@ -135,19 +139,23 @@ Tests script the ports instead of patching module attributes.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown.
-- `LeaseGuard` and `TreeLease` (`reclaim.py`) inspect or acquire managed tree
-  leases, and `FileIdentityGetter` re-reads a candidate's device and inode
-  under the lease. `lease_registry.py` implements the guard with persistent
-  `flock` files; `lease_inspection.py` is its read-only query half;
-  `lease_handle.py` owns one holder descriptor and `lease_sidecar.py` publishes
-  the advisory unit path; `cargo_env.py` interprets the GNU `env` wrapper and
-  `cargo_supervision.py` refuses shells and process wrappers that hide Cargo;
-  `lease_identity.py`, `cargo_wrapper.py`, `cargo_config.py`,
-  `cargo_settings.py`, `cargo_workspace.py`, and `cargo_dirs.py` resolve and
-  normalize units; `cargo_workspace.py` refuses unreadable or malformed
-  manifests. `lease_launcher.py` is the build-side adapter, `lease_handoff.py`
-  validates and passes descriptors to the workload, and `lease_lock.py` maps
-  kernel `flock` outcomes.
+- `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
+  inspection from exclusive acquisition, `TreeLease` owns one held lease, and
+  `FileIdentityGetter` re-reads a candidate's device and inode under the lease.
+  `lease_registry.py` implements the guard with persistent `flock` files;
+  `lease_inspection.py` is its read-only query half; `lease_handle.py` owns one
+  holder descriptor and `lease_sidecar.py` publishes the advisory unit path;
+  `cargo_env.py` interprets the GNU `env` wrapper and `cargo_supervision.py`
+  refuses shells and process wrappers that hide Cargo; `lease_identity.py`,
+  `cargo_wrapper.py`, `cargo_config.py`, `cargo_settings.py`,
+  `cargo_workspace.py`, and `cargo_dirs.py` resolve and normalize units;
+  `cargo_workspace.py` refuses unreadable or malformed manifests.
+  `lease_launcher.py` is the build-side adapter, `lease_handoff.py` validates
+  and passes descriptors to the workload, and `lease_lock.py` maps kernel
+  `flock` outcomes. `lease_revalidation.py` owns the pre-execution
+  working-directory, output, and environment checks and the `Refusal` value;
+  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
+  shared by the marker and sidecar writers.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.

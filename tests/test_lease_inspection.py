@@ -228,13 +228,10 @@ def test_the_planning_cache_uses_an_injected_clock(
     (registry.directory / MARKER_NAME).write_text(MARKER_CONTENT, encoding="utf-8")
     unit = make_unit(tmp_path, "build-tree")
 
-    registry.begin_inspection()
-    try:
+    with registry.inspection_pass():
         registry.inspect(unit)
         registry.inspect(unit)
         assert len(reads) == 1, "the pass read the lock table more than once"
         now[0] = 2.0
         registry.inspect(unit)
         assert len(reads) == 2, "an advanced clock did not refresh the snapshot"
-    finally:
-        registry.end_inspection()

@@ -148,15 +148,22 @@ class LeaseRegistry:
         """Discard the cached lock-table snapshot after a local change."""
         self._lock_table_cache = None
 
-    def begin_inspection(self) -> None:
-        """Start one planning pass that may reuse a lock-table snapshot."""
+    @contextlib.contextmanager
+    def inspection_pass(self) -> cabc.Iterator[None]:
+        """Scope one planning pass that may reuse a lock-table snapshot.
+
+        Yields
+        ------
+        None
+            While the cached snapshot is available to ``inspect``.
+        """
         self._inspection_active = True
         self._lock_table_cache = None
-
-    def end_inspection(self) -> None:
-        """Finish the planning pass and discard its snapshot."""
-        self._inspection_active = False
-        self._lock_table_cache = None
+        try:
+            yield
+        finally:
+            self._inspection_active = False
+            self._lock_table_cache = None
 
     def _lock_table(self) -> frozenset[str] | None:
         """Return the lock-table snapshot for this planning pass.
