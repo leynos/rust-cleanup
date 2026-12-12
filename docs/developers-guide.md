@@ -247,7 +247,15 @@ under `.github/`.
 - `.github/workflows/mutation-testing.yml` runs daily at 09:30 UTC and supports
   manual dispatch. It delegates to reusable workflows from
   `leynos/shared-actions`; stagger its cron schedule against other repositories
-  that run the same workflow.
+  that run the same workflow. The caller pins `mutmut-version: "3.10.0"`. The
+  shared default, mutmut 3.6.0, reads `Node._nodeid`, which pytest 9.2 removed,
+  so its baseline fails before any mutant runs. mutmut 3.8.1 is the first
+  release that reads the public `nodeid`, and `tests/test_mutation_workflow.py`
+  fails if the pin is dropped or falls below that floor. Once the
+  `leynos/shared-actions` default moves past 3.8.1, remove the pin and, in the
+  same change, remove or rewrite that test, which otherwise fails because it
+  requires an explicit version. mutmut works in a generated copy of the tree
+  under `mutants/`, which Git ignores.
 
 - `.github/actions/build-wheels` wraps `cibuildwheel` with `uvx` and uploads
   architecture-specific wheel artefacts.

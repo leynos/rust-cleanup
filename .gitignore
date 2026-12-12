@@ -212,3 +212,6 @@ target/
 # Verified duplication detector installed by df12-duplication.
 .tools/
 .pyproject.toml.df12.lock
+
+# mutmut works in a generated copy of the tree.
+mutants/
