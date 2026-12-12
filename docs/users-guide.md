@@ -139,8 +139,7 @@ target but declined candidates says how many on standard output, and
 `--verbose` lists them. The count covers only candidates that discovery
 considered and declined; it does not show whether discovery missed disposable
 output. A custom output directory without `.rustc_info.json` is never
-considered, so it appears in no count. The line still tells a filesystem with
-nothing to remove apart from one whose candidates were all declined.
+considered, so it appears in no count.
 
 The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
