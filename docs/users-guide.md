@@ -282,10 +282,11 @@ directories outside the default scan roots. See
 ### Install a systemd user timer
 
 The [service example](../examples/systemd/rust-cleanup.service) and
-[timer example](../examples/systemd/rust-cleanup.timer) follow the
-dev-env-rocky deployment role.[^deployment-role] They run as the owning user,
-with the deployment's five-minute interval and reduced CPU and I/O priority.
-Installing the Python package alone does not install or enable these units.
+[timer example](../examples/systemd/rust-cleanup.timer) follow a deployment
+role that runs the cleaner from a systemd user timer.[^deployment-role] They
+run as the owning user, with the deployment's five-minute interval and reduced
+CPU and I/O priority. Installing the Python package alone does not install or
+enable these units.
 
 The service assumes the executable is `~/.local/bin/rust-cleanup`. Check
 `uv tool dir --bin` and adjust the example if installation used another
@@ -425,8 +426,9 @@ removal partway through. A later dry run or timer activation observes the host
 again rather than replaying the earlier plan. The timer under `tests/fixtures/`
 remains an acceptance-test fixture; use the examples above for installation.
 
-[^deployment-role]: [dev-env-rocky rust_cleanup role](https://github.com/leynos/dev-env-rocky/tree/8dbf0e665127b9cd8b1dda3a0f48a22e6717abdd/ansible/roles/rust_cleanup),
-                    inspected at the pinned revision.
+[^deployment-role]: The role is maintained outside this repository and is not
+                    publicly available. The examples record its unit shape: a
+                    five-minute timer interval and reduced CPU and I/O priority.
 [^systemd-unit]: [systemd unit specifiers](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Specifiers).
 [^systemd-timer]: [systemd timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnActiveSec=).
 

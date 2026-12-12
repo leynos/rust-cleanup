@@ -90,7 +90,7 @@
       hidden action directories. The base Pylint sweep covers
       `$(PYLINT_TARGETS)` using the interpreter selected for the baseline:
       uv-managed CPython 3.14.
-      The minimum Python baseline is 3.12. DF12 Python Lints is pinned to
+      The minimum Python baseline is 3.14. DF12 Python Lints is pinned to
       v0.4.0; it and Ambrleaks, Skylos, Vulture, and the duplication detector
       run as isolated tools on Python 3.14. Ambrleaks checks `tests/`, Skylos
       checks the repository, and Vulture checks test helpers. The strict
@@ -227,7 +227,7 @@ internally facing conventions or practices in `docs/developers-guide.md`.
 For Python development, refer to the detailed guidelines in the `.rules/`
 directory:
 
-- [Python code style guidelines](.rules/python-00.md) - Core Python 3.12+ style
+- [Python code style guidelines](.rules/python-00.md) - Core Python 3.14 style
   conventions.
 - [Python context managers](.rules/python-context-managers.md) - Best practices
   for context managers.
