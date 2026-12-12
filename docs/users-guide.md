@@ -136,8 +136,11 @@ Discovery omits symbolic links, source trees, unmarked candidates without
 evidence, and lookalikes. Verbose output shows their fixed reasons: `symlink`,
 `source-tree`, `unmarked-no-evidence`, and `lookalike`. A run that finds no
 target but declined candidates says how many on standard output, and
-`--verbose` lists them. That line tells a genuinely quiet filesystem apart from
-a discovery rule that has stopped matching.
+`--verbose` lists them. The count covers only candidates that discovery
+considered and declined; it does not show whether discovery missed disposable
+output. A custom output directory without `.rustc_info.json` is never
+considered, so it appears in no count. The line still tells a filesystem with
+nothing to remove apart from one whose candidates were all declined.
 
 The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
@@ -258,10 +261,11 @@ Filtering event records does not make the complete stderr stream path-free.
 
 Lock contention prints
 `rust-cleanup: another invocation already holds the lock`. Status 3 is the
-journal-visible emergency condition: pressure remains above its recovery
-watermark because no safe target could be reclaimed. It reduces exhaustion risk
-but is not a substitute for placing disposable build output on a separate
-filesystem with a hard capacity boundary.
+journal-visible emergency condition: the sweep did not reach the recovery
+watermark, or could not measure usage after deletion. It can follow the
+deletion of safe targets. It reduces exhaustion risk but is not a substitute
+for placing disposable build output on a separate filesystem with a hard
+capacity boundary.
 
 Status 0 does not guarantee a deletion occurred or that every attempted removal
 succeeded. Review the diagnostic `failed` count and warnings. Initial usage
@@ -279,9 +283,13 @@ modes; malformed state warns and is ignored. State is private mode `0600` after
 a successful replacement. Dry runs do not save state.
 
 A host that has never completed a real sweep has no state file, and that needs
-no manual setup. The first successful real sweep derives each filesystem's mode
-from its current utilization and writes the file; hysteresis applies from the
-following sweep onward.
+no manual setup. The first completed real sweep derives each filesystem's mode
+from its current utilization and saves the file; hysteresis applies from the
+following sweep onward. The save does not depend on recovery: a sweep that
+returns status 3 because it did not reach a recovery watermark still saves that
+filesystem's selected mode, and the next sweep starts from it. A filesystem
+whose usage could not be measured keeps no new mode, so a status 3 caused by an
+unmeasurable usage reading does not save one.
 
 The invocation lock is `$XDG_RUNTIME_DIR/rust-cleanup.lock` when that variable
 is non-empty. Otherwise it is `rust-cleanup.lock` beside the state file. Unlike
