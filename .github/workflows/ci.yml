@@ -105,7 +105,7 @@ jobs:
 
       - name: Test and Measure Coverage
         if: ${{ github.event_name == 'pull_request' }}
-        uses: leynos/shared-actions/.github/actions/generate-coverage@ec1432aa6fa5379b2dd8f4b3402fd5b250a597bd
+        uses: leynos/shared-actions/.github/actions/generate-coverage@c490ea8e2f9ff04a0b9f6c13b4e7c09e083c74ca
         with:
           output-path: coverage.xml
           format: cobertura
