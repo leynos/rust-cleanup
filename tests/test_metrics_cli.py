@@ -122,16 +122,32 @@ def test_the_shipped_drop_in_publishes_to_the_documented_endpoint() -> None:
     assert "127.0.0.1:9125" in exporter, "the exporter does not serve that endpoint"
 
 
-def test_the_shipped_exporter_listens_only_on_the_loopback_interface() -> None:
-    """A series the cleaner did not send must not be writable from the network."""
-    exporter = _EXPORTER_UNIT.read_text(encoding="utf-8")
+@pytest.mark.parametrize(
+    ("flag", "documented"),
+    [
+        ("--statsd.listen-udp", "127.0.0.1:9125"),
+        ("--web.listen-address", "127.0.0.1:9102"),
+    ],
+)
+def test_the_shipped_exporter_binds_each_listener_to_loopback(
+    flag: str, documented: str
+) -> None:
+    """Both listeners bind explicitly, so removing either restriction fails.
 
-    listen_arguments = [
-        line.strip()
+    The exporter's defaults are not relied on: each flag must appear once and
+    name its loopback address. A missing flag would otherwise fall back to a
+    wildcard bind, and checking only "some argument mentions loopback" would
+    let the other listener drift.
+    """
+    exporter = _EXPORTER_UNIT.read_text(encoding="utf-8")
+    # The unit continues its ExecStart over several lines, so each binding
+    # carries a trailing backslash that is not part of the argument.
+    bindings = [
+        line.strip().removesuffix("\\").strip()
         for line in exporter.splitlines()
-        if "--statsd.listen-udp" in line or "--web.listen-address" in line
+        if line.strip().startswith(flag)
     ]
-    assert listen_arguments, "the exporter unit names no listen address"
-    assert all("127.0.0.1" in argument for argument in listen_arguments), (
-        f"the exporter listens beyond loopback: {listen_arguments}"
+
+    assert bindings == [f"{flag}={documented}"], (
+        f"the exporter does not bind {flag} to loopback: {bindings}"
     )

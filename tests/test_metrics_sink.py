@@ -14,6 +14,7 @@ import typing as typ
 
 import pytest
 from conftest import (
+    InactiveBuilds,
     RecordingSink,
     build_run,
     synthetic_identity,
@@ -204,6 +205,26 @@ def test_the_default_sender_reaches_a_local_udp_listener() -> None:
     ), "the datagram the collector received is not the rendered line"
 
 
+def test_an_unencodable_host_is_a_warning_not_a_failed_sweep(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A host the resolver refuses costs metrics, never an exception.
+
+    ``socket.getaddrinfo`` raises ``UnicodeError`` for a name that cannot be
+    IDNA-encoded, which is not an ``OSError``. If that escaped, it would leave
+    the sink and abandon the sweep from inside a telemetry call.
+    """
+    sender = datagram_sender(StatsdEndpoint("collector..local", 9125))
+    sink = StatsdEventSink(StatsdEndpoint("collector..local", 9125), send=sender)
+
+    with caplog.at_level("WARNING", logger="rust_cleanup.metrics"):
+        sink.emit({"operation": "sweep", "lifecycle": "finish"})
+        sink.emit({"operation": "lock", "lifecycle": "finish"})
+
+    warnings = [record for record in caplog.records if "StatsD endpoint" in record.msg]
+    assert len(warnings) == 1, "the failure was not reported exactly once"
+
+
 def test_a_complete_sweep_publishes_only_bounded_values(
     tmp_path: Path, sender: RecordingSender
 ) -> None:
@@ -253,6 +274,10 @@ def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
             ))
         ),
         state_store=StateStore(tmp_path / "state.json"),
+        # The host's process table must not decide whether the deleter runs:
+        # an uncertain snapshot would protect the target and skip the failure
+        # this contract is about.
+        active_build_detector=InactiveBuilds(),
         delete_directory=FailingDeleter("disk on fire"),
     )
 

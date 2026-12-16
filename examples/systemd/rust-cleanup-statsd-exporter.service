@@ -5,9 +5,10 @@ After=network.target
 
 [Service]
 Type=simple
-# Listen only on the loopback interface: the cleaner and the collector run as
-# the same account on the same host, and nothing else should be able to write
-# series.
+# Listen only on the loopback interface. This restricts the listener to the
+# local host and its network namespace, though another local account can still
+# submit metrics unless separate access control prevents it. The cleaner and
+# the collector run as the same account.
 ExecStart=%h/.local/bin/statsd_exporter \
     --statsd.listen-udp=127.0.0.1:9125 \
     --statsd.listen-tcp= \

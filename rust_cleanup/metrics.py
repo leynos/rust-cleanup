@@ -71,12 +71,13 @@ class DatagramSender(typ.Protocol):
 
 
 class _UdpSender:
-    """Send datagrams to one endpoint, resolving its address once."""
+    """Send datagrams to one endpoint, resolving its address at most once."""
 
     def __init__(self, endpoint: StatsdEndpoint) -> None:
         """Bind the sender to ``endpoint`` without contacting it."""
         self._endpoint = endpoint
         self._resolved: tuple[int, tuple[object, ...]] | None = None
+        self._resolution_failed = False
 
     def send(self, payload: bytes, /) -> None:
         """Send one datagram, opening and closing its socket for the send.
@@ -96,6 +97,12 @@ class _UdpSender:
     def _address(self) -> tuple[int, tuple[object, ...]]:
         """Return the socket family and address, resolving them once.
 
+        A failed resolution is remembered for the rest of the invocation. A
+        sweep emits one datagram per series, so retrying a name the resolver
+        has already rejected would repeat the lookup, and its latency, for
+        every remaining line. Each later send still raises, which is what keeps
+        the sink's warning once-per-invocation rather than silent.
+
         Returns
         -------
         tuple[int, tuple[object, ...]]
@@ -104,17 +111,51 @@ class _UdpSender:
         Raises
         ------
         OSError
-            If the endpoint cannot be resolved.
-        """  # ruff: ignore[docstring-extraneous-exception] - raised by getaddrinfo.
+            If the endpoint cannot be resolved, either now or earlier in this
+            invocation.
+        """
+        if self._resolution_failed:
+            msg = f"cannot resolve the StatsD endpoint host {self._endpoint.host!r}"
+            raise OSError(msg)
         if self._resolved is None:
+            self._resolved = self._resolve()
+        return self._resolved
+
+    def _resolve(self) -> tuple[int, tuple[object, ...]]:
+        """Resolve the endpoint, reporting every failure as an ``OSError``.
+
+        A host that fails IDNA encoding raises :class:`UnicodeError`, which is
+        a :class:`ValueError` rather than an ``OSError``. Letting it escape
+        would carry an export failure out of the sink and into the sweep's
+        lock span, so it is converted here: the export is optional, and a bad
+        hostname must cost metrics rather than a cleanup.
+
+        Returns
+        -------
+        tuple[int, tuple[object, ...]]
+            The resolved family and address on success.
+
+        Raises
+        ------
+        OSError
+            If the host cannot be resolved, including a name that cannot be
+            encoded.
+        """
+        try:
             resolved = socket.getaddrinfo(
                 self._endpoint.host,
                 self._endpoint.port,
                 type=socket.SOCK_DGRAM,
             )
-            family, _, _, _, sockaddr = resolved[0]
-            self._resolved = (family, sockaddr)
-        return self._resolved
+        except UnicodeError as error:
+            self._resolution_failed = True
+            msg = f"cannot encode the StatsD endpoint host {self._endpoint.host!r}"
+            raise OSError(msg) from error
+        except OSError:
+            self._resolution_failed = True
+            raise
+        family, _, _, _, sockaddr = resolved[0]
+        return family, sockaddr
 
 
 def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
