@@ -6,11 +6,13 @@ host-local ``statsd_exporter`` listener and is read from the environment by
 leaves the sink module to derive series from records and to send them.
 """
 
-import collections.abc as cabc
 import dataclasses
 import logging
 import os
 import typing as typ
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 _LOGGER = logging.getLogger(__name__)
 

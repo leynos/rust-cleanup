@@ -37,6 +37,10 @@ _DURATION_SERIES = "duration"
 _LABEL_FIELDS = ("outcome", "mode", "dry_run")
 _NEVER_EXPORTED = frozenset({"operation", "lifecycle", "correlation"})
 _MAX_COUNTER = 10**12
+# The two labels whose value is a token, paired with the fixed set it must
+# belong to. Keeping the map beside the vocabulary leaves one rule for both
+# rather than a chain that grows with each vocabulary.
+_TOKEN_VOCABULARIES = {"outcome": OUTCOMES, "mode": MODES}
 
 
 def render_statsd_lines(record: cabc.Mapping[str, object]) -> list[str]:
@@ -177,9 +181,7 @@ def _tag_suffix(record: cabc.Mapping[str, object]) -> str:
     str
         A ``|#name:value,...`` section in the fixed label order.
     """
-    tags = [
-        f"{name}:{_label_value(name, record.get(name))}" for name in _LABEL_FIELDS
-    ]
+    tags = [f"{name}:{_label_value(name, record.get(name))}" for name in _LABEL_FIELDS]
     return f"|#{','.join(tags)}"
 
 
@@ -192,10 +194,9 @@ def _label_value(name: str, value: object) -> str:
         The tag value, or :data:`UNSET_LABEL` when the value is absent or
         outside the fixed set the label accepts.
     """
-    if name == "outcome" and isinstance(value, str) and value in OUTCOMES:
-        return value
-    if name == "mode" and isinstance(value, str) and value in MODES:
-        return value
-    if name == "dry_run" and isinstance(value, bool):
-        return str(value).lower()
-    return UNSET_LABEL
+    if name == "dry_run":
+        return str(value).lower() if isinstance(value, bool) else UNSET_LABEL
+    if not isinstance(value, str):
+        return UNSET_LABEL
+    vocabulary = _TOKEN_VOCABULARIES.get(name, frozenset())
+    return value if value in vocabulary else UNSET_LABEL

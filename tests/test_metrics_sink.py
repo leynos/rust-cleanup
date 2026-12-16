@@ -21,7 +21,6 @@ from conftest import (
 )
 
 from rust_cleanup import cleanup_scan_roots
-from rust_cleanup.diagnostics import FilesystemDiagnostics
 from rust_cleanup.metrics import (
     StatsdEndpoint,
     StatsdEventSink,
@@ -34,7 +33,6 @@ from rust_cleanup.observability import (
     FanoutEventSink,
     LoggingEventSink,
 )
-from rust_cleanup.pressure import Mode
 from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
@@ -102,8 +100,10 @@ def test_the_sink_sends_one_datagram_per_rendered_line(
 
     assert sender.lines() == [
         "rust_cleanup.deletion.span:1|c|#outcome:completed,mode:unset,dry_run:unset",
-        "rust_cleanup.deletion.deleted:3|c"
-        "|#outcome:completed,mode:unset,dry_run:unset",
+        (
+            "rust_cleanup.deletion.deleted:3|c"
+            "|#outcome:completed,mode:unset,dry_run:unset"
+        ),
     ], "the sink sent a different series"
 
 
@@ -285,7 +285,7 @@ def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
     tmp_path: Path, sender: RecordingSender
 ) -> None:
     """The exporter carries the failure count, never the failure message."""
-    from deletion_support import FailingDeleter  # noqa: PLC0415 - one contract.
+    from deletion_support import FailingDeleter
 
     make_target(tmp_path, "stale", 1)
     run = build_run(

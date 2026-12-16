@@ -21,7 +21,6 @@ beside the journal transcript, never in front of it: a stopped collector costs
 metrics, never a sweep.
 """
 
-import collections.abc as cabc
 import logging
 import socket
 import typing as typ
@@ -37,6 +36,9 @@ from rust_cleanup.statsd_endpoint import (
     statsd_endpoint_from_environment,
 )
 from rust_cleanup.statsd_lines import render_statsd_lines
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 __all__ = [
     "STATSD_ENDPOINT_VARIABLE",
@@ -86,7 +88,7 @@ class _UdpSender:
         ------
         OSError
             If the endpoint cannot be resolved or the datagram cannot be sent.
-        """
+        """  # ruff: ignore[docstring-extraneous-exception] - raised by socket calls.
         family, address = self._address()
         with socket.socket(family, socket.SOCK_DGRAM) as datagram:
             datagram.sendto(payload, address)  # type: ignore[arg-type] - resolved.
@@ -103,7 +105,7 @@ class _UdpSender:
         ------
         OSError
             If the endpoint cannot be resolved.
-        """
+        """  # ruff: ignore[docstring-extraneous-exception] - raised by getaddrinfo.
         if self._resolved is None:
             resolved = socket.getaddrinfo(
                 self._endpoint.host,

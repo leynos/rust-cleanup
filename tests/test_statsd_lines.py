@@ -81,10 +81,9 @@ def test_the_duration_series_is_a_timer_and_uses_exponent_free_values() -> None:
     })
 
     duration = [line for line in lines if ".duration:" in line]
-    assert duration == ["rust_cleanup.sweep.duration:0.0005|ms"
-                        "|#outcome:unset,mode:unset,dry_run:unset"], (
-        "a small duration was not sent as a millisecond timer"
-    )
+    assert duration == [
+        "rust_cleanup.sweep.duration:0.0005|ms|#outcome:unset,mode:unset,dry_run:unset"
+    ], "a small duration was not sent as a millisecond timer"
 
 
 @pytest.mark.parametrize(
@@ -211,7 +210,9 @@ def test_the_series_names_are_distinct_for_every_counter_field() -> None:
         **dict.fromkeys(COUNTER_FIELDS, 1),
     }
 
-    names = [_metric(line).split(":", maxsplit=1)[0] for line in render_statsd_lines(record)]
+    names = [
+        _metric(line).split(":", maxsplit=1)[0] for line in render_statsd_lines(record)
+    ]
 
     assert len(names) == len(set(names)), f"two fields share a series: {sorted(names)}"
     assert "rust_cleanup.sweep.duration" in names, "the duration series is missing"

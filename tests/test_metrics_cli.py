@@ -9,8 +9,6 @@ exporter unit are checked for the endpoint they publish and the scope they
 listen on.
 """
 
-import contextlib
-import typing as typ
 from pathlib import Path
 from unittest import mock
 
@@ -97,9 +95,7 @@ def test_a_configured_command_line_publishes_each_record(
     monkeypatch.setenv(STATSD_ENDPOINT_VARIABLE, "127.0.0.1:9125")
     make_target(tmp_path, "stale", 1)
     with (
-        mock.patch.object(
-            metrics, "datagram_sender", lambda _endpoint: sender
-        ),
+        mock.patch.object(metrics, "datagram_sender", return_value=sender),
         mock.patch.object(sweep, "usage_percent", return_value=50.0),
         mock.patch.object(
             ProcActiveBuildDetector, "snapshot", return_value=InactiveBuilds()
