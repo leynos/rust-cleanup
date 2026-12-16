@@ -226,6 +226,27 @@ cleaner and one pressure budget, and makes the remaining trust boundary
 explicit. The kernel's own close-on-last-descriptor behaviour is the only
 lifetime mechanism, which avoids inventing a second liveness protocol.
 
+## Refusal reporting
+
+The launcher exits 2 when it refuses to start a workload, and a workload can
+return 2 itself, so a wrapper that must fall back on a refusal cannot read the
+status alone. Three alternatives were rejected. A marker file would go stale
+and needs a path convention. A distinct refusal status still collides with a
+workload that returns it. A mode that runs without a lease would weaken the
+guarantee that a managed workload never degrades to an unleased one.
+
+The launcher instead accepts an opt-in `--refusal-fd N`: the write end of a
+pipe the caller owns. On a refusal, and only then, it writes one line naming
+one of `unresolved`, `registry-unavailable`, `busy`, `environment-changed`, or
+`descriptor-handoff`. Statuses, `--print-units`, and the admission policy are
+unchanged. The workload never inherits the pipe, and it is never published in
+`RUST_CLEANUP_LEASE_FDS`. A caller treats one complete recognized line as proof
+of refusal and an empty pipe as proof of nothing, because a usage error or an
+earlier crash also leaves it empty. Whether to retry without a lease, and the
+cleanup protection that gives up, is the wrapper's explicit policy, not the
+launcher's. See
+[design section 12.2](design-doc.md#122-build-side-shared-leases).
+
 ## Addendum: 2026-12-11
 
 The planner now depends on the narrower `LeaseInspector` port, which exposes

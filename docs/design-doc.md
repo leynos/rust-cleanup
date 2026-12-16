@@ -831,6 +831,26 @@ Cargo arguments contain `--config`.
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
+Every refusal exits 2, which a workload may also return. A caller that must
+tell the two apart passes `--refusal-fd N`, the write end of a pipe it owns (see
+[ADR 002](adr-002-process-lifetime-build-tree-leases.md#refusal-reporting)).
+The option is validated before resolution or acquisition: a malformed, closed,
+standard-stream, non-pipe, or non-write-only descriptor is a usage error with
+status 2 and no marker. When the launcher then refuses to start the workload,
+and only then, it writes one line of at most 21 bytes in a single write:
+`unresolved` for a resolution refusal (including under `--print-units`),
+`registry-unavailable` for any acquisition refusal other than a live holder,
+`busy` for a live holder under `--no-wait`, `environment-changed` for a refusal
+at the post-acquisition recheck, and `descriptor-handoff` for a lease
+descriptor that cannot be made inheritable. The launcher borrows the
+descriptor: it is never in `pass_fds` or `RUST_CLEANUP_LEASE_FDS`, so the
+workload cannot inherit it. If the line cannot be delivered, the launcher
+reports the channel error on standard error and exits 1 without starting the
+workload. Usage errors, executable lookup or format errors, and a workload's
+own exit write nothing. The mapping lives at the launcher's existing refusal
+branches in `lease_launcher`; `lease_refusal` owns only the class vocabulary
+and the pipe protocol.
+
 ### 12.3. Cleanup-side exclusive leases
 
 Planning inspects the kernel lock table without writing registry state and

@@ -509,6 +509,68 @@ per-invocation registry override: participants must share one user, `HOME`, and
 `XDG_STATE_HOME`, and therefore one registry marker version. Do not run a
 launcher and a cleaner with different environments and expect protection.
 
+### Tell a refusal from the workload's status
+
+The launcher exits 2 for a refusal, and a workload may return 2 too. A wrapper
+that falls back when the launcher refuses can opt in to an unambiguous signal:
+create a fresh pipe, pass only its write end with `--refusal-fd N`, and keep
+the read end. The descriptor must be 3 or higher, open, a pipe, and write-only;
+anything else is a usage error with status 2 before the launcher resolves or
+leases anything.
+
+On a refusal, and only then, the launcher writes one line:
+
+| Line                   | Meaning                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `unresolved`           | The output directories could not be resolved, including under `--print-units`. |
+| `registry-unavailable` | The registry or lock capability is unusable or incompatible.                   |
+| `busy`                 | Another holder owns the tree and `--no-wait` was given.                        |
+| `environment-changed`  | The working directory or output set changed after the leases were taken.       |
+| `descriptor-handoff`   | A lease descriptor could not be made inheritable for the workload.             |
+
+The workload never inherits the pipe and it is never listed in
+`RUST_CLEANUP_LEASE_FDS`. A wrapper reads to end of file after closing its own
+copy of the write end:
+
+```python
+import os
+import subprocess
+
+REFUSALS = {"unresolved", "registry-unavailable", "busy",
+            "environment-changed", "descriptor-handoff"}
+
+
+def run_leased(command: list[str]) -> tuple[int, str | None]:
+    """Run a command under the launcher; return its status and any refusal."""
+    reader, writer = os.pipe()
+    try:
+        result = subprocess.run(
+            ["rust-cleanup-lease", "--refusal-fd", str(writer), "--", *command],
+            pass_fds=(writer,),
+            check=False,
+        )
+    finally:
+        os.close(writer)  # Close the parent's copy so the read reaches EOF.
+    with os.fdopen(reader, "rb") as pipe:
+        line = pipe.read(64)
+    token = line.removesuffix(b"\n").decode("ascii", "replace")
+    is_refusal = line.endswith(b"\n") and token in REFUSALS
+    return result.returncode, token if is_refusal else None
+```
+
+Accept only one complete, recognized line as proof of refusal. An empty pipe
+does not establish that the workload ran: a usage error, a missing workload, or
+an executable error also leaves it empty, and a workload's status stays its
+own. If the launcher cannot write the line, for example because the reader has
+gone away, it prints the channel error, exits 1, and does not start the
+workload.
+
+The launcher never retries without a lease. A wrapper may adopt the option
+after upgrading its launcher and apply its own explicit fallback policy, but an
+unleased retry gives up the cleaner's protection for that run. `--print-units`
+accepts the option too: it reports `unresolved` when resolution is refused and
+writes nothing otherwise, so a pre-check needs no acquisition.
+
 ### Lifetime and supervisors
 
 The launcher leases the target and build directories together with every
@@ -637,12 +699,16 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option          | Purpose                                                              |
-| --------------- | -------------------------------------------------------------------- |
-| `--help`, `-h`  | Display the installed launcher's help.                               |
-| `--no-wait`     | Refuse when the cleaner holds an exclusive lease instead of waiting. |
-| `--print-units` | Print the resolved lease units and exit without running the command. |
+| Option           | Purpose                                                               |
+| ---------------- | --------------------------------------------------------------------- |
+| `--help`, `-h`   | Display the installed launcher's help.                                |
+| `--no-wait`      | Refuse when the cleaner holds an exclusive lease instead of waiting.  |
+| `--print-units`  | Print the resolved lease units and exit without running the command.  |
+| `--refusal-fd N` | Write one line naming the class of refusal to the pipe write end `N`. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an
-executable that cannot be run or found.
+executable that cannot be run or found. A workload can also exit 2, so use
+`--refusal-fd` when a wrapper must tell the two apart. Status 1 with that
+option means a refusal could not be reported; see
+[tell a refusal from the workload's status](#tell-a-refusal-from-the-workloads-status).
