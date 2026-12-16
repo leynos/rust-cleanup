@@ -5,8 +5,8 @@ This draft delivers the
 on top of the existing whole-target implementation. It targets
 space-constrained hosts with many parallel Rust coding agents. The current
 command does not yet prune individual artefact groups.
-[ADR 001](adr-001-combined-target-and-artefact-cleanup.md) is proposed;
-ratification and compatibility evidence are delivery gates.
+[ADR 001](adr-001-combined-target-and-artefact-cleanup.md) is accepted;
+compatibility evidence remains a delivery gate.
 
 The roadmap follows Goals, Ideas, Steps, and Tasks (GIST). Each phase states a
 falsifiable idea, each step answers a delivery question, and each checkbox is a
@@ -50,7 +50,7 @@ are conservative, and what the public compatibility promise includes. Its
 outcome constrains every implementation slice. See design-doc.md §§11.1–11.4
 and ADR 001.
 
-- [ ] 1.1.1. Ratify ADR 001 and the initial compatibility scope.
+- [x] 1.1.1. Ratify ADR 001 and the initial compatibility scope.
   - See [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) and
     [design §11.2](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary).
   - Success: an accepted decision identifies supported profile shapes,
