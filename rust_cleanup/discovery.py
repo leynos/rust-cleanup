@@ -11,6 +11,17 @@ recorded with a fixed reason, so an empty result can be told apart from a scan
 that refused what it found. Traversal and marker inspections that fail are
 counted rather than swallowed, so a caller can refuse to act on a scan it knows
 to be incomplete.
+
+:func:`scan_target_dirs` is the only public query over the tree, and it always
+returns a :class:`DiscoveryScan`. There is deliberately no helper that hands
+back a bare target list: a list looks complete even when the scan that produced
+it was not, so the failure count would be lost exactly for the callers least
+likely to look for it. A caller that wants only the paths reads
+``scan.targets``; a caller that deletes reads ``scan.complete`` first. The
+destructive sweep calls :func:`scan_target_dirs` directly through
+:func:`rust_cleanup.sweep_discovery.scan_roots`, reports the failure count on
+its discovery telemetry event, and abandons the run when the scan is
+incomplete.
 """
 
 import dataclasses
@@ -46,7 +57,6 @@ __all__ = [
     "Omission",
     "decline_reason",
     "fallback_check",
-    "find_target_dirs",
     "inspect_activity",
     "is_cache_dir",
     "newest_mtime",
@@ -273,7 +283,8 @@ def scan_target_dirs(
     -------
     DiscoveryScan
         The discovered targets, the declined candidates, and the number of
-        failed inspections.
+        failed inspections. ``complete`` is false whenever any inspection
+        failed, and only a complete scan's target list may drive deletion.
     """
     targets: list[Path] = []
     omissions: list[Omission] = []
@@ -341,26 +352,3 @@ def _linked_candidates(here: Path, dirs: list[str]) -> tuple[list[Omission], int
         elif holds_info:
             found.append(Omission(link, cargo_layout.OMIT_SYMLINK))
     return found, failures
-
-
-def find_target_dirs(root_path: Path) -> list[Path]:
-    """Discover every cache-marked target directory exactly once below a root.
-
-    Symbolic links named ``target`` are ignored, so a link cannot redirect
-    reclamation to a directory outside the requested root.
-
-    This is the convenience form of :func:`scan_target_dirs`; it drops the
-    failure count. Callers that act destructively on the result should use
-    :func:`scan_target_dirs` and check :attr:`DiscoveryScan.complete`.
-
-    Parameters
-    ----------
-    root_path : Path
-        Root directory searched for cache-marked target directories.
-
-    Returns
-    -------
-    list[pathlib.Path]
-        All cache-marked target directories below the root.
-    """
-    return list(scan_target_dirs(root_path).targets)

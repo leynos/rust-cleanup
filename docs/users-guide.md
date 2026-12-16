@@ -847,10 +847,20 @@ observe a shared holder; deletion still takes the exclusive lock.
 
 The runtime is importable. The stable surface is the export list of the
 `rust_cleanup` package, which includes `main`, `cleanup_scan_roots`,
-`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `find_target_dirs`,
-`delete_directory`, and `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire
-the command's invocation lock; pass a path to `advisory_lock` when overlap
-matters.
+`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `delete_directory`, and
+`CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
+invocation lock; pass a path to `advisory_lock` when overlap matters.
+
+Discovery is a query in its own right, and it is reached through
+`rust_cleanup.discovery.scan_target_dirs`. That function always returns a
+`DiscoveryScan`, whose `targets` are the discovered build-output directories,
+`omissions` are the candidates it deliberately declined, and `failures` counts
+the inspections that could not be completed. Read `scan.complete`, or its
+equivalent `scan.failures == 0`, before treating the target list as the whole
+tree. There is no function that returns a bare target list, because such a list
+cannot show whether the scan behind it succeeded. The sweep applies the same
+rule: an incomplete scan makes it refuse to delete anything and exit with
+status 1.
 
 `rust_cleanup.cleanup` is a compatibility facade that preserves the historical
 import path. It re-exports only the names in its own `__all__`, which omit

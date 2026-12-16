@@ -6,6 +6,7 @@ and pointing at the implementation object it re-exports, so the compatibility
 path cannot drift into a second, stale surface.
 """
 
+import rust_cleanup
 import rust_cleanup.cleanup as facade
 from rust_cleanup import cleanup_scan_roots
 from rust_cleanup.diagnostics import CleanupOutcome
@@ -26,3 +27,21 @@ def test_the_facade_reexports_the_decomposed_implementations() -> None:
     assert facade.CleanupOutcome is CleanupOutcome, (
         "the facade re-exported a different outcome type"
     )
+
+
+def test_no_public_query_returns_a_bare_target_list() -> None:
+    """The failure-dropping discovery helper stays removed.
+
+    ``find_target_dirs`` returned ``DiscoveryScan.targets`` alone, so a caller
+    could not tell a complete scan from one that failed part way. Both the
+    package facade and the historical ``rust_cleanup.cleanup`` path exported
+    it. Pinning its absence keeps the lossy convenience form from returning
+    without a deliberate decision and a matching documentation change.
+    """
+    for module in (rust_cleanup, facade):
+        assert not hasattr(module, "find_target_dirs"), (
+            f"{module.__name__} still exposes the failure-dropping query"
+        )
+        assert "find_target_dirs" not in module.__all__, (
+            f"{module.__name__} still advertises the failure-dropping query"
+        )

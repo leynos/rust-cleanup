@@ -254,6 +254,37 @@ users' guide spells out which series answers which question. When a dashboard
 claim depends on a series, check that the mapping and the record still produce
 it rather than assuming the name.
 
+## Discovery queries must expose failure
+
+`discovery.scan_target_dirs` is the only public query over the tree, and it
+returns a `DiscoveryScan` rather than a list. The scan separates a decided
+omission from a failed inspection: `omissions` records the candidates that were
+deliberately declined, while `failures` counts the directories, subtrees, and
+symbolic-link destinations that could not be read. `complete` is true only when
+`failures` is zero.
+
+Keep that distinction when adding discovery code:
+
+- Return the failure count, or a value that carries it, from any new query. Do
+  not add a convenience wrapper that returns a bare target list; a list looks
+  complete even when the scan that produced it was not, and the caller least
+  likely to look for a failure count is the one about to delete what the list
+  contains. This is why `find_target_dirs` was removed rather than repaired
+  ([#57](https://github.com/leynos/rust-cleanup/issues/57)).
+- A caller that only lists paths reads `scan.targets`. A caller that deletes
+  reads `scan.complete` first.
+- Do not fold an omission into `failures`. Declining a candidate is a
+  decision, and counting it as a failure would make every scan with a lookalike
+  directory refuse to run.
+
+The destructive path already follows this rule. `sweep_discovery.scan_roots`
+aggregates per-root scans, `sweep_telemetry.scan_every_root` reports the
+outcome and failure count on the discovery telemetry event, and
+`sweep_telemetry.abandon_sweep` returns an unresolved outcome for an incomplete
+scan before anything is deleted or persisted. Keep the abandonment test in
+`tests/test_observability_sweep.py` and the CLI refusal test in
+`tests/test_cli_rendering.py` passing whenever this boundary changes.
+
 ## Build-tree leases
 
 The lease protocol is documented in

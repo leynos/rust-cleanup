@@ -5,7 +5,8 @@ evidence rule in both directions: real Cargo output is found whether or not it
 carries a marker or uses the conventional name, and a directory that merely
 looks like build output is not. They also pin the omission reasons, because an
 operator has to be able to tell an empty scan from one that declined a
-candidate.
+candidate. Every query goes through ``scan_target_dirs``, because the
+package deliberately offers no query that returns a bare target list.
 """
 
 import os
@@ -13,7 +14,7 @@ import typing as typ
 
 import pytest
 
-from rust_cleanup import CACHEDIR_TAG, TARGET_DIR, find_target_dirs
+from rust_cleanup import CACHEDIR_TAG, TARGET_DIR
 from rust_cleanup.discovery import DiscoveryScan, scan_target_dirs
 
 if typ.TYPE_CHECKING:
@@ -101,7 +102,9 @@ def test_an_unmarked_conventional_target_is_discovered(tmp_path: Path) -> None:
     )
 
     assert not (target / CACHEDIR_TAG).exists(), "the fixture must stay unmarked"
-    assert find_target_dirs(tmp_path) == [target], (
+    scan = scan_target_dirs(tmp_path)
+
+    assert scan.targets == (target,), (
         "an unmarked Cargo target with positive evidence was not discovered"
     )
 
@@ -109,10 +112,9 @@ def test_an_unmarked_conventional_target_is_discovered(tmp_path: Path) -> None:
 def test_a_custom_named_cargo_output_is_discovered(tmp_path: Path) -> None:
     """Build output named for a variant is discovered, not only ``target``."""
     target = _cargo_target(tmp_path, "ptq-pr43-cargo-target")
+    scan = scan_target_dirs(tmp_path)
 
-    assert find_target_dirs(tmp_path) == [target], (
-        "a custom-named Cargo target was not discovered"
-    )
+    assert scan.targets == (target,), "a custom-named Cargo target was not discovered"
 
 
 def test_a_profile_two_levels_deep_under_a_triple_is_discovered(
@@ -123,8 +125,9 @@ def test_a_profile_two_levels_deep_under_a_triple_is_discovered(
     target.mkdir()
     (target / ".rustc_info.json").touch()
     _profile(target / "x86_64-unknown-linux-gnu", "debug", artefacts=(_CARGO_LOCK,))
+    scan = scan_target_dirs(tmp_path)
 
-    assert find_target_dirs(tmp_path) == [target], (
+    assert scan.targets == (target,), (
         "a triple-nested Cargo profile was not accepted as evidence"
     )
 
@@ -159,10 +162,9 @@ def test_a_marked_target_is_discovered_without_cargo_evidence(tmp_path: Path) ->
     target = tmp_path / TARGET_DIR
     target.mkdir()
     (target / CACHEDIR_TAG).touch()
+    scan = scan_target_dirs(tmp_path)
 
-    assert find_target_dirs(tmp_path) == [target], (
-        "a cache-marked target was not discovered"
-    )
+    assert scan.targets == (target,), "a cache-marked target was not discovered"
 
 
 def test_a_bare_target_name_is_not_enough(tmp_path: Path) -> None:
@@ -292,7 +294,9 @@ def test_toolchain_state_directories_are_not_traversed(
     (state / "registry" / TARGET_DIR).mkdir()
     (state / "registry" / TARGET_DIR / CACHEDIR_TAG).touch()
 
-    assert not find_target_dirs(tmp_path), f"{dirname} was traversed for targets"
+    scan = scan_target_dirs(tmp_path)
+
+    assert not scan.targets, f"{dirname} was traversed for targets"
 
 
 def test_the_scan_root_itself_is_never_a_candidate(tmp_path: Path) -> None:
@@ -300,7 +304,9 @@ def test_the_scan_root_itself_is_never_a_candidate(tmp_path: Path) -> None:
     (tmp_path / ".rustc_info.json").touch()
     _profile(tmp_path, "debug", artefacts=(_CARGO_LOCK,))
 
-    assert not find_target_dirs(tmp_path), "the scan root was classified as a target"
+    scan = scan_target_dirs(tmp_path)
+
+    assert not scan.targets, "the scan root was classified as a target"
 
 
 def test_omissions_are_reported_without_making_the_scan_incomplete(
@@ -364,8 +370,9 @@ def test_an_unmarked_target_inside_a_hidden_directory_is_discovered(
     """Hidden directories are still searched; only known state is skipped."""
     hidden = tmp_path / ".worktrees"
     _cargo_target(hidden, TARGET_DIR)
+    scan = scan_target_dirs(tmp_path)
 
-    assert len(find_target_dirs(tmp_path)) == 1, (
+    assert len(scan.targets) == 1, (
         "build output inside a hidden directory was not discovered"
     )
 
@@ -384,7 +391,8 @@ def test_each_cargo_profile_artefact_is_sufficient_evidence(
         Single Cargo profile artefact used as the only positive evidence.
     """
     target = _cargo_target(tmp_path, TARGET_DIR, artefacts=(artefact,))
+    scan = scan_target_dirs(tmp_path)
 
-    assert find_target_dirs(tmp_path) == [target], (
+    assert scan.targets == (target,), (
         f"{artefact} was not accepted as Cargo profile evidence"
     )

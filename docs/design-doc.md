@@ -160,6 +160,14 @@ links. A linked destination can be inspected to classify an omission, without
 walking it for deletion. The selected scan root itself is never a deletion
 candidate.
 
+`scan_target_dirs` is the only public query over the tree, and it returns a
+`DiscoveryScan` that carries the target list, the declined candidates, and the
+count of inspections that failed. There is deliberately no query that returns a
+bare target list, because such a list would look complete even when the scan
+was not. The
+[developers' guide](developers-guide.md#discovery-queries-must-expose-failure)
+records the rule for new discovery code.
+
 ### 4.1. Conservative evidence for partially cleaned output
 
 A partial cleanup can remove `.rustc_info.json` and Cargo's profile names while
@@ -210,6 +218,13 @@ The fallback declines genuine output that contains a manifest or a link, needs
 Git, and records provenance only on ext4. Those boundaries are deliberate and
 are recorded as remaining omissions in the users' guide; the aim is a
 conservative, testable increase in coverage, not zero false positives.
+`scan_target_dirs` is the only public query over the tree, and it returns a
+`DiscoveryScan` that carries the target list, the declined candidates, and the
+count of inspections that failed. There is deliberately no query that returns a
+bare target list, because such a list would look complete even when the scan
+was not. The
+[developers' guide](developers-guide.md#discovery-queries-must-expose-failure)
+records the rule for new discovery code.
 
 ## 5. Pressure policy and persisted state
 
