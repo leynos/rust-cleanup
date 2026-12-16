@@ -3,7 +3,7 @@
 - **Status:** Implemented design in sections 1–10 and 12; proposed combined
   cleanup in section 11.
 - **Audience:** Maintainers, reviewers, and Linux operators.
-- **Updated:** 2026-12-10.
+- **Updated:** 2026-12-16.
 - **Implementation baseline:** Source imported in `c13079c`, with spelling
   corrections in `b7b9d05`; Python 3.14 or newer. Process-lifetime build-tree
   leases are recorded in
@@ -498,6 +498,28 @@ and `.fingerprint` directories. It leaves unhashed final outputs, `examples`,
 and `incremental` outside that mapping. Different profiles or targets never
 share a group merely because their hashes match.[^sweep-groups]
 
+Two group layouts are recognized. The *legacy layout* is the description above,
+with `build/<name>-<hash>` as the only `build` member. The *per-unit layout* is
+what stable Cargo 1.100.1 writes by default: a profile has no `.fingerprint` or
+`deps`, and each unit lives in `build/<package>/<hash>/`, where `<hash>` is
+exactly 16 ASCII hexadecimal characters. That directory is a group when it
+holds a real `fingerprint` directory with at least one regular file. Its
+recognized members are `fingerprint`, `out`, and `run`; a unit directory
+holding any other entry is unknown and preserved. A group's age is the newest
+access time among the immediate children of its `fingerprint` directory, as in
+cargo-sweep. Removal takes `out` and `run`, then `fingerprint`, then the
+emptied hash directory; `build`, `build/<package>`, uplifted unhashed outputs,
+`incremental`, and `examples` are preserved. Cargo-sweep 0.8.0 has no rule for
+the per-unit layout, so its semantics are restated here rather than inherited.
+
+The per-unit age rule rests on a probe run on 2026-12-16 with Cargo 1.100.1 on
+a strict-atime filesystem. With every fingerprint child backdated, a no-op
+build, an incremental build, and a no-op check each refreshed the newest
+fingerprint child access time of every unit they reused, while units that no
+command consulted stayed backdated. Cargo does not read every child, since
+`invoked.timestamp` and the JSON children stayed backdated, which is why the
+rule reads only the newest one.
+
 The native implementation adopts this time-and-group model, with explicit
 conservative differences:
 
@@ -508,14 +530,30 @@ conservative differences:
 - Preserve unsupported layouts, links, cross-filesystem members, and uncertain
   ownership. Do not recursively discover arbitrary nested `.fingerprint`
   directories or follow external build-directory configuration.
+- In a mixed profile each group belongs to exactly one layout by grammar. An
+  ambiguous `build` child is preserved, and hashes never join groups across
+  layouts. A per-unit directory holding any entry other than `fingerprint`,
+  `out`, or `run` is unknown and preserved.
 - Preserve the retained target, profile, `.fingerprint` container, cache marker,
   `.rustc_info.json`, and Cargo lock files. Only selected group members are
   removable.
 
-Initially recognize structurally verified direct profiles and the supported
-`<target-triple>/<profile>` layout, including custom profile names. Cargo
-explicitly treats intermediate layout as internal and permits a separate build
-directory; supporting that separate tree is deferred.[^cargo-layout]
+Recognize structurally verified profiles of two shapes within an accepted
+target root `T`. A *direct profile* is `T/<profile>` and a *target-specific
+profile* is `T/<intermediate>/<profile>`; custom profile names are allowed. A
+profile must be a real directory on `T`'s device, not a link, and hold on that
+device a real `.fingerprint` directory, a real `build` directory with at least
+one per-unit group, or both. An `<intermediate>` directory is admitted only if
+it is a real same-device directory that is not itself a profile, holds no
+`.rustc_info.json`, and has at least one profile child; `CACHEDIR.TAG` is
+permitted, because Cargo writes it into every `--target` directory.
+Intermediate names are not matched against a triple grammar, because custom
+target specifications name their output after the JSON file's stem. Any entry of
+`T` that holds `.rustc_info.json` is a *nested target root*, such as a
+`--target-dir` inside `target`; it and everything beneath it are preserved and
+not searched. Cargo explicitly treats intermediate layout as internal and
+permits a separate build directory; supporting that separate tree is
+deferred.[^cargo-layout]
 
 ### 11.3. Retention policy and proposed configuration
 
@@ -778,10 +816,11 @@ real-Cargo command and rebuild checks. No formal race-freedom claim is made.
 The initial combined feature excludes toolchain-installed filtering, explicit
 toolchain hashes, timestamp markers, target-size quotas, `--all`, orphan-hash
 recovery, `incremental`, `examples`, and unhashed final-output pruning. It also
-excludes separate external build-directory discovery, more permissive
-profile-scoped build ownership, Windows support, and any relaxation of active
-build protection in critical mode. Reconsider each only with its own evidence
-and decision; none is a prerequisite for the requested combined sweep.
+excludes separate external build-directory discovery, nested target roots and
+fingerprint directories at any other depth, more permissive profile-scoped
+build ownership, Windows support, and any relaxation of active build protection
+in critical mode. Reconsider each only with its own evidence and decision; none
+is a prerequisite for the requested combined sweep.
 
 ## 12. Process-lifetime build-tree leases
 
