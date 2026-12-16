@@ -181,11 +181,11 @@ def run_with_refusal_pipe(launch: Launch) -> LauncherRun:
     finally:
         # The parent's writer must close before reading to end of file.
         os.close(writer)
-        text = _drain(reader) if launch.reader_open else b""
+        text = drain(reader) if launch.reader_open else b""
     return LauncherRun(completed.returncode, text, completed.stderr.decode())
 
 
-def _drain(reader: int) -> bytes:
+def drain(reader: int) -> bytes:
     """Read ``reader`` to end of file and close it.
 
     Returns
@@ -314,6 +314,17 @@ class Bench:
         """
         launch = Launch(arguments, self.workspace, self.environment)
         return run_with_refusal_pipe(dataclasses.replace(launch, **overrides))
+
+    @property
+    def workload_started(self) -> bool:
+        """Whether the fake Cargo has run.
+
+        Returns
+        -------
+        bool
+            Whether the workload's sentinel exists.
+        """
+        return self.sentinel.exists()
 
     def with_variables(self, **variables: str) -> dict[str, str]:
         """Return the environment extended with ``variables``.
