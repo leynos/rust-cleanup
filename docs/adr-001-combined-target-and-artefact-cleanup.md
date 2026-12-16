@@ -134,7 +134,8 @@ cost, not a safety failure, because the build-tree lease, the profile guard,
 fresh process inspection, and member revalidation still exclude concurrent
 writers. Users who want fewer rebuilds can set a longer artefact `stale_after`,
 such as `2d`, or turn partial cleanup off with `enabled = false` or
-`--no-artefacts`.
+`--no-artefacts`. The report marks coalesced confidence, and a sub-day TTL
+warns once per mount.
 
 The mount-ID lookup was checked on XFS, ext4, tmpfs, overlay, and 9p mounts,
 including bind mounts. No btrfs mount was available, so btrfs is unverified;
@@ -210,11 +211,11 @@ The completed feature runs both strategies by default.
 `[cleanup.artefacts] enabled = false` and `--no-artefacts` restore
 whole-target-only selection
 ([design §11.3](design-doc.md#113-retention-policy-and-proposed-configuration)).
-Development previews may stay opt-in until roadmap 5.1.1. It applies to every
-target under the scan roots, with one global switch and no per-filesystem
-setting. The default is unconditional: no later measurement gates it, a
-shortfall measured by roadmap 4.2.2 is handled by amending this ADR, and so is
-any change to the default.
+Development previews may stay opt-in until roadmap 5.1.1. Partial cleanup
+applies to every target under the scan roots, with one global switch and no
+per-filesystem setting. The default is unconditional: no later measurement
+gates it, a shortfall measured by roadmap 4.2.2 is handled by amending this
+ADR, and so is any change to the default.
 
 ### Deferred scope
 

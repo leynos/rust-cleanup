@@ -5,9 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE on 2026-12-16. Approved by the owner on 2026-12-16, including
-decisions D3 and D5, with the final design review's wording fixes applied;
-delivered `EP-M0` to `EP-M6`, with the local CodeRabbit review owed
+Status: COMPLETE on 2026-12-16, reworked the same day under owner decision D13
+(`EP-M7`). Approved by the owner on 2026-12-16, including decisions D3 and D5,
+with the final design review's wording fixes applied; delivered `EP-M0` to
+`EP-M6`, with the local CodeRabbit review owed
 
 Branch: `roadmap-1-1-1`
 
@@ -65,12 +66,12 @@ that orphan hashes, unknown names, and unsupported layouts are preserved; how
 atime capability is established, the evidence that Cargo refreshes per-unit
 fingerprint atimes, and the accepted limits of atime as evidence (the
 `relatime` duty-cycle bound, under which a hot but unrewritten dependency group
-is eligible for most of every day, and btrfs); that the completed feature runs
-both strategies by default with explicit opt-outs; how partial cleanup nests
-the per-group profile guard inside the per-batch build-tree lease of the
-already-accepted ADR 002; and the explicit deferred scope. Where the ADR
-constrains a later roadmap task it states the constraint and names the task
-identifier, nothing more.
+is eligible for most of every day, and what users can do about it); that the
+completed feature runs both strategies by default with explicit opt-outs; how
+partial cleanup nests the per-group profile guard inside the per-batch
+build-tree lease of the already-accepted ADR 002; and the explicit deferred
+scope. Where the ADR constrains a later roadmap task it states the constraint
+and names the task identifier, nothing more.
 
 Design document section 11 (`docs/design-doc.md`) carries the detailed
 contracts the ADR summarizes, so it receives the minimal consistent edits that
@@ -259,14 +260,21 @@ another.
   eligible for up to 24 h − `T` of every 24 h: about 22 h a day at the 2-hour
   normal default, and more under pressure (10 minutes) or critical (2 minutes).
   Hot dependency groups are routinely eligible and pruned between builds, then
-  rebuilt, once a `relatime` type is certified. Severity: medium (rebuild cost,
-  not safety). Likelihood: high on any certified `relatime` type. Mitigation:
-  D7 states the duty-cycle bound and its consequence in the ADR and §11.7 and
-  names it as the decisive input to roadmap 1.2.2's `relatime` certification of
-  a type; at acceptance no type is certified, so nothing is pruned on that
-  evidence until 1.2.2 decides. The build-tree lease, profile guard, and
-  revalidation still exclude concurrent writers, and the coalesced-confidence
-  warning makes the effect visible.
+  rebuilt. Severity: medium (rebuild cost, not safety). Likelihood: high on
+  every `relatime` mount, the usual default, because D13 makes partial cleanup
+  act on any mount under the scan roots once the feature is complete. D7's
+  original mitigation, keeping `relatime` evidence `unavailable` until roadmap
+  1.2.2 certified a type, is superseded. Mitigation: the ADR and §11.7 state
+  the bound and its consequence plainly and name the remedies, a longer artefact
+  `stale_after` or turning partial cleanup off; the build-tree lease, profile
+  guard, and revalidation still exclude concurrent writers; the
+  coalesced-confidence marker and warning make the effect visible. This plan
+  does not change the inherited-TTL default, which the owner is considering
+  separately.
+- Risk: the mount-ID lookup (D13) is unverified on btrfs, which the planning
+  host does not have. Severity: low. Likelihood: low. Mitigation: unmatched,
+  unreadable, or conflicting evidence yields `unavailable` and preserves the
+  candidates, and roadmap 1.2.2 tests detection on btrfs subvolumes.
 - Risk: the word "lease" names two mechanisms in §11 (the per-group profile
   guard in §§11.4, 11.6, and 11.9, and the ADR 002 build-tree lease added by
   `EP-M4`), so ratified text would contradict itself on how long "a lease" is
@@ -336,6 +344,10 @@ another.
   `make nixie` passing at every commit; the local CodeRabbit review is owed
   (`reauthentication_required`); outcomes and the `L-NO-WEAKEN` reading
   recorded.
+- [x] (2026-12-16) `EP-M7` owner decision D13 applied after the pull request
+  review: scan roots decide, per-filesystem-type certification removed, mount
+  lookup by mount ID, roadmap 1.2.2 criterion replaced, the `relatime`
+  consequence and its remedies stated, host-specific wording reworded.
 
 ## Surprises & discoveries
 
@@ -424,6 +436,12 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
   created only `.cargo-lock`. `A1`: on this host `statvfs` and mountinfo agree
   for the worktree (XFS, `relatime`), `/tmp` (strict), and `/dev/shm`
   (`noatime`).
+- Observation (2026-12-16, `EP-M7`): the mount ID from `/proc/self/fdinfo/<fd>`
+  selected exactly one mountinfo entry on every mount tested (XFS, ext4, tmpfs,
+  overlay, 9p, and stacked tmpfs mounts), agreeing with `statvfs`, while
+  `st_dev` matched two entries for the `/data` XFS bind mount, two for `/` and
+  for `/dev/shm`, and three for `/run/user`. No btrfs mount exists on the host.
+  Impact: D13.
 - Observation: two `EP-M0` runs were redone because of probe-script faults,
   not Cargo behaviour: the layout probe's second-copy step first ran in the
   wrong directory, and the first atime run classified the `R4` control against
@@ -659,26 +677,30 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
   targets. The §11 introduction states that the design is accepted and not yet
   implemented. Rationale: avoids breaking inbound links in documents this plan
   must not edit.
-- D7 (how atime capability is established). Evaluate once per device holding a
-  candidate fingerprint directory, without opening fingerprint contents. Match
-  `os.stat(fingerprint_dir).st_dev` (as `major:minor`) against field 3 of
-  `/proc/self/mountinfo`; every matching entry must agree on filesystem type
-  and atime class, otherwise `unavailable`. Class from mountinfo options:
-  `noatime` disabled, `relatime` coalesced, neither strict; from
-  `os.statvfs(path).f_flag`: `ST_NOATIME` disabled, `ST_RELATIME` coalesced,
-  neither strict. Results: `disabled` when both sources say disabled (preserve
-  partial candidates); `coalesced` when both say coalesced and the type is
-  certified for `relatime` (eligible at the inherited TTL, report carries a
-  coalesced-confidence marker, warn once per filesystem when the effective TTL
-  is under one day); `strict` when both say strict and the type is certified for
-  `strictatime`; `unavailable` otherwise, including an uncertified type,
-  disagreement, read errors, and no or conflicting matches (preserve partial
-  candidates). Whole-target policy is unaffected. No type is certified at
-  acceptance; the certified list lives in design §11.7 and is extended with
-  real-filesystem evidence by roadmap 1.2.2 without amending the ADR. Atime is
-  read from regular-file children of the fingerprint directory, so `nodiratime`
-  is irrelevant. Stated limits, which the ADR "Access-time evidence" section
-  and §11.7 must both carry:
+- D7 (how atime capability is established; superseded in part by D13: the
+  `st_dev` matching key, every certification rule, the "no type is certified"
+  rule, and the btrfs limitation are replaced; the classes, the cross-check,
+  the duty-cycle bound, and preservation on disabled or unreadable evidence
+  stand. The text below is the original decision, kept as history). Evaluate
+  once per device holding a candidate fingerprint directory, without opening
+  fingerprint contents. Match `os.stat(fingerprint_dir).st_dev` (as
+  `major:minor`) against field 3 of `/proc/self/mountinfo`; every matching
+  entry must agree on filesystem type and atime class, otherwise `unavailable`.
+  Class from mountinfo options: `noatime` disabled, `relatime` coalesced,
+  neither strict; from `os.statvfs(path).f_flag`: `ST_NOATIME` disabled,
+  `ST_RELATIME` coalesced, neither strict. Results: `disabled` when both
+  sources say disabled (preserve partial candidates); `coalesced` when both say
+  coalesced and the type is certified for `relatime` (eligible at the inherited
+  TTL, report carries a coalesced-confidence marker, warn once per filesystem
+  when the effective TTL is under one day); `strict` when both say strict and
+  the type is certified for `strictatime`; `unavailable` otherwise, including
+  an uncertified type, disagreement, read errors, and no or conflicting matches
+  (preserve partial candidates). Whole-target policy is unaffected. No type is
+  certified at acceptance; the certified list lives in design §11.7 and is
+  extended with real-filesystem evidence by roadmap 1.2.2 without amending the
+  ADR. Atime is read from regular-file children of the fingerprint directory, so
+  `nodiratime` is irrelevant. Stated limits, which the ADR "Access-time
+  evidence" section and §11.7 must both carry:
   - Duty-cycle bound under `relatime`. Under `relatime` (the default on
     this host's XFS) the kernel updates atime on a read only when the old
     atime is not newer than mtime or ctime, or is more than 24 hours old.
@@ -792,20 +814,69 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
   semantics cannot be machine-checked; roadmap 1.1.2 and 2.1.2 turn these rules
   into executable contracts.
 
+- D13 (owner decision, 2026-12-16, after the pull request review: scan roots
+  decide). rust-cleanup is a public tool, so the question is how users tell it
+  which filesystems to clean, not which filesystems it may run on. The owner
+  chose "scan roots only": whatever `[scan].roots` covers, or the roots given
+  on the command line, gets both whole-target and partial cleanup, with the one
+  global switch `[cleanup.artefacts] enabled` (and `--artefacts` or
+  `--no-artefacts`) and no per-filesystem setting. The proposed keys `enabled`
+  and `stale_after` and their switches are unchanged.
+  - Per-filesystem-type certification is removed everywhere: the rule that no
+    type is certified so that all is preserved until roadmap 1.2.2, the
+    `relatime` certification decision, and the roadmap 1.2.2 criterion added in
+    the first review round. Certification of Cargo lock-protocol rows (roadmap
+    1.2.1, D4) is a separate matter and stays.
+  - Detection stays as a safety check, not an approval list. Strict and
+    coalesced (`relatime`) mounts are both eligible; the coalesced-confidence
+    marker and the sub-day TTL warning stay, now once per mount. Disabled,
+    unreadable, conflicting, or unmatched evidence preserves partial candidates,
+    and the run says which mount and why, in terms a user can act on.
+  - The lookup key changes from `st_dev` against mountinfo field 3 to the mount
+    ID in `/proc/self/fdinfo/<fd>` of the opened fingerprint directory against
+    mountinfo field 1, with exactly one match required and the `os.fstatvfs`
+    cross-check kept. Evidence: on the planning host's XFS, ext4, tmpfs,
+    overlay, and 9p mounts the ID selects exactly one entry and agrees with
+    `statvfs`, including bind mounts where `st_dev` matched two or three
+    entries, so D7's "every matching entry must agree" rule could have failed
+    spuriously. The host has no btrfs mount, so btrfs is unverified and roadmap
+    1.2.2 tests it. The btrfs limitation no longer applies. Caveats: mount IDs
+    can be reused after an unmount, so a lookup should be made fresh per sweep
+    and not cached across sweeps; `statx` with `STATX_MNT_ID` (Linux 5.8) would
+    avoid `/proc`, but Python 3.14 has no binding, so it is a possible later
+    refinement.
+  - The `relatime` consequence is stated plainly. Partial cleanup now acts on
+    `relatime` mounts by default once the feature is complete, so at the 2-hour
+    default artefacts in constant use are eligible for about 22 hours a day and
+    are rebuilt. Users can set a longer artefact `stale_after`, such as `2d`, or
+    turn partial cleanup off. The inherited-TTL default is unchanged here; the
+    owner is considering it separately.
+  - Roadmap 1.2.2 now records evidence that detection and selection behave
+    correctly on the common Linux filesystems and access-time modes, including
+    btrfs and bind mounts. That evidence tests the feature and does not decide
+    where users may run it.
+  - Host-specific reasoning in the ADR is reworded for a public audience.
+  - `L-NO-WEAKEN`: base §11.7 already preserved where support is "known disabled
+    or cannot be established"; that is kept. The "uncertified type" preservation
+    was added by this plan, not by the base, and is removed on the owner's
+    authority; no base guard is weakened, and the rules on build-tree leases,
+    profile guards, and revalidation are unchanged. This supersedes D7 in part
+    and the §11.7 sentences of the D12 reading.
+
 ## Outcomes & retrospective
 
-Delivered on 2026-12-16: all of `EP-M0` to `EP-M6`, with no deviation from the
+Delivered on 2026-12-16: all of `EP-M0` to `EP-M7`, with no deviation from the
 plan's decisions and no tolerance reached.
 
 - Result: ADR 001 is accepted. Its `## Status` section opens with the line
   `Accepted (2026-12-16).`; named sections state the supported compatibility
   scope, orphan and unknown preservation, access-time evidence (including the
-  `relatime` duty-cycle bound, the btrfs limitation, and the 2026-12-16 probe
-  behind the per-unit age rule), the profile mutation guard, composition with
-  build-tree leases, the default operation, and the deferred scope. Design §11
-  carries the matching detail, roadmap 1.1.1 is ticked, and the two index
-  labels are corrected. No code, configuration, guide, ADR 002, or design §12
-  changed.
+  `relatime` duty-cycle bound and its remedies, the mount-ID lookup, and the
+  2026-12-16 probe behind the per-unit age rule), the profile mutation guard,
+  composition with build-tree leases, the default operation, and the deferred
+  scope. Design §11 carries the matching detail, roadmap 1.1.1 is ticked, and
+  the two index labels are corrected. No code, configuration, guide, ADR 002,
+  or design §12 changed.
 - Evidence: the `EP-M0` probes gave go on `R1`, `R2`, and `R3` with `R4` valid,
   so the D3 per-unit age rule stood and no escalation arose. `INV-STATUS`,
   `INV-SECTIONS`, `INV-FIGURE2`, `INV-S12-UNCHANGED`, and `INV-NO-CODE` went
@@ -814,9 +885,17 @@ plan's decisions and no tolerance reached.
   `EP-M5`; the anchor check printed `0 broken` throughout. That first script
   skipped missing targets and subdirectories; see the 2026-12-16 review round in
   `Revision note` for the corrected script, which also prints `0 broken`.
-- Budget: documentation churn ended at 476 of 500 lines across 5 files (ADR
-  208, design-doc 256, roadmap 6, contents 4, developers' guide 2); code and
-  configuration churn 0.
+- Rework (`EP-M7`, D13): after the pull request review the owner replaced
+  per-filesystem-type certification with "scan roots decide". Partial cleanup
+  applies under the scan roots with one global switch; strict and coalesced
+  mounts are eligible; disabled, unreadable, or conflicting evidence still
+  preserves and is reported; the mount is found by mount ID, which removes the
+  btrfs limitation but leaves btrfs unverified until roadmap 1.2.2; the
+  `relatime` consequence and its remedies are stated. The original
+  certification text above is history.
+- Budget: documentation churn ended at 496 of 500 lines across 5 files after
+  `EP-M7` (it was 480 before the rework; the rework removed text to stay under
+  the limit); code and configuration churn 0.
 - Owed: the local CodeRabbit review (`coderabbit review --agent` reports
   `reauthentication_required`; re-authenticate with `coderabbit auth login` and
   rerun it from the worktree).
@@ -958,7 +1037,7 @@ Trace links:
 ```plaintext
 1.1.1 -> REQ-SHAPES -> OBL-ATIME-REFRESH -> EP-M0 R0-R4 -> D3 age rule -> §11.2, ADR "Access-time evidence"
 1.1.1 -> REQ-SHAPES, REQ-PRESERVE -> GAP-LAYOUT -> D2, D3 -> EP-M1 -> §11.2, §11.10 -> ADR "Supported compatibility scope"
-1.1.1 -> REQ-ATIME -> GAP-OUTSTANDING -> D7 (relatime duty cycle, btrfs) -> EP-M2 -> §11.7
+1.1.1 -> REQ-ATIME -> GAP-OUTSTANDING -> D7, D13 (relatime duty cycle, mount ID) -> EP-M2 -> §11.7
   -> ADR "Access-time evidence"; constraint on 1.2.2
 1.1.1 -> REQ-PRESERVE -> GAP-OUTSTANDING -> D4 -> EP-M3 -> design §11.6 -> ADR "Profile mutation guard"
 REQ-CONSISTENT -> GAP-TERMS -> D11 -> EP-M3 (§§11.4, 11.6, 11.9 profile guard;
@@ -1037,36 +1116,37 @@ resolves.
   lease-vetoed, whole-target-vetoed, and batch-capped groups as preserved
   rather than planned (a narrowing of what a preview promises); the
   whole-target veto and the one-slot-per-group cap rule, which only remove
-  candidates; the `relatime` duty-cycle bound and btrfs `unavailable` result,
-  which add stated limits and a preserved case without lengthening any TTL; and
-  the D11 qualifications, which name the mechanism in place without changing
-  what it guards or for how long. The checklist names two D11 edits explicitly.
-  The §11.4 "Profile mutation guard" cell keeps both base qualifiers,
-  "supported" (the Cargo lock protocol, R6's "supported, acquired Cargo profile
-  guard") and "released after the group attempt", and only adds that it is not
-  a build-tree lease. The §11.9 combinatorial-coverage paragraph keeps the
-  profile-guard dimension (renamed "profile guard state", matching the contract
-  file's `lease_state` values `busy`, `unsupported`, `acquired`) and adds
-  "build-tree lease state" beside it; no dimension is removed. The §11.6
-  bridging sentence changes no rule.
+  candidates; the `relatime` duty-cycle bound, which adds a stated limit
+  without lengthening any TTL, and the mount-ID lookup, which preserves on
+  disabled, unreadable, or conflicting evidence (D13); and the D11
+  qualifications, which name the mechanism in place without changing what it
+  guards or for how long. The checklist names two D11 edits explicitly. The
+  §11.4 "Profile mutation guard" cell keeps both base qualifiers, "supported"
+  (the Cargo lock protocol, R6's "supported, acquired Cargo profile guard") and
+  "released after the group attempt", and only adds that it is not a build-tree
+  lease. The §11.9 combinatorial-coverage paragraph keeps the profile-guard
+  dimension (renamed "profile guard state", matching the contract file's
+  `lease_state` values `busy`, `unsupported`, `acquired`) and adds "build-tree
+  lease state" beside it; no dimension is removed. The §11.6 bridging sentence
+  changes no rule.
 
 ### Axioms (trusted, not verified here)
 
 - `AXIOM-CARGO-LAYOUT`: Cargo 1.94.1, 1.96.0, and 1.100.1 write the layouts
   and lock names in `Surprises & discoveries`; source: `EP-M0` observations,
   and Cargo's build-cache reference treating the layout as internal.
-- `AXIOM-MOUNTINFO`: `/proc/self/mountinfo` field 3 is `major:minor` and field
+- `AXIOM-MOUNTINFO`: `/proc/self/mountinfo` field 1 is the mount ID and field
   6 holds per-mount options (Linux `proc(5)`); `statvfs` `f_flag` carries
   `ST_NOATIME` and `ST_RELATIME` (Python `os` documentation).
 - `AXIOM-RELATIME`: under `relatime` Linux updates atime on read only when
   the previous atime is not newer than mtime or ctime, or is more than 24 hours
   old; under `strictatime` every read updates it (Linux `mount(8)`, design
   footnote `[^access-times]`).
-- `AXIOM-BTRFS-DEV`: btrfs reports an anonymous device number in `st_dev`
-  for subvolume files, distinct from the `major:minor` mountinfo records (btrfs
-  documentation on subvolumes and `stat`). Not probed on this host, which has
-  no btrfs mount; the conservative outcome (`unavailable`, which preserves)
-  does not depend on it being exactly right.
+- `AXIOM-MOUNTID`: `/proc/self/fdinfo/<fd>` carries `mnt_id`, the ID of the
+  mount that holds the open file, equal to field 1 of `/proc/self/mountinfo`
+  (Linux `proc(5)`), and does not depend on `st_dev`. Checked on XFS, ext4,
+  tmpfs, overlay, and 9p; unverified on btrfs, which the planning host lacks.
+  This replaces `AXIOM-BTRFS-DEV` (D13).
 - `AXIOM-FLOCK`: `flock` provides no fair queuing between shared and exclusive
   waiters (Linux `flock(2)`), which is why D5 limits acquisitions per unit.
 
@@ -1263,9 +1343,18 @@ Feature: ADR 001 records an accepted compatibility scope
     And both state that this is about 22 hours a day at the 2-hour normal
       default, so hot dependency groups are routinely pruned between builds
       and rebuilt, as rebuild cost rather than a safety failure
-    And both name this bound as the decisive input to roadmap 1.2.2's
-      relatime certification of a filesystem type
-    And both state that btrfs subvolumes yield "unavailable", which preserves
+    And both name the remedies: a longer artefact stale_after, or turning
+      partial cleanup off
+    And both find the mount by mount ID, so bind mounts and btrfs subvolumes
+      resolve like any other mount, and say that btrfs is unverified
+
+  Scenario: Scan roots decide where partial cleanup runs
+    Given the accepted ADR and design sections 11.3 and 11.7
+    When the maintainer reads how filesystems are chosen
+    Then partial cleanup applies to every target under the scan roots, with
+      one global switch and no per-filesystem setting
+    And disabled, unreadable, or conflicting access-time evidence preserves
+      partial candidates and the run says which mount and why
 
   Scenario: Each exclusion mechanism has one name
     Given the accepted ADR and design section 11
@@ -1502,6 +1591,9 @@ supported Cargo profile shapes and layouts".
 
 ### `EP-M2` design §11.7 records how atime capability is established
 
+Superseded in part by `EP-M7` (D13): the certification rule, the `st_dev` key,
+and the btrfs sentence below were replaced after the review.
+
 Implements `REQ-ATIME`; part of `GAP-OUTSTANDING`; decision D7. Read: design
 §11.7; Linux `proc(5)` mountinfo fields; Python `os.statvfs`. Skills:
 `tech-design-doc`, `en-gb-oxendict`.
@@ -1684,6 +1776,9 @@ nothing. Commit subject: "Compose partial cleanup with build-tree leases".
 
 ### `EP-M5` accept ADR 001 and reconcile status
 
+Item 8 below was reworked by `EP-M7` (D13): no certification, mount-ID lookup,
+and the `relatime` remedies.
+
 Implements `REQ-ACCEPTED`, `REQ-DEFAULT`, `REQ-DEFERRED`, `REQ-CONSISTENT`;
 closes `GAP-OUTSTANDING`; decisions D1–D10. Read: style guide ADR sections and
 template; the edited §11. Skills: `arch-decision-records`, `en-gb-oxendict`,
@@ -1786,6 +1881,16 @@ Validation: the `INV-STATUS` and `INV-SECTIONS` greps turn green; the
 `INV-ELEMENTS` checklist passes on every line; anchor check `0 broken`; then
 through the gate wrapper `make check-fmt`, `make markdownlint`, `make nixie`.
 Commit subject: "Accept ADR 001 with its compatibility scope".
+
+### `EP-M7` owner decision D13 (added after the pull request review)
+
+Implements D13. Edit design §11.3 (scan roots decide; one global switch) and
+§11.7 (strict and coalesced eligible; mount-ID lookup; reasons and remedies;
+`relatime` consequence), ADR 001 (access-time evidence, scope wording, default
+operation, consequences), and roadmap 1.2.2 (detection evidence criterion).
+Check that "certif" survives only for Cargo lock-protocol rows. Validation as in
+`EP-M1`, with the full `INV-ELEMENTS` reading. Commit subject: "Let scan roots
+decide, with no certified filesystem types".
 
 ### `EP-M6` closure
 
@@ -1893,14 +1998,19 @@ Acceptance is behaviour a maintainer can verify by reading and by commands:
     the `EP-M0` atime-refresh probe (Cargo 1.100.1) with the same date: the
     date `EP-M0` ran `R1`–`R4`, as recorded in `Surprises & discoveries`.
   - Atime limitations and capability: ADR "Access-time evidence" ↔ §11.7,
-    both stating the `relatime` duty-cycle bound (eligible for up to
-    24 h − `T` of every 24 hours; about 22 hours a day at the 2-hour
-    default), its consequence that hot dependency groups are routinely
-    pruned and rebuilt (cost, not safety), that it is the decisive input to
-    roadmap 1.2.2's `relatime` certification, and btrfs as always
-    `unavailable` and preserved. Neither says "can be eligible between
-    builds".
-  - Default combined operation: ADR "Default operation" ↔ §11.3, with no
+    both stating that strict and coalesced mounts are eligible, that the mount
+    is found by mount ID and cross-checked with `statvfs`, that disabled,
+    unreadable, or conflicting evidence preserves and is reported with what to
+    change, the `relatime` duty-cycle bound (eligible for up to 24 h − `T` of
+    every 24 hours; about 22 hours a day at the 2-hour default) with its
+    consequence that artefacts in constant use are pruned and rebuilt (cost,
+    not safety) and the remedies (a longer artefact `stale_after`, or partial
+    cleanup off), and that btrfs is unverified and tested by roadmap 1.2.2.
+    Neither says "can be eligible between builds", and neither contains a
+    per-filesystem-type certification rule.
+  - Default combined operation: ADR "Default operation" ↔ §11.3, both saying
+    partial cleanup applies under the scan roots with one global switch and no
+    per-filesystem setting, with no
     condition attached to the default or to roadmap 5.1.1 in the ADR, §11.6,
     or §11.8.
   - Lease composition: ADR "Composition with build-tree leases" and
@@ -2110,3 +2220,14 @@ changes. Documentation interfaces preserved: the ADR filename and every design
   the branch and on base `7879c7d`, so the earlier `0 broken` results stand and
   no link was broken before or by this branch. `INV-ANCHORS` and its
   non-vacuity step were updated to match.
+- 2026-12-16 (owner decision D13, `EP-M7`): the owner changed ADR 001 so that
+  scan roots decide where partial cleanup runs. Removed: per-filesystem-type
+  certification (the "no type is certified" rule, the `relatime` certification
+  decision, the `st_dev` key, the btrfs limitation, and the roadmap 1.2.2
+  certification criterion added on 2026-12-16). Added: D13, the mount-ID lookup
+  with its evidence, the `relatime` consequence with remedies, a replacement
+  roadmap 1.2.2 criterion, the risk and axiom changes, and a scenario. Marked
+  as superseded: D7 in part, the D12 §11.7 sentences, and the `EP-M2` and
+  `EP-M5` prescriptions. The earlier review round's statement that roadmap
+  1.2.2 gains a certification criterion no longer holds. The anchor result is
+  unchanged. Documentation churn is 496 of 500.
