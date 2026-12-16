@@ -5,8 +5,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED by the owner on 2026-12-16, including decisions D3 and D5,
-with the final design review's wording fixes applied
+Status: COMPLETE on 2026-12-16. Approved by the owner on 2026-12-16, including
+decisions D3 and D5, with the final design review's wording fixes applied;
+delivered `EP-M0` to `EP-M6`, with the local CodeRabbit review owed
 
 Branch: `roadmap-1-1-1`
 
@@ -330,8 +331,11 @@ another.
   the nesting of profile guards inside ADR 002 build-tree leases.
 - [x] (2026-12-16) `EP-M5` ADR 001 accepted; roadmap and indexes reconciled;
   1.1.1 ticked.
-- [ ] `EP-M6` closure: `make all`, CodeRabbit review (or recorded as owed),
-  retrospective.
+- [x] (2026-12-16) `EP-M6` closure: `make all` exit 0 (688 passed, 1
+  skipped) on the `EP-M5` head, with `make check-fmt`, `make markdownlint`, and
+  `make nixie` passing at every commit; the local CodeRabbit review is owed
+  (`reauthentication_required`); outcomes and the `L-NO-WEAKEN` reading
+  recorded.
 
 ## Surprises & discoveries
 
@@ -767,9 +771,60 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
   profile guard called a lease and calling ADR 002's lease something else
   (contradicts ADR 002 and design §12).
 
+- D12 (`L-NO-WEAKEN` reading, recorded at `EP-M6`, 2026-12-16). The whole §11
+  diff was read against the base guards. §11.2: every base bullet is kept, one
+  bullet is added, and the final paragraph is replaced by D2's rules, which add
+  structural checks and preserved cases (nested target roots) and extend
+  recognition only to the per-unit layout under the same conservative grammar
+  (D3). §11.5: recovery and order text is only added to. §11.6: "proceed only
+  while the acquired profile guard is held" and the open-without-creating,
+  release-on-incomplete, and never-wait rules are kept; D4 narrows (a missing
+  or unlisted lock gives `unsupported`); R5's veto is widened from the target
+  to the reclaim unit, which only removes candidates. §11.7: preservation on
+  disabled or unavailable atime is kept; the new `unavailable` cases (an
+  uncertified type, disagreeing sources, btrfs) add preserved cases and no TTL
+  is lengthened. §11.8: a preview now counts withheld groups as preserved, not
+  planned. §11.4: the "Profile mutation guard" cell keeps both "supported" and
+  "released after the group attempt". §11.9: "profile guard state" keeps the
+  meaning and values of the old "lease state", and "build-tree lease state" is
+  added beside it; the "Build exclusion" cell keeps its claim. The §11.6
+  bridging sentence changes no rule. No guard was weakened. Limit: prose
+  semantics cannot be machine-checked; roadmap 1.1.2 and 2.1.2 turn these rules
+  into executable contracts.
+
 ## Outcomes & retrospective
 
-Not started. Complete at `EP-M6`.
+Delivered on 2026-12-16: all of `EP-M0` to `EP-M6`, with no deviation from the
+plan's decisions and no tolerance reached.
+
+- Result: ADR 001 is accepted. Its `## Status` section opens with the line
+  `Accepted (2026-12-16).`; named sections state the supported compatibility
+  scope, orphan and unknown preservation, access-time evidence (including the
+  `relatime` duty-cycle bound, the btrfs limitation, and the 2026-12-16 probe
+  behind the per-unit age rule), the profile mutation guard, composition with
+  build-tree leases, the default operation, and the deferred scope. Design §11
+  carries the matching detail, roadmap 1.1.1 is ticked, and the two index
+  labels are corrected. No code, configuration, guide, ADR 002, or design §12
+  changed.
+- Evidence: the `EP-M0` probes gave go on `R1`, `R2`, and `R3` with `R4` valid,
+  so the D3 per-unit age rule stood and no escalation arose. `INV-STATUS`,
+  `INV-SECTIONS`, `INV-FIGURE2`, `INV-S12-UNCHANGED`, and `INV-NO-CODE` went
+  from their red base values to green; `TERMS` printed 7, 7, 7, 1, 0, 0
+  unqualified at the base, after `EP-M1`, `EP-M2`, `EP-M3`, `EP-M4`, and
+  `EP-M5`; the anchor check printed `0 broken` throughout.
+- Budget: documentation churn ended at 476 of 500 lines across 5 files (ADR
+  208, design-doc 256, roadmap 6, contents 4, developers' guide 2); code and
+  configuration churn 0.
+- Owed: the local CodeRabbit review (`coderabbit review --agent` reports
+  `reauthentication_required`; re-authenticate with `coderabbit auth login` and
+  rerun it from the worktree).
+- Lessons: the probe needs a driver script that computes the negative control
+  against a snapshot of child mtimes rather than a `T0`; the host sets
+  `CARGO_INCREMENTAL=0` behind a compiler wrapper that refuses incremental
+  builds, so a truly incremental pass must disable the wrapper; `make fmt`
+  reflows this plan, so run it before the first plan commit; linking in-page
+  anchors (`#121-...`) is checked by markdownlint but not by the cross-file
+  anchor check.
 
 ## Context and orientation
 
