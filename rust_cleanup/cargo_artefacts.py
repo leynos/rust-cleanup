@@ -1,0 +1,292 @@
+"""Content-validated Cargo artefacts for partially cleaned build output.
+
+The base classifier in :mod:`rust_cleanup.cargo_layout` recognizes a profile by
+the *names* Cargo writes into it. A partial cleanup can remove those names, and
+a directory named ``target`` or ``debug`` is no evidence on its own. This module
+therefore proves Cargo wrote the files by reading their content, so the
+fallback rule in :mod:`rust_cleanup.fallback` can require independent artefact
+families instead of trusting a layout.
+
+Three families are recognized, each from a different writer:
+
+``fingerprint``
+    Cargo's freshness database: a record directory holding JSON documents with
+    the keys Cargo itself writes.
+``rustc-output``
+    Output rustc emitted for a crate: a ``.rmeta`` file beginning with rustc's
+    metadata magic, or a dep-info ``.d`` file whose target list names a Rust
+    source.
+``incremental``
+    rustc's incremental cache: a ``dep-graph.bin`` or ``query-cache.bin``
+    beginning with rustc's cache magic.
+
+Names alone never qualify, because ``debug``, ``build``, and ``incremental``
+are ordinary words. A file that cannot be read supplies no evidence, which
+declines the candidate; a directory that cannot be listed raises, so a scan
+reports itself as incomplete rather than quietly shrinking the evidence.
+"""
+
+import json
+import re
+import typing as typ
+
+from rust_cleanup.bounded_reads import child_directories, read_prefix, regular_files
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+# rustc's metadata magic: b"rust" followed by a little-endian format version.
+RUSTC_METADATA_MAGIC = b"rust\0\0\0\x0a"
+
+# rustc's incremental cache magic, shared by dep-graph and query-cache files.
+INCREMENTAL_MAGIC = b"RSIC"
+
+# A Cargo fingerprint record always carries these keys. Requiring all of them
+# rejects an unrelated JSON document that happens to live in a record folder.
+FINGERPRINT_KEYS = frozenset({
+    "deps",
+    "local",
+    "path",
+    "profile",
+    "rustc",
+    "target",
+})
+
+INCREMENTAL_CACHE_FILES = ("dep-graph.bin", "query-cache.bin")
+
+# Fingerprint records are small; the cap bounds what a hostile tree can make a
+# scan read before the record is declined.
+MAX_FINGERPRINT_BYTES = 1 << 20
+
+# A dep-info file is one target line plus one dependency list per line. Only
+# the opening line is inspected, and only up to this many bytes.
+MAX_DEP_INFO_BYTES = 8 << 10
+
+FAMILY_FINGERPRINT = "fingerprint"
+FAMILY_RUSTC_OUTPUT = "rustc-output"
+FAMILY_INCREMENTAL = "incremental"
+
+FAMILIES = frozenset({FAMILY_FINGERPRINT, FAMILY_INCREMENTAL, FAMILY_RUSTC_OUTPUT})
+
+# Families that must agree before a partially cleaned profile is offered. Two
+# independent writers are required, so one stale or torn file cannot authorize
+# a deletion.
+MINIMUM_FAMILIES = 2
+
+_DEP_INFO_TARGET = re.compile(r"\A[^:\n]+:\s+[^\n]*\.rs(?:\s|\Z)")
+
+
+def is_fingerprint_record(data: bytes | None) -> bool:
+    """Report whether ``data`` decodes as a Cargo fingerprint record.
+
+    Parameters
+    ----------
+    data : bytes | None
+        Candidate record content.
+
+    Returns
+    -------
+    bool
+        Whether the bytes are a JSON object carrying every required key.
+
+    Examples
+    --------
+    >>> is_fingerprint_record(b'{"deps": [], "local": [], "path": 1, '
+    ...                       b'"profile": 2, "rustc": 3, "target": 4}')
+    True
+    """
+    if not data:
+        return False
+    try:
+        document = json.loads(data.decode("utf-8"))
+    except UnicodeError, ValueError:
+        # ValueError covers JSONDecodeError and the integer-conversion limit.
+        return False
+    return isinstance(document, dict) and set(document) >= FINGERPRINT_KEYS
+
+
+def is_dep_info(data: bytes | None) -> bool:
+    r"""Report whether ``data`` opens with a dep-info target naming Rust source.
+
+    Parameters
+    ----------
+    data : bytes | None
+        Candidate dep-info content.
+
+    Returns
+    -------
+    bool
+        Whether the first line names at least one ``.rs`` dependency.
+
+    Examples
+    --------
+    >>> is_dep_info(b"libdemo.rlib: /work/src/lib.rs\\n")
+    True
+    >>> is_dep_info(b"libdemo.rlib: /work/src/libc.c\\n")
+    False
+    """
+    if not data:
+        return False
+    try:
+        text = data.decode("utf-8")
+    except UnicodeError:
+        return False
+    return _DEP_INFO_TARGET.match(text.split("\n", 1)[0]) is not None
+
+
+def _holds_fingerprint_record(record: Path) -> bool:
+    """Report whether one record directory holds a valid fingerprint document.
+
+    Returns
+    -------
+    bool
+        Whether any ``.json`` file in ``record`` parses as a Cargo record.
+    """
+    return any(
+        is_fingerprint_record(read_prefix(path, MAX_FINGERPRINT_BYTES))
+        for path in regular_files(record, ".json")
+    )
+
+
+def has_fingerprint_record(profile: Path) -> bool:
+    """Report whether ``profile`` holds one structurally valid record.
+
+    Cargo writes ``<profile>/.fingerprint/<crate>-<hash>/lib-<crate>.json``, so
+    the record is one level below the container.
+
+    Parameters
+    ----------
+    profile : pathlib.Path
+        Profile directory whose freshness database is inspected.
+
+    Returns
+    -------
+    bool
+        Whether any record parses as a Cargo fingerprint document.
+
+    Raises
+    ------
+    OSError
+        If a directory that could supply the evidence cannot be listed.
+
+    Examples
+    --------
+    >>> has_fingerprint_record(Path("/nonexistent/debug"))
+    False
+    """  # ruff: ignore[docstring-extraneous-exception] - child_directories raises.
+    return any(
+        _holds_fingerprint_record(record)
+        for record in child_directories(profile / ".fingerprint")
+    )
+
+
+def has_rustc_output(profile: Path) -> bool:
+    """Report whether ``profile`` holds output rustc emitted for a crate.
+
+    Parameters
+    ----------
+    profile : pathlib.Path
+        Profile directory whose dependency outputs are inspected.
+
+    Returns
+    -------
+    bool
+        Whether a ``.rmeta`` file opens with rustc's metadata magic, or a
+        dep-info file names Rust sources.
+
+    Raises
+    ------
+    OSError
+        If the dependency directory cannot be listed.
+    """  # ruff: ignore[docstring-extraneous-exception] - regular_files raises it.
+    deps = profile / "deps"
+    if any(
+        read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
+        for path in regular_files(deps, ".rmeta")
+    ):
+        return True
+    return any(
+        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
+        for path in regular_files(deps, ".d")
+    )
+
+
+def has_incremental_session(profile: Path) -> bool:
+    """Report whether ``profile`` holds a rustc incremental session.
+
+    Cargo nests each session as ``incremental/<crate>-<hash>/s-<stamp>-<hash>/``
+    and rustc writes its cache files inside it. Only the documented cache file
+    names are inspected, so an unrelated ``RSIC``-prefixed file cannot supply
+    the evidence.
+
+    Parameters
+    ----------
+    profile : pathlib.Path
+        Profile directory whose incremental cache is inspected.
+
+    Returns
+    -------
+    bool
+        Whether any session holds a cache file with rustc's magic.
+
+    Raises
+    ------
+    OSError
+        If a directory that could supply the evidence cannot be listed.
+    """  # ruff: ignore[docstring-extraneous-exception] - child_directories raises.
+    incremental = profile / "incremental"
+    return any(
+        _holds_session(session)
+        for crate in child_directories(incremental)
+        for session in child_directories(crate)
+    )
+
+
+def _holds_session(session: Path) -> bool:
+    """Report whether one incremental session holds rustc's cache magic.
+
+    Returns
+    -------
+    bool
+        Whether a documented cache file opens with the magic.
+    """
+    return any(
+        read_prefix(session / name, len(INCREMENTAL_MAGIC)) == INCREMENTAL_MAGIC
+        for name in INCREMENTAL_CACHE_FILES
+    )
+
+
+def profile_families(profile: Path) -> frozenset[str]:
+    """Return the validated Cargo artefact families inside one profile.
+
+    Parameters
+    ----------
+    profile : pathlib.Path
+        Directory in the position a profile occupies, such as ``debug`` or
+        ``target/x86_64-unknown-linux-gnu/debug``.
+
+    Returns
+    -------
+    frozenset[str]
+        Every family whose content could be validated. An absent subdirectory
+        contributes nothing; a directory that exists but cannot be listed
+        raises.
+
+    Raises
+    ------
+    OSError
+        If a directory that could supply evidence cannot be listed.
+
+    Examples
+    --------
+    >>> sorted(profile_families(Path("/nonexistent/debug")))
+    []
+    """  # ruff: ignore[docstring-extraneous-exception] - helpers raise it.
+    found: set[str] = set()
+    if has_fingerprint_record(profile):
+        found.add(FAMILY_FINGERPRINT)
+    if has_rustc_output(profile):
+        found.add(FAMILY_RUSTC_OUTPUT)
+    if has_incremental_session(profile):
+        found.add(FAMILY_INCREMENTAL)
+    return frozenset(found)
