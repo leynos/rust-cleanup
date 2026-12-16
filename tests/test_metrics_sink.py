@@ -40,6 +40,7 @@ from rust_cleanup.observability import (
     LoggingEventSink,
 )
 from rust_cleanup.state import StateStore
+from rust_cleanup.statsd_transport import UdpSender
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -63,7 +64,7 @@ def test_the_sink_sends_one_datagram_per_rendered_line(
     sender: RecordingSender,
 ) -> None:
     """A finish record reaches the collector as its rendered series."""
-    StatsdEventSink(_ENDPOINT, send=sender).emit({
+    StatsdEventSink(_ENDPOINT, sender).emit({
         "operation": "deletion",
         "lifecycle": "finish",
         "outcome": "completed",
@@ -81,7 +82,7 @@ def test_the_sink_sends_one_datagram_per_rendered_line(
 
 def test_a_start_boundary_sends_nothing(sender: RecordingSender) -> None:
     """A start boundary is not a completed measurement."""
-    StatsdEventSink(_ENDPOINT, send=sender).emit({
+    StatsdEventSink(_ENDPOINT, sender).emit({
         "operation": "sweep",
         "lifecycle": "start",
     })
@@ -95,7 +96,7 @@ def test_an_unreachable_exporter_is_reported_once_and_never_raised(
     """A send failure warns once and the sweep is left to continue."""
     sender = FailingSender()
 
-    sink = StatsdEventSink(_ENDPOINT, send=sender)
+    sink = StatsdEventSink(_ENDPOINT, sender)
 
     with caplog.at_level("WARNING", logger="rust_cleanup.metrics"):
         sink.emit({"operation": "sweep", "lifecycle": "finish", "deleted": 2})
@@ -114,7 +115,7 @@ def test_a_successful_send_reports_nothing(
 ) -> None:
     """A reachable exporter leaves the journal untouched."""
     with caplog.at_level("WARNING", logger="rust_cleanup.metrics"):
-        StatsdEventSink(_ENDPOINT, send=sender).emit({
+        StatsdEventSink(_ENDPOINT, sender).emit({
             "operation": "sweep",
             "lifecycle": "finish",
         })
@@ -193,7 +194,7 @@ def test_the_default_sender_reaches_a_local_udp_listener() -> None:
         host, port = collector.getsockname()[:2]
         sender = datagram_sender(StatsdEndpoint(host, port))
 
-        StatsdEventSink(StatsdEndpoint(host, port), send=sender).emit({
+        StatsdEventSink(StatsdEndpoint(host, port), sender).emit({
             "operation": "sweep",
             "lifecycle": "finish",
             "outcome": "completed",
@@ -260,8 +261,9 @@ def test_an_unencodable_host_is_a_warning_not_a_failed_sweep(
     IDNA-encoded, which is not an ``OSError``. If that escaped, it would leave
     the sink and abandon the sweep from inside a telemetry call.
     """
-    sender = datagram_sender(StatsdEndpoint("collector..local", 9125))
-    sink = StatsdEventSink(StatsdEndpoint("collector..local", 9125), send=sender)
+    endpoint = StatsdEndpoint("collector..local", 9125)
+    sender = UdpSender(endpoint)
+    sink = StatsdEventSink(endpoint, sender)
 
     with caplog.at_level("WARNING", logger="rust_cleanup.metrics"):
         sink.emit({"operation": "sweep", "lifecycle": "finish"})
@@ -276,7 +278,7 @@ def test_a_complete_sweep_publishes_only_bounded_values(
 ) -> None:
     """A whole sweep publishes its series without its root or its token."""
     journal = RecordingSink()
-    export = StatsdEventSink(_ENDPOINT, send=sender)
+    export = StatsdEventSink(_ENDPOINT, sender)
     arrange_stale_target(tmp_path)
     run = build_run(
         events=EventEmitter(sink=FanoutEventSink((journal, export))),
@@ -316,7 +318,7 @@ def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
         events=EventEmitter(
             sink=FanoutEventSink((
                 RecordingSink(),
-                StatsdEventSink(_ENDPOINT, send=sender),
+                StatsdEventSink(_ENDPOINT, sender),
             ))
         ),
         state_store=StateStore(tmp_path / "state.json"),
@@ -350,7 +352,7 @@ def _swept_lines(tmp_path: Path, *, dry_run: bool) -> list[str]:
         events=EventEmitter(
             sink=FanoutEventSink((
                 RecordingSink(),
-                StatsdEventSink(_ENDPOINT, send=sender),
+                StatsdEventSink(_ENDPOINT, sender),
             ))
         ),
         state_store=StateStore(tmp_path / "state.json"),

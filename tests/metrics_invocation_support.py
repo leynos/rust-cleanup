@@ -13,7 +13,7 @@ from unittest import mock
 
 from conftest import InactiveBuilds
 
-from rust_cleanup import cli, metrics, sweep
+from rust_cleanup import cli, sweep
 from rust_cleanup.active_build import ProcActiveBuildDetector
 
 if typ.TYPE_CHECKING:
@@ -63,7 +63,7 @@ def run_dry_sweep(tmp_path: Path, *, sender: RecordingSender | None = None) -> i
             # Replace the resolved sender, so the composition still builds the
             # journal sink and the export together and only the UDP path is faked.
             stack.enter_context(
-                mock.patch.object(metrics, "_resolved_sender", return_value=sender)
+                mock.patch.object(cli, "resolve_endpoint", return_value=sender)
             )
         return cli.main([
             "--dry-run",

@@ -4,17 +4,19 @@ The endpoint is deployment configuration, not library configuration: it names a
 host-local ``statsd_exporter`` listener and is read from the environment by
 :func:`rust_cleanup.metrics.configured_event_sink`. Keeping the parser here
 leaves the sink module to derive series from records and to send them.
+
+:func:`statsd_endpoint_setting` keeps the three deployment outcomes distinct:
+the variable is unset, it holds something that does not parse, or it names a
+usable endpoint. This module reports the reason and never logs it, so the
+composition root decides what an operator sees.
 """
 
 import dataclasses
-import logging
 import os
 import typing as typ
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-
-_LOGGER = logging.getLogger(__name__)
 
 STATSD_ENDPOINT_VARIABLE = "RUST_CLEANUP_STATSD_ENDPOINT"
 DEFAULT_STATSD_PORT = 9125
@@ -51,6 +53,28 @@ class StatsdEndpoint:
         if not _MIN_PORT <= self.port <= _MAX_PORT:
             msg = f"the StatsD port {self.port} is outside 1-65535"
             raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class MalformedSetting:
+    """A StatsD endpoint variable that was set but cannot be parsed.
+
+    Attributes
+    ----------
+    value : str
+        The text the operator wrote. It is kept so the caller can decide
+        whether to name it; it is never logged by this module.
+    error : ValueError
+        The parse failure, whose message is safe to report.
+    """
+
+    value: str
+    error: ValueError
+
+
+# ``None`` means "not configured", which is the normal state; the other two
+# members distinguish a typo from a usable endpoint.
+type EndpointSetting = StatsdEndpoint | MalformedSetting | None
 
 
 def parse_statsd_endpoint(text: str) -> StatsdEndpoint:
@@ -164,14 +188,16 @@ def _port_value(port_text: str, expression: str) -> int:
     return port
 
 
-def statsd_endpoint_from_environment(
+def statsd_endpoint_setting(
     environment: cabc.Mapping[str, str] | None = None,
-) -> StatsdEndpoint | None:
-    """Return the configured StatsD endpoint, if the export is enabled.
+) -> EndpointSetting:
+    """Read the deployment setting, preserving why it is unusable.
 
-    A malformed value is reported and treated as unset: the export is optional,
-    and a typo in one deployment setting must not stop a sweep from reclaiming
-    space.
+    The three outcomes are distinct on purpose. ``None`` means the variable was
+    not set, which is the normal state. :class:`MalformedSetting` carries both
+    the value that was written and the parse reason, so the composition root
+    can report the problem without this function deciding whether to log. A
+    :class:`StatsdEndpoint` is the usable case.
 
     Parameters
     ----------
@@ -180,16 +206,22 @@ def statsd_endpoint_from_environment(
 
     Returns
     -------
-    StatsdEndpoint | None
-        The endpoint to publish to, or ``None`` when the export is disabled.
+    EndpointSetting
+        ``None`` when unset, a :class:`MalformedSetting` when the value cannot
+        be parsed, or the parsed :class:`StatsdEndpoint`.
 
     Examples
     --------
-    >>> statsd_endpoint_from_environment({}) is None
+    An unset variable is ``None``:
+    >>> statsd_endpoint_setting({}) is None
     True
+    A usable value parses:
     >>> environment = {STATSD_ENDPOINT_VARIABLE: "collector:8126"}
-    >>> statsd_endpoint_from_environment(environment)
+    >>> statsd_endpoint_setting(environment)
     StatsdEndpoint(host='collector', port=8126)
+    A malformed value keeps its reason:
+    >>> statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: "host:notaport"}).error
+    'the StatsD endpoint ... has a non-numeric port'
     """
     values = os.environ if environment is None else environment
     expression = values.get(STATSD_ENDPOINT_VARIABLE, "")
@@ -198,9 +230,4 @@ def statsd_endpoint_from_environment(
     try:
         return parse_statsd_endpoint(expression)
     except ValueError as error:
-        _LOGGER.warning(
-            "disabling telemetry export; %s is invalid: %s",
-            STATSD_ENDPOINT_VARIABLE,
-            error,
-        )
-        return None
+        return MalformedSetting(expression, error)

@@ -201,14 +201,18 @@ trace context.
 - Filesystem usage percent is not exported, and that is a deliberate
   resolution of two issue requirements that conflict. The issue asks for a
   filesystem-usage series, and it also puts a change to the record vocabulary
-  out of scope; the records currently carry no usage counter, so a usage series
-  cannot be derived without adding one. This ADR keeps the vocabulary fixed,
-  because the cleanup tests and the secrecy guarantees are asserted against it,
-  and records the usage series as follow-up work in `rust-cleanup#56`'s
-  successor. Until then, pressure is observable through
-  `rust_cleanup_unresolved_pressure_span_total` and the
-  `rust_cleanup_recovery_watermark_span_total` outcomes, which report whether
-  reclamation kept up even though they do not report capacity.
+  out of scope. The bounded record fields carry no usage value: usage exists
+  only in the human-readable diagnostics line, never in an event record, and the
+  `filesystems` counter counts filesystems rather than reporting their
+  capacity. A usage series therefore cannot be derived without adding a field
+  to the vocabulary, which the issue rules out and the cleanup tests and the
+  secrecy guarantees are asserted against. This ADR keeps the vocabulary fixed
+  and records the usage series as follow-up work needing an explicit scope
+  change on the issue. The scope resolution is also recorded on
+  [issue #56](https://github.com/leynos/rust-cleanup/issues/56). Until then,
+  pressure is observable through `rust_cleanup_unresolved_pressure_span_total`
+  and the `rust_cleanup_recovery_watermark_span_total` outcomes, which report
+  whether reclamation kept up even though they do not report capacity.
 - One datagram is sent per line. A sweep emits tens of lines, far below any
   MTU, and batching is unnecessary.
 

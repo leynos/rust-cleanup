@@ -6,13 +6,16 @@ disabled, the reason is reported, and a sweep is never stopped by it.
 """
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from rust_cleanup.statsd_endpoint import (
     DEFAULT_STATSD_PORT,
     STATSD_ENDPOINT_VARIABLE,
+    MalformedSetting,
     StatsdEndpoint,
     parse_statsd_endpoint,
-    statsd_endpoint_from_environment,
+    statsd_endpoint_setting,
 )
 
 
@@ -63,35 +66,63 @@ def test_the_dataclass_rejects_a_port_outside_the_udp_range() -> None:
         StatsdEndpoint("host", 0)
 
 
-def test_an_unset_or_empty_variable_disables_the_export() -> None:
+def test_an_unset_or_empty_variable_is_not_configured() -> None:
     """An unconfigured host publishes nothing beyond its journal."""
-    assert statsd_endpoint_from_environment({}) is None, "an unset variable exported"
-    assert statsd_endpoint_from_environment({STATSD_ENDPOINT_VARIABLE: ""}) is None, (
-        "an empty variable exported"
+    assert statsd_endpoint_setting({}) is None, "an unset variable was configured"
+    assert statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: ""}) is None, (
+        "an empty variable was configured"
     )
-    assert (
-        statsd_endpoint_from_environment({STATSD_ENDPOINT_VARIABLE: "   "}) is None
-    ), "a blank variable exported"
+    assert statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: "   "}) is None, (
+        "a blank variable was configured"
+    )
 
 
 def test_a_configured_variable_supplies_the_endpoint() -> None:
     """A valid value is returned as the endpoint to publish to."""
-    endpoint = statsd_endpoint_from_environment({
-        STATSD_ENDPOINT_VARIABLE: "127.0.0.1:9126"
-    })
+    setting = statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: "127.0.0.1:9126"})
 
-    assert endpoint == StatsdEndpoint("127.0.0.1", 9126), "the endpoint was not read"
+    assert setting == StatsdEndpoint("127.0.0.1", 9126), "the endpoint was not read"
 
 
-def test_a_malformed_variable_disables_the_export_and_reports_why(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A typo costs metrics, never a sweep: the export is disabled and named."""
-    with caplog.at_level("WARNING", logger="rust_cleanup.statsd_endpoint"):
-        endpoint = statsd_endpoint_from_environment({
-            STATSD_ENDPOINT_VARIABLE: "host:notaport"
-        })
+def test_a_malformed_variable_is_distinct_from_an_unset_one() -> None:
+    """A typo is reported as malformed, not silently treated as unconfigured.
 
-    assert endpoint is None, "a malformed endpoint was accepted"
-    assert STATSD_ENDPOINT_VARIABLE in caplog.text, "the variable was not named"
-    assert "non-numeric port" in caplog.text, "the parse reason was not reported"
+    The parse failure is carried rather than logged here, so the composition
+    root decides what an operator sees and the parser stays free of policy.
+    """
+    setting = statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: "host:notaport"})
+
+    assert isinstance(setting, MalformedSetting), "a malformed value looked unset"
+    assert setting.value == "host:notaport", "the written value was not kept"
+    assert "non-numeric port" in str(setting.error), "the parse reason was lost"
+
+
+@given(
+    port=st.integers(min_value=1, max_value=65535),
+    host=st.text(
+        alphabet=st.characters(blacklist_characters=":[] \t\n"),
+        min_size=1,
+        max_size=40,
+    ),
+)
+def test_any_valid_port_and_colon_free_host_constructs(port: int, host: str) -> None:
+    """The dataclass accepts every port in range for any colon-free host."""
+    endpoint = StatsdEndpoint(host, port)
+
+    assert endpoint.port == port, "the port was altered"
+    assert endpoint.host == host, "the host was altered"
+
+
+@given(port=st.integers().filter(lambda value: not 1 <= value <= 65535))
+def test_any_port_outside_the_range_is_rejected(port: int) -> None:
+    """Every integer outside 1-65535 is refused, not clamped or wrapped."""
+    with pytest.raises(ValueError, match="outside 1-65535"):
+        StatsdEndpoint("collector", port)
+
+
+@given(port=st.integers(min_value=1, max_value=65535))
+def test_a_bare_host_round_trips_through_the_parser(port: int) -> None:
+    """A resolved endpoint renders and re-parses to the same host and port."""
+    endpoint = parse_statsd_endpoint(f"collector:{port}")
+
+    assert endpoint == StatsdEndpoint("collector", port), "the parser changed the value"

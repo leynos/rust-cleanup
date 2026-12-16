@@ -194,11 +194,15 @@ changing it:
   correlation token must never become one.
 - `statsd_lines.render_statsd_lines` is the single place a record becomes a
   series. It is pure, so the test suite pins names, values, and label sets
-  without a socket. `metrics.StatsdEventSink` only encodes and sends.
+  without a socket. `metrics.StatsdEventSink` only encodes and applies the
+  warn-once policy; `statsd_transport.UdpSender` owns resolution and the UDP
+  socket.
 - The export is composed once, in `metrics.configured_event_sink`, and wired by
-  the command line. Do not construct a StatsD sink anywhere deeper: the sweep
-  and the domain modules depend on `EventPort`, and a second wiring point would
-  let two invocations disagree about whether the export exists.
+  the command line, which passes `resolve_endpoint` so the name lookup happens
+  during startup and never inside the invocation lock. Do not construct a
+  StatsD sink anywhere deeper: the sweep and the domain modules depend on
+  `EventPort`, and a second wiring point would let two invocations disagree
+  about whether the export exists.
 - The sink fails soft by design. A send error warns once per invocation and is
   swallowed; propagating it would let a stopped collector change an exit status
   or abandon a sweep, which the safety contract forbids.
@@ -209,7 +213,9 @@ changing it:
 - The endpoint is deployment configuration read from
   `RUST_CLEANUP_STATSD_ENDPOINT`, not a TOML setting. It names where metrics
   go, not how the cleaner treats space, and keeping it out of the schema keeps
-  the two concerns separable.
+  the two concerns separable. `statsd_endpoint_setting` returns unset, a
+  `MalformedSetting` carrying the parse reason, or a parsed endpoint, so the
+  composition can report a typo without the parser logging anything itself.
 
 A missing export and a healthy recovery look different in the metrics, and the
 users' guide spells out which series answers which question. When a dashboard

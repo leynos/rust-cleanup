@@ -483,22 +483,23 @@ vocabulary label is dropped rather than written.
 
 Several series answer that question together:
 
-| Question                                         | Series                                                                            |
-| ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| Is the cleaner being invoked on schedule?        | `rate(rust_cleanup_invocation_span_total[15m])`                                   |
-| Is it completing real sweeps, not just starting? | `rate(rust_cleanup_sweep_span_total[15m])`                                        |
-| Did a sweep leave pressure unresolved?           | `increase(rust_cleanup_unresolved_pressure_span_total{outcome="unresolved"}[1h])` |
-| Is reclamation reaching its watermark?           | `increase(rust_cleanup_recovery_watermark_span_total{outcome="reached"}[1h])`     |
-| Is space actually being freed?                   | `sum(increase(rust_cleanup_deletion_deleted_total[1h]))`                          |
-| Is output being preserved instead of reclaimed?  | `sum(increase(rust_cleanup_filesystem_decision_protected_total[1h]))`             |
-| Are deletions failing?                           | `increase(rust_cleanup_deletion_failed_total[1h])`                                |
+| Question                                         | Series                                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Is the cleaner being invoked on schedule?        | `rate(rust_cleanup_invocation_span_total[15m])`                                              |
+| Is it completing real sweeps, not just starting? | `rate(rust_cleanup_sweep_span_total{dry_run="false",outcome=~"completed\|unresolved"}[15m])` |
+| Did a sweep leave pressure unresolved?           | `increase(rust_cleanup_unresolved_pressure_span_total{outcome="unresolved"}[1h])`            |
+| Is reclamation reaching its watermark?           | `increase(rust_cleanup_recovery_watermark_span_total{outcome="reached"}[1h])`                |
+| Is space actually being freed?                   | `sum(increase(rust_cleanup_deletion_deleted_total[1h]))`                                     |
+| Is output being preserved instead of reclaimed?  | `sum(increase(rust_cleanup_filesystem_decision_protected_total[1h]))`                        |
+| Are deletions failing?                           | `increase(rust_cleanup_deletion_failed_total[1h])`                                           |
 
 Use the two activity series together. An invocation can end in lock contention,
 a configuration error, or a dry run without completing a real sweep, so
 invocation activity alone can look healthy while nothing is being reclaimed.
-Alert separately on invocation activity ceasing and on
-`rust_cleanup_sweep_span_total` ceasing to increase, both over an interval
-longer than the configured schedule.
+The real-sweep series is filtered to `dry_run="false"` and the `completed` and
+`unresolved` outcomes, so a dry run or a failed sweep is excluded. Alert
+separately on invocation activity ceasing and on the filtered real-sweep series
+ceasing to increase, both over an interval longer than the configured schedule.
 
 Use `rust_cleanup_deletion_deleted_total` for space actually freed. It is
 emitted only on the real reclamation path. The filesystem-decision `deleted`
@@ -512,8 +513,16 @@ A run of unresolved-pressure results while the deletion counters stay near
 zero, and the protected counters climb, is the signal that reclamation cannot
 keep up: eligible space is being preserved, not reclaimed. Pair that with a
 rising `rust_cleanup_deletion_failed_total` to tell a permission or I/O problem
-from a policy problem. An absence of the series altogether indicates missing
-telemetry, for example because the exporter was never reached or scraped.
+from a policy problem.
+
+Do not read the absence of the deletion, recovery-watermark, or
+unresolved-pressure series as missing telemetry on its own. A healthy sweep
+with no filesystem candidates completes without emitting them. Diagnose missing
+telemetry from the scrape target's own health (`up`, or `statsd_exporter`'s
+`/-/healthy` endpoint) and from the invocation and real-sweep activity series,
+which a running cleaner emits on every invocation. Telemetry is missing when
+those activity series stop and the scrape target is down; a quiet sweep is a
+healthy sweep that had nothing to do.
 
 ### Enable the export
 

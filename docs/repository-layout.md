@@ -24,9 +24,11 @@ installed `rust-cleanup` command.
   build-tree leases and the `rust-cleanup-lease` command.
 - `receipts.py` writes bounded local decision receipts.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
-  lifecycle telemetry. `metrics.py` is the optional StatsD adapter over the
-  same sink port, `statsd_lines.py` derives its series from the record
-  vocabulary, and `statsd_endpoint.py` parses the deployment endpoint.
+  lifecycle telemetry. `metrics.py` composes the optional StatsD sink over the
+  same port and applies its warn-once policy, `statsd_lines.py` derives its
+  series from the record vocabulary, `statsd_endpoint.py` parses the deployment
+  setting into an unset, malformed, or usable outcome, and
+  `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests. `tests/fixtures/rust-cleanup.timer.j2` is

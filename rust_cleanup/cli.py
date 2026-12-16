@@ -21,7 +21,7 @@ from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.locking import advisory_lock, lock_path
-from rust_cleanup.metrics import configured_event_sink
+from rust_cleanup.metrics import configured_event_sink, resolve_endpoint
 from rust_cleanup.observability import (
     EventEmitter,
     EventPort,
@@ -379,7 +379,11 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     configure_logging()
-    events: EventPort = EventEmitter(sink=configured_event_sink())
+    # Resolve the endpoint here, before the lock is taken: this is the one
+    # place a name lookup is allowed, and it must not delay reclamation.
+    events: EventPort = EventEmitter(
+        sink=configured_event_sink(resolve=resolve_endpoint)
+    )
     correlation = new_correlation()
     span = Span()
     events.emit("invocation", "start", correlation=correlation)
