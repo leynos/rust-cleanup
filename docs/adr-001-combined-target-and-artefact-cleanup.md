@@ -91,11 +91,11 @@ model of hash-suffixed entries in `.fingerprint`, `deps`, `build`, and the
 profile root. The per-unit layout, which stable Cargo 1.100.1 writes by
 default, keeps each unit in `build/<package>/<hash>/` with `fingerprint`,
 `out`, and `run` members. Recognizing it is deliberate: a legacy-only scope
-would ratify a feature that reclaims nothing under the default Cargo of the
-target hosts. In a mixed profile each group belongs to one layout by grammar
-and hashes never join groups across layouts. Cargo-sweep 0.8.0 has no rule for
-the per-unit layout, so roadmap tasks 1.2.2 and 2.1.2 compare against the
-semantics restated in
+would ratify a feature that reclaims nothing under current stable Cargo by
+default. In a mixed profile each group belongs to one layout by grammar and
+hashes never join groups across layouts. Cargo-sweep 0.8.0 has no rule for the
+per-unit layout, so roadmap tasks 1.2.2 and 2.1.2 compare against the semantics
+restated in
 [design §11.2](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary),
 not against upstream output.
 
@@ -114,31 +114,31 @@ states each rule.
 ### Access-time evidence
 
 Fingerprint access time is an eviction heuristic, not a liveness oracle. The
-sweep establishes capability once per device, by matching the fingerprint
-directory's `st_dev` against `/proc/self/mountinfo` and cross-checking the
-`statvfs` flags, and classes each device as disabled, coalesced, strict, or
-unavailable. No filesystem type is certified at acceptance, so every partial
-candidate is preserved until roadmap 1.2.2 certifies a type with
-real-filesystem evidence; adding a type does not amend this ADR. Known-disabled
-or unavailable evidence, including any uncertified type, preserves partial
-candidates, and the TTL is never silently lengthened.
+sweep checks each mount once instead of keeping an approval list: strict and
+coalesced (`relatime`) mounts are both eligible, so partial cleanup runs
+wherever the scan roots reach. The mount is found from the mount ID of the
+opened fingerprint directory, which does not depend on `st_dev`, and
+cross-checked with `statvfs`. A mount with disabled access times, or with
+unreadable or conflicting evidence, preserves its partial candidates, and the
+run says which mount and why, so the user can remount with `relatime` or
+`strictatime`, or leave partial cleanup off. The TTL is never silently
+lengthened.
 
-Under `relatime` the kernel updates atime on a read only when the old atime is
-not newer than mtime or ctime, or is more than 24 hours old. A group that
-agents use continuously but Cargo never rewrites therefore has a recorded age
-that cycles through [0, 24 h). With an effective TTL `T` below 24 hours it is
-eligible for up to 24 h − `T` of every 24 hours: about 22 hours a day at the
-2-hour normal default, and more at the 10-minute and 2-minute defaults. Hot
-dependency groups are therefore routinely pruned between builds and rebuilt.
-That is rebuild cost, not a safety failure, because the build-tree lease, the
-profile guard, fresh process inspection, and member revalidation still exclude
-concurrent writers. This bound is the decisive input to roadmap 1.2.2's
-decision whether to certify any filesystem type for `relatime`.
+Under `relatime` a group that agents use continuously but Cargo never rewrites
+has a recorded age that cycles through [0, 24 h), so with an effective TTL `T`
+below 24 hours it is eligible for up to 24 h − `T` of every 24 hours: about 22
+hours a day at the 2-hour normal default, and more at the shorter defaults.
+Because partial cleanup is on by default once the feature is complete, such
+artefacts are routinely pruned between builds and rebuilt. That is rebuild
+cost, not a safety failure, because the build-tree lease, the profile guard,
+fresh process inspection, and member revalidation still exclude concurrent
+writers. Users who want fewer rebuilds can set a longer artefact `stale_after`,
+such as `2d`, or turn partial cleanup off with `enabled = false` or
+`--no-artefacts`.
 
-On btrfs, subvolume files report an anonymous `st_dev` that never matches a
-mountinfo entry, so the result is always unavailable and partial candidates are
-preserved. That conservative limitation is accepted; a different matching key
-would amend this ADR.
+The mount-ID lookup was checked on XFS, ext4, tmpfs, overlay, and 9p mounts,
+including bind mounts. No btrfs mount was available, so btrfs is unverified;
+roadmap 1.2.2 tests it.
 
 The per-unit age rule reads the newest access time among a unit's fingerprint
 children. It rests on a probe run on 2026-12-16 with Cargo 1.100.1 on a
@@ -210,9 +210,11 @@ The completed feature runs both strategies by default.
 `[cleanup.artefacts] enabled = false` and `--no-artefacts` restore
 whole-target-only selection
 ([design §11.3](design-doc.md#113-retention-policy-and-proposed-configuration)).
-Development previews may stay opt-in until roadmap 5.1.1. The default is
-unconditional: no later measurement gates it, a shortfall measured by roadmap
-4.2.2 is handled by amending this ADR, and so is any change to the default.
+Development previews may stay opt-in until roadmap 5.1.1. It applies to every
+target under the scan roots, with one global switch and no per-filesystem
+setting. The default is unconditional: no later measurement gates it, a
+shortfall measured by roadmap 4.2.2 is handled by amending this ADR, and so is
+any change to the default.
 
 ### Deferred scope
 
@@ -234,17 +236,18 @@ existing meaning; new group counters describe partial cleanup separately.
 
 Access times remain a recency heuristic, especially under `relatime`. Inherited
 short TTLs must not be silently widened to compensate. Known disabled or
-unavailable access-time evidence instead preserves partial candidates. Once a
-`relatime` type is certified, hot dependency groups are eligible for most of
-each day under sub-day TTLs and are rebuilt.
+unavailable access-time evidence instead preserves partial candidates. On
+`relatime` mounts, artefacts in constant use are eligible for most of each day
+under sub-day TTLs and are rebuilt; a longer artefact `stale_after` or turning
+partial cleanup off avoids that.
 
 Cargo internal layouts and locks can change. Unknown hashes, unsupported
 profiles, and uncertain guards may leave reclaimable space untouched. The
 compatibility rule is settled here; roadmap 1.2.1 certifies lock-protocol rows
-and roadmap 1.2.2 certifies filesystem types, and neither can infer correctness
-from one Cargo version or one successful lock experiment. The current
-whole-target concurrency limits remain documented rather than being hidden by
-the stronger partial-cleanup protocol.
+and roadmap 1.2.2 tests detection on common filesystems, and neither can infer
+correctness from one Cargo version or one successful lock experiment. The
+current whole-target concurrency limits remain documented rather than being
+hidden by the stronger partial-cleanup protocol.
 
 Partial cleanup also adds build-tree lease contention. A
 `rust-cleanup-lease --no-wait` workload that shares a unit is refused while a
