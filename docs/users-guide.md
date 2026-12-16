@@ -857,10 +857,32 @@ Discovery is a query in its own right, and it is reached through
 `omissions` are the candidates it deliberately declined, and `failures` counts
 the inspections that could not be completed. Read `scan.complete`, or its
 equivalent `scan.failures == 0`, before treating the target list as the whole
-tree. There is no function that returns a bare target list, because such a list
-cannot show whether the scan behind it succeeded. The sweep applies the same
-rule: an incomplete scan makes it refuse to delete anything and exit with
-status 1.
+tree. A caller that needs the count itself can read `scan.failures`. There is
+no function that returns a bare target list, because such a list cannot show
+whether the scan behind it succeeded. The sweep applies the same rule: an
+incomplete scan makes it refuse to delete anything and exit with status 1.
+
+### Migrating from find_target_dirs
+
+The former `find_target_dirs` helper is removed, and it is not available from
+`rust_cleanup`, `rust_cleanup.cleanup`, or `rust_cleanup.discovery`. An import
+of it now fails with `ImportError` rather than returning a list that looks
+complete. Replace each call with `scan_target_dirs` and read the field the
+caller needs:
+
+```python
+from rust_cleanup.discovery import scan_target_dirs
+
+scan = scan_target_dirs(root_path)
+if not scan.complete:
+    raise RuntimeError(f"discovery failed in {scan.failures} place(s)")
+targets = list(scan.targets)
+```
+
+That break is deliberate. The old signature could not report an incomplete
+scan, so a caller that only wanted a list had no way to notice one. Code that
+genuinely wants the paths and does not delete can still use `scan.targets`
+after checking `scan.complete`.
 
 `rust_cleanup.cleanup` is a compatibility facade that preserves the historical
 import path. It re-exports only the names in its own `__all__`, which omit

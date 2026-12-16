@@ -274,30 +274,18 @@ class TestDeleteDirectory:
         assert not captured.err, "the sweep should leave rendering to its caller"
 
 
-class TestScanTargetDirs:
-    """Marker-based discovery through the complete, failure-bearing scan."""
+class TestScanTraversal:
+    """Where the walk goes, once a directory is accepted as build output.
 
-    def test_finds_target_with_cachedir_tag(self, tmp_path: Path) -> None:
-        """Verify that a cache-marked target is discovered and complete."""
-        target = tmp_path / TARGET_DIR
-        target.mkdir()
-        (target / CACHEDIR_TAG).touch()
+    Which directories count as build output is the evidence rule, and
+    :mod:`test_cargo_discovery` pins it in both directions. Repeating that rule
+    here would state one contract twice, so these cases cover only traversal:
+    how many targets a root yields, which directories are skipped, and where
+    the walk stops.
+    """
 
-        scan = scan_target_dirs(tmp_path)
-        assert scan.complete, "the scan reported an inspection failure"
-        assert scan.targets == (target,), "the tagged target was not discovered"
-
-    def test_ignores_target_without_cachedir_tag(self, tmp_path: Path) -> None:
-        """Verify that an unmarked, evidence-free target is declined."""
-        target = tmp_path / TARGET_DIR
-        target.mkdir()
-
-        scan = scan_target_dirs(tmp_path)
-        assert scan.complete, "the scan reported an inspection failure"
-        assert not scan.targets, "an untagged target without evidence was discovered"
-
-    def test_finds_multiple_targets(self, tmp_path: Path) -> None:
-        """Verify that every tagged target below the root is discovered."""
+    def test_finds_every_target_below_the_root(self, tmp_path: Path) -> None:
+        """A root with several projects yields one target per project."""
         expected = []
         for i in range(3):
             project = tmp_path / f"project{i}"

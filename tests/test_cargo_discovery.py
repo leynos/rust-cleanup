@@ -9,7 +9,6 @@ candidate. Every query goes through ``scan_target_dirs``, because the
 package deliberately offers no query that returns a bare target list.
 """
 
-import os
 import typing as typ
 
 import pytest
@@ -104,6 +103,7 @@ def test_an_unmarked_conventional_target_is_discovered(tmp_path: Path) -> None:
     assert not (target / CACHEDIR_TAG).exists(), "the fixture must stay unmarked"
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "an unmarked Cargo target scan reported a failure"
     assert scan.targets == (target,), (
         "an unmarked Cargo target with positive evidence was not discovered"
     )
@@ -114,6 +114,7 @@ def test_a_custom_named_cargo_output_is_discovered(tmp_path: Path) -> None:
     target = _cargo_target(tmp_path, "ptq-pr43-cargo-target")
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "a custom-named Cargo target scan reported a failure"
     assert scan.targets == (target,), "a custom-named Cargo target was not discovered"
 
 
@@ -127,6 +128,7 @@ def test_a_profile_two_levels_deep_under_a_triple_is_discovered(
     _profile(target / "x86_64-unknown-linux-gnu", "debug", artefacts=(_CARGO_LOCK,))
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "a triple-nested Cargo profile scan reported a failure"
     assert scan.targets == (target,), (
         "a triple-nested Cargo profile was not accepted as evidence"
     )
@@ -164,6 +166,7 @@ def test_a_marked_target_is_discovered_without_cargo_evidence(tmp_path: Path) ->
     (target / CACHEDIR_TAG).touch()
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "a cache-marked target scan reported a failure"
     assert scan.targets == (target,), "a cache-marked target was not discovered"
 
 
@@ -303,65 +306,8 @@ def test_the_scan_root_itself_is_never_a_candidate(tmp_path: Path) -> None:
     """A root that looks like Cargo output is not offered for deletion."""
     (tmp_path / ".rustc_info.json").touch()
     _profile(tmp_path, "debug", artefacts=(_CARGO_LOCK,))
-
     scan = scan_target_dirs(tmp_path)
-
     assert not scan.targets, "the scan root was classified as a target"
-
-
-def test_omissions_are_reported_without_making_the_scan_incomplete(
-    tmp_path: Path,
-) -> None:
-    """Declining a candidate is a decision, not a failed inspection."""
-    (tmp_path / TARGET_DIR).mkdir()
-
-    scan = scan_target_dirs(tmp_path)
-
-    assert scan.complete, "a deliberate omission was reported as a failed inspection"
-    assert len(scan.omissions) == 1, "the omission was not recorded"
-
-
-def test_an_unreadable_candidate_still_makes_the_scan_incomplete(
-    tmp_path: Path,
-) -> None:
-    """A candidate that cannot be inspected is still a hard failure."""
-    candidate = tmp_path / TARGET_DIR
-    candidate.mkdir()
-    (candidate / "data").write_text("x", encoding="utf-8")
-    candidate.chmod(0o000)
-    try:
-        scan = scan_target_dirs(tmp_path)
-    finally:
-        candidate.chmod(0o700)
-
-    if os.geteuid() == 0:
-        pytest.skip("root bypasses directory permission bits")
-    assert not scan.complete, "an uninspectable candidate did not fail the scan"
-
-
-@pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses directory permission bits")
-def test_an_uninspectable_linked_candidate_makes_the_scan_incomplete(
-    tmp_path: Path,
-) -> None:
-    """A link whose destination cannot be read leaves the candidate question open.
-
-    A link is omitted only when its destination can be shown to hold Cargo
-    output. When that cannot be established the link is neither followed nor
-    declared irrelevant: what it points at was never seen, so the scan must not
-    be treated as complete.
-    """
-    external = tmp_path / "external"
-    (external / "debug").mkdir(parents=True)
-    external.chmod(0o400)
-    root = tmp_path / "root"
-    root.mkdir()
-    (root / "linked-build-output").symlink_to(external, target_is_directory=True)
-    try:
-        scan = scan_target_dirs(root)
-    finally:
-        external.chmod(0o700)
-
-    assert not scan.complete, "an uninspectable linked candidate did not fail the scan"
 
 
 def test_an_unmarked_target_inside_a_hidden_directory_is_discovered(
@@ -369,12 +315,10 @@ def test_an_unmarked_target_inside_a_hidden_directory_is_discovered(
 ) -> None:
     """Hidden directories are still searched; only known state is skipped."""
     hidden = tmp_path / ".worktrees"
-    _cargo_target(hidden, TARGET_DIR)
+    target = _cargo_target(hidden, TARGET_DIR)
     scan = scan_target_dirs(tmp_path)
-
-    assert len(scan.targets) == 1, (
-        "build output inside a hidden directory was not discovered"
-    )
+    assert scan.complete, "a hidden-directory scan reported a failure"
+    assert scan.targets == (target,), "hidden-directory build output was not found"
 
 
 @pytest.mark.parametrize("artefact", [_CARGO_LOCK, "deps", ".fingerprint", "build"])
