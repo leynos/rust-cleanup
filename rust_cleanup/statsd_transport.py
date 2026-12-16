@@ -41,6 +41,15 @@ class DatagramSender(typ.Protocol):
         ------
         OSError
             If the datagram cannot be sent.
+
+        Examples
+        --------
+        Any object with this method is a sender, so a test can record lines:
+        >>> class Capture:
+        ...     def send(self, payload, /):
+        ...         print(payload.decode())
+        >>> Capture().send(b"rust_cleanup.sweep.span:1|c")
+        rust_cleanup.sweep.span:1|c
         """
 
 
@@ -162,6 +171,8 @@ def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
 
     Examples
     --------
+    The endpoint is resolved here, so the call raises if its name cannot be
+    resolved, and the socket opens only on the first send:
     >>> from rust_cleanup.statsd_endpoint import StatsdEndpoint
     >>> sender = datagram_sender(StatsdEndpoint("127.0.0.1", 9125))
     >>> callable(sender.send)
