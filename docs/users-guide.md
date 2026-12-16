@@ -15,9 +15,12 @@ configuration keys and flags are not available yet.
 ## Install from a checkout
 
 The package requires Python 3.14 or newer on Linux. It reads `/proc` to inspect
-build processes and uses advisory filesystem locks. Its runtime dependencies
-are all in Python's standard library; Cargo is not required to run the cleaner.
-The commands below install the local checkout rather than a published package.
+build processes and uses advisory filesystem locks. Its one direct runtime
+dependency is [Cyclopts](https://cyclopts.readthedocs.io/), which parses the
+`rust-cleanup` command line; installing the package installs it and its own
+requirements. The rest is Python's standard library, and Cargo is not required
+to run the cleaner. The commands below install the local checkout rather than a
+published package.
 
 With [uv](https://docs.astral.sh/uv/), run from the repository root:
 
@@ -630,6 +633,15 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                 |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
+
+Short flags can be bundled (`-nv`), options accept `--name value` or
+`--name=value`, `--` ends the options so a path may start with a dash, and a
+repeated option keeps its last value. Options must be spelled in full: `--dry`
+is not an abbreviation of `--dry-run`. `--dry-run=false` and `--verbose=false`
+are accepted as explicit booleans, but there are no `--no-dry-run` or
+`--no-verbose` forms and no `--version`. Paths may appear before, between or
+after options. A usage error prints `rust-cleanup: error: ...` on standard
+error and exits 2; `--help` prints on standard output and exits 0.
 
 The managed launcher has its own reference:
 

@@ -1,8 +1,10 @@
 # Repository layout
 
-`rust_cleanup/` contains the standard-library-only cleanup tool. The public
-exports in `__init__.py` preserve the imported API, and `cli.py` implements the
-installed `rust-cleanup` command.
+`rust_cleanup/` contains the cleanup tool, whose only runtime dependency is
+Cyclopts. The public exports in `__init__.py` preserve the imported API.
+`cli.py` implements the installed `rust-cleanup` command, and
+`cli_arguments.py` holds its Cyclopts grammar, imported only when a command
+runs.
 
 - `scan_config.py`, `scan_root_expressions.py`, `roots.py`, and `xdg.py` resolve
   configuration and scan roots.

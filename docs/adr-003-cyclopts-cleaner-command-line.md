@@ -1,0 +1,87 @@
+# Architectural decision record (ADR) 003: Cyclopts for the cleaner's command line
+
+## Status
+
+Accepted, 2026-12-16. The `rust-cleanup` command parses its arguments with
+Cyclopts, which becomes the package's first runtime dependency. The lease
+launcher stays on argparse.
+
+## Date
+
+2026-12-16.
+
+## Context and problem statement
+
+The project's direction is to use Cyclopts for command-line interfaces and the
+XDG configuration directory for configuration. The XDG half already exists:
+`$XDG_CONFIG_HOME/rust-cleanup/config.toml`, falling back to the home
+directory. The cleaner's command line was still argparse, and the package had
+no runtime dependencies at all.
+
+The package ships two commands. `rust-cleanup` runs from a timer and from an
+operator's shell. `rust-cleanup-lease` wraps every Cargo invocation of a
+managed build, so its start-up cost is paid on each of those invocations, and
+it has no configuration.
+
+## Decision drivers
+
+- One command-line framework across the owner's projects.
+- Keep the operator-visible interface: option names, short forms, positional
+  paths, exit statuses, error placement, and the precedence of command line,
+  then configuration file, then defaults.
+- Keep the configuration file's strict validation and error messages.
+- Do not slow the lease launcher, or let a parser library into library users'
+  import path.
+
+## Options considered
+
+| Option                                               | Consequence                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Keep argparse for both commands.                     | No new dependency, but the owner's instruction is not met.                                  |
+| Move both commands to Cyclopts.                      | Adds Cyclopts and Rich to the launcher's start-up path for a command with no configuration. |
+| Move the cleaner only, importing Cyclopts lazily.    | Meets the instruction where configuration lives and leaves the launcher's start-up alone.   |
+| Also replace the configuration loader with Cyclopts. | Loses strict key validation, duration parsing, scan-root expressions, and error messages.   |
+
+## Decision outcome
+
+Move the cleaner only. `rust_cleanup/cli_arguments.py` owns the grammar and
+returns a typed `CliArguments`; `rust_cleanup/cli.py` keeps everything the
+arguments mean and imports the parser module only when `main` runs, so
+`import rust_cleanup` and the launcher never load Cyclopts.
+
+- Cyclopts is declared as `cyclopts>=4.25,<5` under `dependencies`, and the
+  lockfile records it. Its runtime closure is `attrs`, `docstring-parser`,
+  `rich`, `rich-rst`, `markdown-it-py`, `mdurl` and `pygments`, all under
+  permissive licences (MIT, BSD-2-Clause and Apache-2.0 for Cyclopts itself),
+  compatible with the project's ISC licence. `make audit` covers them.
+- The existing loader in `config_loading.py` stays. Cyclopts' TOML support
+  would supply parameter defaults per command, but this file has nested policy
+  tables, a `[scan]` section with root expressions, unknown-key rejection,
+  duration strings, and error text that operators and tests already depend on.
+  It also owns the command-line-over-file precedence. Replacing it would weaken
+  validation for no gain.
+- No environment-variable configuration is added.
+- Cyclopts' additions that would change the interface are disabled: there is no
+  `--version`, no `--no-<flag>` negation, and a repeated option keeps its last
+  value as before. Percentages keep Python's `int` strictness through a
+  converter, because Cyclopts' default would round `1.5` and accept `0x10`.
+- Usage errors are reported on standard error as `rust-cleanup: error: ...` and
+  exit 2; help goes to standard output and exits 0. Both end as `SystemExit`,
+  as before.
+
+### Deliberate changes
+
+- Long-option abbreviations such as `--dry` are no longer accepted. The error
+  suggests the full name.
+- `--dry-run=VALUE` and `--verbose=VALUE` are accepted with a boolean value.
+- Paths may follow options, so `PATH --dry-run PATH` works.
+- A lone `-` is a usage error (status 2) instead of a missing path (status 1).
+- Message wording for usage errors and the layout of `--help` differ.
+- `rust_cleanup.cleanup.build_parser` and `rust_cleanup.cli.build_parser` are
+  removed: Cyclopts has no parser object to return.
+
+## Consequences
+
+The package now needs network access to install its dependencies, which `uv` and
+`pip` already do for the development environment. A deployment that copies the
+source and runs `uv tool install` resolves them from the lockfile.

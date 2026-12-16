@@ -20,12 +20,16 @@ console entry point remains `rust-cleanup = rust_cleanup:main`. This repository
 retains its generated Python 3.14 baseline and quality tooling; the original
 package declared an older Python floor.
 
-The runtime uses only the Python standard library. Hypothesis supplies the
-imported property tests, Syrupy preserves the CLI snapshot contracts, and
-Jinja2 renders the timer acceptance fixture. Tests remain under top-level
-`tests/`. The subprocess locking test uses this repository's package root. The
-original Ansible timer template is retained under `tests/fixtures/` for the
-timer tests; Ansible provisioning remains in `dev-env-rocky`.
+The cleaner's command line is parsed with Cyclopts, the only runtime dependency
+(see [ADR 003](adr-003-cyclopts-cleaner-command-line.md)); the rest of the
+runtime uses the Python standard library, and the lease launcher stays on
+argparse. `rust_cleanup.cli` imports the parser module lazily so importing the
+package does not load Cyclopts. Hypothesis supplies the imported property
+tests, Syrupy preserves the CLI snapshot contracts, and Jinja2 renders the
+timer acceptance fixture. Tests remain under top-level `tests/`. The subprocess
+locking test uses this repository's package root. The original Ansible timer
+template is retained under `tests/fixtures/` for the timer tests; Ansible
+provisioning remains in `dev-env-rocky`.
 
 Ordinary tests do not modify systemd units. The host acceptance test requires
 `RUST_CLEANUP_HOST_ACCEPTANCE=1` and an available Linux systemd user manager.
