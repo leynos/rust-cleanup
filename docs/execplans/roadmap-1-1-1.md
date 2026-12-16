@@ -319,9 +319,10 @@ another.
   (688 passed, 1 skipped), `make nixie` exit 0, and `make markdownlint` exit 2
   with six MD013 line-length errors, all in this untracked plan file and none
   elsewhere, fixed before the plan was committed.
-- [ ] `EP-M1` plan committed; design §11.2 and §11.10 record supported shapes,
-  layouts, preservation, and deferred scope.
-- [ ] `EP-M2` design §11.7 records how atime capability is established.
+- [x] (2026-12-16) `EP-M1` plan committed; design §11.2 and §11.10 record
+  supported shapes, layouts, preservation, and deferred scope.
+- [x] (2026-12-16) `EP-M2` design §11.7 records how atime capability is
+  established, the `relatime` duty-cycle bound, and the btrfs limitation.
 - [ ] `EP-M3` design §11.6 records the cumulative profile-lock admission rule;
   §§11.4, 11.6, and 11.9 say "profile guard" where they meant it.
 - [ ] `EP-M4` design §§11.5–11.6, §11.8, §11.9, and Figure 2 record the

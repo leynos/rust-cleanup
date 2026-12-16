@@ -732,6 +732,52 @@ TTL relies on coalesced atime. Preserve partial candidates where access-time
 support is known disabled or cannot be established; whole-target policy is
 unaffected.
 
+Establish atime capability once per device that holds a candidate fingerprint
+directory, without opening fingerprint contents. Match the `st_dev` of the
+fingerprint directory, as `major:minor`, against field 3 of
+`/proc/self/mountinfo`. Every matching entry must agree on filesystem type and
+atime class, or the result is `unavailable`. Take the class from the
+`mountinfo` options (`noatime` is disabled, `relatime` is coalesced, neither is
+strict) and again from the `os.statvfs` flags (`ST_NOATIME` is disabled,
+`ST_RELATIME` is coalesced, neither is strict). The result is:
+
+- `disabled` when both sources say disabled; preserve partial candidates.
+- `coalesced` when both say coalesced and the filesystem type is certified for
+  `relatime`. Candidates are eligible at the inherited TTL, the report carries
+  the coalesced-confidence marker, and a sub-day effective TTL warns once per
+  filesystem.
+- `strict` when both say strict and the type is certified for `strictatime`.
+- `unavailable` otherwise, including an uncertified type, disagreeing sources,
+  read errors, and no or conflicting matches; preserve partial candidates.
+
+Certification is per filesystem type and per class. No type is certified at
+acceptance, so every partial candidate is preserved until roadmap 1.2.2
+certifies a type with real-filesystem evidence and records it in this
+subsection; adding a certified type does not amend ADR 001. Atime is read from
+regular-file children of the fingerprint directory, so `nodiratime` is
+irrelevant.
+
+Under `relatime` the kernel updates atime on a read only when the old atime is
+not newer than mtime or ctime, or is more than 24 hours old, so after the first
+read following a write it does not move again for up to 24 hours. A group that
+agents use continuously but Cargo never rewrites therefore has a recorded age
+that cycles through [0, 24 h). With an effective TTL `T` below 24 hours it is
+eligible for up to 24 h − `T` of every 24 hours: about 22 hours a day at the
+2-hour normal default, about 23 h 50 min at the 10-minute pressure default, and
+about 23 h 58 min at the 2-minute critical default. Hot dependency groups, the
+ones agents reuse most, are then routinely eligible and pruned between builds,
+then rebuilt by the next build that needs them. That is rebuild cost, not a
+safety failure: the build-tree lease, the acquired profile guard, fresh process
+inspection, and member revalidation still exclude concurrent writers. The TTL
+is not lengthened; the coalesced-confidence marker and the warning make the
+effect visible. This bound is the decisive input to roadmap 1.2.2's decision
+whether to certify any filesystem type for the `relatime` class.
+
+On btrfs, files in a subvolume report an anonymous `st_dev` that never matches a
+`mountinfo` entry, so the result is always `unavailable` and partial
+candidates are preserved. This is an accepted conservative limitation, and a
+different matching key would amend ADR 001.
+
 Reading metadata must not open fingerprint contents merely to calculate age.
 That can refresh the evidence the cleaner is trying to measure. Empty,
 unreadable, non-regular, or future-dated evidence receives an explicit result;
