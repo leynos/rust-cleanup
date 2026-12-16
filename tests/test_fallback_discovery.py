@@ -11,6 +11,7 @@ rustc write, so no toolchain is required, and every repository is real, so Git's
 answer is the answer a host would receive.
 """
 
+import contextlib
 import os
 import typing as typ
 
@@ -237,3 +238,41 @@ def test_the_survey_reports_every_family_it_found(tmp_path: Path) -> None:
     assert observation.families == {"fingerprint", "rustc-output", "incremental"}, (
         f"the survey reported the wrong families: {sorted(observation.families)}"
     )
+
+
+def _descend_chain(start: Path, depth: int) -> None:
+    """Create ``depth`` nested directories below ``start``, one level at a time.
+
+    Building each level relative to the previous one avoids constructing an
+    absolute path that exceeds ``PATH_MAX``. A filesystem that refuses a level
+    simply bounds the chain shorter than requested, which the caller tolerates.
+    """
+    current = os.open(start, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for index in range(depth):
+            os.mkdir(f"level{index}", dir_fd=current)
+            os.close(current)
+            current = os.open(
+                f"level{index}", os.O_RDONLY | os.O_DIRECTORY, dir_fd=current
+            )
+    finally:
+        os.close(current)
+
+
+@requires_git
+def test_a_deep_directory_chain_does_not_raise(tmp_path: Path) -> None:
+    """A deep chain is surveyed without exhausting the interpreter stack.
+
+    Six hundred nested directories exceed the default recursion limit but stay
+    far below the entry budget, so an iterative walk must classify the tree and
+    an unreadable deep candidate must decline rather than raise.
+    """
+    repository = init_repository(tmp_path / "repo")
+    candidate = build_candidate(repository, "fingerprint", "metadata")
+    deep = candidate / "debug"
+    with contextlib.suppress(OSError):
+        _descend_chain(deep, 600)
+
+    reason = _omission_reason(repository, candidate)
+
+    assert reason is None, f"the deep chain was declined: {reason!r}"

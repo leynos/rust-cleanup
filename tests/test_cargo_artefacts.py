@@ -297,3 +297,21 @@ def test_read_prefix_refuses_a_fifo(tmp_path: Path) -> None:
     assert read_prefix(fifo, 16) is None, (
         "a FIFO supplied a prefix instead of being refused"
     )
+
+
+def test_a_deeply_nested_fingerprint_document_is_rejected(tmp_path: Path) -> None:
+    """A document that trips the decoder's nesting guard is not evidence.
+
+    The bytes stay under the cap, but Python's JSON decoder refuses a deeply
+    nested array. That refusal must decline the record rather than escape as an
+    exception.
+    """
+    profile = tmp_path / "debug"
+    record_dir = profile / ".fingerprint" / "demo-0123456789abcdef"
+    record_dir.mkdir(parents=True)
+    nested = "[" * 100_000 + "]" * 100_000
+    (record_dir / "lib-demo.json").write_text(nested, encoding="utf-8")
+
+    assert not cargo_artefacts.has_fingerprint_record(profile), (
+        "a deeply nested document was accepted"
+    )

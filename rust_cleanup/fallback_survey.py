@@ -147,60 +147,69 @@ def _crosses_device(child: Path, device: int) -> bool:
         return True
 
 
-def _walk(directory: Path, device: int, survey: _Survey) -> None:
-    """Classify ``directory`` and descend into every plain child directory.
+def _walk(root: Path, device: int, survey: _Survey) -> None:
+    """Classify every directory below ``root`` with an explicit work stack.
+
+    A work stack, rather than recursive descent, keeps a deep chain of ordinary
+    directories from raising ``RecursionError``: a candidate can hold many
+    nested directories well below the entry budget and still exhaust the
+    interpreter stack. The veto and entry-budget checks are unchanged.
 
     Parameters
     ----------
-    directory : pathlib.Path
-        Directory being surveyed.
+    root : pathlib.Path
+        Candidate root being surveyed.
     device : int
         Device the candidate lives on, compared against every directory.
     survey : _Survey
         Accumulator receiving the facts, including failures.
+    """
+    pending = [root]
+    while pending and not survey.vetoed:
+        directory = pending.pop()
+        try:
+            entries = scan_entries(directory)
+        except OSError:
+            survey.unreadable = True
+            return
+        survey.entries += len(entries)
+        names = {entry.name for entry in entries}
+        _record_names(names, survey)
+        if survey.vetoed:
+            return
+        _record_families(directory, names, survey)
+        below = _child_directories(directory, entries, device, survey)
+        if below is None:
+            return
+        pending.extend(below)
 
-    Raises
-    ------
-    OSError
-        If ``directory`` exists but cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - scan_entries raises it.
-    try:
-        entries = scan_entries(directory)
-    except OSError:
-        survey.unreadable = True
-        return
-    survey.entries += len(entries)
-    names = {entry.name for entry in entries}
-    _record_names(names, survey)
-    if survey.vetoed:
-        return
-    _record_families(directory, names, survey)
-    _descend(directory, entries, device, survey)
 
-
-def _descend(
+def _child_directories(
     directory: Path, entries: tuple[Entry, ...], device: int, survey: _Survey
-) -> None:
-    """Walk every plain child directory of ``directory``.
+) -> list[Path] | None:
+    """Return the plain child directories to survey next.
 
-    Raises
-    ------
-    OSError
-        If a child directory exists but cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _walk propagates it.
+    A symbolic link or a cross-device directory sets the matching veto and
+    stops the walk, because the candidate is already declined.
+
+    Returns
+    -------
+    list[pathlib.Path] | None
+        The child directories to visit, or ``None`` when a veto ended the walk.
+    """
+    below: list[Path] = []
     for entry in entries:
         if entry.is_symlink:
             survey.has_symlink = True
-            return
+            return None
         if not entry.is_dir:
             continue
         child = directory / entry.name
         if _crosses_device(child, device):
             survey.has_cross_device = True
-            return
-        _walk(child, device, survey)
-        if survey.vetoed:
-            return
+            return None
+        below.append(child)
+    return below
 
 
 def _git_view(path: Path, query: GitOwnership) -> str:

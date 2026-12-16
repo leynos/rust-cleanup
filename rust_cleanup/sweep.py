@@ -41,7 +41,7 @@ from rust_cleanup.observability import (
 )
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
-from rust_cleanup.provenance_store import ProvenanceStore
+from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.run import CleanupRun
@@ -125,12 +125,10 @@ class _CleanupSweep:
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory or delete_directory
         )
-        self.provenance = run.provenance or ProvenanceStore()
         # The default checker consults the provenance store, so a verified
-        # record can substitute for exactly one missing artefact family.
-        self.fallback_checker: FallbackChecker = (
-            run.fallback or fallback_survey.checker_for(self.provenance)
-        )
+        # record can substitute for exactly one missing artefact family. The
+        # store is adopted once the state store is known, so defer wiring.
+        self.fallback_checker: FallbackChecker | None = run.fallback
 
     def _adopt_run_ports(self, run: CleanupRun) -> None:
         """Adopt the clock, telemetry, and state ports ``run`` injects."""
@@ -141,6 +139,13 @@ class _CleanupSweep:
         self.store = run.state_store or StateStore()
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
         state_directory = self.store.path.parent
+        # A default provenance store follows the adopted state store, so an
+        # injected state location keeps its records beside it.
+        self.provenance = run.provenance or ProvenanceStore(
+            state_directory / PROVENANCE_DIR_NAME
+        )
+        if self.fallback_checker is None:
+            self.fallback_checker = fallback_survey.checker_for(self.provenance)
         # The registry identity is shared with the launcher, which always
         # derives it from the environment; receipts must not split it.
         self.lease_guard = run.lease_guard or LeaseRegistry()

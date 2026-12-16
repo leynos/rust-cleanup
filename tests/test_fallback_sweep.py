@@ -14,15 +14,22 @@ and deletion, the re-check's fresh survey declines it.
 import shutil
 import typing as typ
 
+import pytest
 from ext4_support import requires_git
-from fallback_support import partial_target
+from fallback_support import (
+    add_source_marker,
+    partial_target,
+    remove_fingerprint_family,
+)
 from git_repo_support import init_repository
 from sweep_support import inert_sweep
 
+from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.discovery import fallback_check
 from rust_cleanup.evidence import DeclineReasonChecker
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 _EVIDENCE = DeclineReasonChecker(fallback=fallback_check)
@@ -105,4 +112,105 @@ def test_the_recheck_declines_a_directory_now_holding_a_symlink(
 
     assert _EVIDENCE(candidate.resolve()) == "fallback-symlink", (
         "a directory that gained a symlink was still admitted"
+    )
+
+
+class _MutateOnce:
+    """A detector that changes the candidate on its first query.
+
+    The reclaimer builds a fresh detector immediately before each deletion and
+    asks it whether the target is free. Running a mutation here therefore lands
+    between discovery and the pre-deletion evidence re-check, which is exactly
+    the interval the re-check exists to close.
+    """
+
+    def __init__(self, mutate: cabc.Callable[[Path], None]) -> None:
+        """Bind the change applied on the first query."""
+        self._mutate = mutate
+        self._done = False
+
+    def detect(self, target_path: Path) -> BuildStatus:
+        """Apply the change once, then report the target free.
+
+        Parameters
+        ----------
+        target_path : Path
+            Target path the caller asks about.
+
+        Returns
+        -------
+        BuildStatus
+            Always ``FREE``, so the evidence check is the one that decides.
+        """
+        if not self._done:
+            self._done = True
+            self._mutate(target_path)
+        return BuildStatus.FREE
+
+
+def _remove_all_families(target: Path) -> None:
+    """Remove every validated family from the candidate.
+
+    Both containers go, so no live family remains. A matched provenance
+    record is one unit, and one unit is below the documented minimum, so the
+    re-check must decline even though the sweep recorded the directory.
+    """
+    shutil.rmtree(target / "debug" / "deps")
+    remove_fingerprint_family(target)
+
+
+def _add_symlink(target: Path) -> None:
+    """Add a symbolic link to the candidate."""
+    outside = target.parent / "outside"
+    outside.mkdir()
+    (target / "escape").symlink_to(outside, target_is_directory=True)
+
+
+_MUTATIONS = {
+    "source-marker": add_source_marker,
+    "families-removed": _remove_all_families,
+    "symlink-added": _add_symlink,
+}
+
+
+@requires_git
+@pytest.mark.parametrize("mutate", _MUTATIONS.values(), ids=_MUTATIONS.keys())
+def test_a_change_between_discovery_and_deletion_preserves_the_candidate(
+    tmp_path: Path, mutate: cabc.Callable[[Path], None]
+) -> None:
+    """The sweep re-checks a fallback candidate's evidence before deleting it.
+
+    The mutation runs during the pre-deletion build check, after discovery has
+    already offered the candidate. A sweep that reused discovery's answer would
+    delete it; a sweep that re-applies the fallback preserves it and records
+    ``evidence-lost``.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Test directory the repository is created under.
+    mutate : collections.abc.Callable[[pathlib.Path], None]
+        Change applied to the candidate after discovery.
+    """
+    repository = init_repository(tmp_path / "repo")
+    candidate = partial_target(repository)
+
+    def factory() -> _MutateOnce:
+        """Return one detector that mutates the candidate only once.
+
+        Returns
+        -------
+        _MutateOnce
+            The single detector shared by the planning and deletion checks, so
+            the change lands exactly once, after discovery.
+        """
+        return detector
+
+    detector = _MutateOnce(mutate)
+    outcome = inert_sweep(repository, tmp_path, detector_factory=factory)
+
+    assert outcome.deleted == 0, "a candidate whose evidence changed was deleted"
+    assert candidate.exists(), "the changed candidate was removed"
+    assert outcome.protection_reasons["evidence-lost"] == 1, (
+        f"the re-check did not record lost evidence: {outcome.protection_reasons!r}"
     )

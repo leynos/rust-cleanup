@@ -122,3 +122,27 @@ def track_a_descendant(repository: Path, candidate: Path) -> Path:
     tracked.write_text("keep", encoding="utf-8")
     track(repository, str(tracked.relative_to(repository)))
     return tracked
+
+
+def add_source_marker(target: Path) -> None:
+    """Write a manifest into a candidate, turning it into a checkout.
+
+    Parameters
+    ----------
+    target : Path
+        Candidate directory that gains a ``Cargo.toml``.
+    """
+    (target / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+
+
+def remove_fingerprint_family(candidate: Path) -> None:
+    """Delete the candidate's Cargo fingerprint family.
+
+    Parameters
+    ----------
+    candidate : Path
+        Candidate whose ``debug/.fingerprint`` container is removed.
+    """
+    import shutil
+
+    shutil.rmtree(candidate / "debug" / ".fingerprint")

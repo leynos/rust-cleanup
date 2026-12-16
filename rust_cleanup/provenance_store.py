@@ -18,7 +18,7 @@ import secrets
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.atomic_publish import link_into_place, open_temporary, write_all
+from rust_cleanup.atomic_publish import open_temporary, write_all
 from rust_cleanup.bounded_reads import opened_regular
 from rust_cleanup.lease_sidecar import digest
 from rust_cleanup.private_directory import (
@@ -209,7 +209,7 @@ class ProvenanceStore:
                 os.close(descriptor)
 
     def _publish(self, descriptor: int, temporary: str, record: OutputRecord) -> bool:
-        """Write ``record`` to a temporary file and link it into place.
+        """Write ``record`` to a temporary file and replace the final name.
 
         Returns
         -------
@@ -230,25 +230,31 @@ class ProvenanceStore:
             with contextlib.suppress(OSError):
                 os.close(handle)
         final = _record_name(record.path)
-        linked = written and self._link(temporary, final, descriptor)
+        replaced = written and self._replace(temporary, final, descriptor)
         with contextlib.suppress(OSError):
             os.unlink(temporary, dir_fd=descriptor)
-        return linked and self.read(record.path) == record
+        return replaced and self.read(record.path) == record
 
     @staticmethod
-    def _link(temporary: str, final: str, descriptor: int) -> bool:
-        """Link the complete temporary record to its final name.
+    def _replace(temporary: str, final: str, descriptor: int) -> bool:
+        """Atomically replace the final record with the complete temporary file.
+
+        A stale record for a recreated directory occupies the same digest name.
+        ``os.replace`` swaps the complete temporary file over it, so the store
+        records the new identity rather than leaving the old record to fail
+        every later comparison. If the replacement fails, the previous record is
+        left in place.
 
         Returns
         -------
         bool
-            Whether the link exists afterwards. A filesystem that refuses the
-            link is reported as a failed enrolment, never as a stored record.
+            Whether the final name now holds the new record.
         """
         try:
-            return link_into_place(Path(temporary), Path(final), descriptor)
+            os.replace(temporary, final, src_dir_fd=descriptor, dst_dir_fd=descriptor)
         except OSError:
             return False
+        return True
 
     def retire(self, directory: Path) -> None:
         """Remove the record for ``directory``, if one exists.

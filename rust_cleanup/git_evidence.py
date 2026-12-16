@@ -38,7 +38,7 @@ _TIMEOUT_SECONDS = 20
 # Variables Git uses to redirect repository discovery. A caller's environment
 # must not point the query at a different repository than the one enclosing the
 # candidate.
-_REDIRECTING_VARIABLES = frozenset({
+REDIRECTING_VARIABLES = frozenset({
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_CEILING_DIRECTORIES",
     "GIT_COMMON_DIR",
@@ -72,7 +72,7 @@ class GitOwnership(typ.Protocol):
         """
 
 
-def _git_environment() -> dict[str, str]:
+def git_environment() -> dict[str, str]:
     """Return an environment that queries the repository enclosing the path.
 
     Returns
@@ -84,7 +84,7 @@ def _git_environment() -> dict[str, str]:
     environment = {
         name: value
         for name, value in os.environ.items()
-        if name not in _REDIRECTING_VARIABLES
+        if name not in REDIRECTING_VARIABLES
     }
     environment["GIT_OPTIONAL_LOCKS"] = "0"
     environment["GIT_TERMINAL_PROMPT"] = "0"
@@ -138,7 +138,7 @@ def _invoke(
         return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed absolute argv.
             [executable, *arguments],
             cwd=directory,
-            env=_git_environment(),
+            env=git_environment(),
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=_TIMEOUT_SECONDS,

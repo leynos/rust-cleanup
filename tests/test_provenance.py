@@ -201,6 +201,30 @@ def test_record_for_declines_an_unidentifiable_directory(tmp_path: Path) -> None
 
 
 @requires_ext4
+@requires_ext4
+def test_a_stale_record_is_replaced_not_left_in_place(tmp_path: Path) -> None:
+    """Re-enrolling a replaced directory rewrites its record.
+
+    A recreated directory keeps the same canonical path and therefore the same
+    record name, but its identity differs. The store must replace the stale
+    document rather than treat the existing name as success.
+    """
+    ext4_or_skip(tmp_path)
+    candidate = tmp_path / "target"
+    candidate.mkdir()
+    store = _store(tmp_path)
+    assert store.enrol(candidate) is not None, "the fixture was not recorded"
+
+    _recreate(candidate)
+    replacement = store.enrol(candidate)
+
+    assert replacement is not None, "the recreated directory was not recorded"
+    assert store.read(candidate) == replacement, "the stale record was not replaced"
+    assert revalidate(replacement, candidate).matched, (
+        "the replaced record did not revalidate"
+    )
+
+
 def test_enrolment_is_idempotent(tmp_path: Path) -> None:
     """Enrolling a matching directory twice leaves one unchanged record."""
     ext4_or_skip(tmp_path)
@@ -229,16 +253,16 @@ def test_a_failed_enrolment_leaves_no_record(
     store = _store(tmp_path)
 
     def refuse(*_args: object, **_kwargs: object) -> int:
-        """Fail the atomic link, as a full or read-only filesystem would.
+        """Fail the atomic replace, as a full or read-only filesystem would.
 
         Raises
         ------
         OSError
-            Always, standing in for a filesystem that refuses the link.
+            Always, standing in for a filesystem that refuses the replace.
         """
-        raise OSError(5, "cannot link")
+        raise OSError(5, "cannot replace")
 
-    monkeypatch.setattr("rust_cleanup.provenance_store.link_into_place", refuse)
+    monkeypatch.setattr("rust_cleanup.provenance_store.os.replace", refuse)
 
     assert store.enrol(candidate) is None, "a failed enrolment reported success"
     assert store.read(candidate) is None, "a failed enrolment left a usable record"

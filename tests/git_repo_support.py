@@ -7,10 +7,11 @@ Every repository is created with an explicit identity and auto-gc disabled, so
 the suite never depends on the host's global Git configuration.
 """
 
-import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - building Git fixtures is the purpose.
 import typing as typ
+
+from rust_cleanup.git_evidence import git_environment
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -29,6 +30,10 @@ _GIT_ENVIRONMENT = {
     "GIT_TERMINAL_PROMPT": "0",
     "LC_ALL": "C",
 }
+
+# The adapter owns the set of variables that redirect Git's repository
+# discovery; reusing it keeps the fixtures answering about the repository they
+# create, not one the caller's environment names.
 
 
 def git(repository: Path, *arguments: str) -> str:
@@ -71,12 +76,16 @@ def git(repository: Path, *arguments: str) -> str:
 def _environment() -> dict[str, str]:
     """Return a Git environment isolated from the host's global configuration.
 
+    The production adapter already strips the redirection variables, so the
+    fixture extends its environment with the extra isolation the fixtures need
+    rather than repeating the strip.
+
     Returns
     -------
     dict[str, str]
-        The current environment with home-level Git configuration disabled.
+        The adapter's environment with home-level Git configuration disabled.
     """
-    return {**os.environ, **_GIT_ENVIRONMENT}
+    return {**git_environment(), **_GIT_ENVIRONMENT}
 
 
 def init_repository(root: Path, *, ignore: str = "target/\n") -> Path:

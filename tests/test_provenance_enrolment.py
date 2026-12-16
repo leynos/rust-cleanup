@@ -16,6 +16,7 @@ import pytest
 from cargo_fixture_support import write_fingerprint_record
 from deletion_support import RecordingDeleter
 from ext4_support import ext4_or_skip, requires_ext4, requires_git
+from fallback_support import add_source_marker, remove_fingerprint_family
 from git_repo_support import init_repository
 from provenance_support import enroled_store
 from provenance_support import store_in as _store
@@ -115,29 +116,19 @@ def _enroled_candidate(tmp_path: Path) -> tuple[Path, ProvenanceStore]:
     return candidate, enroled_store(tmp_path, candidate)
 
 
-def _add_source_marker(candidate: Path) -> None:
-    """Turn the candidate into a checkout after enrolment."""
-    (candidate / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
-
-
 def _replace_with_a_lone_family(candidate: Path) -> None:
     """Replace the candidate, keeping one family, so its identity changes."""
     shutil.rmtree(candidate)
     write_fingerprint_record(candidate / "debug")
 
 
-def _remove_every_family(candidate: Path) -> None:
-    """Strip the candidate's only family, leaving an empty profile."""
-    shutil.rmtree(candidate / "debug" / ".fingerprint")
-
-
 # Each case mutates the enroled candidate and states what the rule must then
 # answer. A record that still matches is the only accepted case.
 MUTATIONS = {
     "unchanged": (None, None),
-    "source-marker": (_add_source_marker, "fallback-source-marker"),
+    "source-marker": (add_source_marker, "fallback-source-marker"),
     "replaced": (_replace_with_a_lone_family, "fallback-insufficient-evidence"),
-    "family-removed": (_remove_every_family, "fallback-insufficient-evidence"),
+    "family-removed": (remove_fingerprint_family, "fallback-insufficient-evidence"),
 }
 
 

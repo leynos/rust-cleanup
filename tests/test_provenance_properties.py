@@ -41,24 +41,55 @@ class Facts(typ.NamedTuple):
         Whether the live path resolves.
     same_path : bool
         Whether it resolves to the recorded path.
-    same_identity : bool
-        Whether the live identity equals the recorded identity.
     readable : bool
         Whether the live identity can be read at all.
+    mismatch : str
+        Which recorded identity field differs: ``device``, ``inode``,
+        ``generation``, or ``none``. Each field is varied independently, so a
+        regression that stops comparing one of them is observable.
     """
 
     resolves: bool
     same_path: bool
-    same_identity: bool
     readable: bool
+    mismatch: str
+
+    def identity(self) -> DirectoryIdentity | None:
+        """Return the live identity this case presents.
+
+        Returns
+        -------
+        DirectoryIdentity | None
+            The live identity with exactly one field changed when ``mismatch``
+            names it, the recorded identity when ``mismatch`` is ``none``, or
+            ``None`` when the identity cannot be read.
+        """
+        if not self.readable:
+            return None
+        recorded = {
+            "device": _RECORD.device,
+            "inode": _RECORD.inode,
+            "generation": _RECORD.generation,
+        }
+        if self.mismatch in recorded:
+            recorded[self.mismatch] += 1
+        return DirectoryIdentity(
+            recorded["device"], recorded["inode"], recorded["generation"], 1
+        )
+
+
+_MISMATCHES = ("none", "device", "inode", "generation")
 
 
 @settings(max_examples=200, deadline=None)
 @given(
     exists=st.booleans(),
-    facts=st.tuples(st.booleans(), st.booleans(), st.booleans(), st.booleans()).map(
-        lambda values: Facts(*values)
-    ),
+    facts=st.tuples(
+        st.booleans(),
+        st.booleans(),
+        st.booleans(),
+        st.sampled_from(_MISMATCHES),
+    ).map(lambda values: Facts(*values)),
 )
 def test_revalidation_reports_the_first_differing_fact(
     *, exists: bool, facts: Facts
@@ -78,13 +109,7 @@ def test_revalidation_reports_the_first_differing_fact(
     """
     record = _RECORD if exists else None
     live_path = _RECORD.path if facts.same_path else _OTHER
-    live_identity: DirectoryIdentity | None = (
-        DirectoryIdentity(1, 2, 3, 1)
-        if facts.same_identity
-        else DirectoryIdentity(1, 2, 4, 1)
-    )
-    if not facts.readable:
-        live_identity = None
+    live_identity = facts.identity()
 
     def scripted_resolve(path: Path) -> Path | None:
         """Resolve the candidate to the scripted path, or report failure.
@@ -125,7 +150,7 @@ def _expected_reason(*, exists: bool, facts: Facts) -> str | None:
         return RECORD_PATH_CHANGED
     if not facts.readable:
         return RECORD_UNREADABLE
-    if not facts.same_identity:
+    if facts.mismatch != "none":
         return RECORD_IDENTITY_CHANGED
     return None
 

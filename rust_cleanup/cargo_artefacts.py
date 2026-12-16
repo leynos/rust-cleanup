@@ -97,8 +97,10 @@ def is_fingerprint_record(data: bytes | None) -> bool:
         return False
     try:
         document = json.loads(data.decode("utf-8"))
-    except UnicodeError, ValueError:
+    except UnicodeError, ValueError, RecursionError:
         # ValueError covers JSONDecodeError and the integer-conversion limit.
+        # RecursionError covers a deeply nested document that stays under the
+        # byte cap but trips the decoder's own nesting guard.
         return False
     return isinstance(document, dict) and set(document) >= FINGERPRINT_KEYS
 

@@ -225,6 +225,17 @@ with 1 platform skip; lint, typecheck, dead code, duplication, markdownlint,
 spelling, nixie, and audit are green). The fallback is on by default in a
 sweep, and deleting through a real repository works end to end.
 
+- D5. Decision: keep `ctypes` as the mechanism for `name_to_handle_at`, and
+  record why it is not the prohibited use of `ctypes`. Rationale: the Python
+  standard library exposes no other route to the ext4 `i_generation`, which is
+  the only cheap fact that detects inode reuse. The prohibition targets
+  `ctypes` used to reach arbitrary native code; this binding calls two fixed
+  libc symbols with fixed signatures, is imported lazily, and fails closed on
+  any platform that lacks them. No dependency is added, and the alternative —
+  an inode-only comparison — is explicitly forbidden by the plan because it
+  cannot detect a replacement. Reviewed 2026-12-17; kept. Date/Author:
+  2026-12-17, implementer.
+
 ## Context and orientation
 
 Base revision: `7879c7d`.
@@ -466,9 +477,19 @@ No new dependency is authorized.
 
 Every step is additive and re-runnable. Provenance enrolment is idempotent: an
 existing matching record is left untouched, a mismatched record is replaced
-only by a full successful write. Deleting
-`$XDG_STATE_HOME/rust-cleanup/provenance` restores the previous behaviour
-exactly.
+only by a full, atomic write.
+
+Deleting `$XDG_STATE_HOME/rust-cleanup/provenance` disables only provenance
+substitution. It does not restore the previous classifier: the fallback still
+admits a Git-ignored candidate with no veto and two live artefact families, and
+the base classifier still accepts marked output and `.rustc_info.json` layouts.
+A candidate that needed a record as its second evidence unit is declined once
+the record is gone, which is the intended conservative direction.
+
+Restoring the previous classifier outright is a code-level rollback: revert to
+the revision before this change, which removes the fallback and its provenance
+wiring together. No supported runtime switch restores the old behaviour while
+keeping the new code.
 
 ## Artefacts and notes
 
