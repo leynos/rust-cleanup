@@ -10,13 +10,12 @@ listen on.
 """
 
 from pathlib import Path
-from unittest import mock
 
 import pytest
-from conftest import InactiveBuilds, make_target, recorded_lines
+from conftest import recorded_lines
+from metrics_invocation_support import run_dry_sweep
+from metrics_support import RecordingSender, arrange_stale_target
 
-from rust_cleanup import cli, metrics, sweep
-from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.observability import EVENT_PREFIX
 from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
 
@@ -25,60 +24,20 @@ _DROP_IN = _UNITS / "rust-cleanup.service.d" / "10-metrics.conf"
 _EXPORTER_UNIT = _UNITS / "rust-cleanup-statsd-exporter.service"
 
 
-class CapturingSender:
-    """Capture the metric lines the command line publishes.
-
-    Attributes
-    ----------
-    payloads : list[bytes]
-        Every datagram the sink offered, in order.
-    """
-
-    def __init__(self) -> None:
-        """Start with no captured payloads."""
-        self.payloads: list[bytes] = []
-
-    def send(self, payload: bytes, /) -> None:
-        """Capture one encoded metric line.
-
-        Parameters
-        ----------
-        payload : bytes
-            One encoded StatsD line.
-        """
-        self.payloads.append(payload)
-
-    def lines(self) -> list[str]:
-        """Return the captured lines as text.
-
-        Returns
-        -------
-        list[str]
-            The decoded payloads in send order.
-        """
-        return [payload.decode("utf-8") for payload in self.payloads]
-
-
 @pytest.fixture(autouse=True)
-def _isolate_xdg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Point every XDG lookup at ``tmp_path`` for the duration of one test.
+def _isolate_xdg(isolate_xdg: None) -> None:
+    """Request the shared XDG isolation for every case in this module."""
 
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that sets the three XDG environment variables.
-    tmp_path : Path
-        Test root under which the config, state, and runtime directories are
-        created.
+
+def _published(lines: list[str]) -> str:
+    """Return the published lines as one string for a leak assertion.
+
+    Returns
+    -------
+    str
+        The lines joined by newlines.
     """
-    for variable, name in (
-        ("XDG_CONFIG_HOME", "config"),
-        ("XDG_STATE_HOME", "state"),
-        ("XDG_RUNTIME_DIR", "runtime"),
-    ):
-        directory = tmp_path / name
-        directory.mkdir()
-        monkeypatch.setenv(variable, str(directory))
+    return "\n".join(lines)
 
 
 def test_a_configured_command_line_publishes_each_record(
@@ -91,37 +50,25 @@ def test_a_configured_command_line_publishes_each_record(
     Only the UDP sender is replaced, so the composition under test is the one
     the command line really builds: the journal sink and the export together.
     """
-    sender = CapturingSender()
+    sender = RecordingSender()
     monkeypatch.setenv(STATSD_ENDPOINT_VARIABLE, "127.0.0.1:9125")
-    make_target(tmp_path, "stale", 1)
-    with (
-        mock.patch.object(metrics, "datagram_sender", return_value=sender),
-        mock.patch.object(sweep, "usage_percent", return_value=50.0),
-        mock.patch.object(
-            ProcActiveBuildDetector, "snapshot", return_value=InactiveBuilds()
-        ),
-    ):
-        status = cli.main([
-            "--dry-run",
-            "--config",
-            str(tmp_path / "missing.toml"),
-            str(tmp_path),
-        ])
+    arrange_stale_target(tmp_path)
+
+    status = run_dry_sweep(tmp_path, sender=sender)
 
     captured = capsys.readouterr()
     assert status == 0, "the dry run failed"
     assert EVENT_PREFIX not in captured.out, "telemetry reached standard output"
     assert recorded_lines(captured.err), "the journal transcript was lost"
-    lines = sender.lines()
-    assert lines, "the configured export published nothing"
-    assert any(line.startswith("rust_cleanup.invocation.span:1|c") for line in lines), (
-        "the invocation span was not exported"
+    assert any(
+        line.startswith("rust_cleanup.invocation.span:1|c") for line in sender.lines
+    ), "the invocation span was not exported"
+    assert any(
+        line.startswith("rust_cleanup.sweep.span:1|c") for line in sender.lines
+    ), "the sweep span was not exported"
+    assert str(tmp_path) not in _published(sender.lines), (
+        "the scan root reached the exporter"
     )
-    assert any(line.startswith("rust_cleanup.sweep.span:1|c") for line in lines), (
-        "the sweep span was not exported"
-    )
-    published = "\n".join(lines)
-    assert str(tmp_path) not in published, "the scan root reached the exporter"
 
 
 def test_an_unconfigured_command_line_writes_the_transcript_it_always_did(
@@ -131,19 +78,9 @@ def test_an_unconfigured_command_line_writes_the_transcript_it_always_did(
 ) -> None:
     """Without an endpoint the transcript is exactly the former one."""
     monkeypatch.delenv(STATSD_ENDPOINT_VARIABLE, raising=False)
-    make_target(tmp_path, "stale", 1)
-    with (
-        mock.patch.object(sweep, "usage_percent", return_value=50.0),
-        mock.patch.object(
-            ProcActiveBuildDetector, "snapshot", return_value=InactiveBuilds()
-        ),
-    ):
-        status = cli.main([
-            "--dry-run",
-            "--config",
-            str(tmp_path / "missing.toml"),
-            str(tmp_path),
-        ])
+    arrange_stale_target(tmp_path)
+
+    status = run_dry_sweep(tmp_path)
 
     captured = capsys.readouterr()
     assert status == 0, "the dry run failed"
@@ -160,19 +97,9 @@ def test_a_malformed_endpoint_leaves_the_run_unchanged(
 ) -> None:
     """A bad deployment setting is reported and the sweep still completes."""
     monkeypatch.setenv(STATSD_ENDPOINT_VARIABLE, "host:notaport")
-    make_target(tmp_path, "stale", 1)
-    with (
-        mock.patch.object(sweep, "usage_percent", return_value=50.0),
-        mock.patch.object(
-            ProcActiveBuildDetector, "snapshot", return_value=InactiveBuilds()
-        ),
-    ):
-        status = cli.main([
-            "--dry-run",
-            "--config",
-            str(tmp_path / "missing.toml"),
-            str(tmp_path),
-        ])
+    arrange_stale_target(tmp_path)
+
+    status = run_dry_sweep(tmp_path)
 
     captured = capsys.readouterr()
     assert status == 0, "a malformed endpoint changed the exit status"

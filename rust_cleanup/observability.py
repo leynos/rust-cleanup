@@ -176,7 +176,7 @@ class FanoutEventSink:
         sinks : collections.abc.Sequence[EventSink]
             One or more destinations for every record.
         """
-        self._sinks = tuple(sinks)
+        self._sinks: tuple[EventSink, ...] = tuple(sinks)
 
     @property
     def sinks(self) -> tuple[EventSink, ...]:

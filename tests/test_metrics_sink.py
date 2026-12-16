@@ -9,15 +9,19 @@ exactly as it was. The series themselves are pinned in
 :mod:`test_statsd_endpoint`.
 """
 
+import socket
 import typing as typ
 
 import pytest
 from conftest import (
-    InactiveBuilds,
     RecordingSink,
     build_run,
-    make_target,
     synthetic_identity,
+)
+from metrics_support import (
+    FailingSender,
+    RecordingSender,
+    arrange_stale_target,
 )
 
 from rust_cleanup import cleanup_scan_roots
@@ -41,40 +45,6 @@ if typ.TYPE_CHECKING:
 _ENDPOINT = StatsdEndpoint("127.0.0.1")
 
 
-class RecordingSender:
-    """Capture encoded metric lines instead of opening a socket.
-
-    Attributes
-    ----------
-    payloads : list[bytes]
-        Every datagram the sink asked to send, in order.
-    """
-
-    def __init__(self) -> None:
-        """Start with no captured payloads."""
-        self.payloads: list[bytes] = []
-
-    def send(self, payload: bytes, /) -> None:
-        """Capture one encoded metric line.
-
-        Parameters
-        ----------
-        payload : bytes
-            One encoded StatsD line.
-        """
-        self.payloads.append(payload)
-
-    def lines(self) -> list[str]:
-        """Return the captured lines as text.
-
-        Returns
-        -------
-        list[str]
-            The decoded payloads in send order.
-        """
-        return [payload.decode("utf-8") for payload in self.payloads]
-
-
 @pytest.fixture
 def sender() -> RecordingSender:
     """Provide a fresh capturing sender for one test.
@@ -82,7 +52,7 @@ def sender() -> RecordingSender:
     Returns
     -------
     RecordingSender
-        A sender with no captured payloads.
+        A sender with no captured lines.
     """
     return RecordingSender()
 
@@ -98,7 +68,7 @@ def test_the_sink_sends_one_datagram_per_rendered_line(
         "deleted": 3,
     })
 
-    assert sender.lines() == [
+    assert sender.lines == [
         "rust_cleanup.deletion.span:1|c|#outcome:completed,mode:unset,dry_run:unset",
         (
             "rust_cleanup.deletion.deleted:3|c"
@@ -114,44 +84,7 @@ def test_a_start_boundary_sends_nothing(sender: RecordingSender) -> None:
         "lifecycle": "start",
     })
 
-    assert not sender.payloads, "a start boundary was sent"
-
-
-class FailingSender:
-    """Fail every send the way an absent collector does.
-
-    Attributes
-    ----------
-    attempts : list[bytes]
-        Every payload the sink offered, in order.
-    """
-
-    def __init__(self, message: str = "connection refused") -> None:
-        """Fail every send with ``message``.
-
-        Parameters
-        ----------
-        message : str, default="connection refused"
-            Error text carried by every raised ``OSError``.
-        """
-        self.message = message
-        self.attempts: list[bytes] = []
-
-    def send(self, payload: bytes, /) -> None:
-        """Record ``payload`` and raise the configured failure.
-
-        Parameters
-        ----------
-        payload : bytes
-            The line the sink asked to send.
-
-        Raises
-        ------
-        OSError
-            For every payload, carrying the configured message.
-        """
-        self.attempts.append(payload)
-        raise OSError(self.message)
+    assert not sender.lines, "a start boundary was sent"
 
 
 def test_an_unreachable_exporter_is_reported_once_and_never_raised(
@@ -184,7 +117,7 @@ def test_a_successful_send_reports_nothing(
             "lifecycle": "finish",
         })
 
-    assert sender.payloads, "nothing was sent"
+    assert sender.lines, "nothing was sent"
     assert not caplog.records, "a success was reported as a warning"
 
 
@@ -192,20 +125,27 @@ def test_fanout_delivers_the_same_record_to_every_sink() -> None:
     """The journal transcript is kept beside the export, not replaced by it."""
     journal = RecordingSink()
     export = RecordingSink()
+    fanout = FanoutEventSink((journal, export))
+    record = {"operation": "sweep", "lifecycle": "finish", "deleted": 1}
+
+    fanout.emit(record)
+
+    assert journal.records == [record], "the journal saw a different record"
+    assert export.records == [record], "the exporter saw a different record"
+
+
+def test_fanout_keeps_the_emitters_validation_in_front_of_both_sinks() -> None:
+    """A field the vocabulary refuses reaches neither destination."""
+    journal = RecordingSink()
+    export = RecordingSink()
     emitter = EventEmitter(sink=FanoutEventSink((journal, export)))
 
-    emitter.emit("sweep", "finish", outcome="completed", deleted=1)
+    emitter.emit("sweep", "finish", target_path="/home/user/secret")
 
-    expected = [
-        {
-            "operation": "sweep",
-            "lifecycle": "finish",
-            "outcome": "completed",
-            "deleted": 1,
-        }
-    ]
-    assert journal.records == expected, "the journal saw a different record"
-    assert export.records == expected, "the exporter saw a different record"
+    assert journal.records == export.records, "the sinks saw different records"
+    assert "target_path" not in journal.serialized(), (
+        "an unbounded field reached a destination"
+    )
 
 
 def test_an_unconfigured_environment_keeps_only_the_logging_sink() -> None:
@@ -237,13 +177,31 @@ def test_a_configured_endpoint_adds_the_export_beside_the_journal() -> None:
     assert isinstance(sink.sinks[1], StatsdEventSink), "the export was not added"
 
 
-def test_the_default_sender_resolves_the_endpoint_lazily() -> None:
-    """Constructing the adapter touches neither the network nor the resolver."""
-    endpoint = StatsdEndpoint("203.0.113.1", 9125)
+def test_the_default_sender_reaches_a_local_udp_listener() -> None:
+    """The real adapter resolves loopback and delivers the datagram it is given.
 
-    sender = datagram_sender(endpoint)
+    A socket bound on the loopback interface stands in for the collector, so
+    this exercises the production sender rather than a recording double: an
+    address the resolver rejects, or a payload the encoder mangles, would fail
+    here and nowhere else.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as collector:
+        collector.bind(("127.0.0.1", 0))
+        collector.settimeout(5)
+        host, port = collector.getsockname()[:2]
+        sender = datagram_sender(StatsdEndpoint(host, port))
 
-    assert sender is not None, "the default sender was not returned"
+        StatsdEventSink(StatsdEndpoint(host, port), send=sender).emit({
+            "operation": "sweep",
+            "lifecycle": "finish",
+            "outcome": "completed",
+        })
+
+        received = collector.recvfrom(4096)[0]
+
+    assert received == (
+        b"rust_cleanup.sweep.span:1|c|#outcome:completed,mode:unset,dry_run:unset"
+    ), "the datagram the collector received is not the rendered line"
 
 
 def test_a_complete_sweep_publishes_only_bounded_values(
@@ -252,11 +210,10 @@ def test_a_complete_sweep_publishes_only_bounded_values(
     """A whole sweep publishes its series without its root or its token."""
     journal = RecordingSink()
     export = StatsdEventSink(_ENDPOINT, send=sender)
-    make_target(tmp_path, "stale", 1)
+    arrange_stale_target(tmp_path)
     run = build_run(
         events=EventEmitter(sink=FanoutEventSink((journal, export))),
         state_store=StateStore(tmp_path / "state.json"),
-        active_build_detector=InactiveBuilds(),
         usage_getter=lambda _path: 1.0,
         identity_getter=lambda _path: synthetic_identity(tmp_path),
         now=10000,
@@ -266,8 +223,8 @@ def test_a_complete_sweep_publishes_only_bounded_values(
     cleanup_scan_roots((tmp_path,), run)
 
     assert journal.records, "the sweep emitted no telemetry at all"
-    assert sender.payloads, "the export published nothing for a real sweep"
-    published = "\n".join(sender.lines())
+    assert sender.lines, "the export published nothing for a real sweep"
+    published = "\n".join(sender.lines)
     assert str(tmp_path) not in published, "the sweep root reached the exporter"
     tokens = {
         str(record["correlation"])
@@ -287,7 +244,7 @@ def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
     """The exporter carries the failure count, never the failure message."""
     from deletion_support import FailingDeleter
 
-    make_target(tmp_path, "stale", 1)
+    arrange_stale_target(tmp_path)
     run = build_run(
         events=EventEmitter(
             sink=FanoutEventSink((
@@ -296,16 +253,12 @@ def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
             ))
         ),
         state_store=StateStore(tmp_path / "state.json"),
-        active_build_detector=InactiveBuilds(),
-        usage_getter=lambda _path: 1.0,
-        identity_getter=lambda _path: synthetic_identity(tmp_path),
-        now=10000,
         delete_directory=FailingDeleter("disk on fire"),
     )
 
     cleanup_scan_roots((tmp_path,), run)
 
-    published = "\n".join(sender.lines())
+    published = "\n".join(sender.lines)
     assert "disk on fire" not in published, "raw error text reached the exporter"
     assert "rust_cleanup.deletion.failed:1" in published, (
         "the deletion failure was not counted"

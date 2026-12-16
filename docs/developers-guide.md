@@ -42,17 +42,25 @@ This guide explains the contributor workflow for rust-cleanup.
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
 pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
-restore fixture (`_restore_package_logging`), the autouse fixtures
-(`_isolate_xdg`, `_isolated_cargo_environment`), Python's `__call__` protocol,
-and `RunOptions` fields consumed through keyword expansion into `CleanupRun`
-(`dry_run`, `state_store`, `file_identity`, `active_build_detector`,
-`usage_getter`, `identity_getter`, `events`, `correlation`). These are runtime
-entry points and typed-dictionary keys; removing them changes test behaviour.
-Other test helpers remain checked.
+restore fixture (`_restore_package_logging`), the autouse fixture
+`_isolated_cargo_environment`, the shared XDG fixture and its per-module
+wrappers (`isolate_xdg`, `_isolate_xdg`), Python's `__call__` and
+`DatagramSender.send` protocols, and `RunOptions` fields consumed through
+keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
+`active_build_detector`, `usage_getter`, `identity_getter`, `events`,
+`correlation`). These are runtime entry points and typed-dictionary keys;
+removing them changes test behaviour. Other test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
 contention, or why importing `CompletedProcess` is harmless.
+
+`tool.skylos.whitelist.documented` records two symbols in
+`rust_cleanup/metrics.py`: `_UdpSender.send` and its private `_address` helper.
+They implement `DatagramSender`, and the sink calls them through that protocol
+type, which Skylos cannot follow. `tests/test_metrics_sink.py` exercises them
+through a real loopback socket, so a broken send or resolution fails the suite.
+Remove the entries if Skylos learns to resolve protocol calls.
 
 ### Import duplication follow-up
 

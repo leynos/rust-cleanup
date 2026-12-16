@@ -21,6 +21,18 @@ if typ.TYPE_CHECKING:
 _MAPPING_PATH = Path("examples/statsd_exporter/mapping.yml")
 
 
+def _table(value: object, context: str) -> cabc.Mapping[str, object]:
+    """Return one YAML table, failing the contract when it is not a table.
+
+    Returns
+    -------
+    collections.abc.Mapping[str, object]
+        The validated table.
+    """
+    assert isinstance(value, dict), f"{context} is not a YAML table: {value!r}"
+    return typ.cast("cabc.Mapping[str, object]", value)
+
+
 def _mapping() -> cabc.Mapping[str, object]:
     """Return the parsed mapping document.
 
@@ -28,11 +40,9 @@ def _mapping() -> cabc.Mapping[str, object]:
     -------
     collections.abc.Mapping[str, object]
         The YAML document's top-level mapping.
-
     """
     document = yaml.safe_load(_MAPPING_PATH.read_text(encoding="utf-8"))
-    assert isinstance(document, dict), "the mapping is not a YAML mapping"
-    return typ.cast("cabc.Mapping[str, object]", document)
+    return _table(document, "the mapping document")
 
 
 def _rules() -> list[cabc.Mapping[str, object]]:
@@ -46,9 +56,7 @@ def _rules() -> list[cabc.Mapping[str, object]]:
     """
     rules = _mapping().get("mappings")
     assert isinstance(rules, list), "the mapping has no mappings list"
-    for rule in rules:
-        assert isinstance(rule, dict), f"a mapping rule is not a table: {rule!r}"
-    return [typ.cast("cabc.Mapping[str, object]", rule) for rule in rules]
+    return [_table(rule, "a mapping rule") for rule in rules]
 
 
 def _matched_segment(rule: cabc.Mapping[str, object]) -> str:
@@ -76,9 +84,7 @@ def _labels(rule: cabc.Mapping[str, object]) -> cabc.Mapping[str, object]:
         The rule's label names and fallback values.
 
     """
-    labels = rule.get("labels")
-    assert isinstance(labels, dict), f"a mapping rule has no labels: {rule!r}"
-    return typ.cast("cabc.Mapping[str, object]", labels)
+    return _table(rule.get("labels"), f"the labels of {rule.get('match')!r}")
 
 
 def _name(rule: cabc.Mapping[str, object]) -> str:
@@ -97,10 +103,9 @@ def _name(rule: cabc.Mapping[str, object]) -> str:
 
 def test_the_mapping_document_parses_with_the_documented_defaults() -> None:
     """The example is valid YAML with a histogram observer default."""
-    defaults = _mapping().get("defaults")
+    defaults = _table(_mapping().get("defaults"), "the defaults table")
 
-    assert isinstance(defaults, dict), "the mapping has no defaults table"
-    assert defaults["observer_type"] == "histogram", (
+    assert defaults.get("observer_type") == "histogram", (
         "durations would be exposed as non-aggregable summaries"
     )
 

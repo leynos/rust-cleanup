@@ -64,26 +64,53 @@ def test_finish_record_renders_one_span_one_timer_and_one_counter_per_field() ->
     })
 
     tags = "|#outcome:completed,mode:pressure,dry_run:unset"
-    assert lines == [
-        f"rust_cleanup.deletion.span:1|c{tags}",
-        f"rust_cleanup.deletion.duration:12.346|ms{tags}",
-        f"rust_cleanup.deletion.deleted:3|c{tags}",
-        f"rust_cleanup.deletion.failed:1|c{tags}",
-    ], "the rendered series changed"
+    assert len(lines) == 4, f"one record rendered {len(lines)} series"
+    assert _metric(lines[0]) == "rust_cleanup.deletion.span:1|c", (
+        "the span count is not the first series"
+    )
+    assert _metric(lines[1]) == "rust_cleanup.deletion.duration:12.346|ms", (
+        "the duration was not sent as a millisecond timer"
+    )
+    assert _metric(lines[2]) == "rust_cleanup.deletion.deleted:3|c", (
+        "the deleted counter changed"
+    )
+    assert _metric(lines[3]) == "rust_cleanup.deletion.failed:1|c", (
+        "the failed counter changed"
+    )
+    assert all(_tags(line) == _tags(lines[0]) for line in lines), (
+        "the series disagree about their label set"
+    )
+    assert _tags(lines[0]) == {
+        "outcome": "completed",
+        "mode": "pressure",
+        "dry_run": UNSET_LABEL,
+    }, "the label values changed"
+    assert tags not in _metric(lines[0]), "the tags leaked into the metric name"
+
+
+def _duration_lines(value: float) -> list[str]:
+    """Render one sweep record holding only a duration.
+
+    Returns
+    -------
+    list[str]
+        The rendered lines that name the duration series.
+    """
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "duration_ms": value,
+    })
+    return [line for line in lines if ".duration:" in line]
 
 
 def test_the_duration_series_is_a_timer_and_uses_exponent_free_values() -> None:
     """A duration is sent with the millisecond type the exporter converts."""
-    lines = render_statsd_lines({
-        "operation": "sweep",
-        "lifecycle": "finish",
-        "duration_ms": 0.0005,
-    })
+    (line,) = _duration_lines(0.0005)
 
-    duration = [line for line in lines if ".duration:" in line]
-    assert duration == [
+    assert line == (
         "rust_cleanup.sweep.duration:0.0005|ms|#outcome:unset,mode:unset,dry_run:unset"
-    ], "a small duration was not sent as a millisecond timer"
+    ), "a small duration was not sent as a millisecond timer"
 
 
 @pytest.mark.parametrize(
@@ -99,7 +126,7 @@ def test_a_record_outside_the_vocabulary_renders_nothing(
     record: cabc.Mapping[str, object],
 ) -> None:
     """Only a finish boundary of a known operation is exportable."""
-    assert render_statsd_lines(record) == [], (
+    assert not render_statsd_lines(record), (
         f"a non-exportable record produced lines: {record!r}"
     )
 
@@ -237,13 +264,8 @@ def test_a_value_is_written_as_the_record_carries_it(
     which is why only a directly supplied value below that precision can reach
     the exponent fallback.
     """
-    lines = render_statsd_lines({
-        "operation": "sweep",
-        "lifecycle": "finish",
-        "duration_ms": value,
-    })
+    (line,) = _duration_lines(value)
 
-    duration = [line for line in lines if ".duration:" in line]
-    assert _metric(duration[0]) == f"rust_cleanup.sweep.duration:{rendered}|ms", (
+    assert _metric(line) == f"rust_cleanup.sweep.duration:{rendered}|ms", (
         f"{value!r} was not written as the record carries it"
     )

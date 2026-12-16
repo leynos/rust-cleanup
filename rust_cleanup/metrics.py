@@ -154,7 +154,7 @@ class StatsdEventSink:
             encoded lines without opening a socket.
         """
         self._endpoint = endpoint
-        self._send = send or datagram_sender(endpoint)
+        self._send: DatagramSender = send or datagram_sender(endpoint)
         self._reported_failure = False
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
