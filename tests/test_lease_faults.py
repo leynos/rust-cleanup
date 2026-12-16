@@ -249,19 +249,28 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A workload is not started when its lease cannot be handed over."""
-    from rust_cleanup.lease_launcher import EXIT_REFUSED, _run
+    from rust_cleanup.lease_launcher import EXIT_REFUSED, _Execution, _run
+    from rust_cleanup.lease_refusal import RefusalChannel
 
     registry = _registry(tmp_path)
-    status, lease = registry.acquire_shared(make_unit(tmp_path))
+    unit = make_unit(tmp_path)
+    status, lease = registry.acquire_shared(unit)
     assert status is LeaseStatus.ACQUIRED, "the first acquisition was not shared"
     assert lease is not None, "an acquired lease returned no holder"
+    execution = _Execution(
+        command=("true",),
+        units=(unit,),
+        cwd=tmp_path,
+        environment={},
+        registry=None,
+        channel=RefusalChannel(),
+    )
 
     monkeypatch.setattr(os, "set_inheritable", refuse_set_inheritable)
 
     try:
-        assert _run(["true"], [lease], {}, registry.directory) == EXIT_REFUSED, (
-            "a failed descriptor hand-off was not refused"
-        )
+        status = _run(execution, [lease], registry.directory)
+        assert status == EXIT_REFUSED, "a failed descriptor hand-off was not refused"
     finally:
         lease.release()
 

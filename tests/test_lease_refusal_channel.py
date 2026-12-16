@@ -1,0 +1,131 @@
+"""Contracts for the refusal channel's own edges.
+
+The marker line is the only thing a wrapper trusts, so its shape is pinned
+here: bounded, single-line, and named by class. The descriptor argument is the
+other half: a value that cannot carry the marker is a usage error at parse
+time, not a silent no-op reported later as a workload status.
+"""
+
+import argparse
+import os
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the launcher under test.
+import sys
+import typing as typ
+
+import pytest
+from refusal_support import (
+    LAUNCHER_TIMEOUT,
+    MARKER_LIMIT,
+    MarkerPipe,
+    close_quietly,
+    workspace,
+)
+from test_lease_workflow_support import LAUNCHER
+
+from rust_cleanup.lease_launcher import EXIT_REFUSED, main
+from rust_cleanup.lease_refusal import (
+    RefusalChannel,
+    RefusalClass,
+    descriptor_argument,
+    marker_line,
+)
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+__all__ = ["workspace"]
+
+
+def test_every_marker_line_is_bounded() -> None:
+    """Each class names itself in one short line."""
+    for refusal_class in RefusalClass:
+        line = marker_line(refusal_class)
+        assert line.endswith(b"\n"), f"{refusal_class} wrote no terminator"
+        assert line.count(b"\n") == 1, f"{refusal_class} wrote more than one line"
+        assert len(line) <= MARKER_LIMIT, f"{refusal_class} wrote an unbounded marker"
+
+
+def test_a_caller_that_did_not_opt_in_is_not_a_failure() -> None:
+    """The channel reports success when no descriptor was supplied."""
+    assert RefusalChannel().announce(RefusalClass.UNRESOLVED), (
+        "an opt-out channel reported a failed marker"
+    )
+
+
+def test_an_unwritable_descriptor_reports_a_failed_marker(
+    marker_pipe: MarkerPipe,
+) -> None:
+    """A closed write end is reported rather than silently accepted."""
+    channel = RefusalChannel(marker_pipe.write_end)
+    os.close(marker_pipe.write_end)
+
+    assert not channel.announce(RefusalClass.UNRESOLVED), (
+        "an unwritable marker descriptor was accepted"
+    )
+
+
+def test_a_marker_whose_reader_is_gone_is_reported(
+    workspace: Path, marker_pipe: MarkerPipe, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lost marker is reported on standard error while the refusal still stops."""
+    os.close(marker_pipe.read_end)
+
+    status = main([
+        "--refusal-fd",
+        str(marker_pipe.write_end),
+        "--",
+        "cargo",
+        "build",
+        "--config",
+        "build.target-dir=elsewhere",
+    ])
+
+    assert status == EXIT_REFUSED, "the launcher did not refuse"
+    assert "cannot write the refusal marker" in capsys.readouterr().err, (
+        "the failed marker was not reported"
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        pytest.param("not-a-number", "not a descriptor", id="not-a-number"),
+        pytest.param("1", "standard stream", id="standard-stream"),
+        pytest.param("0", "standard stream", id="standard-input"),
+    ],
+)
+def test_an_unsuitable_descriptor_argument_is_a_usage_error(
+    value: str, reason: str
+) -> None:
+    """A descriptor that cannot carry a marker is rejected by the parser."""
+    with pytest.raises(argparse.ArgumentTypeError, match=reason):
+        descriptor_argument(value)
+
+
+def test_a_read_only_descriptor_is_rejected(marker_pipe: MarkerPipe) -> None:
+    """A pipe's read end cannot carry the marker."""
+    with pytest.raises(argparse.ArgumentTypeError, match="not open for writing"):
+        descriptor_argument(str(marker_pipe.read_end))
+
+
+def test_a_closed_descriptor_is_rejected(marker_pipe: MarkerPipe) -> None:
+    """A descriptor number that is not open cannot carry the marker."""
+    close_quietly(marker_pipe.write_end)
+
+    with pytest.raises(argparse.ArgumentTypeError, match="not open"):
+        descriptor_argument(str(marker_pipe.write_end))
+
+
+def test_a_rejected_descriptor_argument_stops_the_launcher() -> None:
+    """The installed command exits 2 for an unusable ``--refusal-fd`` value."""
+    completed = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+        [sys.executable, "-c", LAUNCHER, "--refusal-fd", "1", "--", "true"],
+        timeout=LAUNCHER_TIMEOUT,
+        capture_output=True,
+        check=False,
+    )
+
+    assert completed.returncode == 2, "an unusable descriptor was not a usage error"
+    assert b"standard stream" in completed.stderr, (
+        "the parser did not explain the rejected descriptor"
+    )

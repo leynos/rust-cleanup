@@ -630,6 +630,10 @@ reason = "Three resolution suites arrange real workspaces and assert distinct te
 members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
 reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_inspection.py", "tests/test_lease_registry.py"]
+reason = "Both suites create a mode-0700 registry with a version marker before asserting a read-path or write-path contract; the shared six-line arrangement is registry fixture setup, not duplicated logic. Imported locations: tests/test_lease_inspection.py:226-229, tests/test_lease_registry.py:252-255. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

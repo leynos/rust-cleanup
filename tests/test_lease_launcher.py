@@ -9,6 +9,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from cargo_resolution_support import make_workspace
+from lease_arrangement import (
+    exclusive_tree,
+    hold_exclusive,
+    redirect_output_on_acquisition,
+)
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
 from rust_cleanup.lease_launcher import (
@@ -30,9 +36,7 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     pathlib.Path
         The workspace root.
     """
-    root = tmp_path / "ws"
-    root.mkdir()
-    (root / "Cargo.toml").write_text("[workspace]\nmembers = []\n", encoding="utf-8")
+    root = make_workspace(tmp_path / "ws")
     monkeypatch.chdir(root)
     return root
 
@@ -220,10 +224,7 @@ def test_no_wait_refuses_a_tree_another_holder_owns(
 ) -> None:
     """A non-waiting launcher fails before it touches the tree."""
     registry = _registry(tmp_path)
-    status, lease = registry.try_exclusive(workspace / "target")
-    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the tree"
-    assert lease is not None, "an acquired lease returned no holder"
-    try:
+    with exclusive_tree(registry, workspace / "target"):
         status = main([
             "--no-wait",
             "--",
@@ -231,8 +232,6 @@ def test_no_wait_refuses_a_tree_another_holder_owns(
             "-c",
             "raise SystemExit(0)",
         ])
-    finally:
-        lease.release()
 
     assert status == EXIT_REFUSED, "the busy tree was not refused"
     assert "refusing to start" in capsys.readouterr().err, (
@@ -342,31 +341,7 @@ def test_changed_output_settings_refuse_the_start(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Configuration changed during the lease wait cannot go unleased."""
-    from lease_support import GrantedLease
-
-    config_dir = workspace / ".cargo"
-    config_dir.mkdir()
-    acquired = {"count": 0}
-
-    def acquire(
-        self: LeaseRegistry, unit: Path, *, wait: bool = True
-    ) -> tuple[LeaseStatus, GrantedLease]:
-        """Redirect Cargo once, then grant every lease.
-
-        Returns
-        -------
-        tuple[LeaseStatus, GrantedLease]
-            An acquired disposable lease.
-        """
-        del self, unit, wait
-        acquired["count"] += 1
-        if acquired["count"] == 1:
-            (config_dir / "config.toml").write_text(
-                '[build]\ntarget-dir = "changed"\n', encoding="utf-8"
-            )
-        return LeaseStatus.ACQUIRED, GrantedLease()
-
-    monkeypatch.setattr(LeaseRegistry, "acquire_shared", acquire)
+    redirect_output_on_acquisition(monkeypatch, workspace / ".cargo")
 
     status = main(["--", sys.executable, "-c", "raise SystemExit(0)"])
 
@@ -381,9 +356,7 @@ def test_a_busy_tree_is_waited_for_by_default(workspace: Path, tmp_path: Path) -
     registry = _registry(tmp_path)
     marker = tmp_path / "workload-ran"
     started = tmp_path / "launcher-started"
-    status, lease = registry.try_exclusive(workspace / "target")
-    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the tree"
-    assert lease is not None, "an acquired lease returned no holder"
+    lease = hold_exclusive(registry, workspace / "target")
     script = (
         "from pathlib import Path\n"
         "import sys\n"
