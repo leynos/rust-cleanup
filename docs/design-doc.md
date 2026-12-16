@@ -500,17 +500,18 @@ share a group merely because their hashes match.[^sweep-groups]
 
 Two group layouts are recognized. The *legacy layout* is the description above,
 with `build/<name>-<hash>` as the only `build` member. The *per-unit layout* is
-what stable Cargo 1.100.1 writes by default: a profile has no `.fingerprint` or
-`deps`, and each unit lives in `build/<package>/<hash>/`, where `<hash>` is
-exactly 16 ASCII hexadecimal characters. That directory is a group when it
-holds a real `fingerprint` directory with at least one regular file. Its
-recognized members are `fingerprint`, `out`, and `run`; a unit directory
-holding any other entry is unknown and preserved. A group's age is the newest
-access time among the immediate children of its `fingerprint` directory, as in
-cargo-sweep. Removal takes `out` and `run`, then `fingerprint`, then the
-emptied hash directory; `build`, `build/<package>`, uplifted unhashed outputs,
-`incremental`, and `examples` are preserved. Cargo-sweep 0.8.0 has no rule for
-the per-unit layout, so its semantics are restated here rather than inherited.
+what stable Cargo 1.100.1 writes by default: a profile built only that way has
+no `.fingerprint` or `deps` (a mixed profile can hold both layouts), and each
+unit lives in `build/<package>/<hash>/`, where `<hash>` is exactly 16 ASCII
+hexadecimal characters. That directory is a group when it holds a real
+`fingerprint` directory with at least one regular file. Its recognized members
+are `fingerprint`, `out`, and `run`; a unit directory holding any other entry
+is unknown and preserved. A group's age is the newest access time among the
+immediate children of its `fingerprint` directory, as in cargo-sweep. Removal
+takes `out` and `run`, then `fingerprint`, then the emptied hash directory;
+`build`, `build/<package>`, uplifted unhashed outputs, `incremental`, and
+`examples` are preserved. Cargo-sweep 0.8.0 has no rule for the per-unit
+layout, so its semantics are restated here rather than inherited.
 
 The per-unit age rule rests on a probe run on 2026-12-16 with Cargo 1.100.1 on
 a strict-atime filesystem. With every fingerprint child backdated, a no-op

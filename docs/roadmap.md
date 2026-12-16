@@ -90,6 +90,9 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     upstream eligible sets; intentional orphan/empty/unknown differences are
     labelled. Capture planning walks, process snapshots, peak memory, and
     reclamation latency on a synthetic many-agent layout for later comparison.
+    Record, for each filesystem type and atime class, a certification decision
+    with its evidence in design §11.7, or state explicitly that this step
+    certifies none. Partial candidates stay preserved until a type is certified.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 
