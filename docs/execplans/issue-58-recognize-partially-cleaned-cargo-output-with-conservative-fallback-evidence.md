@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (implementation and documentation complete; review and delivery remaining)
+Status: IN PROGRESS (implementation and documentation complete; review and
+delivery remaining)
 
 Branch:
 `issue-58-recognize-partially-cleaned-cargo-output-with-conservative-fallback-evidence`

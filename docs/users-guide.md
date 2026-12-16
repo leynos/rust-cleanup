@@ -162,8 +162,9 @@ applies, acceptance requires all of:
   it. A host without Git, a directory outside any repository, or a query that
   fails declines it.
 - One bounded walk finds no `Cargo.toml` or `Cargo.lock`, no `.git`, `.hg`,
-  `.svn`, or `.bzr`, no symbolic link, no directory on another device, and
-  nothing it could not inspect within its entry budget.
+  `.svn`, or `.bzr`, no symbolic link, and no directory on another device. The
+  walk must also list every directory it reaches without exhausting its entry
+  budget.
 - Content validation proves at least two Cargo artefact families from distinct
   writers.
 
@@ -200,16 +201,16 @@ count, then Git's answer. A candidate the fallback admitted here but that loses
 its evidence before deletion is preserved with the existing `evidence-lost`
 reason instead.
 
-| Reason                           | Meaning                                                                            |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| `fallback-not-git-ignored`       | No repository encloses it, Git is absent, or the query failed.                     |
-| `fallback-tracked-descendant`    | The repository does not ignore the directory, or tracks a file beneath it.         |
-| `fallback-source-marker`         | A `Cargo.toml` or `Cargo.lock` lies anywhere beneath the directory.                |
-| `fallback-repository`            | Repository metadata (`.git`, `.hg`, `.svn`, or `.bzr`) lies beneath it.            |
-| `fallback-symlink`               | A symbolic link lies beneath it.                                                   |
-| `fallback-cross-device`          | A directory beneath it lives on another device.                                    |
-| `fallback-unreadable`            | Part of the tree could not be inspected, or the walk budget was exhausted.         |
-| `fallback-insufficient-evidence` | Fewer than two validated families or a matched record.                             |
+| Reason                           | Meaning                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `fallback-not-git-ignored`       | No repository encloses it, Git is absent, or the query failed.             |
+| `fallback-tracked-descendant`    | Git does not ignore it, or cannot confirm it tracks nothing beneath it.    |
+| `fallback-source-marker`         | A `Cargo.toml` or `Cargo.lock` lies anywhere beneath the directory.        |
+| `fallback-repository`            | Repository metadata (`.git`, `.hg`, `.svn`, or `.bzr`) lies beneath it.    |
+| `fallback-symlink`               | A symbolic link lies beneath it.                                           |
+| `fallback-cross-device`          | A directory beneath it lives on another device.                            |
+| `fallback-unreadable`            | Part of the tree could not be inspected, or the walk budget was exhausted. |
+| `fallback-insufficient-evidence` | Fewer than two validated families or a matched record.                     |
 
 ## Configure retention and pressure
 
@@ -290,9 +291,9 @@ It prints `Recorded verified output: PATH` for each directory it records and
 returns 0. It reports `Error: cannot record verified output: PATH` and returns
 1 for a directory the platform cannot identify or write; a path that does not
 exist, is not a directory, or cannot be inspected fails earlier with the same
-status. Positional roots are validated but not swept when the flag is given.
-The record is never a deletion permit. Reclamation still re-runs the Git rule,
-every veto, the live-family minimum, and every existing safeguard before
+status. Any positional roots are validated but not swept when the flag is
+given. The record is never a deletion permit. Reclamation still re-runs the Git
+rule, every veto, the live-family minimum, and every existing safeguard before
 removing anything.
 
 Records live in `$XDG_STATE_HOME/rust-cleanup/provenance`, with the home
@@ -301,11 +302,13 @@ has one digest-named JSON file in that owner-only directory. A record for a
 directory that was removed or replaced no longer matches and is ignored; the
 next successful verification of that path rewrites it. A record supplies one
 evidence unit only, so it changes the fallback's count and never makes
-discovery consider a directory it would otherwise skip.
+discovery consider a directory it would otherwise skip. Records are written
+with mode `0600` and are created only on a filesystem that can identify a
+directory by generation.
 
 A real sweep also records each target it discovers and can identify, because
 accepting the layout is itself the first verification. A dry run writes
-nothing, including provenance records, so it never creates one.
+nothing, including a provenance record.
 
 ## Understand preserved targets
 
