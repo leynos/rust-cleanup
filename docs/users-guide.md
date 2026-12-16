@@ -865,8 +865,9 @@ incomplete scan makes it refuse to delete anything and exit with status 1.
 ### Migrating from find_target_dirs
 
 The former `find_target_dirs` helper is removed, and it is not available from
-`rust_cleanup`, `rust_cleanup.cleanup`, or `rust_cleanup.discovery`. An import
-of it now fails with `ImportError` rather than returning a list that looks
+`rust_cleanup`, `rust_cleanup.cleanup`, or `rust_cleanup.discovery`. A
+`from ... import find_target_dirs` now raises `ImportError` and an attribute
+lookup raises `AttributeError`, rather than returning a list that looks
 complete. Replace each call with `scan_target_dirs` and read the field the
 caller needs:
 
