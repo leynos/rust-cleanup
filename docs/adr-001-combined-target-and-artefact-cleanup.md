@@ -4,10 +4,10 @@
 
 Accepted (2026-12-16).
 
-Whole-target and fingerprint-group cleanup run in one sweep with an inherited
-TTL. The first release recognizes a conservative set of Cargo profile shapes
-and both Cargo group layouts, preserves everything else, and mutates a group
-only under an acquired per-group profile guard nested inside a per-batch
+Whole-target and fingerprint-group cleanup run in one sweep, with whole-day
+artefact age. The first release recognizes a conservative set of Cargo profile
+shapes and both Cargo group layouts, preserves everything else, and mutates a
+group only under an acquired per-group profile guard nested inside a per-batch
 build-tree lease from [ADR 002](adr-002-process-lifetime-build-tree-leases.md).
 
 ## Date
@@ -37,8 +37,8 @@ assuming a separate protocol.
 ## Decision drivers
 
 - Reclaim old artefact groups from retained targets during the same invocation.
-- Inherit the effective whole-target TTL, including pressure-driven reductions,
-  instead of introducing a longer default retention window.
+- Judge artefact age only as finely as access times support: whole days, not
+  the whole-target TTL.
 - Preserve active agents' output and coordinate mutation with Cargo.
 - Avoid duplicate root walks, descendant deletion plans, and inflated counts.
 - Keep unsupported layouts and uncertain ownership conservative.
@@ -60,9 +60,12 @@ operation kinds: whole-target deletion and fingerprint-group pruning. Select
 whole targets first and suppress every descendant group operation. For retained
 targets, plan old fingerprint groups independently of aggregate target mtime.
 
-Artefact TTL inherits the selected normal, pressure, or critical `stale_after`
-value unless explicitly overridden. An added `d` duration unit permits an N-day
-override without rounding inherited sub-day TTLs.
+Artefact age is a positive whole number of days, `2d` by default, set by
+`[cleanup.artefacts] stale_after` or `--artefact-stale-after`. A shorter unit
+is a configuration error. The one value applies in normal, pressure, and
+critical modes and is not inherited from the modes' `stale_after`; whole-target
+cleanup keeps its own limits. Partial cleanup therefore does not free artefacts
+used within the limit, even when the disk is nearly full.
 
 Implement the time-selection semantics in the standard-library runtime, using
 pinned cargo-sweep source as a compatibility reference rather than a runtime
@@ -121,21 +124,15 @@ opened fingerprint directory, which does not depend on `st_dev`, and
 cross-checked with `statvfs`. A mount with disabled access times, or with
 unreadable or conflicting evidence, preserves its partial candidates, and the
 run says which mount and why, so the user can remount with `relatime` or
-`strictatime`, or leave partial cleanup off. The TTL is never silently
-lengthened.
+`strictatime`, or leave partial cleanup off.
 
-Under `relatime` a group that agents use continuously but Cargo never rewrites
-has a recorded age that cycles through [0, 24 h), so with an effective TTL `T`
-below 24 hours it is eligible for up to 24 h − `T` of every 24 hours: about 22
-hours a day at the 2-hour normal default, and more at the shorter defaults.
-Because partial cleanup is on by default once the feature is complete, such
-artefacts are routinely pruned between builds and rebuilt. That is rebuild
+Under `relatime` the kernel refreshes a read file's access time only about once
+a day, so a recorded age is trustworthy to about a day. That is why the age is
+in whole days. With `1d`, a group in daily use can briefly pass the limit
+before its next read refreshes it. A pruned group is rebuilt, which is rebuild
 cost, not a safety failure, because the build-tree lease, the profile guard,
-fresh process inspection, and member revalidation still exclude concurrent
-writers. Users who want fewer rebuilds can set a longer artefact `stale_after`,
-such as `2d`, or turn partial cleanup off with `enabled = false` or
-`--no-artefacts`. The report marks coalesced confidence, and a sub-day TTL
-warns once per mount.
+and revalidation still exclude concurrent writers. The report marks coalesced
+confidence.
 
 The mount-ID lookup was checked on XFS, ext4, tmpfs, overlay, and 9p mounts,
 including bind mounts. No btrfs mount was available, so btrfs is unverified;
@@ -211,11 +208,14 @@ The completed feature runs both strategies by default.
 `[cleanup.artefacts] enabled = false` and `--no-artefacts` restore
 whole-target-only selection
 ([design §11.3](design-doc.md#113-retention-policy-and-proposed-configuration)).
-Development previews may stay opt-in until roadmap 5.1.1. Partial cleanup
-applies to every target under the scan roots, with one global switch and no
-per-filesystem setting. The default is unconditional: no later measurement
-gates it, a shortfall measured by roadmap 4.2.2 is handled by amending this
-ADR, and so is any change to the default.
+Settings live in `$XDG_CONFIG_HOME/rust-cleanup/config.toml` (default
+`~/.config`), and Cyclopts defines the three artefact switches; moving the
+existing command from argparse to Cyclopts is separate code work. Development
+previews may stay opt-in until roadmap 5.1.1. Partial cleanup applies to every
+target under the scan roots, with one global switch and no per-filesystem
+setting. The default is unconditional: no later measurement gates it, a
+shortfall measured by roadmap 4.2.2 is handled by amending this ADR, and so is
+any change to the default.
 
 ### Deferred scope
 
@@ -235,12 +235,10 @@ The deployment keeps one command and timer. A shared filesystem budget stops
 both strategies when recovery is measured. Target counters retain their
 existing meaning; new group counters describe partial cleanup separately.
 
-Access times remain a recency heuristic, especially under `relatime`. Inherited
-short TTLs must not be silently widened to compensate. Known disabled or
-unavailable access-time evidence instead preserves partial candidates. On
-`relatime` mounts, artefacts in constant use are eligible for most of each day
-under sub-day TTLs and are rebuilt; a longer artefact `stale_after` or turning
-partial cleanup off avoids that.
+Access times remain a recency heuristic, especially under `relatime`. Known
+disabled or unavailable access-time evidence preserves partial candidates.
+Artefacts used within the age limit survive even under critical pressure, so
+partial cleanup alone may not restore headroom.
 
 Cargo internal layouts and locks can change. Unknown hashes, unsupported
 profiles, and uncertain guards may leave reclaimable space untouched. The

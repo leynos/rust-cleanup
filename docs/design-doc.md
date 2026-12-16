@@ -473,7 +473,7 @@ without waiting for the entire directory to become inactive.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | R1  | One invocation, invocation lock, root discovery, and filesystem pressure decision serve both strategies.                                    |
 | R2  | One ordinary planning inventory per target supplies whole-target activity and artefact metadata; safety rereads remain permitted.           |
-| R3  | Artefact TTL inherits the selected whole-target TTL, including configuration and CLI overrides, unless explicitly overridden.               |
+| R3  | Artefact age is a whole number of days, default `2d`, and does not depend on the selected whole-target TTL.                                 |
 | R4  | Whole-target and descendant artefact operations never coexist in an executable plan.                                                        |
 | R5  | Recent aggregate target activity does not veto old artefact groups; active or uncertain build ownership does.                               |
 | R6  | Partial mutation requires a supported, acquired Cargo profile guard and fresh evidence.                                                     |
@@ -558,10 +558,15 @@ deferred.[^cargo-layout]
 
 ### 11.3. Retention policy and proposed configuration
 
-By default, artefact TTL equals the effective selected mode's `stale_after`:
-normal `2h`, pressure `10m`, and critical `2m`. Custom whole-target settings
-and CLI overrides flow through before inheritance. Retain sub-day precision and
-do not silently apply an age floor.
+The artefact age limit is a positive whole number of days, `2d` by default, the
+same in normal, pressure, and critical modes. Nothing is inherited from the
+modes' `stale_after` values, which keep `2h`, `10m`, and `2m` for whole-target
+cleanup. Under `relatime` the kernel refreshes an access time about once a day,
+so a shorter limit cannot be trusted, and cargo-sweep's `--time` also takes
+only whole days. A shorter unit is a configuration error that says why. `1d` is
+allowed, but an artefact in daily use can briefly pass one day before its next
+read refreshes it. Partial cleanup therefore does not free artefacts used
+within the limit, even when the disk is nearly full.
 
 The [proposed policy file](design/artefact-policy-proposal.toml) is a contract
 for implementation, not a configuration accepted by the current release:
@@ -569,26 +574,33 @@ for implementation, not a configuration accepted by the current release:
 ```toml
 [cleanup.artefacts]
 enabled = true
-# Omit stale_after to inherit the selected mode's effective TTL.
-# stale_after = "7d"
+# A positive whole number of days; the default is 2d.
+# stale_after = "2d"
 ```
 
 The completed implementation defaults `enabled` to true. `enabled = false` or
 `--no-artefacts` restores whole-target-only selection. `--artefacts` explicitly
 enables it; these CLI switches are mutually exclusive. Optional
-`--artefact-stale-after DURATION` overrides the TOML artefact TTL; omitting
-both overrides means inheritance, not a copied default captured at startup. An
-explicit artefact TTL never enables a disabled strategy by itself. Partial
-cleanup applies to every target under the scan roots, as whole-target cleanup
-does; `enabled` is the single global switch, with no per-filesystem setting.
+`--artefact-stale-after DURATION` overrides the TOML artefact age limit, which
+overrides the default. An explicit age limit never enables a disabled strategy
+by itself. Partial cleanup applies to every target under the scan roots, as
+whole-target cleanup does; `enabled` is the single global switch, with no
+per-filesystem setting.
 
 Extend duration parsing additively with `d`, meaning exactly 86,400 seconds.
 Existing `s`, `m`, and `h` inputs retain their meaning. Positive integer
-durations are required; zero is not an alias for cargo-sweep's `--all` mode. No
-persistent artefact age index or new pressure-state schema is required.
+durations are required, and the artefact setting accepts only whole days; zero
+is not an alias for cargo-sweep's `--all` mode. No persistent artefact age
+index or new pressure-state schema is required.
+
+The settings live in `$XDG_CONFIG_HOME/rust-cleanup/config.toml`, falling back
+to `~/.config`. Cyclopts defines `--artefacts`, `--no-artefacts`, and
+`--artefact-stale-after`; precedence is the command line, then the file, then
+the defaults. Moving the existing command from argparse to Cyclopts is separate
+code work on its own branch.
 
 For a captured invocation time `now`, a group is eligible when its observed
-fingerprint access age is at least its TTL. Future access timestamps have age
+fingerprint access age is at least its limit. Future access timestamps have age
 zero. This matches cargo-sweep's strict recent keep-set comparison: equality is
 eligible. Whole-target eligibility keeps its current strictly-older comparison.
 The duration defaults are shared; the two timestamp sources and boundary
@@ -657,7 +669,7 @@ recovery decision.*
 
 ### 11.5. Disjoint planning and common recovery
 
-For each filesystem, select one mode and resolve both TTLs from the same
+For each filesystem, select one mode and resolve both limits from the same
 configuration and clock observation. First select whole-target operations using
 the existing ordering and protection rules. Suppress every descendant artefact
 operation for those targets. A whole-target operation invalidated during
@@ -817,12 +829,9 @@ non-cooperating writers.
 
 Fingerprint access time is an eviction heuristic. `relatime` can coalesce
 access updates, and `noatime` disables them; neither is a dependency-liveness
-oracle.[^access-times] This matters particularly when inherited TTLs are
-minutes rather than days. Do not silently lengthen the requested TTL. Report
-coalesced age confidence and warn once per affected filesystem when a sub-day
-TTL relies on coalesced atime. Preserve partial candidates where access-time
-support is known disabled or cannot be established; whole-target policy is
-unaffected.
+oracle.[^access-times] This is why the artefact age is in whole days. Report
+coalesced age confidence. Preserve partial candidates where access-time support
+is known disabled or cannot be established; whole-target policy is unaffected.
 
 Establish atime capability once per mount that holds a candidate fingerprint
 directory, without opening fingerprint contents. This is a safety check, not an
@@ -838,10 +847,9 @@ is strict). The result is:
 - `disabled` when both sources say disabled: preserve partial candidates and
   report it, so the user can remount with `relatime` or `strictatime` or leave
   partial cleanup off.
-- `coalesced` when both say coalesced: candidates are eligible at the inherited
-  TTL, the report carries the coalesced-confidence marker, and a sub-day
-  effective TTL warns once per mount.
-- `strict` when both say strict: candidates are eligible at the inherited TTL.
+- `coalesced` when both say coalesced: candidates are eligible at the age limit,
+  and the report carries the coalesced-confidence marker.
+- `strict` when both say strict: candidates are eligible at the age limit.
 - `unavailable` otherwise (no match, disagreeing sources, or an unreadable
   `fdinfo`, `mountinfo`, or `statvfs`): preserve partial candidates and report
   why.
@@ -854,17 +862,11 @@ Under `relatime` the kernel updates atime on a read only when the old atime is
 not newer than mtime or ctime, or is more than 24 hours old, so after the first
 read following a write it does not move again for up to 24 hours. A group that
 agents use continuously but Cargo never rewrites therefore has a recorded age
-that cycles through [0, 24 h). With an effective TTL `T` below 24 hours it is
-eligible for up to 24 h − `T` of every 24 hours: about 22 hours a day at the
-2-hour normal default, about 23 h 50 min at the 10-minute pressure default, and
-about 23 h 58 min at the 2-minute critical default. Because partial cleanup is
-on by default once the feature is complete, artefacts in constant use on a
-`relatime` mount are then routinely eligible and pruned between builds, then
-rebuilt by the next build that needs them. That is rebuild cost, not a safety
+that cycles through [0, 24 h). A limit of `2d` or more is never reached by such
+a group; `1d` can briefly be, until the next read refreshes it. A pruned group
+is rebuilt by the next build that needs it, which is rebuild cost, not a safety
 failure: the build-tree lease, the acquired profile guard, fresh process
-inspection, and member revalidation still exclude concurrent writers. Users who
-want fewer rebuilds can set a longer artefact `stale_after`, such as `2d`, or
-turn partial cleanup off with `enabled = false` or `--no-artefacts`.
+inspection, and member revalidation still exclude concurrent writers.
 
 Because the mount ID does not depend on `st_dev`, btrfs subvolumes and bind
 mounts resolve like any other mount. The lookup was checked on XFS, ext4,
@@ -927,16 +929,16 @@ feature, package dependency, or production configuration change.
 
 ### 11.9. Verification and acceptance gates
 
-The [JSON contract cases](design/combined-sweep-cases.json) fix TTL
-inheritance, exact age boundaries, name parsing, descendant suppression, and
-recovery outcomes. Their consistency has been checked independently; they are
-proposed acceptance vectors, not evidence of an implementation. Extend them
-into real filesystem and Cargo fixtures in the roadmap.
+The [JSON contract cases](design/combined-sweep-cases.json) fix TTL limit
+rules, exact age boundaries, name parsing, descendant suppression, and recovery
+outcomes. Their consistency has been checked independently; they are proposed
+acceptance vectors, not evidence of an implementation. Extend them into real
+filesystem and Cargo fixtures in the roadmap.
 
 | Property                  | Required evidence                                                                                                                                                                       | Limit to state explicitly                               |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Shared pass               | Instrument discovery and planning: one root pass and one inventory per target when both strategies are enabled.                                                                         | Guard rereads are extra work.                           |
-| Inherited TTL             | Default and customized mode TTLs, CLI/TOML precedence, explicit day overrides, and pressure transitions produce the same effective default window for both strategies.                  | Timestamp sources and equality comparisons differ.      |
+| Artefact age limit        | The `2d` default, `1d` and longer, CLI/TOML precedence, rejected sub-day units, and unchanged limits across mode transitions.                                                           | Timestamp sources and equality comparisons differ.      |
 | Disjointness              | Property-generated target/profile/member plans contain no whole target and descendant group operation, including invalidated-parent cases.                                              | External mutation remains a runtime concern.            |
 | Recent-target reclamation | A mixed-age target survives while its old recognized group is pruned and its recent group, roots, locks, and unknown entries survive.                                                   | Recency means recorded fingerprint atime.               |
 | Build exclusion           | Real Cargo processes respect the profile guard; busy and uncertain profiles are skipped, cancellation releases locks, and a build starting after planning is protected.                 | A supported command/version matrix is required.         |
@@ -944,7 +946,7 @@ into real filesystem and Cargo fixtures in the roadmap.
 | Shared recovery           | Injected usage sequences stop both strategies at the same watermark, including after partial failure or an unreadable reread.                                                           | Do not fill the operator's host disk to test pressure.  |
 | Rebuild correctness       | Real Cargo build/check/test succeed after permitted pruning; a subsequent no-change build remains valid. Compare eligible sets with the pinned upstream on readable supported fixtures. | Preserve and document intentional upstream differences. |
 
-Combinatorial coverage crosses mode and prior state, inherited or explicit TTL,
+Combinatorial coverage crosses mode and prior state, artefact age limit,
 whole-target eligibility, group age, active or uncertain ownership, profile
 guard state, build-tree lease state, layout, atime policy, dry run, and usage
 failure. Use pairwise generation plus directed cases for critical mode with a
