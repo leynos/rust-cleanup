@@ -191,9 +191,9 @@ rather than faults:
 - A tree containing a nested repository or any other repository metadata.
 - Every candidate on a host without Git, and every candidate outside a
   repository.
-- A tree holding only one live family on a filesystem other than ext4. Only
-  ext4 supplies the generation-bearing identity a record needs, so no record
-  can be written there to supply the second evidence unit.
+- A tree holding only one live family on a filesystem other than ext2, ext3,
+  or ext4. Only that family supplies the generation-bearing identity a record
+  needs, so no record can be written there to supply the second evidence unit.
 
 `--verbose` names each declined candidate with one fixed reason. When several
 rules fail, the reported reason is the structural veto first, then the evidence

@@ -8,8 +8,10 @@ file object", because the generation changes when an inode is reused.
 
 This adapter is deliberately narrow, and it fails closed:
 
-- Only ``EXT4_SUPER_MAGIC`` filesystems are accepted. Any other filesystem's
-  handle bytes are not interpreted at all.
+- Only ``EXT4_SUPER_MAGIC`` filesystems are accepted. Ext2 and ext3 report the
+  same value and share the generation-bearing handle, so the check accepts that
+  family and refuses every other filesystem, whose handle bytes are then not
+  interpreted at all.
 - Only handle type 1 (the ext4 generation-bearing type) is accepted. The
   generic fallback handle type carries a UUID and no generation, so it cannot
   detect inode reuse and is refused rather than downgraded.
