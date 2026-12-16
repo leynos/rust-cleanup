@@ -1,0 +1,286 @@
+"""Pin the command-line grammar of ``rust-cleanup``.
+
+These cases describe what an operator can type and what the command does with
+it: which spellings are accepted, what each one means, and which mistakes end
+as a usage error with status 2 and a message on standard error. They run
+``rust_cleanup.cli.main`` with the sweep, the lock, and the configuration
+loader replaced by recorders, so the parser is the only thing under test. They
+were written against the argparse parser and must keep passing unchanged for
+any parser that replaces it.
+"""
+
+import typing as typ
+from pathlib import Path
+
+import pytest
+from cli_support import Observed, make_invoker
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+USAGE_ERROR = 2
+
+
+@pytest.fixture
+def invoke(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> cabc.Callable[..., Observed]:
+    """Return a function that runs the command line and reports what it did.
+
+    Returns
+    -------
+    collections.abc.Callable[..., Observed]
+        A function taking the argument vector.
+    """
+    return make_invoker(tmp_path, monkeypatch, capfd)
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        pytest.param(("root",), (("root",), False, False), id="one-path"),
+        pytest.param(("root", "other"), (("root", "other"), False, False), id="paths"),
+        pytest.param(
+            ("root", "root"), (("root",), False, False), id="repeat-collapses"
+        ),
+        pytest.param(("-n", "root"), (("root",), True, False), id="short-dry-run"),
+        pytest.param(("--dry-run", "root"), (("root",), True, False), id="dry-run"),
+        pytest.param(("-v", "root"), (("root",), False, True), id="short-verbose"),
+        pytest.param(("--verbose", "root"), (("root",), False, True), id="verbose"),
+        pytest.param(("-n", "-v", "root"), (("root",), True, True), id="short-pair"),
+        pytest.param(("-nv", "root"), (("root",), True, True), id="short-bundle"),
+        pytest.param(("-vn", "root"), (("root",), True, True), id="short-bundle-rev"),
+        pytest.param(
+            ("--dry-run", "--dry-run", "root"),
+            (("root",), True, False),
+            id="repeat-flag",
+        ),
+        pytest.param(("root", "--dry-run"), (("root",), True, False), id="flag-last"),
+        pytest.param(("--", "root"), (("root",), False, False), id="separator"),
+        pytest.param(("--", "-dash"), (("-dash",), False, False), id="dash-path"),
+        pytest.param(("-n", "--", "-dash"), (("-dash",), True, False), id="flag-dash"),
+    ],
+)
+def test_flags_and_paths_are_read_as_documented(
+    invoke: cabc.Callable[..., Observed],
+    argv: tuple[str, ...],
+    expected: tuple[tuple[str, ...], bool, bool],
+) -> None:
+    """Short and long flags, bundled shorts, and ``--`` select the sweep."""
+    seen = invoke(*argv)
+
+    assert seen.status == 0, seen.stderr
+    assert (seen.roots, seen.dry_run, seen.verbose) == expected, (
+        "the arguments were read differently"
+    )
+    assert seen.config_path is None, "an unrequested configuration path appeared"
+    assert seen.overrides == {}, "an unrequested policy override appeared"
+
+
+def test_a_path_after_the_separator_is_never_an_option(
+    invoke: cabc.Callable[..., Observed],
+) -> None:
+    """Text that looks like a flag is a path once ``--`` has been given."""
+    seen = invoke("--", "--dry-run")
+
+    assert seen.status == 1, "a flag-like path was treated as an option"
+    assert "Path does not exist" in seen.stderr, "the missing path was not reported"
+    assert seen.roots is None, "a sweep ran for a missing path"
+
+
+def test_a_lone_dash_is_a_path(invoke: cabc.Callable[..., Observed]) -> None:
+    """A single ``-`` is a positional argument, not an option."""
+    seen = invoke("-")
+
+    assert seen.status == 1, "a lone dash was not taken as a path"
+    assert "Path does not exist" in seen.stderr, "the missing path was not reported"
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        pytest.param(
+            ("--normal-stale-after", "3h"),
+            (None, {"normal_stale_after": "3h"}),
+            id="spaced",
+        ),
+        pytest.param(
+            ("--normal-stale-after=3h",),
+            (None, {"normal_stale_after": "3h"}),
+            id="equals",
+        ),
+        pytest.param(
+            ("--normal-stale-after", "1h", "--normal-stale-after", "2h"),
+            (None, {"normal_stale_after": "2h"}),
+            id="last-value-wins",
+        ),
+        pytest.param(
+            ("--normal-stale-after", "-5"),
+            (None, {"normal_stale_after": "-5"}),
+            id="negative-text-is-a-value",
+        ),
+        pytest.param(
+            ("--normal-stale-after", ""),
+            (None, {"normal_stale_after": ""}),
+            id="empty-text",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "70"),
+            (None, {"pressure_enter_percent": 70}),
+            id="integer",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent=70",),
+            (None, {"pressure_enter_percent": 70}),
+            id="integer-equals",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "-5"),
+            (None, {"pressure_enter_percent": -5}),
+            id="negative-integer",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "+70"),
+            (None, {"pressure_enter_percent": 70}),
+            id="signed-integer",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "7_0"),
+            (None, {"pressure_enter_percent": 70}),
+            id="underscored-integer",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", " 70"),
+            (None, {"pressure_enter_percent": 70}),
+            id="padded-integer",
+        ),
+        pytest.param(("--config", "a.toml"), (Path("a.toml"), {}), id="config-spaced"),
+        pytest.param(("--config=a.toml",), (Path("a.toml"), {}), id="config-equals"),
+        pytest.param(
+            ("--config", "a.toml", "--config", "b.toml"),
+            (Path("b.toml"), {}),
+            id="config-last-wins",
+        ),
+        pytest.param(("--config", ""), (Path(), {}), id="config-empty-is-here"),
+    ],
+)
+def test_policy_values_are_typed_and_the_last_one_wins(
+    invoke: cabc.Callable[..., Observed],
+    argv: tuple[str, ...],
+    expected: tuple[Path | None, dict[str, object]],
+) -> None:
+    """Each option reaches the loader with its own type, last repeat winning."""
+    seen = invoke(*argv, "root")
+
+    assert seen.status == 0, seen.stderr
+    assert (seen.config_path, seen.overrides) == expected, (
+        "an option reached the loader changed"
+    )
+
+
+@pytest.mark.parametrize(
+    ("argv", "mentions"),
+    [
+        pytest.param(("--bogus", "root"), "--bogus", id="unknown-long"),
+        pytest.param(("-x", "root"), "-x", id="unknown-short"),
+        pytest.param(("-dash",), "-dash", id="dash-path-without-separator"),
+        pytest.param(("-nr",), "-r", id="bundle-with-unknown-short"),
+        pytest.param(("--no-dry-run", "root"), "--no-dry-run", id="no-negative-flag"),
+        pytest.param(
+            ("--no-verbose", "root"), "--no-verbose", id="no-negative-verbose"
+        ),
+        pytest.param(("--dry-run=1", "root"), "--dry-run", id="flag-with-a-value"),
+        pytest.param(("--version",), "--version", id="no-version-flag"),
+        pytest.param(("-V",), "-V", id="no-short-version-flag"),
+        pytest.param(
+            ("--pressure-enter-percent", "abc", "root"),
+            "abc",
+            id="percent-not-a-number",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "1.5", "root"), "1.5", id="percent-fraction"
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "0x10", "root"), "0x10", id="percent-hex"
+        ),
+        pytest.param(
+            ("--pressure-enter-percent", "", "root"),
+            "--pressure-enter-percent",
+            id="percent-empty",
+        ),
+        pytest.param(
+            ("--pressure-enter-percent",),
+            "--pressure-enter-percent",
+            id="percent-missing-value",
+        ),
+        pytest.param(
+            ("--normal-stale-after",),
+            "--normal-stale-after",
+            id="duration-missing-value",
+        ),
+        pytest.param(
+            ("--normal-stale-after", "--dry-run", "root"),
+            "--normal-stale-after",
+            id="option-swallowing-a-flag",
+        ),
+        pytest.param(
+            ("--config", "--dry-run", "root"), "--config", id="config-swallowing-a-flag"
+        ),
+    ],
+)
+def test_a_usage_error_exits_two_on_standard_error_before_anything_runs(
+    invoke: cabc.Callable[..., Observed], argv: tuple[str, ...], mentions: str
+) -> None:
+    """Mistakes in the grammar end the run with status 2 and a message."""
+    seen = invoke(*argv)
+
+    assert seen.status == USAGE_ERROR, f"status {seen.status}: {seen.stderr!r}"
+    assert mentions in seen.stderr, f"the message omitted {mentions!r}"
+    assert not seen.stdout, "a usage error wrote to standard output"
+    assert seen.roots is None, "a sweep ran after a usage error"
+    assert seen.config_path is None, "configuration loaded after a usage error"
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_help_lists_the_whole_interface_and_exits_zero(
+    invoke: cabc.Callable[..., Observed], flag: str
+) -> None:
+    """Help goes to standard output, names every option, and succeeds."""
+    seen = invoke(flag)
+
+    assert seen.status == 0, "help did not succeed"
+    assert not seen.stderr, "help wrote to standard error"
+    for name in (
+        "--dry-run",
+        "-n",
+        "--verbose",
+        "-v",
+        "--config",
+        "--normal-stale-after",
+        "--pressure-enter-percent",
+        "--pressure-exit-percent",
+        "--pressure-stale-after",
+        "--critical-enter-percent",
+        "--critical-exit-percent",
+        "--critical-stale-after",
+        "PATH",
+    ):
+        assert name in seen.stdout, f"help omitted {name}"
+    assert seen.roots is None, "help ran a sweep"
+
+
+def test_abbreviated_long_options_are_accepted(
+    invoke: cabc.Callable[..., Observed],
+) -> None:
+    """The parser resolves an unambiguous prefix of a long option.
+
+    Kept as a record of the current grammar; the replacement parser may decide
+    otherwise, which is then a documented change.
+    """
+    seen = invoke("--dry", "--normal", "3h", "root")
+
+    assert seen.status == 0, seen.stderr
+    assert seen.dry_run is True, "an abbreviated flag was not recognized"
+    assert seen.overrides == {"normal_stale_after": "3h"}, "an abbreviation was lost"
