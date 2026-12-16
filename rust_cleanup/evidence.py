@@ -18,10 +18,9 @@ import typing as typ
 from rust_cleanup import discovery
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
     from pathlib import Path
 
-    from rust_cleanup.discovery import FallbackChecker, FallbackClassify
+    from rust_cleanup.fallback import FallbackChecker, FallbackClassify
 
 # A directory that cannot be read is reported as declined rather than raised:
 # the reclaimer protects any non-``None`` token, and an uninspectable directory

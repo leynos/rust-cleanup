@@ -12,7 +12,7 @@ adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
 
 import typing as typ
 
-from rust_cleanup import discovery, sweep_discovery
+from rust_cleanup import discovery, fallback_survey, sweep_discovery
 from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
@@ -41,6 +41,7 @@ from rust_cleanup.observability import (
 )
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
+from rust_cleanup.provenance_store import ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.run import CleanupRun
@@ -124,8 +125,11 @@ class _CleanupSweep:
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory or delete_directory
         )
+        self.provenance = run.provenance or ProvenanceStore()
+        # The default checker consults the provenance store, so a verified
+        # record can substitute for exactly one missing artefact family.
         self.fallback_checker: FallbackChecker = (
-            run.fallback or discovery.fallback_check
+            run.fallback or fallback_survey.checker_for(self.provenance)
         )
 
     def _adopt_run_ports(self, run: CleanupRun) -> None:
@@ -273,9 +277,26 @@ class _CleanupSweep:
         resolved, unresolved = sweep_discovery.resolve_targets(
             kept, self.identity_getter
         )
+        self._enroll_verified(resolved)
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
         return resolved, list(unresolved), escaped
+
+    def _enroll_verified(self, targets: cabc.Iterable[ResolvedTarget]) -> None:
+        """Record every identified target whose layout is already strong.
+
+        A target discovery accepted is positively verified output, so it is the
+        natural moment to record it: the layout has just been proved, and the
+        record lets a later partial cleanup keep one family instead of two.
+        Enrollment never fails a sweep; a directory that cannot be identified
+        or written simply has no record, which is the safe direction.
+        """
+        for target in targets:
+            try:
+                self.provenance.enroll(target.path)
+            except OSError:
+                message = "Warning: cannot record a verified output directory"
+                self.warn(message)
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]

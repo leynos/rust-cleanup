@@ -113,7 +113,7 @@ def git_executable() -> str | None:
 
 
 def _invoke(
-    arguments: list[str], *, directory: Path, limit: int = 1 << 16
+    arguments: list[str], *, directory: Path
 ) -> subprocess.CompletedProcess[bytes] | None:
     """Run one Git query, or report that Git could not be asked.
 
@@ -123,8 +123,6 @@ def _invoke(
         Git sub-arguments, without the leading ``git``.
     directory : pathlib.Path
         Working directory for the query.
-    limit : int, default=65536
-        Accepted for call-site readability; output is bounded by the query.
 
     Returns
     -------
@@ -133,7 +131,6 @@ def _invoke(
         answer. A non-zero exit is returned rather than raised, because the
         caller interprets it.
     """
-    del limit
     executable = git_executable()
     if executable is None:
         return None

@@ -14,84 +14,38 @@ and deletion, the re-check's fresh survey declines it.
 import shutil
 import typing as typ
 
-import pytest
-from cargo_fixture_support import write_fingerprint_record, write_rmeta
-from conftest import InactiveBuilds, RunOptions, build_run, synthetic_identity
+from ext4_support import requires_git
+from fallback_support import partial_target
 from git_repo_support import init_repository
+from sweep_support import inert_sweep
 
-from rust_cleanup import CleanupOutcome, cleanup_scan_roots
 from rust_cleanup.discovery import fallback_check
 from rust_cleanup.evidence import DeclineReasonChecker
-from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-git_available = pytest.mark.skipif(
-    shutil.which("git") is None, reason="git is required for the fallback"
-)
+_EVIDENCE = DeclineReasonChecker(fallback=fallback_check)
 
 
-def _sweep(
-    root: Path, tmp_path: Path, **overrides: typ.Unpack[RunOptions]
-) -> CleanupOutcome:
-    """Run one inert sweep over ``root`` with every safeguard scripted open.
-
-    Parameters
-    ----------
-    root : Path
-        Repository to sweep.
-    tmp_path : Path
-        Test directory holding the sweep's state document.
-    **overrides : Unpack[RunOptions]
-        CleanupRun overrides layered over the inert defaults.
+def _admitted_candidate(tmp_path: Path) -> tuple[Path, Path]:
+    """Create a repository holding a candidate the fallback admits.
 
     Returns
     -------
-    CleanupOutcome
-        The completed sweep outcome.
+    tuple[Path, Path]
+        The repository and the partially cleaned candidate inside it.
     """
-    options: RunOptions = {
-        "state_store": StateStore(tmp_path / "state.json"),
-        "active_build_detector": InactiveBuilds(),
-        "usage_getter": lambda _path: 1.0,
-        "identity_getter": lambda _path: synthetic_identity(tmp_path),
-        "activity_getter": lambda _path: 1.0,
-        "now": 10000,
-        **overrides,
-    }
-    return cleanup_scan_roots((root,), build_run(**options))
+    repository = init_repository(tmp_path / "repo")
+    return repository, partial_target(repository)
 
 
-def _partial_target(root: Path, name: str = "target") -> Path:
-    """Create an ignored candidate holding two validated families.
-
-    Parameters
-    ----------
-    root : Path
-        Repository root the candidate is created under.
-    name : str, default="target"
-        Candidate directory name.
-
-    Returns
-    -------
-    Path
-        The partially cleaned candidate.
-    """
-    candidate = root / name
-    profile = candidate / "debug"
-    write_fingerprint_record(profile)
-    write_rmeta(profile)
-    return candidate
-
-
-@git_available
+@requires_git
 def test_a_fallback_target_is_deleted_by_a_real_sweep(tmp_path: Path) -> None:
     """The fallback admission survives the pre-deletion evidence re-check."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = _partial_target(repository)
+    repository, candidate = _admitted_candidate(tmp_path)
 
-    outcome = _sweep(repository, tmp_path)
+    outcome = inert_sweep(repository, tmp_path)
 
     assert outcome.scanned == 1, "the fallback target was not offered at all"
     assert not outcome.discovery_failed, "the scan reported itself incomplete"
@@ -103,63 +57,52 @@ def test_a_fallback_target_is_deleted_by_a_real_sweep(tmp_path: Path) -> None:
     )
 
 
-@git_available
+@requires_git
 def test_the_recheck_reapplies_the_fallback(tmp_path: Path) -> None:
     """A fallback-admitted directory is still accepted immediately before use."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = _partial_target(repository)
-    checker = DeclineReasonChecker(fallback=fallback_check)
+    _repository, candidate = _admitted_candidate(tmp_path)
 
-    assert checker(candidate.resolve()) is None, (
+    assert _EVIDENCE(candidate.resolve()) is None, (
         "the re-check declined a directory discovery admitted"
     )
 
 
-@git_available
+@requires_git
 def test_the_recheck_declines_a_tree_that_became_a_checkout(
     tmp_path: Path,
 ) -> None:
     """A source marker appearing after discovery protects the candidate."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = _partial_target(repository)
-    checker = DeclineReasonChecker(fallback=fallback_check)
-    assert checker(candidate.resolve()) is None, "the fixture was not admitted"
+    _repository, candidate = _admitted_candidate(tmp_path)
     (candidate / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
 
-    assert checker(candidate.resolve()) == "source-tree", (
+    assert _EVIDENCE(candidate.resolve()) == "source-tree", (
         "a directory that became a checkout was still admitted"
     )
 
 
-@git_available
+@requires_git
 def test_the_recheck_declines_a_tree_that_lost_a_family(
     tmp_path: Path,
 ) -> None:
     """Removing one family drops the candidate below the documented minimum."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = _partial_target(repository)
-    checker = DeclineReasonChecker(fallback=fallback_check)
-    assert checker(candidate.resolve()) is None, "the fixture was not admitted"
+    _repository, candidate = _admitted_candidate(tmp_path)
     shutil.rmtree(candidate / "debug" / "deps")
 
-    assert checker(candidate.resolve()) == "fallback-insufficient-evidence", (
+    assert _EVIDENCE(candidate.resolve()) == "fallback-insufficient-evidence", (
         "a directory that lost a family was still admitted"
     )
 
 
-@git_available
+@requires_git
 def test_the_recheck_declines_a_directory_now_holding_a_symlink(
     tmp_path: Path,
 ) -> None:
     """A link appearing after discovery protects the candidate."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = _partial_target(repository)
-    checker = DeclineReasonChecker(fallback=fallback_check)
-    assert checker(candidate.resolve()) is None, "the fixture was not admitted"
+    _repository, candidate = _admitted_candidate(tmp_path)
     outside = tmp_path / "outside"
     outside.mkdir()
     (candidate / "escape").symlink_to(outside, target_is_directory=True)
 
-    assert checker(candidate.resolve()) == "fallback-symlink", (
+    assert _EVIDENCE(candidate.resolve()) == "fallback-symlink", (
         "a directory that gained a symlink was still admitted"
     )

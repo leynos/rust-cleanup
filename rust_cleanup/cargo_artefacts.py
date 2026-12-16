@@ -66,8 +66,6 @@ FAMILY_FINGERPRINT = "fingerprint"
 FAMILY_RUSTC_OUTPUT = "rustc-output"
 FAMILY_INCREMENTAL = "incremental"
 
-FAMILIES = frozenset({FAMILY_FINGERPRINT, FAMILY_INCREMENTAL, FAMILY_RUSTC_OUTPUT})
-
 # Families that must agree before a partially cleaned profile is offered. Two
 # independent writers are required, so one stale or torn file cannot authorize
 # a deletion.

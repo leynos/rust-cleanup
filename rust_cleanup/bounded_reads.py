@@ -16,6 +16,7 @@ import stat
 import typing as typ
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 
@@ -85,6 +86,37 @@ def scan_entries(directory: Path) -> tuple[Entry, ...]:
         )
 
 
+@contextlib.contextmanager
+def opened_regular(path: Path) -> cabc.Iterator[int | None]:
+    """Open ``path`` as a bounded, no-follow regular-file descriptor.
+
+    A link, an absent entry, a special file, or an unreadable file all yield
+    ``None``. The caller's body runs either way, so a read site does not have to
+    repeat the open/fstat/close sequence.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        File whose descriptor is opened.
+
+    Yields
+    ------
+    int | None
+        A read-only descriptor for a regular file, or ``None``.
+    """
+    try:
+        descriptor = os.open(
+            path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+        )
+    except OSError:
+        yield None
+        return
+    try:
+        yield descriptor if stat.S_ISREG(os.fstat(descriptor).st_mode) else None
+    finally:
+        _close_quietly(descriptor)
+
+
 def read_prefix(path: Path, limit: int) -> bytes | None:
     """Read at most ``limit`` bytes from a regular file without following links.
 
@@ -102,20 +134,13 @@ def read_prefix(path: Path, limit: int) -> bytes | None:
         a regular file, or unreadable. A file that cannot be read supplies no
         evidence rather than failing the scan.
     """
-    try:
-        descriptor = os.open(
-            path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-        )
-    except OSError:
-        return None
-    try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+    with opened_regular(path) as descriptor:
+        if descriptor is None:
             return None
-        return _read_at_most(descriptor, limit)
-    except OSError:
-        return None
-    finally:
-        _close_quietly(descriptor)
+        try:
+            return _read_at_most(descriptor, limit)
+        except OSError:
+            return None
 
 
 def _read_at_most(descriptor: int, limit: int) -> bytes:

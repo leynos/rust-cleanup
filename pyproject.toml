@@ -317,6 +317,9 @@ strict = true
 
 
 
+[tool.skylos.whitelist.documented]
+_fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
+
 [tool.nose]
 version = "0.20.0"
 roots = ["."]
@@ -630,6 +633,33 @@ reason = "Three resolution suites arrange real workspaces and assert distinct te
 members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
 reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["tests/test_fallback_discovery.py::test_a_partially_cleaned_target_is_discovered", "tests/test_fallback_discovery.py::test_an_ignored_source_tree_is_declined", "tests/test_fallback_discovery.py::test_a_tracked_descendant_is_declined", "tests/test_fallback_discovery.py::test_a_nested_repository_is_declined", "tests/test_fallback_discovery.py::test_a_symbolic_link_escape_is_declined", "tests/test_fallback_discovery.py::test_an_unreadable_subdirectory_is_declined", "tests/test_fallback_discovery.py::test_a_manifest_deep_inside_a_real_target_is_declined"]
+reason = "Each fallback veto is asserted by its own acceptance case, and the shared three-line fixture (create a repository, build a two-family candidate, assert one fixed reason) is what keeps each veto independently readable. Collapsing them into one parameterised table would hide which real tree shape each reason describes. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/bounded_reads.py", "rust_cleanup/provenance_identity.py"]
+reason = "Both modules open with the same standard-library import block (contextlib, dataclasses, os, stat, typing) and a TYPE_CHECKING Path import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/bounded_reads.py:13-19, rust_cleanup/provenance_identity.py:29-35. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/cargo_artefacts.py", "rust_cleanup/cargo_supervision.py"]
+reason = "Three validators share the same two-line empty-input guard. Its meaning is local (no bytes, or no command, proves nothing), so a shared helper would add an indirection larger than the idiom. Imported locations: rust_cleanup/cargo_artefacts.py:96-97, rust_cleanup/cargo_artefacts.py:126-127, rust_cleanup/cargo_supervision.py:79-80. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance_enrollment.py", "tests/provenance_support.py"]
+reason = "Each case prepares its own repository fixture and asserts a distinct recorded-output contract (substitution, refusal, replacement, veto, sweep enrollment, survey). The shared ext4 guard call is a skip condition, not duplicated logic. Imported locations: tests/test_provenance_enrollment.py:52, tests/test_provenance_enrollment.py:87, tests/test_provenance_enrollment.py:167, tests/test_provenance_enrollment.py:181, tests/test_provenance_enrollment.py:196, tests/test_provenance_enrollment.py:216. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cli_scan_home_errors.py", "tests/test_cli_scan_roots.py", "tests/test_git_evidence.py"]
+reason = "Three unrelated suites set up distinct failure conditions (an unusable HOME, a relative-home scan root, and a host without Git) that happen to share one environment-setup line. Imported locations: tests/test_cli_scan_home_errors.py:24, tests/test_cli_scan_roots.py:384, tests/test_git_evidence.py:165. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/cargo_resolution_support.py", "tests/git_repo_support.py"]
+reason = "Two support modules each expose their own environment builder; the overlap is the one-line environment copy. Imported locations: tests/cargo_resolution_support.py:44, tests/git_repo_support.py:97, tests/git_repo_support.py:158. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_discovery.py", "tests/test_fallback_discovery.py"]
+reason = "Two discovery suites skip on the same permission check, because both assert unreadable-directory behaviour. Imported locations: tests/test_cargo_discovery.py:331-332, tests/test_fallback_discovery.py:167-168. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "tests/test_provenance_enrollment.py"]
+reason = "Both suites replace a directory to prove that a stale record never authorizes a replacement; the shared line is the shutil.rmtree call itself, not duplicated logic. Imported locations: tests/test_provenance.py:75, tests/test_provenance_enrollment.py:125. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_handoff.py", "rust_cleanup/bounded_reads.py"]
+reason = "Both modules open with the same standard-library import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/lease_handoff.py:14-22, rust_cleanup/bounded_reads.py:14-20. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

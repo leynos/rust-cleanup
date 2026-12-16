@@ -23,8 +23,12 @@ can pin the reason without depending on a real build.
 """
 
 import dataclasses
+import typing as typ
 
 from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
 
 # Fixed omission tokens. They are part of the operator-facing contract and of
 # the local receipts, so they are stable and never carry a path.
@@ -241,3 +245,57 @@ def is_fallback_token(reason: str) -> bool:
     False
     """
     return reason in TOKENS
+
+
+class FallbackChecker(typ.Protocol):
+    """Decide whether independent evidence admits a base-declined candidate."""
+
+    def __call__(self, path: Path, /) -> str | None:
+        """Return ``None`` when the fallback accepts ``path``.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            Candidate the base classifier declined.
+
+        Returns
+        -------
+        str | None
+            ``None`` when the candidate is accepted as partially cleaned Cargo
+            output, otherwise the fixed token that declined it.
+        """
+
+
+# The callable shape both discovery and the re-check accept: a candidate and
+# the optional fallback callable. Declared after the protocol so the alias can
+# name it without a forward reference.
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    type FallbackClassify = cabc.Callable[[Path, FallbackChecker | None], str | None]
+
+
+def fallback_check(path: Path) -> str | None:
+    """Survey ``path`` and apply the conservative fallback rule.
+
+    This is the default :class:`FallbackChecker`. It asks Git for ownership and
+    walks the tree once for vetoes and validated artefact families.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Candidate the base classifier declined.
+
+    Returns
+    -------
+    str | None
+        ``None`` when accepted, otherwise the fallback's decline token.
+
+    Examples
+    --------
+    >>> fallback_check(Path("/nonexistent/candidate"))
+    'fallback-not-git-ignored'
+    """
+    from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
+
+    return decline(fallback_survey.survey(path))

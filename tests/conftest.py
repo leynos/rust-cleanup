@@ -28,7 +28,9 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
+    from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.filesystem import DirectoryDeleter
+    from rust_cleanup.provenance_store import ProvenanceStore
     from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import (
         ActivityGetter,
@@ -185,6 +187,10 @@ class RunOptions(typ.TypedDict, total=False):
         Local decision-receipt sink.
     evidence : EvidenceChecker
         Discovery-evidence port for the pre-deletion re-check.
+    fallback : FallbackChecker
+        Independent-evidence fallback for base-declined candidates.
+    provenance : ProvenanceStore
+        Store of verified output records.
     scope_resolver : ScopeResolver
         Live-scope port for the pre-deletion re-check.
     usage_getter : collections.abc.Callable[[Path], float]
@@ -215,6 +221,8 @@ class RunOptions(typ.TypedDict, total=False):
     file_identity: FileIdentityGetter
     receipts: ReceiptPort
     evidence: EvidenceChecker
+    fallback: FallbackChecker
+    provenance: ProvenanceStore
     scope_resolver: ScopeResolver
     usage_getter: cabc.Callable[[Path], float]
     identity_getter: cabc.Callable[[Path], FilesystemIdentity]

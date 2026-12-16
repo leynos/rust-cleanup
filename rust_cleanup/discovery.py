@@ -15,12 +15,12 @@ to be incomplete.
 
 import dataclasses
 import os
-import typing as typ
 from pathlib import Path
 
-from rust_cleanup import cargo_layout, fallback, fallback_survey
+from rust_cleanup import cargo_layout
 from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
+from rust_cleanup.fallback import FallbackChecker, fallback_check
 
 SKIP_DIRS = frozenset({
     ".git",
@@ -53,59 +53,6 @@ __all__ = [
     "scan_target_dirs",
     "should_skip_dir",
 ]
-
-
-# The callable shape both discovery and the re-check accept: a candidate and
-# the optional fallback callable.
-if typ.TYPE_CHECKING:
-    import collections.abc as cabc
-
-    FallbackClassify: typ.TypeAlias = cabc.Callable[
-        [Path, "FallbackChecker | None"], str | None
-    ]
-
-
-class FallbackChecker(typ.Protocol):
-    """Decide whether independent evidence admits a base-declined candidate."""
-
-    def __call__(self, path: Path, /) -> str | None:
-        """Return ``None`` when the fallback accepts ``path``.
-
-        Parameters
-        ----------
-        path : pathlib.Path
-            Candidate the base classifier declined.
-
-        Returns
-        -------
-        str | None
-            ``None`` when the candidate is accepted as partially cleaned Cargo
-            output, otherwise the fixed token that declined it.
-        """
-
-
-def fallback_check(path: Path) -> str | None:
-    """Survey ``path`` and apply the conservative fallback rule.
-
-    This is the default :class:`FallbackChecker`. It asks Git for ownership and
-    walks the tree once for vetoes and validated artefact families.
-
-    Parameters
-    ----------
-    path : pathlib.Path
-        Candidate the base classifier declined.
-
-    Returns
-    -------
-    str | None
-        ``None`` when accepted, otherwise the fallback's decline token.
-
-    Examples
-    --------
-    >>> fallback_check(Path("/nonexistent/candidate"))
-    'fallback-not-git-ignored'
-    """
-    return fallback.decline(fallback_survey.survey(path))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

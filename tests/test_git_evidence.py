@@ -15,11 +15,11 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import] - faking a Git t
 import typing as typ
 
 import pytest
+from fallback_support import track_a_descendant
 from git_repo_support import (
     init_repository,
     linked_worktree,
     nested_repository,
-    track,
 )
 
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
@@ -64,9 +64,7 @@ def test_a_tracked_descendant_is_reported_owned(tmp_path: Path) -> None:
     """Ignoring the name is not enough when the repository tracks a file below."""
     repository = init_repository(tmp_path / "repo")
     candidate = _candidate_with_output(repository)
-    tracked = candidate / "debug" / "deps" / "kept.txt"
-    tracked.write_text("keep", encoding="utf-8")
-    track(repository, str(tracked.relative_to(repository)))
+    track_a_descendant(repository, candidate)
 
     assert git_ownership(candidate) == GIT_OWNED, (
         "a candidate holding a tracked file was reported disposable"

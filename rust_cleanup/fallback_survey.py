@@ -29,11 +29,16 @@ from rust_cleanup.fallback import (
     GIT_IGNORED,
     GIT_OWNED,
     FallbackObservation,
+    decline,
 )
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
+from rust_cleanup.provenance import revalidate
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
+
+    from rust_cleanup.discovery import FallbackChecker
+    from rust_cleanup.provenance_store import ProvenanceStore
 
 # A partially cleaned target is still a build directory. A tree this large is
 # declined rather than surveyed, which bounds the work one candidate can cost.
@@ -230,7 +235,32 @@ def _device_of(path: Path, survey: _Survey) -> int:
         return -1
 
 
-def survey(path: Path, *, ownership: GitOwnership | None = None) -> FallbackObservation:
+def _record_matched(path: Path, records: ProvenanceStore | None) -> bool:
+    """Report whether a stored record still describes ``path``.
+
+    A record supplements live evidence; it never replaces the Git, veto, or
+    minimum-family checks. It is therefore read only after the walk has
+    established that no veto applies.
+
+    Returns
+    -------
+    bool
+        Whether a record exists and revalidates against the live directory.
+    """
+    if records is None:
+        return False
+    try:
+        return revalidate(records.read(path), path).matched
+    except OSError:
+        return False
+
+
+def survey(
+    path: Path,
+    *,
+    ownership: GitOwnership | None = None,
+    records: ProvenanceStore | None = None,
+) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
     Parameters
@@ -239,11 +269,15 @@ def survey(path: Path, *, ownership: GitOwnership | None = None) -> FallbackObse
         Candidate directory the base classifier declined.
     ownership : GitOwnership | None, default=None
         Git query adapter. ``None`` uses the real Git-backed one.
+    records : ProvenanceStore | None, default=None
+        Provenance store consulted for a revalidated record, or ``None`` when
+        no record may supplement the live evidence.
 
     Returns
     -------
     FallbackObservation
-        Git's view, every veto observed, and the validated families.
+        Git's view, every veto observed, the validated families, and whether a
+        record still matched.
 
     Examples
     --------
@@ -255,6 +289,7 @@ def survey(path: Path, *, ownership: GitOwnership | None = None) -> FallbackObse
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
+    matched = not accumulator.vetoed and _record_matched(path, records)
     return FallbackObservation(
         git=_git_view(path, ownership or git_ownership),
         has_source_marker=accumulator.has_source_marker,
@@ -263,4 +298,36 @@ def survey(path: Path, *, ownership: GitOwnership | None = None) -> FallbackObse
         has_cross_device=accumulator.has_cross_device,
         unreadable=accumulator.unreadable,
         families=frozenset(accumulator.families),
+        record_matched=matched,
     )
+
+
+def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
+    """Return a fallback checker that consults ``store`` for a record.
+
+    The returned callable has the :class:`rust_cleanup.discovery.FallbackChecker`
+    shape, so the sweep can inject it in place of the record-free default.
+
+    Parameters
+    ----------
+    store : ProvenanceStore | None
+        Store consulted for a revalidated record, or ``None`` to apply the
+        live-evidence rule alone.
+
+    Returns
+    -------
+    FallbackChecker
+        A callable accepting a candidate and returning its decline token.
+    """
+
+    def check(path: Path) -> str | None:
+        """Apply the fallback rule, letting a matched record count once.
+
+        Returns
+        -------
+        str | None
+            ``None`` when accepted, otherwise the decline token.
+        """
+        return decline(survey(path, records=store))
+
+    return check
