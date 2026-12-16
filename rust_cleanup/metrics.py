@@ -71,12 +71,26 @@ class DatagramSender(typ.Protocol):
 
 
 class _UdpSender:
-    """Send datagrams to one endpoint, resolving its address at most once."""
+    """Send datagrams to one endpoint, resolving its address once up front."""
 
-    def __init__(self, endpoint: StatsdEndpoint) -> None:
-        """Bind the sender to ``endpoint`` without contacting it."""
+    def __init__(
+        self,
+        endpoint: StatsdEndpoint,
+        resolved: tuple[int, tuple[object, ...]] | None = None,
+    ) -> None:
+        """Bind the sender to ``endpoint`` and its already-resolved address.
+
+        Parameters
+        ----------
+        endpoint : StatsdEndpoint
+            Collecting exporter this sender publishes to.
+        resolved : tuple[int, tuple[object, ...]] | None, default=None
+            The family and address the endpoint resolved to, or ``None`` to
+            resolve on first use. :func:`datagram_sender` resolves eagerly so
+            no lookup happens while the invocation lock is held.
+        """
         self._endpoint = endpoint
-        self._resolved: tuple[int, tuple[object, ...]] | None = None
+        self._resolved = resolved
         self._resolution_failed = False
 
     def send(self, payload: bytes, /) -> None:
@@ -93,6 +107,20 @@ class _UdpSender:
         family, address = self._address()
         with socket.socket(family, socket.SOCK_DGRAM) as datagram:
             datagram.sendto(payload, address)  # type: ignore[arg-type] - resolved.
+
+    def resolve(self) -> None:
+        """Resolve the endpoint now, so the first send does no lookup.
+
+        A failure is remembered, so a later send still raises ``OSError``
+        without repeating the lookup.
+
+        Raises
+        ------
+        OSError
+            If the endpoint cannot be resolved.
+        """  # ruff: ignore[docstring-extraneous-exception] - raised by _resolve.
+        if self._resolved is None and not self._resolution_failed:
+            self._resolved = self._resolve()
 
     def _address(self) -> tuple[int, tuple[object, ...]]:
         """Return the socket family and address, resolving them once.
@@ -114,21 +142,14 @@ class _UdpSender:
             If the endpoint cannot be resolved, either now or earlier in this
             invocation.
         """
-        if self._resolution_failed:
+        self.resolve()
+        if self._resolved is None:
             msg = f"cannot resolve the StatsD endpoint host {self._endpoint.host!r}"
             raise OSError(msg)
-        if self._resolved is None:
-            self._resolved = self._resolve()
         return self._resolved
 
     def _resolve(self) -> tuple[int, tuple[object, ...]]:
         """Resolve the endpoint, reporting every failure as an ``OSError``.
-
-        A host that fails IDNA encoding raises :class:`UnicodeError`, which is
-        a :class:`ValueError` rather than an ``OSError``. Letting it escape
-        would carry an export failure out of the sink and into the sweep's
-        lock span, so it is converted here: the export is optional, and a bad
-        hostname must cost metrics rather than a cleanup.
 
         Returns
         -------
@@ -158,6 +179,48 @@ class _UdpSender:
         return family, sockaddr
 
 
+def _resolved_sender(endpoint: StatsdEndpoint) -> DatagramSender | None:
+    """Resolve ``endpoint`` now and return a sending adapter, or ``None``.
+
+    Resolution is done here, at composition time, rather than on the first
+    send. The first send happens inside the invocation lock, just before the
+    sweep starts, so a slow resolver consulted there would delay reclamation
+    for as long as its own timeout allows. A name that cannot be resolved is
+    reported once, and the export is skipped: the journal transcript and the
+    cleanup are unaffected.
+
+    Parameters
+    ----------
+    endpoint : StatsdEndpoint
+        Collecting exporter to resolve.
+
+    Returns
+    -------
+    DatagramSender | None
+        A sender bound to the resolved address, or ``None`` when the endpoint
+        cannot be resolved.
+
+    Examples
+    --------
+    A loopback endpoint resolves without contacting a collector:
+    >>> sender = _resolved_sender(StatsdEndpoint("127.0.0.1"))
+    >>> sender is not None
+    True
+    """
+    sender = _UdpSender(endpoint)
+    try:
+        sender.resolve()
+    except OSError as error:
+        _LOGGER.warning(
+            "cannot resolve the StatsD endpoint at %s:%d; disabling the export: %s",
+            endpoint.host,
+            endpoint.port,
+            error,
+        )
+        return None
+    return sender
+
+
 def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
     """Return the default UDP sender for ``endpoint``.
 
@@ -169,8 +232,15 @@ def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
     Returns
     -------
     DatagramSender
-        A sender that resolves the endpoint once and sends one datagram per
-        call.
+        A sender that resolves the endpoint once here and sends one datagram
+        per call.
+
+    Examples
+    --------
+    The endpoint is resolved when the sender is built, and the socket is opened
+    only on the first send. A send to an unreachable endpoint raises
+    ``OSError``, which :class:`StatsdEventSink` turns into one warning.
+    >>> sender = datagram_sender(StatsdEndpoint("127.0.0.1", 9125))
     """
     return _UdpSender(endpoint)
 
@@ -205,6 +275,20 @@ class StatsdEventSink:
         ----------
         record : collections.abc.Mapping[str, object]
             Record already validated against the telemetry vocabulary.
+
+        Examples
+        --------
+        >>> sent = []
+        >>> class Capture:
+        ...     def send(self, payload, /):
+        ...         sent.append(payload)
+        >>> sink = StatsdEventSink(StatsdEndpoint("127.0.0.1"), send=Capture())
+        >>> sink.emit({"operation": "sweep", "lifecycle": "start"})
+        >>> sent
+        []
+        >>> sink.emit({"operation": "sweep", "lifecycle": "finish"})
+        >>> sent
+        [b'rust_cleanup.sweep.span:1|c|#outcome:unset,mode:unset,dry_run:unset']
         """
         for line in render_statsd_lines(record):
             try:
@@ -249,9 +333,23 @@ def configured_event_sink(
     -------
     EventSink
         The logging sink alone, or the logging and StatsD sinks together.
+
+    Examples
+    --------
+    An unconfigured host keeps only the journal transcript:
+    >>> type(configured_event_sink({})).__name__
+    'LoggingEventSink'
+
+    A configured one publishes through the journal and the export together:
+    >>> sink = configured_event_sink({"RUST_CLEANUP_STATSD_ENDPOINT": "127.0.0.1"})
+    >>> type(sink).__name__
+    'FanoutEventSink'
     """
     logging_sink = LoggingEventSink()
     endpoint = statsd_endpoint_from_environment(environment)
     if endpoint is None:
         return logging_sink
-    return FanoutEventSink((logging_sink, StatsdEventSink(endpoint)))
+    sender = _resolved_sender(endpoint)
+    if sender is None:
+        return logging_sink
+    return FanoutEventSink((logging_sink, StatsdEventSink(endpoint, send=sender)))

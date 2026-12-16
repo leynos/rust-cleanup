@@ -182,6 +182,14 @@ def statsd_endpoint_from_environment(
     -------
     StatsdEndpoint | None
         The endpoint to publish to, or ``None`` when the export is disabled.
+
+    Examples
+    --------
+    >>> statsd_endpoint_from_environment({}) is None
+    True
+    >>> environment = {STATSD_ENDPOINT_VARIABLE: "collector:8126"}
+    >>> statsd_endpoint_from_environment(environment)
+    StatsdEndpoint(host='collector', port=8126)
     """
     values = os.environ if environment is None else environment
     expression = values.get(STATSD_ENDPOINT_VARIABLE, "")

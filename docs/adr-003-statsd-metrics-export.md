@@ -147,16 +147,33 @@ Labels are restricted to the token fields of the emitting record: `outcome`,
 record is a finish boundary. `correlation` is never exported: it is per-run,
 and a per-run label would make every sweep its own series.
 
+`dry_run` is written as `unset` on a record that omits it. That matters for
+`filesystem_decision`: the record's `deleted` counter carries planned deletions
+in a dry run, and the finish record does not itself say which. A dashboard must
+therefore treat a `dry_run="unset"` counter as ambiguous and prefer a series
+the run distinguishes: `rust_cleanup_deletion_deleted_total` carries the
+reclaimer's real deletions only, because the reclaimer emits it only on the
+non-dry path. A `deleted` query for space actually freed uses that series, not
+the filesystem-decision one. Closing the ambiguity by adding `dry_run` to the
+filesystem-decision finish record would change the journal contract, which this
+ADR keeps out of scope; it is recorded as a follow-up.
+
 ### Trace spans
 
-Keep the current injected-clock spans and export their durations. The record
-already brackets invocation, lock, discovery, state load and save, the
-filesystem decision, deletion, and recovery with a start and a finish carrying
-`duration_ms`; a `rust_cleanup_<operation>_duration_seconds` histogram is the
-same information in the backend's shape. Adding an OpenTelemetry tracer would
-duplicate that vocabulary behind a dependency, and the sweep's useful timing
-questions are answered by per-operation latency distributions rather than by
-cross-process trace context.
+Keep the current injected-clock spans and export their durations. Not every
+boundary carries a duration: `invocation`, `sweep`, `active_build_inspection`,
+`state_load`, `state_save`, `discovery`, `filesystem_decision`, and `deletion`
+do, while `lock`, `recovery_watermark`, and `unresolved_pressure` emit a finish
+record without `duration_ms`. All of those records still contribute their
+`_span_total` count. The usage read has no span of its own; it is measured
+inside planning and reported through `filesystem_decision` and
+`recovery_watermark`, so its timing is not separately observable.
+
+A `rust_cleanup_<operation>_duration_seconds` histogram is the same information
+in the backend's shape. Adding an OpenTelemetry tracer would duplicate that
+vocabulary behind a dependency, and the sweep's useful timing questions are
+answered by per-operation latency distributions rather than by cross-process
+trace context.
 
 ## Goals and non-goals
 
@@ -181,11 +198,17 @@ cross-process trace context.
   histogram buckets, so `rate()` across a restart is wrong for one evaluation
   window. Counters in Prometheus handle the reset if the exporter is scraped
   before and after.
-- Filesystem usage percent has no counter field in the record vocabulary, so it
-  is not exported. Recovery is observable through
+- Filesystem usage percent is not exported, and that is a deliberate
+  resolution of two issue requirements that conflict. The issue asks for a
+  filesystem-usage series, and it also puts a change to the record vocabulary
+  out of scope; the records currently carry no usage counter, so a usage series
+  cannot be derived without adding one. This ADR keeps the vocabulary fixed,
+  because the cleanup tests and the secrecy guarantees are asserted against it,
+  and records the usage series as follow-up work in `rust-cleanup#56`'s
+  successor. Until then, pressure is observable through
   `rust_cleanup_unresolved_pressure_span_total` and the
-  `rust_cleanup_recovery_watermark_span_total` outcomes. Adding a usage counter
-  would change the record contract and is deferred.
+  `rust_cleanup_recovery_watermark_span_total` outcomes, which report whether
+  reclamation kept up even though they do not report capacity.
 - One datagram is sent per line. A sweep emits tens of lines, far below any
   MTU, and batching is unnecessary.
 

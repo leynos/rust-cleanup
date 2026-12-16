@@ -481,25 +481,39 @@ vocabulary label is dropped rather than written.
 
 ### Answer "is reclamation keeping up with pressure?"
 
-Two series answer that question together:
+Several series answer that question together:
 
-| Question                                          | Series                                                                                              |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Is the cleaner still running on schedule?         | `rate(rust_cleanup_invocation_span_total[15m])`                                                     |
-| Did a sweep leave pressure unresolved?            | `increase(rust_cleanup_unresolved_pressure_span_total{outcome="unresolved"}[1h])`                   |
-| Is reclamation reaching its watermark?            | `increase(rust_cleanup_recovery_watermark_span_total{outcome="reached"}[1h])`                       |
-| Is space being freed, or is everything protected? | `sum(increase(rust_cleanup_filesystem_decision_deleted_total[1h]))` beside the same for `protected` |
-| Are deletions failing?                            | `increase(rust_cleanup_deletion_failed_total[1h])`                                                  |
+| Question                                         | Series                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Is the cleaner being invoked on schedule?        | `rate(rust_cleanup_invocation_span_total[15m])`                                   |
+| Is it completing real sweeps, not just starting? | `rate(rust_cleanup_sweep_span_total[15m])`                                        |
+| Did a sweep leave pressure unresolved?           | `increase(rust_cleanup_unresolved_pressure_span_total{outcome="unresolved"}[1h])` |
+| Is reclamation reaching its watermark?           | `increase(rust_cleanup_recovery_watermark_span_total{outcome="reached"}[1h])`     |
+| Is space actually being freed?                   | `sum(increase(rust_cleanup_deletion_deleted_total[1h]))`                          |
+| Is output being preserved instead of reclaimed?  | `sum(increase(rust_cleanup_filesystem_decision_protected_total[1h]))`             |
+| Are deletions failing?                           | `increase(rust_cleanup_deletion_failed_total[1h])`                                |
+
+Use the two activity series together. An invocation can end in lock contention,
+a configuration error, or a dry run without completing a real sweep, so
+invocation activity alone can look healthy while nothing is being reclaimed.
+Alert separately on invocation activity ceasing and on
+`rust_cleanup_sweep_span_total` ceasing to increase, both over an interval
+longer than the configured schedule.
+
+Use `rust_cleanup_deletion_deleted_total` for space actually freed. It is
+emitted only on the real reclamation path. The filesystem-decision `deleted`
+counter is not safe for that question: a dry run puts its planned deletions in
+the same field, and the finish record does not carry `dry_run`, so a
+reclamation query against it can report space as freed when nothing was
+deleted. That ambiguity is recorded in
+[ADR 003](adr-003-statsd-metrics-export.md#known-risks-and-limitations).
 
 A run of unresolved-pressure results while the deletion counters stay near
 zero, and the protected counters climb, is the signal that reclamation cannot
 keep up: eligible space is being preserved, not reclaimed. Pair that with a
 rising `rust_cleanup_deletion_failed_total` to tell a permission or I/O problem
-from a policy problem. A stalled cleaner is detected by the
-`rust_cleanup_invocation_span_total` counter ceasing to increase over an
-interval longer than the configured sweep schedule. An absence of the series
-altogether indicates missing telemetry, for example because the exporter was
-never reached or scraped.
+from a policy problem. An absence of the series altogether indicates missing
+telemetry, for example because the exporter was never reached or scraped.
 
 ### Enable the export
 

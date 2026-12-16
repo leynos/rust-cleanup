@@ -11,6 +11,7 @@ exactly as it was. The series themselves are pinned in
 
 import socket
 import typing as typ
+from unittest import mock
 
 import pytest
 from conftest import (
@@ -205,6 +206,51 @@ def test_the_default_sender_reaches_a_local_udp_listener() -> None:
     ), "the datagram the collector received is not the rendered line"
 
 
+def test_the_endpoint_is_resolved_when_the_sink_is_wired() -> None:
+    """Resolution happens at composition, not on the first send inside the lock.
+
+    The first exported record is the lock outcome, emitted while the invocation
+    lock is held just before the sweep. A resolver consulted then would delay
+    reclamation for its own timeout, so the wiring resolves the endpoint
+    first and hands the sender an address it already has.
+    """
+    resolved: list[str] = []
+
+    def recording_resolver(
+        host: str, port: int, **kwargs: object
+    ) -> list[tuple[int, int, int, str, tuple[str, int]]]:
+        """Record the host the composition asks the resolver to resolve.
+
+        Returns
+        -------
+        list[tuple[int, int, int, str, tuple[str, int]]]
+            The one address the lookup resolves to, in the shape
+            :func:`socket.getaddrinfo` returns.
+        """
+        resolved.append(host)
+        assert kwargs["type"] == socket.SOCK_DGRAM, "the lookup changed socket type"
+        return [(socket.AF_INET, socket.SOCK_DGRAM, 0, "", ("127.0.0.1", port))]
+
+    with mock.patch.object(socket, "getaddrinfo", recording_resolver):
+        sink = configured_event_sink({"RUST_CLEANUP_STATSD_ENDPOINT": "collector:9125"})
+
+    assert isinstance(sink, FanoutEventSink), "the export was not wired"
+    assert resolved == ["collector"], "the endpoint was not resolved at wiring time"
+
+
+def test_an_unresolvable_endpoint_leaves_only_the_journal(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A name that cannot be resolved disables the export before any sweep."""
+    with caplog.at_level("WARNING", logger="rust_cleanup.metrics"):
+        sink = configured_event_sink({
+            "RUST_CLEANUP_STATSD_ENDPOINT": "collector..local"
+        })
+
+    assert isinstance(sink, LoggingEventSink), "an unresolvable export was wired"
+    assert "disabling the export" in caplog.text, "the disabled export was not reported"
+
+
 def test_an_unencodable_host_is_a_warning_not_a_failed_sweep(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -288,3 +334,57 @@ def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
     assert "rust_cleanup.deletion.failed:1" in published, (
         "the deletion failure was not counted"
     )
+
+
+def _swept_lines(tmp_path: Path, *, dry_run: bool) -> list[str]:
+    """Run one sweep with the export captured and return the published lines.
+
+    Returns
+    -------
+    list[str]
+        Every metric line the sink sent for that sweep.
+    """
+    sender = RecordingSender()
+    arrange_stale_target(tmp_path)
+    run = build_run(
+        events=EventEmitter(
+            sink=FanoutEventSink((
+                RecordingSink(),
+                StatsdEventSink(_ENDPOINT, send=sender),
+            ))
+        ),
+        state_store=StateStore(tmp_path / "state.json"),
+        active_build_detector=InactiveBuilds(),
+        usage_getter=lambda _path: 1.0,
+        identity_getter=lambda _path: synthetic_identity(tmp_path),
+        now=10000,
+        dry_run=dry_run,
+    )
+
+    cleanup_scan_roots((tmp_path,), run)
+
+    return sender.lines
+
+
+def test_only_a_real_sweep_publishes_the_reclaimed_count(tmp_path: Path) -> None:
+    """The reclamation series counts real deletions, never a dry run's plan.
+
+    A dashboard that answered "is space being freed?" from the
+    filesystem-decision `deleted` counter would report a dry run as a
+    reclamation, because that record carries planned deletions and no dry-run
+    label. The `deletion` operation is emitted only on the real path, so its
+    `deleted` counter is the one that means space was freed.
+    """
+    dry_run = _swept_lines(tmp_path / "dry", dry_run=True)
+    real_run = _swept_lines(tmp_path / "real", dry_run=False)
+
+    assert any(
+        line.startswith("rust_cleanup.filesystem_decision.deleted:1|c")
+        for line in dry_run
+    ), "the dry run did not report its planned deletion"
+    assert not any(
+        line.startswith("rust_cleanup.deletion.deleted:") for line in dry_run
+    ), "a dry run published a reclamation count"
+    assert any(
+        line.startswith("rust_cleanup.deletion.deleted:1|c") for line in real_run
+    ), "a real sweep did not publish its reclaimed count"
