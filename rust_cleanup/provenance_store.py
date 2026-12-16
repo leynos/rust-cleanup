@@ -83,6 +83,47 @@ def _encode(record: OutputRecord) -> bytes:
     return (json.dumps(document, sort_keys=True) + "\n").encode("utf-8")
 
 
+def _decoded_document(data: bytes) -> object | None:
+    """Return the decoded JSON document, or ``None`` when it cannot be read.
+
+    Returns
+    -------
+    object | None
+        The decoded document, or ``None`` for malformed UTF-8 or JSON. The
+        value may still be of any JSON type; callers check its shape.
+    """
+    try:
+        return json.loads(data.decode("utf-8"))
+    except UnicodeError, ValueError:
+        return None
+
+
+def _record_fields(document: object) -> dict[str, str | int] | None:
+    """Return the validated fields of a record document, or ``None``.
+
+    Returns
+    -------
+    dict[str, str | int] | None
+        The document as a typed mapping of path, device, inode, and generation
+        when it is a current-version object carrying a non-empty path and three
+        non-boolean integers, otherwise ``None``.
+    """
+    if not isinstance(document, dict):
+        return None
+    if document.get("version") != _RECORD_VERSION:
+        return None
+    path = document.get("path")
+    if not isinstance(path, str) or not path:
+        return None
+    fields: dict[str, str | int] = {"path": path}
+    for name in ("device", "inode", "generation"):
+        value = document.get(name)
+        if isinstance(value, bool) or not isinstance(value, int):
+            return None
+        fields[name] = value
+    return fields
+
+
 def _decode(data: bytes) -> OutputRecord | None:
     """Return the record in ``data``, or ``None`` when it is not valid.
 
@@ -92,22 +133,15 @@ def _decode(data: bytes) -> OutputRecord | None:
         The decoded record, or ``None`` for a malformed document. A record is
         rejected whole, never partially applied.
     """
-    try:
-        document = json.loads(data.decode("utf-8"))
-    except UnicodeError, ValueError:
+    fields = _record_fields(_decoded_document(data))
+    if fields is None:
         return None
-    if not isinstance(document, dict):
-        return None
-    if document.get("version") != _RECORD_VERSION:
-        return None
-    path = document.get("path")
-    values = [document.get(name) for name in ("device", "inode", "generation")]
-    if not isinstance(path, str) or not path:
-        return None
-    if any(isinstance(value, bool) or not isinstance(value, int) for value in values):
-        return None
-    device, inode, generation = typ.cast("list[int]", values)
-    return OutputRecord(Path(path), device, inode, generation)
+    return OutputRecord(
+        Path(typ.cast("str", fields["path"])),
+        typ.cast("int", fields["device"]),
+        typ.cast("int", fields["inode"]),
+        typ.cast("int", fields["generation"]),
+    )
 
 
 class ProvenanceStore:

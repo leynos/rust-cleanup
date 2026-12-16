@@ -27,6 +27,7 @@ from rust_cleanup.observability import (
     new_correlation,
 )
 from rust_cleanup.roots import (
+    RootSelection,
     ScanRootError,
     select_scan_roots,
     validate_explicit_roots,
@@ -234,6 +235,32 @@ def _dispatch(args: argparse.Namespace, events: EventPort, correlation: str) -> 
     config = _load_cli_config(args.config, _cli_overrides(args))
     if config is None:
         return 2
+    selection = _select_roots(args, explicit, config)
+    if isinstance(selection, int):
+        return selection
+    run = CleanupRun(
+        config=config,
+        dry_run=args.dry_run,
+        events=events,
+        correlation=correlation,
+    )
+    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+
+
+def _select_roots(
+    args: argparse.Namespace, explicit: tuple[Path, ...], config: CleanupConfig
+) -> RootSelection | int:
+    """Select the scan roots or report the status that stops the invocation.
+
+    Selection reads ``[scan].roots`` from the already-loaded configuration. An
+    uninspectable root ends the invocation before the lock is taken or anything
+    is deleted.
+
+    Returns
+    -------
+    RootSelection | int
+        The selected roots, or the status the command must return.
+    """
     try:
         selection = select_scan_roots(
             explicit=explicit,
@@ -252,13 +279,7 @@ def _dispatch(args: argparse.Namespace, events: EventPort, correlation: str) -> 
             file=sys.stderr,
         )
         return 1
-    run = CleanupRun(
-        config=config,
-        dry_run=args.dry_run,
-        events=events,
-        correlation=correlation,
-    )
-    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+    return selection
 
 
 def main(argv: cabc.Sequence[str] | None = None) -> int:

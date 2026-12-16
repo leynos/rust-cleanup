@@ -203,6 +203,9 @@ def regular_files(directory: Path, suffix: str) -> tuple[Path, ...]:
 def child_directories(directory: Path) -> tuple[Path, ...]:
     """Return the real child directories of ``directory``, refusing links.
 
+    A symbolic link is never returned, so a caller cannot follow one into a
+    tree the survey never claimed to have seen.
+
     Parameters
     ----------
     directory : pathlib.Path

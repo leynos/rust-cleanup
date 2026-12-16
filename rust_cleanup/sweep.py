@@ -138,9 +138,17 @@ class _CleanupSweep:
         self.correlation = run.correlation or new_correlation()
         self.store = run.state_store or StateStore()
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
+        self._adopt_state_siblings(run)
+
+    def _adopt_state_siblings(self, run: CleanupRun) -> None:
+        """Adopt the ports that live beside the persisted mode state.
+
+        The provenance store and the receipt sink both sit in the state
+        directory, so they follow an injected state store rather than the
+        environment default. Keeping that grouping here leaves the wider
+        port adoption a plain sequence of defaults.
+        """
         state_directory = self.store.path.parent
-        # A default provenance store follows the adopted state store, so an
-        # injected state location keeps its records beside it.
         self.provenance = run.provenance or ProvenanceStore(
             state_directory / PROVENANCE_DIR_NAME
         )
