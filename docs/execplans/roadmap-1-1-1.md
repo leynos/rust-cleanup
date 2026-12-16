@@ -5,10 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE on 2026-12-16, reworked the same day under owner decision D13
-(`EP-M7`). Approved by the owner on 2026-12-16, including decisions D3 and D5,
-with the final design review's wording fixes applied; delivered `EP-M0` to
-`EP-M6`, with the local CodeRabbit review owed
+Status: COMPLETE on 2026-12-16, reworked the same day under owner decisions D13
+(`EP-M7`), D14, and D15 (`EP-M8`). Approved by the owner on 2026-12-16,
+including decisions D3 and D5, with the final design review's wording fixes
+applied; delivered `EP-M0` to `EP-M6`, with the local CodeRabbit review owed
 
 Branch: `roadmap-1-1-1`
 
@@ -107,9 +107,10 @@ git show HEAD:docs/adr-001-combined-target-and-artefact-cleanup.md | sed -n '/^#
   scripts, no new roadmap tasks, no edits to later tasks' success criteria, and
   no BDD scenarios tagged to later tasks. Where the ADR constrains a later
   task, it states the constraint and names the roadmap id.
-- Do not change `docs/design/combined-sweep-cases.json` or
-  `docs/design/artefact-policy-proposal.toml`; finalizing those contracts is
-  roadmap task 1.1.2.
+- Do not change `docs/design/combined-sweep-cases.json`; finalizing that
+  contract is roadmap task 1.1.2. Owner decision D15 and the lead's direction
+  of 2026-12-16 add one exception: `docs/design/artefact-policy-proposal.toml`
+  is edited for the whole-day age limit, and nothing else in it changes.
 - Do not rename `docs/adr-001-combined-target-and-artefact-cleanup.md` or any
   heading in design §11. Every §11 heading is an anchor target from
   `docs/roadmap.md`, `docs/users-guide.md`, `docs/v0-1-0-migration-guide.md`,
@@ -161,12 +162,15 @@ another.
   `strictatime`), written as an exact pattern. If `make spelling` regenerates
   `typos.toml` for reasons unrelated to this work, stop and escalate: AGENTS.md
   requires a separate base pull request.
-- Documentation: at most 500 lines of churn across at most 5 files
+- Documentation: at most 600 lines of churn across at most 6 files
   (`docs/adr-001-combined-target-and-artefact-cleanup.md`, `docs/design-doc.md`,
-  `docs/roadmap.md`, `docs/contents.md`, `docs/developers-guide.md`).
-  Estimate: ADR about 218 (the current 97-line file is largely rewritten; round
-  2 adds the probe citation, the `relatime` limit, the btrfs consequence, and
-  the unit-wide veto consequence; round 3 adds the duty-cycle bound and the
+  `docs/roadmap.md`, `docs/contents.md`, `docs/developers-guide.md`, and
+  `docs/design/artefact-policy-proposal.toml`). The lead raised the limit from
+  500 to 600 lines and the file count from 5 to 6 on 2026-12-16, for owner
+  decision D15; the figures below that mention 500 are history. Estimate: ADR
+  about 218 (the current 97-line file is largely rewritten; round 2 adds the
+  probe citation, the `relatime` limit, the btrfs consequence, and the
+  unit-wide veto consequence; round 3 adds the duty-cycle bound and the
   guard/lease nesting); design §11 about 206 (§11.2 shapes, layouts, and the
   per-unit age-rule evidence 48, §11.4 table row 2 (the new cell is narrower
   than its column, so mdtablefix does not realign the table), §11.5 per-plan
@@ -196,10 +200,10 @@ another.
 - Interface and dependencies: none may change. Any need to do so is a scope
   breach.
 - Scope: if ratification appears to require a decision not listed in
-  `Decision log` (for example changing TTL inheritance, adding a guard state,
-  or changing lease semantics), stop and escalate. If the approver rejects D3
-  (both Cargo layouts) or D5 (lease composition), set this plan to `BLOCKED`
-  and revise.
+  `Decision log` (for example changing the artefact age limit, adding a guard
+  state, or changing lease semantics), stop and escalate. If the approver
+  rejects D3 (both Cargo layouts) or D5 (lease composition), set this plan to
+  `BLOCKED` and revise.
 - Evidence: if any `EP-M0` go/no-go check returns no-go, stop, record the
   result, and escalate rather than adjusting a decision silently. In
   particular, a no-go on `R1`, `R2`, or `R3` (for some reused unit, *no*
@@ -253,24 +257,18 @@ another.
   every child were required. Mitigation: go is defined on the newest child
   atime per reused unit, matching D3 and cargo-sweep; per-child results are
   recorded as information only.
-- Risk: Under `relatime`, the default on this host's XFS, atime moves on a
-  read only when it is not newer than mtime or ctime, or is more than 24 hours
-  old. A group that agents use continuously but Cargo never rewrites therefore
-  has a recorded age cycling through [0, 24 h), and with TTL `T` < 24 h it is
-  eligible for up to 24 h − `T` of every 24 h: about 22 h a day at the 2-hour
-  normal default, and more under pressure (10 minutes) or critical (2 minutes).
-  Hot dependency groups are routinely eligible and pruned between builds, then
-  rebuilt. Severity: medium (rebuild cost, not safety). Likelihood: high on
-  every `relatime` mount, the usual default, because D13 makes partial cleanup
-  act on any mount under the scan roots once the feature is complete. D7's
-  original mitigation, keeping `relatime` evidence `unavailable` until roadmap
-  1.2.2 certified a type, is superseded. Mitigation: the ADR and §11.7 state
-  the bound and its consequence plainly and name the remedies, a longer artefact
-  `stale_after` or turning partial cleanup off; the build-tree lease, profile
-  guard, and revalidation still exclude concurrent writers; the
-  coalesced-confidence marker and warning make the effect visible. This plan
-  does not change the inherited-TTL default, which the owner is considering
-  separately.
+- Risk: Under `relatime` the kernel refreshes atime on a read about once a day,
+  so a recorded age is trustworthy to about a day. The inherited sub-day TTL
+  made a group in constant use eligible for up to 24 h − `T` of every 24 h
+  (D13); D15 removes that by making the artefact age whole days, `2d` by
+  default. Residual: with `1d` a group in daily use can briefly pass the limit
+  before its next read refreshes it, which is rebuild cost, not safety, and the
+  build-tree lease, profile guard, and revalidation still exclude concurrent
+  writers. A second residual is that partial cleanup does not free artefacts
+  used within the limit even when the disk is nearly full (D15 item 3).
+  Severity: low. Likelihood: certain for the second. Mitigation: the ADR and
+  design §§11.3 and 11.7 state both plainly; whole-target cleanup keeps its own
+  2-hour, 10-minute, and 2-minute limits.
 - Risk: the mount-ID lookup (D13) is unverified on btrfs, which the planning
   host does not have. Severity: low. Likelihood: low. Mitigation: unmatched,
   unreadable, or conflicting evidence yields `unavailable` and preserves the
@@ -348,6 +346,11 @@ another.
   review: scan roots decide, per-filesystem-type certification removed, mount
   lookup by mount ID, roadmap 1.2.2 criterion replaced, the `relatime`
   consequence and its remedies stated, host-specific wording reworded.
+- [x] (2026-12-16) `EP-M8` owner decisions D14 and D15 applied: whole-day
+  artefact age (default `2d`, no inheritance, no sub-day warning), XDG config
+  path and Cyclopts recorded in the ADR and design §11.3, the proposed TOML
+  updated, roadmap 1.1.2 names the contract cases to rewrite; `make all`,
+  gates, and checks re-run at the head.
 
 ## Surprises & discoveries
 
@@ -753,7 +756,8 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
   `grep` checks with base-revision red runs, an uncommitted scratchpad link
   check with a seeded negative control, the `EP-M0` real-Cargo probes, and the
   full gates.
-- D10 (default operation). The completed feature's default is both strategies
+- D10 (default operation; superseded in part by D15: the artefact TTL is no
+  longer inherited). The completed feature's default is both strategies
   enabled, with `[cleanup.artefacts] enabled = false` and `--no-artefacts` as
   opt-outs (design §11.3); development previews may stay opt-in until roadmap
   5.1.1. The ADR restates this; it is already the requested direction. The
@@ -829,7 +833,7 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
     1.2.1, D4) is a separate matter and stays.
   - Detection stays as a safety check, not an approval list. Strict and
     coalesced (`relatime`) mounts are both eligible; the coalesced-confidence
-    marker and the sub-day TTL warning stay, now once per mount. Disabled,
+    marker stays; the sub-day TTL warning is removed by D15. Disabled,
     unreadable, conflicting, or unmatched evidence preserves partial candidates,
     and the run says which mount and why, in terms a user can act on.
   - The lookup key changes from `st_dev` against mountinfo field 3 to the mount
@@ -845,12 +849,10 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
     and not cached across sweeps; `statx` with `STATX_MNT_ID` (Linux 5.8) would
     avoid `/proc`, but Python 3.14 has no binding, so it is a possible later
     refinement.
-  - The `relatime` consequence is stated plainly. Partial cleanup now acts on
-    `relatime` mounts by default once the feature is complete, so at the 2-hour
-    default artefacts in constant use are eligible for about 22 hours a day and
-    are rebuilt. Users can set a longer artefact `stale_after`, such as `2d`, or
-    turn partial cleanup off. The inherited-TTL default is unchanged here; the
-    owner is considering it separately.
+  - The `relatime` consequence was stated plainly here, with a longer
+    `stale_after` as the remedy and the inherited-TTL default left unchanged.
+    D15 supersedes that: the age is whole days and no longer inherited, so the
+    22-hours-a-day figure, the remedy, and the sub-day warning are gone.
   - Roadmap 1.2.2 now records evidence that detection and selection behave
     correctly on the common Linux filesystems and access-time modes, including
     btrfs and bind mounts. That evidence tests the feature and does not decide
@@ -863,9 +865,56 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
     profile guards, and revalidation are unchanged. This supersedes D7 in part
     and the §11.7 sentences of the D12 reading.
 
+- D14 (owner decision, 2026-12-16, Cyclopts and XDG config). The owner said to
+  use Cyclopts and the XDG config directory for configuration. The ADR's
+  Default operation section and design §11.3 state that the partial-cleanup
+  settings live in the existing `$XDG_CONFIG_HOME/rust-cleanup/config.toml`,
+  falling back to `~/.config`; that `--artefacts`, `--no-artefacts`, and
+  `--artefact-stale-after` are defined through Cyclopts; and that precedence
+  stays command line, then file, then defaults. Moving the existing
+  `rust-cleanup` command from argparse to Cyclopts is separate code work on its
+  own branch and is not described as done.
+- D15 (owner decision, 2026-12-16, artefact age is whole days). Under
+  `relatime` the kernel refreshes atime about once a day, so a shorter limit
+  cannot be trusted. cargo-sweep 0.8.0 also takes only whole days
+  (`--time DAYS`) and has no default; its source does not say why, and no
+  reason is claimed. The owner said: "If days is all you get, then that's what
+  we have to deal with". This overrides the lead's earlier instruction not to
+  change the inherited-TTL default. The details below are the lead's reading of
+  that decision, recorded as the lead's so the owner can correct them:
+  1. `[cleanup.artefacts] stale_after` and `--artefact-stale-after` accept only
+     a positive whole number of days, such as `2d`. Shorter units are a
+     configuration error that explains why.
+  2. The default is `2d`. `1d` is allowed; under `relatime` an artefact in daily
+     use can briefly pass one day before its next read refreshes it.
+  3. The one value applies in normal, pressure, and critical modes; nothing is
+     inherited from the modes' `stale_after`. Whole-target cleanup keeps its own
+     2-hour, 10-minute, and 2-minute limits. The cost is that partial cleanup
+     does not free artefacts used within the limit, even when the disk is nearly
+     full.
+  4. Whether partial cleanup is on by default does not change (D10).
+  - Supersedes: the D13 statement that the inherited-TTL default is unchanged,
+    the D13 remedy "a longer `stale_after`", the D13 sub-day warning, the 22 h a
+    day duty-cycle consequence in D7, D13, `EP-M2` item 2, ADR item 8, the BDD
+    scenario, and the risk entry, the D10 reading that the artefact TTL follows
+    the mode, and the "inherited TTL" wording of ADR item 1 and the Status
+    summary. The relatime kernel rule and the [0, 24 h) cycle stand.
+  - Contract files: the TOML is edited, as the lead directed, because it
+    showed inheritance. `docs/design/combined-sweep-cases.json` is not edited:
+    it is a proposed vector file that no test or script reads, and roadmap 1.1.2
+    owns it, so roadmap 1.1.2's success criterion now names the cases to rewrite
+    (all five `ttl_cases`, whose expected TTL equals the mode TTL, and the
+    `age_cases` `recent`, `at-cutoff`, `older`, `future`, and `empty-fingerprint`,
+    whose `ttl_seconds` is below one day; `explicit-seven-days` stands). No
+    contradiction is left unrecorded.
+  - Roadmap: R3 and tasks 1.1.2, 2.2.1, 4.1.2, and the section 5 and 6 ideas
+    drop "inherited"; the section 2.2 heading becomes "Make artefact retention
+    and disjoint plans inspectable" (no link targets it).
+  - Budget: the lead raised the documentation limit to 600 lines and 6 files.
+
 ## Outcomes & retrospective
 
-Delivered on 2026-12-16: all of `EP-M0` to `EP-M7`, with no deviation from the
+Delivered on 2026-12-16: all of `EP-M0` to `EP-M8`, with no deviation from the
 plan's decisions and no tolerance reached.
 
 - Result: ADR 001 is accepted. Its `## Status` section opens with the line
@@ -880,7 +929,8 @@ plan's decisions and no tolerance reached.
 - Evidence: the `EP-M0` probes gave go on `R1`, `R2`, and `R3` with `R4` valid,
   so the D3 per-unit age rule stood and no escalation arose. `INV-STATUS`,
   `INV-SECTIONS`, `INV-FIGURE2`, `INV-S12-UNCHANGED`, and `INV-NO-CODE` went
-  from their red base values to green; `TERMS` printed 7, 7, 7, 1, 0, 0
+  from their red base values to green (after `EP-M8`, `INV-NO-CODE` lists the
+  proposed TOML, an intended D15 change); `TERMS` printed 7, 7, 7, 1, 0, 0
   unqualified at the base, after `EP-M1`, `EP-M2`, `EP-M3`, `EP-M4`, and
   `EP-M5`; the anchor check printed `0 broken` throughout. That first script
   skipped missing targets and subdirectories; see the 2026-12-16 review round in
@@ -893,9 +943,16 @@ plan's decisions and no tolerance reached.
   btrfs limitation but leaves btrfs unverified until roadmap 1.2.2; the
   `relatime` consequence and its remedies are stated. The original
   certification text above is history.
-- Budget: documentation churn ended at 496 of 500 lines across 5 files after
-  `EP-M7` (it was 480 before the rework; the rework removed text to stay under
-  the limit); code and configuration churn 0.
+- Budget: documentation churn ended at 600 of 600 lines across 6 files after
+  `EP-M8` (it was 496 of 500 across 5 after `EP-M7`; the lead raised the limit
+  and the file count for D15, and the edits were trimmed to fit); code and
+  configuration churn 0.
+- Rework (`EP-M8`, D14, D15): the owner made artefact age whole days with a
+  `2d` default, independent of the mode, and asked for Cyclopts and the XDG
+  config directory. The inherited TTL, the sub-day warning, and the
+  22-hours-a-day consequence are gone; the TOML is updated;
+  `combined-sweep-cases.json` is left for roadmap 1.1.2, which names the cases
+  to rewrite, and no test reads it.
 - Owed: the local CodeRabbit review (`coderabbit review --agent` reports
   `reauthentication_required`; re-authenticate with `coderabbit auth login` and
   rerun it from the worktree).
@@ -1337,14 +1394,12 @@ Feature: ADR 001 records an accepted compatibility scope
   Scenario: The atime limitations are quantified
     Given the accepted ADR and design section 11.7
     When the maintainer reads the access-time evidence
-    Then both state that under relatime a continuously used but unrewritten
-      group's recorded age cycles through 0 to 24 hours, so with a TTL T
-      below 24 hours it is eligible for up to 24 hours minus T of every day
-    And both state that this is about 22 hours a day at the 2-hour normal
-      default, so hot dependency groups are routinely pruned between builds
-      and rebuilt, as rebuild cost rather than a safety failure
-    And both name the remedies: a longer artefact stale_after, or turning
-      partial cleanup off
+    Then both state that under relatime the kernel refreshes a read file's
+      access time about once a day, so the artefact age is whole days with a
+      default of 2d, not inherited from the mode, and a shorter unit is a
+      configuration error
+    And both state that partial cleanup does not free artefacts used within
+      the limit, even when the disk is nearly full
     And both find the mount by mount ID, so bind mounts and btrfs subvolumes
       resolve like any other mount, and say that btrfs is unverified
 
@@ -1592,7 +1647,8 @@ supported Cargo profile shapes and layouts".
 ### `EP-M2` design §11.7 records how atime capability is established
 
 Superseded in part by `EP-M7` (D13): the certification rule, the `st_dev` key,
-and the btrfs sentence below were replaced after the review.
+and the btrfs sentence below were replaced after the review. `EP-M8` (D15) also
+replaces the inherited-TTL wording and the duty-cycle consequence in item 2.
 
 Implements `REQ-ATIME`; part of `GAP-OUTSTANDING`; decision D7. Read: design
 §11.7; Linux `proc(5)` mountinfo fields; Python `os.statvfs`. Skills:
@@ -1777,7 +1833,8 @@ nothing. Commit subject: "Compose partial cleanup with build-tree leases".
 ### `EP-M5` accept ADR 001 and reconcile status
 
 Item 8 below was reworked by `EP-M7` (D13): no certification, mount-ID lookup,
-and the `relatime` remedies.
+and the `relatime` remedies; `EP-M8` (D15) replaces the remedies and the
+"inherited TTL" wording of item 1 and the Decision outcome.
 
 Implements `REQ-ACCEPTED`, `REQ-DEFAULT`, `REQ-DEFERRED`, `REQ-CONSISTENT`;
 closes `GAP-OUTSTANDING`; decisions D1–D10. Read: style guide ADR sections and
@@ -1791,10 +1848,10 @@ title and filename:
    form `INV-STATUS`, `Observable outcome`, `Validation and acceptance`, and
    the BDD scenario all check) on a line of its own, then a blank line, then a
    two-to-three sentence summary paragraph: combined whole-target and
-   fingerprint-group cleanup in one sweep, inherited TTL, conservative
-   compatibility scope over both Cargo layouts, and partial mutation only under
-   an acquired per-group profile guard nested inside a per-batch ADR 002
-   build-tree lease.
+   fingerprint-group cleanup in one sweep, whole-day artefact age (D15),
+   conservative compatibility scope over both Cargo layouts, and partial
+   mutation only under an acquired per-group profile guard nested inside a
+   per-batch ADR 002 build-tree lease.
 2. `## Date`: "2026-12-16."
 3. `## Context and problem statement`: keep the base text; add one sentence
    noting that ADR 002 build-tree leases were accepted after this ADR was
@@ -1891,6 +1948,19 @@ operation, consequences), and roadmap 1.2.2 (detection evidence criterion).
 Check that "certif" survives only for Cargo lock-protocol rows. Validation as in
 `EP-M1`, with the full `INV-ELEMENTS` reading. Commit subject: "Let scan roots
 decide, with no certified filesystem types".
+
+### `EP-M8` owner decisions D14 and D15 (added after `EP-M7`)
+
+Implements D14 and D15. Edit ADR 001 (Status summary, decision drivers,
+Decision outcome, Access-time evidence, Default operation, Consequences),
+design §§11.1, 11.3, 11.5, 11.7, and 11.9, roadmap R3 and tasks 1.1.2, 2.2.1,
+and 4.1.2 with the section 5 and 6 ideas, `docs/contents.md`, and the proposed
+TOML. Leave `combined-sweep-cases.json` and have roadmap 1.1.2 name its cases.
+Check that "inherit" survives only for file descriptors and the "not inherited"
+statements, and that "sub-day" and "22 hours" survive only in history.
+Validation as in `EP-M1`, with the full `INV-ELEMENTS` reading and churn at
+most 600. Commit subjects: "Set artefact age in whole days and name Cyclopts
+and XDG config" and "Record owner decisions D14 and D15 in the 1.1.1 plan".
 
 ### `EP-M6` closure
 
@@ -2001,11 +2071,10 @@ Acceptance is behaviour a maintainer can verify by reading and by commands:
     both stating that strict and coalesced mounts are eligible, that the mount
     is found by mount ID and cross-checked with `statvfs`, that disabled,
     unreadable, or conflicting evidence preserves and is reported with what to
-    change, the `relatime` duty-cycle bound (eligible for up to 24 h − `T` of
-    every 24 hours; about 22 hours a day at the 2-hour default) with its
-    consequence that artefacts in constant use are pruned and rebuilt (cost,
-    not safety) and the remedies (a longer artefact `stale_after`, or partial
-    cleanup off), and that btrfs is unverified and tested by roadmap 1.2.2.
+    change, that the artefact age is whole days (`2d` by default, not
+    inherited, `1d` allowed with its brief overshoot under `relatime`) with
+    rebuild as cost, not safety, and that btrfs is unverified and tested by
+    roadmap 1.2.2 (D13, D15).
     Neither says "can be eligible between builds", and neither contains a
     per-filesystem-type certification rule.
   - Default combined operation: ADR "Default operation" ↔ §11.3, both saying
@@ -2231,3 +2300,15 @@ changes. Documentation interfaces preserved: the ADR filename and every design
   `EP-M5` prescriptions. The earlier review round's statement that roadmap
   1.2.2 gains a certification criterion no longer holds. The anchor result is
   unchanged. Documentation churn is 496 of 500.
+- 2026-12-16 (owner decisions D14 and D15, `EP-M8`): the owner chose Cyclopts
+  and the XDG config directory (D14) and made the artefact age whole days with a
+  `2d` default, independent of the mode (D15). Removed: the inherited artefact
+  TTL, the `d` unit as an override of an inherited TTL, the sub-day warning,
+  and the 22-hours-a-day consequence with its "longer `stale_after`" remedy.
+  Added: D14, D15, the `EP-M8` section, a replacement risk and BDD scenario,
+  and the lead's changes to the limits (documentation churn 600 lines and 6
+  files, the proposed TOML as the sixth file). Marked as superseded: the D13
+  sentences on the inherited-TTL default, the remedy, and the warning; D10 in
+  part; the D7, `EP-M2`, and ADR item 1 and 8 wording. The contract cases file
+  is unchanged and roadmap 1.1.2 names the cases. Documentation churn is 600 of
+  600.
