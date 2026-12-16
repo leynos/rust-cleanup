@@ -23,7 +23,7 @@ if typ.TYPE_CHECKING:
 def trust_output(paths: cabc.Sequence[Path]) -> int:
     """Record each explicitly verified directory and report the outcome.
 
-    Enrollment is a separate action from a sweep so an operator can vouch for
+    Enrolment is a separate action from a sweep so an operator can vouch for
     output the classifier would otherwise never see. The record is not a
     deletion permit: reclamation still revalidates the identity, the live
     families, and every other safeguard.
@@ -41,7 +41,7 @@ def trust_output(paths: cabc.Sequence[Path]) -> int:
     store = ProvenanceStore()
     failed = False
     for path in paths:
-        if _is_recordable_directory(path) and store.enroll(path) is not None:
+        if _is_recordable_directory(path) and store.enrol(path) is not None:
             print(f"Recorded verified output: {path}")
             continue
         failed = True

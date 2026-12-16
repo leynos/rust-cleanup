@@ -161,10 +161,10 @@ class ProvenanceStore:
             return None
         return _decode(data)
 
-    def enroll(self, directory: Path) -> OutputRecord | None:
+    def enrol(self, directory: Path) -> OutputRecord | None:
         """Record ``directory`` as verified output, if it can be identified.
 
-        Enrollment is idempotent: a matching record is left untouched, and a
+        Enrolment is idempotent: a matching record is left untouched, and a
         mismatched one is replaced only by a complete successful write. A failed
         write leaves the previous record, and never a partial one, because the
         content is written to a private temporary file and linked into place.
@@ -243,7 +243,7 @@ class ProvenanceStore:
         -------
         bool
             Whether the link exists afterwards. A filesystem that refuses the
-            link is reported as a failed enrollment, never as a stored record.
+            link is reported as a failed enrolment, never as a stored record.
         """
         try:
             return link_into_place(Path(temporary), Path(final), descriptor)

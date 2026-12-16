@@ -14,9 +14,10 @@ import typing as typ
 
 import pytest
 from cargo_fixture_support import write_fingerprint_record
+from deletion_support import RecordingDeleter
 from ext4_support import ext4_or_skip, requires_ext4, requires_git
 from git_repo_support import init_repository
-from provenance_support import enrolled_store
+from provenance_support import enroled_store
 from provenance_support import store_in as _store
 from sweep_support import inert_sweep
 
@@ -100,7 +101,7 @@ def test_trust_output_reports_an_unrecordable_directory(
     )
 
 
-def _enrolled_candidate(tmp_path: Path) -> tuple[Path, ProvenanceStore]:
+def _enroled_candidate(tmp_path: Path) -> tuple[Path, ProvenanceStore]:
     """Create a repository whose candidate carries one family and a record.
 
     Returns
@@ -111,11 +112,11 @@ def _enrolled_candidate(tmp_path: Path) -> tuple[Path, ProvenanceStore]:
     repository = init_repository(tmp_path / "repo")
     candidate = repository / "target"
     write_fingerprint_record(candidate / "debug")
-    return candidate, enrolled_store(tmp_path, candidate)
+    return candidate, enroled_store(tmp_path, candidate)
 
 
 def _add_source_marker(candidate: Path) -> None:
-    """Turn the candidate into a checkout after enrollment."""
+    """Turn the candidate into a checkout after enrolment."""
     (candidate / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
 
 
@@ -130,7 +131,7 @@ def _remove_every_family(candidate: Path) -> None:
     shutil.rmtree(candidate / "debug" / ".fingerprint")
 
 
-# Each case mutates the enrolled candidate and states what the rule must then
+# Each case mutates the enroled candidate and states what the rule must then
 # answer. A record that still matches is the only accepted case.
 MUTATIONS = {
     "unchanged": (None, None),
@@ -159,12 +160,12 @@ def test_a_record_counts_as_one_evidence_unit(
     tmp_path : Path
         Test directory the repository is created under.
     mutate : collections.abc.Callable[[pathlib.Path], None] | None
-        Change applied after enrollment, or ``None`` for the unchanged case.
+        Change applied after enrolment, or ``None`` for the unchanged case.
     expected : str | None
         The token the rule must record, or ``None`` when it must accept.
     """
     ext4_or_skip(tmp_path)
-    candidate, store = _enrolled_candidate(tmp_path)
+    candidate, store = _enroled_candidate(tmp_path)
     if mutate is not None:
         mutate(candidate)
 
@@ -178,7 +179,7 @@ def test_a_record_counts_as_one_evidence_unit(
 def test_a_replaced_directory_is_rejected_as_an_identity_change(tmp_path: Path) -> None:
     """The revalidation names the replacement, not merely that it failed."""
     ext4_or_skip(tmp_path)
-    candidate, store = _enrolled_candidate(tmp_path)
+    candidate, store = _enroled_candidate(tmp_path)
     _replace_with_a_lone_family(candidate)
 
     check = revalidate(store.read(candidate), candidate)
@@ -199,13 +200,32 @@ def test_a_real_sweep_records_an_accepted_target(tmp_path: Path) -> None:
     (candidate / "CACHEDIR.TAG").touch()
     store = _store(tmp_path)
 
-    outcome = inert_sweep(repository, tmp_path, provenance=store, dry_run=True)
+    outcome = inert_sweep(
+        repository, tmp_path, provenance=store, delete_directory=RecordingDeleter()
+    )
 
     assert outcome.scanned == 1, "the target was not discovered"
     assert record_for(candidate) is not None, "the fixture had no identity"
     assert store.read(candidate) is not None, (
         "an accepted target was not recorded by the sweep"
     )
+
+
+@requires_ext4
+@requires_git
+def test_a_dry_run_writes_no_record(tmp_path: Path) -> None:
+    """A dry run writes nothing, including a provenance record."""
+    ext4_or_skip(tmp_path)
+    repository = init_repository(tmp_path / "repo")
+    candidate = repository / "target"
+    candidate.mkdir()
+    (candidate / "CACHEDIR.TAG").touch()
+    store = _store(tmp_path)
+
+    outcome = inert_sweep(repository, tmp_path, provenance=store, dry_run=True)
+
+    assert outcome.scanned == 1, "the target was not discovered"
+    assert store.read(candidate) is None, "a dry run wrote a provenance record"
 
 
 @requires_ext4
@@ -217,7 +237,7 @@ def test_the_survey_reports_a_matched_record(tmp_path: Path) -> None:
     candidate = repository / "target"
     profile = candidate / "debug"
     write_fingerprint_record(profile)
-    store = enrolled_store(tmp_path, candidate)
+    store = enroled_store(tmp_path, candidate)
 
     observation = survey(candidate, records=store)
 

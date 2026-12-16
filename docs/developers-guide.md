@@ -159,6 +159,29 @@ Tests script the ports instead of patching module attributes.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
+- `FallbackChecker` (`fallback.py`) is the independent-evidence port for
+  partially cleaned output. `fallback.py` holds the pure decision over
+  `FallbackObservation` and the fixed tokens; `fallback_check` is the default
+  survey-and-decide callable. `fallback_survey.py` performs the single bounded
+  walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
+  `.fingerprint`, `deps`, or `incremental`), and returns the observation;
+  `checker_for(store)` composes it with a provenance store. Discovery applies
+  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`.
+- `cargo_artefacts.py` validates the three artefact families by content.
+  `bounded_reads.py` is the shared no-follow, non-blocking, byte-capped read
+  helper both discovery and the survey use.
+- `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
+  adapter strips Git's repository-redirection variables, resolves `git`
+  absolutely with `shutil.which`, and reports an absent Git, a failed query,
+  and a timeout alike as absent evidence.
+- `provenance_identity.py` reads the ext4 generation-bearing identity;
+  `provenance.py` holds the record value and the revalidation rule;
+  `provenance_store.py` is the atomic, owner-only store. `decline_reason` and
+  `DeclineReasonChecker` re-apply the fallback at deletion time, so a
+  fallback-admitted candidate is re-checked on the same grounds.
+- `trust_output.py` implements `--trust-output`, including its own confirmation
+  and failure lines. `render.py` owns the sweep's human rendering: the omission
+  lines, the empty-scan summary, and the per-filesystem detail.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another

@@ -145,6 +145,72 @@ The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
 package cache or installed Rust toolchains.
 
+### Partially cleaned output
+
+A partial cleanup can delete `.rustc_info.json` and Cargo's profile names while
+leaving dependency output behind. The base rule above then declines the
+directory as `unmarked-no-evidence` or `lookalike`, even though it may still
+hold gigabytes of build output. A conservative fallback reconsiders those two
+declines; a base decline for a symbolic link or a source tree stays final.
+
+The fallback applies only to candidates discovery already considers, so the
+directory must be named `target` or hold `.rustc_info.json`. A custom-named
+output directory with neither is still never considered. When the fallback
+applies, acceptance requires all of:
+
+- An enclosing Git repository ignores the directory and tracks nothing beneath
+  it. A host without Git, a directory outside any repository, or a query that
+  fails declines it.
+- One bounded walk finds no `Cargo.toml` or `Cargo.lock`, no `.git`, `.hg`,
+  `.svn`, or `.bzr`, no symbolic link, no directory on another device, and
+  nothing it could not inspect within its entry budget.
+- Content validation proves at least two Cargo artefact families from distinct
+  writers.
+
+The three families are proved by content rather than by name. `fingerprint` is
+a Cargo fingerprint record carrying the keys `deps`, `local`, `path`, `profile`,
+`rustc`, and `target`. `rustc-output` is a `.rmeta` file with rustc's metadata
+magic, or a dep-info `.d` file whose target line names a `.rs` source.
+`incremental` is a rustc incremental cache with the `RSIC` magic in
+`dep-graph.bin` or `query-cache.bin`.
+
+A revalidated provenance record may replace one missing family, so one live
+family plus a fresh record is enough; see
+[record verified output](#record-verified-output). Every other safeguard still
+runs before deletion, and a declined candidate is left untouched.
+
+The fallback is deliberately conservative and makes no promise of zero false
+positives. It declines these real Cargo trees, which are remaining omissions
+rather than faults:
+
+- A tree containing `Cargo.toml` anywhere, such as `cargo package` output under
+  `target/package/` or trybuild fixtures under `target/tests/`.
+- A tree containing any symbolic link, as real PostgreSQL install trees under
+  `target/tmp/` do.
+- A tree containing a nested repository or any other repository metadata.
+- Every candidate on a host without Git, and every candidate outside a
+  repository.
+- A tree holding only one live family on a filesystem other than ext4. Only
+  ext4 supplies the generation-bearing identity a record needs, so no record
+  can be written there to supply the second evidence unit.
+
+`--verbose` names each declined candidate with one fixed reason. When several
+rules fail, the reported reason is the structural veto first, then the evidence
+count, then Git's answer. A candidate the fallback admitted here but that loses
+its evidence before deletion is preserved with the existing `evidence-lost`
+reason instead.
+
+| Reason                           | Meaning                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| `fallback-not-git-ignored`       | No repository encloses it, Git is absent, or the query failed.                     |
+| `fallback-tracked-descendant`    | The repository does not ignore the directory, or tracks a file beneath it.         |
+| `fallback-source-marker`         | A `Cargo.toml` or `Cargo.lock` lies anywhere beneath the directory.                |
+| `fallback-repository`            | Repository metadata (`.git`, `.hg`, `.svn`, or `.bzr`) lies beneath it.            |
+| `fallback-symlink`               | A symbolic link lies beneath it.                                                   |
+| `fallback-cross-device`          | A directory beneath it lives on another device.                                    |
+| `fallback-unreadable`            | Part of the tree could not be inspected, or the walk budget was exhausted.         |
+| `fallback-insufficient-evidence` | Fewer than two validated families or a matched record.                             |
+
 ## Configure retention and pressure
 
 Copy [the configuration example](../examples/config.toml) to the configuration
@@ -209,6 +275,37 @@ overrides are applied before the merged settings are validated; an unknown key
 is always rejected. A missing config file uses defaults, including when its
 path was supplied with `--config`; check the file exists when selecting a
 custom policy.
+
+## Record verified output
+
+Use `--trust-output PATH [PATH ...]` to vouch for Cargo output the fallback
+would otherwise decline for lack of a second family. The command records each
+named directory and exits without sweeping:
+
+```bash
+rust-cleanup --trust-output /srv/work/crate/target
+```
+
+It prints `Recorded verified output: PATH` for each directory it records and
+returns 0. It reports `Error: cannot record verified output: PATH` and returns
+1 for a directory the platform cannot identify or write; a path that does not
+exist, is not a directory, or cannot be inspected fails earlier with the same
+status. Positional roots are validated but not swept when the flag is given.
+The record is never a deletion permit. Reclamation still re-runs the Git rule,
+every veto, the live-family minimum, and every existing safeguard before
+removing anything.
+
+Records live in `$XDG_STATE_HOME/rust-cleanup/provenance`, with the home
+fallback to `$HOME/.local/state/rust-cleanup/provenance`. Each canonical path
+has one digest-named JSON file in that owner-only directory. A record for a
+directory that was removed or replaced no longer matches and is ignored; the
+next successful verification of that path rewrites it. A record supplies one
+evidence unit only, so it changes the fallback's count and never makes
+discovery consider a directory it would otherwise skip.
+
+A real sweep also records each target it discovers and can identify, because
+accepting the layout is itself the first verification. A dry run writes
+nothing, including provenance records, so it never creates one.
 
 ## Understand preserved targets
 
@@ -621,6 +718,7 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--dry-run`, `-n`                  | Report the eligible plan without deleting targets or saving modes. |
 | `--verbose`, `-v`                  | Print per-target details and additional root notices.              |
 | `--config PATH`                    | Select an optional TOML configuration file.                        |
+| `--trust-output PATH [PATH ...]`   | Record the paths as verified output and exit without sweeping.     |
 | `--normal-stale-after DURATION`    | Override normal-mode inactivity.                                   |
 | `--pressure-enter-percent INTEGER` | Override the pressure entry threshold.                             |
 | `--pressure-exit-percent INTEGER`  | Override the pressure recovery threshold.                          |

@@ -19,7 +19,7 @@ and only after revalidation proves the recorded directory is still the live one:
 
 Records live in a private, owner-only directory beside the persisted mode state,
 one file per canonical path digest, and are written atomically so a failed
-enrollment leaves nothing behind. A record is retired when it is stale: an
+enrolment leaves nothing behind. A record is retired when it is stale: an
 unreadable or malformed record is ignored, and a record whose directory is gone
 or has been replaced is no longer matched and is rewritten by the next
 successful verification.

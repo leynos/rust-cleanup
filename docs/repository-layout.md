@@ -8,6 +8,13 @@ installed `rust-cleanup` command.
   configuration and scan roots.
 - `discovery.py`, `cargo_layout.py`, and `sweep_discovery.py` identify
   disposable Cargo output and refuse source trees.
+- `fallback.py`, `fallback_survey.py`, `cargo_artefacts.py`,
+  `bounded_reads.py`, and `git_evidence.py` recognize partially cleaned output
+  from independent evidence: Git ownership, content-validated Cargo artefact
+  families, and a tree-shape veto.
+- `provenance.py`, `provenance_store.py`, and `provenance_identity.py` record
+  positively verified output directories and revalidate their identity before a
+  record is used.
 - `pressure.py`, `planning.py`, `plans.py`, and `state.py` select and persist
   filesystem pressure policy.
 - `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
@@ -22,7 +29,8 @@ installed `rust-cleanup` command.
   `lease_inspection.py`, `lease_handle.py`, `lease_sidecar.py`,
   `private_directory.py`, and `lease_launcher.py` implement process-lifetime
   build-tree leases and the `rust-cleanup-lease` command.
-- `receipts.py` writes bounded local decision receipts.
+- `receipts.py` writes bounded local decision receipts, `render.py` owns human
+  rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
   lifecycle telemetry.
 

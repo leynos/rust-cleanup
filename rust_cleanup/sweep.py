@@ -277,23 +277,26 @@ class _CleanupSweep:
         resolved, unresolved = sweep_discovery.resolve_targets(
             kept, self.identity_getter
         )
-        self._enroll_verified(resolved)
+        self._enrol_verified(resolved)
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
         return resolved, list(unresolved), escaped
 
-    def _enroll_verified(self, targets: cabc.Iterable[ResolvedTarget]) -> None:
+    def _enrol_verified(self, targets: cabc.Iterable[ResolvedTarget]) -> None:
         """Record every identified target whose layout is already strong.
 
         A target discovery accepted is positively verified output, so it is the
         natural moment to record it: the layout has just been proved, and the
-        record lets a later partial cleanup keep one family instead of two.
-        Enrollment never fails a sweep; a directory that cannot be identified
+        record lets a later partial cleanup keep one family instead of two. A
+        dry run writes nothing, including records, so it is skipped here.
+        Enrolment never fails a sweep; a directory that cannot be identified
         or written simply has no record, which is the safe direction.
         """
+        if self.run.dry_run:
+            return
         for target in targets:
             try:
-                self.provenance.enroll(target.path)
+                self.provenance.enrol(target.path)
             except OSError:
                 message = "Warning: cannot record a verified output directory"
                 self.warn(message)

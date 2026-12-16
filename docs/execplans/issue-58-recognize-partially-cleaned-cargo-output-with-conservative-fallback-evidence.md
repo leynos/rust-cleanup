@@ -137,7 +137,7 @@ imports its tests and has no earlier plan with a budget revision history.
   bearing file handle, require the recorded canonical path to equal the live
   canonical path, and require live content evidence plus all existing checks.
 - Risk: `name_to_handle_at` is unavailable or the filesystem is not ext4.
-  Severity: low. Likelihood: medium. Mitigation: enrollment fails closed and
+  Severity: low. Likelihood: medium. Mitigation: enrolment fails closed and
   leaves no record; the fallback simply requires both live families.
 
 ## Progress
@@ -149,11 +149,18 @@ imports its tests and has no earlier plan with a budget revision history.
       worktrees and with nested repositories; verified unprivileged
       `name_to_handle_at` returns ext4 type-1 eight-byte generation handles and
       `statfs` reports `EXT4_SUPER_MAGIC`.
-- [ ] `EP-M1` content evidence module and its contracts.
-- [ ] `EP-M2` fallback rule, Git ownership adapter, and discovery integration.
-- [ ] `EP-M3` provenance identity, record store, enrollment command, and
-      pre-deletion revalidation.
+- [x] (2026-12-17 00:30Z) `EP-M1` content evidence: `bounded_reads.py`,
+      `cargo_artefacts.py`, and `tests/test_cargo_artefacts.py` (26 cases).
+- [x] (2026-12-17 01:40Z) `EP-M2` fallback rule (`fallback.py`), bounded survey
+      (`fallback_survey.py`), Git adapter (`git_evidence.py`), discovery and
+      pre-deletion integration, end-to-end contracts in
+      `tests/test_fallback_*.py` and `tests/test_git_evidence.py`.
+- [x] (2026-12-17 03:10Z) `EP-M3` provenance: `provenance_identity.py`,
+      `provenance.py`, `provenance_store.py`, `trust_output.py`, sweep
+      enrolment, `tests/test_provenance*.py`.
 - [ ] `EP-M4` documentation, gates, CodeRabbit review, and pull request.
+      In progress: ADR 003, design §4.1, repository layout and contents are
+      done; users' and developers' guides are being updated.
 
 ## Surprises & discoveries
 
@@ -203,7 +210,7 @@ imports its tests and has no earlier plan with a budget revision history.
   `CAP_DAC_READ_SEARCH` and is excluded by the plan. Accepting only handle type
   1 with eight bytes and `EXT4_SUPER_MAGIC` avoids interpreting another
   filesystem's bytes. Date/Author: 2026-12-16, implementer.
-- D4. Decision: enroll provenance automatically when a sweep accepts a target
+- D4. Decision: enrol provenance automatically when a sweep accepts a target
   on strong evidence, in addition to an explicit `--trust-output` invocation.
   Rationale: the issue asks to record output "when they are created or first
   verified"; a sweep that just proved the layout is the natural first
@@ -212,7 +219,10 @@ imports its tests and has no earlier plan with a budget revision history.
 
 ## Outcomes & retrospective
 
-To be completed at delivery.
+Intermediate: every code gate passes (714 existing tests still pass, 821 total
+with 1 platform skip; lint, typecheck, dead code, duplication, markdownlint,
+spelling, nixie, and audit are green). The fallback is on by default in a
+sweep, and deleting through a real repository works end to end.
 
 ## Context and orientation
 
@@ -315,7 +325,7 @@ set of validated families across profile-shaped directories, and `record` is
 - `INV-record-identity`: a record is used only when the live generation-bearing
   handle equals the recorded handle and the canonical paths match. Establishes
   `REQ-provenance-lifecycle`.
-- `INV-record-no-partial`: a failed enrollment leaves no usable record.
+- `INV-record-no-partial`: a failed enrolment leaves no usable record.
 - `INV-base-unchanged`: every directory the base classifier accepted is still
   accepted, and every token it produced for a candidate the fallback also
   declines is unchanged where the fallback does not apply.
@@ -393,8 +403,8 @@ rule.
 ### `EP-M3` provenance
 
 Add `rust_cleanup/provenance_identity.py` (ext4 generation handles),
-`rust_cleanup/provenance.py` (record value, private store, enrollment,
-revalidation, retirement), and the `--trust-output` CLI flag. Enroll during a
+`rust_cleanup/provenance.py` (record value, private store, enrolment,
+revalidation, retirement), and the `--trust-output` CLI flag. Enrol during a
 real sweep when a target is accepted on strong evidence.
 
 ### `EP-M4` documentation and delivery
@@ -453,7 +463,7 @@ No new dependency is authorized.
 
 ## Idempotence and recovery
 
-Every step is additive and re-runnable. Provenance enrollment is idempotent: an
+Every step is additive and re-runnable. Provenance enrolment is idempotent: an
 existing matching record is left untouched, a mismatched record is replaced
 only by a full successful write. Deleting
 `$XDG_STATE_HOME/rust-cleanup/provenance` restores the previous behaviour

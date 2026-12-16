@@ -43,7 +43,7 @@ def test_a_verified_directory_is_recorded_and_revalidated(tmp_path: Path) -> Non
     (candidate / "debug" / "deps").mkdir(parents=True)
     store = _store(tmp_path)
 
-    record = store.enroll(candidate)
+    record = store.enrol(candidate)
 
     assert record is not None, "a real ext4 directory was not recorded"
     assert store.read(candidate) == record, "the stored record differed"
@@ -94,13 +94,13 @@ def test_a_record_matches_only_the_directory_it_recorded(
     tmp_path : Path
         Test directory the candidate is created under.
     case : RevalidationCase
-        The change applied after enrollment and the reason it must produce.
+        The change applied after enrolment and the reason it must produce.
     """
     ext4_or_skip(tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
     store = _store(tmp_path)
-    record = store.enroll(candidate)
+    record = store.enrol(candidate)
     assert record is not None, "the fixture was not recorded"
     if case.mutate is not None:
         case.mutate(candidate)
@@ -123,7 +123,7 @@ def test_a_record_does_not_authorize_a_different_path(tmp_path: Path) -> None:
     other = tmp_path / "elsewhere"
     other.mkdir()
     store = _store(tmp_path)
-    record = store.enroll(recorded)
+    record = store.enrol(recorded)
     assert record is not None, "the fixture was not recorded"
 
     check = revalidate(record, other)
@@ -201,25 +201,25 @@ def test_record_for_declines_an_unidentifiable_directory(tmp_path: Path) -> None
 
 
 @requires_ext4
-def test_enrollment_is_idempotent(tmp_path: Path) -> None:
+def test_enrolment_is_idempotent(tmp_path: Path) -> None:
     """Enrolling a matching directory twice leaves one unchanged record."""
     ext4_or_skip(tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
     store = _store(tmp_path)
 
-    first = store.enroll(candidate)
-    second = store.enroll(candidate)
+    first = store.enrol(candidate)
+    second = store.enrol(candidate)
 
     assert first is not None, "the fixture was not recorded"
-    assert first == second, "re-enrollment changed the record"
+    assert first == second, "re-enrolment changed the record"
     assert len(list(store.directory.glob("*.json"))) == 1, (
-        "enrollment wrote more than one record"
+        "enrolment wrote more than one record"
     )
 
 
 @requires_ext4
-def test_a_failed_enrollment_leaves_no_record(
+def test_a_failed_enrolment_leaves_no_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A write that fails must leave nothing usable behind."""
@@ -240,8 +240,8 @@ def test_a_failed_enrollment_leaves_no_record(
 
     monkeypatch.setattr("rust_cleanup.provenance_store.link_into_place", refuse)
 
-    assert store.enroll(candidate) is None, "a failed enrollment reported success"
-    assert store.read(candidate) is None, "a failed enrollment left a usable record"
+    assert store.enrol(candidate) is None, "a failed enrolment reported success"
+    assert store.read(candidate) is None, "a failed enrolment left a usable record"
 
 
 @requires_ext4
@@ -252,7 +252,7 @@ def test_the_record_directory_is_private(tmp_path: Path) -> None:
     candidate.mkdir()
     store = _store(tmp_path)
 
-    store.enroll(candidate)
+    store.enrol(candidate)
 
     assert store.directory.stat().st_mode & 0o077 == 0, (
         "the provenance directory is not owner-only"

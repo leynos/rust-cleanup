@@ -32,7 +32,7 @@ def store_in(tmp_path: Path) -> ProvenanceStore:
     return ProvenanceStore(tmp_path / "state" / "provenance")
 
 
-def enrolled_store(tmp_path: Path, candidate: Path) -> ProvenanceStore:
+def enroled_store(tmp_path: Path, candidate: Path) -> ProvenanceStore:
     """Return a store in which ``candidate`` is recorded.
 
     Parameters
@@ -50,7 +50,7 @@ def enrolled_store(tmp_path: Path, candidate: Path) -> ProvenanceStore:
         platform cannot supply the identity the case depends on.
     """
     store = store_in(tmp_path)
-    if store.enroll(candidate) is None:
+    if store.enrol(candidate) is None:
         pytest.fail("the candidate could not be recorded")
     return store
 
@@ -59,7 +59,7 @@ def write_record_file(store: ProvenanceStore, candidate: Path, body: str) -> Pat
     """Write ``body`` as the raw record file the store would read.
 
     The tests that exercise malformed, foreign-version, and stale documents
-    must bypass :meth:`ProvenanceStore.enroll`, because they assert what the
+    must bypass :meth:`ProvenanceStore.enrol`, because they assert what the
     store does with a document it did not write. This builder supplies the
     digest-named path for exactly that case.
 

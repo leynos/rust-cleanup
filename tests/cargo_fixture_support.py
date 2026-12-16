@@ -1,4 +1,4 @@
-"""Builders for hand-written Cargo artefacts used by the fallback contracts.
+"""Builders for handwritten Cargo artefacts used by the fallback contracts.
 
 The fallback validates artefact *content* rather than names, so the tests need
 files whose bytes match what Cargo and rustc actually write. These builders
