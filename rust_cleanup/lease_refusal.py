@@ -17,8 +17,13 @@ import dataclasses
 import enum
 import fcntl
 import os
+import sys
 
 from rust_cleanup.atomic_publish import write_all
+
+# Standard error and the caller's marker both attribute a refusal to the tool
+# that produced it, so each line carries this name.
+_LAUNCHER_NAME = "rust-cleanup-lease"
 
 # The standard streams already carry the workload's own output and cannot
 # carry a bounded diagnostic line without corrupting it.
@@ -112,6 +117,11 @@ def descriptor_argument(value: str) -> int:
         raise argparse.ArgumentTypeError(msg)
     try:
         status = fcntl.fcntl(descriptor, fcntl.F_GETFL)
+    except OverflowError as error:
+        # A number that fits a Python int may not fit the C ``int`` fcntl
+        # takes; that is still a bad argument, not a crash.
+        msg = f"descriptor {descriptor} is out of range"
+        raise argparse.ArgumentTypeError(msg) from error
     except OSError as error:
         msg = f"descriptor {descriptor} is not open"
         raise argparse.ArgumentTypeError(msg) from error
@@ -151,3 +161,34 @@ class RefusalChannel:
         if self.descriptor is None:
             return True
         return write_all(self.descriptor, marker_line(refusal))
+
+    def report(self, refusal: RefusalClass, message: str, status: int) -> int:
+        """Report one refusal on standard error and on the caller's marker.
+
+        The marker is a diagnostic channel, not a precondition: a caller that
+        supplied an unwritable descriptor still receives the refusal status and
+        the explanation, and is told its marker is missing so it cannot mistake
+        a workload status for a refusal.
+
+        Parameters
+        ----------
+        refusal : RefusalClass
+            Class the launcher refuses in.
+        message : str
+            Human-readable reason, without the launcher's name prefix.
+        status : int
+            The refusal status to return.
+
+        Returns
+        -------
+        int
+            Always ``status``.
+        """
+        print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)
+        if not self.announce(refusal):
+            print(
+                f"{_LAUNCHER_NAME}: cannot write the refusal marker to the "
+                "requested descriptor",
+                file=sys.stderr,
+            )
+        return status

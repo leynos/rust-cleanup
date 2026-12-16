@@ -834,10 +834,12 @@ writable descriptor above the standard streams; on a refusal, and only then,
 the launcher writes one bounded `refusal=<class>` line to it. The classes are
 `unresolved`, `registry-unavailable`, `busy`, `environment-changed`, and
 `descriptor-handoff`, matching the resolution and acquisition phases. The
-workload never inherits the descriptor, so a workload status writes nothing.
-The marker is a diagnostic: an unwritable descriptor is reported on standard
-error and the refusal status still applies, and omitting the option leaves the
-previous behaviour unchanged.
+workload never inherits the descriptor, so a workload status writes nothing. A
+descriptor that names an inherited lease is refused without writing the marker,
+because that write would corrupt a registry lock file. The marker is a
+diagnostic: an unwritable descriptor is reported on standard error and the
+refusal status still applies, and omitting the option leaves the previous
+behaviour unchanged.
 
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.

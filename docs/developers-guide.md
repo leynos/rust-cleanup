@@ -193,7 +193,9 @@ Keep the following boundaries when changing it:
 - A refusal is reported by class through `lease_refusal`, never inferred from
   an integer status or from standard error. The five classes map one-to-one to
   the refusal sites in `lease_launcher`, and the marker descriptor is never
-  added to the workload's `pass_fds`, so a workload status cannot write one.
+  added to the workload's `pass_fds`, so a workload status cannot write one. A
+  marker descriptor that matches an inherited lease is refused before the
+  workload starts, because writing into a registry lock file would corrupt it.
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. Only the reclaimer's exclusive acquisition
   authorizes deletion, and it must be held through the removal.

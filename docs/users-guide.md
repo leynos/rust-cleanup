@@ -518,8 +518,11 @@ only reads the status therefore cannot say whether the workload ever started.
 
 `--refusal-fd FD` removes the guesswork. The value is a writable descriptor
 above the standard streams, typically the write end of a pipe the caller
-opened. If, and only if, the launcher refuses, it writes one bounded line
-naming the refusal class to that descriptor:
+opened. It must not be one of the lease descriptors named in
+`RUST_CLEANUP_LEASE_FDS`; a value that names a build-tree lease is refused,
+because writing the marker there would corrupt a registry lock file. If, and
+only if, the launcher refuses, it writes one bounded line naming the refusal
+class to that descriptor:
 
 ```text
 refusal=unresolved
@@ -550,19 +553,22 @@ rm -f "$marker"
 exit "$status"
 ```
 
-The marker is a diagnostic, not a precondition. If the launcher cannot write to
-the descriptor, it reports that on standard error and still returns the refusal
-status. An empty marker therefore means the workload ran, unless that error
-line is present; a wrapper that must be certain treats the line as a refusal it
-cannot attribute.
+The marker is a diagnostic, not a precondition. An empty marker means only that
+no refusal was recorded. It can still mean the workload never started: when the
+executable cannot be found or run, the launcher exits 127 or 126 without
+writing a marker, and it exits 2 without a marker when the launcher cannot
+write the one it tried to write. A wrapper that must be certain combines the
+marker with the status and treats 126, 127, or a reported marker-write error as
+cases to handle separately.
 
 A command-line usage error, such as an unrecognized option or a `--refusal-fd`
 value that is not a writable descriptor above the standard streams, also exits
-2 and writes no marker. That value comes from the caller itself, so validate it
-before starting the launcher; the parser reports the bad argument on standard
-error. A caller that does not pass `--refusal-fd` sees the earlier behaviour
-unchanged, and `--print-units` remains a valid pre-check for the `unresolved`
-class.
+2 and writes no marker. A descriptor number beyond what the operating system
+can represent is rejected the same way, rather than raising a traceback. That
+value comes from the caller itself, so validate it before starting the
+launcher; the parser reports the bad argument on standard error. A caller that
+does not pass `--refusal-fd` sees the earlier behaviour unchanged, and
+`--print-units` remains a valid pre-check for the `unresolved` class.
 
 ### Lifetime and supervisors
 

@@ -29,6 +29,8 @@ from rust_cleanup.lease_refusal import (
     descriptor_argument,
     marker_line,
 )
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -92,6 +94,7 @@ def test_a_marker_whose_reader_is_gone_is_reported(
         pytest.param("not-a-number", "not a descriptor", id="not-a-number"),
         pytest.param("1", "standard stream", id="standard-stream"),
         pytest.param("0", "standard stream", id="standard-input"),
+        pytest.param(str(2**64 + 1), "out of range", id="beyond-the-c-int-range"),
     ],
 )
 def test_an_unsuitable_descriptor_argument_is_a_usage_error(
@@ -128,4 +131,40 @@ def test_a_rejected_descriptor_argument_stops_the_launcher() -> None:
     assert completed.returncode == 2, "an unusable descriptor was not a usage error"
     assert b"standard stream" in completed.stderr, (
         "the parser did not explain the rejected descriptor"
+    )
+
+
+def test_a_marker_that_names_a_lease_descriptor_is_refused(
+    workspace: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The marker never shares a descriptor with an inherited lease."""
+    registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
+    status, lease = registry.acquire_shared(tmp_path / "outer-unit")
+    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the unit"
+    assert lease is not None, "an acquired lease returned no holder"
+    monkeypatch.setenv("RUST_CLEANUP_LEASE_FDS", str(lease.descriptor))
+    try:
+        status = main([
+            "--refusal-fd",
+            str(lease.descriptor),
+            "--",
+            sys.executable,
+            "-c",
+            "raise SystemExit(0)",
+        ])
+        sizes = {
+            lock.name: lock.stat().st_size for lock in registry.directory.glob("*.lock")
+        }
+    finally:
+        lease.release()
+
+    assert status == EXIT_REFUSED, "a lease-named marker descriptor was accepted"
+    assert all(size == 0 for size in sizes.values()), (
+        "the refusal marker was written into a registry lock file"
+    )
+    assert "names a build-tree lease" in capsys.readouterr().err, (
+        "the refusal did not explain the lease-named descriptor"
     )

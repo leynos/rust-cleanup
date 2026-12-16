@@ -6,10 +6,11 @@ runs a workload that exits 2 under a healthy launcher and asserts the pipe
 stays empty, which is the distinction a wrapper depends on.
 """
 
+import contextlib
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the launcher under test.
 import sys
-import time
 import typing as typ
+from pathlib import Path
 
 import pytest
 from cargo_resolution_support import make_workspace
@@ -25,19 +26,17 @@ from refusal_support import (
     marker_text,
     observed,
 )
-from test_lease_workflow_support import LAUNCHER, launcher_environment
+from test_lease_workflow_support import LAUNCHER, launcher_environment, wait_for
 
+from rust_cleanup.lease_identity import reclaim_unit
 from rust_cleanup.lease_launcher import EXIT_REFUSED
 from rust_cleanup.lease_refusal import RefusalClass
-from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.lease_registry import LOCK_SUFFIX, LeaseRegistry
+from rust_cleanup.lease_sidecar import digest
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
-# A fixed pause is safe here: the launcher cannot pass a held exclusive lease,
-# so it is still blocked when the pause ends and the test mutates the tree.
-WAIT_GRACE_SECONDS = 1.0
 _SUCCESS = ["--", sys.executable, "-c", "pass"]
 _UNRESOLVABLE = ["--", "cargo", "build", "--config", "build.target-dir=elsewhere"]
 
@@ -112,6 +111,26 @@ def _command(
     ]
 
 
+def _start(
+    launch: _Launch, arguments: cabc.Sequence[str] = _SUCCESS
+) -> subprocess.Popen[bytes]:
+    """Start a launcher process with the marker descriptor inherited.
+
+    Returns
+    -------
+    subprocess.Popen[bytes]
+        The running launcher, whose pipes the caller must drain.
+    """
+    return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+        _command(launch.pipe, arguments),
+        cwd=launch.cwd,
+        env=launch.environment,
+        pass_fds=(launch.pipe.write_end,),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
 def _run(
     launch: _Launch, arguments: cabc.Sequence[str], *, prelude: str = ""
 ) -> _Marker:
@@ -122,16 +141,16 @@ def _run(
     _Marker
         The launcher's status and marker text.
     """
-    completed = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+    with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
         _command(launch.pipe, arguments, prelude=prelude),
         cwd=launch.cwd,
         env=launch.environment,
         pass_fds=(launch.pipe.write_end,),
-        timeout=LAUNCHER_TIMEOUT,
-        capture_output=True,
-        check=False,
-    )
-    return _Marker(completed.returncode, observed(launch.pipe, 128))
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as launcher:
+        _out, _error = _finish(launcher)
+    return _Marker(launcher.returncode or 0, observed(launch.pipe, 128))
 
 
 def _assert_named(result: _Marker, refusal: RefusalClass) -> None:
@@ -188,35 +207,91 @@ def test_the_real_launcher_names_an_environment_refusal(
     """A workspace renamed during the lease wait is refused as changed.
 
     The launcher captures its working directory before it waits. Renaming that
-    directory while the launcher is blocked behind the held exclusive lease
-    makes the post-acquisition re-check see a different directory, with no
-    injected code in the launcher at all.
+    directory once the launcher has reached the blocked lease acquisition makes
+    the post-acquisition re-check see a different directory, with no injected
+    code in the launcher at all.
     """
     launch = _launch(tmp_path, marker_pipe)
     registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
     lease = hold_exclusive(registry, launch.cwd / "target")
+    launcher = _start(launch)
     try:
-        with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
-            _command(launch.pipe, _SUCCESS),
-            cwd=launch.cwd,
-            env=launch.environment,
-            pass_fds=(launch.pipe.write_end,),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        ) as launcher:
-            time.sleep(WAIT_GRACE_SECONDS)
-            assert launcher.poll() is None, "the launcher did not wait for the lease"
-            launch.cwd.rename(launch.cwd.with_name("ws-moved"))
-            lease.release()
-            _out, error = launcher.communicate(timeout=LAUNCHER_TIMEOUT)
+        _wait_until_blocked(registry, launch.cwd / "target")
+        launch.cwd.rename(tmp_path / "ws-moved")
+        lease.release()
+        _out, error = _finish(launcher)
     finally:
         lease.release()
+        _terminate(launcher)
 
     assert b"working directory changed" in error, error.decode()
     _assert_named(
         _Marker(launcher.returncode or 0, observed(launch.pipe, 128)),
         RefusalClass.ENVIRONMENT_CHANGED,
     )
+
+
+def _wait_until_blocked(registry: LeaseRegistry, target: Path) -> None:
+    """Wait until the launcher is queued behind the held exclusive lease.
+
+    The kernel lists a blocked ``flock`` request in ``/proc/locks`` with a
+    ``->`` prefix. Seeing the unit's lock inode there proves the launcher has
+    already captured its working directory and is now waiting, which a fixed
+    pause cannot guarantee.
+    """
+    wait_for(
+        lambda: _has_blocked_waiter(registry, target),
+        "the launcher never blocked on the held lease",
+    )
+
+
+def _has_blocked_waiter(registry: LeaseRegistry, target: Path) -> bool:
+    """Report whether a blocked ``flock`` request names ``target``'s unit.
+
+    A waiting request is listed with a ``->`` marker on the same line as the
+    lock's inode, so that line is the launcher's own blocked request.
+
+    Returns
+    -------
+    bool
+        Whether ``/proc/locks`` lists a waiting request for the unit's lock.
+    """
+    lock = registry.directory / f"{digest(reclaim_unit(target))}{LOCK_SUFFIX}"
+    try:
+        identity = str(lock.stat().st_ino)
+        table = Path("/proc/locks").read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return False
+    return any("->" in line and identity in line for line in table.splitlines())
+
+
+def _finish(launcher: subprocess.Popen[bytes]) -> tuple[bytes, bytes]:
+    """Wait for a launcher within the timeout, terminating it if it overruns.
+
+    Returns
+    -------
+    tuple[bytes, bytes]
+        The launcher's collected standard output and standard error.
+
+    Raises
+    ------
+    AssertionError
+        If the launcher does not finish within the timeout.
+    """
+    try:
+        return launcher.communicate(timeout=LAUNCHER_TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        _terminate(launcher)
+        msg = "the launcher did not finish after its lease was released"
+        raise AssertionError(msg) from error
+
+
+def _terminate(launcher: subprocess.Popen[bytes]) -> None:
+    """Kill and reap a launcher so no case leaves a child behind."""
+    if launcher.poll() is None:
+        launcher.kill()
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        launcher.communicate(timeout=5)
 
 
 def test_the_real_launcher_names_a_hand_off_refusal(
