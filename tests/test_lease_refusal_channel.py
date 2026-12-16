@@ -134,31 +134,42 @@ def test_a_rejected_descriptor_argument_stops_the_launcher() -> None:
     )
 
 
-def test_a_marker_that_names_a_lease_descriptor_is_refused(
-    workspace: Path,
+@pytest.mark.parametrize("duplicate", [False, True], ids=["same-number", "duplicated"])
+def test_a_marker_that_names_a_lease_file_is_refused(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    *,
+    duplicate: bool,
 ) -> None:
-    """The marker never shares a descriptor with an inherited lease."""
+    """A marker naming a lease file is refused, by number or by identity.
+
+    ``os.dup`` returns a new number for the same open lock file, so the
+    collision is detected by file identity rather than by number alone. The
+    refusal happens before a resolution refusal could write the marker there.
+    """
     registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
     status, lease = registry.acquire_shared(tmp_path / "outer-unit")
     assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the unit"
     assert lease is not None, "an acquired lease returned no holder"
+    marker = os.dup(lease.descriptor) if duplicate else lease.descriptor
     monkeypatch.setenv("RUST_CLEANUP_LEASE_FDS", str(lease.descriptor))
     try:
         status = main([
             "--refusal-fd",
-            str(lease.descriptor),
+            str(marker),
             "--",
-            sys.executable,
-            "-c",
-            "raise SystemExit(0)",
+            "cargo",
+            "build",
+            "--config",
+            "build.target-dir=elsewhere",
         ])
         sizes = {
             lock.name: lock.stat().st_size for lock in registry.directory.glob("*.lock")
         }
     finally:
+        if duplicate:
+            os.close(marker)
         lease.release()
 
     assert status == EXIT_REFUSED, "a lease-named marker descriptor was accepted"

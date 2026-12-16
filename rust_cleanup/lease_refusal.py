@@ -18,8 +18,12 @@ import enum
 import fcntl
 import os
 import sys
+import typing as typ
 
 from rust_cleanup.atomic_publish import write_all
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 # Standard error and the caller's marker both attribute a refusal to the tool
 # that produced it, so each line carries this name.
@@ -81,6 +85,84 @@ def marker_line(refusal: RefusalClass) -> bytes:
         ``refusal=<class>`` and a newline, never longer than 32 bytes.
     """
     return f"{_LINE_PREFIX}{refusal.value}{_LINE_TERMINATOR}".encode("ascii")
+
+
+def names_a_lease(
+    descriptor: int | None, lease_descriptors: cabc.Iterable[int]
+) -> bool:
+    """Report whether a marker descriptor refers to the same file as a lease.
+
+    Comparing numbers alone misses a duplicated descriptor: ``os.dup`` returns
+    a new number for the same open file. The device and inode decide whether a
+    marker would land in a registry lock file.
+
+    Parameters
+    ----------
+    descriptor : int | None
+        Descriptor a refusal would be named on, or ``None`` when unset.
+    lease_descriptors : collections.abc.Iterable[int]
+        Descriptors naming build-tree leases the workload receives.
+
+    Returns
+    -------
+    bool
+        Whether ``descriptor`` shares a file identity with a lease descriptor.
+    """
+    if descriptor is None:
+        return False
+    identity = _file_identity(descriptor)
+    if identity is None:
+        return False
+    return any(_file_identity(lease) == identity for lease in lease_descriptors)
+
+
+def _file_identity(descriptor: int) -> tuple[int, int] | None:
+    """Return ``descriptor``'s device and inode, or ``None`` if unreadable.
+
+    Returns
+    -------
+    tuple[int, int] | None
+        The file identity, or ``None`` when the descriptor cannot be examined.
+    """
+    try:
+        status = os.fstat(descriptor)
+    except OSError:
+        return None
+    return status.st_dev, status.st_ino
+
+
+def refuse_lease_collision(
+    descriptor: int | None, lease_descriptors: cabc.Iterable[int], status: int
+) -> int | None:
+    """Refuse a marker descriptor that names a lease, before writing anywhere.
+
+    Every refusal report writes the marker when one is bound, so a colliding
+    descriptor must be rejected before the first report rather than at each
+    call site. Standard error is the only channel left, so the caller sees a
+    refusal it cannot attribute rather than a corrupted registry lock file.
+
+    Parameters
+    ----------
+    descriptor : int | None
+        Marker descriptor supplied with ``--refusal-fd``.
+    lease_descriptors : collections.abc.Iterable[int]
+        Descriptors naming build-tree leases this invocation holds or inherits.
+    status : int
+        The refusal status to return when the descriptor collides.
+
+    Returns
+    -------
+    int | None
+        ``status`` for a collision, or ``None`` when the marker is safe.
+    """
+    if not names_a_lease(descriptor, lease_descriptors):
+        return None
+    print(
+        f"{_LAUNCHER_NAME}: refusing to start: the refusal descriptor names a "
+        "build-tree lease",
+        file=sys.stderr,
+    )
+    return status
 
 
 def descriptor_argument(value: str) -> int:

@@ -10,7 +10,6 @@ import contextlib
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the launcher under test.
 import sys
 import typing as typ
-from pathlib import Path
 
 import pytest
 from cargo_resolution_support import make_workspace
@@ -18,6 +17,7 @@ from lease_arrangement import (
     exclusive_tree,
     hold_exclusive,
     incompatible_registry,
+    wait_until_blocked,
 )
 from refusal_support import (
     LAUNCHER_TIMEOUT,
@@ -26,16 +26,15 @@ from refusal_support import (
     marker_text,
     observed,
 )
-from test_lease_workflow_support import LAUNCHER, launcher_environment, wait_for
+from test_lease_workflow_support import LAUNCHER, launcher_environment
 
-from rust_cleanup.lease_identity import reclaim_unit
 from rust_cleanup.lease_launcher import EXIT_REFUSED
 from rust_cleanup.lease_refusal import RefusalClass
-from rust_cleanup.lease_registry import LOCK_SUFFIX, LeaseRegistry
-from rust_cleanup.lease_sidecar import digest
+from rust_cleanup.lease_registry import LeaseRegistry
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
 _SUCCESS = ["--", sys.executable, "-c", "pass"]
 _UNRESOLVABLE = ["--", "cargo", "build", "--config", "build.target-dir=elsewhere"]
@@ -216,7 +215,7 @@ def test_the_real_launcher_names_an_environment_refusal(
     lease = hold_exclusive(registry, launch.cwd / "target")
     launcher = _start(launch)
     try:
-        _wait_until_blocked(registry, launch.cwd / "target")
+        wait_until_blocked(registry, launch.cwd / "target", launcher.pid)
         launch.cwd.rename(tmp_path / "ws-moved")
         lease.release()
         _out, error = _finish(launcher)
@@ -229,40 +228,6 @@ def test_the_real_launcher_names_an_environment_refusal(
         _Marker(launcher.returncode or 0, observed(launch.pipe, 128)),
         RefusalClass.ENVIRONMENT_CHANGED,
     )
-
-
-def _wait_until_blocked(registry: LeaseRegistry, target: Path) -> None:
-    """Wait until the launcher is queued behind the held exclusive lease.
-
-    The kernel lists a blocked ``flock`` request in ``/proc/locks`` with a
-    ``->`` prefix. Seeing the unit's lock inode there proves the launcher has
-    already captured its working directory and is now waiting, which a fixed
-    pause cannot guarantee.
-    """
-    wait_for(
-        lambda: _has_blocked_waiter(registry, target),
-        "the launcher never blocked on the held lease",
-    )
-
-
-def _has_blocked_waiter(registry: LeaseRegistry, target: Path) -> bool:
-    """Report whether a blocked ``flock`` request names ``target``'s unit.
-
-    A waiting request is listed with a ``->`` marker on the same line as the
-    lock's inode, so that line is the launcher's own blocked request.
-
-    Returns
-    -------
-    bool
-        Whether ``/proc/locks`` lists a waiting request for the unit's lock.
-    """
-    lock = registry.directory / f"{digest(reclaim_unit(target))}{LOCK_SUFFIX}"
-    try:
-        identity = str(lock.stat().st_ino)
-        table = Path("/proc/locks").read_text(encoding="ascii", errors="replace")
-    except OSError:
-        return False
-    return any("->" in line and identity in line for line in table.splitlines())
 
 
 def _finish(launcher: subprocess.Popen[bytes]) -> tuple[bytes, bytes]:

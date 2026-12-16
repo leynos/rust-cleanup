@@ -7,18 +7,22 @@ tree" precondition and the redirection race have one definition.
 """
 
 import contextlib
+import os
 import typing as typ
+from pathlib import Path
 
 import pytest
 from lease_support import GrantedLease
+from test_lease_workflow_support import wait_for
 
+from rust_cleanup.lease_identity import reclaim_unit
 from rust_cleanup.lease_marker import MARKER_NAME
-from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.lease_registry import LOCK_SUFFIX, LeaseRegistry
+from rust_cleanup.lease_sidecar import digest
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     from rust_cleanup.lease_registry import Lease
 
@@ -113,3 +117,51 @@ def redirect_output_on_acquisition(
         return LeaseStatus.ACQUIRED, GrantedLease()
 
     monkeypatch.setattr(LeaseRegistry, "acquire_shared", acquire)
+
+
+def wait_until_blocked(registry: LeaseRegistry, target: Path, pid: int) -> None:
+    """Wait until ``pid`` is queued behind the held lease on ``target``.
+
+    The kernel lists a blocked ``flock`` request in ``/proc/locks`` with a
+    ``->`` marker, the waiting process's PID, and the lock's full device and
+    inode. Matching all three proves the launcher, and no other waiter, has
+    already captured its working directory.
+    """
+    wait_for(
+        lambda: _has_blocked_waiter(registry, target, pid),
+        "the launcher never blocked on the held lease",
+    )
+
+
+def _has_blocked_waiter(registry: LeaseRegistry, target: Path, pid: int) -> bool:
+    """Report whether ``pid`` is blocked on ``target``'s lease lock.
+
+    Returns
+    -------
+    bool
+        Whether ``/proc/locks`` lists a waiting request by ``pid`` for the
+        unit's complete device-and-inode identity.
+    """
+    lock = registry.directory / f"{digest(reclaim_unit(target))}{LOCK_SUFFIX}"
+    try:
+        status = lock.stat()
+        table = Path("/proc/locks").read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return False
+    major, minor = os.major(status.st_dev), os.minor(status.st_dev)
+    identity = f"{major:02x}:{minor:02x}:{status.st_ino}"
+    return any(_is_waiter(line, pid, identity) for line in table.splitlines())
+
+
+def _is_waiter(line: str, pid: int, identity: str) -> bool:
+    """Report whether one ``/proc/locks`` line is ``pid`` waiting for ``identity``.
+
+    Returns
+    -------
+    bool
+        Whether the line holds the ``->`` marker, ``pid``, and the identity.
+    """
+    fields = line.split()
+    if "->" not in fields:
+        return False
+    return str(pid) in fields and identity in fields

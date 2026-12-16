@@ -518,11 +518,11 @@ only reads the status therefore cannot say whether the workload ever started.
 
 `--refusal-fd FD` removes the guesswork. The value is a writable descriptor
 above the standard streams, typically the write end of a pipe the caller
-opened. It must not be one of the lease descriptors named in
-`RUST_CLEANUP_LEASE_FDS`; a value that names a build-tree lease is refused,
-because writing the marker there would corrupt a registry lock file. If, and
-only if, the launcher refuses, it writes one bounded line naming the refusal
-class to that descriptor:
+opened. It must not name the same file as a lease descriptor in
+`RUST_CLEANUP_LEASE_FDS`; a value that does, including a duplicate made with
+`dup`, is refused before any marker is written, because writing there would
+corrupt a registry lock file. If, and only if, the launcher refuses, it writes
+one bounded line naming the refusal class to that descriptor:
 
 ```text
 refusal=unresolved

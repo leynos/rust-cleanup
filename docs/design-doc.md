@@ -835,8 +835,9 @@ the launcher writes one bounded `refusal=<class>` line to it. The classes are
 `unresolved`, `registry-unavailable`, `busy`, `environment-changed`, and
 `descriptor-handoff`, matching the resolution and acquisition phases. The
 workload never inherits the descriptor, so a workload status writes nothing. A
-descriptor that names an inherited lease is refused without writing the marker,
-because that write would corrupt a registry lock file. The marker is a
+descriptor that names the same file as an inherited lease, detected by device
+and inode so a duplicate is caught too, is refused before any marker is
+written, because that write would corrupt a registry lock file. The marker is a
 diagnostic: an unwritable descriptor is reported on standard error and the
 refusal status still applies, and omitting the option leaves the previous
 behaviour unchanged.

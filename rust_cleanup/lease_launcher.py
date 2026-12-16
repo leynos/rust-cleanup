@@ -19,12 +19,8 @@ supervisor that closes descriptors by default can pass them on explicitly.
 A workload whose lease identity or registry cannot be established is refused
 before it starts. Running without a lease would let the cleaner delete the
 tree this workload is about to use, so a managed invocation never degrades to
-an unleased one by itself.
-
-A refusal exits 2, which a workload can also exit, so a caller that wraps the
-launcher cannot attribute that status on its own. ``--refusal-fd`` names a
-writable descriptor and makes the launcher write one bounded line naming the
-refusal class there, if and only if it refuses; the workload never inherits it.
+an unleased one by itself. A refusal exits 2, which a workload can also exit,
+so ``--refusal-fd`` lets a wrapper receive one bounded line naming the class.
 """
 
 import argparse
@@ -42,9 +38,15 @@ from rust_cleanup.lease_handoff import (
     inherit_descriptors,
     inherited_descriptors,
     inherited_lease_descriptors,
+    listed_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
-from rust_cleanup.lease_refusal import RefusalChannel, RefusalClass, descriptor_argument
+from rust_cleanup.lease_refusal import (
+    RefusalChannel,
+    RefusalClass,
+    descriptor_argument,
+    refuse_lease_collision,
+)
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
 from rust_cleanup.reclaim import LeaseStatus
@@ -219,17 +221,11 @@ def _run(
             EXIT_REFUSED,
         )
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
-    if execution.channel.descriptor in descriptors:
-        # The marker would be written into a registry lock file and handed to
-        # the workload. Refuse without writing it there; standard error is the
-        # only safe channel left, so the caller gets a refusal it cannot
-        # attribute rather than a corrupted registry.
-        print(
-            "rust-cleanup-lease: refusing to start: the refusal descriptor "
-            "names a build-tree lease",
-            file=sys.stderr,
-        )
-        return EXIT_REFUSED
+    collision = refuse_lease_collision(
+        execution.channel.descriptor, descriptors, EXIT_REFUSED
+    )
+    if collision is not None:
+        return collision
     environment_for_child = child_environment(execution.environment, descriptors)
     return _spawn(execution.command, environment_for_child, descriptors)
 
@@ -311,6 +307,11 @@ def main(
     channel = RefusalChannel(args.refusal_fd)
     cwd = Path.cwd()
     environment = dict(os.environ)
+    collision = refuse_lease_collision(
+        channel.descriptor, listed_descriptors(environment), EXIT_REFUSED
+    )
+    if collision is not None:
+        return collision
     try:
         units = build_lease_units(cwd, command, environment)
     except LeaseIdentityError as error:
