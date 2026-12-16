@@ -1,0 +1,266 @@
+"""One bounded walk that gathers the fallback's facts about a candidate.
+
+The fallback decision in :mod:`rust_cleanup.fallback` needs four kinds of fact
+about a partially cleaned directory: Git's view of it, whether a veto applies,
+and which validated artefact families it holds. This module collects them in a
+single traversal so the expensive part happens once.
+
+A directory is treated as a Cargo *profile* when it directly holds one of the
+containers Cargo writes there (``.fingerprint``, ``deps``, ``incremental``).
+That shape is what makes content validation possible, so the walk finds
+profiles by shape rather than by name and never needs to know Cargo's profile
+names, default or custom.
+
+The walk is bounded in two ways. It stops the moment a veto is found, because
+the candidate is declined and further evidence is irrelevant. And it stops
+after :data:`MAX_ENTRIES` entries, so a pathological tree cannot make one sweep
+unbounded; reaching the budget records an unreadable result, which declines the
+candidate.
+"""
+
+import dataclasses
+import os
+import typing as typ
+
+from rust_cleanup import cargo_artefacts
+from rust_cleanup.bounded_reads import Entry, scan_entries
+from rust_cleanup.fallback import (
+    GIT_ABSENT,
+    GIT_IGNORED,
+    GIT_OWNED,
+    FallbackObservation,
+)
+from rust_cleanup.git_evidence import GitOwnership, git_ownership
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+# A partially cleaned target is still a build directory. A tree this large is
+# declined rather than surveyed, which bounds the work one candidate can cost.
+MAX_ENTRIES = 250_000
+
+# Names that mark a source checkout. A partial cleanup never writes these.
+SOURCE_MARKERS = frozenset({"Cargo.toml", "Cargo.lock"})
+
+# Names that mark repository metadata for any supported version-control system.
+REPOSITORY_MARKERS = frozenset({".git", ".hg", ".svn", ".bzr"})
+
+# Containers Cargo writes directly inside a profile. Holding one of these is
+# what makes a directory a profile position worth validating.
+PROFILE_CONTAINERS = frozenset({".fingerprint", "deps", "incremental"})
+
+
+@dataclasses.dataclass(slots=True)
+class _Survey:
+    """Mutable accumulator for one walk.
+
+    Turned into an immutable :class:`~rust_cleanup.fallback.FallbackObservation`
+    once the walk finishes.
+    """
+
+    has_source_marker: bool = False
+    has_repository: bool = False
+    has_symlink: bool = False
+    has_cross_device: bool = False
+    unreadable: bool = False
+    families: set[str] = dataclasses.field(default_factory=set)
+    entries: int = 0
+
+    @property
+    def vetoed(self) -> bool:
+        """Whether a veto already decides the candidate.
+
+        Returns
+        -------
+        bool
+            Whether any structural veto has been observed, or the entry budget
+            was exhausted.
+        """
+        return (
+            self.has_source_marker
+            or self.has_repository
+            or self.has_symlink
+            or self.has_cross_device
+            or self.unreadable
+            or self.entries > MAX_ENTRIES
+        )
+
+
+def _record_names(names: set[str], accumulator: _Survey) -> None:
+    """Record the vetoes implied by a directory's child names."""
+    if not SOURCE_MARKERS.isdisjoint(names):
+        accumulator.has_source_marker = True
+    if not REPOSITORY_MARKERS.isdisjoint(names):
+        accumulator.has_repository = True
+    if accumulator.entries > MAX_ENTRIES:
+        accumulator.unreadable = True
+
+
+def _is_profile(names: set[str]) -> bool:
+    """Report whether a directory's children form a Cargo profile position.
+
+    Returns
+    -------
+    bool
+        Whether the directory directly holds a Cargo profile container.
+    """
+    return not PROFILE_CONTAINERS.isdisjoint(names)
+
+
+def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
+    """Add the validated artefact families a profile position supplies.
+
+    A container that exists but cannot be listed means part of the profile was
+    never seen. The candidate is declined as unreadable rather than failing the
+    whole scan, because the fallback is optional evidence: declining one
+    directory must not refuse cleanup everywhere else on the host.
+    """
+    if not _is_profile(names):
+        return
+    try:
+        survey.families.update(cargo_artefacts.profile_families(directory))
+    except OSError:
+        survey.unreadable = True
+
+
+def _crosses_device(child: Path, device: int) -> bool:
+    """Report whether ``child`` is a directory on another device.
+
+    Only directories need checking: a mount point is a directory, so a file
+    cannot sit on a different device from the directory that holds it.
+
+    Returns
+    -------
+    bool
+        Whether the entry is a directory whose device differs from ``device``.
+    """
+    try:
+        return os.lstat(child).st_dev != device
+    except OSError:
+        # An entry that cannot be inspected is treated as foreign, which
+        # protects the candidate instead of silently accepting it.
+        return True
+
+
+def _walk(directory: Path, device: int, survey: _Survey) -> None:
+    """Classify ``directory`` and descend into every plain child directory.
+
+    Parameters
+    ----------
+    directory : pathlib.Path
+        Directory being surveyed.
+    device : int
+        Device the candidate lives on, compared against every directory.
+    survey : _Survey
+        Accumulator receiving the facts, including failures.
+
+    Raises
+    ------
+    OSError
+        If ``directory`` exists but cannot be listed.
+    """  # ruff: ignore[docstring-extraneous-exception] - scan_entries raises it.
+    try:
+        entries = scan_entries(directory)
+    except OSError:
+        survey.unreadable = True
+        return
+    survey.entries += len(entries)
+    names = {entry.name for entry in entries}
+    _record_names(names, survey)
+    if survey.vetoed:
+        return
+    _record_families(directory, names, survey)
+    _descend(directory, entries, device, survey)
+
+
+def _descend(
+    directory: Path, entries: tuple[Entry, ...], device: int, survey: _Survey
+) -> None:
+    """Walk every plain child directory of ``directory``.
+
+    Raises
+    ------
+    OSError
+        If a child directory exists but cannot be listed.
+    """  # ruff: ignore[docstring-extraneous-exception] - _walk propagates it.
+    for entry in entries:
+        if entry.is_symlink:
+            survey.has_symlink = True
+            return
+        if not entry.is_dir:
+            continue
+        child = directory / entry.name
+        if _crosses_device(child, device):
+            survey.has_cross_device = True
+            return
+        _walk(child, device, survey)
+        if survey.vetoed:
+            return
+
+
+def _git_view(path: Path, query: GitOwnership) -> str:
+    """Return Git's view of ``path``, reporting failure as absent.
+
+    Returns
+    -------
+    str
+        One of the fallback's Git token, with any unrecognized answer mapped to
+        ``absent`` so an unusable adapter cannot vouch for a candidate.
+    """
+    try:
+        answer = query(path)
+    except OSError, RuntimeError:
+        return GIT_ABSENT
+    return answer if answer in {GIT_IGNORED, GIT_OWNED} else GIT_ABSENT
+
+
+def _device_of(path: Path, survey: _Survey) -> int:
+    """Return the device the candidate lives on.
+
+    Returns
+    -------
+    int
+        The candidate's device number, or ``-1`` when it cannot be read, so
+        every descendant compares unequal and the cross-device veto applies.
+    """
+    try:
+        return os.lstat(path).st_dev
+    except OSError:
+        survey.unreadable = True
+        return -1
+
+
+def survey(path: Path, *, ownership: GitOwnership | None = None) -> FallbackObservation:
+    """Gather every fact the fallback decision needs about ``path``.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Candidate directory the base classifier declined.
+    ownership : GitOwnership | None, default=None
+        Git query adapter. ``None`` uses the real Git-backed one.
+
+    Returns
+    -------
+    FallbackObservation
+        Git's view, every veto observed, and the validated families.
+
+    Examples
+    --------
+    >>> observation = survey(Path("/nonexistent/candidate"))
+    >>> observation.git
+    'absent'
+    """
+    accumulator = _Survey()
+    device = _device_of(path, accumulator)
+    if not accumulator.unreadable:
+        _walk(path, device, accumulator)
+    return FallbackObservation(
+        git=_git_view(path, ownership or git_ownership),
+        has_source_marker=accumulator.has_source_marker,
+        has_repository=accumulator.has_repository,
+        has_symlink=accumulator.has_symlink,
+        has_cross_device=accumulator.has_cross_device,
+        unreadable=accumulator.unreadable,
+        families=frozenset(accumulator.families),
+    )

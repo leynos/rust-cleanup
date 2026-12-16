@@ -3,16 +3,25 @@
 The reclaimer asks its evidence port whether a planned directory is still
 build output. Discovery owns that rule; this module adapts it to the port
 without making the reclaimer import the discovery walker.
+
+A fallback-admitted candidate must be re-checked with the same independent
+evidence that admitted it. Re-applying only the base rule would preserve every
+partially cleaned target at the last moment, which would make the fallback
+useless; skipping the re-check would let a directory become a checkout between
+planning and deletion. The adapter therefore carries the same fallback callable
+discovery used, so both passes ask the same question of the same tree.
 """
 
 import dataclasses
 import typing as typ
 
-from rust_cleanup.discovery import decline_reason
+from rust_cleanup import discovery
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+    from rust_cleanup.discovery import FallbackChecker, FallbackClassify
 
 # A directory that cannot be read is reported as declined rather than raised:
 # the reclaimer protects any non-``None`` token, and an uninspectable directory
@@ -29,12 +38,19 @@ class DeclineReasonChecker:
 
     Attributes
     ----------
-    classify : collections.abc.Callable[[pathlib.Path], str | None]
-        Acceptance rule applied to the candidate; defaults to
-        :func:`rust_cleanup.discovery.decline_reason`.
+    classify : FallbackClassify
+        Acceptance rule applied to the candidate and the fallback callable;
+        defaults to :func:`rust_cleanup.discovery.decline_reason`. A case that
+        scripts the rule supplies its own callable, which must accept the same
+        two arguments.
+    fallback : FallbackChecker | None
+        Independent-evidence fallback re-applied alongside the base rule, so a
+        fallback-admitted candidate is re-checked on the same grounds. ``None``
+        applies the base rule alone.
     """
 
-    classify: cabc.Callable[[Path], str | None] = decline_reason
+    classify: FallbackClassify = discovery.decline_reason
+    fallback: FallbackChecker | None = None
 
     def __call__(self, path: Path, /) -> str | None:
         """Return why discovery would decline ``path``, or ``None``.
@@ -55,6 +71,6 @@ class DeclineReasonChecker:
             otherwise the fixed omission token that now declines it.
         """
         try:
-            return self.classify(path)
+            return self.classify(path, self.fallback)
         except OSError:
             return UNREADABLE_EVIDENCE

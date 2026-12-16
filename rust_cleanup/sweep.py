@@ -13,7 +13,7 @@ adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
 import typing as typ
 
 from rust_cleanup import discovery, sweep_discovery
-from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
@@ -67,71 +67,10 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import (
-        ActiveBuildDetector,
-        ActivityGetter,
-        TargetCandidate,
-    )
-
-
-def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetector]:
-    """Return the factory a sweep consults before each build check.
-
-    A factory is consulted per check, which is what lets the deletion pass take
-    a fresh reading rather than trusting the sweep's opening snapshot. An
-    injected detector is returned as itself, so a scripted answer stays
-    scripted instead of being replaced by a fresh inspection of the host; only
-    the default path captures a fresh :class:`ProcActiveBuildDetector`
-    snapshot each time.
-
-    Parameters
-    ----------
-    run : CleanupRun
-        Sweep supplying the injected detector or its factory.
-
-    Returns
-    -------
-    collections.abc.Callable[[], ActiveBuildDetector]
-        A factory returning the detector for one check.
-    """
-    if run.detector_factory is not None:
-        return run.detector_factory
-    fixed = run.active_build_detector
-    if fixed is not None:
-        return lambda: fixed
-    return ProcActiveBuildDetector.snapshot
-
-
-def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDetector:
-    """Snapshot build ownership, recording bounded uncertainty.
-
-    Parameters
-    ----------
-    run : CleanupRun
-        Sweep whose injected detector is preferred over the default one.
-    trace : SweepTrace
-        Telemetry ports the inspection is recorded through.
-
-    Returns
-    -------
-    ActiveBuildDetector
-        The detector used for every candidate decision in this sweep.
-    """
-    operation = "active_build_inspection"
-    span = trace.span()
-    trace.events.emit(operation, "start", correlation=trace.correlation)
-    detector = active_build_factory(run)()
-    uncertain = isinstance(detector, ProcActiveBuildDetector) and detector.uncertain
-    trace.events.emit(
-        operation,
-        "finish",
-        outcome="uncertain" if uncertain else "clean",
-        duration_ms=span.close(),
-        correlation=trace.correlation,
-    )
-    return detector
+    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
 
 
 def cleanup_scan_roots(
@@ -185,6 +124,9 @@ class _CleanupSweep:
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory or delete_directory
         )
+        self.fallback_checker: FallbackChecker = (
+            run.fallback or discovery.fallback_check
+        )
 
     def _adopt_run_ports(self, run: CleanupRun) -> None:
         """Adopt the clock, telemetry, and state ports ``run`` injects."""
@@ -232,7 +174,8 @@ class _CleanupSweep:
             lease_guard=self.lease_guard,
             path_identity=run.file_identity or path_identity,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
-            evidence=run.evidence or DeclineReasonChecker(),
+            evidence=run.evidence
+            or DeclineReasonChecker(fallback=self.fallback_checker),
             scope_resolver=run.scope_resolver
             or sweep_discovery.FilesystemScopeResolver(),
             events=self.events,
@@ -265,7 +208,7 @@ class _CleanupSweep:
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
         self._build_ports(self.run)
-        scan = scan_every_root(self.roots, self.trace)
+        scan = scan_every_root(self.roots, self.trace, self.fallback_checker)
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)
         targets, unresolved, escaped = self._resolve_targets(scan.targets)

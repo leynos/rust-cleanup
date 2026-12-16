@@ -1,5 +1,8 @@
 """Discovery of Cargo build-output directories and their activity.
 
+Activity inspection lives in :mod:`rust_cleanup.activity` and is re-exported
+here, because discovery is the module callers already import for it.
+
 Discovery is deliberately conservative: a directory is reported only when it is
 marked as a disposable cache or when it carries the layout Cargo itself writes,
 and activity that cannot be established safely is reported as unknown rather
@@ -12,9 +15,12 @@ to be incomplete.
 
 import dataclasses
 import os
+import typing as typ
 from pathlib import Path
 
-from rust_cleanup import cargo_layout
+from rust_cleanup import cargo_layout, fallback, fallback_survey
+from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
+from rust_cleanup.cargo_layout import CACHEDIR_TAG
 
 SKIP_DIRS = frozenset({
     ".git",
@@ -28,8 +34,78 @@ SKIP_DIRS = frozenset({
     ".cargo",
     ".rustup",
 })
-CACHEDIR_TAG = "CACHEDIR.TAG"
 TARGET_DIR = "target"
+
+__all__ = [
+    "CACHEDIR_TAG",
+    "SKIP_DIRS",
+    "TARGET_DIR",
+    "ActivityInspection",
+    "DiscoveryScan",
+    "FallbackChecker",
+    "Omission",
+    "decline_reason",
+    "fallback_check",
+    "find_target_dirs",
+    "inspect_activity",
+    "is_cache_dir",
+    "newest_mtime",
+    "scan_target_dirs",
+    "should_skip_dir",
+]
+
+
+# The callable shape both discovery and the re-check accept: a candidate and
+# the optional fallback callable.
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    FallbackClassify: typ.TypeAlias = cabc.Callable[
+        [Path, "FallbackChecker | None"], str | None
+    ]
+
+
+class FallbackChecker(typ.Protocol):
+    """Decide whether independent evidence admits a base-declined candidate."""
+
+    def __call__(self, path: Path, /) -> str | None:
+        """Return ``None`` when the fallback accepts ``path``.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            Candidate the base classifier declined.
+
+        Returns
+        -------
+        str | None
+            ``None`` when the candidate is accepted as partially cleaned Cargo
+            output, otherwise the fixed token that declined it.
+        """
+
+
+def fallback_check(path: Path) -> str | None:
+    """Survey ``path`` and apply the conservative fallback rule.
+
+    This is the default :class:`FallbackChecker`. It asks Git for ownership and
+    walks the tree once for vetoes and validated artefact families.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Candidate the base classifier declined.
+
+    Returns
+    -------
+    str | None
+        ``None`` when accepted, otherwise the fallback's decline token.
+
+    Examples
+    --------
+    >>> fallback_check(Path("/nonexistent/candidate"))
+    'fallback-not-git-ignored'
+    """
+    return fallback.decline(fallback_survey.survey(path))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -41,8 +117,8 @@ class Omission:
     path : pathlib.Path
         The directory that was considered.
     reason : str
-        One of ``unmarked-no-evidence``, ``lookalike``, ``symlink``, or
-        ``source-tree``.
+        One of ``unmarked-no-evidence``, ``lookalike``, ``symlink``,
+        ``source-tree``, or a ``fallback-*`` token.
     """
 
     path: Path
@@ -74,24 +150,6 @@ class DiscoveryScan:
     def complete(self) -> bool:
         """Whether every directory below the root could be inspected."""
         return self.failures == 0
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class ActivityInspection:
-    """Newest artefact mtime of a target, or why that value is unknown.
-
-    Attributes
-    ----------
-    newest_mtime : float | None
-        Newest non-marker mtime, negative infinity for an empty target, or
-        ``None`` when inspection could not establish it.
-    uncertain : bool
-        Whether the mtime is unknown. Kept separate from the value so callers
-        can distinguish "established as empty" from "not established".
-    """
-
-    newest_mtime: float | None
-    uncertain: bool
 
 
 def should_skip_dir(dirname: str) -> bool:
@@ -144,13 +202,41 @@ def _is_candidate(name: str, files: list[str]) -> bool:
     return name == TARGET_DIR or cargo_layout.CARGO_INFO in files
 
 
-def _decline(path: Path, files: list[str], entries: set[str]) -> str | None:
+def _apply_fallback(
+    path: Path, base_reason: str | None, fallback_check: FallbackChecker | None
+) -> str | None:
+    """Let the fallback reconsider the two base declines it owns.
+
+    The fallback exists for exactly the case where the base classifier's layout
+    evidence has gone: an unmarked candidate or a lookalike. A base decline for
+    a symbolic link or a source tree is final, because no additional evidence
+    makes a checkout or a link disposable.
+
+    Returns
+    -------
+    str | None
+        The fallback's acceptance (``None``) or its decline token, or the base
+        reason unchanged when the fallback does not apply.
+    """
+    if fallback_check is None or base_reason not in cargo_layout.RECONSIDERABLE:
+        return base_reason
+    return fallback_check(path)
+
+
+def _decline(
+    path: Path,
+    files: list[str],
+    entries: set[str],
+    fallback_check: FallbackChecker | None = None,
+) -> str | None:
     """Return the reason to decline ``path``, or ``None`` to accept it.
 
     The classification is shared with :func:`decline_reason`, so the rule that
     offers a directory and the rule that re-checks it before deletion cannot
     disagree. Source markers are refused before the cache marker is honoured:
-    a checkout carrying ``CACHEDIR.TAG`` is still a checkout.
+    a checkout carrying ``CACHEDIR.TAG`` is still a checkout. A declined
+    candidate then reaches the fallback, which may accept it on independent
+    evidence.
 
     Returns
     -------
@@ -162,10 +248,13 @@ def _decline(path: Path, files: list[str], entries: set[str]) -> str | None:
     OSError
         If the layout cannot be established.
     """  # ruff: ignore[docstring-extraneous-exception] - classify raises it.
-    return cargo_layout.classify(path, entries, marked=CACHEDIR_TAG in files)
+    base = cargo_layout.classify(path, entries, marked=CACHEDIR_TAG in files)
+    return _apply_fallback(path, base, fallback_check)
 
 
-def decline_reason(directory: Path) -> str | None:
+def decline_reason(
+    directory: Path, fallback_check: FallbackChecker | None = None
+) -> str | None:
     """Re-apply the acceptance rule to one already-discovered target.
 
     Discovery decides what may be deleted, and the tree can change between that
@@ -179,6 +268,9 @@ def decline_reason(directory: Path) -> str | None:
     ----------
     directory : pathlib.Path
         Candidate directory about to be deleted.
+    fallback_check : FallbackChecker | None, default=None
+        Independent-evidence fallback re-applied immediately before deletion,
+        or ``None`` to apply only the base rule.
 
     Returns
     -------
@@ -192,10 +284,13 @@ def decline_reason(directory: Path) -> str | None:
         If the directory cannot be read, so the caller treats an uninspectable
         candidate as protected rather than as absent evidence.
     """  # ruff: ignore[docstring-extraneous-exception] - classify raises it.
-    return cargo_layout.classify(directory, marked=is_cache_dir(directory))
+    base = cargo_layout.classify(directory, marked=is_cache_dir(directory))
+    return _apply_fallback(directory, base, fallback_check)
 
 
-def scan_target_dirs(root_path: Path) -> DiscoveryScan:
+def scan_target_dirs(
+    root_path: Path, fallback_check: FallbackChecker | None = None
+) -> DiscoveryScan:
     """Discover Cargo build-output directories and any inspection failures.
 
     A directory is reported when it is marked as a disposable cache, or when it
@@ -213,6 +308,9 @@ def scan_target_dirs(root_path: Path) -> DiscoveryScan:
     ----------
     root_path : Path
         Root directory searched for build-output directories.
+    fallback_check : FallbackChecker | None, default=None
+        Independent-evidence fallback for candidates the base rule declined, or
+        ``None`` to apply the base rule alone.
 
     Returns
     -------
@@ -240,7 +338,7 @@ def scan_target_dirs(root_path: Path) -> DiscoveryScan:
         if here != root_path and _is_candidate(here.name, files):
             entries = set(dirs) | set(files)
             try:
-                reason = _decline(here, files, entries)
+                reason = _decline(here, files, entries, fallback_check)
             except OSError:
                 failures += 1
             else:
@@ -309,60 +407,3 @@ def find_target_dirs(root_path: Path) -> list[Path]:
         All cache-marked target directories below the root.
     """
     return list(scan_target_dirs(root_path).targets)
-
-
-def inspect_activity(directory: Path) -> ActivityInspection:
-    """Inspect the newest non-marker mtime of a target directory.
-
-    Empty targets use negative infinity, making them safely eligible for every
-    positive cutoff. Any unreadable or disappearing path is reported as
-    uncertain, so callers preserve it rather than guessing that it is stale.
-
-    Parameters
-    ----------
-    directory : Path
-        Target directory whose newest artefact mtime is measured.
-
-    Returns
-    -------
-    ActivityInspection
-        The newest artefact mtime, or an explicitly uncertain result.
-    """
-    newest = float("-inf")
-    errors: list[OSError] = []
-
-    def collect_error(error: OSError) -> None:
-        """Record a traversal error for conservative handling after the walk."""
-        errors.append(error)
-
-    try:
-        for root, _dirs, files in os.walk(directory, onerror=collect_error):
-            for filename in files:
-                if filename == CACHEDIR_TAG:
-                    continue
-                try:
-                    newest = max(newest, (Path(root) / filename).stat().st_mtime)
-                except OSError:
-                    return ActivityInspection(None, uncertain=True)
-    except OSError:
-        return ActivityInspection(None, uncertain=True)
-    if errors:
-        return ActivityInspection(None, uncertain=True)
-    return ActivityInspection(newest, uncertain=False)
-
-
-def newest_mtime(target_path: Path) -> float | None:
-    """Return newest file mtime, or ``None`` when inspection is unsafe.
-
-    Parameters
-    ----------
-    target_path : Path
-        Target directory whose newest artefact mtime is returned.
-
-    Returns
-    -------
-    float | None
-        Newest file mtime, negative infinity for an empty target, or ``None``
-        when inspection cannot safely establish activity.
-    """
-    return inspect_activity(target_path).newest_mtime

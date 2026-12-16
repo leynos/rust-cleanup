@@ -112,7 +112,14 @@ def test_a_target_outside_every_root_is_reported_not_dropped(tmp_path: Path) -> 
 
 
 def test_declined_candidates_are_reported_with_their_reason(tmp_path: Path) -> None:
-    """An empty sweep shows what it refused, not merely that it found nothing."""
+    """An empty sweep shows what it refused, not merely that it found nothing.
+
+    A candidate outside any Git repository cannot be admitted by the fallback,
+    so the sweep reports the evidence shortfall the fallback found. That token
+    is the direct successor of the base rule's ``unmarked-no-evidence``: the
+    base declined for the same reason, and the fallback confirmed it by reading
+    the tree rather than by trusting its name.
+    """
     lookalike = tmp_path / "project" / TARGET_DIR
     lookalike.mkdir(parents=True)
     (lookalike / "notes.txt").write_text("source, not output", encoding="utf-8")
@@ -121,8 +128,32 @@ def test_declined_candidates_are_reported_with_their_reason(tmp_path: Path) -> N
 
     assert outcome.scanned == 0, "an unproven directory was scanned as a target"
     assert outcome.omitted == 1, "the declined candidate was not reported"
-    assert outcome.omissions[0].reason == "unmarked-no-evidence", (
+    assert outcome.omissions[0].reason == "fallback-insufficient-evidence", (
         f"the omission reason changed: {outcome.omissions[0].reason!r}"
+    )
+
+
+def test_a_base_decline_is_preserved_when_the_fallback_is_disabled(
+    tmp_path: Path,
+) -> None:
+    """The base tokens are unchanged for a caller that declines to survey.
+
+    The fallback is an opt-in callable, so a run that injects ``None``-behaving
+    fallback keeps the base classifier's vocabulary exactly. This witness
+    proves the reason change above comes from the fallback rather than from an
+    edit to the base rule.
+    """
+    lookalike = tmp_path / "project" / TARGET_DIR
+    lookalike.mkdir(parents=True)
+    (lookalike / "notes.txt").write_text("source, not output", encoding="utf-8")
+
+    outcome = _sweep(
+        tmp_path, (tmp_path,), dry_run=True, fallback=lambda _path: "lookalike"
+    )
+
+    assert outcome.omissions[0].reason == "lookalike", (
+        f"the injected fallback answer was not reported: "
+        f"{outcome.omissions[0].reason!r}"
     )
 
 

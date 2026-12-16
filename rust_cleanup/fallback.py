@@ -1,0 +1,243 @@
+"""Conservative fallback evidence for partially cleaned Cargo output.
+
+The base classifier in :mod:`rust_cleanup.cargo_layout` needs the root metadata
+and a profile name Cargo wrote. A partial cleanup can remove either while
+leaving real build output, which is the coverage gap this rule closes. The rule
+is deliberately narrow, and it is a *decision* over values rather than a
+filesystem walk: :mod:`rust_cleanup.fallback_survey` collects the facts and
+:mod:`rust_cleanup.discovery` applies the answer.
+
+A candidate is accepted only when all of the following hold:
+
+1. Git owns the enclosing repository, the candidate is ignored by it, and it
+   contains no tracked file at any depth.
+2. The tree holds no veto: no source manifest, no repository metadata, no
+   symbolic link, no cross-device entry, and no uninspectable directory.
+3. The tree carries at least :data:`rust_cleanup.cargo_artefacts.MINIMUM_FAMILIES`
+   validated artefact families, one of which may be replaced by a matched
+   provenance record.
+
+Every refusal returns one fixed token from :data:`TOKENS`, in a documented
+precedence, so an operator can tell which rule declined a directory and a test
+can pin the reason without depending on a real build.
+"""
+
+import dataclasses
+
+from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
+
+# Fixed omission tokens. They are part of the operator-facing contract and of
+# the local receipts, so they are stable and never carry a path.
+OMIT_FALLBACK_GIT = "fallback-not-git-ignored"
+OMIT_FALLBACK_TRACKED = "fallback-tracked-descendant"
+OMIT_FALLBACK_SOURCE = "fallback-source-marker"
+OMIT_FALLBACK_REPOSITORY = "fallback-repository"
+OMIT_FALLBACK_SYMLINK = "fallback-symlink"
+OMIT_FALLBACK_CROSS_DEVICE = "fallback-cross-device"
+OMIT_FALLBACK_UNREADABLE = "fallback-unreadable"
+OMIT_FALLBACK_FAMILIES = "fallback-insufficient-evidence"
+
+# Every fallback token, so a caller can recognize one without importing each
+# constant.
+TOKENS = frozenset({
+    OMIT_FALLBACK_CROSS_DEVICE,
+    OMIT_FALLBACK_FAMILIES,
+    OMIT_FALLBACK_GIT,
+    OMIT_FALLBACK_REPOSITORY,
+    OMIT_FALLBACK_SOURCE,
+    OMIT_FALLBACK_SYMLINK,
+    OMIT_FALLBACK_TRACKED,
+    OMIT_FALLBACK_UNREADABLE,
+})
+
+# Git's view of the candidate. ``IGNORED`` means the repository ignores the
+# candidate and no tracked file lies beneath it. ``OWNED`` means the candidate
+# itself is tracked or holds a tracked file.
+GIT_IGNORED = "ignored"
+GIT_OWNED = "owned"
+GIT_ABSENT = "absent"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FallbackObservation:
+    """The facts the fallback decision reads, gathered by a survey.
+
+    Attributes
+    ----------
+    git : str
+        One of :data:`GIT_IGNORED`, :data:`GIT_OWNED`, or :data:`GIT_ABSENT`.
+    has_source_marker : bool
+        Whether a ``Cargo.toml`` or ``Cargo.lock`` lies anywhere beneath the
+        candidate.
+    has_repository : bool
+        Whether repository metadata (``.git``, ``.hg``, ``.svn``) lies beneath
+        the candidate.
+    has_symlink : bool
+        Whether any symbolic link lies beneath the candidate.
+    has_cross_device : bool
+        Whether any entry beneath the candidate lives on another device.
+    unreadable : bool
+        Whether part of the tree could not be inspected, so it was not seen.
+    families : frozenset[str]
+        Validated Cargo artefact families found beneath the candidate.
+    record_matched : bool
+        Whether a provenance record was revalidated against this directory.
+    """
+
+    git: str
+    has_source_marker: bool = False
+    has_repository: bool = False
+    has_symlink: bool = False
+    has_cross_device: bool = False
+    unreadable: bool = False
+    families: frozenset[str] = frozenset()
+    record_matched: bool = False
+
+    @property
+    def evidence_units(self) -> int:
+        """Count of independent evidence units.
+
+        Returns
+        -------
+        int
+            One unit per validated family, plus one for a matched provenance
+            record.
+        """
+        return len(self.families) + int(self.record_matched)
+
+
+def veto_reason(observation: FallbackObservation) -> str | None:
+    """Return the first tree-shape veto, or ``None``.
+
+    The vetoes are checked in a fixed order, so a directory that fails several
+    records the same reason every run. Git ownership is checked before these,
+    because it is the broadest question: a candidate no repository ignores is
+    not a build directory at all.
+
+    Parameters
+    ----------
+    observation : FallbackObservation
+        Facts one survey gathered.
+
+    Returns
+    -------
+    str | None
+        The veto token, or ``None`` when the shape is acceptable.
+
+    Examples
+    --------
+    >>> veto_reason(FallbackObservation("ignored", has_symlink=True))
+    'fallback-symlink'
+    >>> veto_reason(FallbackObservation("ignored")) is None
+    True
+    """
+    if observation.has_source_marker:
+        return OMIT_FALLBACK_SOURCE
+    if observation.has_repository:
+        return OMIT_FALLBACK_REPOSITORY
+    if observation.has_symlink:
+        return OMIT_FALLBACK_SYMLINK
+    if observation.has_cross_device:
+        return OMIT_FALLBACK_CROSS_DEVICE
+    if observation.unreadable:
+        return OMIT_FALLBACK_UNREADABLE
+    return None
+
+
+def git_reason(observation: FallbackObservation) -> str | None:
+    """Return why Git does not vouch for the candidate, or ``None``.
+
+    Parameters
+    ----------
+    observation : FallbackObservation
+        Facts one survey gathered.
+
+    Returns
+    -------
+    str | None
+        ``OMIT_FALLBACK_TRACKED`` for an ignored candidate holding a tracked
+        file, ``OMIT_FALLBACK_GIT`` for any other Git answer, otherwise
+        ``None``.
+
+    Examples
+    --------
+    >>> git_reason(FallbackObservation("ignored")) is None
+    True
+    >>> git_reason(FallbackObservation("owned"))
+    'fallback-tracked-descendant'
+    >>> git_reason(FallbackObservation("absent"))
+    'fallback-not-git-ignored'
+    """
+    if observation.git == GIT_IGNORED:
+        return None
+    if observation.git == GIT_OWNED:
+        return OMIT_FALLBACK_TRACKED
+    return OMIT_FALLBACK_GIT
+
+
+def decline(observation: FallbackObservation) -> str | None:
+    """Return the fixed reason the fallback declines a candidate, or ``None``.
+
+    A candidate is accepted only when Git ignores it, no veto applies, and at
+    least :data:`rust_cleanup.cargo_artefacts.MINIMUM_FAMILIES` evidence units
+    agree.
+
+    The reported reason follows the most useful explanation rather than the
+    cheapest test. A structural veto describes the tree itself and is reported
+    first. The evidence count follows, because "not enough Cargo evidence" is
+    the direct successor of the base rule's ``unmarked-no-evidence`` and the
+    most actionable explanation for an ordinary lookalike. Git's answer is
+    reported last: for a directory outside any repository, losing to "no
+    evidence" costs an operator nothing, because both facts must be fixed.
+
+    Parameters
+    ----------
+    observation : FallbackObservation
+        Facts one survey gathered.
+
+    Returns
+    -------
+    str | None
+        ``None`` when the candidate is accepted as partially cleaned Cargo
+        output, otherwise the fixed token that declined it.
+
+    Examples
+    --------
+    >>> two = frozenset({"fingerprint", "incremental"})
+    >>> decline(FallbackObservation("ignored", families=two)) is None
+    True
+    >>> decline(FallbackObservation("ignored", families=frozenset({"a"})))
+    'fallback-insufficient-evidence'
+    >>> decline(FallbackObservation("absent", families=two))
+    'fallback-not-git-ignored'
+    >>> decline(FallbackObservation("absent", has_symlink=True))
+    'fallback-symlink'
+    """
+    if (reason := veto_reason(observation)) is not None:
+        return reason
+    if observation.evidence_units < MINIMUM_FAMILIES:
+        return OMIT_FALLBACK_FAMILIES
+    return git_reason(observation)
+
+
+def is_fallback_token(reason: str) -> bool:
+    """Report whether ``reason`` is one of the fallback tokens.
+
+    Parameters
+    ----------
+    reason : str
+        Omission or protection reason token.
+
+    Returns
+    -------
+    bool
+        Whether the token belongs to this module.
+
+    Examples
+    --------
+    >>> is_fallback_token("fallback-symlink")
+    True
+    >>> is_fallback_token("lookalike")
+    False
+    """
+    return reason in TOKENS
