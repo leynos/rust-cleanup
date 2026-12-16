@@ -1,0 +1,248 @@
+"""Contracts for rendering one bounded record as StatsD metric lines.
+
+The renderer is the pure half of the export, so these tests pin the series
+derived from a record and the label set every line carries. They also pin what
+it refuses: a start boundary, an operation outside the vocabulary, a
+non-numeric or non-finite counter, a forged label value, and any value that
+could name a path or a secret.
+"""
+
+import typing as typ
+
+import pytest
+
+from rust_cleanup.observability import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
+from rust_cleanup.statsd_lines import (
+    METRIC_PREFIX,
+    UNSET_LABEL,
+    render_statsd_lines,
+)
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+# Every line carries these tags, in this order. A metric family whose series
+# disagree on label names is rejected by Prometheus, so the order and the
+# presence of each label are part of the contract.
+_LABEL_FIELDS = ("outcome", "mode", "dry_run")
+
+
+def _tags(line: str) -> dict[str, str]:
+    """Return a line's DogStatsD tags as a mapping.
+
+    Returns
+    -------
+    dict[str, str]
+        The tag names and values in the order they were written.
+    """
+    _, separator, tag_text = line.partition("|#")
+    assert separator, f"line carries no tag section: {line!r}"
+    return dict(pair.split(":", 1) for pair in tag_text.split(","))
+
+
+def _metric(line: str) -> str:
+    """Return the name and value halves of a line, without its tags.
+
+    Returns
+    -------
+    str
+        The ``name:value|type`` prefix.
+    """
+    return line.split("|#", maxsplit=1)[0]
+
+
+def test_finish_record_renders_one_span_one_timer_and_one_counter_per_field() -> None:
+    """A finish record becomes exactly the series its fields describe."""
+    lines = render_statsd_lines({
+        "operation": "deletion",
+        "lifecycle": "finish",
+        "outcome": "completed",
+        "mode": "pressure",
+        "duration_ms": 12.346,
+        "deleted": 3,
+        "failed": 1,
+    })
+
+    tags = "|#outcome:completed,mode:pressure,dry_run:unset"
+    assert lines == [
+        f"rust_cleanup.deletion.span:1|c{tags}",
+        f"rust_cleanup.deletion.duration:12.346|ms{tags}",
+        f"rust_cleanup.deletion.deleted:3|c{tags}",
+        f"rust_cleanup.deletion.failed:1|c{tags}",
+    ], "the rendered series changed"
+
+
+def test_the_duration_series_is_a_timer_and_uses_exponent_free_values() -> None:
+    """A duration is sent with the millisecond type the exporter converts."""
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "duration_ms": 0.0005,
+    })
+
+    duration = [line for line in lines if ".duration:" in line]
+    assert duration == ["rust_cleanup.sweep.duration:0.0005|ms"
+                        "|#outcome:unset,mode:unset,dry_run:unset"], (
+        "a small duration was not sent as a millisecond timer"
+    )
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"operation": "sweep", "lifecycle": "start"},
+        {"operation": "sk_live_51h8xq", "lifecycle": "finish"},
+        {"lifecycle": "finish"},
+        {"operation": "sweep"},
+    ],
+)
+def test_a_record_outside_the_vocabulary_renders_nothing(
+    record: cabc.Mapping[str, object],
+) -> None:
+    """Only a finish boundary of a known operation is exportable."""
+    assert render_statsd_lines(record) == [], (
+        f"a non-exportable record produced lines: {record!r}"
+    )
+
+
+def test_every_label_is_written_even_when_the_record_omits_it() -> None:
+    """A metric family keeps one label set whichever record emits it."""
+    (line,) = render_statsd_lines({"operation": "lock", "lifecycle": "finish"})
+
+    assert list(_tags(line).items()) == [
+        ("outcome", UNSET_LABEL),
+        ("mode", UNSET_LABEL),
+        ("dry_run", UNSET_LABEL),
+    ], "an omitted label was not sent as the unset sentinel"
+    assert tuple(_tags(line)) == _LABEL_FIELDS, "the label order changed"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("outcome", "sk_live_51h8xq"),
+        ("mode", "sk_live_51h8xq"),
+        ("outcome", "/home/user/.ssh/id_rsa"),
+        ("mode", "critical\ninjected"),
+        ("dry_run", "true"),
+        ("scanned", "/home/user/target"),
+        ("deleted", -1),
+        ("failed", 10**15),
+        ("duration_ms", float("nan")),
+        ("duration_ms", float("inf")),
+        ("omitted", True),
+    ],
+)
+def test_values_outside_the_vocabulary_are_never_exported(
+    field: str, value: object
+) -> None:
+    """A forged label is dropped and a forged counter is never sent."""
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "outcome": "completed",
+        field: value,
+    })
+
+    serialized = "\n".join(lines)
+    for leaked in ("sk_live", "/home/user", "injected", "nan", "inf"):
+        assert leaked not in serialized.lower(), f"{leaked!r} reached the exporter"
+    if field in _LABEL_FIELDS:
+        assert _tags(lines[0])[field] == UNSET_LABEL, (
+            f"{field} accepted a value outside its vocabulary"
+        )
+    else:
+        assert [line for line in lines if f".{field}:" in line] == [], (
+            f"{field} exported an unbounded value"
+        )
+
+
+def test_the_correlation_token_and_lifecycle_are_never_exported() -> None:
+    """Per-run tokens travel as neither a tag nor part of the name."""
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "outcome": "completed",
+        "correlation": "run_abc123",
+    })
+
+    serialized = "\n".join(lines)
+    assert "run_abc123" not in serialized, "the correlation token was exported"
+    for line in lines:
+        assert set(_tags(line)) == set(_LABEL_FIELDS), "an extra label was exported"
+
+
+def test_every_exported_name_and_label_comes_from_the_fixed_vocabulary() -> None:
+    """Names and labels are the vocabulary's, not a second naming scheme."""
+    operation = "filesystem_decision"
+    record = {
+        "operation": operation,
+        "lifecycle": "finish",
+        "outcome": "completed",
+        "mode": "normal",
+        "dry_run": True,
+        **dict.fromkeys(COUNTER_FIELDS, 1),
+    }
+
+    lines = render_statsd_lines(record)
+
+    assert operation in OPERATIONS, "the test record left the vocabulary"
+    assert len(lines) == len(COUNTER_FIELDS) + 1, (
+        "a counter field was dropped from an all-valid record"
+    )
+    for line in lines:
+        name = _metric(line).partition(":")[0]
+        prefix, exported_operation, series = name.split(".", maxsplit=2)
+        assert prefix == METRIC_PREFIX, "a metric left the package prefix"
+        assert exported_operation == operation, "the operation name drifted"
+        assert series in COUNTER_FIELDS | {"span", "duration"}, (
+            f"an unexpected series was exported: {series}"
+        )
+        assert _tags(line)["outcome"] in OUTCOMES, "an outcome left the vocabulary"
+        assert _tags(line)["mode"] in MODES, "a mode left the vocabulary"
+        assert _tags(line)["dry_run"] == "true", "the dry-run flag was not exported"
+
+
+def test_the_series_names_are_distinct_for_every_counter_field() -> None:
+    """Each counter field maps to one series, so two fields cannot collide."""
+    record = {
+        "operation": "sweep",
+        "lifecycle": "finish",
+        **dict.fromkeys(COUNTER_FIELDS, 1),
+    }
+
+    names = [_metric(line).split(":", maxsplit=1)[0] for line in render_statsd_lines(record)]
+
+    assert len(names) == len(set(names)), f"two fields share a series: {sorted(names)}"
+    assert "rust_cleanup.sweep.duration" in names, "the duration series is missing"
+
+
+@pytest.mark.parametrize(
+    ("value", "rendered"),
+    [
+        (12.346, "12.346"),
+        (3, "3"),
+        (0.0005, "0.0005"),
+        (250.0, "250"),
+    ],
+)
+def test_a_value_is_written_as_the_record_carries_it(
+    value: float, rendered: str
+) -> None:
+    """Rounding belongs to the emitter, and no value is written in exponent form.
+
+    A sub-millisecond duration is a real reading, so re-rounding it here would
+    silently lose it. The emitter already rounds every counter to three places,
+    which is why only a directly supplied value below that precision can reach
+    the exponent fallback.
+    """
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "duration_ms": value,
+    })
+
+    duration = [line for line in lines if ".duration:" in line]
+    assert _metric(duration[0]) == f"rust_cleanup.sweep.duration:{rendered}|ms", (
+        f"{value!r} was not written as the record carries it"
+    )

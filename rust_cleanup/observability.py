@@ -59,7 +59,7 @@ OUTCOMES = frozenset({
     "skipped",
     "unresolved",
 })
-_COUNTER_FIELDS = frozenset({
+COUNTER_FIELDS = frozenset({
     "duration_ms",
     "scanned",
     "protected",
@@ -77,15 +77,15 @@ _COUNTER_FIELDS = frozenset({
     "protected_lease_unknown",
     "protected_path_replaced",
 })
-_TOKEN_FIELDS = frozenset({
+TOKEN_FIELDS = frozenset({
     "operation",
     "lifecycle",
     "outcome",
     "correlation",
     "mode",
 })
-_BOOLEAN_FIELDS = frozenset({"dry_run"})
-FIELDS = _COUNTER_FIELDS | _TOKEN_FIELDS | _BOOLEAN_FIELDS
+BOOLEAN_FIELDS = frozenset({"dry_run"})
+FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
 _TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _MAX_COUNTER = 10**12
 
@@ -158,6 +158,48 @@ class LoggingEventSink:
         self._logger.info(
             "%s%s", EVENT_PREFIX, json.dumps(dict(record), sort_keys=True)
         )
+
+
+class FanoutEventSink:
+    """Publish each record through every sink in order.
+
+    The journal transcript is the record an operator reads and a collector can
+    already scrape, so a second destination is always additive: the fanout
+    hands each sink the same bounded record and never rewrites it between them.
+    """
+
+    def __init__(self, sinks: cabc.Sequence[EventSink]) -> None:
+        """Bind the sinks, which are called in the order given.
+
+        Parameters
+        ----------
+        sinks : collections.abc.Sequence[EventSink]
+            One or more destinations for every record.
+        """
+        self._sinks = tuple(sinks)
+
+    @property
+    def sinks(self) -> tuple[EventSink, ...]:
+        """The destinations, in the order each record is delivered.
+
+        Returns
+        -------
+        tuple[EventSink, ...]
+            The bound sinks, which are the composition's own record of what it
+            wired and in what order.
+        """
+        return self._sinks
+
+    def emit(self, record: cabc.Mapping[str, object]) -> None:
+        """Hand one bounded record to each sink in order.
+
+        Parameters
+        ----------
+        record : collections.abc.Mapping[str, object]
+            Record already validated against the telemetry vocabulary.
+        """
+        for sink in self._sinks:
+            sink.emit(record)
 
 
 def _rejected(message: str, name: str) -> tuple[bool, object]:
@@ -236,9 +278,9 @@ def _bounded_field(name: str, value: object) -> tuple[bool, object]:
     """
     if name not in FIELDS:
         return _rejected("dropping unknown telemetry field %s", name)
-    if name in _BOOLEAN_FIELDS:
+    if name in BOOLEAN_FIELDS:
         return _bounded_flag(name, value)
-    if name in _COUNTER_FIELDS:
+    if name in COUNTER_FIELDS:
         return _bounded_number(name, value)
     return _bounded_text(name, value)
 

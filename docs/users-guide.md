@@ -455,6 +455,78 @@ remains an acceptance-test fixture; use the examples above for installation.
 [^systemd-unit]: [systemd unit specifiers](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Specifiers).
 [^systemd-timer]: [systemd timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnActiveSec=).
 
+## Publish metrics for monitoring
+
+Every sweep already writes its bounded events to the journal. If the journal is
+not enough for graphing or alerting, the cleaner can also publish the same
+records as StatsD metrics to a host-local `statsd_exporter`, which Prometheus
+scrapes. The export is opt-in and needs no new Python dependency.
+
+### What is exported
+
+Each record becomes three kinds of series, all derived from the record
+vocabulary, so no new naming scheme is introduced:
+
+- `rust_cleanup_<operation>_span_total` counts completed boundaries. It is split
+  by `outcome`, `mode`, and `dry_run`.
+- `rust_cleanup_<operation>_duration_seconds` is the span's measured duration,
+  as a histogram.
+- `rust_cleanup_<operation>_<field>_total` counts each bounded numeric field,
+  such as `deleted`, `protected`, or `failed`.
+
+Labels stay inside the fixed vocabulary. Target paths, mount points, the
+per-run correlation token, and raw exception text are never exported; the
+export has the same secrecy boundary as the journal records. An out-of-
+vocabulary label is dropped rather than written.
+
+### Answer "is reclamation keeping up with pressure?"
+
+Two series answer that question together:
+
+| Question                                          | Series                                                                                              |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Is the cleaner still running on schedule?         | `rate(rust_cleanup_invocation_span_total[15m])`                                                     |
+| Did a sweep leave pressure unresolved?            | `increase(rust_cleanup_unresolved_pressure_span_total{outcome="unresolved"}[1h])`                   |
+| Is reclamation reaching its watermark?            | `increase(rust_cleanup_recovery_watermark_span_total{outcome="reached"}[1h])`                       |
+| Is space being freed, or is everything protected? | `sum(increase(rust_cleanup_filesystem_decision_deleted_total[1h]))` beside the same for `protected` |
+| Are deletions failing?                            | `increase(rust_cleanup_deletion_failed_total[1h])`                                                  |
+
+A run of unresolved-pressure results while the deletion counters stay near
+zero, and the protected counters climb, is the signal that reclamation cannot
+keep up: eligible space is being preserved, not reclaimed. Pair that with a
+rising `rust_cleanup_deletion_failed_total` to tell a permission or I/O problem
+from a policy problem. Absent `invocation` series mean the timer has stopped,
+which is a different failure from a sweep that found nothing to delete.
+
+### Enable the export
+
+Install the exporter and its mapping, then enable the drop-in on the cleaner's
+service:
+
+```bash
+install -Dm644 examples/statsd_exporter/mapping.yml "$HOME/.local/share/rust-cleanup/statsd_exporter/mapping.yml"
+install -Dm755 "$(command -v statsd_exporter)" "$HOME/.local/bin/statsd_exporter"
+install -Dm644 examples/systemd/rust-cleanup-statsd-exporter.service "$HOME/.config/systemd/user/rust-cleanup-statsd-exporter.service"
+install -Dm644 examples/systemd/rust-cleanup.service.d/10-metrics.conf "$HOME/.config/systemd/user/rust-cleanup.service.d/10-metrics.conf"
+systemctl --user daemon-reload
+systemctl --user enable --now rust-cleanup-statsd-exporter.service
+```
+
+The drop-in sets `RUST_CLEANUP_STATSD_ENDPOINT=127.0.0.1:9125`, the address the
+example exporter listens on. The exporter and its StatsD listener are bound to
+the loopback interface, so only the same account on the same host can write
+series. Point Prometheus at `127.0.0.1:9102/metrics`, the example exporter's
+scrape endpoint.
+
+`RUST_CLEANUP_STATSD_ENDPOINT` accepts `host`, `host:port`, or a bracketed IPv6
+address such as `[::1]:9125`. An unset, empty, or malformed value disables the
+export: a typo costs metrics, never a cleanup, and the reason is written to the
+journal. Remove the drop-in and reload to stop publishing.
+
+The mapping is an example, not a fixed part of the contract. Add a rule for a
+new operation or counter field if you want it under a named Prometheus series;
+anything unmatched is still exposed under its escaped StatsD name.
+
 ## Coordinate builds with process-lifetime leases
 
 A Cargo build can own its tree for a long time without writing to it, for
