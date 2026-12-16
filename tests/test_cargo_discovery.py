@@ -153,6 +153,7 @@ def test_a_report_child_is_not_nested_profile_evidence(tmp_path: Path) -> None:
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "a report-only child was accepted as profile evidence"
     assert _reasons(scan) == {target: "lookalike"}, (
         "the report-only directory was not reported as a lookalike"
@@ -178,6 +179,7 @@ def test_a_bare_target_name_is_not_enough(tmp_path: Path) -> None:
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "a bare target name was accepted as build output"
     assert _reasons(scan) == {lookalike: "unmarked-no-evidence"}, (
         "the unproven directory was not reported as omitted"
@@ -193,6 +195,7 @@ def test_rustc_info_without_profile_evidence_is_a_lookalike(tmp_path: Path) -> N
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "an empty profile was accepted as Cargo output"
     assert _reasons(scan) == {lookalike: "lookalike"}, (
         "the lookalike was not reported with its reason"
@@ -206,6 +209,7 @@ def test_a_directory_holding_a_manifest_is_a_source_tree(tmp_path: Path) -> None
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "a source tree was accepted as build output"
     assert _reasons(scan) == {crate: "source-tree"}, (
         "the source tree was not reported with its reason"
@@ -219,6 +223,7 @@ def test_a_directory_holding_a_repository_is_a_source_tree(tmp_path: Path) -> No
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "a repository checkout was accepted as output"
     assert _reasons(scan) == {checkout: "source-tree"}, (
         "the checkout was not reported with its reason"
@@ -250,6 +255,7 @@ def test_a_marked_source_tree_is_still_refused(tmp_path: Path, marker: str) -> N
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "a marked source tree was accepted as build output"
     assert _reasons(scan) == {checkout: "source-tree"}, (
         "the marked source tree was not reported with its reason"
@@ -267,6 +273,7 @@ def test_a_symlinked_cargo_output_is_reported_rather_than_followed(
 
     scan = scan_target_dirs(root)
 
+    assert scan.complete, "the scan reported a failure"
     assert not scan.targets, "a symlinked build output was accepted"
     assert _reasons(scan) == {root / "linked-target": "symlink"}, (
         "the symlinked output was not reported as omitted"
@@ -280,6 +287,7 @@ def test_an_accepted_target_is_not_traversed_again(tmp_path: Path) -> None:
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, "the scan reported a failure"
     assert scan.targets == (target,), "the outer target was not the only discovery"
     assert not any(omission.path == nested for omission in scan.omissions), (
         "a directory inside an accepted target was inspected as a candidate"
@@ -299,6 +307,7 @@ def test_toolchain_state_directories_are_not_traversed(
 
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, f"the {dirname} scan reported a failure"
     assert not scan.targets, f"{dirname} was traversed for targets"
 
 
@@ -307,6 +316,7 @@ def test_the_scan_root_itself_is_never_a_candidate(tmp_path: Path) -> None:
     (tmp_path / ".rustc_info.json").touch()
     _profile(tmp_path, "debug", artefacts=(_CARGO_LOCK,))
     scan = scan_target_dirs(tmp_path)
+    assert scan.complete, "the scan-root scan reported a failure"
     assert not scan.targets, "the scan root was classified as a target"
 
 
@@ -337,6 +347,7 @@ def test_each_cargo_profile_artefact_is_sufficient_evidence(
     target = _cargo_target(tmp_path, TARGET_DIR, artefacts=(artefact,))
     scan = scan_target_dirs(tmp_path)
 
+    assert scan.complete, f"the {artefact} scan reported a failure"
     assert scan.targets == (target,), (
         f"{artefact} was not accepted as Cargo profile evidence"
     )
