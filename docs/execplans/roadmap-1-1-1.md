@@ -717,9 +717,9 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
   ADR 001's status as a label: `docs/developers-guide.md` line 6 ("proposed ADR
   001") and `docs/contents.md` lines 34–35 ("Proposed ADR 001 … records the
   proposed shared-inventory design"). They change in the acceptance commit,
-  because an accepted ADR labelled "proposed" is a false statement AGENTS.md
-  requires us to correct. Lines that describe the *feature* as proposed or not
-  yet available (`docs/users-guide.md` lines 11–12,
+  because an accepted ADR labelled "proposed" is a false statement that
+  AGENTS.md requires to be corrected. Lines that describe the *feature* as
+  proposed or not yet available (`docs/users-guide.md` lines 11–12,
   `docs/v0-1-0-migration-guide.md` line 27, design-doc header line 3 and §1
   lines 38–40, roadmap lines 4 and 60–71) remain true and are not edited.
   Rationale: minimal consistency; this is the only extension beyond §11 and the
@@ -811,7 +811,9 @@ plan's decisions and no tolerance reached.
   `INV-SECTIONS`, `INV-FIGURE2`, `INV-S12-UNCHANGED`, and `INV-NO-CODE` went
   from their red base values to green; `TERMS` printed 7, 7, 7, 1, 0, 0
   unqualified at the base, after `EP-M1`, `EP-M2`, `EP-M3`, `EP-M4`, and
-  `EP-M5`; the anchor check printed `0 broken` throughout.
+  `EP-M5`; the anchor check printed `0 broken` throughout. That first script
+  skipped missing targets and subdirectories; see the 2026-12-16 review round in
+  `Revision note` for the corrected script, which also prints `0 broken`.
 - Budget: documentation churn ended at 476 of 500 lines across 5 files (ADR
   208, design-doc 256, roadmap 6, contents 4, developers' guide 2); code and
   configuration churn 0.
@@ -997,8 +999,10 @@ resolves.
   ADR section and its rule matches the corresponding §11 subsection; Figure 2
   agrees with §11.5; the ADR and §11 use "profile guard" and "build-tree lease"
   as D11 defines them.
-- `INV-ANCHORS` (`REQ-CONSISTENT`): every `*.md#anchor` link in `docs/`
-  resolves to a heading in the target file.
+- `INV-ANCHORS` (`REQ-CONSISTENT`): every Markdown link to a `.md` file or
+  fragment in `docs/`, including subdirectories, resolves relative to its
+  source document to an existing file and heading; a missing file or fragment
+  is broken.
 - `INV-TERMS` (`REQ-CONSISTENT`, D11): in design §11 every occurrence of
   the word "lease" or "leases" (not counting the hyphenated state names
   `lease-held` and `lease-unknown`) is immediately preceded by "build-tree",
@@ -1093,8 +1097,8 @@ resolves.
 - Obligation: `INV-ANCHORS`. Method: uncommitted scratchpad check (below).
   Evidence: prints `0 broken` after each milestone. Non-vacuity: before
   `EP-M1`, temporarily change one roadmap link anchor in a scratch copy (not
-  the worktree) to `#11-nonexistent` and confirm the check prints `1 broken`
-  naming it; delete the scratch copy.
+  the worktree) to `#11-nonexistent`, and another to a missing file, and
+  confirm the check prints `2 broken` naming both; delete the scratch copy.
 - Obligation: `INV-NO-CODE`. Method: `git diff`. Evidence: empty output after
   every commit. Non-vacuity: the command prints a stat line when run against a
   path known to differ (`docs/roadmap.md`) after `EP-M5`.
@@ -1159,17 +1163,35 @@ Anchor check, run from the worktree root (scratchpad only, never committed):
 ```bash
 python3 -I - <<'PY'
 import pathlib, re
+
 def slug(h):
     h = re.sub(r"[^\w\- ]", "", h.strip().lower())
     return h.replace(" ", "-")
-docs = pathlib.Path("docs")
-anchors = {p.name: {slug(m.group(1)) for m in re.finditer(r"^#+ (.+)$", p.read_text(), re.M)}
-           for p in docs.glob("*.md")}
+
+def headings(text):
+    out, fence = set(), False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        elif not fence and (m := re.match(r"#+ (.+)$", line)):
+            out.add(slug(m.group(1)))
+    return out
+
+root = pathlib.Path("docs").resolve()
+files = {p.resolve(): p.read_text() for p in root.rglob("*.md")}
+anchors = {p: headings(t) for p, t in files.items()}
 broken = []
-for p in docs.glob("*.md"):
-    for f, a in re.findall(r"\]\(([\w.\-]+\.md)#([^)]+)\)", p.read_text()):
-        if f in anchors and a not in anchors[f]:
-            broken.append(f"{p.name} -> {f}#{a}")
+for src, text in files.items():
+    for target, frag in re.findall(r"\]\(([^)#\s]*\.md|)(?:#([^)\s]*))?\)", text):
+        if "://" in target or (not target and not frag):
+            continue
+        dest = src if not target else (src.parent / target).resolve()
+        if dest not in anchors:
+            if dest.suffix == ".md" and not dest.exists():
+                broken.append(f"{src.relative_to(root)} -> {target}#{frag} (missing file)")
+            continue
+        if frag and frag not in anchors[dest]:
+            broken.append(f"{src.relative_to(root)} -> {target}#{frag} (missing fragment)")
 print(*broken, sep="\n"); print(f"{len(broken)} broken")
 PY
 ```
@@ -1952,10 +1974,11 @@ status grep printed `Proposed.` and `0` exact matches of the accepted line, and
 the three "proposed ADR 001" lines (`contents.md:34`, `developers-guide.md:6`,
 `roadmap.md:8`); the ADR listed `Outstanding decisions`; the anchor check
 printed `0 broken` and, on a scratch copy with one anchor changed, `1 broken`
-naming it; the `S12` extraction printed 100 lines for each side and an empty
-diff, and four differing lines when `exclusive` was altered in a scratch copy;
-`TERMS` printed the seven expected sentences and `7 unqualified`; the
-`INV-FIGURE2` greps printed `1` and `0`; `INV-NO-CODE` was empty.
+naming it (first script; superseded by the corrected one in `Revision note`);
+the `S12` extraction printed 100 lines for each side and an empty diff, and
+four differing lines when `exclusive` was altered in a scratch copy; `TERMS`
+printed the seven expected sentences and `7 unqualified`; the `INV-FIGURE2`
+greps printed `1` and `0`; `INV-NO-CODE` was empty.
 
 ## Interfaces and dependencies
 
@@ -2068,3 +2091,22 @@ changes. Documentation interfaces preserved: the ADR filename and every design
   Advisories: one `terms.py` path, "build-tree lease acquisition" in the §11.8
   sentence, an impossible multi-target example removed from D5, and the
   checklist line count dropped. Remaining work: `EP-M0` to `EP-M6`.
+- 2026-12-16 (review of the pull request): four minor findings. (1) Roadmap
+  1.2.2 gains a success criterion: a certification decision for each filesystem
+  type and atime class with its evidence in design §11.7, or an explicit
+  statement that the step certifies none, with partial candidates preserved
+  until a type is certified; this restates the ADR and design §11.7 and widens
+  nothing. (2) Design §11.2 now says that only a profile built with the
+  per-unit layout alone lacks `.fingerprint` and `deps`; a mixed profile can
+  hold both. The ADR already said only that the per-unit layout keeps each unit
+  in `build/<package>/<hash>/`, and the `Surprises & discoveries` line
+  describes a plain build, so neither changed. (3) D8's first-person phrasing
+  is now impersonal; no other first- or second-person pronoun remains in the
+  branch's prose. (4) The anchor script skipped links whose target file was
+  missing and read only `docs/*.md`, so `0 broken` could be wrong. It now
+  covers subdirectories, resolves each target relative to its source, and
+  reports a missing file or fragment as broken; seeded with one missing file
+  and one missing fragment it printed `2 broken`, and it prints `0 broken` on
+  the branch and on base `7879c7d`, so the earlier `0 broken` results stand and
+  no link was broken before or by this branch. `INV-ANCHORS` and its
+  non-vacuity step were updated to match.
