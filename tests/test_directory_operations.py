@@ -311,29 +311,28 @@ class TestScanTargetDirs:
         assert scan.complete, "the scan reported an inspection failure"
         assert set(scan.targets) == set(expected), "not all tagged targets were found"
 
-    def test_skips_node_modules(self, tmp_path: Path) -> None:
-        """Verify that node_modules is not traversed."""
-        node_modules = tmp_path / "node_modules"
-        node_modules.mkdir()
-        target = node_modules / TARGET_DIR
+    @pytest.mark.parametrize("skipped_dirname", ["node_modules", ".git"])
+    def test_skips_excluded_directories(
+        self, tmp_path: Path, skipped_dirname: str
+    ) -> None:
+        """Dependency and metadata directories are never traversed.
+
+        Parameters
+        ----------
+        tmp_path : Path
+            Root directory searched for targets.
+        skipped_dirname : str
+            Excluded directory that carries a marked target below it.
+        """
+        skipped = tmp_path / skipped_dirname
+        skipped.mkdir()
+        target = skipped / TARGET_DIR
         target.mkdir()
         (target / CACHEDIR_TAG).touch()
 
         scan = scan_target_dirs(tmp_path)
         assert scan.complete, "the scan reported an inspection failure"
-        assert not scan.targets, "node_modules was traversed for targets"
-
-    def test_skips_git_directory(self, tmp_path: Path) -> None:
-        """Verify that the .git directory is not traversed."""
-        git_dir = tmp_path / ".git"
-        git_dir.mkdir()
-        target = git_dir / TARGET_DIR
-        target.mkdir()
-        (target / CACHEDIR_TAG).touch()
-
-        scan = scan_target_dirs(tmp_path)
-        assert scan.complete, "the scan reported an inspection failure"
-        assert not scan.targets, "the .git directory was traversed for targets"
+        assert not scan.targets, f"{skipped_dirname} was traversed for targets"
 
     def test_does_not_traverse_into_target(self, tmp_path: Path) -> None:
         """Verify that an accepted target ends the search below it."""
