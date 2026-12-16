@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS
+Status: IN PROGRESS (implementation and documentation complete; review and delivery remaining)
 
 Branch:
 `issue-58-recognize-partially-cleaned-cargo-output-with-conservative-fallback-evidence`
@@ -158,9 +158,9 @@ imports its tests and has no earlier plan with a budget revision history.
 - [x] (2026-12-17 03:10Z) `EP-M3` provenance: `provenance_identity.py`,
       `provenance.py`, `provenance_store.py`, `trust_output.py`, sweep
       enrolment, `tests/test_provenance*.py`.
-- [ ] `EP-M4` documentation, gates, CodeRabbit review, and pull request.
-      In progress: ADR 003, design §4.1, repository layout and contents are
-      done; users' and developers' guides are being updated.
+- [x] (2026-12-17 04:20Z) `EP-M4` documentation: ADR 003, design §4.1,
+      repository layout, contents, users' guide, and developers' guide.
+- [ ] CodeRabbit review and draft pull request.
 
 ## Surprises & discoveries
 

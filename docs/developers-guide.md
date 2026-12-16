@@ -167,9 +167,10 @@ Tests script the ports instead of patching module attributes.
   `.fingerprint`, `deps`, or `incremental`), and returns the observation;
   `checker_for(store)` composes it with a provenance store. Discovery applies
   the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`.
-- `cargo_artefacts.py` validates the three artefact families by content.
-  `bounded_reads.py` is the shared no-follow, non-blocking, byte-capped read
-  helper both discovery and the survey use.
+- `cargo_artefacts.py` validates the three artefact families by content, using
+  `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
+  helper. The fallback survey and the provenance store read through the same
+  helper.
 - `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
   adapter strips Git's repository-redirection variables, resolves `git`
   absolutely with `shutil.which`, and reports an absent Git, a failed query,
