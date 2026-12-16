@@ -326,8 +326,8 @@ another.
 - [x] (2026-12-16) `EP-M3` design §11.6 records the cumulative profile-lock
   admission rule; §§11.4, 11.6, and 11.9 say "profile guard" where they meant
   it.
-- [ ] `EP-M4` design §§11.5–11.6, §11.8, §11.9, and Figure 2 record the
-  nesting of profile guards inside ADR 002 build-tree leases.
+- [x] (2026-12-16) `EP-M4` design §§11.5–11.6, §11.8, §11.9, and Figure 2 record
+  the nesting of profile guards inside ADR 002 build-tree leases.
 - [ ] `EP-M5` ADR 001 accepted; roadmap and indexes reconciled; 1.1.1 ticked.
 - [ ] `EP-M6` closure: `make all`, CodeRabbit review (or recorded as owed),
   retrospective.

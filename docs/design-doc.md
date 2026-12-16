@@ -636,7 +636,7 @@ flowchart TD
     Partition --> Whole[Revalidate whole targets in existing order]
     Whole --> Recovery{Recovered or usage failed?}
     Recovery -->|Yes| Report[Persist mode and report both strategies]
-    Recovery -->|No or normal mode| Groups[Take next oldest group from retained targets]
+    Recovery -->|No or normal mode| Groups[Take next group in unit-batched order]
     Groups --> Guard{Profile guard and group checks clear?}
     Guard -->|Yes| Mutation[Remove allowed outputs then fingerprint metadata]
     Guard -->|No| Preserve[Record preservation and advance]
@@ -665,7 +665,14 @@ that planning; active or uncertain build ownership and unresolved target safety
 do not. Sort eligible groups by oldest fingerprint access time, then canonical
 target path, relative profile, and hash. Whole-target operations retain
 priority, so existing reclamation order does not depend on interpreting atime
-and mtime as comparable activity measures.
+and mtime as comparable activity measures. Within one filesystem plan,
+whole-target operations keep priority and their existing order. Reclaim units,
+which [section 12.1](#121-shared-reclaim-unit-identity) defines, are ordered by
+the position of their first group in this sort, and the groups of one unit
+follow the same sort: the *unit-batched order*. This departs from a strict
+global group order, so a younger eligible group in an earlier unit can precede
+an older one in a later unit; safety is unchanged, because every removed group
+is eligible by age and fully guarded.
 
 Normal mode processes eligible whole targets, then eligible retained-target
 groups. Pressure and critical modes check the shared recovery predicate before
@@ -674,7 +681,11 @@ entire artefact stage; a group deletion can stop later groups. Re-read usage
 after each attempted group mutation, including partial failure, because a
 failed recursive removal may already have freed space. Unknown usage stops
 further mutation on that filesystem and leaves recovery unresolved. Other
-filesystem plans continue independently.
+filesystem plans continue independently. A reclaim unit recorded `lease-held` or
+`lease-unknown`, or withheld by the whole-target veto in section 11.6,
+contributes nothing to that filesystem's recovery in the invocation, so
+recovery can remain unresolved while eligible groups remain; it is reported as
+unresolved under the existing semantics.
 
 Keep the selected pressure mode and existing state-save policy. Do not derive
 free space from apparent file sizes or subtract an estimated byte count from a
@@ -736,12 +747,68 @@ lock files. Confinement checks cover parent components, links, source markers,
 and device identity; use anchored filesystem operations where supported rather
 than trusting a path string checked earlier.
 
+Partial cleanup is a further consumer of the exclusive build-tree lease that
+[section 12.3](#123-cleanup-side-exclusive-leases) gives whole-target
+reclamation. Every rule here is scoped to one reclaim unit in one filesystem
+plan, because build-tree leases are keyed by reclaim unit,
+`lease_identity.reclaim_unit` ignores devices, and the sweep carries out one
+filesystem plan at a time. A reclaim unit can contain several retained targets,
+so a build-tree lease on any one of them, or a `lease-unknown` result for it,
+preserves the groups of every retained target in the unit for that filesystem
+plan. This deliberately narrows R5, which vetoes per target, and only removes
+candidates. If planning records `lease-held` or `lease-unknown` for the unit,
+no group of the unit is planned. Otherwise the artefact stage takes the unit's
+exclusive build-tree lease at most once per filesystem plan per invocation,
+without waiting, through the same `LeaseGuard.try_exclusive` port that
+whole-target reclamation uses. It never takes a unit that contains any planned
+whole-target operation in that plan; this whole-target veto is fixed when the
+plan is made, not by whether the whole-target stage later attempts an
+acquisition. When the build-tree lease cannot be taken, every group of the unit
+is preserved for the invocation and there is no retry.
+
+On success the unit's eligible groups in that plan, across all of its retained
+targets, run as one bounded batch, each group inside its own profile guard,
+fresh process inspection, and member revalidation. The build-tree lease is the
+outer exclusion, taken once per batch; the profile guard is the inner
+exclusion, taken and released per group attempt inside it. Both are acquired
+without waiting, so the cleaner never waits for a build: a busy profile guard
+preserves that group and the batch moves to the next group. A launched build
+takes them in the same order, because `rust-cleanup-lease` holds its build-tree
+lease before Cargo starts. The batch bounds are a maximum group count and a
+maximum hold time, checked only between groups. Every group taken from the
+unit's unit-batched sequence uses one slot of the group count whatever its
+outcome (deleted, busy, unsupported, invalidated, or failed), so the plan fixes
+which groups fall beyond the cap. A started group attempt runs to completion or
+failure, because abandoning a recursive removal would create the partly removed
+group that this section treats as a reported failure. The build-tree lease is
+released before the next batch, so the sweep never holds two partial-cleanup
+build-tree leases at once.
+
+The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
+that shares the unit is refused while a batch holds it. A waiting launcher's
+added wait per invocation is at most
+`k × (maximum hold time + one group attempt)`, where `k` is the number of
+batches the sweep runs on units the launcher shares, and there is no
+unconditional ceiling because a group attempt has none. Reclamation is capped
+at one batch per unit and plan per invocation. One planned whole-target
+operation in a shared unit withholds partial cleanup from all of its retained
+targets for that plan. Where agents build continuously under the launcher,
+partial reclamation may approach zero. Roadmap 1.1.2 fixes the numeric batch
+bounds and the preview representation. Roadmap 3.2.1 and 4.1.1, which integrate
+group mutation into the normal-mode sweep and into pressure and critical
+recovery, take the build-tree lease as stated here, and roadmap 4.2.2 measures
+hold time, overrun, and groups reclaimed per invocation under many-agent load;
+a measured shortfall is handled by a future amendment of ADR 001, not by a gate
+on the default. This changes no build-tree lease state, registry format,
+build-tree lease identity, or launcher behaviour.
+
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial
 failure. Cancellation or failure does not roll back removed files. A later run
 must preserve any resulting unknown cohort rather than assume it is an orphan
-safe to delete. Existing whole-target race limits in section 8 remain; a lease
-does not prove protection against arbitrary non-cooperating writers.
+safe to delete. Existing whole-target race limits in section 8 remain; neither
+the profile guard nor a build-tree lease proves protection against arbitrary
+non-cooperating writers.
 
 ### 11.7. Access-time and resource limits
 
@@ -830,7 +897,15 @@ Add bounded artefact inventory and deletion event operations and aggregate
 counters to the existing emitter. Verbose human output can name group members;
 structured events must not acquire path, environment, or raw-error payloads. A
 preview lists disjoint operations and labels group counts as planned; it cannot
-predict which deletions will satisfy recovery during the later run.
+predict which deletions will satisfy recovery during the later run. A preview
+counts as preserved, not planned, the groups of a reclaim unit recorded
+`lease-held` or `lease-unknown` at planning, the groups of a reclaim unit that
+contains any planned whole-target operation in that filesystem plan, and the
+groups beyond the unit's per-plan group-count cap (each group taken uses one
+slot whatever its outcome), because the real run deterministically will not
+attempt them. A preview cannot predict runtime build-tree lease acquisition or
+the hold-time cutoff, and roadmap 1.1.2 fixes the operation and outcome
+representation.
 
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns
@@ -867,11 +942,11 @@ into real filesystem and Cargo fixtures in the roadmap.
 
 Combinatorial coverage crosses mode and prior state, inherited or explicit TTL,
 whole-target eligibility, group age, active or uncertain ownership, profile
-guard state, layout, atime policy, dry run, and usage failure. Use pairwise
-generation plus directed cases for critical mode with a new build, a partially
-failed group that reaches recovery, and a changed parent whose suppressed
-groups must not reappear. Do not present pairwise coverage as a proof over all
-schedules.
+guard state, build-tree lease state, layout, atime policy, dry run, and usage
+failure. Use pairwise generation plus directed cases for critical mode with a
+new build, a partially failed group that reaches recovery, and a changed parent
+whose suppressed groups must not reappear. Do not present pairwise coverage as
+a proof over all schedules.
 
 A separate many-agent acceptance slice must exercise isolated and shared
 targets, unrelated active targets alongside reclaimable targets, concurrent
