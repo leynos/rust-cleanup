@@ -614,7 +614,7 @@ than retaining a second copy of every directory tree.
 | `TargetInventory`              | One target's whole-activity result, supported profiles, evidence completeness, and group snapshots.                                 |
 | `ArtefactGroup`                | Target identity, relative profile, hash, newest fingerprint access, output members, fingerprint members, and revalidation manifest. |
 | Operation plan                 | Tagged whole-target or artefact-group operations, with filesystem identity and deterministic ordering.                              |
-| Profile mutation guard         | An acquired lease for the supported Cargo lock protocol, released after the group attempt.                                          |
+| Profile mutation guard         | An acquired profile guard: the supported Cargo lock set, released after the group attempt; not a build-tree lease.                  |
 | Existing sweep and usage ports | Own invocation, pressure mode, recovery, and state saving for both strategies.                                                      |
 
 These are planned domain and adapter boundaries, not a new generic cleanup
@@ -694,11 +694,17 @@ own evidence instead.
 The current `LockProbe` observes and releases locks. A false result can also
 mean an unsupported filesystem, so it cannot authorize partial mutation.
 Introduce an explicit `acquired`, `busy`, `unsupported`, or `unknown` profile
-guard result. Proceed only while an acquired lease is held. Open existing
-regular lock files without following links or creating replacements, acquire
-the certified lock set in deterministic order, and release all acquired locks
-if the complete lease cannot be obtained. Busy profiles never make the sweep
-wait for an agent's build.
+guard result. Proceed only while the acquired profile guard is held. Open
+existing regular lock files without following links or creating replacements,
+acquire the certified lock set in deterministic order, and release all acquired
+locks if the complete profile guard cannot be obtained. Busy profiles never
+make the sweep wait for an agent's build. Roadmap 3.1.1's "profile mutation
+leases", the lease coverage of roadmap 4.2.1, roadmap 4.2.2's "cancellation
+releases leases", and the `lease_state` field and
+`release-lease-and-report-partial-work-without-rollback` outcome in the
+[contract cases](design/combined-sweep-cases.json) all name these profile
+guards and their `acquired`, `busy`, and `unsupported` results; roadmap 1.1.2,
+which owns that file, decides whether to rename them.
 
 A local Cargo 1.99.1 experiment produced `.cargo-lock`, `.cargo-build-lock`, and
 `.cargo-artifact-lock`. An offline build waited on an exclusive `.cargo-lock`
@@ -707,12 +713,28 @@ not a general protocol. Roadmap phase 1 must certify supported Cargo commands,
 versions, and lock sets before destructive partial cleanup. Unknown protocols
 preserve the profile; permission to delete must not be inferred from a filename.
 
-Hold a lease for one group attempt, with fresh process inspection and member
-revalidation inside it. Release promptly so queued builders can proceed, and
-check cancellation between groups. The protocol must not remove or replace lock
-files. Confinement checks cover parent components, links, source markers, and
-device identity; use anchored filesystem operations where supported rather than
-trusting a path string checked earlier.
+A certified-protocol row names a Cargo version range, the writer command
+classes witnessed, the layouts written, and every lock name that population may
+create or take in a profile. The profile guard holds one cumulative exclusion
+set. Admitting a row requires real-Cargo evidence that holding the enlarged set
+excludes every writer of every admitted row, so admitting rows can enlarge the
+set but never shrink it. At runtime the guard opens only existing regular lock
+files and returns `acquired` only if every lock in the set exists and is
+acquired; a missing lock of the set, or a lock name that no admitted row lists,
+gives `unsupported`. Consequently, once a row for Cargo 1.96.0 or later is
+admitted, a profile last written only by Cargo 1.94.1, which creates only
+`.cargo-lock`, is preserved by partial cleanup. Writers outside every admitted
+population fall to the fresh process inspection required above. Roadmap 1.2.1
+records the matrix in this subsection; no row is certified at acceptance, so
+the guard cannot return `acquired` until it lands. Adding or narrowing a row
+does not amend ADR 001; changing this rule does.
+
+Hold the profile guard for one group attempt, with fresh process inspection and
+member revalidation inside it. Release promptly so queued builders can proceed,
+and check cancellation between groups. The protocol must not remove or replace
+lock files. Confinement checks cover parent components, links, source markers,
+and device identity; use anchored filesystem operations where supported rather
+than trusting a path string checked earlier.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial
@@ -838,14 +860,14 @@ into real filesystem and Cargo fixtures in the roadmap.
 | Inherited TTL             | Default and customized mode TTLs, CLI/TOML precedence, explicit day overrides, and pressure transitions produce the same effective default window for both strategies.                  | Timestamp sources and equality comparisons differ.      |
 | Disjointness              | Property-generated target/profile/member plans contain no whole target and descendant group operation, including invalidated-parent cases.                                              | External mutation remains a runtime concern.            |
 | Recent-target reclamation | A mixed-age target survives while its old recognized group is pruned and its recent group, roots, locks, and unknown entries survive.                                                   | Recency means recorded fingerprint atime.               |
-| Build exclusion           | Real Cargo processes respect the held lease; busy and uncertain profiles are skipped, cancellation releases locks, and a build starting after planning is protected.                    | A supported command/version matrix is required.         |
+| Build exclusion           | Real Cargo processes respect the profile guard; busy and uncertain profiles are skipped, cancellation releases locks, and a build starting after planning is protected.                 | A supported command/version matrix is required.         |
 | Group consistency         | Changed evidence aborts before mutation; injected member failures retain fingerprint evidence and report partial work.                                                                  | Interrupted mutations are not atomic.                   |
 | Shared recovery           | Injected usage sequences stop both strategies at the same watermark, including after partial failure or an unreadable reread.                                                           | Do not fill the operator's host disk to test pressure.  |
 | Rebuild correctness       | Real Cargo build/check/test succeed after permitted pruning; a subsequent no-change build remains valid. Compare eligible sets with the pinned upstream on readable supported fixtures. | Preserve and document intentional upstream differences. |
 
 Combinatorial coverage crosses mode and prior state, inherited or explicit TTL,
-whole-target eligibility, group age, active or uncertain ownership, lease
-state, layout, atime policy, dry run, and usage failure. Use pairwise
+whole-target eligibility, group age, active or uncertain ownership, profile
+guard state, layout, atime policy, dry run, and usage failure. Use pairwise
 generation plus directed cases for critical mode with a new build, a partially
 failed group that reaches recovery, and a changed parent whose suppressed
 groups must not reappear. Do not present pairwise coverage as a proof over all
