@@ -39,6 +39,11 @@ from rust_cleanup.lease_handoff import (
     inherited_lease_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_refusal import (
+    RefusalChannel,
+    RefusalClass,
+    refusal_descriptor,
+)
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
 from rust_cleanup.reclaim import LeaseStatus
@@ -47,6 +52,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 EXIT_REFUSED = 2
+EXIT_REPORT_FAILED = 1
 EXIT_NOT_EXECUTABLE = 126
 EXIT_NOT_FOUND = 127
 
@@ -74,6 +80,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--print-units",
         action="store_true",
         help="print the resolved managed units and exit without running",
+    )
+    parser.add_argument(
+        "--refusal-fd",
+        type=refusal_descriptor,
+        metavar="N",
+        help=(
+            "write one line naming the class of refusal to this open pipe "
+            "write end, which the workload never inherits"
+        ),
     )
     parser.add_argument(
         "command",
@@ -133,6 +148,20 @@ def _acquire_all(
     return LeaseStatus.ACQUIRED, held
 
 
+def _refused(channel: RefusalChannel | None, refusal: RefusalClass) -> int:
+    """Report a refusal to the caller's pipe, if it asked for one.
+
+    Returns
+    -------
+    int
+        :data:`EXIT_REFUSED`, or :data:`EXIT_REPORT_FAILED` when the caller
+        asked to be told and could not be.
+    """
+    if channel is not None and not channel.report(refusal):
+        return EXIT_REPORT_FAILED
+    return EXIT_REFUSED
+
+
 def _describe(status: LeaseStatus) -> str:
     """Return a bounded explanation of a refused acquisition.
 
@@ -144,6 +173,19 @@ def _describe(status: LeaseStatus) -> str:
     if status is LeaseStatus.BUSY:
         return "another holder owns a managed build tree"
     return "the build-tree lease registry is unavailable or unsupported"
+
+
+def _acquisition_refusal(status: LeaseStatus) -> RefusalClass:
+    """Classify a refused acquisition for the caller's pipe.
+
+    Returns
+    -------
+    RefusalClass
+        ``busy`` for a live holder, otherwise ``registry-unavailable``.
+    """
+    if status is LeaseStatus.BUSY:
+        return RefusalClass.BUSY
+    return RefusalClass.REGISTRY_UNAVAILABLE
 
 
 def _wait_for(process: subprocess.Popen) -> int:
@@ -164,21 +206,20 @@ def _wait_for(process: subprocess.Popen) -> int:
 
 
 def _run(
-    command: cabc.Sequence[str],
+    execution: _Execution,
     leases: cabc.Sequence[Lease],
-    environment: cabc.Mapping[str, str],
     lock_directory: Path,
 ) -> int:
-    """Run ``command`` with the lease descriptors inherited by every child.
+    """Run the workload with the lease descriptors inherited by every child.
 
     Parameters
     ----------
-    command : collections.abc.Sequence[str]
-        Workload command words.
+    execution : _Execution
+        The resolved invocation. Its reporting pipe is never in ``pass_fds``
+        and is not a registry lock file, so it can reach neither the workload
+        nor ``RUST_CLEANUP_LEASE_FDS``.
     leases : collections.abc.Sequence[Lease]
         Held leases whose descriptors are passed to the child.
-    environment : collections.abc.Mapping[str, str]
-        The launcher's environment snapshot.
     lock_directory : pathlib.Path
         Registry directory an inherited descriptor must belong to.
 
@@ -193,13 +234,16 @@ def _run(
         If starting the workload fails for a reason other than a known
         shell-style status.
     """
+    command = execution.command
+    environment = execution.environment
+    channel = execution.channel
     own = inherited_descriptors(leases)
     if own is None:
         print(
             "rust-cleanup-lease: cannot pass the build-tree lease to the workload",
             file=sys.stderr,
         )
-        return EXIT_REFUSED
+        return _refused(channel, RefusalClass.DESCRIPTOR_HANDOFF)
     inherited = inherited_lease_descriptors(environment, lock_directory)
     if not inherit_descriptors(inherited):
         print(
@@ -207,7 +251,7 @@ def _run(
             "the workload",
             file=sys.stderr,
         )
-        return EXIT_REFUSED
+        return _refused(channel, RefusalClass.DESCRIPTOR_HANDOFF)
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
     environment_for_child = child_environment(environment, descriptors)
     try:
@@ -257,13 +301,14 @@ def main(
     """
     args = build_parser().parse_args(argv)
     command = _command_words(args.command)
+    channel = None if args.refusal_fd is None else RefusalChannel(args.refusal_fd)
     cwd = Path.cwd()
     environment = dict(os.environ)
     try:
         units = build_lease_units(cwd, command, environment)
     except LeaseIdentityError as error:
         print(f"rust-cleanup-lease: {error}", file=sys.stderr)
-        return EXIT_REFUSED
+        return _refused(channel, RefusalClass.UNRESOLVED)
     if args.print_units:
         for unit in units:
             print(unit)
@@ -277,6 +322,7 @@ def main(
         cwd=cwd,
         environment=environment,
         registry=lease_registry,
+        channel=channel,
     )
     return _execute(execution, wait=not args.no_wait)
 
@@ -297,6 +343,8 @@ class _Execution:
         Environment snapshot Cargo's output directories were resolved from.
     registry : LeaseRegistry | None
         Injected registry, or ``None`` for the default user registry.
+    channel : RefusalChannel | None
+        The caller's reporting pipe, or ``None`` when none was requested.
     """
 
     command: cabc.Sequence[str]
@@ -304,6 +352,7 @@ class _Execution:
     cwd: Path
     environment: cabc.Mapping[str, str]
     registry: LeaseRegistry | None
+    channel: RefusalChannel | None
 
 
 def _execute(execution: _Execution, *, wait: bool) -> int:
@@ -321,7 +370,7 @@ def _execute(execution: _Execution, *, wait: bool) -> int:
             f"rust-cleanup-lease: refusing to start: {_describe(status)}",
             file=sys.stderr,
         )
-        return EXIT_REFUSED
+        return _refused(execution.channel, _acquisition_refusal(status))
     try:
         refusal = environment_changed(
             execution.cwd,
@@ -331,10 +380,8 @@ def _execute(execution: _Execution, *, wait: bool) -> int:
         )
         if refusal is not None:
             print(f"rust-cleanup-lease: {refusal.message}", file=sys.stderr)
-            return EXIT_REFUSED
-        return _run(
-            execution.command, leases, execution.environment, registry.directory
-        )
+            return _refused(execution.channel, RefusalClass.ENVIRONMENT_CHANGED)
+        return _run(execution, leases, registry.directory)
     finally:
         for lease in leases:
             lease.release()

@@ -25,6 +25,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    from refusal_support import Bench
+
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
@@ -51,6 +53,21 @@ pytest_plugins = ["scan_root_support"]
 # below it proceeds. Named rather than passed as a bare literal so the intent
 # is visible at the call site.
 _UNCONTENDED_LOCK = True
+
+
+@pytest.fixture
+def bench(tmp_path: Path) -> Bench:
+    """Return an isolated workspace with a fake Cargo for launcher processes.
+
+    Returns
+    -------
+    Bench
+        The workspace, workload sentinel, and launcher environment.
+    """
+    # Imported here because the support module imports this one.
+    from refusal_support import Bench
+
+    return Bench(tmp_path)
 
 
 @pytest.fixture(autouse=True)

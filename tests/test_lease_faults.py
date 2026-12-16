@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from fault_support import refuse_set_inheritable
 from lease_support import make_unit
+from refusal_support import hand_off_only
 
 from rust_cleanup import lease_registry
 from rust_cleanup.errors import CleanupError
@@ -259,7 +260,8 @@ def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
     monkeypatch.setattr(os, "set_inheritable", refuse_set_inheritable)
 
     try:
-        assert _run(["true"], [lease], {}, registry.directory) == EXIT_REFUSED, (
+        execution = hand_off_only(tmp_path, registry)
+        assert _run(execution, [lease], registry.directory) == EXIT_REFUSED, (
             "a failed descriptor hand-off was not refused"
         )
     finally:
