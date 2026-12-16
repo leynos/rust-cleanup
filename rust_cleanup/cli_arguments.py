@@ -1,0 +1,241 @@
+"""Parse the ``rust-cleanup`` command line with Cyclopts.
+
+This module owns the grammar and nothing else: it turns an argument vector into
+a :class:`CliArguments` value, or ends the invocation the way a command line
+should - help on standard output with status 0, a usage error on standard error
+with status 2. Everything the arguments mean (configuration, scan roots, the
+sweep) stays in :mod:`rust_cleanup.cli`, which imports this module only when it
+runs a command, so importing the package for its library API or for the lease
+launcher does not pay for Cyclopts.
+
+The grammar is the one argparse offered, deliberately: the same option names
+and short forms, positional paths, ``--`` ending the options, ``--name=value``,
+bundled short flags, and a repeated option keeping its last value. Cyclopts'
+own additions that would change that grammar are switched off: there is no
+``--version`` flag, no ``--no-<flag>`` negation, and no environment-variable
+configuration. Configuration files are read by
+:mod:`rust_cleanup.config_loading`, not by Cyclopts.
+"""
+
+import dataclasses
+import sys
+import typing as typ
+from pathlib import Path  # ruff: ignore[typing-only-standard-library-import] - Cyclopts reads the annotations at run time.
+
+import cyclopts
+from cyclopts import App, Parameter
+
+USAGE_ERROR_STATUS = 2
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from cyclopts import Token
+
+
+def _decimal_percent(_target: object, tokens: cabc.Sequence[Token]) -> int:
+    """Convert a percentage exactly as Python's ``int`` does.
+
+    Cyclopts' own integer coercion also accepts ``1.5`` (rounding it) and
+    ``0x10``. A percentage that silently changes value is worse than one that is
+    refused, so this keeps the strictness the command line always had.
+
+    Parameters
+    ----------
+    _target : object
+        The annotated type; unused because the target is always ``int``.
+    tokens : collections.abc.Sequence[cyclopts.Token]
+        The option's value tokens.
+
+    Returns
+    -------
+    int
+        The parsed percentage. Text that is not a decimal integer raises
+        :class:`ValueError`, which Cyclopts reports as a usage error naming the
+        option.
+
+    Examples
+    --------
+    >>> class _Token:
+    ...     value = "7_0"
+    >>> _decimal_percent(int, [_Token()])
+    70
+    """
+    return int(tokens[-1].value)
+
+
+type _Percent = typ.Annotated[int | None, Parameter(converter=_decimal_percent)]
+
+
+@Parameter(name="*")
+@dataclasses.dataclass(frozen=True, slots=True)
+class PolicyOverrides:
+    """Retention-policy values given on the command line.
+
+    Each field is the option of the same name with hyphens, and ``None`` means
+    the option was not given.
+
+    Attributes
+    ----------
+    normal_stale_after : str | None
+        Normal-mode inactivity cutoff, for example ``2h``.
+    pressure_enter_percent : int | None
+        Used-capacity percentage that enters pressure mode.
+    pressure_exit_percent : int | None
+        Used-capacity percentage that recovers from pressure mode.
+    pressure_stale_after : str | None
+        Pressure-mode inactivity cutoff, for example ``10m``.
+    critical_enter_percent : int | None
+        Used-capacity percentage that enters critical mode.
+    critical_exit_percent : int | None
+        Used-capacity percentage that recovers from critical mode.
+    critical_stale_after : str | None
+        Critical-mode inactivity cutoff, for example ``2m``.
+    """
+
+    normal_stale_after: typ.Annotated[
+        str | None,
+        Parameter(help="Normal-mode inactivity cutoff, for example 2h"),
+    ] = None
+    pressure_enter_percent: typ.Annotated[
+        _Percent,
+        Parameter(help="Used-capacity percentage that enters pressure mode"),
+    ] = None
+    pressure_exit_percent: typ.Annotated[
+        _Percent,
+        Parameter(help="Used-capacity percentage that recovers from pressure mode"),
+    ] = None
+    pressure_stale_after: typ.Annotated[
+        str | None,
+        Parameter(help="Pressure-mode inactivity cutoff, for example 10m"),
+    ] = None
+    critical_enter_percent: typ.Annotated[
+        _Percent,
+        Parameter(help="Used-capacity percentage that enters critical mode"),
+    ] = None
+    critical_exit_percent: typ.Annotated[
+        _Percent,
+        Parameter(help="Used-capacity percentage that recovers from critical mode"),
+    ] = None
+    critical_stale_after: typ.Annotated[
+        str | None,
+        Parameter(help="Critical-mode inactivity cutoff, for example 2m"),
+    ] = None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class CliArguments:
+    """Everything the command line asked for.
+
+    Attributes
+    ----------
+    paths : tuple[pathlib.Path, ...]
+        Root directories to search; empty means use the configured defaults.
+    dry_run : bool
+        Whether to report without deleting.
+    verbose : bool
+        Whether to print per-target detail.
+    config : pathlib.Path | None
+        TOML configuration path, or ``None`` for the XDG default.
+    overrides : PolicyOverrides
+        Policy values given as options.
+    """
+
+    paths: tuple[Path, ...]
+    dry_run: bool
+    verbose: bool
+    config: Path | None
+    overrides: PolicyOverrides
+
+
+_app = App(
+    name="rust-cleanup",
+    help="Clean up stale Rust target directories using filesystem pressure.",
+    usage="Usage: rust-cleanup [OPTIONS] [PATH ...]",
+    version_flags=[],
+    help_formatter="plain",
+    exit_on_error=False,
+    print_error=False,
+    result_action="return_value",
+    # argparse kept the last of a repeated option, so scripts that append
+    # overrides to a base command line keep working.
+    default_parameter=Parameter(allow_repeating=True),
+)
+
+
+@_app.default
+def _collect(
+    *paths: typ.Annotated[
+        Path,
+        Parameter(
+            help="Root directories to search; omit to use the configured defaults"
+        ),
+    ],
+    dry_run: typ.Annotated[
+        bool,
+        Parameter(
+            name=("--dry-run", "-n"), negative=(), help="Report without deleting"
+        ),
+    ] = False,
+    verbose: typ.Annotated[
+        bool,
+        Parameter(
+            name=("--verbose", "-v"), negative=(), help="Print per-target detail"
+        ),
+    ] = False,
+    config: typ.Annotated[
+        Path | None, Parameter(help="TOML configuration path")
+    ] = None,
+    overrides: PolicyOverrides = PolicyOverrides(),  # ruff: ignore[function-call-in-default-argument] - frozen and immutable.
+) -> CliArguments:
+    """Gather the parsed command line; Cyclopts calls this once per invocation.
+
+    Returns
+    -------
+    CliArguments
+        The validated arguments.
+    """
+    return CliArguments(
+        paths=paths,
+        dry_run=dry_run,
+        verbose=verbose,
+        config=config,
+        overrides=overrides,
+    )
+
+
+def parse_arguments(argv: cabc.Sequence[str] | None = None) -> CliArguments:
+    """Parse ``argv``, or end the invocation for help or a usage error.
+
+    Parameters
+    ----------
+    argv : collections.abc.Sequence[str] | None, default=None
+        Arguments after the program name; ``None`` reads :data:`sys.argv`.
+
+    Returns
+    -------
+    CliArguments
+        The parsed arguments.
+
+    Raises
+    ------
+    SystemExit
+        With status 0 after printing help, or status 2 after a usage error was
+        reported on standard error.
+
+    Examples
+    --------
+    >>> parse_arguments(["-n", "--", "-dash"]).paths
+    (PosixPath('-dash'),)
+    """
+    try:
+        # Cyclopts would read ``sys.argv`` itself, but it warns when it does so
+        # under a test runner, so the tokens are always passed explicitly.
+        parsed = _app(sys.argv[1:] if argv is None else list(argv))
+    except cyclopts.CycloptsError as error:
+        print(f"rust-cleanup: error: {error}", file=sys.stderr)
+        raise SystemExit(USAGE_ERROR_STATUS) from None
+    if parsed is None:
+        # Only the help command returns nothing; it has already printed.
+        raise SystemExit(0)
+    return typ.cast("CliArguments", parsed)

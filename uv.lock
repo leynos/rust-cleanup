@@ -787,10 +787,12 @@ wheels = [
 name = "rust-cleanup"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "cyclopts" },
+]
 
 [package.dev-dependencies]
 dev = [
-    { name = "cyclopts" },
     { name = "hypothesis" },
     { name = "interrogate" },
     { name = "jinja2" },
@@ -807,10 +809,10 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "cyclopts", specifier = ">=4.25,<5" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "cyclopts", specifier = "==4.25.2" },
     { name = "hypothesis", specifier = ">=6.0,<7" },
     { name = "interrogate" },
     { name = "jinja2", specifier = ">=3.1,<4" },

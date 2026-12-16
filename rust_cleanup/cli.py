@@ -1,7 +1,8 @@
 """Command-line entry point for rust-cleanup.
 
-The parser, configuration loading, locking, and exit statuses live here so the
-sweep engine stays importable without a command-line context. Rendering lives
+Configuration loading, locking, and exit statuses live here, and the grammar
+lives in :mod:`rust_cleanup.cli_arguments`, so the sweep engine stays
+importable without a command-line context. Rendering lives
 here too: the sweep returns what it observed, and this module is the only place
 that writes a human-readable line, so the library never prints.
 
@@ -10,7 +11,7 @@ logging-backed emitter and one correlation token here, and both are passed into
 the sweep, so the lock and invocation spans share the sweep's identifier.
 """
 
-import argparse
+import dataclasses
 import sys
 import typing as typ
 from pathlib import Path
@@ -38,90 +39,10 @@ from rust_cleanup.timing import Span
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.cli_arguments import CliArguments
     from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
 
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
-
-
-def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser including explicit policy overrides.
-
-    Returns
-    -------
-    argparse.ArgumentParser
-        The configured rust-cleanup command-line parser.
-    """
-    parser = argparse.ArgumentParser(
-        description="Clean up stale Rust target directories using filesystem pressure.",
-    )
-    parser.add_argument(
-        "paths",
-        nargs="*",
-        metavar="PATH",
-        help="Root directories to search; omit to use the configured defaults",
-    )
-    parser.add_argument(
-        "--dry-run", "-n", action="store_true", help="Report without deleting"
-    )
-    parser.add_argument(
-        "--verbose", "-v", action="store_true", help="Print per-target detail"
-    )
-    parser.add_argument("--config", type=Path, help="TOML configuration path")
-    parser.add_argument(
-        "--normal-stale-after",
-        help="Normal-mode inactivity cutoff, for example 2h",
-    )
-    parser.add_argument(
-        "--pressure-enter-percent",
-        type=int,
-        help="Used-capacity percentage that enters pressure mode",
-    )
-    parser.add_argument(
-        "--pressure-exit-percent",
-        type=int,
-        help="Used-capacity percentage that recovers from pressure mode",
-    )
-    parser.add_argument(
-        "--pressure-stale-after",
-        help="Pressure-mode inactivity cutoff, for example 10m",
-    )
-    parser.add_argument(
-        "--critical-enter-percent",
-        type=int,
-        help="Used-capacity percentage that enters critical mode",
-    )
-    parser.add_argument(
-        "--critical-exit-percent",
-        type=int,
-        help="Used-capacity percentage that recovers from critical mode",
-    )
-    parser.add_argument(
-        "--critical-stale-after",
-        help="Critical-mode inactivity cutoff, for example 2m",
-    )
-    return parser
-
-
-def _cli_overrides(args: argparse.Namespace) -> dict[str, object]:
-    """Return the explicit policy values parsed from the command line.
-
-    Returns
-    -------
-    dict[str, object]
-        The recognized command-line policy override values.
-    """
-    return {
-        name: getattr(args, name)
-        for name in (
-            "normal_stale_after",
-            "pressure_enter_percent",
-            "pressure_exit_percent",
-            "pressure_stale_after",
-            "critical_enter_percent",
-            "critical_exit_percent",
-            "critical_stale_after",
-        )
-    }
 
 
 def _load_cli_config(
@@ -312,7 +233,7 @@ def _status_outcome(status: int) -> str:
     return "completed" if status == 0 else "failed"
 
 
-def _dispatch(args: argparse.Namespace, events: EventPort, correlation: str) -> int:
+def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     """Resolve the effective roots, load configuration, and run one sweep.
 
     Explicit paths are validated before the lock is taken or any configuration
@@ -331,7 +252,7 @@ def _dispatch(args: argparse.Namespace, events: EventPort, correlation: str) -> 
     except ScanRootError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    config = _load_cli_config(args.config, _cli_overrides(args))
+    config = _load_cli_config(args.config, dataclasses.asdict(args.overrides))
     if config is None:
         return 2
     try:
@@ -374,7 +295,11 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     int
         The command's success, failure, configuration, or pressure status.
     """
-    args = build_parser().parse_args(argv)
+    # Cyclopts is imported only when a command runs, so the package import used
+    # by the lease launcher and by library callers does not load it.
+    from rust_cleanup.cli_arguments import parse_arguments
+
+    args = parse_arguments(argv)
     configure_logging()
     events: EventPort = EventEmitter()
     correlation = new_correlation()

@@ -90,12 +90,17 @@ def test_a_path_after_the_separator_is_never_an_option(
     assert seen.roots is None, "a sweep ran for a missing path"
 
 
-def test_a_lone_dash_is_a_path(invoke: cabc.Callable[..., Observed]) -> None:
-    """A single ``-`` is a positional argument, not an option."""
+def test_a_lone_dash_is_not_a_path(invoke: cabc.Callable[..., Observed]) -> None:
+    """DELIBERATE CHANGE: a single ``-`` is a usage error, not a missing path.
+
+    argparse took it as a positional and the run then failed with status 1
+    because no such directory exists; Cyclopts rejects it as an option. Both
+    fail before anything runs.
+    """
     seen = invoke("-")
 
-    assert seen.status == 1, "a lone dash was not taken as a path"
-    assert "Path does not exist" in seen.stderr, "the missing path was not reported"
+    assert seen.status == USAGE_ERROR, seen.stderr
+    assert seen.roots is None, "a sweep ran for a lone dash"
 
 
 @pytest.mark.parametrize(
@@ -191,7 +196,6 @@ def test_policy_values_are_typed_and_the_last_one_wins(
         pytest.param(
             ("--no-verbose", "root"), "--no-verbose", id="no-negative-verbose"
         ),
-        pytest.param(("--dry-run=1", "root"), "--dry-run", id="flag-with-a-value"),
         pytest.param(("--version",), "--version", id="no-version-flag"),
         pytest.param(("-V",), "-V", id="no-short-version-flag"),
         pytest.param(
@@ -271,16 +275,48 @@ def test_help_lists_the_whole_interface_and_exits_zero(
     assert seen.roots is None, "help ran a sweep"
 
 
-def test_abbreviated_long_options_are_accepted(
+def test_abbreviated_long_options_are_refused(
     invoke: cabc.Callable[..., Observed],
 ) -> None:
-    """The parser resolves an unambiguous prefix of a long option.
+    """DELIBERATE CHANGE: a prefix of a long option is not that option.
 
-    Kept as a record of the current grammar; the replacement parser may decide
-    otherwise, which is then a documented change.
+    argparse resolved an unambiguous prefix such as ``--dry``. Cyclopts does
+    not, which also stops a future option from silently changing what an old
+    abbreviation means. The message suggests the full name.
     """
-    seen = invoke("--dry", "--normal", "3h", "root")
+    seen = invoke("--dry", "root")
+
+    assert seen.status == USAGE_ERROR, seen.stderr
+    assert "--dry" in seen.stderr, "the message omitted the abbreviation"
+    assert "--dry-run" in seen.stderr, "the message did not suggest the full name"
+    assert seen.roots is None, "a sweep ran after an abbreviation"
+
+
+def test_a_flag_may_take_an_explicit_boolean(
+    invoke: cabc.Callable[..., Observed],
+) -> None:
+    """DELIBERATE CHANGE: ``--flag=VALUE`` is accepted for the two flags.
+
+    argparse refused a value after a flag. Cyclopts reads it as a boolean, so
+    ``--dry-run=false`` is a real run. ``--no-dry-run`` stays unknown.
+    """
+    read = {
+        text: invoke(f"--dry-run={text}", "root").dry_run
+        for text in ("true", "1", "false")
+    }
+
+    assert read == {"true": True, "1": True, "false": False}, (
+        "an explicit boolean was misread"
+    )
+
+
+def test_paths_may_follow_a_flag(invoke: cabc.Callable[..., Observed]) -> None:
+    """DELIBERATE CHANGE: paths may be interleaved with options.
+
+    argparse accepted only one run of paths and failed with an "unrecognized
+    arguments" error when options split them.
+    """
+    seen = invoke("root", "--dry-run", "other")
 
     assert seen.status == 0, seen.stderr
-    assert seen.dry_run is True, "an abbreviated flag was not recognized"
-    assert seen.overrides == {"normal_stale_after": "3h"}, "an abbreviation was lost"
+    assert seen.roots == ("root", "other"), "interleaved paths were not gathered"
