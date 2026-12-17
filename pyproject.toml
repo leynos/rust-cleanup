@@ -681,6 +681,21 @@ reason = "The shared helper and one ad-hoc mutation both call shutil.rmtree on t
 members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
 reason = "Both modules open with a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/sweep_enrolment.py:17-24, rust_cleanup/diagnostics.py:24-29. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["tests/test_sweep_reporting.py", "tests/test_metrics_sweep.py"]
+reason = "Both suites import the same sweep, diagnostics, and support symbols; the overlap is an import list, not shared logic, and each suite asserts distinct series and reporting contracts. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sink.py::test_a_malformed_endpoint_keeps_only_the_logging_sink", "tests/test_metrics_sink.py::test_an_unresolvable_endpoint_leaves_only_the_journal"]
+reason = "Two endpoint-failure cases arrange a sink and assert distinct malformed and unresolvable outcomes; the shared arrangement is the documented sink-test pattern, not duplicated logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/sweep_support.py", "tests/test_metrics_sweep.py"]
+reason = "The shared inert-sweep builder and the metrics suite local arrangement both construct the documented scripted CleanupRun; the metrics suite adds the export sink and asserts exported series. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/bounded_reads.py::_close_quietly", "tests/refusal_support.py::close_quietly"]
+reason = "A production close helper and a test-support close helper both suppress a close error on one line; the overlap is the suppress-close idiom, not shared logic across the boundary. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_cli.py", "tests/test_metrics_sweep.py"]
+reason = "Several metrics cases call the shared arrange_stale_target helper; nose reports the one-line calls without a unit name, so the keys name the files. No logic is repeated. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 
