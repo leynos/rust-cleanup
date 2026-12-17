@@ -161,7 +161,8 @@ imports its tests and has no earlier plan with a budget revision history.
       enrolment, `tests/test_provenance*.py`.
 - [x] (2026-12-17 04:20Z) `EP-M4` documentation: ADR 003, design §4.1,
       repository layout, contents, users' guide, and developers' guide.
-- [x] (2026-12-17 06:00Z) Draft pull request #66 created; CodeRabbit review round
+- [x] (2026-12-17 06:00Z) Draft pull request #66 created; CodeRabbit review
+      round
       one addressed (ten findings), round two addressed (fourteen findings),
       CodeScene deltas cleared, all local gates green.
 - [ ] CodeRabbit round three and merge.

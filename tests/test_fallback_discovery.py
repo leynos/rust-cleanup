@@ -12,13 +12,14 @@ answer is the answer a host would receive.
 """
 
 import os
+import sys
 import typing as typ
 
 import pytest
 from ext4_support import requires_git
 from fallback_support import accepted, build_candidate, track_a_descendant
 from fallback_support import omission_reason as _omission_reason
-from git_repo_support import init_repository, linked_worktree
+from git_repo_support import init_repository, linked_worktree, skip_inside_repository
 
 from rust_cleanup.discovery import fallback_check, scan_target_dirs
 from rust_cleanup.fallback_survey import survey
@@ -153,6 +154,8 @@ def test_a_symbolic_link_escape_is_declined(tmp_path: Path) -> None:
 def test_a_candidate_outside_a_repository_is_declined(tmp_path: Path) -> None:
     """Without Git there is no ownership declaration to rely on."""
     outside = tmp_path / "outside"
+    outside.mkdir()
+    skip_inside_repository(outside)
     candidate = build_candidate(outside, "fingerprint", "metadata")
 
     reason = _omission_reason(outside, candidate)
@@ -242,17 +245,22 @@ def test_the_survey_reports_every_family_it_found(tmp_path: Path) -> None:
     )
 
 
-def _descend_chain(start: Path, depth: int) -> None:
-    """Create ``depth`` nested directories below ``start``, one level at a time.
+def _descend_chain(start: Path, *, extent: int) -> int:
+    """Create ``extent`` nested directories below ``start``, one level at a time.
 
     Building each level relative to the previous one avoids constructing an
     absolute path that exceeds ``PATH_MAX``. A filesystem that refuses a level
-    simply bounds the chain shorter than requested, which the caller tolerates.
+    simply bounds the chain shorter than requested.
+
+    Returns
+    -------
+    int
+        How many levels were created before the filesystem refused.
     """
     current = os.open(start, os.O_RDONLY | os.O_DIRECTORY)
     reached = 0
     try:
-        for index in range(depth):
+        for index in range(extent):
             os.mkdir(f"level{index}", dir_fd=current)
             child = os.open(
                 f"level{index}", os.O_RDONLY | os.O_DIRECTORY, dir_fd=current
@@ -262,7 +270,7 @@ def _descend_chain(start: Path, depth: int) -> None:
             reached += 1
     finally:
         os.close(current)
-    assert reached == depth, f"the chain reached {reached} of {depth} levels"
+    return reached
 
 
 @requires_git
@@ -280,8 +288,14 @@ def test_a_deep_directory_chain_is_declined_without_raising(
     """
     repository = init_repository(tmp_path / "repo")
     candidate = build_candidate(repository, "fingerprint", "metadata")
+    limit = sys.getrecursionlimit()
     deep = candidate / "debug"
-    _descend_chain(deep, 600)
+    reached = _descend_chain(deep, extent=2 * limit)
+    if reached <= limit:
+        pytest.skip(
+            f"PATH_MAX bounded the chain at {reached} levels, below the "
+            f"recursion limit of {limit}"
+        )
 
     reason = _omission_reason(repository, candidate)
 

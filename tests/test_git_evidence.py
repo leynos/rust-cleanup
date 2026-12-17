@@ -20,6 +20,7 @@ from git_repo_support import (
     init_repository,
     linked_worktree,
     nested_repository,
+    skip_inside_repository,
 )
 
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
@@ -86,6 +87,8 @@ def test_an_unignored_candidate_is_reported_owned(tmp_path: Path) -> None:
 def test_a_candidate_outside_any_repository_is_absent(tmp_path: Path) -> None:
     """No repository means no declaration, so the candidate is not accepted."""
     outside = tmp_path / "outside"
+    outside.mkdir()
+    skip_inside_repository(outside)
     candidate = _candidate_with_output(outside)
 
     assert git_ownership(candidate) == GIT_ABSENT, (

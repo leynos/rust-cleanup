@@ -69,11 +69,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", type=Path, help="TOML configuration path")
     parser.add_argument(
         "--trust-output",
-        nargs="+",
+        action="append",
         metavar="PATH",
         help=(
             "Record PATH as verified Cargo output and exit without sweeping; "
-            "the record still requires revalidation before any deletion"
+            "repeat the flag for several paths. The record still requires "
+            "revalidation before any deletion"
         ),
     )
     parser.add_argument(
@@ -231,7 +232,7 @@ def _dispatch(args: argparse.Namespace, events: EventPort, correlation: str) -> 
         print(f"Error: {error}", file=sys.stderr)
         return 1
     if trusted:
-        return trust_output(trusted)
+        return _trust_output_or_conflict(args, trusted)
     config = _load_cli_config(args.config, _cli_overrides(args))
     if config is None:
         return 2
@@ -245,6 +246,52 @@ def _dispatch(args: argparse.Namespace, events: EventPort, correlation: str) -> 
         correlation=correlation,
     )
     return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+
+
+def _trust_output_or_conflict(
+    args: argparse.Namespace, trusted: tuple[Path, ...]
+) -> int:
+    """Record ``trusted`` or report a conflicting sweep argument.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed arguments, whose sweep options may conflict with enrolment.
+    trusted : tuple[pathlib.Path, ...]
+        Validated paths to record.
+
+    Returns
+    -------
+    int
+        The enrolment status, or ``2`` when a sweep option was also given.
+    """
+    conflict = _trust_output_conflict(args)
+    if conflict is not None:
+        print(f"Error: {conflict}", file=sys.stderr)
+        return 2
+    return trust_output(trusted)
+
+
+def _trust_output_conflict(args: argparse.Namespace) -> str | None:
+    """Return why ``--trust-output`` cannot be combined with sweep arguments.
+
+    ``--trust-output`` records and exits without sweeping, so a positional path
+    or a retention override given beside it would be silently ignored. Refusing
+    the combination tells the operator instead of discarding their intent.
+
+    Returns
+    -------
+    str | None
+        A message naming the conflicting argument, or ``None`` when the
+        invocation is a plain enrolment.
+    """
+    if args.paths:
+        return "--trust-output cannot be combined with positional scan paths"
+    if args.dry_run:
+        return "--trust-output cannot be combined with --dry-run"
+    if any(value is not None for value in _cli_overrides(args).values()):
+        return "--trust-output cannot be combined with retention overrides"
+    return None
 
 
 def _select_roots(

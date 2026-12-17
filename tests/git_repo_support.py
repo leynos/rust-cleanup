@@ -7,14 +7,12 @@ Every repository is created with an explicit identity and auto-gc disabled, so
 the suite never depends on the host's global Git configuration.
 """
 
+import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - building Git fixtures is the purpose.
-import typing as typ
+from pathlib import Path
 
 from rust_cleanup.git_evidence import git_environment
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 # A fixed identity, so a host without a global Git identity is unaffected.
 _IDENTITY = (
@@ -167,3 +165,58 @@ def nested_repository(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "--quiet", "--initial-branch=main", ".")
     return root
+
+
+def enclosing_repository(path: Path) -> Path | None:
+    """Return the working-tree root enclosing ``path`` from a raw Git query.
+
+    The production adapter strips ``GIT_CEILING_DIRECTORIES``, so this probe
+    runs Git itself with a ceiling at the path's own parent to avoid walking
+    above it. It lets a test that asserts "outside any repository" skip when
+    the temporary directory happens to sit inside a checkout, rather than fail
+    for a reason unrelated to the adapter.
+
+    Parameters
+    ----------
+    path : Path
+        Directory whose enclosing repository is checked.
+
+    Returns
+    -------
+    Path | None
+        The enclosing working-tree root, or ``None`` when there is none.
+    """
+    executable = shutil.which("git")
+    if executable is None:
+        return None
+    environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(path.parent)}
+    completed = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed absolute argv.
+        [executable, "rev-parse", "--show-toplevel"],
+        cwd=path,
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=20,
+        check=False,
+    )
+    if completed.returncode != 0:
+        return None
+    return Path(completed.stdout.decode().strip())
+
+
+def skip_inside_repository(path: Path) -> None:
+    """Skip the calling test when ``path`` sits inside a checkout.
+
+    A test that asserts a directory is outside any repository is meaningless
+    when the temporary directory descends from a checkout, so it skips there
+    instead of failing for a reason unrelated to the adapter.
+
+    Parameters
+    ----------
+    path : Path
+        Directory the test treats as repository-free.
+    """
+    import pytest  # only this guard needs the skip marker.
+
+    if enclosing_repository(path) is not None:
+        pytest.skip("the temporary directory sits inside a repository")

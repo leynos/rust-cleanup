@@ -109,7 +109,12 @@ def git_executable() -> str | None:
     >>> git_executable() is None or git_executable().endswith("git")
     True
     """
-    return shutil.which("git")
+    found = shutil.which("git")
+    if found is None:
+        return None
+    # ``which`` can return a relative path when PATH holds a relative or empty
+    # entry; `_invoke` runs it with `cwd=directory`, so make it absolute first.
+    return str(Path(found).resolve())
 
 
 def _invoke(
@@ -173,20 +178,28 @@ def _run(arguments: list[str], *, directory: Path, limit: int) -> bytes | None:
     return completed.stdout[:limit]
 
 
-def _is_ignored(repository: Path, path: Path) -> bool:
+def _is_ignored(repository: Path, path: Path) -> bool | None:
     """Report whether ``repository`` ignores ``path``.
 
     Returns
     -------
-    bool
-        Whether ``git check-ignore`` reported the path as ignored. A Git that
-        cannot be started or does not answer is left to the caller, which maps
-        every failure to an absent repository.
+    bool | None
+        ``True`` when Git reports the path ignored, ``False`` when Git reports
+        it not ignored, and ``None`` when Git could not answer. Exit status 1
+        is Git's "not ignored"; any other failure means the question went
+        unanswered, which the caller reports as ``absent`` rather than as
+        ownership.
     """
     completed = _invoke(
         ["check-ignore", "--quiet", "--", str(path)], directory=repository
     )
-    return completed is not None and completed.returncode == 0
+    if completed is None:
+        return None
+    if completed.returncode == 0:
+        return True
+    if completed.returncode == 1:
+        return False
+    return None
 
 
 def _has_tracked_descendant(repository: Path, path: Path) -> bool:
@@ -230,7 +243,10 @@ def git_ownership(path: Path) -> str:
     repository = repository_root(path)
     if repository is None:
         return GIT_ABSENT
-    if not _is_ignored(repository, path):
+    ignored = _is_ignored(repository, path)
+    if ignored is None:
+        return GIT_ABSENT
+    if not ignored:
         return GIT_OWNED
     if _has_tracked_descendant(repository, path):
         return GIT_OWNED

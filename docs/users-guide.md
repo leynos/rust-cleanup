@@ -278,9 +278,9 @@ custom policy.
 
 ## Record verified output
 
-Use `--trust-output PATH [PATH ...]` to vouch for Cargo output the fallback
-would otherwise decline for lack of a second family. The command records each
-named directory and exits without sweeping:
+Use `--trust-output PATH` to vouch for Cargo output the fallback would
+otherwise decline for lack of a second family. The command records each named
+directory and exits without sweeping:
 
 ```bash
 rust-cleanup --trust-output /srv/work/crate/target
@@ -714,20 +714,20 @@ For implementation constraints and the remaining concurrency interval, read
 rust-cleanup [OPTIONS] [PATH ...]
 ```
 
-| Option                             | Purpose                                                            |
-| ---------------------------------- | ------------------------------------------------------------------ |
-| `--help`, `-h`                     | Display the installed command's help.                              |
-| `--dry-run`, `-n`                  | Report the eligible plan without deleting targets or saving modes. |
-| `--verbose`, `-v`                  | Print per-target details and additional root notices.              |
-| `--config PATH`                    | Select an optional TOML configuration file.                        |
-| `--trust-output PATH [PATH ...]`   | Record the paths as verified output and exit without sweeping.     |
-| `--normal-stale-after DURATION`    | Override normal-mode inactivity.                                   |
-| `--pressure-enter-percent INTEGER` | Override the pressure entry threshold.                             |
-| `--pressure-exit-percent INTEGER`  | Override the pressure recovery threshold.                          |
-| `--pressure-stale-after DURATION`  | Override pressure-mode inactivity.                                 |
-| `--critical-enter-percent INTEGER` | Override the critical entry threshold.                             |
-| `--critical-exit-percent INTEGER`  | Override the critical recovery threshold.                          |
-| `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                 |
+| Option                             | Purpose                                                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--help`, `-h`                     | Display the installed command's help.                                                                                            |
+| `--dry-run`, `-n`                  | Report the eligible plan without deleting targets or saving modes.                                                               |
+| `--verbose`, `-v`                  | Print per-target details and additional root notices.                                                                            |
+| `--config PATH`                    | Select an optional TOML configuration file.                                                                                      |
+| `--trust-output PATH`              | Record the path as verified output and exit without sweeping; repeat for several paths, and do not combine with sweep arguments. |
+| `--normal-stale-after DURATION`    | Override normal-mode inactivity.                                                                                                 |
+| `--pressure-enter-percent INTEGER` | Override the pressure entry threshold.                                                                                           |
+| `--pressure-exit-percent INTEGER`  | Override the pressure recovery threshold.                                                                                        |
+| `--pressure-stale-after DURATION`  | Override pressure-mode inactivity.                                                                                               |
+| `--critical-enter-percent INTEGER` | Override the critical entry threshold.                                                                                           |
+| `--critical-exit-percent INTEGER`  | Override the critical recovery threshold.                                                                                        |
+| `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                                                                               |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
 

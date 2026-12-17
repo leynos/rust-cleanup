@@ -20,6 +20,7 @@ candidate.
 
 import dataclasses
 import os
+import stat
 import typing as typ
 
 from rust_cleanup import cargo_artefacts
@@ -255,7 +256,12 @@ def _git_view(path: Path, query: GitOwnership) -> str:
 
 
 def _device_of(path: Path, survey: _Survey) -> int:
-    """Return the device the candidate lives on.
+    """Return the device the candidate lives on, setting a root veto if needed.
+
+    A candidate that is itself a symbolic link is recorded as the symlink veto
+    rather than walked: discovery refuses link candidates before the fallback
+    runs, but a direct caller of :func:`survey` must get the same refusal, or a
+    record for the link target could admit a directory the base rule refuses.
 
     Returns
     -------
@@ -264,10 +270,14 @@ def _device_of(path: Path, survey: _Survey) -> int:
         every descendant compares unequal and the cross-device veto applies.
     """
     try:
-        return os.lstat(path).st_dev
+        status = os.lstat(path)
     except OSError:
         survey.unreadable = True
         return -1
+    if stat.S_ISLNK(status.st_mode):
+        survey.has_symlink = True
+        return -1
+    return status.st_dev
 
 
 def _record_matched(path: Path, records: ProvenanceStore | None) -> bool:

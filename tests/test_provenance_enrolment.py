@@ -47,6 +47,47 @@ def _isolated_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Provenan
     return ProvenanceStore()
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        pytest.param(["--dry-run"], id="dry-run"),
+        pytest.param(["POSITIONAL"], id="positional-path"),
+        pytest.param(["--normal-stale-after", "4h"], id="retention-override"),
+    ],
+)
+def test_trust_output_rejects_sweep_arguments(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+) -> None:
+    """``--trust-output`` refuses to discard a sweep the operator also asked for.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Test directory the candidate is created under.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture that isolates the state location.
+    capsys : pytest.CaptureFixture[str]
+        Capture fixture holding the reported error.
+    extra : list[str]
+        The conflicting sweep argument added beside ``--trust-output``.
+    """
+    _isolated_state(monkeypatch, tmp_path)
+    candidate = tmp_path / "target"
+    candidate.mkdir()
+
+    resolved = [str(tmp_path) if value == "POSITIONAL" else value for value in extra]
+    status = main(["--trust-output", str(candidate), *resolved])
+
+    captured = capsys.readouterr()
+    assert status == 2, "a conflicting invocation did not report a usage error"
+    assert "cannot be combined" in captured.err, (
+        f"the conflict was not explained: {captured.err!r}"
+    )
+
+
 @requires_ext4
 def test_trust_output_records_a_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

@@ -10,7 +10,9 @@ the platform cannot supply that fact, the store must decline to record, which is
 the safe direction, and the corresponding acceptance test is skipped.
 """
 
+import hashlib
 import json
+import os
 import shutil
 import typing as typ
 from unittest import mock
@@ -203,7 +205,6 @@ def test_record_for_declines_an_unidentifiable_directory(tmp_path: Path) -> None
 
 
 @requires_ext4
-@requires_ext4
 def test_a_stale_record_is_replaced_not_left_in_place(tmp_path: Path) -> None:
     """Re-enrolling a replaced directory rewrites its record.
 
@@ -297,8 +298,8 @@ def test_the_record_path_is_digested_not_named(tmp_path: Path) -> None:
 
     store._write(record)
 
-    names = [entry.name for entry in store.directory.iterdir()]
-    assert names, "the record was not written"
-    assert all(str(candidate) not in name for name in names), (
-        f"a record file name carried the path: {names!r}"
+    expected = hashlib.sha256(os.fsencode(str(candidate.resolve()))).hexdigest()
+    names = {entry.name for entry in store.directory.iterdir()}
+    assert names == {f"{expected}.json"}, (
+        f"the record file was not named by the path digest: {names!r}"
     )

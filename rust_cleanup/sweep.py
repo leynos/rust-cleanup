@@ -315,17 +315,21 @@ class _CleanupSweep:
                 self.warn(message)
 
     def _enrol_one_verified(self, target: ResolvedTarget) -> None:
-        """Record ``target`` only while it is still the directory discovery saw.
+        """Record ``target`` only while it is still the output discovery accepted.
 
-        Enrolment re-reads the identity, so a directory replaced between
-        discovery and this call would otherwise be recorded as though discovery
-        had verified it. Comparing the live device and inode with the recorded
-        one refuses that replacement, which keeps a provenance record tied to
-        the identity discovery accepted.
+        Discovery returns paths, so two windows can open before a record is
+        written: a replacement between discovery and resolution, and one
+        between resolution and this call. The device and inode check closes the
+        second. Re-applying the admission rule closes the first, because a
+        replacement that is no longer accepted build output is not recorded.
+        Together they keep a record tied to a directory that is still verified
+        output at enrolment time, not merely to a reused path.
         """
         identity_of = self.run.file_identity or path_identity
         live = identity_of(target.path)
         if live is None or live != target.identity:
+            return
+        if discovery.decline_reason(target.path, self.fallback_checker) is not None:
             return
         self.provenance.enrol(target.path)
 

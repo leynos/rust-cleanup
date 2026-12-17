@@ -92,8 +92,10 @@ def test_a_symlink_is_refused(tmp_path: Path) -> None:
     assert directory_identity(link) is None, "a symbolic link supplied an identity"
 
 
+@requires_ext4
 def test_a_regular_file_is_refused(tmp_path: Path) -> None:
-    """Only directories are recorded."""
+    """Only directories are recorded, so the directory check is exercised."""
+    ext4_or_skip(tmp_path)
     regular = tmp_path / "file"
     regular.write_text("x", encoding="utf-8")
 

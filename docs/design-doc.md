@@ -200,8 +200,11 @@ walk that gathers it lives in `fallback_survey.py`, and the Git query in
 `git_evidence.py`. Because the verdict is a value, discovery and the
 pre-deletion re-check ask the same rule of the same tree. A fallback-admitted
 candidate is therefore re-checked on the same evidence immediately before
-deletion, and a directory that becomes a checkout, loses a family, or gains a
-link is still preserved.
+deletion. A directory that becomes a checkout or gains a link is always
+preserved. A directory that loses a family is preserved only when the evidence
+that remains no longer satisfies the admission rule: two families that drop to
+one leave one live family, which with a matched record still meets the minimum,
+so such a candidate is not preserved for that reason alone.
 
 The fallback declines genuine output that contains a manifest or a link, needs
 Git, and records provenance only on ext4. Those boundaries are deliberate and

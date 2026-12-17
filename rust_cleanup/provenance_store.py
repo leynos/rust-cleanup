@@ -94,7 +94,10 @@ def _decoded_document(data: bytes) -> object | None:
     """
     try:
         return json.loads(data.decode("utf-8"))
-    except UnicodeError, ValueError:
+    except UnicodeError, ValueError, RecursionError:
+        # RecursionError covers a record nested deeply enough to trip the
+        # decoder while staying under the byte cap; it is as malformed as any
+        # other unparsable document.
         return None
 
 
