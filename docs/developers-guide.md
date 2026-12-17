@@ -269,8 +269,8 @@ Keep that distinction when adding discovery code:
   not add a convenience wrapper that returns a bare target list; a list looks
   complete even when the scan that produced it was not, and the caller least
   likely to look for a failure count is the one about to delete what the list
-  contains. This is why `find_target_dirs` was removed rather than repaired
-  ([#57](https://github.com/leynos/rust-cleanup/issues/57)).
+  contains. This is why `find_target_dirs` was removed rather than repaired,
+  as issue 57 decided.[^57]
 - A caller that only lists paths reads `scan.targets`. A caller that deletes
   reads `scan.complete` first.
 - Do not fold an omission into `failures`. Declining a candidate is a
@@ -426,3 +426,7 @@ the Python targets and from the duplication gate. A `uv` that reports only
 online by the helper: warm the cache once with `uv tool run` on that source.
 The helper was verified here with uv 0.13.7, which names the offline reason for
 a cold cache; an older uv needs that warm-up before the first `make` run.
+
+[^57]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
+
+[issue-57]: https://github.com/leynos/rust-cleanup/issues/57
