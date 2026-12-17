@@ -21,6 +21,15 @@ if typ.TYPE_CHECKING:
 def summary_needed(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -> bool:
     """Return whether the sweep summary is worth printing.
 
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep options, read for the dry-run flag.
+    outcome : CleanupOutcome
+        Completed sweep result, read for the deleted count.
+    verbose : bool
+        Whether per-target detail was requested.
+
     Returns
     -------
     bool
@@ -32,13 +41,25 @@ def summary_needed(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -
 
 
 def render_protected_targets(filesystem: FilesystemDiagnostics) -> None:
-    """Name every preserved target, one per line."""
+    """Name every preserved target, one per line.
+
+    Parameters
+    ----------
+    filesystem : FilesystemDiagnostics
+        Per-filesystem record whose protected targets are named.
+    """
     for path in filesystem.protected_targets:
         print(f"  Keeping (protected): {path}")
 
 
 def render_planned_deletions(filesystem: FilesystemDiagnostics) -> None:
-    """Report the selected mode, the planned count, and each planned candidate."""
+    """Report the selected mode, the planned count, and each planned candidate.
+
+    Parameters
+    ----------
+    filesystem : FilesystemDiagnostics
+        Per-filesystem record whose dry-run plan is rendered.
+    """
     mode = filesystem.selected_mode.value
     planned = filesystem.planned_deletions
     print(f"  Would clean (mode={mode}): {len(planned)} candidate(s)")
@@ -47,7 +68,13 @@ def render_planned_deletions(filesystem: FilesystemDiagnostics) -> None:
 
 
 def render_deletion_failures(filesystem: FilesystemDiagnostics) -> None:
-    """Report every failed deletion on standard error."""
+    """Report every failed deletion on standard error.
+
+    Parameters
+    ----------
+    filesystem : FilesystemDiagnostics
+        Per-filesystem record whose deletion failures are rendered on stderr.
+    """
     for failure in filesystem.deletion_failures:
         print(f"Error deleting {failure.path}: {failure.message}", file=sys.stderr)
 
@@ -61,6 +88,15 @@ def render_filesystem(
     mode and every planned candidate whether or not verbose is set. Neither
     depends on the other, so the two blocks are rendered independently, and a
     failed deletion is reported whatever the mode.
+
+    Parameters
+    ----------
+    filesystem : FilesystemDiagnostics
+        Per-filesystem record to render.
+    run : CleanupRun
+        Sweep options, read for the dry-run flag.
+    verbose : bool
+        Whether per-target detail was requested.
     """
     if verbose:
         render_protected_targets(filesystem)
@@ -77,6 +113,15 @@ def render_outcome(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -
     omission notice is deliberately rendered outside the summary guard, because
     the case it explains - a quiet run that found nothing - is the case where
     that guard suppresses output.
+
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep options, read for the dry-run flag.
+    outcome : CleanupOutcome
+        Completed sweep result to render.
+    verbose : bool
+        Whether per-target detail was requested.
     """
     if verbose:
         render_omissions(outcome)
@@ -89,7 +134,13 @@ def render_outcome(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -
 
 
 def render_omissions(outcome: CleanupOutcome) -> None:
-    """Name each candidate discovery declined, with its fixed reason."""
+    """Name each candidate discovery declined, with its fixed reason.
+
+    Parameters
+    ----------
+    outcome : CleanupOutcome
+        Completed sweep result whose omissions are named.
+    """
     for omission in outcome.omissions:
         print(f"  Not a target ({omission.reason}): {omission.path}")
 
@@ -101,6 +152,13 @@ def render_omission_summary(outcome: CleanupOutcome, *, verbose: bool) -> None:
     output, or the scan refused every candidate it saw. Without this line an
     operator cannot tell a correct quiet run from a discovery rule that has
     stopped matching, which is exactly the failure that hid this issue.
+
+    Parameters
+    ----------
+    outcome : CleanupOutcome
+        Completed sweep result to summarize.
+    verbose : bool
+        Whether per-target detail was requested; the hint is withheld then.
     """
     if outcome.scanned or not outcome.omitted:
         return
@@ -121,6 +179,13 @@ def render_skipped_roots(selection: RootSelection, *, verbose: bool) -> None:
     directory that was simply never created. A configured root is the
     operator's own instruction, and an explicit one has already failed the
     invocation, so every other skip is reported on every run.
+
+    Parameters
+    ----------
+    selection : RootSelection
+        Root selection whose skipped roots are reported on stderr.
+    verbose : bool
+        Whether absent built-in defaults should also be reported.
     """
     for skipped in selection.skipped:
         if skipped.is_absent_default and not verbose:

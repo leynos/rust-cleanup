@@ -45,10 +45,11 @@ deletion safeguard still applies. A directory that fails any of these rules is
 left untouched and reported with a new fixed omission reason, so an operator
 can tell which rule declined it.
 
-Observable example. Given a workload tree with
-`rust_extension/target/debug/{deps/.fingerprint,incremental}`, no
-`.rustc_info.json`, a `.gitignore` naming `target/`, and a `Cargo.toml` one
-level above the candidate:
+Observable example. Given a workload tree whose
+`rust_extension/target/debug/.fingerprint/` holds a valid Cargo fingerprint
+record and whose `rust_extension/target/debug/deps/` holds a `.rmeta` file with
+rustc's metadata magic, with no `.rustc_info.json`, a `.gitignore` naming
+`target/`, and a `Cargo.toml` one level above the candidate:
 
 ```plaintext
 $ rust-cleanup --dry-run --verbose .
@@ -236,15 +237,18 @@ spelling, nixie, and audit are green). The fallback is on by default in a
 sweep, and deleting through a real repository works end to end.
 
 - D5. Decision: keep `ctypes` as the mechanism for `name_to_handle_at`, and
-  record why it is not the prohibited use of `ctypes`. Rationale: the Python
-  standard library exposes no other route to the ext4 `i_generation`, which is
-  the only cheap fact that detects inode reuse. The prohibition targets
-  `ctypes` used to reach arbitrary native code; this binding calls two fixed
-  libc symbols with fixed signatures, is imported lazily, and fails closed on
-  any platform that lacks them. No dependency is added, and the alternative —
-  an inode-only comparison — is explicitly forbidden by the plan because it
-  cannot detect a replacement. Reviewed 2026-12-17; kept. Date/Author:
-  2026-12-17, implementer.
+  record that this is a deliberate exception the maintainer must approve.
+  Rationale: the project's review guidance says to avoid `ctypes`, and this
+  bound does not read that guidance as limited to arbitrary native code. The
+  Python standard library nevertheless exposes no other route to the ext4
+  `i_generation`, which is the only cheap fact that detects inode reuse, and
+  the plan explicitly forbids an inode-only comparison because it cannot detect
+  a replacement. The binding calls two fixed libc symbols with fixed
+  signatures, is imported lazily, and fails closed on any platform that lacks
+  them, so the exposure is narrow. This is recorded as a requested exception,
+  not as automatic compliance; if the maintainer declines it, the provenance
+  feature is withdrawn and only the two-live-family fallback ships.
+  Date/Author: 2026-12-17, implementer.
 
 ## Context and orientation
 

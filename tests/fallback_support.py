@@ -7,6 +7,7 @@ cleaned target with validated families, so that builder lives here. The inert
 sweep itself is :func:`sweep_support.inert_sweep`, shared with provenance.
 """
 
+import shutil
 import typing as typ
 
 from cargo_fixture_support import (
@@ -166,6 +167,4 @@ def remove_fingerprint_family(candidate: Path) -> None:
     candidate : Path
         Candidate whose ``debug/.fingerprint`` container is removed.
     """
-    import shutil
-
     shutil.rmtree(candidate / "debug" / ".fingerprint")

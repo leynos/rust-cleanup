@@ -10,6 +10,7 @@ Every case ends by asserting the adapter agrees with a direct Git query, so the
 contract cannot drift into "whatever the adapter happens to return".
 """
 
+import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - faking a Git timeout is the purpose.
 import typing as typ
@@ -309,7 +310,8 @@ def test_a_failing_git_query_is_answered_conservatively(
         object
             A failed process for the selected sub-query, or the real result.
         """
-        if arguments[0] == case.subcommand:
+        subcommand = next((name for name in arguments if not name.startswith("-")), "")
+        if subcommand == case.subcommand:
             return subprocess.CompletedProcess(
                 args=["git"], returncode=128, stdout=b"", stderr=b"fatal"
             )
@@ -320,19 +322,23 @@ def test_a_failing_git_query_is_answered_conservatively(
     assert git_ownership(candidate) == case.expected, case.message
 
 
-def test_a_non_utf8_toplevel_is_reported_absent(
+def test_a_non_utf8_toplevel_round_trips_through_fsdecode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A repository root that does not decode is reported as absent."""
+    """A root with non-UTF-8 bytes is preserved, not rejected or mangled.
+
+    ``os.fsdecode`` maps undecodable bytes to surrogates and back, so a path
+    Git reports in the filesystem's own encoding survives the round trip.
+    """
     candidate = tmp_path / "candidate"
     candidate.mkdir()
+    raw = b"\xff\xfe/candidate\n"
 
-    monkeypatch.setattr(
-        git_evidence,
-        "_run",
-        lambda *_a, **_k: b"\xff\xfe not utf-8",
-    )
+    monkeypatch.setattr(git_evidence, "_run", lambda *_a, **_k: raw)
 
-    assert git_evidence.repository_root(candidate) is None, (
-        "a non-UTF-8 repository root was accepted"
+    root = git_evidence.repository_root(candidate)
+
+    assert root is not None, "a non-UTF-8 repository root was dropped"
+    assert os.fsencode(str(root)) == b"\xff\xfe/candidate", (
+        "the non-UTF-8 root did not round-trip"
     )

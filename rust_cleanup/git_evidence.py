@@ -89,6 +89,13 @@ def git_environment() -> dict[str, str]:
     environment["GIT_OPTIONAL_LOCKS"] = "0"
     environment["GIT_TERMINAL_PROMPT"] = "0"
     environment["LC_ALL"] = "C"
+    # ``check-ignore`` and ``ls-files`` read the index, which can invoke a
+    # repository-configured ``core.fsmonitor`` program as the cleanup user.
+    # Disabling it keeps an evidence query from running a program defined in
+    # the very repository it is judging.
+    environment["GIT_CONFIG_COUNT"] = "1"
+    environment["GIT_CONFIG_KEY_0"] = "core.fsmonitor"
+    environment["GIT_CONFIG_VALUE_0"] = "false"
     return environment
 
 
@@ -213,7 +220,10 @@ def _has_tracked_descendant(repository: Path, path: Path) -> bool:
         be read as "nothing is tracked". A Git that cannot be started or does
         not answer is reported the same way.
     """
-    completed = _invoke(["ls-files", "-z", "--", str(path)], directory=repository)
+    completed = _invoke(
+        ["--literal-pathspecs", "ls-files", "-z", "--", str(path)],
+        directory=repository,
+    )
     if completed is None or completed.returncode != 0:
         return True
     return bool(completed.stdout)
@@ -240,15 +250,21 @@ def git_ownership(path: Path) -> str:
     >>> git_ownership(Path("/nonexistent/candidate"))
     'absent'
     """
-    repository = repository_root(path)
+    # Resolve the candidate to an absolute path once, so every query below
+    # names the same directory regardless of the process working directory.
+    try:
+        candidate = path.resolve(strict=False)
+    except OSError, RuntimeError:
+        return GIT_ABSENT
+    repository = repository_root(candidate)
     if repository is None:
         return GIT_ABSENT
-    ignored = _is_ignored(repository, path)
+    ignored = _is_ignored(repository, candidate)
     if ignored is None:
         return GIT_ABSENT
     if not ignored:
         return GIT_OWNED
-    if _has_tracked_descendant(repository, path):
+    if _has_tracked_descendant(repository, candidate):
         return GIT_OWNED
     return GIT_IGNORED
 
@@ -278,7 +294,7 @@ def repository_root(path: Path) -> Path | None:
     output = _run(["rev-parse", "--show-toplevel"], directory=path, limit=1 << 16)
     if not output:
         return None
-    try:
-        return Path(output.decode("utf-8").strip())
-    except UnicodeError:
-        return None
+    # Git terminates the path with one newline; strip only that, so a worktree
+    # whose name ends in a space keeps it. ``fsdecode`` matches how the path is
+    # stored rather than assuming UTF-8.
+    return Path(os.fsdecode(output.removesuffix(b"\n")))

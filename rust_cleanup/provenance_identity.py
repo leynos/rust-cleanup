@@ -18,12 +18,16 @@ This adapter is deliberately narrow, and it fails closed:
 - ``open_by_handle_at`` is never called: it needs ``CAP_DAC_READ_SEARCH`` and
   could be used to open a file the process could not otherwise reach. Only
   ``name_to_handle_at`` is used, which is unprivileged.
-- An absent ``ctypes``, a missing symbol, an unsupported filesystem, or an
-  unreadable path reports ``None``, so the caller leaves no record and requires
-  two live families instead.
+- A missing symbol, an unsupported filesystem, a directory that changes during
+  the read, or an unreadable path reports ``None``, so the caller leaves no
+  record and requires two live families instead.
 
-The binding is imported lazily and cached, so importing this module costs
-nothing on a platform without Linux's ``name_to_handle_at``.
+The module imports ``ctypes`` at the top, so it requires a CPython build that
+includes the ``ctypes`` module, which is the default on Linux. A build compiled
+without ``ctypes`` cannot import this module; that configuration is not
+supported, and the runner records it as such rather than as a silent decline.
+The libc binding itself is resolved lazily and cached, so importing the module
+costs nothing until an identity is actually read.
 """
 
 import ctypes
@@ -31,6 +35,7 @@ import ctypes.util
 import dataclasses
 import os
 import stat
+import sys
 import typing as typ
 
 if typ.TYPE_CHECKING:
@@ -52,11 +57,13 @@ _AT_FDCWD = -100
 
 
 class _FileHandle(ctypes.Structure):
-    """The kernel's ``struct file_handle`` with a full-size opaque buffer."""
+    """The kernel's ``struct file_handle`` with a full-size buffer."""
 
-    # ctypes reads ``_fields_`` from the class body, so an unused-variable
-    # checker cannot see that it is the structure's definition. The exception is
-    # recorded in ``pyproject.toml`` under ``tool.skylos.whitelist.documented``.
+    # ctypes reads ``_fields_`` from the class body. An unused-variable checker
+    # cannot see that it is the definition, and a mutable-default checker reads
+    # the list as a shared default; both are required by the ctypes protocol.
+    # The exception is recorded in ``pyproject.toml`` under
+    # ``tool.skylos.whitelist.documented``.
     _fields_ = [
         ("handle_bytes", ctypes.c_uint),
         ("handle_type", ctypes.c_int),
@@ -118,7 +125,7 @@ def _load() -> _Handles | None:
     name_to_handle.argtypes = [
         ctypes.c_int,
         ctypes.c_char_p,
-        ctypes.POINTER(_FileHandle),
+        ctypes.POINTER(_FileHandle),  # type: ignore[arg-type] - ctypes may be absent.
         ctypes.POINTER(ctypes.c_int),
         ctypes.c_int,
     ]
@@ -191,7 +198,7 @@ def _handle_bytes(path: Path) -> tuple[int, int, bytes] | None:
         result = handles.name_to_handle_at(
             _AT_FDCWD,
             os.fsencode(path),
-            ctypes.byref(handle),
+            ctypes.byref(handle),  # type: ignore[arg-type] - ctypes may be absent.
             ctypes.byref(mount_id),
             0,
         )
@@ -210,8 +217,31 @@ def _handle_bytes(path: Path) -> tuple[int, int, bytes] | None:
     )
 
 
+def _pinned_status(path: Path) -> os.stat_result | None:
+    """Return the directory's status, refusing a link or non-directory.
+
+    Returns
+    -------
+    os.stat_result | None
+        The status of a real directory, or ``None`` when the path is a link,
+        is not a directory, or cannot be inspected.
+    """
+    try:
+        status = path.stat(follow_symlinks=False)
+    except OSError:
+        return None
+    return status if stat.S_ISDIR(status.st_mode) else None
+
+
 def directory_identity(path: Path) -> DirectoryIdentity | None:
     """Return the ext4 generation-bearing identity of one directory.
+
+    The filesystem type, the directory status, and the file handle are three
+    separate kernel lookups. A mount or replacement between them could combine
+    the old device with the new inode and generation. The status is therefore
+    read again after the handle query and must be unchanged, or no identity is
+    returned: a caller treats ``None`` as "cannot be recorded", never as
+    "matches anything".
 
     Parameters
     ----------
@@ -222,8 +252,7 @@ def directory_identity(path: Path) -> DirectoryIdentity | None:
     -------
     DirectoryIdentity | None
         The identity, or ``None`` when the directory is a link, is not on an
-        ext4 filesystem, or the kernel cannot answer. A caller treats ``None``
-        as "cannot be recorded", never as "matches anything".
+        ext4 filesystem, changes during the read, or the kernel cannot answer.
 
     Examples
     --------
@@ -232,16 +261,18 @@ def directory_identity(path: Path) -> DirectoryIdentity | None:
     """
     if _filesystem_type(path) != EXT4_SUPER_MAGIC:
         return None
-    try:
-        status = path.stat(follow_symlinks=False)
-    except OSError:
-        return None
-    if not stat.S_ISDIR(status.st_mode):
+    status = _pinned_status(path)
+    if status is None:
         return None
     handle = _handle_bytes(path)
     if handle is None:
         return None
+    if _pinned_status(path) != status:
+        # The pathnames described different objects between the lookups.
+        return None
     handle_type, _mount_id, raw = handle
-    inode = int.from_bytes(raw[:4], "little")
-    generation = int.from_bytes(raw[4:], "little")
+    # The kernel writes the inode and generation as native 32-bit words, so
+    # both sides of the pair decode in the host's byte order.
+    inode = int.from_bytes(raw[:4], sys.byteorder)
+    generation = int.from_bytes(raw[4:], sys.byteorder)
     return DirectoryIdentity(status.st_dev, inode, generation, handle_type)

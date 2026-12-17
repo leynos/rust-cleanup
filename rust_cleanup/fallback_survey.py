@@ -130,23 +130,23 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
         survey.unreadable = True
 
 
-def _crosses_device(child: Path, device: int) -> bool:
-    """Report whether ``child`` is a directory on another device.
+def _entry_device(child: Path, device: int, survey: _Survey) -> bool:
+    """Compare one entry's device with the candidate's, recording a failure.
 
-    Only directories need checking: a mount point is a directory, so a file
-    cannot sit on a different device from the directory that holds it.
+    A bind mount can make even a regular file live on another device, so every
+    entry is checked rather than only directories. An entry that cannot be
+    inspected is an unreadable tree, not evidence of a foreign device.
 
     Returns
     -------
     bool
-        Whether the entry is a directory whose device differs from ``device``.
+        Whether the entry is on a device different from ``device``.
     """
     try:
         return os.lstat(child).st_dev != device
     except OSError:
-        # An entry that cannot be inspected is treated as foreign, which
-        # protects the candidate instead of silently accepting it.
-        return True
+        survey.unreadable = True
+        return False
 
 
 def _walk(root: Path, device: int, survey: _Survey) -> None:
@@ -204,13 +204,14 @@ def _child_directories(
         if entry.is_symlink:
             survey.has_symlink = True
             return None
-        if not entry.is_dir:
-            continue
         child = directory / entry.name
-        if _crosses_device(child, device):
+        if _entry_device(child, device, survey):
             survey.has_cross_device = True
             return None
-        below.append(child)
+        if survey.unreadable:
+            return None
+        if entry.is_dir:
+            below.append(child)
     return below
 
 
@@ -336,8 +337,9 @@ def survey(
         _walk(path, device, accumulator)
     matched = not accumulator.vetoed and _record_matched(path, records)
     evidence_units = len(accumulator.families) + int(matched)
+    query = git_ownership if ownership is None else ownership
     return FallbackObservation(
-        git=_git_view_at(path, accumulator, evidence_units, ownership or git_ownership),
+        git=_git_view_at(path, accumulator, evidence_units, query),
         has_source_marker=accumulator.has_source_marker,
         has_repository=accumulator.has_repository,
         has_symlink=accumulator.has_symlink,

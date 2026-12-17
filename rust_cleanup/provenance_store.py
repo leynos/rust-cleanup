@@ -37,6 +37,8 @@ from rust_cleanup.state import default_state_path
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.provenance_identity import DirectoryIdentity
+
 PROVENANCE_DIR_NAME = "provenance"
 RECORD_SUFFIX = ".json"
 _RECORD_VERSION = 1
@@ -198,7 +200,9 @@ class ProvenanceStore:
             return None
         return _decode(data)
 
-    def enrol(self, directory: Path) -> OutputRecord | None:
+    def enrol(
+        self, directory: Path, identity: DirectoryIdentity | None = None
+    ) -> OutputRecord | None:
         """Record ``directory`` as verified output, if it can be identified.
 
         Enrolment is idempotent: a matching record is left untouched, and a
@@ -210,6 +214,10 @@ class ProvenanceStore:
         ----------
         directory : pathlib.Path
             Directory just verified as Cargo output.
+        identity : DirectoryIdentity | None, default=None
+            The identity a caller already verified, or ``None`` to read it now.
+            Passing it ties the record to the directory the caller checked, so
+            a replacement between the check and this call is not recorded.
 
         Returns
         -------
@@ -217,7 +225,7 @@ class ProvenanceStore:
             The record now stored, or ``None`` when the directory cannot be
             identified or the record cannot be written.
         """
-        record = record_for(directory)
+        record = record_for(directory, identity)
         if record is None:
             return None
         existing = self.read(record.path)
@@ -253,12 +261,17 @@ class ProvenanceStore:
         bool
             Whether the final record now holds the intended content.
         """
+        encoded = _encode(record)
+        if len(encoded) > _MAX_RECORD_BYTES:
+            # A path long enough to exceed the cap after JSON escaping cannot
+            # round-trip through ``read``, so it is never published.
+            return False
         handle = open_temporary(descriptor, temporary)
         if handle is None:
             return False
         written = False
         try:
-            written = write_all(handle, _encode(record))
+            written = write_all(handle, encoded)
             if written:
                 os.fsync(handle)
         except OSError:
@@ -293,23 +306,35 @@ class ProvenanceStore:
             return False
         return True
 
-    def retire(self, directory: Path) -> None:
+    def retire(self, directory: Path) -> bool:
         """Remove the record for ``directory``, if one exists.
 
         Retirement is best-effort and silent: a record that cannot be removed
-        is stale rather than dangerous, because revalidation rejects it.
+        is stale rather than dangerous, because revalidation rejects it. The
+        return value reports whether a removal actually succeeded, so a caller
+        counting retirements does not count a failed unlink.
 
         Parameters
         ----------
         directory : pathlib.Path
             Candidate whose record is retired.
+
+        Returns
+        -------
+        bool
+            Whether the record file was removed (or was already absent).
         """
         try:
             canonical = directory.resolve(strict=False)
         except OSError, RuntimeError:
-            return
-        with contextlib.suppress(OSError):
+            return False
+        try:
             (self.directory / _record_name(canonical)).unlink()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        return True
 
 
 def retire_stale(store: ProvenanceStore, directories: cabc.Iterable[Path]) -> int:
@@ -330,7 +355,9 @@ def retire_stale(store: ProvenanceStore, directories: cabc.Iterable[Path]) -> in
     retired = 0
     for directory in directories:
         check = revalidate(store.read(directory), directory)
-        if check.reason in {RECORD_MISSING, RECORD_IDENTITY_CHANGED}:
-            store.retire(directory)
+        reason = check.reason
+        if reason in {RECORD_MISSING, RECORD_IDENTITY_CHANGED} and store.retire(
+            directory
+        ):
             retired += 1
     return retired

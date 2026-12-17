@@ -131,7 +131,14 @@ def is_dep_info(data: bytes | None) -> bool:
         text = data.decode("utf-8")
     except UnicodeError:
         return False
-    return _DEP_INFO_TARGET.match(text.split("\n", 1)[0]) is not None
+    # Require the complete first line. A prefix read can end mid-token, so a
+    # line without its terminator cannot prove the last dependency is a ``.rs``
+    # file: ``x.rmeta: aaa.rs.txt`` would otherwise match on the truncated
+    # ``...aaa.rs``.
+    first_line, separator, _rest = text.partition("\n")
+    if not separator:
+        return False
+    return _DEP_INFO_TARGET.match(first_line) is not None
 
 
 def _holds_fingerprint_record(record: Path) -> bool:

@@ -672,6 +672,9 @@ reason = "The at-cap and over-cap record cases differ only in one byte of paddin
 [[tool.duplication_gate.allow]]
 members = ["tests/test_identity_faults.py", "tests/test_provenance_identity.py"]
 reason = "The refused-query and non-ext cases assert distinct fail-closed outcomes of the same adapter; the missing-path case is shared with the sibling identity suite because both prove the same refusal. Imported locations: tests/test_identity_faults.py:73-105, tests/test_provenance_identity.py:105-109. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/fallback_support.py", "tests/test_fallback_sweep.py"]
+reason = "The shared helper and one ad-hoc mutation both call shutil.rmtree on the fingerprint container; the overlap is a single library call, not duplicated logic. Imported locations: tests/fallback_support.py:170, tests/test_fallback_sweep.py:159. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

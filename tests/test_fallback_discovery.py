@@ -261,10 +261,16 @@ def _descend_chain(start: Path, *, extent: int) -> int:
     reached = 0
     try:
         for index in range(extent):
-            os.mkdir(f"level{index}", dir_fd=current)
-            child = os.open(
-                f"level{index}", os.O_RDONLY | os.O_DIRECTORY, dir_fd=current
-            )
+            try:
+                os.mkdir(f"level{index}", dir_fd=current)
+                child = os.open(
+                    f"level{index}", os.O_RDONLY | os.O_DIRECTORY, dir_fd=current
+                )
+            except OSError:
+                # A depth or PATH_MAX limit bounds the chain; report how far it
+                # got so the caller can skip rather than fail for the wrong
+                # reason.
+                break
             os.close(current)
             current = child
             reached += 1

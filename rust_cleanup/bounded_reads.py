@@ -112,7 +112,13 @@ def opened_regular(path: Path) -> cabc.Iterator[int | None]:
         yield None
         return
     try:
-        yield descriptor if stat.S_ISREG(os.fstat(descriptor).st_mode) else None
+        try:
+            is_regular = stat.S_ISREG(os.fstat(descriptor).st_mode)
+        except OSError:
+            # An inspection failure is an unreadable entry, not an exception:
+            # every caller treats ``None`` as absent evidence.
+            is_regular = False
+        yield descriptor if is_regular else None
     finally:
         _close_quietly(descriptor)
 

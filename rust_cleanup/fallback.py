@@ -293,8 +293,9 @@ def fallback_check(path: Path) -> str | None:
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> fallback_check(Path("/nonexistent/candidate"))
-    'fallback-not-git-ignored'
+    'fallback-unreadable'
     """
     from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
 
