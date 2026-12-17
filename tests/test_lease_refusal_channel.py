@@ -172,6 +172,9 @@ def test_a_marker_duplicating_stdout_is_a_usage_error(
     assert completed.returncode == EXIT_REFUSED, (
         "a marker duplicating stdout was accepted"
     )
+    assert b"shares a standard stream" in completed.stderr, (
+        "the parser did not name the shared standard stream"
+    )
 
 
 def test_a_refusal_survives_a_closed_standard_error(
