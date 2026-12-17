@@ -938,13 +938,18 @@ build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 ### 12.3. Cleanup-side exclusive leases
 
 Planning inspects the kernel lock table without writing registry state and
-records `lease-held` or `lease-unknown`. Reclamation acquires the exclusive
-lease without waiting, records either reason when it cannot, and otherwise
-holds the lease until the removal returns. Under the lease it revalidates the
-recorded device and inode, then the fresh build detector, Cargo lock, activity
-snapshot, Cargo evidence, and scope. The existing checks remain for unmanaged
-callers. Pressure and critical modes change which unleased trees are eligible,
-never whether a leased tree may be removed.
+records `lease-held` or `lease-unknown`. The table is read in pieces that can
+shift past a lock taken or dropped meanwhile, so a table longer than one `read`
+is read several times with different read sizes and merged; the result is a
+forecast that makes a miss unlikely but not impossible
+([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-17)).
+Deletion never relies on it. Reclamation acquires the exclusive lease without
+waiting, records either reason when it cannot, and otherwise holds the lease
+until the removal returns. Under the lease it revalidates the recorded device
+and inode, then the fresh build detector, Cargo lock, activity snapshot, Cargo
+evidence, and scope. The existing checks remain for unmanaged callers. Pressure
+and critical modes change which unleased trees are eligible, never whether a
+leased tree may be removed.
 
 ### 12.4. Receipts and telemetry
 
