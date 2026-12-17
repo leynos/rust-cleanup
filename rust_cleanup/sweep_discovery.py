@@ -35,7 +35,10 @@ OMIT_OUTSIDE_ROOT = "outside-root"
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
-def scan_roots(roots: cabc.Sequence[Path]) -> discovery.DiscoveryScan:
+def scan_roots(
+    roots: cabc.Sequence[Path],
+    fallback_check: discovery.FallbackChecker | None = None,
+) -> discovery.DiscoveryScan:
     """Scan every effective root, aggregating targets, omissions, and failures.
 
     A missing root is a selection concern rather than a traversal failure, so
@@ -46,6 +49,9 @@ def scan_roots(roots: cabc.Sequence[Path]) -> discovery.DiscoveryScan:
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
         Effective scan roots to walk.
+    fallback_check : discovery.FallbackChecker | None, default=None
+        Independent-evidence fallback applied to each declined candidate, or
+        ``None`` to apply the base rule alone.
 
     Returns
     -------
@@ -61,7 +67,7 @@ def scan_roots(roots: cabc.Sequence[Path]) -> discovery.DiscoveryScan:
     omissions: list[discovery.Omission] = []
     failures = 0
     for root in roots:
-        scan = discovery.scan_target_dirs(root)
+        scan = discovery.scan_target_dirs(root, fallback_check)
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
         failures += scan.failures
