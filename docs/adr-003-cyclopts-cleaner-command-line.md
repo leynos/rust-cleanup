@@ -82,6 +82,8 @@ arguments mean and imports the parser module only when `main` runs, so
 
 ## Consequences
 
-The package now needs network access to install its dependencies, which `uv` and
-`pip` already do for the development environment. A deployment that copies the
-source and runs `uv tool install` resolves them from the lockfile.
+Installing the package now resolves Cyclopts and its runtime dependencies
+(including `attrs`, `rich`, and `pygments`) as well as the package itself. A
+deployment that copies the source and runs `uv tool install` resolves them from
+the lockfile. An offline or air-gapped host needs those wheels in a local index
+or cache first.

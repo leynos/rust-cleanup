@@ -454,7 +454,7 @@ it does not replace current whole-target safety checks with a new model.
 | Apply policy per filesystem.                            | Use one global capacity reading and deletion order.  | Capacity belongs to a backing filesystem; output on another device cannot satisfy its recovery target.                       |
 | Persist hysteretic modes.                               | Select a mode from one reading on every invocation.  | Separate entry and recovery thresholds prevent immediate downgrades near a boundary; state becomes part of the policy input. |
 | Recheck several independent signals.                    | Trust discovery-time age alone.                      | Detects several changes before removal; still leaves a final concurrent-mutation interval.                                   |
-| Use injected standard-library adapters.                 | Require Cargo subprocesses or a background service.  | Keeps the runtime dependencies to the command-line parser alone and supports controlled verification of failures.            |
+| Use injected standard-library adapters.                 | Require Cargo subprocesses or a background service.  | Keeps Cyclopts as the only direct runtime dependency and supports controlled verification of failures.                       |
 | Emit bounded events beside human diagnostics.           | Serialize arbitrary diagnostic objects as telemetry. | Provides fixed aggregate records without copying paths or raw exceptions into the event schema.                              |
 
 ## 11. Proposed combined target and artefact cleanup
