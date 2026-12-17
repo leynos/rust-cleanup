@@ -269,8 +269,8 @@ Keep that distinction when adding discovery code:
   not add a convenience wrapper that returns a bare target list; a list looks
   complete even when the scan that produced it was not, and the caller least
   likely to look for a failure count is the one about to delete what the list
-  contains. This is why `find_target_dirs` was removed rather than repaired,
-  as issue 57 decided.[^57]
+  contains. This is why `find_target_dirs` was removed rather than repaired, as
+  issue 57 decided.[^57]
 - A caller that only lists paths reads `scan.targets`. A caller that deletes
   reads `scan.complete` first.
 - Do not fold an omission into `failures`. Declining a candidate is a
