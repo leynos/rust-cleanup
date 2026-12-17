@@ -5,8 +5,8 @@ This draft delivers the
 on top of the existing whole-target implementation. It targets
 space-constrained hosts with many parallel Rust coding agents. The current
 command does not yet prune individual artefact groups.
-[ADR 001](adr-001-combined-target-and-artefact-cleanup.md) is proposed;
-ratification and compatibility evidence are delivery gates.
+[ADR 001](adr-001-combined-target-and-artefact-cleanup.md) is accepted;
+compatibility evidence remains a delivery gate.
 
 The roadmap follows Goals, Ideas, Steps, and Tasks (GIST). Each phase states a
 falsifiable idea, each step answers a delivery question, and each checkbox is a
@@ -18,15 +18,15 @@ implementation tasks include relevant unit and behavioural verification;
 combination and end-to-end suites are separate delivery tasks where they span
 several boundaries.
 
-The completed feature runs both strategies in one pass by default. Artefact TTL
-inherits the effective normal, pressure, or critical cleanup TTL unless
-explicitly overridden. Development previews may remain opt-in until the release
+The completed feature runs both strategies in one pass by default. Artefact age
+is whole days, `2d` by default, independent of the normal, pressure, or
+critical cleanup TTL. Development previews may remain opt-in until the release
 gate establishes safe combined operation.
 
 | Requirement                                   | Principal delivery tasks |
 | --------------------------------------------- | ------------------------ |
 | R1–R2: shared invocation and inventory        | 2.1.1, 2.2.2, 4.2.2      |
-| R3: inherited TTL                             | 2.2.1, 4.1.2             |
+| R3: whole-day artefact age                    | 2.2.1, 4.1.2             |
 | R4: disjoint operations                       | 2.2.2, 3.2.1, 4.2.1      |
 | R5: retained-target reclamation               | 2.1.2, 3.2.1             |
 | R6: acquired build guard                      | 1.2.1, 3.1.1, 4.2.2      |
@@ -50,7 +50,7 @@ are conservative, and what the public compatibility promise includes. Its
 outcome constrains every implementation slice. See design-doc.md §§11.1–11.4
 and ADR 001.
 
-- [ ] 1.1.1. Ratify ADR 001 and the initial compatibility scope.
+- [x] 1.1.1. Ratify ADR 001 and the initial compatibility scope.
   - See [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) and
     [design §11.2](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary).
   - Success: an accepted decision identifies supported profile shapes,
@@ -62,9 +62,10 @@ and ADR 001.
   - See
     [design §§11.3–11.4](design-doc.md#113-retention-policy-and-proposed-configuration)
     and [contract cases](design/combined-sweep-cases.json).
-  - Success: inherited and explicit TTLs, age equality, invalidated-parent
-    suppression, legacy activity adapters, and separate counters have one
-    unambiguous representation.
+  - Success: the default and explicit whole-day limits, age equality,
+    invalidated-parent suppression, legacy activity adapters, and separate
+    counters have one unambiguous representation. Cases that assume an inherited
+    TTL are rewritten: all `ttl_cases` and the sub-day `age_cases`.
 
 ### 1.2. Prove the Cargo and filesystem evidence is usable
 
@@ -90,6 +91,10 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     upstream eligible sets; intentional orphan/empty/unknown differences are
     labelled. Capture planning walks, process snapshots, peak memory, and
     reclamation latency on a synthetic many-agent layout for later comparison.
+    Record evidence that atime detection and selection behave correctly on the
+    common Linux filesystems and access-time modes, including mount-ID lookup on
+    btrfs subvolumes and bind mounts. This tests the feature; it does not decide
+    where users may run it.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 
@@ -190,24 +195,27 @@ planner. See design-doc.md §11.4.
     [design §§11.2–11.4](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary).
   - Success: supported direct, custom, and target-triple profiles match the
     pinned time-selection corpus. Orphans, links, cross-device members, empty
-    fingerprints, and unsupported atime/layout evidence remain unselected.
+    fingerprints, and unsupported atime/layout evidence remain unselected. A
+    sweep that admits a target through the partial-output fallback leaves every
+    fingerprint access time unchanged, or reports that target's access-time
+    evidence as unavailable.
 
-### 2.2. Make inherited retention and disjoint plans inspectable
+### 2.2. Make artefact retention and disjoint plans inspectable
 
 This step answers whether operators can understand the eventual mutation scope
 from one CLI invocation. It informs the destructive slice while keeping its
 implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
 
-- [ ] 2.2.1. Implement artefact configuration and CLI overrides with late TTL
-  inheritance and additive day-duration parsing.
+- [ ] 2.2.1. Implement artefact configuration and CLI overrides with whole-day
+  limits and additive day-duration parsing.
   - Requires 1.1.2, 1.3.4, and 2.1.1.
   - See
     [design §11.3](design-doc.md#113-retention-policy-and-proposed-configuration)
     and [proposed policy](design/artefact-policy-proposal.toml).
-  - Success: missing artefact TTL follows customized normal, pressure, and
-    critical settings, including CLI changes; explicit `7d` means 604,800
-    seconds. Invalid input fails before mutation, and rollback switches have
-    deterministic precedence.
+  - Success: the default artefact age limit is `2d` in every mode and under
+    customized or CLI-changed mode TTLs; explicit `7d` means 604,800 seconds.
+    A sub-day unit and invalid input fail before mutation, and rollback
+    switches have deterministic precedence.
 - [ ] 2.2.2. Deliver a combined CLI dry run with disjoint whole-target and group
   plans and separately labelled planned counts.
   - Requires 2.1.2 and 2.2.1.
@@ -299,14 +307,14 @@ It unlocks the completed feature's pressure behaviour. See design-doc.md §11.5.
     later groups, equality does not recover, and an unreadable reread stops the
     filesystem unresolved. A partially failed attempt still triggers a reread.
 - [ ] 4.1.2. Preserve filesystem isolation, mode persistence, and TTL
-      inheritance
+      independence
   throughout mixed-operation recovery.
   - Requires 4.1.1 and 2.2.1.
   - See
     [design §§5 and 11.3–11.5](design-doc.md#5-pressure-policy-and-persisted-state).
   - Success: one filesystem's recovery or failure does not alter another's
     budget; selected-mode state retains its existing format. Custom and default
-    pressure TTLs apply equally to inherited artefact retention.
+    pressure TTLs leave the artefact age limit unchanged.
 
 ### 4.2. Demonstrate concurrency, interaction coverage, and resource cost
 
@@ -337,7 +345,7 @@ any performance work needed before default activation. See design-doc.md
 ## 5. Activate the combined pass through the existing deployment
 
 Idea: if ordinary commands and the existing systemd timer can enable combined
-cleanup with inherited TTLs and a verified rollback, operators can adopt it
+cleanup with day-based TTLs and a verified rollback, operators can adopt it
 without introducing a second scheduled cleaner or hiding unresolved pressure.
 
 ### 5.1. Establish the default-on release and rollback contract
@@ -352,7 +360,9 @@ See design-doc.md §§11.3 and 11.8.
   - See
     [design §11.8](design-doc.md#118-reporting-compatibility-and-deployment).
   - Success: existing configurations and the ordinary command select both
-    strategies with the same effective TTL. `enabled = false` and
+    strategies, each under its own limits: artefact groups use the `2d` default
+    age in every mode, and whole-target cutoffs are unchanged. The two limits
+    need not be equal. `enabled = false` and
     `--no-artefacts` restore whole-target-only behaviour; working examples and
     the users' guide describe implemented flags rather than proposed ones.
 - [ ] 5.1.2. Extend opt-in systemd acceptance to exercise one combined scheduled
@@ -367,7 +377,7 @@ See design-doc.md §§11.3 and 11.8.
 
 ## 6. Evaluate extensions after the combined policy is established
 
-Idea: if the inherited-TTL combined pass is already safe to operate, additional
+Idea: if the day-based combined pass is already safe to operate, additional
 eviction policies can be judged independently instead of delaying or silently
 broadening the requested cleanup semantics. These tasks are deferred decision
 gates, not part of the core release acceptance.

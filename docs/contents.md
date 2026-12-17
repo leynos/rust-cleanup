@@ -33,16 +33,16 @@ engineering references.
   publish bounded telemetry over StatsD to a host-local exporter.
 - [Accepted ADR 002](adr-002-process-lifetime-build-tree-leases.md) records the
   process-lifetime lease protocol shared by managed builds and the cleaner.
+- [Accepted ADR 001](adr-001-combined-target-and-artefact-cleanup.md) compares
+  integration choices and records the accepted shared-inventory design.
 - [Accepted ADR 004](adr-004-conservative-partial-output-evidence.md) records
   the conservative fallback for partially cleaned output and its provenance
   lifecycle.
 - [Accepted ADR 005](adr-005-cyclopts-cleaner-command-line.md) records the
   move of the cleaner's command line to Cyclopts and the first direct runtime
   dependency.
-- [Proposed ADR 001](adr-001-combined-target-and-artefact-cleanup.md) compares
-  integration choices and records the proposed shared-inventory design.
 - [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL
-  inheritance and an explicit day-based override; it is not a current config.
+  in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
 
