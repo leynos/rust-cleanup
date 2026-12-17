@@ -95,12 +95,29 @@ class UdpSender:
             If the endpoint has not been resolved and cannot be, or the
             datagram cannot be sent.
         """  # ruff: ignore[docstring-extraneous-exception] - raised by socket calls.
-        family, address = self.resolved()
+        self.resolve()
+        family, address = self.address
         with socket.socket(family, socket.SOCK_DGRAM) as datagram:
             datagram.sendto(payload, address)  # type: ignore[arg-type] - resolved.
 
-    def resolved(self) -> Address:
-        """Return the resolved address, resolving the endpoint if needed.
+    def resolve(self) -> None:
+        """Resolve the endpoint now, if it has not been resolved already.
+
+        A command rather than an accessor, because it performs the name lookup
+        and its budget wait. :attr:`address` is the pure accessor that reports
+        the result.
+
+        Raises
+        ------
+        OSError
+            If the endpoint cannot be resolved.
+        """  # ruff: ignore[docstring-extraneous-exception] - raised by _resolve.
+        if self._address is None and not self._resolution_failed:
+            self._address = self._resolve()
+
+    @property
+    def address(self) -> Address:
+        """The resolved address, resolving the endpoint if it is not resolved yet.
 
         A failed resolution is remembered for the rest of the invocation. A
         sweep emits one datagram per series, so retrying a name the resolver
@@ -290,5 +307,5 @@ def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
     True
     """  # ruff: ignore[docstring-extraneous-exception] - raised by UdpSender.resolved.
     sender = UdpSender(endpoint)
-    sender.resolved()
+    sender.resolve()
     return sender

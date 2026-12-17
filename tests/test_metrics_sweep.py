@@ -181,3 +181,9 @@ def test_a_failed_resolution_is_not_retried_for_later_lines(
     assert lookups == ["collector..local"], (
         f"the resolver was consulted {len(lookups)} times for one name"
     )
+    warnings = [
+        record
+        for record in caplog.records
+        if record.name == "rust_cleanup.metrics" and record.levelname == "WARNING"
+    ]
+    assert len(warnings) == 1, "the sink did not warn exactly once for the batch"

@@ -7,9 +7,12 @@ non-numeric or non-finite counter, a forged label value, and any value that
 could name a path or a secret.
 """
 
+import math
 import typing as typ
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from rust_cleanup.observability import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
 from rust_cleanup.statsd_lines import (
@@ -297,4 +300,57 @@ def test_the_dry_run_flag_is_written_as_its_boolean_value(
 
     assert _tags(lines[0])["dry_run"] == tagged, (
         f"a {flag!r} flag was tagged {_tags(lines[0])['dry_run']!r}"
+    )
+
+
+@given(st.integers())
+def test_render_never_emits_a_negative_or_oversized_counter(value: int) -> None:
+    """Any integer outside the vocabulary bound is dropped, never written.
+
+    The renderer is the last guard before the exporter, so no integer, however
+    large or negative, may become a metric line.
+    """
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "deleted": value,
+    })
+
+    written = [line for line in lines if ".deleted:" in line]
+    if 0 <= value <= 10**12:
+        assert written, "a bounded counter was dropped"
+    else:
+        assert not written, f"an out-of-range value was written: {value!r}"
+
+
+@given(st.floats(allow_nan=True, allow_infinity=True))
+def test_render_never_emits_a_non_finite_timer(value: float) -> None:
+    """A NaN or infinite duration is dropped, so a parser never sees it."""
+    durations = _duration_lines(value)
+    if math.isfinite(value) and 0 <= value <= 10**12:
+        assert durations, "an in-range finite duration was dropped"
+    else:
+        assert not durations, f"an out-of-range duration was written: {value!r}"
+
+
+@given(
+    outcome=st.text(min_size=1),
+    mode=st.text(min_size=1),
+)
+def test_an_out_of_vocabulary_label_is_always_replaced_by_unset(
+    outcome: str, mode: str
+) -> None:
+    """Any label text outside its vocabulary becomes the unset sentinel."""
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "outcome": outcome,
+        "mode": mode,
+    })
+
+    assert _tags(lines[0])["outcome"] == (
+        outcome if outcome in OUTCOMES else UNSET_LABEL
+    ), f"the outcome tag changed for {outcome!r}"
+    assert _tags(lines[0])["mode"] == (mode if mode in MODES else UNSET_LABEL), (
+        f"the mode tag changed for {mode!r}"
     )
