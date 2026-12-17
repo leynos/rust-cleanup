@@ -186,7 +186,7 @@ def _collect(
     config: typ.Annotated[
         Path | None, Parameter(help="TOML configuration path")
     ] = None,
-    overrides: PolicyOverrides = PolicyOverrides(),  # ruff: ignore[function-call-in-default-argument] - frozen and immutable.
+    overrides: PolicyOverrides | None = None,
 ) -> CliArguments:
     """Gather the parsed command line; Cyclopts calls this once per invocation.
 
@@ -200,7 +200,7 @@ def _collect(
         dry_run=dry_run,
         verbose=verbose,
         config=config,
-        overrides=overrides,
+        overrides=PolicyOverrides() if overrides is None else overrides,
     )
 
 
