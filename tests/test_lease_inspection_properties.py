@@ -61,7 +61,7 @@ def _flock_inodes(entries: cabc.Sequence[tuple[str, int]]) -> frozenset[str]:
     return frozenset(str(inode) for kind, inode in entries if kind == "FLOCK")
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class _Pass:
     """One generated read of the table.
 
