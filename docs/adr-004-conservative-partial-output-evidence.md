@@ -100,6 +100,16 @@ generation-bearing handle, never calls the privileged `open_by_handle_at`, and
 refuses rather than downgrades when the platform cannot answer. That keeps the
 record safe to rely on and keeps the runtime free of new dependencies.
 
+The adapter reaches the kernel through `ctypes`, which the project's review
+guidance otherwise avoids. This is a deliberate, recorded exception authorized
+by the issue's coding plan, which asks for a "Linux identity adapter" using "no
+privileged handle-open operation": the standard library offers no other route
+to the inode generation, and an inode-only comparison is forbidden because it
+cannot detect a replacement. The binding calls two fixed libc symbols with
+fixed signatures, resolves them lazily, and fails closed on any platform that
+lacks them, so the exposure is narrow. Withdrawing the provenance feature is
+the only alternative to keeping it.
+
 [^1]: Issue #58, "Recognize partially cleaned Cargo output with conservative
     fallback evidence".
 [^2]: [Design §4](design-doc.md#4-configuration-roots-and-discovery) and
