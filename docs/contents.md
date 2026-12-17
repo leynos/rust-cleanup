@@ -29,10 +29,15 @@ engineering references.
 
 - [Draft roadmap](roadmap.md) sequences combined target and artefact cleanup
   through compatibility, preview, mutation, pressure, and deployment gates.
+- [Accepted ADR 003](adr-003-statsd-metrics-export.md) records the choice to
+  publish bounded telemetry over StatsD to a host-local exporter.
 - [Accepted ADR 002](adr-002-process-lifetime-build-tree-leases.md) records the
   process-lifetime lease protocol shared by managed builds and the cleaner.
 - [Accepted ADR 001](adr-001-combined-target-and-artefact-cleanup.md) compares
   integration choices and records the accepted shared-inventory design.
+- [Accepted ADR 004](adr-004-conservative-partial-output-evidence.md) records
+  the conservative fallback for partially cleaned output and its provenance
+  lifecycle.
 - [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify

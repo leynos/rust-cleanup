@@ -29,6 +29,9 @@ if typ.TYPE_CHECKING:
 
 CARGO_INFO = ".rustc_info.json"
 
+# Cargo writes this marker only when it creates the target directory itself.
+CACHEDIR_TAG = "CACHEDIR.TAG"
+
 # One of these inside a profile is enough to prove Cargo owns the directory.
 PROFILE_ARTEFACTS = frozenset({".cargo-lock", ".fingerprint", "deps", "build"})
 
@@ -40,6 +43,13 @@ OMIT_UNMARKED = "unmarked-no-evidence"
 OMIT_LOOKALIKE = "lookalike"
 OMIT_SYMLINK = "symlink"
 OMIT_SOURCE = "source-tree"
+
+# Declines the conservative fallback may reconsider. The base rule refuses these
+# because the layout it needs is gone; that is exactly the partial-cleanup case
+# the fallback exists for. Every other base decline - a symbolic link or a
+# source tree - is final, because no additional evidence makes a checkout or a
+# link disposable output.
+RECONSIDERABLE = frozenset({OMIT_UNMARKED, OMIT_LOOKALIKE})
 
 
 def _names(directory: Path) -> set[str]:

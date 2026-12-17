@@ -20,8 +20,10 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.cargo_locks import LockProbe
+    from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.filesystem import DirectoryDeleter, IdentityGetter, UsageGetter
     from rust_cleanup.observability import EventPort
+    from rust_cleanup.provenance_store import ProvenanceStore
     from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import (
         ActiveBuildDetector,
@@ -69,6 +71,15 @@ class CleanupRun:
     evidence : EvidenceChecker | None
         Discovery-evidence port for the pre-deletion re-check, or ``None`` to
         reapply the default acceptance rule.
+    fallback : FallbackChecker | None
+        Independent-evidence fallback for candidates the base rule declined.
+        ``None`` surveys the real tree, so the fallback is on by default.
+        Injecting one keeps policy tests deterministic without touching Git or
+        the filesystem.
+    provenance : ProvenanceStore | None
+        Store of verified output records, or ``None`` for a store beside the
+        persisted mode state. A store lets a revalidated record substitute for
+        one artefact family.
     scope_resolver : ScopeResolver | None
         Live-scope port for the pre-deletion re-check, or ``None`` to resolve
         the default filesystem containment.
@@ -111,6 +122,8 @@ class CleanupRun:
     )
     receipts: ReceiptPort | None = dataclasses.field(default=None, kw_only=True)
     evidence: EvidenceChecker | None = None
+    fallback: FallbackChecker | None = dataclasses.field(default=None, kw_only=True)
+    provenance: ProvenanceStore | None = dataclasses.field(default=None, kw_only=True)
     scope_resolver: ScopeResolver | None = None
     usage_getter: UsageGetter | None = None
     identity_getter: IdentityGetter | None = None

@@ -24,6 +24,8 @@ ignore = [
   # External environment variables retain their published spelling.
   '\bNO_COLOR\b',
   '\bCARGO_TERM_COLOR\b',
+  # `statsd_exporter` mapping key, spelled as its published API requires.
+  '\bhonor_labels\b',
 ]
 
 [files]

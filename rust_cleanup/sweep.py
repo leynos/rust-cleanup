@@ -12,8 +12,8 @@ adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
 
 import typing as typ
 
-from rust_cleanup import discovery, sweep_discovery
-from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup import discovery, fallback_survey, sweep_discovery
+from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
@@ -41,10 +41,12 @@ from rust_cleanup.observability import (
 )
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
+from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
+from rust_cleanup.sweep_enrolment import Enrolment
 from rust_cleanup.sweep_telemetry import (
     SweepTrace,
     abandon_sweep,
@@ -67,71 +69,10 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import (
-        ActiveBuildDetector,
-        ActivityGetter,
-        TargetCandidate,
-    )
-
-
-def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetector]:
-    """Return the factory a sweep consults before each build check.
-
-    A factory is consulted per check, which is what lets the deletion pass take
-    a fresh reading rather than trusting the sweep's opening snapshot. An
-    injected detector is returned as itself, so a scripted answer stays
-    scripted instead of being replaced by a fresh inspection of the host; only
-    the default path captures a fresh :class:`ProcActiveBuildDetector`
-    snapshot each time.
-
-    Parameters
-    ----------
-    run : CleanupRun
-        Sweep supplying the injected detector or its factory.
-
-    Returns
-    -------
-    collections.abc.Callable[[], ActiveBuildDetector]
-        A factory returning the detector for one check.
-    """
-    if run.detector_factory is not None:
-        return run.detector_factory
-    fixed = run.active_build_detector
-    if fixed is not None:
-        return lambda: fixed
-    return ProcActiveBuildDetector.snapshot
-
-
-def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDetector:
-    """Snapshot build ownership, recording bounded uncertainty.
-
-    Parameters
-    ----------
-    run : CleanupRun
-        Sweep whose injected detector is preferred over the default one.
-    trace : SweepTrace
-        Telemetry ports the inspection is recorded through.
-
-    Returns
-    -------
-    ActiveBuildDetector
-        The detector used for every candidate decision in this sweep.
-    """
-    operation = "active_build_inspection"
-    span = trace.span()
-    trace.events.emit(operation, "start", correlation=trace.correlation)
-    detector = active_build_factory(run)()
-    uncertain = isinstance(detector, ProcActiveBuildDetector) and detector.uncertain
-    trace.events.emit(
-        operation,
-        "finish",
-        outcome="uncertain" if uncertain else "clean",
-        duration_ms=span.close(),
-        correlation=trace.correlation,
-    )
-    return detector
+    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
 
 
 def cleanup_scan_roots(
@@ -185,6 +126,10 @@ class _CleanupSweep:
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory or delete_directory
         )
+        # The default checker consults the provenance store, so a verified
+        # record can substitute for exactly one missing artefact family. The
+        # store is adopted once the state store is known, so defer wiring.
+        self.fallback_checker: FallbackChecker | None = run.fallback
 
     def _adopt_run_ports(self, run: CleanupRun) -> None:
         """Adopt the clock, telemetry, and state ports ``run`` injects."""
@@ -194,7 +139,29 @@ class _CleanupSweep:
         self.correlation = run.correlation or new_correlation()
         self.store = run.state_store or StateStore()
         self.warn: cabc.Callable[[str], None] = run.warn or log_warning
+        self._adopt_state_siblings(run)
+
+    def _adopt_state_siblings(self, run: CleanupRun) -> None:
+        """Adopt the ports that live beside the persisted mode state.
+
+        The provenance store and the receipt sink both sit in the state
+        directory, so they follow an injected state store rather than the
+        environment default. Keeping that grouping here leaves the wider
+        port adoption a plain sequence of defaults.
+        """
         state_directory = self.store.path.parent
+        self.provenance = run.provenance or ProvenanceStore(
+            state_directory / PROVENANCE_DIR_NAME
+        )
+        if self.fallback_checker is None:
+            self.fallback_checker = fallback_survey.checker_for(self.provenance)
+        self.enrolment = Enrolment(
+            provenance=self.provenance,
+            admission=self.fallback_checker,
+            identity_of=run.file_identity or path_identity,
+            warn=self.warn,
+            dry_run=run.dry_run,
+        )
         # The registry identity is shared with the launcher, which always
         # derives it from the environment; receipts must not split it.
         self.lease_guard = run.lease_guard or LeaseRegistry()
@@ -232,7 +199,8 @@ class _CleanupSweep:
             lease_guard=self.lease_guard,
             path_identity=run.file_identity or path_identity,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
-            evidence=run.evidence or DeclineReasonChecker(),
+            evidence=run.evidence
+            or DeclineReasonChecker(fallback=self.fallback_checker),
             scope_resolver=run.scope_resolver
             or sweep_discovery.FilesystemScopeResolver(),
             events=self.events,
@@ -265,10 +233,14 @@ class _CleanupSweep:
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
         self._build_ports(self.run)
-        scan = scan_every_root(self.roots, self.trace)
+        scan = scan_every_root(self.roots, self.trace, self.fallback_checker)
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)
         targets, unresolved, escaped = self._resolve_targets(scan.targets)
+        # Record each verified target before planning. This writes provenance
+        # records, so it is an explicit step in the command sequence rather than
+        # a side effect hidden inside resolution.
+        self.enrolment.enrol_targets(targets)
         unidentified = len(unresolved)
         try:
             record_unresolved_receipts(
@@ -316,7 +288,9 @@ class _CleanupSweep:
     ]:
         """Identify each in-root target, preserving the ones that fail.
 
-        A target that resolves outside every effective root is returned as an
+        This step reads and writes nothing: the enrolment that records verified
+        output runs in :meth:`execute` after resolution. A target that resolves
+        outside every effective root is returned as an
         omission instead of an error: the roots, not the walk, define what may
         be deleted, and an operator needs to see that something was excluded.
 

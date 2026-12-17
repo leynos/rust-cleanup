@@ -233,3 +233,16 @@ The planner now depends on the narrower `LeaseInspector` port, which exposes
 `try_exclusive`, so the query path never receives an acquisition capability.
 `atomic_publish` and `lease_revalidation` are the shared publication and
 pre-execution helpers described in the developers' guide.
+
+## Addendum: 2026-12-16
+
+The launcher exits 2 for every refusal, and a workload can exit 2 as well, so a
+status alone cannot say whether the workload started. Rather than spend a
+distinct exit status that a workload could still collide with, the launcher
+takes an opt-in `--refusal-fd` descriptor and writes one bounded
+`refusal=<class>` line to it on refusal only. A dedicated status was rejected
+because the workload's status is passed through unchanged, so any launcher-only
+number can be produced by a workload too; a side channel the workload never
+inherits is the only way to attribute the status without parsing text. The
+marker's five classes match the resolution and acquisition phases, and
+`--print-units` remains a valid pre-check for the `unresolved` class alone.

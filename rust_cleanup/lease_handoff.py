@@ -67,6 +67,42 @@ def inherit_descriptors(descriptors: cabc.Iterable[int]) -> bool:
     return True
 
 
+def listed_descriptors(environment: cabc.Mapping[str, str]) -> tuple[int, ...]:
+    """Return every descriptor number the environment lists as a lease.
+
+    This is the raw list, without the registry validation
+    :func:`inherited_lease_descriptors` applies. A caller that listed a
+    descriptor as a lease must not also be given it as a diagnostic marker,
+    even when the registry cannot confirm it, so the check needs the list as
+    written rather than as validated.
+
+    Returns
+    -------
+    tuple[int, ...]
+        The parsed descriptor numbers, skipping values that are not integers.
+    """
+    listed = environment.get(LEASE_FDS_VARIABLE, "").split(",")
+    return tuple(
+        descriptor
+        for descriptor in map(_parsed_descriptor, listed)
+        if descriptor is not None
+    )
+
+
+def _parsed_descriptor(value: str) -> int | None:
+    """Return ``value`` as an integer, or ``None`` when it is not one.
+
+    Returns
+    -------
+    int | None
+        The descriptor number, or ``None``.
+    """
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
 def inherited_lease_descriptors(
     environment: cabc.Mapping[str, str], lock_directory: Path
 ) -> tuple[int, ...]:

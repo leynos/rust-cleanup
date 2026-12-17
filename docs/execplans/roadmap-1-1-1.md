@@ -2312,3 +2312,10 @@ changes. Documentation interfaces preserved: the ADR filename and every design
   part; the D7, `EP-M2`, and ADR item 1 and 8 wording. The contract cases file
   is unchanged and roadmap 1.1.2 names the cases. Documentation churn is 600 of
   600.
+- 2026-12-17 (merge of `main`): `main` gained ADR 003 and ADR 004. ADR 004's
+  fallback opens fingerprint records, which design §11.7 forbids for an age
+  calculation because an ordinary read renews the access time. Design §11.7 now
+  requires that reader to use `O_NOATIME`, or to mark the target's access-time
+  evidence as unavailable, and roadmap 2.1.2 gains the matching success
+  criterion. A trial on XFS mounted with `relatime` confirmed both halves: a
+  read with the flag left the access time alone, and a read without it did not.

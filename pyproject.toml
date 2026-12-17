@@ -317,6 +317,11 @@ strict = true
 
 
 
+[tool.skylos.whitelist.documented]
+send = "UdpSender.send in rust_cleanup/statsd_transport.py implements the DatagramSender protocol, which StatsdEventSink calls through its declared protocol type; Skylos cannot follow an attribute call on a protocol value. Exercised by tests/test_metrics_sink.py through a real loopback socket. Scope: docs/developers-guide.md#static-analysis-exceptions."
+_address = "private helper of UdpSender.send in rust_cleanup/statsd_transport.py, reached only through the DatagramSender protocol call Skylos cannot follow. Scope: docs/developers-guide.md#static-analysis-exceptions."
+_fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
+
 [tool.nose]
 version = "0.20.0"
 roots = ["."]
@@ -336,8 +341,9 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
-    "_isolate_xdg", "_isolated_cargo_environment", "__call__", "dry_run",
-    "state_store", "file_identity",
+    "_isolate_xdg", "isolate_xdg", "_accept_admission",
+    "_isolated_cargo_environment", "__call__",
+    "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]
@@ -630,10 +636,73 @@ reason = "Three resolution suites arrange real workspaces and assert distinct te
 members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
 reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/cargo_artefacts.py", "rust_cleanup/cargo_supervision.py"]
+reason = "Three validators share the same two-line empty-input guard. Its meaning is local (no bytes, or no command, proves nothing), so a shared helper would add an indirection larger than the idiom. Imported locations: rust_cleanup/cargo_artefacts.py:96-97, rust_cleanup/cargo_artefacts.py:126-127, rust_cleanup/cargo_supervision.py:79-80. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance_enrolment.py", "tests/provenance_support.py"]
+reason = "Each case prepares its own repository fixture and asserts a distinct recorded-output contract (substitution, refusal, replacement, veto, sweep enrolment, survey). The shared ext4 guard call is a skip condition, not duplicated logic. Imported locations: tests/test_provenance_enrolment.py:52, tests/test_provenance_enrolment.py:87, tests/test_provenance_enrolment.py:167, tests/test_provenance_enrolment.py:181, tests/test_provenance_enrolment.py:196, tests/test_provenance_enrolment.py:216. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cli_scan_home_errors.py", "tests/test_cli_scan_roots.py", "tests/test_git_evidence.py"]
+reason = "Three unrelated suites set up distinct failure conditions (an unusable HOME, a relative-home scan root, and a host without Git) that happen to share one environment-setup line. Imported locations: tests/test_cli_scan_home_errors.py:24, tests/test_cli_scan_roots.py:384, tests/test_git_evidence.py:165. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/cargo_resolution_support.py", "tests/git_repo_support.py"]
+reason = "Two support modules each expose their own environment builder; the overlap is the one-line environment copy. Imported locations: tests/cargo_resolution_support.py:44, tests/git_repo_support.py:97, tests/git_repo_support.py:158. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_discovery.py", "tests/test_fallback_discovery.py"]
+reason = "Two discovery suites skip on the same permission check, because both assert unreadable-directory behaviour. Imported locations: tests/test_cargo_discovery.py:331-332, tests/test_fallback_discovery.py:167-168. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "tests/test_provenance_enrolment.py"]
+reason = "Both suites replace a directory to prove that a stale record never authorizes a replacement; the shared line is the shutil.rmtree call itself, not duplicated logic. Imported locations: tests/test_provenance.py:75, tests/test_provenance_enrolment.py:125. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "tests/test_provenance_enrolment.py", "tests/test_provenance_identity.py"]
+reason = "Every provenance case begins with the same one-line ext4 availability guard, because each asserts a different identity, record, or lifecycle contract against a real directory. The guard is a skip condition, not duplicated logic. Imported locations: tests/test_provenance.py:43-273, tests/test_provenance_enrolment.py:55-225, tests/test_provenance_identity.py:30-86. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_handoff.py", "rust_cleanup/bounded_reads.py"]
+reason = "Both modules open with the same standard-library import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/lease_handoff.py:14-22, rust_cleanup/bounded_reads.py:14-20. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "tests/test_provenance_enrolment.py", "tests/test_provenance_faults.py", "tests/test_provenance_identity.py"]
+reason = "Every provenance case begins with the same one-line ext4 availability guard, because each asserts a different identity, record, lifecycle, or fault contract against a real directory. The guard is a skip condition, not duplicated logic. Imported locations are the guard lines across these four suites. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/ext4_support.py", "tests/test_identity_faults.py"]
+reason = "The identity fault suite imports the same adapter and magic constant the shared guard module does; the overlap is the import block, not shared logic. Imported locations: tests/ext4_support.py:21-29, tests/test_identity_faults.py:12-18. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_fallback_faults.py", "tests/test_fallback_sweep.py"]
+reason = "A fake store's one-line read and enrol stubs look alike across two suites, but each stands for a different collaborator contract in a different boundary. Imported locations: tests/test_fallback_faults.py:165-173, tests/test_fallback_sweep.py:233-241. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_artefacts.py", "tests/test_cargo_artefacts.py::test_a_record_exactly_at_the_cap_is_accepted", "tests/test_cargo_artefacts.py::test_a_record_over_the_cap_is_rejected", "tests/test_cargo_artefacts.py::test_an_empty_fingerprint_document_is_not_evidence", "tests/test_cargo_artefacts.py::test_a_non_utf8_fingerprint_document_is_not_evidence"]
+reason = "The at-cap and over-cap record cases differ only in one byte of padding yet assert opposite outcomes, so keeping them separate makes the boundary explicit rather than hiding it in a parameter. The empty and non-UTF-8 cases likewise name distinct malformed inputs. Imported locations: tests/test_cargo_artefacts.py:320-366. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_identity_faults.py", "tests/test_provenance_identity.py"]
+reason = "The refused-query and non-ext cases assert distinct fail-closed outcomes of the same adapter; the missing-path case is shared with the sibling identity suite because both prove the same refusal. Imported locations: tests/test_identity_faults.py:73-105, tests/test_provenance_identity.py:105-109. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/fallback_support.py", "tests/test_fallback_sweep.py"]
+reason = "The shared helper and one ad-hoc mutation both call shutil.rmtree on the fingerprint container; the overlap is a single library call, not duplicated logic. Imported locations: tests/fallback_support.py:170, tests/test_fallback_sweep.py:159. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
+reason = "Both modules open with a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/sweep_enrolment.py:17-24, rust_cleanup/diagnostics.py:24-29. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["tests/test_sweep_reporting.py", "tests/test_metrics_sweep.py"]
+reason = "Both suites import the same sweep, diagnostics, and support symbols; the overlap is an import list, not shared logic, and each suite asserts distinct series and reporting contracts. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sink.py::test_a_malformed_endpoint_keeps_only_the_logging_sink", "tests/test_metrics_sink.py::test_an_unresolvable_endpoint_leaves_only_the_journal"]
+reason = "Two endpoint-failure cases arrange a sink and assert distinct malformed and unresolvable outcomes; the shared arrangement is the documented sink-test pattern, not duplicated logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/sweep_support.py", "tests/test_metrics_sweep.py"]
+reason = "The shared inert-sweep builder and the metrics suite local arrangement both construct the documented scripted CleanupRun; the metrics suite adds the export sink and asserts exported series. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/bounded_reads.py::_close_quietly", "tests/refusal_support.py::close_quietly"]
+reason = "A production close helper and a test-support close helper both suppress a close error on one line; the overlap is the suppress-close idiom, not shared logic across the boundary. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_cli.py", "tests/test_metrics_sweep.py"]
+reason = "Several metrics cases call the shared arrange_stale_target helper; nose reports the one-line calls without a unit name, so the keys name the files. No logic is repeated. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "rust_cleanup/provenance_store.py"]
+reason = "A test file and a runtime module share an import block for the provenance identity and record types; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_enrolment.py", "tests/test_sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
+reason = "Three modules share a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 

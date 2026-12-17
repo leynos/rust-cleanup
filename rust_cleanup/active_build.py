@@ -20,6 +20,7 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
+import typing as typ
 from pathlib import Path
 
 from rust_cleanup.proc_inspection import (
@@ -31,11 +32,19 @@ from rust_cleanup.proc_inspection import (
 )
 from rust_cleanup.reclaim import ActiveBuildDetector, BuildStatus
 
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from rust_cleanup.run import CleanupRun
+    from rust_cleanup.sweep_telemetry import SweepTrace
+
 __all__ = [
     "ActiveBuildDetector",
     "BuildStatus",
     "ProcActiveBuildDetector",
     "ProcInspectionError",
+    "active_build_factory",
+    "inspect_active_builds",
 ]
 
 # ``Path.resolve`` reports a symlink loop as ``RuntimeError`` on CPython 3.12 and
@@ -157,3 +166,61 @@ class ProcActiveBuildDetector:
         if any(location.owns(resolved, roots) for location in self._locations):
             return BuildStatus.ACTIVE
         return BuildStatus.FREE
+
+
+def active_build_factory(run: CleanupRun) -> cabc.Callable[[], ActiveBuildDetector]:
+    """Return the factory a sweep consults before each build check.
+
+    A factory is consulted per check, which is what lets the deletion pass take
+    a fresh reading rather than trusting the sweep's opening snapshot. An
+    injected detector is returned as itself, so a scripted answer stays
+    scripted instead of being replaced by a fresh inspection of the host; only
+    the default path captures a fresh :class:`ProcActiveBuildDetector`
+    snapshot each time.
+
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep supplying the injected detector or its factory.
+
+    Returns
+    -------
+    collections.abc.Callable[[], ActiveBuildDetector]
+        A factory returning the detector for one check.
+    """
+    if run.detector_factory is not None:
+        return run.detector_factory
+    fixed = run.active_build_detector
+    if fixed is not None:
+        return lambda: fixed
+    return ProcActiveBuildDetector.snapshot
+
+
+def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDetector:
+    """Snapshot build ownership, recording bounded uncertainty.
+
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep whose injected detector is preferred over the default one.
+    trace : SweepTrace
+        Telemetry ports the inspection is recorded through.
+
+    Returns
+    -------
+    ActiveBuildDetector
+        The detector used for every candidate decision in this sweep.
+    """
+    operation = "active_build_inspection"
+    span = trace.span()
+    trace.events.emit(operation, "start", correlation=trace.correlation)
+    detector = active_build_factory(run)()
+    uncertain = isinstance(detector, ProcActiveBuildDetector) and detector.uncertain
+    trace.events.emit(
+        operation,
+        "finish",
+        outcome="uncertain" if uncertain else "clean",
+        duration_ms=span.close(),
+        correlation=trace.correlation,
+    )
+    return detector

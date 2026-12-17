@@ -250,7 +250,9 @@ def record_unresolved_receipts(
 
 
 def scan_every_root(
-    roots: cabc.Sequence[Path], trace: SweepTrace
+    roots: cabc.Sequence[Path],
+    trace: SweepTrace,
+    fallback_check: discovery.FallbackChecker | None = None,
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, recording how complete the result is.
 
@@ -260,6 +262,9 @@ def scan_every_root(
         Effective scan roots to walk.
     trace : SweepTrace
         Telemetry ports the scan is recorded through.
+    fallback_check : discovery.FallbackChecker | None, default=None
+        Independent-evidence fallback for base-declined candidates, or ``None``
+        to apply the base rule alone.
 
     Returns
     -------
@@ -267,7 +272,7 @@ def scan_every_root(
         The discovered targets and how many inspections failed.
     """
     span = trace.span()
-    combined = sweep_discovery.scan_roots(roots)
+    combined = sweep_discovery.scan_roots(roots, fallback_check)
     trace.events.emit(
         "discovery",
         "finish",
