@@ -22,8 +22,6 @@ import select
 import sys
 import typing as typ
 
-from rust_cleanup.atomic_publish import write_all
-
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -270,20 +268,24 @@ class RefusalChannel:
             return True
         line = marker_line(refusal)
         if not _is_writable_within(self.descriptor):
-            # A caller that never reads its pipe would otherwise block the
-            # write. The launcher also releases its leases before reporting a
-            # refusal, so even this wait cannot hold them open.
+            # A caller that never reads its pipe would otherwise block here.
+            # The launcher releases its leases before any refusal report, so
+            # this wait cannot hold a lease even when it does block.
             return False
-        return write_all(self.descriptor, line)
+        try:
+            written = os.write(self.descriptor, line)
+        except OSError:
+            return False
+        return written == len(line)
 
     def report(self, refusal: RefusalClass, message: str, status: int) -> int:
         """Report one refusal on standard error and on the caller's marker.
 
-        The marker is a diagnostic channel, not a precondition: a caller that
-        supplied an unwritable descriptor still receives the refusal status and
-        the explanation, and is told its marker is missing so it cannot mistake
-        a workload status for a refusal. The two channels are written
-        independently, because either may be gone.
+        The marker is written first, because it is the caller's own channel and
+        may be the only one still open. It is a diagnostic, not a precondition:
+        a caller that supplied an unwritable descriptor still receives the
+        refusal status, and the explanation follows on standard error when that
+        stream is usable.
 
         Parameters
         ----------
@@ -299,8 +301,9 @@ class RefusalChannel:
         int
             Always ``status``.
         """
+        announced = self.announce(refusal)
         _say(f"{_LAUNCHER_NAME}: {message}")
-        if not self.announce(refusal):
+        if not announced:
             _say(
                 f"{_LAUNCHER_NAME}: cannot write the refusal marker to the "
                 "requested descriptor"

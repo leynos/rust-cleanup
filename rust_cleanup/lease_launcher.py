@@ -191,21 +191,39 @@ def _run(
     """
     own = inherited_descriptors(leases)
     if own is None:
-        return execution.channel.report(
-            RefusalClass.DESCRIPTOR_HANDOFF,
-            "cannot pass the build-tree lease to the workload",
-            EXIT_REFUSED,
+        return _refuse_handoff(
+            execution, leases, "cannot pass the build-tree lease to the workload"
         )
     inherited = inherited_lease_descriptors(execution.environment, lock_directory)
     if not inherit_descriptors(inherited):
-        return execution.channel.report(
-            RefusalClass.DESCRIPTOR_HANDOFF,
+        return _refuse_handoff(
+            execution,
+            leases,
             "cannot pass an inherited build-tree lease to the workload",
-            EXIT_REFUSED,
         )
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
     environment_for_child = child_environment(execution.environment, descriptors)
     return run_workload(execution.command, environment_for_child, descriptors)
+
+
+def _refuse_handoff(
+    execution: _Execution, leases: cabc.Sequence[Lease], message: str
+) -> int:
+    """Release the leases, then report a descriptor hand-off refusal.
+
+    Releasing first means waiting for a caller that never reads its marker
+    pipe cannot hold the leases. A duplicate release from the caller's
+    ``finally`` is harmless.
+
+    Returns
+    -------
+    int
+        The refusal status.
+    """
+    _release(leases)
+    return execution.channel.report(
+        RefusalClass.DESCRIPTOR_HANDOFF, message, EXIT_REFUSED
+    )
 
 
 def _describe(status: LeaseStatus) -> tuple[RefusalClass, str]:
