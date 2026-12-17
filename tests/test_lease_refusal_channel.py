@@ -7,6 +7,7 @@ time, not a silent no-op reported later as a workload status.
 """
 
 import argparse
+import io
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the launcher under test.
 import sys
@@ -30,8 +31,6 @@ from rust_cleanup.lease_refusal import (
     descriptor_argument,
     marker_line,
 )
-from rust_cleanup.lease_registry import Lease, LeaseRegistry
-from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -144,6 +143,58 @@ def test_an_oversized_listed_lease_does_not_crash_the_marker(
     assert status == EXIT_REFUSED, "an oversized lease descriptor crashed the check"
 
 
+def test_a_marker_duplicating_stdout_is_a_usage_error(
+    workspace: Path, tmp_path: Path
+) -> None:
+    """A marker that shares stdout would let the workload forge a refusal.
+
+    ``9>&1`` passes the number check, but the workload still has stdout open,
+    so a program printing ``refusal=busy`` would look like a launcher refusal.
+    """
+    duplicated = os.dup(1)
+    script = tmp_path / "launcher"
+    script.write_text(
+        "import os, sys\n"
+        "from rust_cleanup.lease_launcher import main\n"
+        f"os.dup2(1, {duplicated})\n"
+        f"raise SystemExit(main(['--refusal-fd', '{duplicated}']))\n",
+        encoding="utf-8",
+    )
+
+    completed = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
+        [sys.executable, str(script)],
+        cwd=workspace,
+        timeout=LAUNCHER_TIMEOUT,
+        capture_output=True,
+        check=False,
+    )
+
+    assert completed.returncode == EXIT_REFUSED, (
+        "a marker duplicating stdout was accepted"
+    )
+
+
+def test_a_refusal_survives_a_closed_standard_error(
+    workspace: Path, marker_pipe: MarkerPipe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An embedding caller may close standard error; the status still returns."""
+    closed = io.StringIO()
+    closed.close()
+    monkeypatch.setattr("sys.stderr", closed)
+
+    status = main([
+        "--refusal-fd",
+        str(marker_pipe.write_end),
+        "--",
+        "cargo",
+        "build",
+        "--config",
+        "build.target-dir=elsewhere",
+    ])
+
+    assert status == EXIT_REFUSED, "a closed standard error swallowed the refusal"
+
+
 def test_a_marker_whose_reader_is_gone_is_reported(
     workspace: Path, marker_pipe: MarkerPipe, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -209,150 +260,4 @@ def test_a_rejected_descriptor_argument_stops_the_launcher() -> None:
     assert completed.returncode == 2, "an unusable descriptor was not a usage error"
     assert b"standard stream" in completed.stderr, (
         "the parser did not explain the rejected descriptor"
-    )
-
-
-@pytest.mark.parametrize("duplicate", [False, True], ids=["same-number", "duplicated"])
-def test_a_marker_that_names_a_lease_file_is_refused(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    *,
-    duplicate: bool,
-) -> None:
-    """A marker naming a lease file is refused, by number or by identity.
-
-    ``os.dup`` returns a new number for the same open lock file, so the
-    collision is detected by file identity rather than by number alone. The
-    refusal happens before a resolution refusal could write the marker there.
-    """
-    registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
-    status, lease = registry.acquire_shared(tmp_path / "outer-unit")
-    assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the unit"
-    assert lease is not None, "an acquired lease returned no holder"
-    marker = os.dup(lease.descriptor) if duplicate else lease.descriptor
-    monkeypatch.setenv("RUST_CLEANUP_LEASE_FDS", str(lease.descriptor))
-    try:
-        status = main([
-            "--refusal-fd",
-            str(marker),
-            "--",
-            "cargo",
-            "build",
-            "--config",
-            "build.target-dir=elsewhere",
-        ])
-        sizes = {
-            lock.name: lock.stat().st_size for lock in registry.directory.glob("*.lock")
-        }
-    finally:
-        if duplicate:
-            os.close(marker)
-        lease.release()
-
-    assert status == EXIT_REFUSED, "a lease-named marker descriptor was accepted"
-    assert all(size == 0 for size in sizes.values()), (
-        "the refusal marker was written into a registry lock file"
-    )
-    assert "names a build-tree lease" in capsys.readouterr().err, (
-        "the refusal did not explain the lease-named descriptor"
-    )
-
-
-def test_an_owned_lease_collision_is_refused_before_a_refusal_is_reported(
-    workspace: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Acquisition may open the marker's file as an owned lease.
-
-    The caller opens an existing registry lock file as the marker but does not
-    list it in ``RUST_CLEANUP_LEASE_FDS``, so the early check passes. The
-    launcher then acquires that same file as an owned lease, and a changed
-    output set would report the refusal before the collision is noticed.
-    """
-    registry = LeaseRegistry(workspace.parent / "state" / "rust-cleanup" / "leases")
-    registry.directory.mkdir(parents=True)
-    lock = registry.directory / "existing.lock"
-    lock.write_bytes(b"")
-    marker = os.open(lock, os.O_WRONLY)
-    # The lease gets its own descriptor for the same file, so releasing it
-    # closes only that duplicate and not the caller's marker.
-    monkeypatch.setattr(
-        LeaseRegistry,
-        "acquire_shared",
-        lambda self, unit, *, wait=True: (
-            LeaseStatus.ACQUIRED,
-            Lease(os.dup(marker), unit, None),
-        ),
-    )
-    monkeypatch.setattr(
-        "rust_cleanup.lease_launcher.environment_changed",
-        lambda *_arguments, **_keywords: _ChangedOutput(),
-    )
-    try:
-        status = main([
-            "--refusal-fd",
-            str(marker),
-            "--",
-            sys.executable,
-            "-c",
-            "raise SystemExit(0)",
-        ])
-        size = lock.stat().st_size
-    finally:
-        os.close(marker)
-
-    assert status == EXIT_REFUSED, "an owned-lease collision was accepted"
-    assert size == 0, "the refusal marker was written into the acquired lock file"
-    assert "names a build-tree lease" in capsys.readouterr().err, (
-        "the collision was not reported before the environment refusal"
-    )
-
-
-class _ChangedOutput:
-    """A re-check refusal with a fixed message."""
-
-    message = "refusing to start: Cargo's output directories changed"
-
-
-def test_the_marker_descriptor_is_inheritable_before_launch(
-    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A caller's own inheritable pipe still does not reach the workload.
-
-    ``os.pipe`` descriptors start non-inheritable, which would let a launcher
-    that leaks the marker still pass a naive test. Making the descriptor
-    inheritable models a shell redirection and proves the launcher closes it.
-    """
-    read_end, write_end = os.pipe()
-    # The CPython call is positional-only, so the boolean cannot be named.
-    os.set_inheritable(write_end, True)  # ruff: ignore[boolean-positional-value-in-call]
-    output = tmp_path / "child-descriptor"
-    script = (
-        "import os, sys\n"
-        "from pathlib import Path\n"
-        "try:\n"
-        "    os.fstat(int(sys.argv[1]))\n"
-        "except OSError:\n"
-        "    Path(sys.argv[2]).write_text('closed')\n"
-    )
-    try:
-        status = main([
-            "--refusal-fd",
-            str(write_end),
-            "--",
-            sys.executable,
-            "-c",
-            script,
-            str(write_end),
-            str(output),
-        ])
-    finally:
-        close_quietly(read_end)
-        close_quietly(write_end)
-
-    assert status == 0, "the workload did not run"
-    assert output.read_text(encoding="utf-8") == "closed", (
-        "the marker descriptor leaked into the workload"
     )

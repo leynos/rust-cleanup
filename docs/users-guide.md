@@ -554,14 +554,14 @@ exit "$status"
 ```
 
 The marker is a diagnostic, not a precondition. The launcher releases its
-leases before it reports any refusal, and it waits at most one second for the
-descriptor to accept the marker, so a pipe the caller never reads cannot hold a
-lease open. An empty marker means only that no refusal was recorded. It can
-still mean the workload never started: when the executable cannot be found or
-run, the launcher exits 127 or 126 without writing a marker, and it exits 2
-without a marker when the marker could not be written. A wrapper that must be
-certain combines the marker with the status and treats 126, 127, or a reported
-marker-write error as cases to handle separately.
+leases before it reports any refusal, so a pipe the caller never reads cannot
+hold a lease open, and it waits at most about two seconds for the descriptor:
+one for readiness and one for the write. An empty marker means only that no
+refusal was recorded. It can still mean the workload never started: when the
+executable cannot be found or run, the launcher exits 127 or 126 without
+writing a marker, and it exits 2 without a marker when the marker could not be
+written. A wrapper that must be certain combines the marker with the status and
+treats 126, 127, or a reported marker-write error as cases to handle separately.
 
 A command-line usage error, such as an unrecognized option or a `--refusal-fd`
 value that is not a writable descriptor above the standard streams, also exits

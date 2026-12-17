@@ -33,7 +33,8 @@ _LAUNCHER_NAME = "rust-cleanup-lease"
 
 # The standard streams already carry the workload's own output and cannot
 # carry a bounded diagnostic line without corrupting it.
-_FIRST_NON_STANDARD_DESCRIPTOR = 3
+_STANDARD_STREAMS = 3
+_FIRST_NON_STANDARD_DESCRIPTOR = _STANDARD_STREAMS
 
 # The longest class name is ``registry-unavailable``(20), so every marker line
 # is 29 bytes: an eight-byte prefix, the name, and a newline.
@@ -99,9 +100,8 @@ def names_a_lease(
 ) -> bool:
     """Report whether a marker descriptor refers to the same file as a lease.
 
-    Comparing numbers alone misses a duplicated descriptor: ``os.dup`` returns
-    a new number for the same open file. The device and inode decide whether a
-    marker would land in a registry lock file.
+    Comparing numbers alone misses ``os.dup``, which gives a new number for
+    the same open file; the device and inode decide.
 
     Parameters
     ----------
@@ -173,14 +173,6 @@ def refuse_lease_collision(
 def report_lease_collision(status: int) -> int:
     """Report a collision already detected while the leases were open.
 
-    Acquisition checks each newly opened lease, then releases them, so the
-    caller has only the class to report by the time it returns.
-
-    Parameters
-    ----------
-    status : int
-        The refusal status to return.
-
     Returns
     -------
     int
@@ -238,7 +230,30 @@ def descriptor_argument(value: str) -> int:
     if (status & os.O_ACCMODE) not in _WRITABLE_MODES:
         msg = f"descriptor {descriptor} is not open for writing"
         raise argparse.ArgumentTypeError(msg)
+    if _duplicates_standard_stream(descriptor):
+        msg = f"descriptor {descriptor} shares a standard stream"
+        raise argparse.ArgumentTypeError(msg)
     return descriptor
+
+
+def _duplicates_standard_stream(descriptor: int) -> bool:
+    """Report whether ``descriptor`` names the same file as a standard stream.
+
+    A caller can pass ``9>&1``; the workload then still has stdout open, so
+    the marker would share the workload's own output channel.
+
+    Returns
+    -------
+    bool
+        Whether ``descriptor`` shares a file identity with stdin, stdout, or
+        stderr.
+    """
+    identity = _file_identity(descriptor)
+    if identity is None:
+        return False
+    return any(
+        _file_identity(standard) == identity for standard in range(_STANDARD_STREAMS)
+    )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -257,11 +272,6 @@ class RefusalChannel:
     def announce(self, refusal: RefusalClass) -> bool:
         """Write the marker line for ``refusal`` when a descriptor is bound.
 
-        Parameters
-        ----------
-        refusal : RefusalClass
-            Class the launcher refuses in.
-
         Returns
         -------
         bool
@@ -276,10 +286,7 @@ class RefusalChannel:
         """Report one refusal on standard error and on the caller's marker.
 
         The marker is written first, because it is the caller's own channel and
-        may be the only one still open. It is a diagnostic, not a precondition:
-        a caller that supplied an unwritable descriptor still receives the
-        refusal status, and the explanation follows on standard error when that
-        stream is usable.
+        may be the only one still open; it is a diagnostic, not a precondition.
 
         Parameters
         ----------
@@ -382,6 +389,10 @@ def _write_on_thread(descriptor: int, line: bytes) -> bool | None:
 
 
 def _say(message: str) -> None:
-    """Write one diagnostic line, ignoring a standard error that is gone."""
-    with contextlib.suppress(OSError):
+    """Write one diagnostic line, ignoring a standard error that is gone.
+
+    A closed standard error raises ``ValueError`` rather than ``OSError``, and
+    an embedding caller may close it; the refusal status must survive either.
+    """
+    with contextlib.suppress(OSError, ValueError):
         print(message, file=sys.stderr)

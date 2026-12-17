@@ -6,6 +6,7 @@ two statuses, and the launcher re-exports them for callers and tests that
 check the launcher's documented surface.
 """
 
+import contextlib
 import errno
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
 import sys
@@ -53,27 +54,23 @@ def run_workload(
         ) as process:
             status = _wait_for(process)
     except FileNotFoundError:
-        print(
-            f"{_LAUNCHER_NAME}: command not found: {command[0]}",
-            file=sys.stderr,
-        )
+        _say(f"command not found: {command[0]}")
         return EXIT_NOT_FOUND
     except PermissionError:
-        print(
-            f"{_LAUNCHER_NAME}: command is not executable: {command[0]}",
-            file=sys.stderr,
-        )
+        _say(f"command is not executable: {command[0]}")
         return EXIT_NOT_EXECUTABLE
     except OSError as error:
         if error.errno == errno.ENOEXEC:
-            print(
-                f"{_LAUNCHER_NAME}: command has an unrecognized executable "
-                f"format: {command[0]}",
-                file=sys.stderr,
-            )
+            _say(f"command has an unrecognized executable format: {command[0]}")
             return EXIT_NOT_EXECUTABLE
         raise
     return status if status >= 0 else 128 - status
+
+
+def _say(message: str) -> None:
+    """Write one diagnostic line, ignoring a closed standard error."""
+    with contextlib.suppress(OSError, ValueError):
+        print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)
 
 
 def _wait_for(process: subprocess.Popen) -> int:
