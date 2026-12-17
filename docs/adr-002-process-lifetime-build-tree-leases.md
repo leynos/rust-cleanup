@@ -276,3 +276,10 @@ while the probe is held. A transient shared probe cannot see shared holders.
 Safety does not rest on the planner: the reclaimer takes the real exclusive
 lock without waiting and refuses a held lease even when planning missed it. A
 miss can therefore only mislead a dry run or a plan that deletion then refuses.
+
+The reader's contract is pinned by generated tests in
+`tests/test_lease_inspection_properties.py`. They check that where the bytes of
+a table are split into reads never changes what is parsed, that the answer is
+exactly the union of what the passes delivered, and that it is `None` when, and
+only when, a pass cannot be read. They do not claim that a lock held throughout
+is always returned: only an inode that at least one pass saw is promised.
