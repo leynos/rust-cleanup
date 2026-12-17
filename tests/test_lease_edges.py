@@ -18,7 +18,7 @@ from receipts_support import decode_receipts
 from rust_cleanup import cargo_workspace
 from rust_cleanup.cargo_dirs import build_lease_units, resolve_build_directories
 from rust_cleanup.lease_identity import LeaseIdentityError, lease_units
-from rust_cleanup.lease_launcher import EXIT_NOT_EXECUTABLE, EXIT_REFUSED, main
+from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_marker import (
     MARKER_CONTENT,
     MARKER_NAME,
@@ -26,6 +26,7 @@ from rust_cleanup.lease_marker import (
     read_marker,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.lease_workload import EXIT_NOT_EXECUTABLE
 from rust_cleanup.receipts import (
     DECISION_TARGET_UNRESOLVED,
     LocalReceipts,

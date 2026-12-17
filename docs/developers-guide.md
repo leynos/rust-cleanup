@@ -154,6 +154,10 @@ Tests script the ports instead of patching module attributes.
   and passes descriptors to the workload, and `lease_lock.py` maps kernel
   `flock` outcomes. `lease_revalidation.py` owns the pre-execution
   working-directory, output, and environment checks and the `Refusal` value;
+  `lease_refusal.py` is the launcher-only refusal marker: the `RefusalClass`
+  values, the bounded `refusal=<class>` line, the `--refusal-fd` argument
+  check, and the lease-file collision check. `lease_workload.py` starts the
+  workload and maps a start failure to its shell-style status.
   `atomic_publish.py` owns the temporary-write and exclusive-link helpers
   shared by the marker and sidecar writers.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
@@ -188,6 +192,12 @@ Keep the following boundaries when changing it:
   descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
   that would lose the outer lifetime. `lease_handoff` accepts an inherited
   descriptor only when it names a regular file above the standard streams.
+- A refusal is reported by class through `lease_refusal`, never inferred from
+  an integer status or from standard error. The five classes map one-to-one to
+  the refusal sites in `lease_launcher`, and the marker descriptor is never
+  added to the workload's `pass_fds`, so a workload status cannot write one. A
+  marker descriptor that matches an inherited lease is refused before the
+  workload starts because writing into a registry lock file would corrupt it.
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. Only the reclaimer's exclusive acquisition
   authorizes deletion, and it must be held through the removal.
