@@ -39,6 +39,17 @@ if typ.TYPE_CHECKING:
 __all__ = ["workspace"]
 
 
+# The documented protocol, written out rather than derived from the enum, so a
+# renamed class fails here instead of silently changing what wrappers parse.
+_DOCUMENTED_MARKERS = {
+    RefusalClass.UNRESOLVED: b"refusal=unresolved\n",
+    RefusalClass.REGISTRY_UNAVAILABLE: b"refusal=registry-unavailable\n",
+    RefusalClass.BUSY: b"refusal=busy\n",
+    RefusalClass.ENVIRONMENT_CHANGED: b"refusal=environment-changed\n",
+    RefusalClass.DESCRIPTOR_HANDOFF: b"refusal=descriptor-handoff\n",
+}
+
+
 def test_every_marker_line_is_bounded() -> None:
     """Each class names itself in one short line."""
     for refusal_class in RefusalClass:
@@ -46,6 +57,17 @@ def test_every_marker_line_is_bounded() -> None:
         assert line.endswith(b"\n"), f"{refusal_class} wrote no terminator"
         assert line.count(b"\n") == 1, f"{refusal_class} wrote more than one line"
         assert len(line) <= MARKER_LIMIT, f"{refusal_class} wrote an unbounded marker"
+
+
+def test_every_marker_line_matches_the_documented_protocol() -> None:
+    """The marker vocabulary is pinned to what the users' guide promises."""
+    assert set(_DOCUMENTED_MARKERS) == set(RefusalClass), (
+        "the enum and the documented classes disagree"
+    )
+    for refusal_class, expected in _DOCUMENTED_MARKERS.items():
+        assert marker_line(refusal_class) == expected, (
+            f"{refusal_class} no longer matches the documented marker"
+        )
 
 
 def test_a_caller_that_did_not_opt_in_is_not_a_failure() -> None:

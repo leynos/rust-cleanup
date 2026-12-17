@@ -837,7 +837,7 @@ the launcher writes one bounded `refusal=<class>` line to it. The classes are
 workload never inherits the descriptor, so a workload status writes nothing.
 
 A descriptor that names the same file as an inherited or acquired lease,
-detected by device and inode so a duplicate is caught too, is refused before
+detected by device and inode, so a duplicate is caught too, is refused before
 any marker is written because that write would corrupt a registry lock file.
 The marker is a diagnostic and is written last, after every lease is released:
 the launcher polls the descriptor first with a one-second bound, so an unread
