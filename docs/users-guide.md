@@ -611,6 +611,69 @@ per-invocation registry override: participants must share one user, `HOME`, and
 `XDG_STATE_HOME`, and therefore one registry marker version. Do not run a
 launcher and a cleaner with different environments and expect protection.
 
+### Tell a refusal from the workload's status
+
+A refusal exits 2, and a workload can exit 2 as well: `cargo run` returns the
+program's status, and many programs report 2 for a usage error. The launcher
+also exits 126 or 127 for an executable it cannot run or find. A wrapper that
+only reads the status therefore cannot say whether the workload ever started.
+
+`--refusal-fd FD` removes the guesswork. The value is a writable descriptor
+above the standard streams, typically the write end of a pipe the caller
+opened. It must not name the same file as a lease descriptor in
+`RUST_CLEANUP_LEASE_FDS`; a value that does, including a duplicate made with
+`dup`, is refused before any marker is written because writing there would
+corrupt a registry lock file. If, and only if, the launcher refuses, it writes
+one bounded line naming the refusal class to that descriptor:
+
+```text
+refusal=unresolved
+```
+
+The five classes are:
+
+| Class                  | Meaning                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unresolved`           | Cargo's output directories could not be resolved before any lease was taken: a `--config` option, a Cargo alias, an unsupported wrapper, an unresolvable workspace, or no workload command. `--print-units` reports these too. |
+| `registry-unavailable` | The lease registry is unavailable, unsupported, or written by an incompatible version.                                                                                                                                         |
+| `busy`                 | Another holder owns a managed tree and `--no-wait` was given.                                                                                                                                                                  |
+| `environment-changed`  | The working directory or Cargo's output directories changed while the launcher waited for the lease.                                                                                                                           |
+| `descriptor-handoff`   | A held lease could not be made inheritable for the workload.                                                                                                                                                                   |
+
+The workload never inherits the descriptor, so a workload status, including 2,
+writes nothing; a wrapper therefore separates the two cases exactly:
+
+```bash
+marker=$(mktemp)
+rust-cleanup-lease --refusal-fd 9 -- cargo run -- --bad-option 9>"$marker"
+status=$?
+if [ -s "$marker" ]; then
+  read -r line <"$marker"
+  echo "the launcher refused before the workload ran: $line"
+fi
+rm -f "$marker"
+exit "$status"
+```
+
+The marker is a diagnostic, not a precondition. The launcher releases its
+leases before it reports any refusal, so a pipe the caller never reads cannot
+hold a lease open, and it waits at most about two seconds for the descriptor:
+one for readiness and one for the write. An empty marker means only that no
+refusal was recorded. It can still mean the workload never started: when the
+executable cannot be found or run, the launcher exits 127 or 126 without
+writing a marker, and it exits 2 without a marker when the marker could not be
+written. A wrapper that must be certain combines the marker with the status and
+treats 126, 127, or a reported marker-write error as cases to handle separately.
+
+A command-line usage error, such as an unrecognized option or a `--refusal-fd`
+value that is not a writable descriptor above the standard streams, also exits
+2 and writes no marker. A descriptor number beyond what the operating system
+can represent is rejected the same way, rather than raising a traceback. That
+value comes from the caller itself, so validate it before starting the
+launcher; the parser reports the bad argument on standard error. A caller that
+does not pass `--refusal-fd` sees the earlier behaviour unchanged, and
+`--print-units` remains a valid pre-check for the `unresolved` class.
+
 ### Lifetime and supervisors
 
 The launcher leases the target and build directories together with every
@@ -739,12 +802,15 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option          | Purpose                                                              |
-| --------------- | -------------------------------------------------------------------- |
-| `--help`, `-h`  | Display the installed launcher's help.                               |
-| `--no-wait`     | Refuse when the cleaner holds an exclusive lease instead of waiting. |
-| `--print-units` | Print the resolved lease units and exit without running the command. |
+| Option            | Purpose                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `--help`, `-h`    | Display the installed launcher's help.                                                          |
+| `--no-wait`       | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
+| `--print-units`   | Print the resolved lease units and exit without running the command.                            |
+| `--refusal-fd FD` | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an
-executable that cannot be run or found.
+executable that cannot be run or found. A workload status can be 2 as well, so
+use [`--refusal-fd`](#tell-a-refusal-from-the-workloads-status) when a wrapper
+must tell the two apart.

@@ -76,7 +76,15 @@ _REFUSAL_ANSWERS: dict[LeaseStatus, LeaseStatus] = {
 
 
 class GrantedLease:
-    """A lease that holds no descriptor and needs no release work."""
+    """A lease that holds no descriptor and needs no release work.
+
+    Attributes
+    ----------
+    descriptors : tuple[int, ...]
+        Always empty: a disposable lease owns no real descriptor.
+    """
+
+    descriptors: tuple[int, ...] = ()
 
     def release(self) -> None:
         """Release the fake lease; there is no descriptor to close."""

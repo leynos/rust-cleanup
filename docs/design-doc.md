@@ -856,6 +856,24 @@ pass them on explicitly. A workload whose identity, registry, or lock
 capability cannot be established is refused before it starts, as is one whose
 Cargo arguments contain `--config`.
 
+A refusal exits 2, and a workload can exit 2 too, so the launcher offers an
+opt-in marker for callers that must tell them apart. `--refusal-fd` names a
+writable descriptor above the standard streams; on a refusal, and only then,
+the launcher writes one bounded `refusal=<class>` line to it. The classes are
+`unresolved`, `registry-unavailable`, `busy`, `environment-changed`, and
+`descriptor-handoff`, matching the resolution and acquisition phases. The
+workload never inherits the descriptor, so a workload status writes nothing.
+
+A descriptor that names the same file as an inherited or acquired lease,
+detected by device and inode, so a duplicate is caught too, is refused before
+any marker is written because that write would corrupt a registry lock file.
+The marker is a diagnostic and is written last, after every lease is released:
+the launcher polls the descriptor, then writes on a daemon thread it waits for
+at most one second, so an unread pipe cannot hold a lease even when the write
+stalls. An unavailable descriptor is reported on standard error while the
+refusal status still applies. Omitting the option leaves the previous behaviour
+unchanged.
+
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
