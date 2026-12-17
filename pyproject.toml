@@ -341,7 +341,8 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
-    "_isolate_xdg", "isolate_xdg", "_isolated_cargo_environment", "__call__",
+    "_isolate_xdg", "isolate_xdg", "_accept_admission",
+    "_isolated_cargo_environment", "__call__",
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
@@ -699,6 +700,9 @@ reason = "Several metrics cases call the shared arrange_stale_target helper; nos
 [[tool.duplication_gate.allow]]
 members = ["tests/test_provenance.py", "rust_cleanup/provenance_store.py"]
 reason = "A test file and a runtime module share an import block for the provenance identity and record types; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_enrolment.py", "tests/test_sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
+reason = "Three modules share a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 

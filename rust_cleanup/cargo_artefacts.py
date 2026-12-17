@@ -62,6 +62,13 @@ MAX_FINGERPRINT_BYTES = 1 << 20
 # the opening line is inspected, and only up to this many bytes.
 MAX_DEP_INFO_BYTES = 8 << 10
 
+# A real profile's .fingerprint container holds one directory per compiled
+# crate; this bound stops a pathological or hostile tree from making the
+# classifier enumerate an unbounded number before finding a valid record. A
+# genuine match within this window is honoured; a tree with none in it is
+# declined, which is the conservative direction.
+MAX_FINGERPRINT_RECORDS = 2000
+
 FAMILY_FINGERPRINT = "fingerprint"
 FAMILY_RUSTC_OUTPUT = "rustc-output"
 FAMILY_INCREMENTAL = "incremental"
@@ -202,10 +209,8 @@ def has_fingerprint_record(profile: Path) -> bool:
     >>> has_fingerprint_record(Path("/nonexistent/debug"))
     False
     """  # ruff: ignore[docstring-extraneous-exception] - child_directories raises.
-    return any(
-        _holds_fingerprint_record(record)
-        for record in child_directories(profile / ".fingerprint")
-    )
+    records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
+    return any(_holds_fingerprint_record(record) for record in records)
 
 
 def has_rustc_output(profile: Path) -> bool:

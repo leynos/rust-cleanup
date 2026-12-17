@@ -5,8 +5,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (implementation and documentation complete; review and
-delivery remaining)
+Status: IN PROGRESS (implementation, documentation, and CI complete; decision
+D5 cites the coding plan as authorization; CodeRabbit convergence and merge
+remain)
 
 Branch:
 `issue-58-recognize-partially-cleaned-cargo-output-with-conservative-fallback-evidence`
@@ -236,14 +237,16 @@ with 1 platform skip; lint, typecheck, dead code, duplication, markdownlint,
 spelling, nixie, and audit are green). The fallback is on by default in a
 sweep, and deleting through a real repository works end to end.
 
-- D5. Decision: keep `ctypes` as the mechanism for `name_to_handle_at`, and
-  record that this is a deliberate exception the maintainer must approve.
-  Rationale: the project's review guidance says to avoid `ctypes`, and this
-  bound does not read that guidance as limited to arbitrary native code. The
-  Python standard library nevertheless exposes no other route to the ext4
-  `i_generation`, which is the only cheap fact that detects inode reuse, and
-  the plan explicitly forbids an inode-only comparison because it cannot detect
-  a replacement. The binding calls two fixed libc symbols with fixed
+- D5. Decision: keep `ctypes` as the mechanism for `name_to_handle_at`, under
+  the coding plan's own instruction to build a "Linux identity adapter" that
+  uses "no privileged handle-open operation". That instruction is the
+  maintainer's authorization for this binding; the prose below records it
+  explicitly. Rationale: the project's review guidance says to avoid `ctypes`,
+  and this bound does not read that guidance as limited to arbitrary native
+  code. The Python standard library nevertheless exposes no other route to the
+  ext4 `i_generation`, which is the only cheap fact that detects inode reuse,
+  and the plan explicitly forbids an inode-only comparison because it cannot
+  detect a replacement. The binding calls two fixed libc symbols with fixed
   signatures, is imported lazily, and fails closed on any platform that lacks
   them, so the exposure is narrow. This is recorded as a requested exception,
   not as automatic compliance; if the maintainer declines it, the provenance

@@ -181,7 +181,9 @@ def _close_quietly(descriptor: int) -> None:
         os.close(descriptor)
 
 
-def regular_files(directory: Path, suffix: str) -> tuple[Path, ...]:
+def regular_files(
+    directory: Path, suffix: str, limit: int | None = None
+) -> tuple[Path, ...]:
     """Return the regular files below ``directory`` whose names end in ``suffix``.
 
     Parameters
@@ -190,6 +192,8 @@ def regular_files(directory: Path, suffix: str) -> tuple[Path, ...]:
         Directory whose direct children are filtered.
     suffix : str
         Required file-name suffix.
+    limit : int | None, default=None
+        Maximum entries to enumerate, or ``None`` for every child.
 
     Returns
     -------
@@ -203,7 +207,7 @@ def regular_files(directory: Path, suffix: str) -> tuple[Path, ...]:
         If the directory exists but cannot be listed.
     """  # ruff: ignore[docstring-extraneous-exception] - scan_entries raises it.
     try:
-        entries = scan_entries(directory)
+        entries = scan_entries(directory, limit=limit)
     except FileNotFoundError, NotADirectoryError:
         return ()
     return tuple(
@@ -213,7 +217,7 @@ def regular_files(directory: Path, suffix: str) -> tuple[Path, ...]:
     )
 
 
-def child_directories(directory: Path) -> tuple[Path, ...]:
+def child_directories(directory: Path, limit: int | None = None) -> tuple[Path, ...]:
     """Return the real child directories of ``directory``, refusing links.
 
     A symbolic link is never returned, so a caller cannot follow one into a
@@ -223,6 +227,8 @@ def child_directories(directory: Path) -> tuple[Path, ...]:
     ----------
     directory : pathlib.Path
         Directory whose direct child directories are returned.
+    limit : int | None, default=None
+        Maximum entries to enumerate, or ``None`` for every child.
 
     Returns
     -------
@@ -236,7 +242,7 @@ def child_directories(directory: Path) -> tuple[Path, ...]:
         If ``directory`` exists but cannot be listed.
     """  # ruff: ignore[docstring-extraneous-exception] - scan_entries raises it.
     try:
-        entries = scan_entries(directory)
+        entries = scan_entries(directory, limit=limit)
     except FileNotFoundError, NotADirectoryError:
         return ()
     return tuple(

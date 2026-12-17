@@ -11,6 +11,7 @@ an identity would be the one thing the adapter must never do.
 
 import sys
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from ext4_support import ext4_or_skip, requires_ext4
@@ -157,7 +158,7 @@ def test_the_handle_constants_match_ext4() -> None:
 
 
 def test_the_handle_bytes_decode_to_the_recorded_inode_and_generation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """The adapter decodes the handle's own bytes, not an unrelated number.
 
@@ -171,16 +172,17 @@ def test_the_handle_bytes_decode_to_the_recorded_inode_and_generation(
     inode = 0x11223344
     generation = 0xDEADBEEF
     raw = inode.to_bytes(4, sys.byteorder) + generation.to_bytes(4, sys.byteorder)
-    monkeypatch.setattr(
-        provenance_identity, "_filesystem_type", lambda _path: EXT4_SUPER_MAGIC
-    )
-    monkeypatch.setattr(
-        provenance_identity,
-        "_handle_bytes",
-        lambda _path: (EXT4_HANDLE_TYPE, 1, raw),
-    )
-
-    identity = directory_identity(candidate)
+    with (
+        mock.patch.object(
+            provenance_identity, "_filesystem_type", return_value=EXT4_SUPER_MAGIC
+        ),
+        mock.patch.object(
+            provenance_identity,
+            "_handle_bytes",
+            return_value=(EXT4_HANDLE_TYPE, 1, raw),
+        ),
+    ):
+        identity = directory_identity(candidate)
 
     assert identity is not None, "the controlled handle was refused"
     assert identity.inode == inode, f"the inode decoded wrongly: {identity.inode}"

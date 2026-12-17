@@ -22,6 +22,7 @@ from rust_cleanup.atomic_publish import open_temporary, write_all
 from rust_cleanup.bounded_reads import opened_regular
 from rust_cleanup.lease_sidecar import digest
 from rust_cleanup.private_directory import (
+    is_private_directory,
     open_private_directory,
     prepare_private_directory,
 )
@@ -185,6 +186,11 @@ class ProvenanceStore:
             A malformed record is ignored rather than raising, because a stale
             file must never block a sweep.
         """
+        if not is_private_directory(self.directory):
+            # A record in a directory another account can write is not evidence:
+            # it could have been planted. The write path already refuses such a
+            # directory, so read applies the same rule.
+            return None
         try:
             canonical = directory.resolve(strict=False)
         except OSError, RuntimeError:

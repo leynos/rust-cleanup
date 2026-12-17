@@ -137,3 +137,20 @@ def test_a_failed_publication_reports_no_record(
     )
 
     assert store.enrol(candidate) is None, case.message
+
+
+def test_a_record_in_a_non_private_directory_is_not_trusted(tmp_path: Path) -> None:
+    """A record below a group-writable directory is not evidence.
+
+    The write path refuses such a directory, so the read path must not trust a
+    record that may have been planted there.
+    """
+    store = _store(tmp_path)
+    candidate = tmp_path / "target"
+    candidate.mkdir()
+    write_record_file(store, candidate, "{}")
+    store.directory.chmod(0o777)
+
+    assert store.read(candidate) is None, (
+        "a record in a non-private directory was trusted"
+    )

@@ -24,6 +24,7 @@ from provenance_support import store_in as _store
 from provenance_support import write_record_file
 
 from rust_cleanup import provenance_store
+from rust_cleanup.private_directory import prepare_private_directory
 from rust_cleanup.provenance import (
     RECORD_IDENTITY_CHANGED,
     RECORD_MISSING,
@@ -178,6 +179,9 @@ def test_retire_stale_drops_records_for_removed_directories(tmp_path: Path) -> N
     store = _store(tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
+    # The store directory must be private for ``read`` to trust a record; the
+    # enrolment path creates it, so mirror that here.
+    prepare_private_directory(store.directory)
     record = OutputRecord(candidate.resolve(), 1, 2, 3)
     write_record_file(
         store,

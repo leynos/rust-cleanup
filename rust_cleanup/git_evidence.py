@@ -47,6 +47,9 @@ REDIRECTING_VARIABLES = frozenset({
     "GIT_INDEX_FILE",
     "GIT_OBJECT_DIRECTORY",
     "GIT_WORK_TREE",
+    # Git config injected through the environment: an inherited override such as
+    # ``core.worktree`` or ``safe.directory`` would change what the query sees.
+    "GIT_CONFIG_PARAMETERS",
 })
 
 
@@ -93,10 +96,31 @@ def git_environment() -> dict[str, str]:
     # repository-configured ``core.fsmonitor`` program as the cleanup user.
     # Disabling it keeps an evidence query from running a program defined in
     # the very repository it is judging.
-    environment["GIT_CONFIG_COUNT"] = "1"
-    environment["GIT_CONFIG_KEY_0"] = "core.fsmonitor"
-    environment["GIT_CONFIG_VALUE_0"] = "false"
+    # Disable FSMonitor without discarding any config the caller already
+    # injected through these variables: append our entry after any existing
+    # ones instead of overwriting the count.
+    existing = _existing_config_count(environment)
+    environment["GIT_CONFIG_COUNT"] = str(existing + 1)
+    environment[f"GIT_CONFIG_KEY_{existing}"] = "core.fsmonitor"
+    environment[f"GIT_CONFIG_VALUE_{existing}"] = "false"
     return environment
+
+
+def _existing_config_count(environment: dict[str, str]) -> int:
+    """Return how many ``GIT_CONFIG_COUNT`` entries the caller already set.
+
+    Returns
+    -------
+    int
+        The existing count, or ``0`` when it is absent or not a non-negative
+        integer.
+    """
+    raw = environment.get("GIT_CONFIG_COUNT", "0")
+    try:
+        count = int(raw)
+    except ValueError:
+        return 0
+    return max(count, 0)
 
 
 def git_executable() -> str | None:
