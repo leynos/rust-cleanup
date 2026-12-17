@@ -343,6 +343,25 @@ def test_a_spaced_word_after_a_flag_is_a_path_not_its_value() -> None:
     assert equals.verbose is False, "--verbose=false did not turn verbosity off"
 
 
+def test_trust_output_collects_each_repeat_in_order() -> None:
+    """``--trust-output`` takes one path per occurrence, spaced or with ``=``."""
+    parsed = parse_arguments(["--trust-output", "a", "--trust-output=b", "root"])
+
+    assert parsed.trust_output == ("a", "b"), "the repeated option was not collected"
+    assert parsed.paths == (Path("root"),), "a path after the option was swallowed"
+
+
+def test_trust_output_refuses_a_sweep_path_beside_it(
+    invoke: cabc.Callable[..., Observed],
+) -> None:
+    """Enrolment and a positional scan path are a usage conflict, status 2."""
+    seen = invoke("--trust-output", "root", "other")
+
+    assert seen.status == USAGE_ERROR, seen.stderr
+    assert "--trust-output" in seen.stderr, "the message did not name the option"
+    assert seen.roots is None, "a sweep ran beside enrolment"
+
+
 @settings(max_examples=200, deadline=None)
 @given(text=st.one_of(st.text(), st.integers().map(str)))
 def test_a_percentage_is_accepted_exactly_when_int_accepts_it(text: str) -> None:
