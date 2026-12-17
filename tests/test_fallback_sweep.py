@@ -15,6 +15,7 @@ import shutil
 import typing as typ
 
 import pytest
+from deletion_support import RecordingDeleter
 from ext4_support import requires_git
 from fallback_support import (
     add_source_marker,
@@ -213,4 +214,48 @@ def test_a_change_between_discovery_and_deletion_preserves_the_candidate(
     assert candidate.exists(), "the changed candidate was removed"
     assert outcome.protection_reasons["evidence-lost"] == 1, (
         f"the re-check did not record lost evidence: {outcome.protection_reasons!r}"
+    )
+
+
+class _FailingStore:
+    """A provenance store whose enrolment raises and whose read finds nothing."""
+
+    def read(self, _path: Path) -> object:
+        """Report no stored record, as an empty store would.
+
+        Returns
+        -------
+        object
+            Always ``None``, meaning no record.
+        """
+        return None
+
+    def enrol(self, _path: Path) -> object:
+        """Raise as a store write failure would.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError(5, "store write failed")
+
+
+@requires_git
+def test_a_store_failure_warns_but_does_not_fail_the_sweep(tmp_path: Path) -> None:
+    """Enrolment never fails a sweep; a store error becomes a bounded warning."""
+    repository, _candidate = _admitted_candidate(tmp_path)
+    warnings: list[str] = []
+
+    outcome = inert_sweep(
+        repository,
+        tmp_path,
+        provenance=_FailingStore(),
+        warn=warnings.append,
+        delete_directory=RecordingDeleter(),
+    )
+
+    assert outcome.deleted == 1, "the store failure suppressed the deletion"
+    assert any("cannot record" in message for message in warnings), (
+        f"the store failure was not warned about: {warnings!r}"
     )

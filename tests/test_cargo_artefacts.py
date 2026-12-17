@@ -315,3 +315,52 @@ def test_a_deeply_nested_fingerprint_document_is_rejected(tmp_path: Path) -> Non
     assert not cargo_artefacts.has_fingerprint_record(profile), (
         "a deeply nested document was accepted"
     )
+
+
+def test_an_empty_fingerprint_document_is_not_evidence() -> None:
+    """An empty byte string proves nothing."""
+    assert not cargo_artefacts.is_fingerprint_record(b""), (
+        "an empty document was accepted as a fingerprint record"
+    )
+
+
+def test_a_non_utf8_fingerprint_document_is_not_evidence() -> None:
+    """Bytes that do not decode are not a record."""
+    assert not cargo_artefacts.is_fingerprint_record(b"\xff\xfe{}"), (
+        "a non-UTF-8 document was accepted"
+    )
+
+
+def test_a_non_utf8_dep_info_is_not_evidence() -> None:
+    """Bytes that do not decode are not a dep-info file."""
+    assert not cargo_artefacts.is_dep_info(b"\xff\xfe/lib.rs: /work/lib.rs"), (
+        "a non-UTF-8 dep-info file was accepted"
+    )
+
+
+def test_a_record_exactly_at_the_cap_is_accepted(tmp_path: Path) -> None:
+    """A record padded to exactly the cap is still a complete record."""
+    profile = tmp_path / "debug"
+    record_dir = profile / ".fingerprint" / "demo-0123456789abcdef"
+    record_dir.mkdir(parents=True)
+    base = json.dumps(FINGERPRINT_DOCUMENT)
+    padding = " " * (cargo_artefacts.MAX_FINGERPRINT_BYTES - len(base))
+    (record_dir / "lib-demo.json").write_text(base + padding, encoding="utf-8")
+
+    assert cargo_artefacts.has_fingerprint_record(profile), (
+        "a record exactly at the cap was rejected"
+    )
+
+
+def test_a_record_over_the_cap_is_rejected(tmp_path: Path) -> None:
+    """A valid object padded past the cap is not a complete record."""
+    profile = tmp_path / "debug"
+    record_dir = profile / ".fingerprint" / "demo-0123456789abcdef"
+    record_dir.mkdir(parents=True)
+    base = json.dumps(FINGERPRINT_DOCUMENT)
+    padding = " " * (cargo_artefacts.MAX_FINGERPRINT_BYTES - len(base) + 1)
+    (record_dir / "lib-demo.json").write_text(base + padding, encoding="utf-8")
+
+    assert not cargo_artefacts.has_fingerprint_record(profile), (
+        "an over-cap record was accepted"
+    )

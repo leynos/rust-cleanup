@@ -19,6 +19,7 @@ from unittest import mock
 
 import pytest
 from ext4_support import ext4_or_skip, requires_ext4
+from fault_doubles import raises_oserror
 from provenance_support import store_in as _store
 from provenance_support import write_record_file
 
@@ -253,17 +254,9 @@ def test_a_failed_enrolment_leaves_no_record(tmp_path: Path) -> None:
     candidate.mkdir()
     store = _store(tmp_path)
 
-    def refuse(*_args: object, **_kwargs: object) -> int:
-        """Fail the atomic replace, as a full or read-only filesystem would.
-
-        Raises
-        ------
-        OSError
-            Always, standing in for a filesystem that refuses the replace.
-        """
-        raise OSError(5, "cannot replace")
-
-    with mock.patch.object(provenance_store.os, "replace", refuse):
+    with mock.patch.object(
+        provenance_store.os, "replace", raises_oserror("cannot replace")
+    ):
         assert store.enrol(candidate) is None, "a failed enrolment reported success"
         assert store.read(candidate) is None, "a failed enrolment left a usable record"
 

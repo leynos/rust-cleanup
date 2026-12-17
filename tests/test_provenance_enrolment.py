@@ -18,6 +18,7 @@ from cargo_fixture_support import write_fingerprint_record
 from deletion_support import RecordingDeleter
 from ext4_support import ext4_or_skip, requires_ext4, requires_git
 from fallback_support import add_source_marker, remove_fingerprint_family
+from fault_doubles import raises_oserror
 from git_repo_support import init_repository
 from provenance_support import enroled_store
 from provenance_support import store_in as _store
@@ -274,3 +275,24 @@ def test_the_survey_reports_a_matched_record(tmp_path: Path) -> None:
 
     assert observation.record_matched, "the survey did not report the record"
     assert observation.families == {"fingerprint"}, "the survey lost the live family"
+
+
+def test_an_uninspectable_trust_path_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A path whose status cannot be read is reported, not silently skipped."""
+    _isolated_state(monkeypatch, tmp_path)
+    candidate = tmp_path / "target"
+    candidate.mkdir()
+
+    monkeypatch.setattr(
+        type(candidate), "is_dir", raises_oserror("cannot inspect"), raising=False
+    )
+
+    status = main(["--trust-output", str(candidate)])
+
+    captured = capsys.readouterr()
+    assert status == 1, "an uninspectable path reported success"
+    assert "cannot record verified output" in captured.err, (
+        f"the refusal was not explained: {captured.err!r}"
+    )

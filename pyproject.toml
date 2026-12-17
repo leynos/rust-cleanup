@@ -657,6 +657,21 @@ reason = "Every provenance case begins with the same one-line ext4 availability 
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/lease_handoff.py", "rust_cleanup/bounded_reads.py"]
 reason = "Both modules open with the same standard-library import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/lease_handoff.py:14-22, rust_cleanup/bounded_reads.py:14-20. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "tests/test_provenance_enrolment.py", "tests/test_provenance_faults.py", "tests/test_provenance_identity.py"]
+reason = "Every provenance case begins with the same one-line ext4 availability guard, because each asserts a different identity, record, lifecycle, or fault contract against a real directory. The guard is a skip condition, not duplicated logic. Imported locations are the guard lines across these four suites. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/ext4_support.py", "tests/test_identity_faults.py"]
+reason = "The identity fault suite imports the same adapter and magic constant the shared guard module does; the overlap is the import block, not shared logic. Imported locations: tests/ext4_support.py:21-29, tests/test_identity_faults.py:12-18. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_fallback_faults.py", "tests/test_fallback_sweep.py"]
+reason = "A fake store's one-line read and enrol stubs look alike across two suites, but each stands for a different collaborator contract in a different boundary. Imported locations: tests/test_fallback_faults.py:165-173, tests/test_fallback_sweep.py:233-241. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_artefacts.py", "tests/test_cargo_artefacts.py::test_a_record_exactly_at_the_cap_is_accepted", "tests/test_cargo_artefacts.py::test_a_record_over_the_cap_is_rejected", "tests/test_cargo_artefacts.py::test_an_empty_fingerprint_document_is_not_evidence", "tests/test_cargo_artefacts.py::test_a_non_utf8_fingerprint_document_is_not_evidence"]
+reason = "The at-cap and over-cap record cases differ only in one byte of padding yet assert opposite outcomes, so keeping them separate makes the boundary explicit rather than hiding it in a parameter. The empty and non-UTF-8 cases likewise name distinct malformed inputs. Imported locations: tests/test_cargo_artefacts.py:320-366. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_identity_faults.py", "tests/test_provenance_identity.py"]
+reason = "The refused-query and non-ext cases assert distinct fail-closed outcomes of the same adapter; the missing-path case is shared with the sibling identity suite because both prove the same refusal. Imported locations: tests/test_identity_faults.py:73-105, tests/test_provenance_identity.py:105-109. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

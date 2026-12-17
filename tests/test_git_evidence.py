@@ -23,6 +23,7 @@ from git_repo_support import (
     skip_inside_repository,
 )
 
+from rust_cleanup import git_evidence
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
 from rust_cleanup.git_evidence import git_ownership, repository_root
 
@@ -242,4 +243,96 @@ def test_a_timeout_reports_absent(
 
     assert git_ownership(candidate) == GIT_ABSENT, (
         "a timed-out query was read as an answer"
+    )
+
+
+class _FailingQueryCase(typ.NamedTuple):
+    """One failing Git sub-query and the answer it must produce.
+
+    Attributes
+    ----------
+    subcommand : str
+        The Git sub-command that fails.
+    expected : str
+        The ownership answer the failure must yield.
+    message : str
+        The assertion message describing the failure.
+    """
+
+    subcommand: str
+    expected: str
+    message: str
+
+
+_FAILING_QUERIES = {
+    "check-ignore": _FailingQueryCase(
+        "check-ignore",
+        GIT_ABSENT,
+        "an unanswered check-ignore was read as ownership",
+    ),
+    "ls-files": _FailingQueryCase(
+        "ls-files",
+        GIT_OWNED,
+        "a failed ls-files was read as nothing tracked",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", _FAILING_QUERIES.values(), ids=_FAILING_QUERIES.keys())
+def test_a_failing_git_query_is_answered_conservatively(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: _FailingQueryCase
+) -> None:
+    """A sub-query that hard-fails yields the conservative ownership answer.
+
+    An unanswered check-ignore is not "not ignored", so the candidate is
+    reported absent. A failed ls-files must not be read as "nothing tracked",
+    so the candidate is reported owned and preserved.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Test directory the repository is created under.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture used to replace the query.
+    case : _FailingQueryCase
+        The failing sub-query and the answer it must produce.
+    """
+    repository = init_repository(tmp_path / "repo")
+    candidate = _candidate_with_output(repository)
+    real = git_evidence._invoke
+
+    def scripted(arguments: list[str], *, directory: Path) -> object:
+        """Fail the selected sub-query and delegate the rest.
+
+        Returns
+        -------
+        object
+            A failed process for the selected sub-query, or the real result.
+        """
+        if arguments[0] == case.subcommand:
+            return subprocess.CompletedProcess(
+                args=["git"], returncode=128, stdout=b"", stderr=b"fatal"
+            )
+        return real(arguments, directory=directory)
+
+    monkeypatch.setattr(git_evidence, "_invoke", scripted)
+
+    assert git_ownership(candidate) == case.expected, case.message
+
+
+def test_a_non_utf8_toplevel_is_reported_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repository root that does not decode is reported as absent."""
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+
+    monkeypatch.setattr(
+        git_evidence,
+        "_run",
+        lambda *_a, **_k: b"\xff\xfe not utf-8",
+    )
+
+    assert git_evidence.repository_root(candidate) is None, (
+        "a non-UTF-8 repository root was accepted"
     )
