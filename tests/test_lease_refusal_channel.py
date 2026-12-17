@@ -10,6 +10,7 @@ import argparse
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the launcher under test.
 import sys
+import time
 import typing as typ
 
 import pytest
@@ -70,8 +71,8 @@ def test_a_full_unread_pipe_does_not_block_the_marker() -> None:
     """A caller that never reads its pipe does not stall the refusal.
 
     A blocking write into a full pipe would hold the launcher, and its leases,
-    until the caller read. The bounded poll makes that write fail like any
-    other unwritable descriptor instead.
+    until the caller read. The bounded readiness check makes that write fail
+    like any other unwritable descriptor instead.
     """
     read_end, write_end = os.pipe()
     os.set_blocking(write_end, False)
@@ -82,16 +83,43 @@ def test_a_full_unread_pipe_does_not_block_the_marker() -> None:
             except BlockingIOError:
                 break
         # The launcher receives a blocking descriptor, as a shell would give
-        # it, so only the bounded poll can keep the write from hanging.
+        # it, so only the bound can keep the write from hanging.
         os.set_blocking(write_end, True)
         channel = RefusalChannel(write_end)
 
-        assert not channel.announce(RefusalClass.UNRESOLVED), (
-            "a full unread pipe accepted the marker"
+        started = time.monotonic()
+        announced = channel.announce(RefusalClass.UNRESOLVED)
+
+        assert not announced, "a full unread pipe accepted the marker"
+        assert time.monotonic() - started < 5.0, (
+            "the marker write outlived its deadline"
         )
     finally:
         close_quietly(read_end)
         close_quietly(write_end)
+
+
+def test_an_oversized_listed_lease_does_not_crash_the_marker(
+    workspace: Path, marker_pipe: MarkerPipe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lease number too large for a C int cannot name an open lease.
+
+    ``RUST_CLEANUP_LEASE_FDS`` is caller input; an oversized entry must be
+    treated as unreadable rather than escaping as ``OverflowError``.
+    """
+    monkeypatch.setenv("RUST_CLEANUP_LEASE_FDS", str(2**200))
+
+    status = main([
+        "--refusal-fd",
+        str(marker_pipe.write_end),
+        "--",
+        "cargo",
+        "build",
+        "--config",
+        "build.target-dir=elsewhere",
+    ])
+
+    assert status == EXIT_REFUSED, "an oversized lease descriptor crashed the check"
 
 
 def test_a_marker_whose_reader_is_gone_is_reported(

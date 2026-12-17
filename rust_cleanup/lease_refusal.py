@@ -20,6 +20,7 @@ import fcntl
 import os
 import select
 import sys
+import threading
 import typing as typ
 
 if typ.TYPE_CHECKING:
@@ -132,6 +133,9 @@ def _file_identity(descriptor: int) -> tuple[int, int] | None:
     """
     try:
         status = os.fstat(descriptor)
+    except OverflowError:
+        # A number too large for a C ``int`` cannot name an open lease.
+        return None
     except OSError:
         return None
     return status.st_dev, status.st_ino
@@ -266,17 +270,7 @@ class RefusalChannel:
         """
         if self.descriptor is None:
             return True
-        line = marker_line(refusal)
-        if not _is_writable_within(self.descriptor):
-            # A caller that never reads its pipe would otherwise block here.
-            # The launcher releases its leases before any refusal report, so
-            # this wait cannot hold a lease even when it does block.
-            return False
-        try:
-            written = os.write(self.descriptor, line)
-        except OSError:
-            return False
-        return written == len(line)
+        return _write_marker(self.descriptor, marker_line(refusal))
 
     def report(self, refusal: RefusalClass, message: str, status: int) -> int:
         """Report one refusal on standard error and on the caller's marker.
@@ -311,11 +305,36 @@ class RefusalChannel:
         return status
 
 
+def _write_marker(descriptor: int, line: bytes) -> bool:
+    """Write ``line`` to ``descriptor`` within the deadline, never hanging.
+
+    ``poll`` reports readiness without changing the caller-shared open file
+    description, so no ``O_NONBLOCK`` flag is set on a descriptor another
+    process may also hold. Readiness does not reserve capacity, so the write
+    itself runs on a daemon thread the caller waits for only until the
+    deadline; a pipe that stalls past it is abandoned, and the whole line is
+    still written if capacity is available.
+
+    Parameters
+    ----------
+    descriptor : int
+        Writable descriptor the marker belongs on.
+    line : bytes
+        The bounded marker line.
+
+    Returns
+    -------
+    bool
+        Whether the whole line was written before the deadline.
+    """
+    if not _is_writable_within(descriptor):
+        return False
+    written = _write_on_thread(descriptor, line)
+    return written is True
+
+
 def _is_writable_within(descriptor: int) -> bool:
     """Report whether ``descriptor`` accepts a bounded write within the timeout.
-
-    ``poll`` answers for a pipe without changing its open file description, so
-    a ``O_NONBLOCK`` flag is never set on a descriptor the caller may share.
 
     Returns
     -------
@@ -328,6 +347,38 @@ def _is_writable_within(descriptor: int) -> bool:
         return bool(poller.poll(_MARKER_WRITE_TIMEOUT_MS))
     except OSError:
         return False
+
+
+def _write_on_thread(descriptor: int, line: bytes) -> bool | None:
+    """Write ``line`` on a daemon thread and wait for it up to the deadline.
+
+    Returns
+    -------
+    bool | None
+        Whether the write completed, or ``None`` when it outlived the deadline
+        and was abandoned.
+    """
+    outcome: list[bool] = []
+
+    def _attempt() -> None:
+        """Write the whole line and record whether it completed."""
+        offset = 0
+        while offset < len(line):
+            try:
+                chunk = os.write(descriptor, line[offset:])
+            except OSError:
+                outcome.append(False)
+                return
+            if chunk <= 0:
+                outcome.append(False)
+                return
+            offset += chunk
+        outcome.append(True)
+
+    thread = threading.Thread(target=_attempt, daemon=True)
+    thread.start()
+    thread.join(_MARKER_WRITE_TIMEOUT_MS / 1000)
+    return outcome[0] if outcome else None
 
 
 def _say(message: str) -> None:
