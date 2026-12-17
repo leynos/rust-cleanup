@@ -7,7 +7,9 @@ that writes a human-readable line, so the library never prints.
 
 This is also the composition root for telemetry. The run is wired with the
 logging-backed emitter and one correlation token here, and both are passed into
-the sweep, so the lock and invocation spans share the sweep's identifier.
+the sweep, so the lock and invocation spans share the sweep's identifier. When
+the deployment configures a StatsD endpoint, the emitter also publishes each
+record there; see [ADR 003](../docs/adr-003-statsd-metrics-export.md).
 """
 
 import argparse
@@ -19,6 +21,7 @@ from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.locking import advisory_lock, lock_path
+from rust_cleanup.metrics import configured_event_sink, resolve_endpoint
 from rust_cleanup.observability import (
     EventEmitter,
     EventPort,
@@ -376,7 +379,11 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     configure_logging()
-    events: EventPort = EventEmitter()
+    # Resolve the endpoint here, before the lock is taken: this is the one
+    # place a name lookup is allowed, and it must not delay reclamation.
+    events: EventPort = EventEmitter(
+        sink=configured_event_sink(resolve=resolve_endpoint)
+    )
     correlation = new_correlation()
     span = Span()
     events.emit("invocation", "start", correlation=correlation)

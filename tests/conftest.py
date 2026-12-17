@@ -42,10 +42,15 @@ if typ.TYPE_CHECKING:
 
 _LOGGER_NAME = "rust_cleanup"
 
-# The scan-root suites share one ``home`` fixture and two builders. They live in
-# a support module so no suite can fork them, and are registered here because
-# pytest only discovers fixtures declared in ``conftest.py`` or a plugin.
-pytest_plugins = ["refusal_support", "scan_root_support"]
+# The scan-root, XDG, metrics, and refusal arrangements live in support modules
+# so no suite can fork them, and are registered here because pytest only
+# discovers fixtures declared in ``conftest.py`` or a plugin.
+pytest_plugins = [
+    "metrics_support",
+    "refusal_support",
+    "scan_root_support",
+    "xdg_support",
+]
 
 # What a scripted advisory lock yields: this run holds the lock, so the sweep
 # below it proceeds. Named rather than passed as a bare literal so the intent

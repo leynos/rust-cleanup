@@ -20,30 +20,8 @@ if typ.TYPE_CHECKING:
 
 
 @pytest.fixture(autouse=True)
-def _isolate_xdg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Point every XDG lookup at ``tmp_path`` for the duration of one test.
-
-    The command line resolves its configuration, its hysteresis state, and its
-    advisory lock through the XDG directories. Without this the tests below
-    read the host configuration, overwrite the host state document, and
-    contend for the host runtime lock.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that sets the three XDG environment variables.
-    tmp_path : Path
-        Test root under which the config, state, and runtime directories are
-        created.
-    """
-    for variable, name in (
-        ("XDG_CONFIG_HOME", "config"),
-        ("XDG_STATE_HOME", "state"),
-        ("XDG_RUNTIME_DIR", "runtime"),
-    ):
-        directory = tmp_path / name
-        directory.mkdir()
-        monkeypatch.setenv(variable, str(directory))
+def _isolate_xdg(isolate_xdg: None) -> None:
+    """Request the shared XDG isolation for every case in this module."""
 
 
 def _fabricate_home(root: Path, *children: str) -> Path:

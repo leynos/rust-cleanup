@@ -317,6 +317,10 @@ strict = true
 
 
 
+[tool.skylos.whitelist.documented]
+send = "UdpSender.send in rust_cleanup/statsd_transport.py implements the DatagramSender protocol, which StatsdEventSink calls through its declared protocol type; Skylos cannot follow an attribute call on a protocol value. Exercised by tests/test_metrics_sink.py through a real loopback socket. Scope: docs/developers-guide.md#static-analysis-exceptions."
+_address = "private helper of UdpSender.send in rust_cleanup/statsd_transport.py, reached only through the DatagramSender protocol call Skylos cannot follow. Scope: docs/developers-guide.md#static-analysis-exceptions."
+
 [tool.nose]
 version = "0.20.0"
 roots = ["."]
@@ -336,8 +340,8 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
-    "_isolate_xdg", "_isolated_cargo_environment", "__call__", "dry_run",
-    "state_store", "file_identity", "descriptors",
+    "_isolate_xdg", "isolate_xdg", "_isolated_cargo_environment", "__call__",
+    "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]
@@ -631,9 +635,20 @@ members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
 reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_cli.py", "tests/test_metrics_sink.py", "tests/test_metrics_sweep.py"]
+reason = "Each reported location is the one-line call to the shared helper metrics_support.arrange_stale_target that creates the single stale target a metrics sweep describes; nose reports these calls without a unit name, so the keys name the three files. No logic is repeated. Reported locations: tests/test_metrics_cli.py, tests/test_metrics_sink.py, tests/test_metrics_sweep.py. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sweep.py", "tests/test_sweep_reporting.py"]
+reason = "Both suites import the same sweep, diagnostics, and support symbols; the overlapping block is an import list, not shared logic, and each suite asserts distinct series and reporting contracts. Reported locations: tests/test_sweep_reporting.py:13-23, tests/test_metrics_sweep.py:10-18. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sweep.py", "tests/test_directory_operations.py"]
+reason = "Both suites build a CleanupRun with the same scripted ports (state beside the tree, inactive detector, pinned usage and identity, fixed clock); the arrangement is the documented test pattern, and each suite asserts distinct deletion and export outcomes. Reported locations: tests/test_directory_operations.py:257-261, tests/test_metrics_sweep.py:57-61. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sweep.py", "tests/test_sweep_coverage.py"]
+reason = "Both suites build the same inert scripted CleanupRun (state beside the tree, inactive detector, pinned usage and identity, fixed clock), which is the documented sweep-test pattern the whole suite uses; the metrics suite adds the export sink and asserts exported series, the coverage suite asserts sweep outcomes. Reported locations: tests/test_sweep_coverage.py:53-57, tests/test_metrics_sweep.py:65-69. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
 members = ["tests/test_lease_inspection.py", "tests/test_lease_registry.py"]
 reason = "Both suites create a mode-0700 registry with a version marker before asserting a read-path or write-path contract; the shared six-line arrangement is registry fixture setup, not duplicated logic. Imported locations: tests/test_lease_inspection.py:226-229, tests/test_lease_registry.py:252-255. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

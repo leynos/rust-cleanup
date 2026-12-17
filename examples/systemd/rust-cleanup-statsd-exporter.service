@@ -1,0 +1,20 @@
+[Unit]
+Description=Collect rust-cleanup StatsD metrics for Prometheus
+Documentation=file://%h/.local/share/rust-cleanup/statsd_exporter/mapping.yml
+After=network.target
+
+[Service]
+Type=simple
+# Listen only on the loopback interface. This restricts the listener to the
+# local host and its network namespace, though another local account can still
+# submit metrics unless separate access control prevents it. The cleaner and
+# the collector run as the same account.
+ExecStart=%h/.local/bin/statsd_exporter \
+    --statsd.listen-udp=127.0.0.1:9125 \
+    --statsd.listen-tcp= \
+    --web.listen-address=127.0.0.1:9102 \
+    --statsd.mapping-config=%h/.local/share/rust-cleanup/statsd_exporter/mapping.yml
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

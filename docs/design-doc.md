@@ -313,6 +313,34 @@ exception text. Human diagnostics can contain mount points, target paths, and
 error messages; the privacy boundary applies to structured events, not the
 complete stderr stream.[^telemetry]
 
+#### Metrics export
+
+The journal records are the telemetry contract; publishing them to a metrics
+backend is a separate, opt-in adapter over the same `EventSink` port. The
+command line composes the logging sink with a StatsD sink when the deployment
+sets `RUST_CLEANUP_STATSD_ENDPOINT`, and publishes through a `FanoutEventSink`
+so the journal transcript is never replaced. The decision and its alternatives
+are recorded in [ADR 003](adr-003-statsd-metrics-export.md).
+
+The adapter derives names from the record rather than restating them: the
+operation becomes a name segment, every bounded numeric field becomes a
+counter, and `duration_ms` becomes a millisecond timer. Only `outcome`, `mode`,
+and `dry_run` become labels, always all three, with an `unset` sentinel for a
+record that omits one; Prometheus rejects a metric family whose series disagree
+about their label names. The correlation token is never a label: a per-run
+value would make every sweep its own series.
+
+The sink fails soft. A send error warns once per invocation and the sweep
+continues, so an absent collector costs metrics and never a deletion or an exit
+status. Configuration is deployment input, not library configuration, which is
+why it lives in the environment rather than the TOML schema: the cleaner's
+behaviour toward space does not depend on where its metrics go.
+
+Trace spans stay the injected-clock spans already emitted. Their durations are
+exported as histograms, which answer the timing questions an operator has. A
+distributed tracer would duplicate that vocabulary behind a runtime dependency
+and add trace-context propagation the one-shot timer model does not use.
+
 ## 8. Failure modes and limits
 
 | Failure                   | Implemented response                                        | Limit                                                          |
@@ -926,7 +954,10 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
         consulted 2026-11-12;
         [implemented config and state fallback](../rust_cleanup/xdg.py).
 [^telemetry]: [Event validation and diagnostic logging](../rust_cleanup/observability.py)
-              and [sweep event boundaries](../rust_cleanup/sweep_telemetry.py).
+              and [sweep event boundaries](../rust_cleanup/sweep_telemetry.py);
+              [StatsD export](../rust_cleanup/metrics.py),
+              [series derivation](../rust_cleanup/statsd_lines.py), and
+              [ADR 003](adr-003-statsd-metrics-export.md).
 [^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
                  [oldest-first properties](../tests/test_pressure_cleanup.py),
                  and [deletion guard contracts](../tests/test_reclamation.py).

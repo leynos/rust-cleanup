@@ -29,6 +29,8 @@ engineering references.
 
 - [Draft roadmap](roadmap.md) sequences combined target and artefact cleanup
   through compatibility, preview, mutation, pressure, and deployment gates.
+- [Accepted ADR 003](adr-003-statsd-metrics-export.md) records the choice to
+  publish bounded telemetry over StatsD to a host-local exporter.
 - [Accepted ADR 002](adr-002-process-lifetime-build-tree-leases.md) records the
   process-lifetime lease protocol shared by managed builds and the cleaner.
 - [Proposed ADR 001](adr-001-combined-target-and-artefact-cleanup.md) compares

@@ -26,15 +26,23 @@ installed `rust-cleanup` command.
   `lease_workload.py` starts the wrapped workload.
 - `receipts.py` writes bounded local decision receipts.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
-  lifecycle telemetry.
+  lifecycle telemetry. `metrics.py` composes the optional StatsD sink over the
+  same port and applies its warn-once policy, `statsd_lines.py` derives its
+  series from the record vocabulary, `statsd_endpoint.py` parses the deployment
+  setting into an unset, malformed, or usable outcome, and
+  `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests. `tests/fixtures/rust-cleanup.timer.j2` is
 a copy of the upstream Ansible timer template for opt-in host acceptance tests.
 `examples/systemd/` contains copyable user service and timer units based on the
 dev-env-rocky deployment; installation and operation are documented in the
-[users' guide](users-guide.md#install-a-systemd-user-timer). `scripts/` and
-`.github/` retain the repository's generated automation.
+[users' guide](users-guide.md#install-a-systemd-user-timer). It also holds the
+optional metrics collector unit and the service drop-in that enables the export.
+`examples/statsd_exporter/mapping.yml` maps the exported series to Prometheus
+names; see
+[publish metrics for monitoring](users-guide.md#publish-metrics-for-monitoring).
+`scripts/` and `.github/` retain the repository's generated automation.
 
 Import provenance and validation conventions are recorded in the
 [Developers' guide](developers-guide.md#source-import).
