@@ -337,7 +337,7 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
     "_isolate_xdg", "_isolated_cargo_environment", "__call__", "dry_run",
-    "state_store", "file_identity",
+    "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]

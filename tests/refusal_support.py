@@ -74,6 +74,13 @@ def marker_pipe() -> cabc.Iterator[MarkerPipe]:
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Create an isolated workspace and make it the launcher's cwd.
 
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Pytest's per-test directory the workspace is created under.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture used to change the working directory and environment.
+
     Returns
     -------
     pathlib.Path
@@ -91,6 +98,11 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def marker_text(refusal_class: RefusalClass) -> str:
     """Return the marker text naming ``refusal_class``.
+
+    Parameters
+    ----------
+    refusal_class : rust_cleanup.lease_refusal.RefusalClass
+        Class the launcher refuses in.
 
     Returns
     -------

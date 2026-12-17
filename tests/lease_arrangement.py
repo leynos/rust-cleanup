@@ -55,6 +55,13 @@ def hold_exclusive(registry: LeaseRegistry, target: Path) -> Lease:
 def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Iterator[Lease]:
     """Hold one exclusive lease on ``target`` for the duration of the block.
 
+    Parameters
+    ----------
+    registry : LeaseRegistry
+        Registry the exclusive lease is taken from.
+    target : pathlib.Path
+        Candidate whose managed unit is held.
+
     Yields
     ------
     Lease
@@ -126,6 +133,15 @@ def wait_until_blocked(registry: LeaseRegistry, target: Path, pid: int) -> None:
     ``->`` marker, the waiting process's PID, and the lock's full device and
     inode. Matching all three proves the launcher, and no other waiter, has
     already captured its working directory.
+
+    Parameters
+    ----------
+    registry : LeaseRegistry
+        Registry whose lock file the waiter blocks on.
+    target : pathlib.Path
+        Candidate whose managed unit is held.
+    pid : int
+        Launcher process expected to be blocked.
     """
     wait_for(
         lambda: _has_blocked_waiter(registry, target, pid),

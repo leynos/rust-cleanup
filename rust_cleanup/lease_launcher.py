@@ -45,6 +45,7 @@ from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
     descriptor_argument,
+    lease_descriptors,
     refuse_lease_collision,
 )
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
@@ -221,11 +222,6 @@ def _run(
             EXIT_REFUSED,
         )
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
-    collision = refuse_lease_collision(
-        execution.channel.descriptor, descriptors, EXIT_REFUSED
-    )
-    if collision is not None:
-        return collision
     environment_for_child = child_environment(execution.environment, descriptors)
     return _spawn(execution.command, environment_for_child, descriptors)
 
@@ -379,6 +375,13 @@ def _execute(execution: _Execution, *, wait: bool) -> int:
         refusal, message = _describe(status)
         return execution.channel.report(refusal, message, EXIT_REFUSED)
     try:
+        # Acquisition may have opened the marker's file as an owned lease, so
+        # the collision is checked before the reports below can write to it.
+        collision = refuse_lease_collision(
+            execution.channel.descriptor, lease_descriptors(leases), EXIT_REFUSED
+        )
+        if collision is not None:
+            return collision
         refusal = environment_changed(
             execution.cwd,
             execution.command,

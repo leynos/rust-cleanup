@@ -27,6 +27,8 @@ from rust_cleanup.atomic_publish import write_all
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.lease_registry import Lease
+
 # Standard error and the caller's marker both attribute a refusal to the tool
 # that produced it, so each line carries this name.
 _LAUNCHER_NAME = "rust-cleanup-lease"
@@ -92,6 +94,22 @@ def marker_line(refusal: RefusalClass) -> bytes:
         ``refusal=<class>`` and a newline, never longer than 32 bytes.
     """
     return f"{_LINE_PREFIX}{refusal.value}{_LINE_TERMINATOR}".encode("ascii")
+
+
+def lease_descriptors(leases: cabc.Iterable[Lease]) -> tuple[int, ...]:
+    """Return every descriptor the held leases own.
+
+    Parameters
+    ----------
+    leases : collections.abc.Iterable[Lease]
+        Held leases, each exposing a ``descriptors`` sequence.
+
+    Returns
+    -------
+    tuple[int, ...]
+        The descriptor numbers in acquisition order.
+    """
+    return tuple(descriptor for lease in leases for descriptor in lease.descriptors)
 
 
 def names_a_lease(
