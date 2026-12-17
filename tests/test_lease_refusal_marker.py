@@ -9,6 +9,7 @@ that class appears on the caller's pipe, with nothing else written.
 import os
 import sys
 import typing as typ
+from unittest import mock
 
 from lease_arrangement import (
     exclusive_tree,
@@ -112,20 +113,19 @@ def test_changed_output_settings_name_their_refusal(
 
 
 def test_a_failed_descriptor_hand_off_names_its_refusal(
-    workspace: Path, marker_pipe: MarkerPipe, monkeypatch: pytest.MonkeyPatch
+    workspace: Path, marker_pipe: MarkerPipe
 ) -> None:
     """A lease descriptor that cannot be inherited reports its own class."""
     from fault_support import refuse_set_inheritable
 
-    monkeypatch.setattr(os, "set_inheritable", refuse_set_inheritable)
-
-    _refused(
-        marker_pipe,
-        RefusalClass.DESCRIPTOR_HANDOFF,
-        "--",
-        sys.executable,
-        *_WORKLOAD,
-    )
+    with mock.patch.object(os, "set_inheritable", refuse_set_inheritable):
+        _refused(
+            marker_pipe,
+            RefusalClass.DESCRIPTOR_HANDOFF,
+            "--",
+            sys.executable,
+            *_WORKLOAD,
+        )
 
 
 def test_a_workload_status_2_writes_no_marker(

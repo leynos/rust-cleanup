@@ -17,13 +17,9 @@ from lease_arrangement import (
 )
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
 
-from rust_cleanup.lease_launcher import (
-    EXIT_NOT_EXECUTABLE,
-    EXIT_NOT_FOUND,
-    EXIT_REFUSED,
-    main,
-)
+from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.lease_workload import EXIT_NOT_EXECUTABLE, EXIT_NOT_FOUND
 from rust_cleanup.reclaim import LeaseStatus
 
 

@@ -22,7 +22,8 @@ installed `rust-cleanup` command.
   `lease_inspection.py`, `lease_handle.py`, `lease_sidecar.py`,
   `private_directory.py`, and `lease_launcher.py` implement process-lifetime
   build-tree leases and the `rust-cleanup-lease` command; `lease_refusal.py`
-  gives that command its bounded refusal marker for callers that wrap it.
+  gives that command its bounded refusal marker for callers that wrap it, and
+  `lease_workload.py` starts the wrapped workload.
 - `receipts.py` writes bounded local decision receipts.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
   lifecycle telemetry.

@@ -155,9 +155,11 @@ Tests script the ports instead of patching module attributes.
   `flock` outcomes. `lease_revalidation.py` owns the pre-execution
   working-directory, output, and environment checks and the `Refusal` value;
   `lease_refusal.py` is the launcher-only refusal marker: the `RefusalClass`
-  values, the bounded `refusal=<class>` line, and the `--refusal-fd` argument
-  check. `atomic_publish.py` owns the temporary-write and exclusive-link
-  helpers shared by the marker and sidecar writers.
+  values, the bounded `refusal=<class>` line, the `--refusal-fd` argument
+  check, and the lease-file collision check. `lease_workload.py` starts the
+  workload and maps a start failure to its shell-style status.
+  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
+  shared by the marker and sidecar writers.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.

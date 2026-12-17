@@ -232,7 +232,9 @@ def test_the_real_launcher_names_an_environment_refusal(
         lease.release()
         _terminate(launcher)
 
-    assert b"working directory changed" in error, error.decode()
+    assert b"working directory changed" in error, (
+        f"the launcher did not name the moved working directory: {error!r}"
+    )
     _assert_named(
         _Marker(launcher.returncode or 0, observed(launch.pipe, 128)),
         RefusalClass.ENVIRONMENT_CHANGED,

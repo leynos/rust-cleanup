@@ -27,7 +27,6 @@ from rust_cleanup.atomic_publish import write_all
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.lease_registry import Lease
 
 # Standard error and the caller's marker both attribute a refusal to the tool
 # that produced it, so each line carries this name.
@@ -94,22 +93,6 @@ def marker_line(refusal: RefusalClass) -> bytes:
         ``refusal=<class>`` and a newline, never longer than 32 bytes.
     """
     return f"{_LINE_PREFIX}{refusal.value}{_LINE_TERMINATOR}".encode("ascii")
-
-
-def lease_descriptors(leases: cabc.Iterable[Lease]) -> tuple[int, ...]:
-    """Return every descriptor the held leases own.
-
-    Parameters
-    ----------
-    leases : collections.abc.Iterable[Lease]
-        Held leases, each exposing a ``descriptors`` sequence.
-
-    Returns
-    -------
-    tuple[int, ...]
-        The descriptor numbers in acquisition order.
-    """
-    return tuple(descriptor for lease in leases for descriptor in lease.descriptors)
 
 
 def names_a_lease(
@@ -182,6 +165,25 @@ def refuse_lease_collision(
     """
     if not names_a_lease(descriptor, lease_descriptors):
         return None
+    return report_lease_collision(status)
+
+
+def report_lease_collision(status: int) -> int:
+    """Report a collision already detected while the leases were open.
+
+    Acquisition checks each newly opened lease, then releases them, so the
+    caller has only the class to report by the time it returns.
+
+    Parameters
+    ----------
+    status : int
+        The refusal status to return.
+
+    Returns
+    -------
+    int
+        Always ``status``.
+    """
     _say(
         f"{_LAUNCHER_NAME}: refusing to start: the refusal descriptor names a "
         "build-tree lease"
@@ -269,7 +271,8 @@ class RefusalChannel:
         line = marker_line(refusal)
         if not _is_writable_within(self.descriptor):
             # A caller that never reads its pipe would otherwise block the
-            # write while the launcher still holds every lease.
+            # write. The launcher also releases its leases before reporting a
+            # refusal, so even this wait cannot hold them open.
             return False
         return write_all(self.descriptor, line)
 
