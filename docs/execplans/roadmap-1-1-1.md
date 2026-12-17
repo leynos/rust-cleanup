@@ -162,41 +162,42 @@ another.
   `strictatime`), written as an exact pattern. If `make spelling` regenerates
   `typos.toml` for reasons unrelated to this work, stop and escalate: AGENTS.md
   requires a separate base pull request.
-- Documentation: at most 600 lines of churn across at most 6 files
+- Documentation: at most 660 lines of churn across at most 6 files
   (`docs/adr-001-combined-target-and-artefact-cleanup.md`, `docs/design-doc.md`,
   `docs/roadmap.md`, `docs/contents.md`, `docs/developers-guide.md`, and
   `docs/design/artefact-policy-proposal.toml`). The lead raised the limit from
   500 to 600 lines and the file count from 5 to 6 on 2026-12-16, for owner
-  decision D15; the figures below that mention 500 are history. Estimate: ADR
-  about 218 (the current 97-line file is largely rewritten; round 2 adds the
-  probe citation, the `relatime` limit, the btrfs consequence, and the
-  unit-wide veto consequence; round 3 adds the duty-cycle bound and the
-  guard/lease nesting); design §11 about 206 (§11.2 shapes, layouts, and the
-  per-unit age-rule evidence 48, §11.4 table row 2 (the new cell is narrower
-  than its column, so mdtablefix does not realign the table), §11.5 per-plan
-  batch order and the unit-batched order name 16, §11.6 lock rule 20,
-  profile-guard qualifications and the bridging sentence 14, and build-tree
-  lease composition with nesting 50, §11.7 atime capability, duty-cycle bound,
-  and btrfs 42, §11.8 preview representation 4, §11.9 "Build exclusion" cell
-  and the two coverage dimensions 4 (the cell stays inside its column), Figure
-  2 one node 2, §11.10 4, §11 introduction and header date 4); roadmap 6;
-  contents 4; developers' guide 2. Round 5 adds about 14 lines for the
-  whole-target veto and the slot rule (§11.6 8, §11.8 2, ADR 4). Total about
-  454, with about 10% contingency. The limit was 420 in round 1, 460 in round
-  2, and is raised a final time, before approval, to 500 because the round-3
-  design review required in-scope 1.1.1 text (B2 duty-cycle bound, B3
-  terminology qualification of existing §11.4, §11.6, and §11.9 sentences, B4
-  Figure 2 node); this is approved-scope precision, not later-task scope.
-  Budget history: the earlier over-scoped plan for this task (archived in a
-  scratch directory outside the repository) raised its documentation limit
-  three times (260, 400, 600, 660 lines), each time for reviewer-added
-  delivery-gate scope in later roadmap tasks: new task 1.2.3, edits to eleven
-  later success criteria, and the mechanical checker. That scope is now
-  excluded by owner decision, which removes the source of every increase; its
-  ADR and §11 estimates (about 170 and 190 lines before gate text) inform the
-  figures above. The limit must not be raised during execution; a breach is a
-  stop-and-escalate event, and the first remedy to propose is replacing ADR
-  restatement of §11 detail with links.
+  decision D15, and from 600 to 660 lines on 2026-12-17, for the access-time
+  rule that ADR 004 made necessary and for review corrections; the figures
+  below that mention 500 or 600 are history. Estimate: ADR about 218 (the
+  current 97-line file is largely rewritten; round 2 adds the probe citation,
+  the `relatime` limit, the btrfs consequence, and the unit-wide veto
+  consequence; round 3 adds the duty-cycle bound and the guard/lease nesting);
+  design §11 about 206 (§11.2 shapes, layouts, and the per-unit age-rule
+  evidence 48, §11.4 table row 2 (the new cell is narrower than its column, so
+  mdtablefix does not realign the table), §11.5 per-plan batch order and the
+  unit-batched order name 16, §11.6 lock rule 20, profile-guard qualifications
+  and the bridging sentence 14, and build-tree lease composition with nesting
+  50, §11.7 atime capability, duty-cycle bound, and btrfs 42, §11.8 preview
+  representation 4, §11.9 "Build exclusion" cell and the two coverage
+  dimensions 4 (the cell stays inside its column), Figure 2 one node 2, §11.10
+  4, §11 introduction and header date 4); roadmap 6; contents 4; developers'
+  guide 2. Round 5 adds about 14 lines for the whole-target veto and the slot
+  rule (§11.6 8, §11.8 2, ADR 4). Total about 454, with about 10% contingency.
+  The limit was 420 in round 1, 460 in round 2, and is raised a final time,
+  before approval, to 500 because the round-3 design review required in-scope
+  1.1.1 text (B2 duty-cycle bound, B3 terminology qualification of existing
+  §11.4, §11.6, and §11.9 sentences, B4 Figure 2 node); this is approved-scope
+  precision, not later-task scope. Budget history: the earlier over-scoped plan
+  for this task (archived in a scratch directory outside the repository) raised
+  its documentation limit three times (260, 400, 600, 660 lines), each time for
+  reviewer-added delivery-gate scope in later roadmap tasks: new task 1.2.3,
+  edits to eleven later success criteria, and the mechanical checker. That
+  scope is now excluded by owner decision, which removes the source of every
+  increase; its ADR and §11 estimates (about 170 and 190 lines before gate
+  text) inform the figures above. The limit must not be raised during
+  execution; a breach is a stop-and-escalate event, and the first remedy to
+  propose is replacing ADR restatement of §11 detail with links.
 - Interface and dependencies: none may change. Any need to do so is a scope
   breach.
 - Scope: if ratification appears to require a decision not listed in
@@ -915,7 +916,9 @@ transcripts (2026-12-13, host Cargo 1.100.1) and to be re-confirmed by `EP-M0`:
 ## Outcomes & retrospective
 
 Delivered on 2026-12-16: all of `EP-M0` to `EP-M8`, with no deviation from the
-plan's decisions and no tolerance reached.
+plan's decisions. The documentation limit was reached once, on 2026-12-17, after
+`main` was merged: churn rose to 624 lines against a limit of 600. Hosted
+review reported it, and the lead then raised the limit to 660.
 
 - Result: ADR 001 is accepted. Its `## Status` section opens with the line
   `Accepted (2026-12-16).`; named sections state the supported compatibility
@@ -2337,3 +2340,11 @@ changes. Documentation interfaces preserved: the ADR filename and every design
   `INV-NO-CODE` and the roadmap acceptance check predated `EP-M7` and `EP-M8`,
   so neither could pass. The first now excludes only the approved proposal
   file, and the second names the approved roadmap changes.
+- 2026-12-17 (completeness assessment of the pull request): two findings. (1)
+  Documentation churn was 624 lines against a limit of 600, and the
+  retrospective said that no tolerance was reached. The merge of `main` added
+  the access-time rule of design §11.7, and the review corrections added the
+  rest. The lead raised the limit to 660, and the retrospective records the
+  breach. (2) Design §11.9 presented every contract case as fixing the rules.
+  It now names the cases that are stale and says that §11.3 governs until
+  roadmap 1.1.2 rewrites them.

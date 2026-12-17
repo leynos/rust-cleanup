@@ -1034,6 +1034,13 @@ outcomes. Their consistency has been checked independently; they are proposed
 acceptance vectors, not evidence of an implementation. Extend them into real
 filesystem and Cargo fixtures in the roadmap.
 
+Some of the cases are stale and are not a contract yet. All five `ttl_cases`,
+and the `age_cases` whose `ttl_seconds` is below one day, still assume that the
+artefact age is inherited from the mode: the normal-mode case expects 7,200
+seconds, not `2d`. Where they differ, §11.3 governs until roadmap 1.1.2
+rewrites them. `explicit-seven-days` and the name, plan, pressure, and
+concurrency cases stand.
+
 | Property                  | Required evidence                                                                                                                                                                       | Limit to state explicitly                               |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Shared pass               | Instrument discovery and planning: one root pass and one inventory per target when both strategies are enabled.                                                                         | Guard rereads are extra work.                           |
