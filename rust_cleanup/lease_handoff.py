@@ -81,14 +81,26 @@ def listed_descriptors(environment: cabc.Mapping[str, str]) -> tuple[int, ...]:
     tuple[int, ...]
         The parsed descriptor numbers, skipping values that are not integers.
     """
-    configured = environment.get(LEASE_FDS_VARIABLE, "")
-    descriptors: list[int] = []
-    for value in configured.split(","):
-        try:
-            descriptors.append(int(value))
-        except ValueError:
-            continue
-    return tuple(descriptors)
+    listed = environment.get(LEASE_FDS_VARIABLE, "").split(",")
+    return tuple(
+        descriptor
+        for descriptor in map(_parsed_descriptor, listed)
+        if descriptor is not None
+    )
+
+
+def _parsed_descriptor(value: str) -> int | None:
+    """Return ``value`` as an integer, or ``None`` when it is not one.
+
+    Returns
+    -------
+    int | None
+        The descriptor number, or ``None``.
+    """
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def inherited_lease_descriptors(

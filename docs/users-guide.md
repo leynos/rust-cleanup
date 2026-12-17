@@ -520,7 +520,7 @@ only reads the status therefore cannot say whether the workload ever started.
 above the standard streams, typically the write end of a pipe the caller
 opened. It must not name the same file as a lease descriptor in
 `RUST_CLEANUP_LEASE_FDS`; a value that does, including a duplicate made with
-`dup`, is refused before any marker is written, because writing there would
+`dup`, is refused before any marker is written because writing there would
 corrupt a registry lock file. If, and only if, the launcher refuses, it writes
 one bounded line naming the refusal class to that descriptor:
 

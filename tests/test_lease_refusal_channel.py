@@ -81,6 +81,9 @@ def test_a_full_unread_pipe_does_not_block_the_marker() -> None:
                 os.write(write_end, b"x" * 4096)
             except BlockingIOError:
                 break
+        # The launcher receives a blocking descriptor, as a shell would give
+        # it, so only the bounded poll can keep the write from hanging.
+        os.set_blocking(write_end, True)
         channel = RefusalChannel(write_end)
 
         assert not channel.announce(RefusalClass.UNRESOLVED), (
