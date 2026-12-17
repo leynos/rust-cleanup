@@ -160,7 +160,7 @@ imports its tests and has no earlier plan with a budget revision history.
 - [x] (2026-12-17 03:10Z) `EP-M3` provenance: `provenance_identity.py`,
       `provenance.py`, `provenance_store.py`, `trust_output.py`, sweep
       enrolment, `tests/test_provenance*.py`.
-- [x] (2026-12-17 04:20Z) `EP-M4` documentation: ADR 003, design §4.1,
+- [x] (2026-12-17 04:20Z) `EP-M4` documentation: ADR 004, design §4.1,
       repository layout, contents, users' guide, and developers' guide.
 - [x] (2026-12-17 06:00Z) Draft pull request #66 created; CodeRabbit review
       round
@@ -440,7 +440,7 @@ real sweep when a target is accepted on strong evidence.
 
 Update `docs/users-guide.md`, `docs/developers-guide.md`, `docs/design-doc.md`,
 `docs/repository-layout.md`, `docs/contents.md`, and add
-`docs/adr-003-conservative-partial-output-evidence.md`. Run every gate, then
+`docs/adr-004-conservative-partial-output-evidence.md`. Run every gate, then
 CodeRabbit, then open the draft pull request.
 
 ## Milestones and plateaus

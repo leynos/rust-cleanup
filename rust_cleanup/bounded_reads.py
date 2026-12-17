@@ -52,22 +52,25 @@ class Entry:
         return not self.is_dir and not self.is_symlink
 
 
-def scan_entries(directory: Path) -> tuple[Entry, ...]:
-    """Return the entries directly inside ``directory`` without following links.
+def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]:
+    """Return up to ``limit`` entries directly inside ``directory``.
 
     ``DirEntry`` kinds come from the directory stream where the filesystem
     supplies them, so a whole tree is classified without one stat call per
-    entry.
+    entry. A caller that bounds its walk passes ``limit`` so a directory with
+    millions of children allocates only what it will inspect.
 
     Parameters
     ----------
     directory : pathlib.Path
         Directory whose direct children are read.
+    limit : int | None, default=None
+        Maximum entries to return, or ``None`` for every child.
 
     Returns
     -------
     tuple[Entry, ...]
-        One record per direct child, in directory order.
+        One record per direct child, up to ``limit``, in directory order.
 
     Raises
     ------
@@ -76,14 +79,18 @@ def scan_entries(directory: Path) -> tuple[Entry, ...]:
         scan rather than as an empty directory.
     """  # ruff: ignore[docstring-extraneous-exception] - scandir raises it.
     with os.scandir(directory) as entries:
-        return tuple(
-            Entry(
-                name=entry.name,
-                is_dir=entry.is_dir(follow_symlinks=False),
-                is_symlink=entry.is_symlink(),
+        collected: list[Entry] = []
+        for entry in entries:
+            if limit is not None and len(collected) >= limit:
+                break
+            collected.append(
+                Entry(
+                    name=entry.name,
+                    is_dir=entry.is_dir(follow_symlinks=False),
+                    is_symlink=entry.is_symlink(),
+                )
             )
-            for entry in entries
-        )
+        return tuple(collected)
 
 
 @contextlib.contextmanager

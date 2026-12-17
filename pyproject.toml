@@ -696,6 +696,9 @@ reason = "A production close helper and a test-support close helper both suppres
 [[tool.duplication_gate.allow]]
 members = ["tests/test_metrics_cli.py", "tests/test_metrics_sweep.py"]
 reason = "Several metrics cases call the shared arrange_stale_target helper; nose reports the one-line calls without a unit name, so the keys name the files. No logic is repeated. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "rust_cleanup/provenance_store.py"]
+reason = "A test file and a runtime module share an import block for the provenance identity and record types; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 

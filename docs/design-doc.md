@@ -9,7 +9,7 @@
   leases are recorded in
   [ADR 002](adr-002-process-lifetime-build-tree-leases.md), and conservative
   evidence for partially cleaned output in
-  [ADR 003](adr-003-conservative-partial-output-evidence.md).
+  [ADR 004](adr-004-conservative-partial-output-evidence.md).
 - **Scope:** Discovery, planning, reclamation, persistence, reporting,
   process-lifetime build-tree leases, and a proposed combined target/artefact
   sweep.

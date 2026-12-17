@@ -1,4 +1,4 @@
-# ADR 003: Conservative evidence for partially cleaned output
+# ADR 004: Conservative evidence for partially cleaned output
 
 ## Status
 

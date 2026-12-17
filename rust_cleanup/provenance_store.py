@@ -32,6 +32,7 @@ from rust_cleanup.provenance import (
     record_for,
     revalidate,
 )
+from rust_cleanup.provenance_identity import directory_identity
 from rust_cleanup.state import default_state_path
 
 if typ.TYPE_CHECKING:
@@ -228,6 +229,17 @@ class ProvenanceStore:
         record = record_for(directory, identity)
         if record is None:
             return None
+        if identity is not None:
+            # The caller verified this identity, but ``record_for`` resolved the
+            # path again. Refuse when the live directory no longer matches, so a
+            # swap during the read never becomes a record.
+            live = directory_identity(record.path)
+            if live is None or (
+                live.device,
+                live.inode,
+                live.generation,
+            ) != (identity.device, identity.inode, identity.generation):
+                return None
         existing = self.read(record.path)
         if existing == record:
             return record

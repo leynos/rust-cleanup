@@ -104,17 +104,6 @@ def _record_names(names: set[str], accumulator: _Survey) -> None:
         accumulator.unreadable = True
 
 
-def _is_profile(names: set[str]) -> bool:
-    """Report whether a directory's children form a Cargo profile position.
-
-    Returns
-    -------
-    bool
-        Whether the directory directly holds a Cargo profile container.
-    """
-    return not PROFILE_CONTAINERS.isdisjoint(names)
-
-
 def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
     """Add the validated artefact families a profile position supplies.
 
@@ -123,7 +112,7 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
     whole scan, because the fallback is optional evidence: declining one
     directory must not refuse cleanup everywhere else on the host.
     """
-    if not _is_profile(names):
+    if PROFILE_CONTAINERS.isdisjoint(names):
         return
     try:
         survey.families.update(cargo_artefacts.profile_families(directory))
@@ -170,12 +159,19 @@ def _walk(root: Path, device: int, survey: _Survey) -> None:
     pending = [root]
     while pending and not survey.vetoed:
         directory = pending.pop()
+        # Ask for one more than the remaining budget: if the directory holds
+        # more, the walk records an unreadable result rather than enumerating
+        # millions of children it will never inspect.
+        remaining = MAX_ENTRIES - survey.entries
         try:
-            entries = scan_entries(directory)
+            entries = scan_entries(directory, limit=remaining + 1)
         except OSError:
             survey.unreadable = True
             return
         survey.entries += len(entries)
+        if survey.entries > MAX_ENTRIES:
+            survey.unreadable = True
+            return
         names = {entry.name for entry in entries}
         _record_names(names, survey)
         if survey.vetoed:
@@ -396,5 +392,6 @@ def structural_veto(path: Path) -> str | None:
             has_repository=accumulator.has_repository,
             has_symlink=accumulator.has_symlink,
             has_cross_device=accumulator.has_cross_device,
+            unreadable=accumulator.unreadable,
         )
     )

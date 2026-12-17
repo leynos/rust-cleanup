@@ -81,7 +81,8 @@ class Enrolment:
             return
         if not self._still_verified(target):
             return
-        self.provenance.enrol(target.path, found)
+        if self.provenance.enrol(target.path, found) is None:
+            self.warn("Warning: cannot record a verified output directory")
 
     def _still_verified(self, target: ResolvedTarget) -> bool:
         """Report whether ``target`` is unchanged and still accepted output.

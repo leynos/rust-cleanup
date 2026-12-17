@@ -120,9 +120,9 @@ def is_dep_info(data: bytes | None) -> bool:
 
     Examples
     --------
-    >>> is_dep_info(b"libdemo.rlib: /work/src/lib.rs\\n")
+    >>> is_dep_info(b"libdemo.rlib: /work/src/lib.rs\n")
     True
-    >>> is_dep_info(b"libdemo.rlib: /work/src/libc.c\\n")
+    >>> is_dep_info(b"libdemo.rlib: /work/src/libc.c\n")
     False
     """
     if not data:
@@ -198,6 +198,7 @@ def has_fingerprint_record(profile: Path) -> bool:
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> has_fingerprint_record(Path("/nonexistent/debug"))
     False
     """  # ruff: ignore[docstring-extraneous-exception] - child_directories raises.
@@ -306,6 +307,7 @@ def profile_families(profile: Path) -> frozenset[str]:
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> sorted(profile_families(Path("/nonexistent/debug")))
     []
     """  # ruff: ignore[docstring-extraneous-exception] - helpers raise it.

@@ -22,7 +22,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.provenance_store import ProvenanceStore
 
 
-def _broken_scan(_directory: Path) -> tuple[object, ...]:
+def _broken_scan(_directory: Path, limit: int | None = None) -> tuple[object, ...]:
     """Raise as an unreadable directory listing would.
 
     Raises
@@ -30,6 +30,7 @@ def _broken_scan(_directory: Path) -> tuple[object, ...]:
     PermissionError
         Always.
     """
+    del limit
     raise PermissionError(5, "cannot list")
 
 
