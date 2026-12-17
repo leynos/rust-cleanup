@@ -165,7 +165,13 @@ imports its tests and has no earlier plan with a budget revision history.
       round
       one addressed (ten findings), round two addressed (fourteen findings),
       CodeScene deltas cleared, all local gates green.
-- [ ] CodeRabbit round three and merge.
+- [x] (2026-12-17 07:00Z) CodeRabbit rounds three and four addressed; CI now
+      passes act-validation. An unusable ambient lease registry under act was
+      fixed by an autouse XDG isolation fixture, verified by running the whole
+      suite under a broken registry.
+- [x] (2026-12-17 08:00Z) Coverage ratchet restored to 94.9% (floor 94.16%)
+      with focused fault suites for the new fail-closed branches.
+- [ ] Final CodeRabbit review and merge.
 
 ## Surprises & discoveries
 
