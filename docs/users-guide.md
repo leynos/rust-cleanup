@@ -196,9 +196,12 @@ rather than faults:
 
 `--verbose` names each declined candidate with one fixed reason. When several
 rules fail, the reported reason is the structural veto first, then the evidence
-count, then Git's answer. A candidate the fallback admitted here but that loses
-its evidence before deletion is preserved with the existing `evidence-lost`
-reason instead.
+count, then Git's answer. A candidate the fallback admitted here is preserved
+with the existing `evidence-lost` reason instead when its remaining evidence no
+longer satisfies admission before deletion. Losing one of two live families
+does not, by itself, decline the candidate: one family plus a matching
+provenance record still meets the minimum, so preservation follows the
+admission rule rather than the loss of any single artefact.
 
 | Reason                           | Meaning                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------- |

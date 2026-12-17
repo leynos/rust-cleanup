@@ -25,6 +25,7 @@ from fallback_support import (
 from git_repo_support import init_repository
 from sweep_support import inert_sweep
 
+from rust_cleanup import sweep_enrolment
 from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.discovery import fallback_check
 from rust_cleanup.evidence import DeclineReasonChecker
@@ -242,9 +243,15 @@ class _FailingStore:
 
 
 @requires_git
-def test_a_store_failure_warns_but_does_not_fail_the_sweep(tmp_path: Path) -> None:
+def test_a_store_failure_warns_but_does_not_fail_the_sweep(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Enrolment never fails a sweep; a store error becomes a bounded warning."""
     repository, _candidate = _admitted_candidate(tmp_path)
+    # The store-failure branch is reached only after a generation-bearing
+    # identity is read, which needs ext4. Script that read so this contract does
+    # not depend on the host filesystem.
+    monkeypatch.setattr(sweep_enrolment, "directory_identity", lambda _path: object())
     warnings: list[str] = []
 
     outcome = inert_sweep(

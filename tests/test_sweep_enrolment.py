@@ -144,6 +144,9 @@ class EnrolmentCase(typ.NamedTuple):
         Whether the store must have been asked to enrol.
     warns : bool
         Whether a bounded warning is expected.
+    second_identity : FileIdentity | None
+        The identity the reader reports on its second call, or ``None`` to keep
+        returning ``live_identity``.
     """
 
     live_identity: FileIdentity | None
@@ -153,6 +156,7 @@ class EnrolmentCase(typ.NamedTuple):
     store_result: object
     is_recorded: bool
     warns: bool
+    second_identity: FileIdentity | None = None
 
 
 _CASES = {
@@ -201,6 +205,16 @@ _CASES = {
         is_recorded=True,
         warns=False,
     ),
+    "replaced-between-checks": EnrolmentCase(
+        live_identity=_TARGET_IDENTITY,
+        target_identity=_TARGET_IDENTITY,
+        record_identity=_RECORDED_IDENTITY,
+        dry_run=False,
+        store_result=object(),
+        is_recorded=False,
+        warns=False,
+        second_identity=FileIdentity(9, 9),
+    ),
 }
 
 
@@ -224,9 +238,25 @@ def test_enrolment_records_only_a_still_verified_directory(
     monkeypatch.setattr(
         sweep_enrolment, "directory_identity", lambda _path: case.record_identity
     )
+    calls = {"count": 0}
+
+    def identity_of(_path: Path) -> FileIdentity | None:
+        """Report the first/second identity the case scripts.
+
+        Returns
+        -------
+        FileIdentity | None
+            ``live_identity`` on the first call, then ``second_identity`` when
+            the case sets one.
+        """
+        calls["count"] += 1
+        if calls["count"] > 1 and case.second_identity is not None:
+            return case.second_identity
+        return case.live_identity
+
     enrolment = _enrolment(
         store,
-        identity_of=lambda _path: case.live_identity,
+        identity_of=identity_of,
         warn=warnings.append,
         dry_run=case.dry_run,
     )

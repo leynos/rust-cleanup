@@ -9,6 +9,7 @@ The fixtures and helpers are shared with :mod:`test_provenance`, which owns the
 lifecycle contracts.
 """
 
+import json
 import typing as typ
 
 import pytest
@@ -24,11 +25,19 @@ if typ.TYPE_CHECKING:
 
 
 def test_a_record_larger_than_the_cap_is_ignored(tmp_path: Path) -> None:
-    """A record over the byte cap is rejected rather than partially decoded."""
+    """A valid record padded past the cap is rejected, not partially decoded."""
     store = _store(tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
-    write_record_file(store, candidate, "x" * (8 << 10) + "y")
+    base = json.dumps({
+        "version": 1,
+        "path": str(candidate.resolve()),
+        "device": 1,
+        "inode": 2,
+        "generation": 3,
+    })
+    padding = " " * ((8 << 10) - len(base) + 1)
+    write_record_file(store, candidate, base + padding)
 
     assert store.read(candidate) is None, "an over-cap record was returned"
 
@@ -40,8 +49,18 @@ def test_a_record_read_error_is_reported_absent(
     store = _store(tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
-    write_record_file(store, candidate, "{}")
-
+    # A valid record, so the read error is the only reason it cannot be decoded.
+    write_record_file(
+        store,
+        candidate,
+        json.dumps({
+            "version": 1,
+            "path": str(candidate.resolve()),
+            "device": 1,
+            "inode": 2,
+            "generation": 3,
+        }),
+    )
     monkeypatch.setattr(
         "rust_cleanup.provenance_store.os.read", raises_oserror("cannot read")
     )
