@@ -9,11 +9,17 @@ were written against the argparse parser and must keep passing unchanged for
 any parser that replaces it.
 """
 
+import contextlib
+import io
 import typing as typ
 from pathlib import Path
 
 import pytest
 from cli_support import Observed, make_invoker
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from rust_cleanup.cli_arguments import parse_arguments
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -320,3 +326,44 @@ def test_paths_may_follow_a_flag(invoke: cabc.Callable[..., Observed]) -> None:
 
     assert seen.status == 0, seen.stderr
     assert seen.roots == ("root", "other"), "interleaved paths were not gathered"
+
+
+def test_a_spaced_word_after_a_flag_is_a_path_not_its_value() -> None:
+    """A flag takes no separate value; only ``--flag=VALUE`` sets a boolean.
+
+    ``--verbose false`` turns verbose output on and treats ``false`` as a path,
+    so a user who wants it off must write ``--verbose=false``.
+    """
+    spaced = parse_arguments(["--verbose", "false"])
+    equals = parse_arguments(["--verbose=false", "root"])
+
+    assert (spaced.verbose, spaced.paths) == (True, (Path("false"),)), (
+        "the word after a flag was taken as its value"
+    )
+    assert equals.verbose is False, "--verbose=false did not turn verbosity off"
+
+
+@settings(max_examples=200, deadline=None)
+@given(text=st.one_of(st.text(), st.integers().map(str)))
+def test_a_percentage_is_accepted_exactly_when_int_accepts_it(text: str) -> None:
+    """The converter agrees with ``int`` on every string and rejects the rest.
+
+    The named cases above stay as readable regressions; this covers the open
+    range, such as Unicode digits, other whitespace and repeated underscores.
+    """
+    argv = (f"--pressure-enter-percent={text}",)
+    try:
+        expected = int(text)
+    except ValueError:
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), pytest.raises(SystemExit) as caught:
+            parse_arguments(argv)
+        assert caught.value.code == USAGE_ERROR, "a bad percentage was accepted"
+        assert "--pressure-enter-percent" in stderr.getvalue(), (
+            "the error did not name the option"
+        )
+    else:
+        parsed = parse_arguments(argv)
+        assert parsed.overrides.pressure_enter_percent == expected, (
+            "the converter disagreed with int"
+        )
