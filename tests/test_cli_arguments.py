@@ -15,7 +15,6 @@ import typing as typ
 from pathlib import Path
 
 import pytest
-from cli_support import Observed, make_invoker
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -24,23 +23,9 @@ from rust_cleanup.cli_arguments import parse_arguments
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from cli_support import Observed
+
 USAGE_ERROR = 2
-
-
-@pytest.fixture
-def invoke(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capfd: pytest.CaptureFixture[str],
-) -> cabc.Callable[..., Observed]:
-    """Return a function that runs the command line and reports what it did.
-
-    Returns
-    -------
-    collections.abc.Callable[..., Observed]
-        A function taking the argument vector.
-    """
-    return make_invoker(tmp_path, monkeypatch, capfd)
 
 
 @pytest.mark.parametrize(

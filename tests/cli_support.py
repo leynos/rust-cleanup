@@ -10,15 +10,15 @@ import os
 import typing as typ
 from unittest import mock
 
+import pytest
+
+import rust_cleanup.render as render_module
 from rust_cleanup import CleanupOutcome, cli
-from rust_cleanup import render as render_module
 from rust_cleanup.config import DEFAULT_CONFIG
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
-
-    import pytest
 
 _EMPTY_SWEEP = CleanupOutcome(
     scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
@@ -139,3 +139,19 @@ def make_invoker(
         )
 
     return run
+
+
+@pytest.fixture
+def invoke(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> cabc.Callable[..., Observed]:
+    """Return a function that runs the command line and reports what it did.
+
+    Returns
+    -------
+    collections.abc.Callable[..., Observed]
+        A function taking the argument vector.
+    """
+    return make_invoker(tmp_path, monkeypatch, capfd)
