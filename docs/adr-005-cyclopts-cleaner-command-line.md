@@ -97,6 +97,14 @@ changed is the package as a whole, not either decision.
 
 Installing the package now resolves Cyclopts and its runtime dependencies
 (including `attrs`, `rich`, and `pygments`) as well as the package itself. A
-deployment that copies the source and runs `uv tool install` resolves them from
-the lockfile. An offline or air-gapped host needs those wheels in a local index
-or cache first.
+deployment that copies the source and runs `uv tool install` resolves them
+afresh from the `cyclopts>=4.25,<5` range in `pyproject.toml`:
+`uv tool install` does not read the source project's `uv.lock`. Checked with uv
+0.13.7 offline: a copy of this project whose `uv.lock` pinned Cyclopts to a
+nonexistent `0.0.1` installed Cyclopts 4.25.3, while the lockfile recorded
+4.25.2. A deployment that must use the tested versions exports the lock as
+constraints and passes them:
+`uv export --locked --no-dev --no-emit-project --no-hashes -o constraints.txt`,
+then `uv tool install --constraints constraints.txt .`. That installed 4.25.2.
+An offline or air-gapped host needs those wheels in a local index or cache
+first.
