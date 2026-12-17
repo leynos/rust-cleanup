@@ -1152,8 +1152,10 @@ resolves.
 - `INV-NO-CODE` (Constraints):
   `git diff origin/main --stat -- rust_cleanup tests scripts examples .github
   pyproject.toml uv.lock Makefile
-  docs/adr-002-process-lifetime-build-tree-leases.md docs/design`
-  is empty.
+  docs/adr-002-process-lifetime-build-tree-leases.md docs/design
+  ':!docs/design/artefact-policy-proposal.toml'`
+  is empty. The excluded proposal is the only file under `docs/design` that
+  may change, as `EP-M8` approves.
 - `INV-S12-UNCHANGED` (Constraints): the text of design §12, from the
   `## 12.` heading up to and including the first footnote definition line
   `[^cargo-clean]:`, is byte-identical between `origin/main` and `HEAD`.
@@ -1236,7 +1238,8 @@ resolves.
   `EP-M1`, temporarily change one roadmap link anchor in a scratch copy (not
   the worktree) to `#11-nonexistent`, and another to a missing file, and
   confirm the check prints `2 broken` naming both; delete the scratch copy.
-- Obligation: `INV-NO-CODE`. Method: `git diff`. Evidence: empty output after
+- Obligation: `INV-NO-CODE`. Method: `git diff`, excluding the approved
+  `docs/design/artefact-policy-proposal.toml`. Evidence: empty output after
   every commit. Non-vacuity: the command prints a stat line when run against a
   path known to differ (`docs/roadmap.md`) after `EP-M5`.
 - Obligation: `INV-S12-UNCHANGED`. Method: extraction compare (script `S12`
@@ -2008,7 +2011,8 @@ make fmt 2>&1 | tee "$L/fmt.log"
 "$GATE" -m 16G make markdownlint 2>&1 | tee "$L/markdownlint.log"
 "$GATE" -m 16G make nixie 2>&1 | tee "$L/nixie.log"
 git diff origin/main --stat -- rust_cleanup tests scripts examples .github \
-  pyproject.toml uv.lock Makefile docs/adr-002-process-lifetime-build-tree-leases.md docs/design
+  pyproject.toml uv.lock Makefile docs/adr-002-process-lifetime-build-tree-leases.md docs/design \
+  ':!docs/design/artefact-policy-proposal.toml'
 # TERMS: INV-TERMS unqualified-"lease" check (script kept in the scratchpad)
 python3 -I "$SCRATCH/experiments/terms.py" docs/design-doc.md \
   | tee "$L/terms.log"
@@ -2110,9 +2114,17 @@ Acceptance is behaviour a maintainer can verify by reading and by commands:
   - Deferred scope: ADR "Deferred scope" ↔ §11.10.
 - `docs/users-guide.md` and `docs/v0-1-0-migration-guide.md` are unchanged
   (`git diff origin/main --stat` lists neither).
-- `docs/roadmap.md` shows `- [x] 1.1.1.` and no later task text changed
-  (`git diff origin/main -- docs/roadmap.md` touches only line 8 and the 1.1.1
-  checkbox).
+- `docs/roadmap.md` shows `- [x] 1.1.1.`, and
+  `git diff origin/main -- docs/roadmap.md` touches only the following; every
+  other task is unchanged:
+  - the introduction's statement that ADR 001 is accepted, and the 1.1.1
+    checkbox;
+  - the wording that replaces inherited TTLs with a whole-day artefact age
+    (D15): the introduction, the R3 row, the heading of 2.2, the ideas of
+    phases 5 and 6, and tasks 1.1.2, 2.2.1, 4.1.2 and 5.1.1;
+  - the evidence added to the success criterion of 1.2.2 (D13); and
+  - the access-time rule added to the success criterion of 2.1.2 when `main`
+    was merged.
 
 Quality criteria: `make all`, `make check-fmt`, `make markdownlint`, and
 `make nixie` pass; no test, lint, or typecheck regressions against the `EP-M0`
@@ -2319,3 +2331,9 @@ changes. Documentation interfaces preserved: the ADR filename and every design
   evidence as unavailable, and roadmap 2.1.2 gains the matching success
   criterion. A trial on XFS mounted with `relatime` confirmed both halves: a
   read with the flag left the access time alone, and a read without it did not.
+- 2026-12-17 (review of the pull request): two findings. (1) Design §11.3 still
+  said that the duration defaults are shared, and roadmap 5.1.1 asked for "the
+  same effective TTL"; both contradicted D15 and now state separate limits. (2)
+  `INV-NO-CODE` and the roadmap acceptance check predated `EP-M7` and `EP-M8`,
+  so neither could pass. The first now excludes only the approved proposal
+  file, and the second names the approved roadmap changes.

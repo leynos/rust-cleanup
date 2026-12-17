@@ -689,8 +689,9 @@ For a captured invocation time `now`, a group is eligible when its observed
 fingerprint access age is at least its limit. Future access timestamps have age
 zero. This matches cargo-sweep's strict recent keep-set comparison: equality is
 eligible. Whole-target eligibility keeps its current strictly-older comparison.
-The duration defaults are shared; the two timestamp sources and boundary
-comparisons remain explicit in the
+The duration defaults are separate: artefacts use one whole-day limit in every
+mode, and whole targets keep their mode-specific cutoffs. The two timestamp
+sources and boundary comparisons remain explicit in the
 [contract cases](design/combined-sweep-cases.json).
 
 ### 11.4. Shared inventory and component responsibilities

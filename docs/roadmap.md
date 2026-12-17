@@ -360,7 +360,9 @@ See design-doc.md §§11.3 and 11.8.
   - See
     [design §11.8](design-doc.md#118-reporting-compatibility-and-deployment).
   - Success: existing configurations and the ordinary command select both
-    strategies with the same effective TTL. `enabled = false` and
+    strategies, each under its own limits: artefact groups use the `2d` default
+    age in every mode, and whole-target cutoffs are unchanged. The two limits
+    need not be equal. `enabled = false` and
     `--no-artefacts` restore whole-target-only behaviour; working examples and
     the users' guide describe implemented flags rather than proposed ones.
 - [ ] 5.1.2. Extend opt-in systemd acceptance to exercise one combined scheduled
