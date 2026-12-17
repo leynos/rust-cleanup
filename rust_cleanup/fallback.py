@@ -300,3 +300,33 @@ def fallback_check(path: Path) -> str | None:
     from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
 
     return decline(fallback_survey.survey(path))
+
+
+def veto_token(path: Path) -> str | None:
+    """Return the tree-shape veto for ``path``, ignoring the evidence count.
+
+    Reclamation re-applies discovery's rule immediately before deletion. The
+    base classifier checks only the direct children for source markers, so a
+    candidate that gained a cache marker and a *nested* manifest would be
+    accepted by the base rule alone. This walk applies the same recursive vetoes
+    the fallback uses, without the family minimum, so a nested checkout is
+    refused whichever route admitted the candidate.
+
+    Parameters
+    ----------
+    path : Path
+        Candidate about to be deleted.
+
+    Returns
+    -------
+    str | None
+        The veto token, or ``None`` when no structural veto applies.
+
+    Examples
+    --------
+    >>> veto_token(Path("/nonexistent/candidate")) is None
+    True
+    """
+    from rust_cleanup import fallback_survey  # deferred: keeps this module value-only.
+
+    return fallback_survey.structural_veto(path)

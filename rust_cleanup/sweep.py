@@ -46,6 +46,7 @@ from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
+from rust_cleanup.sweep_enrolment import Enrolment
 from rust_cleanup.sweep_telemetry import (
     SweepTrace,
     abandon_sweep,
@@ -154,6 +155,13 @@ class _CleanupSweep:
         )
         if self.fallback_checker is None:
             self.fallback_checker = fallback_survey.checker_for(self.provenance)
+        self.enrolment = Enrolment(
+            provenance=self.provenance,
+            admission=self.fallback_checker,
+            identity_of=run.file_identity or path_identity,
+            warn=self.warn,
+            dry_run=run.dry_run,
+        )
         # The registry identity is shared with the launcher, which always
         # derives it from the environment; receipts must not split it.
         self.lease_guard = run.lease_guard or LeaseRegistry()
@@ -290,48 +298,10 @@ class _CleanupSweep:
         resolved, unresolved = sweep_discovery.resolve_targets(
             kept, self.identity_getter
         )
-        self._enrol_verified(resolved)
+        self.enrolment.enrol_targets(resolved)
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
         return resolved, list(unresolved), escaped
-
-    def _enrol_verified(self, targets: cabc.Iterable[ResolvedTarget]) -> None:
-        """Record every identified target whose layout is already strong.
-
-        A target discovery accepted is positively verified output, so it is the
-        natural moment to record it: the layout has just been proved, and the
-        record lets a later partial cleanup keep one family instead of two. A
-        dry run writes nothing, including records, so it is skipped here.
-        Enrolment never fails a sweep; a directory that cannot be identified
-        or written simply has no record, which is the safe direction.
-        """
-        if self.run.dry_run:
-            return
-        for target in targets:
-            try:
-                self._enrol_one_verified(target)
-            except OSError:
-                message = "Warning: cannot record a verified output directory"
-                self.warn(message)
-
-    def _enrol_one_verified(self, target: ResolvedTarget) -> None:
-        """Record ``target`` only while it is still the output discovery accepted.
-
-        Discovery returns paths, so two windows can open before a record is
-        written: a replacement between discovery and resolution, and one
-        between resolution and this call. The device and inode check closes the
-        second. Re-applying the admission rule closes the first, because a
-        replacement that is no longer accepted build output is not recorded.
-        Together they keep a record tied to a directory that is still verified
-        output at enrolment time, not merely to a reused path.
-        """
-        identity_of = self.run.file_identity or path_identity
-        live = identity_of(target.path)
-        if live is None or live != target.identity:
-            return
-        if discovery.decline_reason(target.path, self.fallback_checker) is not None:
-            return
-        self.provenance.enrol(target.path)
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]

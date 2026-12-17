@@ -279,6 +279,7 @@ _FAILING_QUERIES = {
 }
 
 
+@git_available
 @pytest.mark.parametrize("case", _FAILING_QUERIES.values(), ids=_FAILING_QUERIES.keys())
 def test_a_failing_git_query_is_answered_conservatively(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: _FailingQueryCase

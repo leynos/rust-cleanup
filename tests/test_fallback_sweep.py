@@ -230,7 +230,7 @@ class _FailingStore:
         """
         return None
 
-    def enrol(self, _path: Path) -> object:
+    def enrol(self, _path: Path, _identity: object = None) -> object:
         """Raise as a store write failure would.
 
         Raises
@@ -258,4 +258,28 @@ def test_a_store_failure_warns_but_does_not_fail_the_sweep(tmp_path: Path) -> No
     assert outcome.deleted == 1, "the store failure suppressed the deletion"
     assert any("cannot record" in message for message in warnings), (
         f"the store failure was not warned about: {warnings!r}"
+    )
+
+
+@requires_git
+def test_a_nested_manifest_appearing_after_discovery_is_refused(
+    tmp_path: Path,
+) -> None:
+    """A cache marker added beside a nested manifest cannot slip past the re-check.
+
+    The base classifier checks only direct children for source markers, so a
+    candidate that gains ``CACHEDIR.TAG`` and a nested ``Cargo.toml`` after
+    discovery would be accepted by the base rule alone. The re-check's veto-only
+    walk must refuse it.
+    """
+    _repository, candidate = _admitted_candidate(tmp_path)
+    (candidate / "CACHEDIR.TAG").touch()
+    nested = candidate / "debug" / "checkout"
+    nested.mkdir()
+    (nested / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+
+    reason = DeclineReasonChecker(fallback=fallback_check)(candidate.resolve())
+
+    assert reason == "fallback-source-marker", (
+        f"a nested manifest was not refused by the re-check: {reason!r}"
     )

@@ -7,7 +7,6 @@ Every repository is created with an explicit identity and auto-gc disabled, so
 the suite never depends on the host's global Git configuration.
 """
 
-import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - building Git fixtures is the purpose.
 from pathlib import Path
@@ -170,11 +169,11 @@ def nested_repository(root: Path) -> Path:
 def enclosing_repository(path: Path) -> Path | None:
     """Return the working-tree root enclosing ``path`` from a raw Git query.
 
-    The production adapter strips ``GIT_CEILING_DIRECTORIES``, so this probe
-    runs Git itself with a ceiling at the path's own parent to avoid walking
-    above it. It lets a test that asserts "outside any repository" skip when
-    the temporary directory happens to sit inside a checkout, rather than fail
-    for a reason unrelated to the adapter.
+    The probe deliberately does not set ``GIT_CEILING_DIRECTORIES``: it must be
+    able to see a checkout enclosing the temporary directory, so a test that
+    asserts "outside any repository" skips rather than fails when one exists. It
+    uses the adapter's own environment builder, so inherited ``GIT_DIR`` and
+    ``GIT_WORK_TREE`` cannot point it at an unrelated repository.
 
     Parameters
     ----------
@@ -189,11 +188,10 @@ def enclosing_repository(path: Path) -> Path | None:
     executable = shutil.which("git")
     if executable is None:
         return None
-    environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(path.parent)}
     completed = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed absolute argv.
         [executable, "rev-parse", "--show-toplevel"],
         cwd=path,
-        env=environment,
+        env=git_environment(),
         stdin=subprocess.DEVNULL,
         capture_output=True,
         timeout=20,

@@ -9,6 +9,7 @@ The whole suite is skipped where the platform cannot answer, because inventing
 an identity would be the one thing the adapter must never do.
 """
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -169,7 +170,7 @@ def test_the_handle_bytes_decode_to_the_recorded_inode_and_generation(
     candidate.mkdir()
     inode = 0x11223344
     generation = 0xDEADBEEF
-    raw = inode.to_bytes(4, "little") + generation.to_bytes(4, "little")
+    raw = inode.to_bytes(4, sys.byteorder) + generation.to_bytes(4, sys.byteorder)
     monkeypatch.setattr(
         provenance_identity, "_filesystem_type", lambda _path: EXT4_SUPER_MAGIC
     )

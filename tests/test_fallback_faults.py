@@ -141,9 +141,15 @@ def test_a_git_answer_is_reported_when_it_can_affect_the_verdict(
 
 
 def test_a_raising_git_adapter_is_reported_as_absent(tmp_path: Path) -> None:
-    """An adapter that raises cannot vouch for a candidate."""
+    """An adapter that raises cannot vouch for a candidate.
+
+    The candidate carries two validated families, so the survey actually asks
+    Git and the raising adapter is exercised.
+    """
     candidate = tmp_path / "target"
-    (candidate / "debug" / "deps").mkdir(parents=True)
+    profile = candidate / "debug"
+    write_fingerprint_record(profile)
+    write_rmeta(profile)
 
     observation = survey(candidate, ownership=raises_runtime_error())
 

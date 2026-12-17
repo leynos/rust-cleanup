@@ -675,6 +675,9 @@ reason = "The refused-query and non-ext cases assert distinct fail-closed outcom
 [[tool.duplication_gate.allow]]
 members = ["tests/fallback_support.py", "tests/test_fallback_sweep.py"]
 reason = "The shared helper and one ad-hoc mutation both call shutil.rmtree on the fingerprint container; the overlap is a single library call, not duplicated logic. Imported locations: tests/fallback_support.py:170, tests/test_fallback_sweep.py:159. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
+reason = "Both modules open with a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/sweep_enrolment.py:17-24, rust_cleanup/diagnostics.py:24-29. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

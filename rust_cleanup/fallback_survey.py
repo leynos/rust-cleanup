@@ -32,6 +32,7 @@ from rust_cleanup.fallback import (
     GIT_OWNED,
     FallbackObservation,
     decline,
+    veto_reason,
 )
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
 from rust_cleanup.provenance import revalidate
@@ -237,18 +238,6 @@ def _git_view_at(
     """
     if survey.vetoed or evidence_units < MINIMUM_FAMILIES:
         return GIT_ABSENT
-    return _git_view(path, query)
-
-
-def _git_view(path: Path, query: GitOwnership) -> str:
-    """Return Git's view of ``path``, reporting failure as absent.
-
-    Returns
-    -------
-    str
-        One of the fallback's Git token, with any unrecognized answer mapped to
-        ``absent`` so an unusable adapter cannot vouch for a candidate.
-    """
     try:
         answer = query(path)
     except OSError, RuntimeError:
@@ -379,3 +368,33 @@ def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
         return decline(survey(path, records=store))
 
     return check
+
+
+def structural_veto(path: Path) -> str | None:
+    """Return the tree-shape veto for ``path``, ignoring the evidence count.
+
+    Reclamation re-applies discovery's rule immediately before deletion. The
+    base classifier checks only the direct children for source markers, so a
+    candidate that gained a cache marker and a *nested* manifest would be
+    accepted by the base rule alone. This walk applies the same recursive vetoes
+    the fallback uses, without the family minimum, so a nested checkout is
+    refused whichever route admitted the candidate.
+
+    Returns
+    -------
+    str | None
+        The veto token, or ``None`` when no structural veto applies.
+    """
+    accumulator = _Survey()
+    device = _device_of(path, accumulator)
+    if not accumulator.unreadable:
+        _walk(path, device, accumulator)
+    return veto_reason(
+        FallbackObservation(
+            git=GIT_IGNORED,
+            has_source_marker=accumulator.has_source_marker,
+            has_repository=accumulator.has_repository,
+            has_symlink=accumulator.has_symlink,
+            has_cross_device=accumulator.has_cross_device,
+        )
+    )

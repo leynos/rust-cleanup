@@ -17,7 +17,7 @@ import dataclasses
 import os
 from pathlib import Path
 
-from rust_cleanup import cargo_layout
+from rust_cleanup import cargo_layout, fallback
 from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.fallback import FallbackChecker, fallback_check
@@ -159,13 +159,23 @@ def _apply_fallback(
     a symbolic link or a source tree is final, because no additional evidence
     makes a checkout or a link disposable.
 
+    When the base rule *accepts* a candidate, the fallback still runs in
+    veto-only mode: the base classifier checks only the direct children for
+    source markers, so a candidate that gained a cache marker and a nested
+    manifest would otherwise be accepted. That veto is applied to every
+    re-checked candidate, so no route to deletion can skip it.
+
     Returns
     -------
     str | None
         The fallback's acceptance (``None``) or its decline token, or the base
         reason unchanged when the fallback does not apply.
     """
-    if fallback_check is None or base_reason not in cargo_layout.RECONSIDERABLE:
+    if fallback_check is None:
+        return base_reason
+    if base_reason is None:
+        return fallback.veto_token(path)
+    if base_reason not in cargo_layout.RECONSIDERABLE:
         return base_reason
     return fallback_check(path)
 
