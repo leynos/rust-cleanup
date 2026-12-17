@@ -66,6 +66,31 @@ def test_an_unwritable_descriptor_reports_a_failed_marker(
     )
 
 
+def test_a_full_unread_pipe_does_not_block_the_marker() -> None:
+    """A caller that never reads its pipe does not stall the refusal.
+
+    A blocking write into a full pipe would hold the launcher, and its leases,
+    until the caller read. The bounded poll makes that write fail like any
+    other unwritable descriptor instead.
+    """
+    read_end, write_end = os.pipe()
+    os.set_blocking(write_end, False)
+    try:
+        while True:
+            try:
+                os.write(write_end, b"x" * 4096)
+            except BlockingIOError:
+                break
+        channel = RefusalChannel(write_end)
+
+        assert not channel.announce(RefusalClass.UNRESOLVED), (
+            "a full unread pipe accepted the marker"
+        )
+    finally:
+        close_quietly(read_end)
+        close_quietly(write_end)
+
+
 def test_a_marker_whose_reader_is_gone_is_reported(
     workspace: Path, marker_pipe: MarkerPipe, capsys: pytest.CaptureFixture[str]
 ) -> None:

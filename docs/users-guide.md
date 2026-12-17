@@ -553,13 +553,14 @@ rm -f "$marker"
 exit "$status"
 ```
 
-The marker is a diagnostic, not a precondition. An empty marker means only that
-no refusal was recorded. It can still mean the workload never started: when the
+The marker is a diagnostic, not a precondition. The launcher waits at most one
+second for the descriptor to accept it, so a pipe the caller never reads cannot
+hold the launcher, and its leases, open. An empty marker means only that no
+refusal was recorded. It can still mean the workload never started: when the
 executable cannot be found or run, the launcher exits 127 or 126 without
-writing a marker, and it exits 2 without a marker when the launcher cannot
-write the one it tried to write. A wrapper that must be certain combines the
-marker with the status and treats 126, 127, or a reported marker-write error as
-cases to handle separately.
+writing a marker, and it exits 2 without a marker when the marker could not be
+written. A wrapper that must be certain combines the marker with the status and
+treats 126, 127, or a reported marker-write error as cases to handle separately.
 
 A command-line usage error, such as an unrecognized option or a `--refusal-fd`
 value that is not a writable descriptor above the standard streams, also exits

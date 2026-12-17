@@ -36,7 +36,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
-_SUCCESS = ["--", sys.executable, "-c", "pass"]
+_SUCCESS = ("--", sys.executable, "-c", "pass")
 _UNRESOLVABLE = ["--", "cargo", "build", "--config", "build.target-dir=elsewhere"]
 
 
@@ -90,20 +90,29 @@ def _launch(tmp_path: Path, pipe: MarkerPipe) -> _Launch:
 
 
 def _command(
-    pipe: MarkerPipe, arguments: cabc.Sequence[str], *, prelude: str = ""
+    pipe: MarkerPipe, arguments: cabc.Sequence[str], *, script: str | None = None
 ) -> list[str]:
     """Return a launcher invocation with the marker option first.
+
+    Parameters
+    ----------
+    pipe : refusal_support.MarkerPipe
+        Pipe whose write end the launcher names a refusal on.
+    arguments : collections.abc.Sequence[str]
+        Arguments after the marker option.
+    script : str | None, default=None
+        A full replacement for the entry point, used to scope a fault inside
+        the child's own process.
 
     Returns
     -------
     list[str]
-        Interpreter, optional prelude, entry point, marker, and arguments.
+        Interpreter, the script, marker, and arguments.
     """
-    script = f"{prelude}\n{LAUNCHER}\n"
     return [
         sys.executable,
         "-c",
-        script,
+        script or LAUNCHER,
         "--refusal-fd",
         str(pipe.write_end),
         *arguments,
@@ -131,7 +140,7 @@ def _start(
 
 
 def _run(
-    launch: _Launch, arguments: cabc.Sequence[str], *, prelude: str = ""
+    launch: _Launch, arguments: cabc.Sequence[str], *, script: str | None = None
 ) -> _Marker:
     """Run one launcher to completion and collect its marker.
 
@@ -141,7 +150,7 @@ def _run(
         The launcher's status and marker text.
     """
     with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
-        _command(launch.pipe, arguments, prelude=prelude),
+        _command(launch.pipe, arguments, script=script),
         cwd=launch.cwd,
         env=launch.environment,
         pass_fds=(launch.pipe.write_end,),
@@ -268,14 +277,17 @@ def test_the_real_launcher_names_a_hand_off_refusal(
     so the fault is injected ahead of the entry point; resolution, acquisition,
     the hand-off check, and the marker all remain the real code.
     """
-    prelude = (
-        "import errno, os\n"
+    script = (
+        "import errno\n"
+        "from unittest import mock\n"
+        "from rust_cleanup.lease_launcher import main\n"
         "def refuse(*_arguments, **_keywords):\n"
         "    raise OSError(errno.EBADF, 'not inheritable')\n"
-        "os.set_inheritable = refuse\n"
+        "with mock.patch('os.set_inheritable', refuse):\n"
+        "    raise SystemExit(main())\n"
     )
 
-    result = _run(_launch(tmp_path, marker_pipe), _SUCCESS, prelude=prelude)
+    result = _run(_launch(tmp_path, marker_pipe), _SUCCESS, script=script)
 
     _assert_named(result, RefusalClass.DESCRIPTOR_HANDOFF)
 

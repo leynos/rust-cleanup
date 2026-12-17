@@ -13,10 +13,12 @@ a port the resolver, the registry, or the cleaner depends on.
 """
 
 import argparse
+import contextlib
 import dataclasses
 import enum
 import fcntl
 import os
+import select
 import sys
 import typing as typ
 
@@ -40,6 +42,11 @@ _LINE_TERMINATOR = "\n"
 
 # fcntl reports the access mode as one of these values in O_ACCMODE.
 _WRITABLE_MODES = frozenset((os.O_WRONLY, os.O_RDWR))
+
+# A marker line is shorter than the smallest POSIX ``PIPE_BUF``, so one write
+# is atomic: once poll reports the descriptor writable, the write cannot block
+# mid-line. Polling first bounds the wait for a caller that never reads.
+_MARKER_WRITE_TIMEOUT_MS = 1000
 
 
 class RefusalClass(enum.Enum):
@@ -157,10 +164,9 @@ def refuse_lease_collision(
     """
     if not names_a_lease(descriptor, lease_descriptors):
         return None
-    print(
+    _say(
         f"{_LAUNCHER_NAME}: refusing to start: the refusal descriptor names a "
-        "build-tree lease",
-        file=sys.stderr,
+        "build-tree lease"
     )
     return status
 
@@ -242,7 +248,12 @@ class RefusalChannel:
         """
         if self.descriptor is None:
             return True
-        return write_all(self.descriptor, marker_line(refusal))
+        line = marker_line(refusal)
+        if not _is_writable_within(self.descriptor):
+            # A caller that never reads its pipe would otherwise block the
+            # write while the launcher still holds every lease.
+            return False
+        return write_all(self.descriptor, line)
 
     def report(self, refusal: RefusalClass, message: str, status: int) -> int:
         """Report one refusal on standard error and on the caller's marker.
@@ -250,7 +261,8 @@ class RefusalChannel:
         The marker is a diagnostic channel, not a precondition: a caller that
         supplied an unwritable descriptor still receives the refusal status and
         the explanation, and is told its marker is missing so it cannot mistake
-        a workload status for a refusal.
+        a workload status for a refusal. The two channels are written
+        independently, because either may be gone.
 
         Parameters
         ----------
@@ -266,11 +278,35 @@ class RefusalChannel:
         int
             Always ``status``.
         """
-        print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)
+        _say(f"{_LAUNCHER_NAME}: {message}")
         if not self.announce(refusal):
-            print(
+            _say(
                 f"{_LAUNCHER_NAME}: cannot write the refusal marker to the "
-                "requested descriptor",
-                file=sys.stderr,
+                "requested descriptor"
             )
         return status
+
+
+def _is_writable_within(descriptor: int) -> bool:
+    """Report whether ``descriptor`` accepts a bounded write within the timeout.
+
+    ``poll`` answers for a pipe without changing its open file description, so
+    a ``O_NONBLOCK`` flag is never set on a descriptor the caller may share.
+
+    Returns
+    -------
+    bool
+        Whether the descriptor is reported writable before the timeout.
+    """
+    try:
+        poller = select.poll()
+        poller.register(descriptor, select.POLLOUT)
+        return bool(poller.poll(_MARKER_WRITE_TIMEOUT_MS))
+    except OSError:
+        return False
+
+
+def _say(message: str) -> None:
+    """Write one diagnostic line, ignoring a standard error that is gone."""
+    with contextlib.suppress(OSError):
+        print(message, file=sys.stderr)
