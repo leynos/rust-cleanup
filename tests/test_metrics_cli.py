@@ -9,19 +9,23 @@ exporter unit are checked for the endpoint they publish and the scope they
 listen on.
 """
 
+import contextlib
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from conftest import recorded_lines
 from metrics_invocation_support import run_dry_sweep
 from metrics_support import RecordingSender, arrange_stale_target
 
+from rust_cleanup import CleanupOutcome, cli
 from rust_cleanup.observability import EVENT_PREFIX
-from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
+from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE, StatsdEndpoint
 
 _UNITS = Path("examples/systemd")
 _DROP_IN = _UNITS / "rust-cleanup.service.d" / "10-metrics.conf"
 _EXPORTER_UNIT = _UNITS / "rust-cleanup-statsd-exporter.service"
+_EXAMPLE_ENDPOINT = "127.0.0.1:9125"
 
 
 @pytest.fixture(autouse=True)
@@ -151,3 +155,56 @@ def test_the_shipped_exporter_binds_each_listener_to_loopback(
     assert bindings == [f"{flag}={documented}"], (
         f"the exporter does not bind {flag} to loopback: {bindings}"
     )
+
+
+def test_the_command_line_resolves_before_it_takes_the_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Resolution runs during startup, so a slow resolver cannot hold the lock.
+
+    The first exported record is the lock outcome, emitted while the invocation
+    lock is held. If the endpoint were resolved on that send, a slow resolver
+    would delay reclamation; the command line therefore resolves first, which
+    this orders against the lock entry.
+    """
+    order: list[str] = []
+    sender = RecordingSender()
+
+    def recording_resolve(endpoint: StatsdEndpoint) -> RecordingSender:
+        """Record that resolution happened, then return the sender.
+
+        Returns
+        -------
+        RecordingSender
+            The recording sender the export should use.
+        """
+        order.append("resolve")
+        return sender
+
+    def recording_lock(_path: object) -> contextlib.AbstractContextManager[bool]:
+        """Record that the lock was entered, then yield it as acquired.
+
+        Returns
+        -------
+        collections.abc.AbstractContextManager[bool]
+            A context manager that records entry and reports the lock held.
+        """
+        order.append("lock")
+        acquired = True
+        return contextlib.nullcontext(acquired)
+
+    endpoint_variable = "RUST_CLEANUP_STATSD_ENDPOINT"
+    monkeypatch.setenv(endpoint_variable, _EXAMPLE_ENDPOINT)
+    arrange_stale_target(tmp_path)
+    outcome = CleanupOutcome(
+        scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
+    )
+
+    with (
+        mock.patch.object(cli, "resolve_endpoint", recording_resolve),
+        mock.patch.object(cli, "advisory_lock", recording_lock),
+        mock.patch.object(cli, "cleanup_scan_roots", return_value=outcome),
+    ):
+        cli.main(["--config", str(tmp_path / "missing.toml"), str(tmp_path)])
+
+    assert order == ["resolve", "lock"], f"resolution did not precede the lock: {order}"

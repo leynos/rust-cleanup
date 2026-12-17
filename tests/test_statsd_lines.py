@@ -252,6 +252,7 @@ def test_the_series_names_are_distinct_for_every_counter_field() -> None:
         (3, "3"),
         (0.0005, "0.0005"),
         (250.0, "250"),
+        (1e-5, "0.00001"),
     ],
 )
 def test_a_value_is_written_as_the_record_carries_it(
@@ -260,12 +261,40 @@ def test_a_value_is_written_as_the_record_carries_it(
     """Rounding belongs to the emitter, and no value is written in exponent form.
 
     A sub-millisecond duration is a real reading, so re-rounding it here would
-    silently lose it. The emitter already rounds every counter to three places,
-    which is why only a directly supplied value below that precision can reach
-    the exponent fallback.
+    silently lose it. The emitter rounds every counter to three places, so an
+    in-range value never renders in exponent form; the fallback exists for a
+    record supplied directly with one that would, which the last case exercises.
     """
     (line,) = _duration_lines(value)
 
     assert _metric(line) == f"rust_cleanup.sweep.duration:{rendered}|ms", (
         f"{value!r} was not written as the record carries it"
+    )
+    assert "e" not in _metric(line).split(":", maxsplit=1)[1].lower(), (
+        "a value rendered in exponent form"
+    )
+
+
+@pytest.mark.parametrize(
+    ("flag", "tagged"),
+    [pytest.param(False, "false", id="false"), pytest.param(True, "true", id="true")],
+)
+def test_the_dry_run_flag_is_written_as_its_boolean_value(
+    *, flag: bool, tagged: str
+) -> None:
+    """A real sweep tags ``dry_run:false``; only an absent flag is ``unset``.
+
+    The operator queries separate real sweeps from dry runs by this tag, so a
+    bare-truthiness check that rendered ``False`` as ``unset`` would put both in
+    the same series and still pass the presence-only tests.
+    """
+    lines = render_statsd_lines({
+        "operation": "sweep",
+        "lifecycle": "finish",
+        "outcome": "completed",
+        "dry_run": flag,
+    })
+
+    assert _tags(lines[0])["dry_run"] == tagged, (
+        f"a {flag!r} flag was tagged {_tags(lines[0])['dry_run']!r}"
     )

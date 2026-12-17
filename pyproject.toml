@@ -635,8 +635,17 @@ members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
 reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/test_metrics_cli.py", "tests/test_metrics_sink.py"]
-reason = "The five reported locations are each a one-line call to the shared helper metrics_support.arrange_stale_target; nose reports them without a unit name, so the keys name the two files. No logic is repeated. Reported locations: to create the one stale target their sweep describes; the call is the arrangement and no logic is repeated. Imported locations: tests/test_metrics_cli.py:65, tests/test_metrics_cli.py:91, tests/test_metrics_cli.py:110, tests/test_metrics_sink.py:213, tests/test_metrics_sink.py:247. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/test_metrics_cli.py", "tests/test_metrics_sink.py", "tests/test_metrics_sweep.py"]
+reason = "Each reported location is the one-line call to the shared helper metrics_support.arrange_stale_target that creates the single stale target a metrics sweep describes; nose reports these calls without a unit name, so the keys name the three files. No logic is repeated. Reported locations: tests/test_metrics_cli.py, tests/test_metrics_sink.py, tests/test_metrics_sweep.py. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sweep.py", "tests/test_sweep_reporting.py"]
+reason = "Both suites import the same sweep, diagnostics, and support symbols; the overlapping block is an import list, not shared logic, and each suite asserts distinct series and reporting contracts. Reported locations: tests/test_sweep_reporting.py:13-23, tests/test_metrics_sweep.py:10-18. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sweep.py", "tests/test_directory_operations.py"]
+reason = "Both suites build a CleanupRun with the same scripted ports (state beside the tree, inactive detector, pinned usage and identity, fixed clock); the arrangement is the documented test pattern, and each suite asserts distinct deletion and export outcomes. Reported locations: tests/test_directory_operations.py:257-261, tests/test_metrics_sweep.py:57-61. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_metrics_sweep.py", "tests/test_sweep_coverage.py"]
+reason = "Both suites build the same inert scripted CleanupRun (state beside the tree, inactive detector, pinned usage and identity, fixed clock), which is the documented sweep-test pattern the whole suite uses; the metrics suite adds the export sink and asserts exported series, the coverage suite asserts sweep outcomes. Reported locations: tests/test_sweep_coverage.py:53-57, tests/test_metrics_sweep.py:65-69. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

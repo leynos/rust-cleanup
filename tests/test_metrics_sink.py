@@ -13,20 +13,9 @@ import socket
 import typing as typ
 from unittest import mock
 
-import pytest
-from conftest import (
-    InactiveBuilds,
-    RecordingSink,
-    build_run,
-    synthetic_identity,
-)
-from metrics_support import (
-    FailingSender,
-    RecordingSender,
-    arrange_stale_target,
-)
+from conftest import RecordingSink
+from metrics_support import FailingSender, RecordingSender
 
-from rust_cleanup import cleanup_scan_roots
 from rust_cleanup.metrics import (
     StatsdEndpoint,
     StatsdEventSink,
@@ -34,30 +23,16 @@ from rust_cleanup.metrics import (
     datagram_sender,
 )
 from rust_cleanup.observability import (
-    OPERATIONS,
     EventEmitter,
     FanoutEventSink,
     LoggingEventSink,
 )
-from rust_cleanup.state import StateStore
 from rust_cleanup.statsd_transport import UdpSender
 
 if typ.TYPE_CHECKING:
-    from pathlib import Path
+    import pytest
 
 _ENDPOINT = StatsdEndpoint("127.0.0.1")
-
-
-@pytest.fixture
-def sender() -> RecordingSender:
-    """Provide a fresh capturing sender for one test.
-
-    Returns
-    -------
-    RecordingSender
-        A sender with no captured lines.
-    """
-    return RecordingSender()
 
 
 def test_the_sink_sends_one_datagram_per_rendered_line(
@@ -143,9 +118,15 @@ def test_fanout_keeps_the_emitters_validation_in_front_of_both_sinks() -> None:
     export = RecordingSink()
     emitter = EventEmitter(sink=FanoutEventSink((journal, export)))
 
-    emitter.emit("sweep", "finish", target_path="/home/user/secret")
+    emitter.emit(
+        "sweep", "finish", outcome="completed", target_path="/home/user/secret"
+    )
 
+    assert journal.records, "no record reached the journal"
     assert journal.records == export.records, "the sinks saw different records"
+    assert journal.records[0]["outcome"] == "completed", (
+        "the bounded field did not reach the destination"
+    )
     assert "target_path" not in journal.serialized(), (
         "an unbounded field reached a destination"
     )
@@ -271,122 +252,3 @@ def test_an_unencodable_host_is_a_warning_not_a_failed_sweep(
 
     warnings = [record for record in caplog.records if "StatsD endpoint" in record.msg]
     assert len(warnings) == 1, "the failure was not reported exactly once"
-
-
-def test_a_complete_sweep_publishes_only_bounded_values(
-    tmp_path: Path, sender: RecordingSender
-) -> None:
-    """A whole sweep publishes its series without its root or its token."""
-    journal = RecordingSink()
-    export = StatsdEventSink(_ENDPOINT, sender)
-    arrange_stale_target(tmp_path)
-    run = build_run(
-        events=EventEmitter(sink=FanoutEventSink((journal, export))),
-        state_store=StateStore(tmp_path / "state.json"),
-        usage_getter=lambda _path: 1.0,
-        identity_getter=lambda _path: synthetic_identity(tmp_path),
-        now=10000,
-        dry_run=True,
-    )
-
-    cleanup_scan_roots((tmp_path,), run)
-
-    assert journal.records, "the sweep emitted no telemetry at all"
-    assert sender.lines, "the export published nothing for a real sweep"
-    published = "\n".join(sender.lines)
-    assert str(tmp_path) not in published, "the sweep root reached the exporter"
-    tokens = {
-        str(record["correlation"])
-        for record in journal.records
-        if "correlation" in record
-    }
-    for token in tokens:
-        assert token not in published, "a correlation token reached the exporter"
-    assert all(record["operation"] in OPERATIONS for record in journal.records), (
-        "the journal saw a record outside the vocabulary"
-    )
-
-
-def test_a_failed_deletion_publishes_its_counter_without_its_error_text(
-    tmp_path: Path, sender: RecordingSender
-) -> None:
-    """The exporter carries the failure count, never the failure message."""
-    from deletion_support import FailingDeleter
-
-    arrange_stale_target(tmp_path)
-    run = build_run(
-        events=EventEmitter(
-            sink=FanoutEventSink((
-                RecordingSink(),
-                StatsdEventSink(_ENDPOINT, sender),
-            ))
-        ),
-        state_store=StateStore(tmp_path / "state.json"),
-        # The host's process table must not decide whether the deleter runs:
-        # an uncertain snapshot would protect the target and skip the failure
-        # this contract is about.
-        active_build_detector=InactiveBuilds(),
-        delete_directory=FailingDeleter("disk on fire"),
-    )
-
-    cleanup_scan_roots((tmp_path,), run)
-
-    published = "\n".join(sender.lines)
-    assert "disk on fire" not in published, "raw error text reached the exporter"
-    assert "rust_cleanup.deletion.failed:1" in published, (
-        "the deletion failure was not counted"
-    )
-
-
-def _swept_lines(tmp_path: Path, *, dry_run: bool) -> list[str]:
-    """Run one sweep with the export captured and return the published lines.
-
-    Returns
-    -------
-    list[str]
-        Every metric line the sink sent for that sweep.
-    """
-    sender = RecordingSender()
-    arrange_stale_target(tmp_path)
-    run = build_run(
-        events=EventEmitter(
-            sink=FanoutEventSink((
-                RecordingSink(),
-                StatsdEventSink(_ENDPOINT, sender),
-            ))
-        ),
-        state_store=StateStore(tmp_path / "state.json"),
-        active_build_detector=InactiveBuilds(),
-        usage_getter=lambda _path: 1.0,
-        identity_getter=lambda _path: synthetic_identity(tmp_path),
-        now=10000,
-        dry_run=dry_run,
-    )
-
-    cleanup_scan_roots((tmp_path,), run)
-
-    return sender.lines
-
-
-def test_only_a_real_sweep_publishes_the_reclaimed_count(tmp_path: Path) -> None:
-    """The reclamation series counts real deletions, never a dry run's plan.
-
-    A dashboard that answered "is space being freed?" from the
-    filesystem-decision `deleted` counter would report a dry run as a
-    reclamation, because that record carries planned deletions and no dry-run
-    label. The `deletion` operation is emitted only on the real path, so its
-    `deleted` counter is the one that means space was freed.
-    """
-    dry_run = _swept_lines(tmp_path / "dry", dry_run=True)
-    real_run = _swept_lines(tmp_path / "real", dry_run=False)
-
-    assert any(
-        line.startswith("rust_cleanup.filesystem_decision.deleted:1|c")
-        for line in dry_run
-    ), "the dry run did not report its planned deletion"
-    assert not any(
-        line.startswith("rust_cleanup.deletion.deleted:") for line in dry_run
-    ), "a dry run published a reclamation count"
-    assert any(
-        line.startswith("rust_cleanup.deletion.deleted:1|c") for line in real_run
-    ), "a real sweep did not publish its reclaimed count"

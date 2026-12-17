@@ -7,6 +7,7 @@ split from forking them and letting the metrics contracts record differently.
 
 import typing as typ
 
+import pytest
 from conftest import make_target
 
 if typ.TYPE_CHECKING:
@@ -93,3 +94,15 @@ def arrange_stale_target(root: Path) -> Path:
         The created target directory.
     """
     return make_target(root, "stale", 1)
+
+
+@pytest.fixture
+def sender() -> RecordingSender:
+    """Provide a fresh capturing sender for one test.
+
+    Returns
+    -------
+    RecordingSender
+        A sender with no captured lines.
+    """
+    return RecordingSender()
