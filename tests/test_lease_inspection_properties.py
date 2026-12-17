@@ -16,12 +16,12 @@ resumed past a shrunken table can skip it, which is why the passes are merged.
 
 import dataclasses
 import itertools
+import pathlib
 import typing as typ
-from pathlib import Path
 from unittest import mock
 
-from hypothesis import given, settings
-from hypothesis import strategies as st
+import hypothesis
+import hypothesis.strategies as st
 
 from rust_cleanup import lease_inspection as inspection
 
@@ -177,7 +177,22 @@ def _open_for(passes: cabc.Sequence[_Pass]) -> mock._patch[mock.MagicMock]:
         return _Raw(current.chunks(), current.failure)
 
     served = iter(passes)
-    return mock.patch.object(Path, "open", side_effect=opener, autospec=False)
+    return mock.patch.object(pathlib.Path, "open", side_effect=opener, autospec=False)
+
+
+def _answer_and_expected(
+    passes: list[_Pass],
+) -> tuple[frozenset[str] | None, frozenset[str]]:
+    """Read the passes through the unit under test and model the union.
+
+    Returns
+    -------
+    tuple[frozenset[str] | None, frozenset[str]]
+        The reader's answer and the inodes the passes delivered between them.
+    """
+    expected = frozenset().union(*(_flock_inodes(p.entries) for p in passes))
+    with _open_for(passes):
+        return inspection.lock_table_identities(), expected
 
 
 def _passes(*, failures: bool) -> st.SearchStrategy[list[_Pass]]:
@@ -198,7 +213,7 @@ def _passes(*, failures: bool) -> st.SearchStrategy[list[_Pass]]:
     return st.lists(one, min_size=PASSES, max_size=PASSES)
 
 
-@given(entries=_entries, cuts=st.lists(st.integers(0, 10**4), max_size=12))
+@hypothesis.given(entries=_entries, cuts=st.lists(st.integers(0, 10**4), max_size=12))
 def test_where_the_bytes_are_split_never_changes_what_is_parsed(
     entries: list[tuple[str, int]], cuts: list[int]
 ) -> None:
@@ -206,27 +221,26 @@ def test_where_the_bytes_are_split_never_changes_what_is_parsed(
     one_pass = _Pass(tuple(entries), tuple(cuts), None)
 
     with mock.patch.object(
-        Path, "open", side_effect=lambda *_a, **_k: _Raw(one_pass.chunks(), None)
+        pathlib.Path,
+        "open",
+        side_effect=lambda *_a, **_k: _Raw(one_pass.chunks(), None),
     ):
         read = inspection._read_table(4096)
 
     assert read == _flock_inodes(entries), "a split changed the parsed inodes"
 
 
-@given(passes=_passes(failures=False))
+@hypothesis.given(passes=_passes(failures=False))
 def test_the_answer_is_exactly_what_the_passes_delivered(
     passes: list[_Pass],
 ) -> None:
     """Every inode seen by any pass is returned, and none is invented."""
-    expected = frozenset().union(*(_flock_inodes(p.entries) for p in passes))
-
-    with _open_for(passes):
-        answer = inspection.lock_table_identities()
+    answer, expected = _answer_and_expected(passes)
 
     assert answer == expected, "the merge dropped or invented an inode"
 
 
-@given(passes=_passes(failures=True))
+@hypothesis.given(passes=_passes(failures=True))
 def test_the_answer_is_none_exactly_when_a_pass_fails(passes: list[_Pass]) -> None:
     """Any unreadable pass gives ``None``; fully readable passes never do."""
     with _open_for(passes):
@@ -238,8 +252,8 @@ def test_the_answer_is_none_exactly_when_a_pass_fails(passes: list[_Pass]) -> No
         assert answer is not None, "readable passes gave no answer"
 
 
-@settings(max_examples=100)
-@given(
+@hypothesis.settings(max_examples=100)
+@hypothesis.given(
     before=_entries,
     keep=st.lists(st.booleans(), max_size=40),
     cut=st.integers(0, 40),
@@ -263,9 +277,6 @@ def test_a_table_that_shrinks_after_its_first_read_still_yields_what_was_seen(
     ]
     first = tuple(before[:cut] + after[cut:])
     passes = [_Pass(first, (), None), *(_Pass(tuple(e), (), None) for e in later)]
-    expected = frozenset().union(*(_flock_inodes(p.entries) for p in passes))
-
-    with _open_for(passes):
-        answer = inspection.lock_table_identities()
+    answer, expected = _answer_and_expected(passes)
 
     assert answer == expected, "a shrinking table lost or invented an inode"
