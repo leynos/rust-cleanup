@@ -259,13 +259,14 @@ in 2 of 20731 reads, against 0 of 40311 reads without churn. A miss made
 `inspect` answer "unheld", which is the unsafe direction for a query.
 
 What the table can be trusted for is asymmetric. A listed lock is held. Only
-absence is unreliable. The reader therefore keeps a table that arrived in one
-`read`, which is a consistent snapshot, and otherwise reads the table four
-times with different read sizes, so the page boundaries fall on different
-entries, and takes the union. A lock is now missed only if every pass skips it.
-A first design accepted a table only when two consecutive reads agreed. It was
-dropped because a neighbour that churns continuously makes both reads tear at
-the same boundary, so they agree and both omit the same lock.
+absence is unreliable. That holds even for a table that arrived in one piece,
+because it may have shrunk before the `read` that found its end, moving an
+entry from the second page behind the reader. The reader therefore always reads
+the table four times with different read sizes, so the page boundaries fall on
+different entries, and takes the union. A lock is now missed only if every pass
+skips it. A first design accepted a table only when two consecutive reads
+agreed. It was dropped because a neighbour that churns continuously makes both
+reads tear at the same boundary, so they agree and both omit the same lock.
 
 This lowers the miss rate; it does not prove there is none, and the planner's
 answer remains a forecast. Two alternatives that would be exact were rejected.

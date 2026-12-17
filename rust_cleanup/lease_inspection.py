@@ -7,17 +7,17 @@ non-blocking shared acquisition fail. This module reads the kernel's lock table
 for an existing lock file instead. The command path in
 :mod:`rust_cleanup.lease_registry` owns every write.
 
-``/proc/locks`` is a sequential file. One ``read`` returns at most a page and
-is a consistent snapshot, but a table longer than a page needs several reads,
-and each resumes by position rather than from a snapshot: locks other processes
+``/proc/locks`` is a sequential file. One ``read`` returns at most a page, and
+the next resumes by position rather than from a snapshot: locks other processes
 take and drop between two reads can shift an entry past the reader, so a lock
-held throughout goes missing. Only absence is unreliable; a listed lock is
-certainly held. The reader therefore trusts a table that arrived in a single
-``read`` and otherwise reads it several times with different read sizes, so the
-page boundaries fall on different entries, and takes the union. A lock is
-missed only if every pass skips it. That makes a miss unlikely, not impossible,
-and it is a forecast for planning: deletion never relies on it, because the
-reclaimer takes the real exclusive lock.
+held throughout goes missing. A table that arrived in one piece is no
+exception, because the table may have shrunk before the ``read`` that found its
+end. Only absence is unreliable; a listed lock was held when it was read. The
+reader therefore always reads the table several times with different read sizes,
+so the page boundaries fall on different entries, and takes the union. A lock
+is missed only if every pass skips it. That makes a miss unlikely, not
+impossible, and it is a forecast for planning: deletion never relies on it,
+because the reclaimer takes the real exclusive lock.
 """
 
 import os
@@ -57,33 +57,26 @@ def lock_table_identities() -> frozenset[str] | None:
     Returns
     -------
     frozenset[str] | None
-        The inode numbers, or ``None`` when the table cannot be read. A table
-        longer than one ``read`` is the union of several differently split
-        reads, so a listed inode may already have been released but an inode
-        held throughout is very unlikely to be absent.
+        The union of several differently split reads, or ``None`` when the
+        table cannot be read. A listed inode may already have been released,
+        but an inode held throughout is very unlikely to be absent.
     """
-    first = _read_table(_READ_SIZES[0])
-    if first is None:
-        return None
-    identities, single_read = first
-    if single_read:
-        return identities
-    merged = set(identities)
-    for size in _READ_SIZES[1:]:
-        later = _read_table(size)
-        if later is not None:
-            merged |= later[0]
+    merged: set[str] = set()
+    for size in _READ_SIZES:
+        identities = _read_table(size)
+        if identities is None:
+            return None
+        merged |= identities
     return frozenset(merged)
 
 
-def _read_table(size: int) -> tuple[frozenset[str], bool] | None:
+def _read_table(size: int) -> frozenset[str] | None:
     """Read the lock table once in pieces of at most ``size`` bytes.
 
     Returns
     -------
-    tuple[frozenset[str], bool] | None
-        The holder inodes, and whether the table arrived in a single ``read``
-        and is therefore a consistent snapshot; ``None`` when unreadable.
+    frozenset[str] | None
+        The holder inodes this pass saw, or ``None`` when unreadable.
     """
     chunks: list[bytes] = []
     try:
@@ -92,8 +85,7 @@ def _read_table(size: int) -> tuple[frozenset[str], bool] | None:
                 chunks.append(chunk)
     except OSError:
         return None
-    text = b"".join(chunks).decode("ascii", errors="replace")
-    return _parse_identities(text), len(chunks) <= 1
+    return _parse_identities(b"".join(chunks).decode("ascii", errors="replace"))
 
 
 def _parse_identities(text: str) -> frozenset[str]:

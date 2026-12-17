@@ -4,16 +4,16 @@
 resumes by position, not from a snapshot. Locks taken and dropped by other
 processes between two reads can therefore shift an entry past the reader, and
 a lock held throughout goes missing. These cases feed the reader tables that
-change between reads, so they do not depend on timing. A table that arrived in
-one ``read`` is a consistent snapshot; a longer one is read several times, with
-different read sizes, and the passes are merged, because only absence from a
-pass is unreliable.
+change between reads, so they do not depend on timing. The table is always read
+several times, with different read sizes, and the passes are merged, because
+only absence from a pass is unreliable.
 """
 
 import typing as typ
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from lease_support import make_unit
 
 from rust_cleanup import lease_inspection as inspection
@@ -81,13 +81,29 @@ def _reads(*tables: cabc.Sequence[bytes]) -> mock._patch[mock.MagicMock]:
     )
 
 
-def test_a_table_that_arrives_in_one_read_is_trusted_as_it_is() -> None:
-    """One ``read`` is a consistent snapshot: it needs no second opinion."""
-    with _reads([_entry(7) + _entry(8, 2)]) as opened:
+def test_a_stable_short_table_returns_its_identities() -> None:
+    """A table that fits in one ``read`` and does not change is read in full."""
+    table = [_entry(7) + _entry(8, 2)]
+    with _reads(table, table, table, table):
         identities = inspection.lock_table_identities()
 
-    assert identities == frozenset({"7", "8"}), "the snapshot was misparsed"
-    assert opened.call_count == 1, "a consistent snapshot was read again"
+    assert identities == frozenset({"7", "8"}), "the table was misparsed"
+
+
+def test_a_table_that_shrinks_after_its_first_chunk_is_read_again() -> None:
+    """One chunk before the end of the file does not prove a complete table.
+
+    The held lock was on the second page. Earlier locks were dropped before the
+    next ``read``, which moved it behind the reader's position, so that pass
+    ended after a single chunk.
+    """
+    shrunk = [_entry(OTHER_INODE) + _entry(OTHER_INODE + 1, 2)]
+    after = [_entry(7)]
+    with _reads(shrunk, after, after, after):
+        identities = inspection.lock_table_identities()
+
+    assert identities is not None, "readable passes gave no answer"
+    assert "7" in identities, "a single chunk was taken for the whole table"
 
 
 def test_a_lock_skipped_by_one_pass_is_found_by_another() -> None:
@@ -116,11 +132,13 @@ def test_every_pass_of_a_multi_read_table_adds_to_the_answer() -> None:
     assert opened.call_count == len(passes), "the table was not read in every pass"
 
 
-def test_an_unreadable_table_gives_no_answer() -> None:
-    """A failure to open the table is reported as no table."""
-    with mock.patch.object(Path, "open", side_effect=PermissionError):
+@pytest.mark.parametrize("readable", [0, 1], ids=["first-pass", "later-pass"])
+def test_a_pass_that_cannot_be_read_gives_no_answer(readable: int) -> None:
+    """A failed pass means no answer, even after others were read in full."""
+    passes = [_Table([_entry(7)]) for _ in range(readable)]
+    with mock.patch.object(Path, "open", side_effect=[*passes, PermissionError()]):
         assert inspection.lock_table_identities() is None, (
-            "an unreadable table was invented"
+            "a table missing a pass was reported as complete"
         )
 
 

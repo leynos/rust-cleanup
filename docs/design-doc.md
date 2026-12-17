@@ -939,8 +939,8 @@ build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
 Planning inspects the kernel lock table without writing registry state and
 records `lease-held` or `lease-unknown`. The table is read in pieces that can
-shift past a lock taken or dropped meanwhile, so a table longer than one `read`
-is read several times with different read sizes and merged; the result is a
+shift past a held lock when others are taken or dropped meanwhile, so it is
+read several times with different read sizes and merged; the result is a
 forecast that makes a miss unlikely but not impossible
 ([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-17)).
 Deletion never relies on it. Reclamation acquires the exclusive lease without
