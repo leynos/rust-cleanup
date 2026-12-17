@@ -15,9 +15,12 @@ configuration keys and flags are not available yet.
 ## Install from a checkout
 
 The package requires Python 3.14 or newer on Linux. It reads `/proc` to inspect
-build processes and uses advisory filesystem locks. Its runtime dependencies
-are all in Python's standard library; Cargo is not required to run the cleaner.
-The commands below install the local checkout rather than a published package.
+build processes and uses advisory filesystem locks. Its one direct runtime
+dependency is [Cyclopts](https://cyclopts.readthedocs.io/), which parses the
+`rust-cleanup` command line; installing the package installs it and its own
+requirements. The rest is Python's standard library, and Cargo is not required
+to run the cleaner. The commands below install the local checkout rather than a
+published package.
 
 With [uv](https://docs.astral.sh/uv/), run from the repository root:
 
@@ -112,6 +115,9 @@ does not expand into a wildcard selection.
 | Built-in default missing                    | Skip it; report it only with `--verbose`.    |
 | Root cannot be inspected                    | Refuse the sweep.                            |
 | Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once. |
+
+A lone `-` is not a path: it is a usage error that exits 2 before any root is
+checked.
 
 A symbolic link supplied as a root can resolve to a directory. Links found
 inside the walk are not traversed for cleanup. The root directory itself is
@@ -852,13 +858,16 @@ The runtime is importable. The stable surface is the export list of the
 the command's invocation lock; pass a path to `advisory_lock` when overlap
 matters.
 
-`rust_cleanup.cleanup` is a compatibility facade that preserves the historical
-import path. It re-exports only the names in its own `__all__`, which omit
-`CUTOFF_SECONDS`: import that constant from `rust_cleanup` or
-`rust_cleanup.config`, where it is the normal-mode cutoff, in seconds. The tool
-no longer has a fixed staleness window, so `is_stale` and `handle_stale_target`
-do not exist. Each sweep selects a retention mode for every filesystem, and
-`rust_cleanup.pressure.mode_cutoff` derives that mode's inactivity cutoff.
+`rust_cleanup.cleanup` is a compatibility facade for the names in its own
+`__all__`; it does not keep every former name. `build_parser` was removed from
+both `rust_cleanup.cli` and `rust_cleanup.cleanup`, and nothing replaces it:
+Cyclopts parses the command line inside the package, so there is no parser
+object to return. The facade omits `CUTOFF_SECONDS`: import that constant from
+`rust_cleanup` or `rust_cleanup.config`, where it is the normal-mode cutoff, in
+seconds. The tool no longer has a fixed staleness window, so `is_stale` and
+`handle_stale_target` do not exist. Each sweep selects a retention mode for
+every filesystem, and `rust_cleanup.pressure.mode_cutoff` derives that mode's
+inactivity cutoff.
 
 ## Troubleshoot a run
 
@@ -898,6 +907,21 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                                                                               |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
+
+Short flags can be bundled (`-nv`), value-taking options accept `--name value`
+or `--name=value`, `--` ends the options so a path may start with a dash, and a
+repeated scalar option such as `--config` or `--normal-stale-after` keeps its
+last value. Repeated `--trust-output` keeps every path. Paths are taken
+literally, so a directory named like a JSON list, such as `["other"]`, is
+scanned as written. Options must be spelled in full: `--dry` is not an
+abbreviation of `--dry-run`. `--dry-run` and `--verbose` take no separate
+value, so in `--verbose false` the word `false` is a path; write
+`--dry-run=false` or `--verbose=false` for an explicit boolean. There are no
+`--no-dry-run` or `--no-verbose` forms and no `--version`. A lone `-` is a
+usage error that exits 2, not a missing path that exits 1. Paths may appear
+before, between or after options. A usage error prints
+`rust-cleanup: error: ...` on standard error and exits 2; `--help` prints on
+standard output and exits 0.
 
 The managed launcher has its own reference:
 

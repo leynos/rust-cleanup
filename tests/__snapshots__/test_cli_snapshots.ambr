@@ -1,0 +1,45 @@
+# serializer version: 1
+# name: test_help_text_is_stable
+  '''
+  Usage: rust-cleanup [OPTIONS] [PATH ...]
+  
+  Clean up stale Rust target directories using filesystem pressure.
+  
+  Commands:
+    --help, -h: Display this message and exit.
+  
+  Arguments:
+    PATHS: Root directories to search; omit to use the configured defaults
+  
+  Parameters:
+    --dry-run, -n: Report without deleting [default: False]
+    --verbose, -v: Print per-target detail [default: False]
+    --config: TOML configuration path
+    --trust-output: Record PATH as verified Cargo output and exit without 
+  sweeping; repeat the flag 
+    for several paths. The record still requires revalidation before any deletion
+    --normal-stale-after: Normal-mode inactivity cutoff, for example 2h
+    --pressure-enter-percent: Used-capacity percentage that enters pressure mode
+    --pressure-exit-percent: Used-capacity percentage that recovers from pressure 
+  mode
+    --pressure-stale-after: Pressure-mode inactivity cutoff, for example 10m
+    --critical-enter-percent: Used-capacity percentage that enters critical mode
+    --critical-exit-percent: Used-capacity percentage that recovers from critical 
+  mode
+    --critical-stale-after: Critical-mode inactivity cutoff, for example 2m
+  
+  
+  '''
+# ---
+# name: test_usage_errors_are_stable[dash]
+  '''
+  rust-cleanup: error: Unknown option: -. Did you mean -v?
+  
+  '''
+# ---
+# name: test_usage_errors_are_stable[long]
+  '''
+  rust-cleanup: error: Unknown option: --bogus. Did you mean --verbose?
+  
+  '''
+# ---

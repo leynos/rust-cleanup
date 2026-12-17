@@ -11,7 +11,9 @@ The generated package exported `hello()`, `PACKAGE_NAME`, and the `rust` module
 attribute. All three are removed from `rust_cleanup`. The package now exports
 the cleanup API instead, including `main`, `advisory_lock`,
 `cleanup_scan_roots`, `CleanupRun`, and `CleanupOutcome`. The
-[users' guide](users-guide.md) documents the new surface.
+[users' guide](users-guide.md) documents the new surface. `build_parser` is
+removed from `rust_cleanup.cli` and `rust_cleanup.cleanup` with no replacement,
+because Cyclopts has no parser object to return.
 
 ## New command
 
@@ -19,6 +21,16 @@ The package installs a `rust-cleanup` console script. It reads an optional XDG
 configuration file, accepts command-line overrides, and returns documented exit
 statuses for configuration errors, failed runs, and unresolved pressure. See the
 [users' guide](users-guide.md) for installation, configuration, and operation.
+
+## Command-line grammar
+
+Cyclopts now parses the `rust-cleanup` command line
+([ADR 005](adr-005-cyclopts-cleaner-command-line.md)). Anyone who scripted an
+earlier build should note that options must be spelled in full (`--dry` is no
+longer an abbreviation), `--dry-run=false` and `--verbose=false` are accepted
+as explicit booleans, paths may appear after options, a lone `-` is a usage
+error that exits 2 instead of a missing path that exits 1, and the help layout
+and usage-error wording changed. Exit statuses are otherwise unchanged.
 
 ## Behaviour change
 

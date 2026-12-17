@@ -316,7 +316,10 @@ of output for a later real run.[^reclamation]
 
 ### 7.1 CLI and library boundary
 
-`rust-cleanup [OPTIONS] [PATH ...]` maps to `rust_cleanup:main`. The
+`rust-cleanup [OPTIONS] [PATH ...]` maps to `rust_cleanup:main`. Its grammar is
+parsed by Cyclopts in `cli_arguments`, imported only when a command runs; the
+configuration file stays with `config_loading` (see
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md)). The
 [users' guide](users-guide.md#command-reference) owns the option reference and
 exit-status table. Status 0 includes lock contention and preservation cases; it
 does not assert that every deletion succeeded. Status 3 means a processed
@@ -537,7 +540,7 @@ it does not replace current whole-target safety checks with a new model.
 | Apply policy per filesystem.                            | Use one global capacity reading and deletion order.  | Capacity belongs to a backing filesystem; output on another device cannot satisfy its recovery target.                       |
 | Persist hysteretic modes.                               | Select a mode from one reading on every invocation.  | Separate entry and recovery thresholds prevent immediate downgrades near a boundary; state becomes part of the policy input. |
 | Recheck several independent signals.                    | Trust discovery-time age alone.                      | Detects several changes before removal; still leaves a final concurrent-mutation interval.                                   |
-| Use injected standard-library adapters.                 | Require Cargo subprocesses or a background service.  | Keeps the runtime dependency set empty and supports controlled verification of failures and changes between stages.          |
+| Use injected standard-library adapters.                 | Require Cargo subprocesses or a background service.  | Keeps Cyclopts as the only direct runtime dependency and supports controlled verification of failures.                       |
 | Emit bounded events beside human diagnostics.           | Serialize arbitrary diagnostic objects as telemetry. | Provides fixed aggregate records without copying paths or raw exceptions into the event schema.                              |
 
 ## 11. Proposed combined target and artefact cleanup
