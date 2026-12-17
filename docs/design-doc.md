@@ -542,9 +542,9 @@ it does not replace current whole-target safety checks with a new model.
 
 ## 11. Proposed combined target and artefact cleanup
 
-This section proposes implementation work; it does not describe functionality
-available in the current command.
-[ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the proposed
+This section is accepted design that is not yet implemented; it does not
+describe functionality available in the current command.
+[ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the accepted
 architectural choice. The [implementation roadmap](roadmap.md) orders its
 delivery and compatibility gates.
 
@@ -559,7 +559,7 @@ without waiting for the entire directory to become inactive.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | R1  | One invocation, invocation lock, root discovery, and filesystem pressure decision serve both strategies.                                    |
 | R2  | One ordinary planning inventory per target supplies whole-target activity and artefact metadata; safety rereads remain permitted.           |
-| R3  | Artefact TTL inherits the selected whole-target TTL, including configuration and CLI overrides, unless explicitly overridden.               |
+| R3  | Artefact age is a whole number of days, default `2d`, and does not depend on the selected whole-target TTL.                                 |
 | R4  | Whole-target and descendant artefact operations never coexist in an executable plan.                                                        |
 | R5  | Recent aggregate target activity does not veto old artefact groups; active or uncertain build ownership does.                               |
 | R6  | Partial mutation requires a supported, acquired Cargo profile guard and fresh evidence.                                                     |
@@ -584,6 +584,29 @@ and `.fingerprint` directories. It leaves unhashed final outputs, `examples`,
 and `incremental` outside that mapping. Different profiles or targets never
 share a group merely because their hashes match.[^sweep-groups]
 
+Two group layouts are recognized. The *legacy layout* is the description above,
+with `build/<name>-<hash>` as the only `build` member. The *per-unit layout* is
+what stable Cargo 1.100.1 writes by default: a profile built only that way has
+no `.fingerprint` or `deps` (a mixed profile can hold both layouts), and each
+unit lives in `build/<package>/<hash>/`, where `<hash>` is exactly 16 ASCII
+hexadecimal characters. That directory is a group when it holds a real
+`fingerprint` directory with at least one regular file. Its recognized members
+are `fingerprint`, `out`, and `run`; a unit directory holding any other entry
+is unknown and preserved. A group's age is the newest access time among the
+immediate children of its `fingerprint` directory, as in cargo-sweep. Removal
+takes `out` and `run`, then `fingerprint`, then the emptied hash directory;
+`build`, `build/<package>`, uplifted unhashed outputs, `incremental`, and
+`examples` are preserved. Cargo-sweep 0.8.0 has no rule for the per-unit
+layout, so its semantics are restated here rather than inherited.
+
+The per-unit age rule rests on a probe run on 2026-12-16 with Cargo 1.100.1 on
+a strict-atime filesystem. With every fingerprint child backdated, a no-op
+build, an incremental build, and a no-op check each refreshed the newest
+fingerprint child access time of every unit they reused, while units that no
+command consulted stayed backdated. Cargo does not read every child, since
+`invoked.timestamp` and the JSON children stayed backdated, which is why the
+rule reads only the newest one.
+
 The native implementation adopts this time-and-group model, with explicit
 conservative differences:
 
@@ -594,21 +617,42 @@ conservative differences:
 - Preserve unsupported layouts, links, cross-filesystem members, and uncertain
   ownership. Do not recursively discover arbitrary nested `.fingerprint`
   directories or follow external build-directory configuration.
+- In a mixed profile each group belongs to exactly one layout by grammar. An
+  ambiguous `build` child is preserved, and hashes never join groups across
+  layouts. A per-unit directory holding any entry other than `fingerprint`,
+  `out`, or `run` is unknown and preserved.
 - Preserve the retained target, profile, `.fingerprint` container, cache marker,
   `.rustc_info.json`, and Cargo lock files. Only selected group members are
   removable.
 
-Initially recognize structurally verified direct profiles and the supported
-`<target-triple>/<profile>` layout, including custom profile names. Cargo
-explicitly treats intermediate layout as internal and permits a separate build
-directory; supporting that separate tree is deferred.[^cargo-layout]
+Recognize structurally verified profiles of two shapes within an accepted
+target root `T`. A *direct profile* is `T/<profile>` and a *target-specific
+profile* is `T/<intermediate>/<profile>`; custom profile names are allowed. A
+profile must be a real directory on `T`'s device, not a link, and hold on that
+device a real `.fingerprint` directory, a real `build` directory with at least
+one per-unit group, or both. An `<intermediate>` directory is admitted only if
+it is a real same-device directory that is not itself a profile, holds no
+`.rustc_info.json`, and has at least one profile child; `CACHEDIR.TAG` is
+permitted, because Cargo writes it into every `--target` directory.
+Intermediate names are not matched against a triple grammar, because custom
+target specifications name their output after the JSON file's stem. Any entry of
+`T` that holds `.rustc_info.json` is a *nested target root*, such as a
+`--target-dir` inside `target`; it and everything beneath it are preserved and
+not searched. Cargo explicitly treats intermediate layout as internal and
+permits a separate build directory; supporting that separate tree is
+deferred.[^cargo-layout]
 
 ### 11.3. Retention policy and proposed configuration
 
-By default, artefact TTL equals the effective selected mode's `stale_after`:
-normal `2h`, pressure `10m`, and critical `2m`. Custom whole-target settings
-and CLI overrides flow through before inheritance. Retain sub-day precision and
-do not silently apply an age floor.
+The artefact age limit is a positive whole number of days, `2d` by default, the
+same in normal, pressure, and critical modes. Nothing is inherited from the
+modes' `stale_after` values, which keep `2h`, `10m`, and `2m` for whole-target
+cleanup. Under `relatime` the kernel refreshes an access time about once a day,
+so a shorter limit cannot be trusted, and cargo-sweep's `--time` also takes
+only whole days. A shorter unit is a configuration error that says why. `1d` is
+allowed, but an artefact in daily use can briefly pass one day before its next
+read refreshes it. Partial cleanup therefore does not free artefacts used
+within the limit, even when the disk is nearly full.
 
 The [proposed policy file](design/artefact-policy-proposal.toml) is a contract
 for implementation, not a configuration accepted by the current release:
@@ -616,28 +660,38 @@ for implementation, not a configuration accepted by the current release:
 ```toml
 [cleanup.artefacts]
 enabled = true
-# Omit stale_after to inherit the selected mode's effective TTL.
-# stale_after = "7d"
+# A positive whole number of days; the default is 2d.
+# stale_after = "2d"
 ```
 
 The completed implementation defaults `enabled` to true. `enabled = false` or
 `--no-artefacts` restores whole-target-only selection. `--artefacts` explicitly
 enables it; these CLI switches are mutually exclusive. Optional
-`--artefact-stale-after DURATION` overrides the TOML artefact TTL; omitting
-both overrides means inheritance, not a copied default captured at startup. An
-explicit artefact TTL never enables a disabled strategy by itself.
+`--artefact-stale-after DURATION` overrides the TOML artefact age limit, which
+overrides the default. An explicit age limit never enables a disabled strategy
+by itself. Partial cleanup applies to every target under the scan roots, as
+whole-target cleanup does; `enabled` is the single global switch, with no
+per-filesystem setting.
 
 Extend duration parsing additively with `d`, meaning exactly 86,400 seconds.
 Existing `s`, `m`, and `h` inputs retain their meaning. Positive integer
-durations are required; zero is not an alias for cargo-sweep's `--all` mode. No
-persistent artefact age index or new pressure-state schema is required.
+durations are required, and the artefact setting accepts only whole days; zero
+is not an alias for cargo-sweep's `--all` mode. No persistent artefact age
+index or new pressure-state schema is required.
+
+The settings live in `$XDG_CONFIG_HOME/rust-cleanup/config.toml`, falling back
+to `~/.config`. Cyclopts defines `--artefacts`, `--no-artefacts`, and
+`--artefact-stale-after`; precedence is the command line, then the file, then
+the defaults. Moving the existing command from argparse to Cyclopts is separate
+code work on its own branch.
 
 For a captured invocation time `now`, a group is eligible when its observed
-fingerprint access age is at least its TTL. Future access timestamps have age
+fingerprint access age is at least its limit. Future access timestamps have age
 zero. This matches cargo-sweep's strict recent keep-set comparison: equality is
 eligible. Whole-target eligibility keeps its current strictly-older comparison.
-The duration defaults are shared; the two timestamp sources and boundary
-comparisons remain explicit in the
+The duration defaults are separate: artefacts use one whole-day limit in every
+mode, and whole targets keep their mode-specific cutoffs. The two timestamp
+sources and boundary comparisons remain explicit in the
 [contract cases](design/combined-sweep-cases.json).
 
 ### 11.4. Shared inventory and component responsibilities
@@ -662,7 +716,7 @@ than retaining a second copy of every directory tree.
 | `TargetInventory`              | One target's whole-activity result, supported profiles, evidence completeness, and group snapshots.                                 |
 | `ArtefactGroup`                | Target identity, relative profile, hash, newest fingerprint access, output members, fingerprint members, and revalidation manifest. |
 | Operation plan                 | Tagged whole-target or artefact-group operations, with filesystem identity and deterministic ordering.                              |
-| Profile mutation guard         | An acquired lease for the supported Cargo lock protocol, released after the group attempt.                                          |
+| Profile mutation guard         | An acquired profile guard: the supported Cargo lock set, released after the group attempt; not a build-tree lease.                  |
 | Existing sweep and usage ports | Own invocation, pressure mode, recovery, and state saving for both strategies.                                                      |
 
 These are planned domain and adapter boundaries, not a new generic cleanup
@@ -684,7 +738,7 @@ flowchart TD
     Partition --> Whole[Revalidate whole targets in existing order]
     Whole --> Recovery{Recovered or usage failed?}
     Recovery -->|Yes| Report[Persist mode and report both strategies]
-    Recovery -->|No or normal mode| Groups[Take next oldest group from retained targets]
+    Recovery -->|No or normal mode| Groups[Take next group in unit-batched order]
     Groups --> Guard{Profile guard and group checks clear?}
     Guard -->|Yes| Mutation[Remove allowed outputs then fingerprint metadata]
     Guard -->|No| Preserve[Record preservation and advance]
@@ -702,7 +756,7 @@ recovery decision.*
 
 ### 11.5. Disjoint planning and common recovery
 
-For each filesystem, select one mode and resolve both TTLs from the same
+For each filesystem, select one mode and resolve both limits from the same
 configuration and clock observation. First select whole-target operations using
 the existing ordering and protection rules. Suppress every descendant artefact
 operation for those targets. A whole-target operation invalidated during
@@ -713,7 +767,14 @@ that planning; active or uncertain build ownership and unresolved target safety
 do not. Sort eligible groups by oldest fingerprint access time, then canonical
 target path, relative profile, and hash. Whole-target operations retain
 priority, so existing reclamation order does not depend on interpreting atime
-and mtime as comparable activity measures.
+and mtime as comparable activity measures. Within one filesystem plan,
+whole-target operations keep priority and their existing order. Reclaim units,
+which [section 12.1](#121-shared-reclaim-unit-identity) defines, are ordered by
+the position of their first group in this sort, and the groups of one unit
+follow the same sort: the *unit-batched order*. This departs from a strict
+global group order, so a younger eligible group in an earlier unit can precede
+an older one in a later unit; safety is unchanged, because every removed group
+is eligible by age and fully guarded.
 
 Normal mode processes eligible whole targets, then eligible retained-target
 groups. Pressure and critical modes check the shared recovery predicate before
@@ -722,7 +783,11 @@ entire artefact stage; a group deletion can stop later groups. Re-read usage
 after each attempted group mutation, including partial failure, because a
 failed recursive removal may already have freed space. Unknown usage stops
 further mutation on that filesystem and leaves recovery unresolved. Other
-filesystem plans continue independently.
+filesystem plans continue independently. A reclaim unit recorded `lease-held` or
+`lease-unknown`, or withheld by the whole-target veto in section 11.6,
+contributes nothing to that filesystem's recovery in the invocation, so
+recovery can remain unresolved while eligible groups remain; it is reported as
+unresolved under the existing semantics.
 
 Keep the selected pressure mode and existing state-save policy. Do not derive
 free space from apparent file sizes or subtract an estimated byte count from a
@@ -742,11 +807,17 @@ own evidence instead.
 The current `LockProbe` observes and releases locks. A false result can also
 mean an unsupported filesystem, so it cannot authorize partial mutation.
 Introduce an explicit `acquired`, `busy`, `unsupported`, or `unknown` profile
-guard result. Proceed only while an acquired lease is held. Open existing
-regular lock files without following links or creating replacements, acquire
-the certified lock set in deterministic order, and release all acquired locks
-if the complete lease cannot be obtained. Busy profiles never make the sweep
-wait for an agent's build.
+guard result. Proceed only while the acquired profile guard is held. Open
+existing regular lock files without following links or creating replacements,
+acquire the certified lock set in deterministic order, and release all acquired
+locks if the complete profile guard cannot be obtained. Busy profiles never
+make the sweep wait for an agent's build. Roadmap 3.1.1's "profile mutation
+leases", the lease coverage of roadmap 4.2.1, roadmap 4.2.2's "cancellation
+releases leases", and the `lease_state` field and
+`release-lease-and-report-partial-work-without-rollback` outcome in the
+[contract cases](design/combined-sweep-cases.json) all name these profile
+guards and their `acquired`, `busy`, and `unsupported` results; roadmap 1.1.2,
+which owns that file, decides whether to rename them.
 
 A local Cargo 1.99.1 experiment produced `.cargo-lock`, `.cargo-build-lock`, and
 `.cargo-artifact-lock`. An offline build waited on an exclusive `.cargo-lock`
@@ -755,30 +826,139 @@ not a general protocol. Roadmap phase 1 must certify supported Cargo commands,
 versions, and lock sets before destructive partial cleanup. Unknown protocols
 preserve the profile; permission to delete must not be inferred from a filename.
 
-Hold a lease for one group attempt, with fresh process inspection and member
-revalidation inside it. Release promptly so queued builders can proceed, and
-check cancellation between groups. The protocol must not remove or replace lock
-files. Confinement checks cover parent components, links, source markers, and
-device identity; use anchored filesystem operations where supported rather than
-trusting a path string checked earlier.
+A certified-protocol row names a Cargo version range, the writer command
+classes witnessed, the layouts written, and every lock name that population may
+create or take in a profile. The profile guard holds one cumulative exclusion
+set. Admitting a row requires real-Cargo evidence that holding the enlarged set
+excludes every writer of every admitted row, so admitting rows can enlarge the
+set but never shrink it. At runtime the guard opens only existing regular lock
+files and returns `acquired` only if every lock in the set exists and is
+acquired; a missing lock of the set, or a lock name that no admitted row lists,
+gives `unsupported`. Consequently, once a row for Cargo 1.96.0 or later is
+admitted, a profile last written only by Cargo 1.94.1, which creates only
+`.cargo-lock`, is preserved by partial cleanup. Writers outside every admitted
+population fall to the fresh process inspection required above. Roadmap 1.2.1
+records the matrix in this subsection; no row is certified at acceptance, so
+the guard cannot return `acquired` until it lands. Adding or narrowing a row
+does not amend ADR 001; changing this rule does.
+
+Hold the profile guard for one group attempt, with fresh process inspection and
+member revalidation inside it. Release promptly so queued builders can proceed,
+and check cancellation between groups. The protocol must not remove or replace
+lock files. Confinement checks cover parent components, links, source markers,
+and device identity; use anchored filesystem operations where supported rather
+than trusting a path string checked earlier.
+
+Partial cleanup is a further consumer of the exclusive build-tree lease that
+[section 12.3](#123-cleanup-side-exclusive-leases) gives whole-target
+reclamation. Every rule here is scoped to one reclaim unit in one filesystem
+plan, because build-tree leases are keyed by reclaim unit,
+`lease_identity.reclaim_unit` ignores devices, and the sweep carries out one
+filesystem plan at a time. A reclaim unit can contain several retained targets,
+so a build-tree lease on any one of them, or a `lease-unknown` result for it,
+preserves the groups of every retained target in the unit for that filesystem
+plan. This deliberately narrows R5, which vetoes per target, and only removes
+candidates. If planning records `lease-held` or `lease-unknown` for the unit,
+no group of the unit is planned. Otherwise the artefact stage takes the unit's
+exclusive build-tree lease at most once per filesystem plan per invocation,
+without waiting, through the same `LeaseGuard.try_exclusive` port that
+whole-target reclamation uses. It never takes a unit that contains any planned
+whole-target operation in that plan; this whole-target veto is fixed when the
+plan is made, not by whether the whole-target stage later attempts an
+acquisition. When the build-tree lease cannot be taken, every group of the unit
+is preserved for the invocation and there is no retry.
+
+On success the unit's eligible groups in that plan, across all of its retained
+targets, run as one bounded batch, each group inside its own profile guard,
+fresh process inspection, and member revalidation. The build-tree lease is the
+outer exclusion, taken once per batch; the profile guard is the inner
+exclusion, taken and released per group attempt inside it. Both are acquired
+without waiting, so the cleaner never waits for a build: a busy profile guard
+preserves that group and the batch moves to the next group. A launched build
+takes them in the same order, because `rust-cleanup-lease` holds its build-tree
+lease before Cargo starts. The batch bounds are a maximum group count and a
+maximum hold time, checked only between groups. Every group taken from the
+unit's unit-batched sequence uses one slot of the group count whatever its
+outcome (deleted, busy, unsupported, invalidated, or failed), so the plan fixes
+which groups fall beyond the cap. A started group attempt runs to completion or
+failure, because abandoning a recursive removal would create the partly removed
+group that this section treats as a reported failure. The build-tree lease is
+released before the next batch, so the sweep never holds two partial-cleanup
+build-tree leases at once.
+
+The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
+that shares the unit is refused while a batch holds it. A waiting launcher's
+added wait per invocation is at most
+`k × (maximum hold time + one group attempt)`, where `k` is the number of
+batches the sweep runs on units the launcher shares, and there is no
+unconditional ceiling because a group attempt has none. Reclamation is capped
+at one batch per unit and plan per invocation. One planned whole-target
+operation in a shared unit withholds partial cleanup from all of its retained
+targets for that plan. Where agents build continuously under the launcher,
+partial reclamation may approach zero. Roadmap 1.1.2 fixes the numeric batch
+bounds and the preview representation. Roadmap 3.2.1 and 4.1.1, which integrate
+group mutation into the normal-mode sweep and into pressure and critical
+recovery, take the build-tree lease as stated here, and roadmap 4.2.2 measures
+hold time, overrun, and groups reclaimed per invocation under many-agent load;
+a measured shortfall is handled by a future amendment of ADR 001, not by a gate
+on the default. This changes no build-tree lease state, registry format,
+build-tree lease identity, or launcher behaviour.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial
 failure. Cancellation or failure does not roll back removed files. A later run
 must preserve any resulting unknown cohort rather than assume it is an orphan
-safe to delete. Existing whole-target race limits in section 8 remain; a lease
-does not prove protection against arbitrary non-cooperating writers.
+safe to delete. Existing whole-target race limits in section 8 remain; neither
+the profile guard nor a build-tree lease proves protection against arbitrary
+non-cooperating writers.
 
 ### 11.7. Access-time and resource limits
 
 Fingerprint access time is an eviction heuristic. `relatime` can coalesce
 access updates, and `noatime` disables them; neither is a dependency-liveness
-oracle.[^access-times] This matters particularly when inherited TTLs are
-minutes rather than days. Do not silently lengthen the requested TTL. Report
-coalesced age confidence and warn once per affected filesystem when a sub-day
-TTL relies on coalesced atime. Preserve partial candidates where access-time
-support is known disabled or cannot be established; whole-target policy is
-unaffected.
+oracle.[^access-times] This is why the artefact age is in whole days. Report
+coalesced age confidence. Preserve partial candidates where access-time support
+is known disabled or cannot be established; whole-target policy is unaffected.
+
+Establish atime capability once per mount that holds a candidate fingerprint
+directory, without opening fingerprint contents. This is a safety check, not an
+approval list. Open the fingerprint directory and read `mnt_id` from
+`/proc/self/fdinfo/<fd>`, then find the entry of `/proc/self/mountinfo` whose
+field 1, the mount ID, equals it. Exactly one entry must match. The key is not
+`st_dev`, which is shared by bind mounts and anonymous for btrfs subvolumes.
+Take the class from that entry's per-mount options (`noatime` is disabled,
+`relatime` is coalesced, neither is strict) and again from `os.fstatvfs` on the
+same descriptor (`ST_NOATIME` is disabled, `ST_RELATIME` is coalesced, neither
+is strict). The result is:
+
+- `disabled` when both sources say disabled: preserve partial candidates and
+  report it, so the user can remount with `relatime` or `strictatime` or leave
+  partial cleanup off.
+- `coalesced` when both say coalesced: candidates are eligible at the age limit,
+  and the report carries the coalesced-confidence marker.
+- `strict` when both say strict: candidates are eligible at the age limit.
+- `unavailable` otherwise (no match, disagreeing sources, or an unreadable
+  `fdinfo`, `mountinfo`, or `statvfs`): preserve partial candidates and report
+  why.
+
+Human-readable output names the mount, the reason, and what to change;
+structured events carry no mount path, and roadmap 1.1.2 fixes the reason codes.
+`nodiratime` is irrelevant, because atime is read from regular files.
+
+Under `relatime` the kernel updates atime on a read only when the old atime is
+not newer than mtime or ctime, or is more than 24 hours old, so after the first
+read following a write it does not move again for up to 24 hours. A group that
+agents use continuously but Cargo never rewrites therefore has a recorded age
+that cycles through [0, 24 h). A limit of `2d` or more is never reached by such
+a group; `1d` can briefly be, until the next read refreshes it. A pruned group
+is rebuilt by the next build that needs it, which is rebuild cost, not a safety
+failure: the build-tree lease, the acquired profile guard, fresh process
+inspection, and member revalidation still exclude concurrent writers.
+
+Because the mount ID does not depend on `st_dev`, btrfs subvolumes and bind
+mounts resolve like any other mount. The lookup was checked on XFS, ext4,
+tmpfs, overlay, and 9p mounts; btrfs was unavailable, so it is unverified and
+roadmap 1.2.2 tests it.
 
 Reading metadata must not open fingerprint contents merely to calculate age.
 That can refresh the evidence the cleaner is trying to measure. Empty,
@@ -786,6 +966,18 @@ unreadable, non-regular, or future-dated evidence receives an explicit result;
 empty and unreadable evidence is unknown, while a valid future timestamp keeps
 the group recent. The compatibility matrix must include `strictatime`,
 `relatime`, known-disabled atime, and unavailable mount-policy information.
+
+One existing reader does open fingerprint contents: the fallback of
+[section 4.1](#41-conservative-evidence-for-partially-cleaned-output) parses a
+fingerprint record to prove that a partially cleaned directory is Cargo output.
+An ordinary read there renews the record's access time, so a regular sweep
+could keep its group below the age limit indefinitely. That errs towards
+preservation, but it would stop partial cleanup from working in exactly those
+targets. Before partial cleanup is enabled, that reader must open the file with
+`O_NOATIME`, which Linux allows to the file's owner. When the kernel refuses
+the flag, the survey may read normally, but it must mark the target's
+access-time evidence as `unavailable`, so that its partial candidates are
+preserved and the reason is reported.
 
 There must be one ordinary root-discovery pass and at most one ordinary
 planning traversal of each accepted target. Metadata and process rereads for
@@ -810,7 +1002,15 @@ Add bounded artefact inventory and deletion event operations and aggregate
 counters to the existing emitter. Verbose human output can name group members;
 structured events must not acquire path, environment, or raw-error payloads. A
 preview lists disjoint operations and labels group counts as planned; it cannot
-predict which deletions will satisfy recovery during the later run.
+predict which deletions will satisfy recovery during the later run. A preview
+counts as preserved, not planned, the groups of a reclaim unit recorded
+`lease-held` or `lease-unknown` at planning, the groups of a reclaim unit that
+contains any planned whole-target operation in that filesystem plan, and the
+groups beyond the unit's per-plan group-count cap (each group taken uses one
+slot whatever its outcome), because the real run deterministically will not
+attempt them. A preview cannot predict runtime build-tree lease acquisition or
+the hold-time cutoff, and roadmap 1.1.2 fixes the operation and outcome
+representation.
 
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns
@@ -828,30 +1028,37 @@ feature, package dependency, or production configuration change.
 
 ### 11.9. Verification and acceptance gates
 
-The [JSON contract cases](design/combined-sweep-cases.json) fix TTL
-inheritance, exact age boundaries, name parsing, descendant suppression, and
-recovery outcomes. Their consistency has been checked independently; they are
-proposed acceptance vectors, not evidence of an implementation. Extend them
-into real filesystem and Cargo fixtures in the roadmap.
+The [JSON contract cases](design/combined-sweep-cases.json) fix TTL limit
+rules, exact age boundaries, name parsing, descendant suppression, and recovery
+outcomes. Their consistency has been checked independently; they are proposed
+acceptance vectors, not evidence of an implementation. Extend them into real
+filesystem and Cargo fixtures in the roadmap.
+
+Some of the cases are stale and are not a contract yet. All five `ttl_cases`,
+and the `age_cases` whose `ttl_seconds` is below one day, still assume that the
+artefact age is inherited from the mode: the normal-mode case expects 7,200
+seconds, not `2d`. Where they differ, §11.3 governs until roadmap 1.1.2
+rewrites them. `explicit-seven-days` and the name, plan, pressure, and
+concurrency cases stand.
 
 | Property                  | Required evidence                                                                                                                                                                       | Limit to state explicitly                               |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Shared pass               | Instrument discovery and planning: one root pass and one inventory per target when both strategies are enabled.                                                                         | Guard rereads are extra work.                           |
-| Inherited TTL             | Default and customized mode TTLs, CLI/TOML precedence, explicit day overrides, and pressure transitions produce the same effective default window for both strategies.                  | Timestamp sources and equality comparisons differ.      |
+| Artefact age limit        | The `2d` default, `1d` and longer, CLI/TOML precedence, rejected sub-day units, and unchanged limits across mode transitions.                                                           | Timestamp sources and equality comparisons differ.      |
 | Disjointness              | Property-generated target/profile/member plans contain no whole target and descendant group operation, including invalidated-parent cases.                                              | External mutation remains a runtime concern.            |
 | Recent-target reclamation | A mixed-age target survives while its old recognized group is pruned and its recent group, roots, locks, and unknown entries survive.                                                   | Recency means recorded fingerprint atime.               |
-| Build exclusion           | Real Cargo processes respect the held lease; busy and uncertain profiles are skipped, cancellation releases locks, and a build starting after planning is protected.                    | A supported command/version matrix is required.         |
+| Build exclusion           | Real Cargo processes respect the profile guard; busy and uncertain profiles are skipped, cancellation releases locks, and a build starting after planning is protected.                 | A supported command/version matrix is required.         |
 | Group consistency         | Changed evidence aborts before mutation; injected member failures retain fingerprint evidence and report partial work.                                                                  | Interrupted mutations are not atomic.                   |
 | Shared recovery           | Injected usage sequences stop both strategies at the same watermark, including after partial failure or an unreadable reread.                                                           | Do not fill the operator's host disk to test pressure.  |
 | Rebuild correctness       | Real Cargo build/check/test succeed after permitted pruning; a subsequent no-change build remains valid. Compare eligible sets with the pinned upstream on readable supported fixtures. | Preserve and document intentional upstream differences. |
 
-Combinatorial coverage crosses mode and prior state, inherited or explicit TTL,
-whole-target eligibility, group age, active or uncertain ownership, lease
-state, layout, atime policy, dry run, and usage failure. Use pairwise
-generation plus directed cases for critical mode with a new build, a partially
-failed group that reaches recovery, and a changed parent whose suppressed
-groups must not reappear. Do not present pairwise coverage as a proof over all
-schedules.
+Combinatorial coverage crosses mode and prior state, artefact age limit,
+whole-target eligibility, group age, active or uncertain ownership, profile
+guard state, build-tree lease state, layout, atime policy, dry run, and usage
+failure. Use pairwise generation plus directed cases for critical mode with a
+new build, a partially failed group that reaches recovery, and a changed parent
+whose suppressed groups must not reappear. Do not present pairwise coverage as
+a proof over all schedules.
 
 A separate many-agent acceptance slice must exercise isolated and shared
 targets, unrelated active targets alongside reclaimable targets, concurrent
@@ -864,10 +1071,11 @@ real-Cargo command and rebuild checks. No formal race-freedom claim is made.
 The initial combined feature excludes toolchain-installed filtering, explicit
 toolchain hashes, timestamp markers, target-size quotas, `--all`, orphan-hash
 recovery, `incremental`, `examples`, and unhashed final-output pruning. It also
-excludes separate external build-directory discovery, more permissive
-profile-scoped build ownership, Windows support, and any relaxation of active
-build protection in critical mode. Reconsider each only with its own evidence
-and decision; none is a prerequisite for the requested combined sweep.
+excludes separate external build-directory discovery, nested target roots and
+fingerprint directories at any other depth, more permissive profile-scoped
+build ownership, Windows support, and any relaxation of active build protection
+in critical mode. Reconsider each only with its own evidence and decision; none
+is a prerequisite for the requested combined sweep.
 
 ## 12. Process-lifetime build-tree leases
 
