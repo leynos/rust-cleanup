@@ -24,6 +24,7 @@ import typing as typ
 
 from rust_cleanup import cargo_artefacts
 from rust_cleanup.bounded_reads import Entry, scan_entries
+from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
 from rust_cleanup.fallback import (
     GIT_ABSENT,
     GIT_IGNORED,
@@ -212,6 +213,31 @@ def _child_directories(
     return below
 
 
+def _git_view_at(
+    path: Path,
+    survey: _Survey,
+    evidence_units: int,
+    query: GitOwnership,
+) -> str:
+    """Return Git's view only when it could change the verdict.
+
+    ``decline`` reads the Git answer only after the veto and evidence-count
+    checks pass, so querying Git for a vetoed or under-evidenced candidate is
+    wasted work. Worse, the query runs ``git`` inside a candidate that may hold
+    a nested repository, which can execute a repository-configured program. The
+    predicate here matches ``fallback.decline`` exactly, so the two cannot
+    diverge.
+
+    Returns
+    -------
+    str
+        Git's view when it can affect the verdict, otherwise ``absent``.
+    """
+    if survey.vetoed or evidence_units < MINIMUM_FAMILIES:
+        return GIT_ABSENT
+    return _git_view(path, query)
+
+
 def _git_view(path: Path, query: GitOwnership) -> str:
     """Return Git's view of ``path``, reporting failure as absent.
 
@@ -299,8 +325,9 @@ def survey(
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
     matched = not accumulator.vetoed and _record_matched(path, records)
+    evidence_units = len(accumulator.families) + int(matched)
     return FallbackObservation(
-        git=_git_view(path, ownership or git_ownership),
+        git=_git_view_at(path, accumulator, evidence_units, ownership or git_ownership),
         has_source_marker=accumulator.has_source_marker,
         has_repository=accumulator.has_repository,
         has_symlink=accumulator.has_symlink,

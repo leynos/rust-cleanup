@@ -97,15 +97,14 @@ def test_declined_candidates_are_reported_with_their_reason(tmp_path: Path) -> N
     )
 
 
-def test_a_base_decline_is_preserved_when_the_fallback_is_disabled(
+def test_the_reported_reason_comes_from_the_injected_fallback(
     tmp_path: Path,
 ) -> None:
-    """The base tokens are unchanged for a caller that declines to survey.
+    """The sweep reports whatever the injected fallback answers.
 
-    The fallback is an opt-in callable, so a run that injects ``None``-behaving
-    fallback keeps the base classifier's vocabulary exactly. This witness
-    proves the reason change above comes from the fallback rather than from an
-    edit to the base rule.
+    The fallback is an injectable callable, so a scripted answer is reported
+    verbatim. This witness shows the reason change in the case above comes from
+    the fallback the sweep consulted rather than from an edit to the base rule.
     """
     lookalike = tmp_path / "project" / TARGET_DIR
     lookalike.mkdir(parents=True)

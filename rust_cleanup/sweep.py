@@ -309,10 +309,25 @@ class _CleanupSweep:
             return
         for target in targets:
             try:
-                self.provenance.enrol(target.path)
+                self._enrol_one_verified(target)
             except OSError:
                 message = "Warning: cannot record a verified output directory"
                 self.warn(message)
+
+    def _enrol_one_verified(self, target: ResolvedTarget) -> None:
+        """Record ``target`` only while it is still the directory discovery saw.
+
+        Enrolment re-reads the identity, so a directory replaced between
+        discovery and this call would otherwise be recorded as though discovery
+        had verified it. Comparing the live device and inode with the recorded
+        one refuses that replacement, which keeps a provenance record tied to
+        the identity discovery accepted.
+        """
+        identity_of = self.run.file_identity or path_identity
+        live = identity_of(target.path)
+        if live is None or live != target.identity:
+            return
+        self.provenance.enrol(target.path)
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]

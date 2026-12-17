@@ -342,7 +342,7 @@ set of validated families across profile-shaped directories, and `record` is
   accepted, and every token it produced for a candidate the fallback also
   declines is unchanged where the fallback does not apply.
 - `L-family-distinct`: the family validators accept disjoint concrete file
-  shapes, so two families imply two distinct files written by two writers.
+  shapes, so two families imply two distinct validated files.
 
 ### Axioms (trusted, not verified here)
 
@@ -383,8 +383,11 @@ set of validated families across profile-shaped directories, and `record` is
 
 No model checking or formal proof is warranted: the decision rule is a small
 total function over finite sets, and the risky part is the filesystem and Git
-boundary rather than arithmetic. The property tests sample the rule's full
-input space exactly, which is exhaustive for the family/record predicates.
+boundary rather than arithmetic. The property test samples the rule's input
+space over 200 generated cases per run, and the parameter table enumerates the
+minimum-evidence combinations; neither enumerates every combination, so the
+coverage is sampled, not exhaustive. The parameter table is the only claim of
+completeness, and it covers the finite minimum-evidence cases it lists.
 
 ### Suggested BDD features
 

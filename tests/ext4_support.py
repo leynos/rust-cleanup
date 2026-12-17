@@ -24,7 +24,9 @@ from rust_cleanup.provenance_identity import EXT4_SUPER_MAGIC, directory_identit
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-_SUPPORTED = os.uname().sysname == "Linux" and provenance_identity._HANDLES is not None
+_SUPPORTED = (
+    os.uname().sysname == "Linux" and provenance_identity._handles() is not None
+)
 
 # Skip a case when the kernel binding is unavailable.
 requires_ext4 = pytest.mark.skipif(

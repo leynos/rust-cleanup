@@ -22,7 +22,7 @@ declined the directory. During a manual cleanup on a build host two worktree
 The tool exists to reclaim exactly that output. It also exists to never delete
 a source tree, so the coverage gap cannot be closed by relaxing the rule until
 some real trees slip through. The decision is how to widen recognition without
-weakening any source-tree safeguard.
+weakening any source-tree safeguard.[^1]
 
 ## Decision drivers
 
@@ -70,16 +70,17 @@ content rather than by name:
 - a rustc incremental cache, a `dep-graph.bin` or `query-cache.bin` beginning
   with rustc's cache magic.
 
-Two families means two writers, so a single torn or stale file cannot authorize
-a deletion. A revalidated provenance record may replace one missing family, so
-one live family plus a fresh record is also enough, but a record alone is not.
+Two distinct families are required, so a single torn or stale file cannot
+authorize a deletion. A revalidated provenance record may replace one missing
+family, so one live family plus a fresh record is also enough, but a record
+alone is not.
 
 A directory that was positively verified as Cargo output is recorded with its
 canonical path, device, inode number, and inode generation. Before the record
 is used it must still match all four, so a recreated directory is rejected even
 when ext4 reuses the inode number. Enrolment is offered through
 `--trust-output` and performed automatically for every target a sweep accepts.
-The record supplements the classifier; it bypasses no safeguard.
+The record supplements the classifier; it bypasses no safeguard.[^2]
 
 ## Consequences
 
@@ -94,16 +95,14 @@ cannot supply a generation-bearing identity cannot record provenance. These are
 recorded as remaining omissions in the users' guide rather than special-cased
 into the rule.
 
-The identity adapter is deliberately narrow: it reads only ext4's
+The identity adapter is deliberately narrow[^3]: it reads only ext4's
 generation-bearing handle, never calls the privileged `open_by_handle_at`, and
 refuses rather than downgrades when the platform cannot answer. That keeps the
 record safe to rely on and keeps the runtime free of new dependencies.
 
-## References
-
-- [Design §4](design-doc.md#4-configuration-roots-and-discovery) and
-  [§9](design-doc.md#9-correctness-invariants-and-verification).
-- [Users' guide](users-guide.md#recognize-disposable-output).
-- [Developers' guide](developers-guide.md#ports-and-injectable-boundaries).
-- Issue #58, "Recognize partially cleaned Cargo output with conservative
-  fallback evidence".
+[^1]: Issue #58, "Recognize partially cleaned Cargo output with conservative
+    fallback evidence".
+[^2]: [Design §4](design-doc.md#4-configuration-roots-and-discovery) and
+    [§9](design-doc.md#9-correctness-invariants-and-verification).
+[^3]: [Users' guide](users-guide.md#recognize-disposable-output) and
+    [developers' guide](developers-guide.md#ports-and-injectable-boundaries).

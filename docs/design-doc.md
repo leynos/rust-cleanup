@@ -182,8 +182,8 @@ At least two validated Cargo artefact families must agree. `cargo_artefacts.py`
 proves each by content: a Cargo fingerprint record by its JSON keys; rustc
 output by the `rust` metadata magic or a dep-info target naming a Rust source;
 and an incremental cache by rustc's `RSIC` magic in a session's `dep-graph.bin`
-or `query-cache.bin`. `MINIMUM_FAMILIES` is two, so two writers must agree and
-one torn file cannot authorize a deletion.
+or `query-cache.bin`. `MINIMUM_FAMILIES` is two, so two distinct families must
+agree and one torn file cannot authorize a deletion.
 
 A provenance record may replace one missing family. `provenance_identity.py`
 reads the ext4 inode generation through unprivileged `name_to_handle_at`, and
@@ -403,17 +403,17 @@ suite happens to pass. The existing property tests use Hypothesis-generated
 inputs and shrinking to expose smaller failing cases; they are not formal
 proofs.[^verification]
 
-| Invariant                                                                             | Mechanism and existing evidence                                                                                                               | Unchecked boundary                                        |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; generated lists of repeated, nested, and disjoint paths in `test_scan_roots.py`.                               | Arbitrary mount mutation during selection.                |
-| An incomplete scan cannot drive deletion or state saving.                             | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                               | Every possible real permission and I/O failure schedule.  |
-| A failing guard preserves the candidate and names the first reason.                   | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                    | Mutation after the last check.                            |
-| Pressure transitions return a known mode and a positive cutoff.                       | Generated utilization sequences in `test_config_and_pressure.py`; finite cases cover default hysteresis boundaries.                           | Exhaustive arbitrary custom-threshold sequences.          |
-| Distinct generated filesystem identities retain their modes after saving and loading. | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                  | Power-loss durability on every filesystem implementation. |
-| Dry runs delete no targets and save no state.                                         | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                               | Absence of lock-file side effects is not an invariant.    |
-| Structured events contain only accepted fields and bounded values.                    | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                           | Privacy of human-readable diagnostics.                    |
-| Fallback admission requires Git ownership, no veto, and two evidence units.           | Pure rule over a surveyed observation; parameter table and a property over the rule's whole input space in `test_fallback_rule.py`.           | A real tree's veto set is sampled, not proved.            |
-| A provenance record never authorizes a replaced directory.                            | ext4 generation identity; generated revalidation cases in `test_provenance_properties.py` and real replacement cases in `test_provenance.py`. | Filesystems without a generation-bearing handle.          |
+| Invariant                                                                             | Mechanism and existing evidence                                                                                                                | Unchecked boundary                                        |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; generated lists of repeated, nested, and disjoint paths in `test_scan_roots.py`.                                | Arbitrary mount mutation during selection.                |
+| An incomplete scan cannot drive deletion or state saving.                             | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                                | Every possible real permission and I/O failure schedule.  |
+| A failing guard preserves the candidate and names the first reason.                   | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                     | Mutation after the last check.                            |
+| Pressure transitions return a known mode and a positive cutoff.                       | Generated utilization sequences in `test_config_and_pressure.py`; finite cases cover default hysteresis boundaries.                            | Exhaustive arbitrary custom-threshold sequences.          |
+| Distinct generated filesystem identities retain their modes after saving and loading. | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                   | Power-loss durability on every filesystem implementation. |
+| Dry runs delete no targets and save no state.                                         | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                                | Absence of lock-file side effects is not an invariant.    |
+| Structured events contain only accepted fields and bounded values.                    | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                            | Privacy of human-readable diagnostics.                    |
+| Fallback admission requires Git ownership, no veto, and two evidence units.           | Pure rule over a surveyed observation; a parameter table plus a generated property sampling the rule's input space in `test_fallback_rule.py`. | A real tree's veto set is sampled, not proved.            |
+| A provenance record never authorizes a replaced directory.                            | ext4 generation identity; generated revalidation cases in `test_provenance_properties.py` and real replacement cases in `test_provenance.py`.  | Filesystems without a generation-bearing handle.          |
 
 The highest-risk combination surface crosses root origin, filesystem identity,
 previous mode, current usage, build ownership, lock availability, changed

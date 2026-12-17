@@ -11,13 +11,12 @@ rustc write, so no toolchain is required, and every repository is real, so Git's
 answer is the answer a host would receive.
 """
 
-import contextlib
 import os
 import typing as typ
 
 import pytest
 from ext4_support import requires_git
-from fallback_support import build_candidate, track_a_descendant
+from fallback_support import accepted, build_candidate, track_a_descendant
 from fallback_support import omission_reason as _omission_reason
 from git_repo_support import init_repository, linked_worktree
 
@@ -35,6 +34,9 @@ def test_a_partially_cleaned_target_is_discovered(tmp_path: Path) -> None:
     candidate = build_candidate(repository, "fingerprint", "metadata")
 
     assert not (candidate / ".rustc_info.json").exists(), "the fixture is marked"
+    assert accepted(repository, candidate), (
+        "a partially cleaned target with two families was not offered"
+    )
     assert _omission_reason(repository, candidate) is None, (
         "a partially cleaned target with two families was declined"
     )
@@ -248,31 +250,45 @@ def _descend_chain(start: Path, depth: int) -> None:
     simply bounds the chain shorter than requested, which the caller tolerates.
     """
     current = os.open(start, os.O_RDONLY | os.O_DIRECTORY)
+    reached = 0
     try:
         for index in range(depth):
             os.mkdir(f"level{index}", dir_fd=current)
-            os.close(current)
-            current = os.open(
+            child = os.open(
                 f"level{index}", os.O_RDONLY | os.O_DIRECTORY, dir_fd=current
             )
+            os.close(current)
+            current = child
+            reached += 1
     finally:
         os.close(current)
+    assert reached == depth, f"the chain reached {reached} of {depth} levels"
 
 
 @requires_git
-def test_a_deep_directory_chain_does_not_raise(tmp_path: Path) -> None:
+def test_a_deep_directory_chain_is_declined_without_raising(
+    tmp_path: Path,
+) -> None:
     """A deep chain is surveyed without exhausting the interpreter stack.
 
-    Six hundred nested directories exceed the default recursion limit but stay
-    far below the entry budget, so an iterative walk must classify the tree and
-    an unreadable deep candidate must decline rather than raise.
+    Six hundred nested directories exceed the default recursion limit. The walk
+    must classify the tree iteratively and, when a level cannot be inspected,
+    decline the candidate with a bounded reason rather than raising
+    ``RecursionError`` out of the survey. Whether the deepest level is reachable
+    depends on ``PATH_MAX`` and the filesystem, so the contract is that the
+    survey returns a decision, not that it always accepts.
     """
     repository = init_repository(tmp_path / "repo")
     candidate = build_candidate(repository, "fingerprint", "metadata")
     deep = candidate / "debug"
-    with contextlib.suppress(OSError):
-        _descend_chain(deep, 600)
+    _descend_chain(deep, 600)
 
     reason = _omission_reason(repository, candidate)
 
-    assert reason is None, f"the deep chain was declined: {reason!r}"
+    assert reason in {None, "fallback-unreadable", "fallback-cross-device"}, (
+        f"a deep chain produced an unexpected decision: {reason!r}"
+    )
+    if reason is None:
+        assert accepted(repository, candidate), (
+            "an accepted deep candidate was not offered as a target"
+        )

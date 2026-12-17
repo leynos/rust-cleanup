@@ -634,12 +634,6 @@ members = ["tests/test_lease_faults.py", "tests/test_lease_inspection.py"]
 reason = "Both suites build a private registry and one plain unit for distinct write-path and read-path contracts; the shared fixture arrangement is not duplicated logic. Imported locations: tests/test_lease_faults.py:211-215, tests/test_lease_inspection.py:89-94. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/test_fallback_discovery.py::test_a_partially_cleaned_target_is_discovered", "tests/test_fallback_discovery.py::test_an_ignored_source_tree_is_declined", "tests/test_fallback_discovery.py::test_a_tracked_descendant_is_declined", "tests/test_fallback_discovery.py::test_a_nested_repository_is_declined", "tests/test_fallback_discovery.py::test_a_symbolic_link_escape_is_declined", "tests/test_fallback_discovery.py::test_an_unreadable_subdirectory_is_declined", "tests/test_fallback_discovery.py::test_a_manifest_deep_inside_a_real_target_is_declined"]
-reason = "Each fallback veto is asserted by its own acceptance case, and the shared three-line fixture (create a repository, build a two-family candidate, assert one fixed reason) is what keeps each veto independently readable. Collapsing them into one parameterised table would hide which real tree shape each reason describes. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
-members = ["rust_cleanup/bounded_reads.py", "rust_cleanup/provenance_identity.py"]
-reason = "Both modules open with the same standard-library import block (contextlib, dataclasses, os, stat, typing) and a TYPE_CHECKING Path import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/bounded_reads.py:13-19, rust_cleanup/provenance_identity.py:29-35. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["rust_cleanup/cargo_artefacts.py", "rust_cleanup/cargo_supervision.py"]
 reason = "Three validators share the same two-line empty-input guard. Its meaning is local (no bytes, or no command, proves nothing), so a shared helper would add an indirection larger than the idiom. Imported locations: rust_cleanup/cargo_artefacts.py:96-97, rust_cleanup/cargo_artefacts.py:126-127, rust_cleanup/cargo_supervision.py:79-80. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
@@ -657,6 +651,9 @@ reason = "Two discovery suites skip on the same permission check, because both a
 [[tool.duplication_gate.allow]]
 members = ["tests/test_provenance.py", "tests/test_provenance_enrolment.py"]
 reason = "Both suites replace a directory to prove that a stale record never authorizes a replacement; the shared line is the shutil.rmtree call itself, not duplicated logic. Imported locations: tests/test_provenance.py:75, tests/test_provenance_enrolment.py:125. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_provenance.py", "tests/test_provenance_enrolment.py", "tests/test_provenance_identity.py"]
+reason = "Every provenance case begins with the same one-line ext4 availability guard, because each asserts a different identity, record, or lifecycle contract against a real directory. The guard is a skip condition, not duplicated logic. Imported locations: tests/test_provenance.py:43-273, tests/test_provenance_enrolment.py:55-225, tests/test_provenance_identity.py:30-86. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/lease_handoff.py", "rust_cleanup/bounded_reads.py"]
 reason = "Both modules open with the same standard-library import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/lease_handoff.py:14-22, rust_cleanup/bounded_reads.py:14-20. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

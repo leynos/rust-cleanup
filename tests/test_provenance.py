@@ -13,12 +13,14 @@ the safe direction, and the corresponding acceptance test is skipped.
 import json
 import shutil
 import typing as typ
+from unittest import mock
 
 import pytest
 from ext4_support import ext4_or_skip, requires_ext4
 from provenance_support import store_in as _store
 from provenance_support import write_record_file
 
+from rust_cleanup import provenance_store
 from rust_cleanup.provenance import (
     RECORD_IDENTITY_CHANGED,
     RECORD_MISSING,
@@ -243,9 +245,7 @@ def test_enrolment_is_idempotent(tmp_path: Path) -> None:
 
 
 @requires_ext4
-def test_a_failed_enrolment_leaves_no_record(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_enrolment_leaves_no_record(tmp_path: Path) -> None:
     """A write that fails must leave nothing usable behind."""
     ext4_or_skip(tmp_path)
     candidate = tmp_path / "target"
@@ -262,10 +262,9 @@ def test_a_failed_enrolment_leaves_no_record(
         """
         raise OSError(5, "cannot replace")
 
-    monkeypatch.setattr("rust_cleanup.provenance_store.os.replace", refuse)
-
-    assert store.enrol(candidate) is None, "a failed enrolment reported success"
-    assert store.read(candidate) is None, "a failed enrolment left a usable record"
+    with mock.patch.object(provenance_store.os, "replace", refuse):
+        assert store.enrol(candidate) is None, "a failed enrolment reported success"
+        assert store.read(candidate) is None, "a failed enrolment left a usable record"
 
 
 @requires_ext4

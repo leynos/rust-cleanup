@@ -11,6 +11,7 @@ rather than a stubbed one.
 
 import shutil
 import typing as typ
+from unittest import mock
 
 import pytest
 from cargo_fixture_support import write_fingerprint_record
@@ -22,6 +23,7 @@ from provenance_support import enroled_store
 from provenance_support import store_in as _store
 from sweep_support import inert_sweep
 
+from rust_cleanup import provenance_store
 from rust_cleanup.cli import main
 from rust_cleanup.fallback_survey import checker_for, survey
 from rust_cleanup.provenance import RECORD_IDENTITY_CHANGED, record_for, revalidate
@@ -89,11 +91,8 @@ def test_trust_output_reports_an_unrecordable_directory(
     _isolated_state(monkeypatch, tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
-    monkeypatch.setattr(
-        "rust_cleanup.provenance_store.record_for", lambda *_args, **_kwargs: None
-    )
-
-    status = main(["--trust-output", str(candidate)])
+    with mock.patch.object(provenance_store, "record_for", return_value=None):
+        status = main(["--trust-output", str(candidate)])
 
     captured = capsys.readouterr()
     assert status == 1, "an unrecordable directory reported success"

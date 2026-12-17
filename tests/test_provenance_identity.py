@@ -12,7 +12,7 @@ an identity would be the one thing the adapter must never do.
 from pathlib import Path
 
 import pytest
-from ext4_support import requires_ext4
+from ext4_support import ext4_or_skip, requires_ext4
 
 from rust_cleanup import provenance_identity
 from rust_cleanup.provenance_identity import (
@@ -24,22 +24,10 @@ from rust_cleanup.provenance_identity import (
 )
 
 
-def _is_ext4(path: Path) -> bool:
-    """Report whether ``path`` lies on an ext4 filesystem.
-
-    Returns
-    -------
-    bool
-        Whether the adapter recognizes the filesystem at all.
-    """
-    return provenance_identity._filesystem_type(path) == EXT4_SUPER_MAGIC
-
-
 @requires_ext4
 def test_a_directory_on_ext4_has_a_generation(tmp_path: Path) -> None:
     """A real directory yields an identity with the documented handle shape."""
-    if not _is_ext4(tmp_path):
-        pytest.skip("the test directory is not on ext4")
+    ext4_or_skip(tmp_path)
     (tmp_path / "candidate").mkdir()
 
     identity = directory_identity(tmp_path / "candidate")
@@ -55,8 +43,7 @@ def test_a_directory_on_ext4_has_a_generation(tmp_path: Path) -> None:
 @requires_ext4
 def test_two_directories_have_distinct_identities(tmp_path: Path) -> None:
     """The identity distinguishes sibling directories."""
-    if not _is_ext4(tmp_path):
-        pytest.skip("the test directory is not on ext4")
+    ext4_or_skip(tmp_path)
     (tmp_path / "one").mkdir()
     (tmp_path / "two").mkdir()
 
@@ -77,8 +64,7 @@ def test_a_recreated_directory_gets_a_different_generation(tmp_path: Path) -> No
     happens not to reuse the inode, the inode number already differs, and the
     contract still holds; the test records which case occurred.
     """
-    if not _is_ext4(tmp_path):
-        pytest.skip("the test directory is not on ext4")
+    ext4_or_skip(tmp_path)
     candidate = tmp_path / "candidate"
     candidate.mkdir()
     original = directory_identity(candidate)
@@ -97,8 +83,7 @@ def test_a_recreated_directory_gets_a_different_generation(tmp_path: Path) -> No
 @requires_ext4
 def test_a_symlink_is_refused(tmp_path: Path) -> None:
     """A link would otherwise supply the identity of whatever it names."""
-    if not _is_ext4(tmp_path):
-        pytest.skip("the test directory is not on ext4")
+    ext4_or_skip(tmp_path)
     real = tmp_path / "real"
     real.mkdir()
     link = tmp_path / "link"
@@ -166,3 +151,36 @@ def test_the_handle_constants_match_ext4() -> None:
     assert EXT4_SUPER_MAGIC == 0xEF53, "the ext4 magic changed"
     assert EXT4_HANDLE_TYPE == 1, "the generation-bearing handle type changed"
     assert EXT4_HANDLE_BYTES == 8, "the ext4 handle size changed"
+
+
+def test_the_handle_bytes_decode_to_the_recorded_inode_and_generation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The adapter decodes the handle's own bytes, not an unrelated number.
+
+    The bytes are supplied directly, so the contract holds without depending on
+    which inode the filesystem happens to allocate or on a particular
+    generation. An adapter that always reported ``generation=0`` would fail
+    here even though the real-filesystem recreation test could not see it.
+    """
+    candidate = tmp_path / "target"
+    candidate.mkdir()
+    inode = 0x11223344
+    generation = 0xDEADBEEF
+    raw = inode.to_bytes(4, "little") + generation.to_bytes(4, "little")
+    monkeypatch.setattr(
+        provenance_identity, "_filesystem_type", lambda _path: EXT4_SUPER_MAGIC
+    )
+    monkeypatch.setattr(
+        provenance_identity,
+        "_handle_bytes",
+        lambda _path: (EXT4_HANDLE_TYPE, 1, raw),
+    )
+
+    identity = directory_identity(candidate)
+
+    assert identity is not None, "the controlled handle was refused"
+    assert identity.inode == inode, f"the inode decoded wrongly: {identity.inode}"
+    assert identity.generation == generation, (
+        f"the generation decoded wrongly: {identity.generation}"
+    )

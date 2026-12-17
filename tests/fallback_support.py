@@ -93,13 +93,36 @@ def omission_reason(root: Path, candidate: Path) -> str | None:
     Returns
     -------
     str | None
-        The omission token, or ``None`` when the candidate was accepted.
+        The omission token, or ``None`` when the candidate was accepted. A
+        candidate discovery neither offered nor declined also yields ``None``,
+        so an acceptance assertion must check membership separately; the
+        :func:`accepted` helper does both.
     """
     scan = scan_target_dirs(root, fallback_check)
     if candidate in scan.targets:
         return None
     reasons = {omission.path: omission.reason for omission in scan.omissions}
     return reasons.get(candidate)
+
+
+def accepted(root: Path, candidate: Path) -> bool:
+    """Report whether discovery offered ``candidate`` as a target.
+
+    Parameters
+    ----------
+    root : Path
+        Root the scan walks.
+    candidate : Path
+        Candidate whose acceptance is checked.
+
+    Returns
+    -------
+    bool
+        Whether discovery returned the candidate as a target. This is distinct
+        from :func:`omission_reason` returning ``None``, which also happens when
+        discovery never reported the candidate at all.
+    """
+    return candidate in scan_target_dirs(root, fallback_check).targets
 
 
 def track_a_descendant(repository: Path, candidate: Path) -> Path:

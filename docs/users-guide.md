@@ -165,8 +165,7 @@ applies, acceptance requires all of:
   `.svn`, or `.bzr`, no symbolic link, and no directory on another device. The
   walk must also list every directory it reaches without exhausting its entry
   budget.
-- Content validation proves at least two Cargo artefact families from distinct
-  writers.
+- Content validation proves at least two distinct Cargo artefact families.
 
 The three families are proved by content rather than by name. `fingerprint` is
 a Cargo fingerprint record carrying the keys `deps`, `local`, `path`, `profile`,
@@ -210,7 +209,7 @@ reason instead.
 | `fallback-symlink`               | A symbolic link lies beneath it.                                           |
 | `fallback-cross-device`          | A directory beneath it lives on another device.                            |
 | `fallback-unreadable`            | Part of the tree could not be inspected, or the walk budget was exhausted. |
-| `fallback-insufficient-evidence` | Fewer than two validated families or a matched record.                     |
+| `fallback-insufficient-evidence` | Fewer than two evidence units, or no validated live artefact family.       |
 
 ## Configure retention and pressure
 

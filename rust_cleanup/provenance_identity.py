@@ -127,10 +127,26 @@ def _load() -> _Handles | None:
     return _Handles(name_to_handle, statfs)
 
 
-if typ.TYPE_CHECKING:
-    _HANDLES: _Handles | None
-else:
-    _HANDLES = _load()
+_CACHE: list[_Handles | None] = []
+
+
+def _handles() -> _Handles | None:
+    """Return the resolved libc bindings, loading them on first use.
+
+    ``ctypes.util.find_library`` runs external programs on Linux, so the
+    bindings are loaded only when a caller actually asks for an identity and
+    the result is cached for the process lifetime. A process that imports this
+    module but never reads an identity pays nothing.
+
+    Returns
+    -------
+    _Handles | None
+        The bound functions, or ``None`` when the platform lacks them. The
+        result is cached after the first call.
+    """
+    if not _CACHE:
+        _CACHE.append(_load())
+    return _CACHE[0]
 
 
 def _filesystem_type(path: Path) -> int | None:
@@ -141,11 +157,12 @@ def _filesystem_type(path: Path) -> int | None:
     int | None
         The filesystem magic, or ``None`` when it cannot be read.
     """
-    if _HANDLES is None:
+    handles = _handles()
+    if handles is None:
         return None
     buffer = ctypes.create_string_buffer(256)
     try:
-        result = _HANDLES.statfs(os.fsencode(path), ctypes.byref(buffer))
+        result = handles.statfs(os.fsencode(path), ctypes.byref(buffer))
     except OSError, ctypes.ArgumentError:
         return None
     if result != 0:
@@ -164,13 +181,14 @@ def _handle_bytes(path: Path) -> tuple[int, int, bytes] | None:
         when the kernel refused or the answer is outside what this adapter
         understands.
     """
-    if _HANDLES is None:
+    handles = _handles()
+    if handles is None:
         return None
     handle = _FileHandle()
     handle.handle_bytes = _MAX_HANDLE_BYTES
     mount_id = ctypes.c_int()
     try:
-        result = _HANDLES.name_to_handle_at(
+        result = handles.name_to_handle_at(
             _AT_FDCWD,
             os.fsencode(path),
             ctypes.byref(handle),

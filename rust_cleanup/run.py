@@ -122,8 +122,8 @@ class CleanupRun:
     )
     receipts: ReceiptPort | None = dataclasses.field(default=None, kw_only=True)
     evidence: EvidenceChecker | None = None
-    fallback: FallbackChecker | None = None
-    provenance: ProvenanceStore | None = None
+    fallback: FallbackChecker | None = dataclasses.field(default=None, kw_only=True)
+    provenance: ProvenanceStore | None = dataclasses.field(default=None, kw_only=True)
     scope_resolver: ScopeResolver | None = None
     usage_getter: UsageGetter | None = None
     identity_getter: IdentityGetter | None = None

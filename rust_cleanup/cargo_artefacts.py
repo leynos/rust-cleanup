@@ -7,7 +7,7 @@ therefore proves Cargo wrote the files by reading their content, so the
 fallback rule in :mod:`rust_cleanup.fallback` can require independent artefact
 families instead of trusting a layout.
 
-Three families are recognized, each from a different writer:
+Three families are recognized, each validated by content:
 
 ``fingerprint``
     Cargo's freshness database: a record directory holding JSON documents with
@@ -67,8 +67,8 @@ FAMILY_RUSTC_OUTPUT = "rustc-output"
 FAMILY_INCREMENTAL = "incremental"
 
 # Families that must agree before a partially cleaned profile is offered. Two
-# independent writers are required, so one stale or torn file cannot authorize
-# a deletion.
+# distinct families are required, so one stale or torn file cannot authorize a
+# deletion.
 MINIMUM_FAMILIES = 2
 
 _DEP_INFO_TARGET = re.compile(r"\A[^:\n]+:\s+[^\n]*\.rs(?:\s|\Z)")
@@ -137,15 +137,35 @@ def is_dep_info(data: bytes | None) -> bool:
 def _holds_fingerprint_record(record: Path) -> bool:
     """Report whether one record directory holds a valid fingerprint document.
 
+    The read asks for one byte past the cap, so a file larger than
+    ``MAX_FINGERPRINT_BYTES`` is rejected rather than having its prefix parsed:
+    a valid object followed by over-cap padding is not a valid record.
+
     Returns
     -------
     bool
-        Whether any ``.json`` file in ``record`` parses as a Cargo record.
+        Whether any ``.json`` file in ``record`` is a complete record within
+        the cap.
     """
     return any(
-        is_fingerprint_record(read_prefix(path, MAX_FINGERPRINT_BYTES))
+        _is_complete_record(read_prefix(path, MAX_FINGERPRINT_BYTES + 1))
         for path in regular_files(record, ".json")
     )
+
+
+def _is_complete_record(data: bytes | None) -> bool:
+    """Report whether ``data`` is a complete, within-cap fingerprint record.
+
+    Returns
+    -------
+    bool
+        Whether the bytes are present, no longer than the cap, and parse as a
+        Cargo fingerprint record. A record followed by over-cap padding is
+        rejected because the complete file is then not a valid record.
+    """
+    if data is None or len(data) > MAX_FINGERPRINT_BYTES:
+        return False
+    return is_fingerprint_record(data)
 
 
 def has_fingerprint_record(profile: Path) -> bool:
