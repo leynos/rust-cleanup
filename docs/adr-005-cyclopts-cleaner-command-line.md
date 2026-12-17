@@ -60,7 +60,10 @@ arguments mean and imports the parser module only when `main` runs, so
   duration strings, and error text that operators and tests already depend on.
   It also owns the command-line-over-file precedence. Replacing it would weaken
   validation for no gain.
-- No environment-variable configuration is added.
+- Cyclopts reads no environment variables. The one environment setting the
+  cleaner has, `RUST_CLEANUP_STATSD_ENDPOINT` from
+  [ADR 003](adr-003-statsd-metrics-export.md), is still read by the metrics
+  code, not by the command-line parser.
 - Cyclopts' additions that would change the interface are disabled: there is no
   `--version`, no `--no-<flag>` negation, and a repeated option keeps its last
   value as before. Percentages keep Python's `int` strictness through a
