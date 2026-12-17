@@ -11,6 +11,7 @@ import typing as typ
 from unittest import mock
 
 from rust_cleanup import CleanupOutcome, cli
+from rust_cleanup import render as render_module
 from rust_cleanup.config import DEFAULT_CONFIG
 
 if typ.TYPE_CHECKING:
@@ -114,7 +115,7 @@ def make_invoker(
             mock.patch.object(
                 cli, "cleanup_scan_roots", return_value=_EMPTY_SWEEP
             ) as sweep,
-            mock.patch.object(cli, "_render_outcome") as render,
+            mock.patch.object(render_module, "render_outcome") as render,
         ):
             try:
                 status = cli.main(list(argv))

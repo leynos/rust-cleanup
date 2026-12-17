@@ -28,7 +28,9 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.active_build import ActiveBuildDetector
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
+    from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.filesystem import DirectoryDeleter
+    from rust_cleanup.provenance_store import ProvenanceStore
     from rust_cleanup.receipts import ReceiptPort
     from rust_cleanup.reclaim import (
         ActivityGetter,
@@ -42,10 +44,19 @@ if typ.TYPE_CHECKING:
 
 _LOGGER_NAME = "rust_cleanup"
 
-# The scan-root suites share one ``home`` fixture and two builders. They live in
-# a support module so no suite can fork them, and are registered here because
-# pytest only discovers fixtures declared in ``conftest.py`` or a plugin.
-pytest_plugins = ["scan_root_support"]
+
+# The scan-root, XDG, metrics, and refusal arrangements live in support modules
+# so no suite can fork them, and are registered here because pytest only
+# discovers fixtures declared in ``conftest.py`` or a plugin. ``isolation_support``
+# gives every test a private XDG state and runtime directory as an autouse
+# fixture, so a test never inherits the host's lease registry.
+pytest_plugins = [
+    "isolation_support",
+    "metrics_support",
+    "refusal_support",
+    "scan_root_support",
+    "xdg_support",
+]
 
 # What a scripted advisory lock yields: this run holds the lock, so the sweep
 # below it proceeds. Named rather than passed as a bare literal so the intent
@@ -185,6 +196,10 @@ class RunOptions(typ.TypedDict, total=False):
         Local decision-receipt sink.
     evidence : EvidenceChecker
         Discovery-evidence port for the pre-deletion re-check.
+    fallback : FallbackChecker
+        Independent-evidence fallback for base-declined candidates.
+    provenance : ProvenanceStore
+        Store of verified output records.
     scope_resolver : ScopeResolver
         Live-scope port for the pre-deletion re-check.
     usage_getter : collections.abc.Callable[[Path], float]
@@ -215,6 +230,8 @@ class RunOptions(typ.TypedDict, total=False):
     file_identity: FileIdentityGetter
     receipts: ReceiptPort
     evidence: EvidenceChecker
+    fallback: FallbackChecker
+    provenance: ProvenanceStore
     scope_resolver: ScopeResolver
     usage_getter: cabc.Callable[[Path], float]
     identity_getter: cabc.Callable[[Path], FilesystemIdentity]

@@ -69,6 +69,50 @@ type _Percent = typ.Annotated[int | None, Parameter(converter=_decimal_percent)]
 
 @Parameter(name="*")
 @dataclasses.dataclass(frozen=True, slots=True)
+class RunOptions:
+    """The options that are not retention policy.
+
+    Attributes
+    ----------
+    dry_run : bool
+        Whether to report without deleting.
+    verbose : bool
+        Whether to print per-target detail.
+    config : pathlib.Path | None
+        TOML configuration path, or ``None`` for the XDG default.
+    trust_output : list[str] | None
+        Paths to record as verified Cargo output instead of sweeping.
+    """
+
+    dry_run: typ.Annotated[
+        bool,
+        Parameter(
+            name=("--dry-run", "-n"), negative=(), help="Report without deleting"
+        ),
+    ] = False
+    verbose: typ.Annotated[
+        bool,
+        Parameter(
+            name=("--verbose", "-v"), negative=(), help="Print per-target detail"
+        ),
+    ] = False
+    config: typ.Annotated[Path | None, Parameter(help="TOML configuration path")] = None
+    trust_output: typ.Annotated[
+        list[str] | None,
+        Parameter(
+            help=(
+                "Record PATH as verified Cargo output and exit without "
+                "sweeping; repeat the flag for several paths. The record still "
+                "requires revalidation before any deletion"
+            ),
+            negative=(),
+            show_default=False,
+        ),
+    ] = None
+
+
+@Parameter(name="*")
+@dataclasses.dataclass(frozen=True, slots=True)
 class PolicyOverrides:
     """Retention-policy values given on the command line.
 
@@ -137,6 +181,9 @@ class CliArguments:
         Whether to print per-target detail.
     config : pathlib.Path | None
         TOML configuration path, or ``None`` for the XDG default.
+    trust_output : tuple[str, ...]
+        Paths to record as verified Cargo output instead of sweeping; empty
+        when the option was not given.
     overrides : PolicyOverrides
         Policy values given as options.
     """
@@ -145,6 +192,7 @@ class CliArguments:
     dry_run: bool
     verbose: bool
     config: Path | None
+    trust_output: tuple[str, ...]
     overrides: PolicyOverrides
 
 
@@ -171,21 +219,7 @@ def _collect(
             help="Root directories to search; omit to use the configured defaults"
         ),
     ],
-    dry_run: typ.Annotated[
-        bool,
-        Parameter(
-            name=("--dry-run", "-n"), negative=(), help="Report without deleting"
-        ),
-    ] = False,
-    verbose: typ.Annotated[
-        bool,
-        Parameter(
-            name=("--verbose", "-v"), negative=(), help="Print per-target detail"
-        ),
-    ] = False,
-    config: typ.Annotated[
-        Path | None, Parameter(help="TOML configuration path")
-    ] = None,
+    options: RunOptions | None = None,
     overrides: PolicyOverrides | None = None,
 ) -> CliArguments:
     """Gather the parsed command line; Cyclopts calls this once per invocation.
@@ -195,11 +229,13 @@ def _collect(
     CliArguments
         The validated arguments.
     """
+    chosen = RunOptions() if options is None else options
     return CliArguments(
         paths=paths,
-        dry_run=dry_run,
-        verbose=verbose,
-        config=config,
+        dry_run=chosen.dry_run,
+        verbose=chosen.verbose,
+        config=chosen.config,
+        trust_output=tuple(chosen.trust_output or ()),
         overrides=PolicyOverrides() if overrides is None else overrides,
     )
 

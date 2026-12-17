@@ -12,52 +12,16 @@ import fcntl
 import os
 import typing as typ
 
-from conftest import (
-    InactiveBuilds,
-    RunOptions,
-    build_run,
-    make_target,
-    synthetic_identity,
-)
+from conftest import make_target
+from sweep_support import inert_sweep
 
-from rust_cleanup import TARGET_DIR, CleanupOutcome, cleanup_scan_roots, sweep_discovery
+from rust_cleanup import TARGET_DIR, sweep_discovery
 from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.cargo_locks import LOCK_NAME
-from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_discovery import confine_targets
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
-
-
-def _sweep(
-    tmp_path: Path, roots: tuple[Path, ...], **overrides: typ.Unpack[RunOptions]
-) -> CleanupOutcome:
-    """Build an inert injected run over ``tmp_path`` with eligible stale targets.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Test root holding the sweep's state document.
-    roots : tuple[Path, ...]
-        Effective scan roots to sweep.
-    **overrides : Unpack[RunOptions]
-        CleanupRun overrides applied on top of the inert defaults.
-
-    Returns
-    -------
-    CleanupOutcome
-        The completed sweep outcome.
-    """
-    options: RunOptions = {
-        "state_store": StateStore(tmp_path / "state.json"),
-        "active_build_detector": InactiveBuilds(),
-        "usage_getter": lambda _path: 1.0,
-        "identity_getter": lambda _path: synthetic_identity(tmp_path),
-        "now": 10000,
-        **overrides,
-    }
-    return cleanup_scan_roots(roots, build_run(**options))
 
 
 def test_the_outcome_names_every_effective_root(tmp_path: Path) -> None:
@@ -67,7 +31,7 @@ def test_the_outcome_names_every_effective_root(tmp_path: Path) -> None:
     make_target(first, "one", 1)
     make_target(second, "two", 1)
 
-    outcome = _sweep(tmp_path, (first, second), dry_run=True)
+    outcome = inert_sweep((first, second), tmp_path, dry_run=True)
 
     assert outcome.roots == (first, second), (
         f"the effective roots were not reported: {outcome.roots!r}"
@@ -81,7 +45,7 @@ def test_a_target_reached_through_two_roots_is_offered_once(tmp_path: Path) -> N
     inner = outer / "nested"
     target = make_target(inner, "project", 1)
 
-    outcome = _sweep(tmp_path, (outer, inner), dry_run=True)
+    outcome = inert_sweep((outer, inner), tmp_path, dry_run=True)
 
     assert outcome.planned_deletions == (target.resolve(),), (
         f"overlapping roots duplicated the target: {outcome.planned_deletions!r}"
@@ -112,17 +76,47 @@ def test_a_target_outside_every_root_is_reported_not_dropped(tmp_path: Path) -> 
 
 
 def test_declined_candidates_are_reported_with_their_reason(tmp_path: Path) -> None:
-    """An empty sweep shows what it refused, not merely that it found nothing."""
+    """An empty sweep shows what it refused, not merely that it found nothing.
+
+    A candidate outside any Git repository cannot be admitted by the fallback,
+    so the sweep reports the evidence shortfall the fallback found. That token
+    is the direct successor of the base rule's ``unmarked-no-evidence``: the
+    base declined for the same reason, and the fallback confirmed it by reading
+    the tree rather than by trusting its name.
+    """
     lookalike = tmp_path / "project" / TARGET_DIR
     lookalike.mkdir(parents=True)
     (lookalike / "notes.txt").write_text("source, not output", encoding="utf-8")
 
-    outcome = _sweep(tmp_path, (tmp_path,), dry_run=True)
+    outcome = inert_sweep((tmp_path,), tmp_path, dry_run=True)
 
     assert outcome.scanned == 0, "an unproven directory was scanned as a target"
     assert outcome.omitted == 1, "the declined candidate was not reported"
-    assert outcome.omissions[0].reason == "unmarked-no-evidence", (
+    assert outcome.omissions[0].reason == "fallback-insufficient-evidence", (
         f"the omission reason changed: {outcome.omissions[0].reason!r}"
+    )
+
+
+def test_the_reported_reason_comes_from_the_injected_fallback(
+    tmp_path: Path,
+) -> None:
+    """The sweep reports whatever the injected fallback answers.
+
+    The fallback is an injectable callable, so a scripted answer is reported
+    verbatim. This witness shows the reason change in the case above comes from
+    the fallback the sweep consulted rather than from an edit to the base rule.
+    """
+    lookalike = tmp_path / "project" / TARGET_DIR
+    lookalike.mkdir(parents=True)
+    (lookalike / "notes.txt").write_text("source, not output", encoding="utf-8")
+
+    outcome = inert_sweep(
+        (tmp_path,), tmp_path, dry_run=True, fallback=lambda _path: "lookalike"
+    )
+
+    assert outcome.omissions[0].reason == "lookalike", (
+        f"the injected fallback answer was not reported: "
+        f"{outcome.omissions[0].reason!r}"
     )
 
 
@@ -130,7 +124,7 @@ def test_a_marked_target_is_not_reported_as_an_omission(tmp_path: Path) -> None:
     """Accepting a candidate is not a decision worth reporting as declined."""
     target = make_target(tmp_path, "project", 1)
 
-    outcome = _sweep(tmp_path, (tmp_path,), dry_run=True)
+    outcome = inert_sweep((tmp_path,), tmp_path, dry_run=True)
 
     assert outcome.omitted == 0, (
         f"an accepted target was reported as omitted: {outcome.omissions!r}"
@@ -144,9 +138,9 @@ def test_an_active_build_is_recorded_with_its_reason(tmp_path: Path) -> None:
     """A candidate kept for a live build carries the fixed ``active-build`` token."""
     make_target(tmp_path, "project", 1)
 
-    outcome = _sweep(
-        tmp_path,
+    outcome = inert_sweep(
         (tmp_path,),
+        tmp_path,
         active_build_detector=_ProtectEverything(),
         delete_directory=_RefuseToDelete(),
     )
@@ -174,7 +168,7 @@ def test_a_held_cargo_lock_is_recorded_with_its_own_reason(tmp_path: Path) -> No
     descriptor = os.open(lock, os.O_RDWR)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        outcome = _sweep(tmp_path, (tmp_path,))
+        outcome = inert_sweep((tmp_path,), tmp_path)
     finally:
         os.close(descriptor)
 
@@ -191,7 +185,7 @@ def test_unknown_activity_is_recorded_with_its_reason(tmp_path: Path) -> None:
     """Unreadable activity is named, so a stalled sweep can be diagnosed."""
     make_target(tmp_path, "project", 1)
 
-    outcome = _sweep(tmp_path, (tmp_path,), activity_getter=lambda _path: None)
+    outcome = inert_sweep((tmp_path,), tmp_path, activity_getter=lambda _path: None)
 
     assert outcome.protection_reasons["unknown-activity"] == 1, (
         f"the unknown-activity reason was not recorded: {outcome.protection_reasons!r}"
@@ -209,7 +203,7 @@ def test_recent_activity_is_recorded_with_its_reason(tmp_path: Path) -> None:
     """
     make_target(tmp_path, "project", 1)
 
-    outcome = _sweep(tmp_path, (tmp_path,), activity_getter=lambda _path: 9999.0)
+    outcome = inert_sweep((tmp_path,), tmp_path, activity_getter=lambda _path: 9999.0)
 
     assert outcome.protection_reasons["recent-activity"] == 1, (
         f"the recent-activity reason was not recorded: {outcome.protection_reasons!r}"
@@ -240,7 +234,7 @@ def test_a_build_that_starts_after_planning_is_protected_by_the_fresh_detector(
         """
         return _BuildStartedLater(active=next(answers))
 
-    outcome = _sweep(tmp_path, (tmp_path,), detector_factory=factory)
+    outcome = inert_sweep((tmp_path,), tmp_path, detector_factory=factory)
 
     assert outcome.deleted == 0, "a build started after planning was ignored"
     assert outcome.protected_targets == (target.resolve(),), (

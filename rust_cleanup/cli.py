@@ -8,7 +8,9 @@ that writes a human-readable line, so the library never prints.
 
 This is also the composition root for telemetry. The run is wired with the
 logging-backed emitter and one correlation token here, and both are passed into
-the sweep, so the lock and invocation spans share the sweep's identifier.
+the sweep, so the lock and invocation spans share the sweep's identifier. When
+the deployment configures a StatsD endpoint, the emitter also publishes each
+record there; see [ADR 003](../docs/adr-003-statsd-metrics-export.md).
 """
 
 import dataclasses
@@ -16,10 +18,12 @@ import sys
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup import render
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.locking import advisory_lock, lock_path
+from rust_cleanup.metrics import configured_event_sink, resolve_endpoint
 from rust_cleanup.observability import (
     EventEmitter,
     EventPort,
@@ -35,12 +39,12 @@ from rust_cleanup.roots import (
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.sweep import cleanup_scan_roots
 from rust_cleanup.timing import Span
+from rust_cleanup.trust_output import trust_output
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.cli_arguments import CliArguments
-    from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
 
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
 
@@ -69,119 +73,6 @@ def _load_cli_config(
     except CleanupError as error:
         print(f"Error: {error}", file=sys.stderr)
         return None
-
-
-def _summary_needed(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -> bool:
-    """Return whether the sweep summary is worth printing.
-
-    Returns
-    -------
-    bool
-        Whether verbose, dry-run, or deletion output applies.
-    """
-    if verbose or run.dry_run:
-        return True
-    return outcome.deleted > 0
-
-
-def _render_protected_targets(filesystem: FilesystemDiagnostics) -> None:
-    """Name every preserved target, one per line."""
-    for path in filesystem.protected_targets:
-        print(f"  Keeping (protected): {path}")
-
-
-def _render_planned_deletions(filesystem: FilesystemDiagnostics) -> None:
-    """Report the selected mode, the planned count, and each planned candidate."""
-    mode = filesystem.selected_mode.value
-    planned = filesystem.planned_deletions
-    print(f"  Would clean (mode={mode}): {len(planned)} candidate(s)")
-    for path in planned:
-        print(f"  Would delete (mode={mode}): {path}")
-
-
-def _render_deletion_failures(filesystem: FilesystemDiagnostics) -> None:
-    """Report every failed deletion on standard error."""
-    for failure in filesystem.deletion_failures:
-        print(f"Error deleting {failure.path}: {failure.message}", file=sys.stderr)
-
-
-def _render_filesystem(
-    filesystem: FilesystemDiagnostics, run: CleanupRun, *, verbose: bool
-) -> None:
-    """Render one filesystem's preserved and planned targets.
-
-    Verbose mode names each protected target; dry-run mode reports the selected
-    mode and every planned candidate whether or not verbose is set. Neither
-    depends on the other, so the two blocks are rendered independently, and a
-    failed deletion is reported whatever the mode.
-    """
-    if verbose:
-        _render_protected_targets(filesystem)
-    if run.dry_run:
-        _render_planned_deletions(filesystem)
-    _render_deletion_failures(filesystem)
-
-
-def _render_outcome(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -> None:
-    """Render everything the sweep observed and summarize the run.
-
-    Successful deletions stay an aggregate count: a real run names each
-    protected target under ``--verbose`` but never each deleted one. The
-    omission notice is deliberately rendered outside the summary guard, because
-    the case it explains - a quiet run that found nothing - is the case where
-    that guard suppresses output.
-    """
-    if verbose:
-        _render_omissions(outcome)
-    for filesystem in outcome.filesystems:
-        _render_filesystem(filesystem, run, verbose=verbose)
-    if _summary_needed(run, outcome, verbose=verbose):
-        action = "Would delete" if run.dry_run else "Deleted"
-        print(f"{action} {outcome.deleted} of {outcome.scanned} target directories")
-    _render_omission_summary(outcome, verbose=verbose)
-
-
-def _render_omissions(outcome: CleanupOutcome) -> None:
-    """Name each candidate discovery declined, with its fixed reason."""
-    for omission in outcome.omissions:
-        print(f"  Not a target ({omission.reason}): {omission.path}")
-
-
-def _render_omission_summary(outcome: CleanupOutcome, *, verbose: bool) -> None:
-    """Explain an empty scan when discovery declined what it found.
-
-    An empty result has two very different meanings: the roots held no build
-    output, or the scan refused every candidate it saw. Without this line an
-    operator cannot tell a correct quiet run from a discovery rule that has
-    stopped matching, which is exactly the failure that hid this issue.
-    """
-    if outcome.scanned or not outcome.omitted:
-        return
-    hint = "" if verbose else "; rerun with --verbose to list them"
-    print(
-        f"rust-cleanup: no target directories found in {len(outcome.roots)} "
-        f"scan root(s); {outcome.omitted} candidate(s) were not treated as "
-        f"build output{hint}"
-    )
-
-
-def _render_skipped_roots(selection: RootSelection, *, verbose: bool) -> None:
-    """Report each root the selection declined, one per line, on stderr.
-
-    A built-in default the host does not have is withheld unless ``--verbose``
-    is set. The timer runs every five minutes, so reporting an absence the
-    operator never chose would fill the journal with a warning about a
-    directory that was simply never created. A configured root is the
-    operator's own instruction, and an explicit one has already failed the
-    invocation, so every other skip is reported on every run.
-    """
-    for skipped in selection.skipped:
-        if skipped.is_absent_default and not verbose:
-            continue
-        print(
-            f"rust-cleanup: skipping scan root {skipped.path} ({skipped.reason})",
-            file=sys.stderr,
-        )
 
 
 def _run_cleanup(
@@ -214,7 +105,7 @@ def _run_cleanup(
             file=sys.stderr,
         )
         return 1
-    _render_outcome(run, outcome, verbose=verbose)
+    render.render_outcome(run, outcome, verbose=verbose)
     return UNRESOLVED_PRESSURE_EXIT_STATUS if outcome.unresolved_pressure else 0
 
 
@@ -249,12 +140,87 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     """
     try:
         explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+        trusted = validate_explicit_roots(
+            tuple(Path(path) for path in args.trust_output)
+        )
     except ScanRootError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
+    if trusted:
+        return _trust_output_or_conflict(args, trusted)
     config = _load_cli_config(args.config, dataclasses.asdict(args.overrides))
     if config is None:
         return 2
+    selection = _select_roots(args, explicit, config)
+    if isinstance(selection, int):
+        return selection
+    run = CleanupRun(
+        config=config,
+        dry_run=args.dry_run,
+        events=events,
+        correlation=correlation,
+    )
+    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+
+
+def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
+    """Record ``trusted`` or report a conflicting sweep argument.
+
+    Parameters
+    ----------
+    args : CliArguments
+        Parsed arguments, whose sweep options may conflict with enrolment.
+    trusted : tuple[pathlib.Path, ...]
+        Validated paths to record.
+
+    Returns
+    -------
+    int
+        The enrolment status, or ``2`` when a sweep option was also given.
+    """
+    conflict = _trust_output_conflict(args)
+    if conflict is not None:
+        print(f"Error: {conflict}", file=sys.stderr)
+        return 2
+    return trust_output(trusted)
+
+
+def _trust_output_conflict(args: CliArguments) -> str | None:
+    """Return why ``--trust-output`` cannot be combined with sweep arguments.
+
+    ``--trust-output`` records and exits without sweeping, so a positional path
+    or a retention override given beside it would be silently ignored. Refusing
+    the combination tells the operator instead of discarding their intent.
+
+    Returns
+    -------
+    str | None
+        A message naming the conflicting argument, or ``None`` when the
+        invocation is a plain enrolment.
+    """
+    if args.paths:
+        return "--trust-output cannot be combined with positional scan paths"
+    if args.dry_run:
+        return "--trust-output cannot be combined with --dry-run"
+    if any(value is not None for value in dataclasses.asdict(args.overrides).values()):
+        return "--trust-output cannot be combined with retention overrides"
+    return None
+
+
+def _select_roots(
+    args: CliArguments, explicit: tuple[Path, ...], config: CleanupConfig
+) -> RootSelection | int:
+    """Select the scan roots or report the status that stops the invocation.
+
+    Selection reads ``[scan].roots`` from the already-loaded configuration. An
+    uninspectable root ends the invocation before the lock is taken or anything
+    is deleted.
+
+    Returns
+    -------
+    RootSelection | int
+        The selected roots, or the status the command must return.
+    """
     try:
         selection = select_scan_roots(
             explicit=explicit,
@@ -264,7 +230,7 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     except CleanupError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
-    _render_skipped_roots(selection, verbose=args.verbose)
+    render.render_skipped_roots(selection, verbose=args.verbose)
     if selection.inspection_failed:
         # A root whose status could not be read leaves the scan incomplete;
         # treating it as merely absent would narrow the sweep without saying so.
@@ -273,13 +239,7 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
             file=sys.stderr,
         )
         return 1
-    run = CleanupRun(
-        config=config,
-        dry_run=args.dry_run,
-        events=events,
-        correlation=correlation,
-    )
-    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+    return selection
 
 
 def main(argv: cabc.Sequence[str] | None = None) -> int:
@@ -301,7 +261,11 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
 
     args = parse_arguments(argv)
     configure_logging()
-    events: EventPort = EventEmitter()
+    # Resolve the endpoint here, before the lock is taken: this is the one
+    # place a name lookup is allowed, and it must not delay reclamation.
+    events: EventPort = EventEmitter(
+        sink=configured_event_sink(resolve=resolve_endpoint)
+    )
     correlation = new_correlation()
     span = Span()
     events.emit("invocation", "start", correlation=correlation)

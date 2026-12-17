@@ -25,7 +25,7 @@ statuses for configuration errors, failed runs, and unresolved pressure. See the
 ## Command-line grammar
 
 Cyclopts now parses the `rust-cleanup` command line
-([ADR 003](adr-003-cyclopts-cleaner-command-line.md)). Anyone who scripted an
+([ADR 005](adr-005-cyclopts-cleaner-command-line.md)). Anyone who scripted an
 earlier build should note that options must be spelled in full (`--dry` is no
 longer an abbreviation), `--dry-run=false` and `--verbose=false` are accepted
 as explicit booleans, paths may appear after options, a lone `-` is a usage

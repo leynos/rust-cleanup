@@ -1,0 +1,51 @@
+"""Process-wide isolation fixtures shared by the whole suite.
+
+A sweep's lease registry, provenance store, and receipt sink all default to the
+XDG state directory, and the lease guard only works when that directory is
+writable. Without isolation a test inherits the host's real registry, so its
+result depends on unrelated lease state and on the ambient directory's
+permissions. The act runner made exactly that visible: a target was reported
+``lease-unknown`` and skipped because the inherited registry was unusable.
+
+Registering one autouse fixture here gives every test a private, owner-only
+state and runtime directory without each suite arranging it.
+"""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+# Ensure the repository root is importable, so ``from scripts.action_workflow
+# import ...`` resolves from the checkout itself. The project is installed
+# editable, but a cache-missing ``uv sync`` in a fresh container can reinstall
+# it without the repository root on the path, which made that import fail only
+# under continuous integration. Registering the root here makes the behaviour
+# depend on the checkout, not the install layout. This module is imported as a
+# pytest plugin from ``conftest.py``, so the insert runs before any test module
+# is collected.
+_REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPOSITORY_ROOT))
+
+
+@pytest.fixture(autouse=True)
+def _isolate_xdg(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Give every test a private XDG state and runtime directory.
+
+    ``monkeypatch`` restores the environment itself, so the fixture needs no
+    teardown of its own.
+
+    Parameters
+    ----------
+    tmp_path_factory : pytest.TempPathFactory
+        Factory for a fresh temporary directory per test.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture that scopes the environment change to the test.
+    """
+    private = tmp_path_factory.mktemp("xdg") / "private"
+    private.mkdir(mode=0o700)
+    for name in ("XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
+        monkeypatch.setenv(name, str(private))

@@ -5,6 +5,7 @@ its safety boundaries, and the [users' guide](users-guide.md) for operation. The
 [draft roadmap](roadmap.md) and
 [proposed ADR 001](adr-001-combined-target-and-artefact-cleanup.md) describe
 combined cleanup work that is not implemented yet.
+[ADR 003](adr-003-statsd-metrics-export.md) records the optional metrics export.
 
 ## Source import
 
@@ -20,11 +21,11 @@ console entry point remains `rust-cleanup = rust_cleanup:main`. This repository
 retains its generated Python 3.14 baseline and quality tooling; the original
 package declared an older Python floor.
 
-The cleaner's command line is parsed with Cyclopts, the only runtime dependency
-(see [ADR 003](adr-003-cyclopts-cleaner-command-line.md)); the rest of the
-runtime uses the Python standard library, and the lease launcher stays on
-argparse. `rust_cleanup.cli` imports the parser module lazily so importing the
-package does not load Cyclopts. Hypothesis supplies the imported property
+The cleaner's command line is parsed with Cyclopts, the only direct runtime
+dependency (see [ADR 005](adr-005-cyclopts-cleaner-command-line.md)); the rest
+of the runtime uses the Python standard library, and the lease launcher stays
+on argparse. `rust_cleanup.cli` imports the parser module lazily so importing
+the package does not load Cyclopts. Hypothesis supplies the imported property
 tests, Syrupy preserves the CLI snapshot contracts, and Jinja2 renders the
 timer acceptance fixture. Tests remain under top-level `tests/`. The subprocess
 locking test uses this repository's package root. The original Ansible timer
@@ -45,17 +46,25 @@ This guide explains the contributor workflow for rust-cleanup.
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
 pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
-restore fixture (`_restore_package_logging`), the autouse fixtures
-(`_isolate_xdg`, `_isolated_cargo_environment`), Python's `__call__` protocol,
-and `RunOptions` fields consumed through keyword expansion into `CleanupRun`
-(`dry_run`, `state_store`, `file_identity`, `active_build_detector`,
-`usage_getter`, `identity_getter`, `events`, `correlation`). These are runtime
-entry points and typed-dictionary keys; removing them changes test behaviour.
-Other test helpers remain checked.
+restore fixture (`_restore_package_logging`), the autouse fixture
+`_isolated_cargo_environment`, the shared XDG fixture and its per-module
+wrappers (`isolate_xdg`, `_isolate_xdg`), Python's `__call__` and
+`DatagramSender.send` protocols, and `RunOptions` fields consumed through
+keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
+`active_build_detector`, `usage_getter`, `identity_getter`, `events`,
+`correlation`). These are runtime entry points and typed-dictionary keys;
+removing them changes test behaviour. Other test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
 contention, or why importing `CompletedProcess` is harmless.
+
+`tool.skylos.whitelist.documented` records two symbols, `send` and `_address`,
+on `rust_cleanup.statsd_transport.UdpSender`. It implements the
+`DatagramSender` protocol, and the sink calls those methods through that
+protocol type, which Skylos cannot follow. `tests/test_metrics_sink.py`
+exercises them through a real loopback socket, so a broken send or resolution
+fails the suite. Remove the entries if Skylos learns to resolve protocol calls.
 
 ### Import duplication follow-up
 
@@ -156,13 +165,45 @@ Tests script the ports instead of patching module attributes.
   `cargo_workspace.py` refuses unreadable or malformed manifests.
   `lease_launcher.py` is the build-side adapter, `lease_handoff.py` validates
   and passes descriptors to the workload, and `lease_lock.py` maps kernel
-  `flock` outcomes. `lease_revalidation.py` owns the pre-execution
-  working-directory, output, and environment checks and the `Refusal` value;
-  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
-  shared by the marker and sidecar writers.
+  `flock` outcomes. `lease_handoff.listed_descriptors` returns the raw
+  `RUST_CLEANUP_LEASE_FDS` entries without registry validation; the launcher
+  uses that list for the marker collision check, so a descriptor the caller
+  listed is refused as a marker even when the registry cannot confirm it.
+  `lease_revalidation.py` owns the pre-execution working-directory, output, and
+  environment checks and the `Refusal` value; `lease_refusal.py` is the
+  launcher-only refusal marker: the `RefusalClass` values, the bounded
+  `refusal=<class>` line, the `--refusal-fd` argument check, and the lease-file
+  collision check. `lease_workload.py` starts the workload and maps a start
+  failure to its shell-style status. `atomic_publish.py` owns the
+  temporary-write and exclusive-link helpers shared by the marker and sidecar
+  writers.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
+- `FallbackChecker` (`fallback.py`) is the independent-evidence port for
+  partially cleaned output. `fallback.py` holds the pure decision over
+  `FallbackObservation` and the fixed tokens; `fallback_check` is the default
+  survey-and-decide callable. `fallback_survey.py` performs the single bounded
+  walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
+  `.fingerprint`, `deps`, or `incremental`), and returns the observation;
+  `checker_for(store)` composes it with a provenance store. Discovery applies
+  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`.
+- `cargo_artefacts.py` validates the three artefact families by content, using
+  `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
+  helper. The fallback survey and the provenance store read through the same
+  helper.
+- `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
+  adapter strips Git's repository-redirection variables, resolves `git`
+  absolutely with `shutil.which`, and reports an absent Git, a failed query,
+  and a timeout alike as absent evidence.
+- `provenance_identity.py` reads the ext4 generation-bearing identity;
+  `provenance.py` holds the record value and the revalidation rule;
+  `provenance_store.py` is the atomic, owner-only store. `decline_reason` and
+  `DeclineReasonChecker` re-apply the fallback at deletion time, so a
+  fallback-admitted candidate is re-checked on the same grounds.
+- `trust_output.py` implements `--trust-output`, including its own confirmation
+  and failure lines. `render.py` owns the sweep's human rendering: the omission
+  lines, the empty-scan summary, and the per-filesystem detail.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another
@@ -171,7 +212,51 @@ Tests script the ports instead of patching module attributes.
 - `ReceiptPort` (`receipts.py`) receives one bounded local decision, and
   `LocalReceipts` writes size- and retention-bounded JSONL files.
 - `EventPort` and `EventSink` (`observability.py`) receive bounded telemetry.
+  `LoggingEventSink` is the journal transcript and `FanoutEventSink` adds a
+  second destination without changing the record between them.
 - `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
+
+## Metrics export
+
+The StatsD export is an outbound adapter, decided in
+[ADR 003](adr-003-statsd-metrics-export.md). Keep the following boundaries when
+changing it:
+
+- The record vocabulary in `observability.py` is the contract, not the
+  exporter. Never add a field to a record so it can be exported; derive the
+  series from a field that already exists, as `statsd_lines.py` does. The same
+  rule covers labels: `outcome`, `mode`, and `dry_run` are exported because
+  they are already validated vocabularies, and a path, a mount point, or a
+  correlation token must never become one.
+- `statsd_lines.render_statsd_lines` is the single place a record becomes a
+  series. It is pure, so the test suite pins names, values, and label sets
+  without a socket. `metrics.StatsdEventSink` only encodes and applies the
+  warn-once policy; `statsd_transport.UdpSender` owns resolution and the UDP
+  socket.
+- The export is composed once, in `metrics.configured_event_sink`, and wired by
+  the command line, which passes `resolve_endpoint` so the name lookup happens
+  during startup and never inside the invocation lock. Do not construct a
+  StatsD sink anywhere deeper: the sweep and the domain modules depend on
+  `EventPort`, and a second wiring point would let two invocations disagree
+  about whether the export exists.
+- The sink fails soft by design. A send error warns once per invocation and is
+  swallowed; propagating it would let a stopped collector change an exit status
+  or abandon a sweep, which the safety contract forbids.
+- `examples/statsd_exporter/mapping.yml` must stay in step with the vocabulary.
+  `tests/test_statsd_mapping.py` fails when a counter field has no mapping, a
+  mapping names an unknown field, or the rules disagree about their labels. Add
+  the mapping and the vocabulary entry in one change.
+- The endpoint is deployment configuration read from
+  `RUST_CLEANUP_STATSD_ENDPOINT`, not a TOML setting. It names where metrics
+  go, not how the cleaner treats space, and keeping it out of the schema keeps
+  the two concerns separable. `statsd_endpoint_setting` returns unset, a
+  `MalformedSetting` carrying the parse reason, or a parsed endpoint, so the
+  composition can report a typo without the parser logging anything itself.
+
+A missing export and a healthy recovery look different in the metrics, and the
+users' guide spells out which series answers which question. When a dashboard
+claim depends on a series, check that the mapping and the record still produce
+it rather than assuming the name.
 
 ## Build-tree leases
 
@@ -192,6 +277,14 @@ Keep the following boundaries when changing it:
   descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
   that would lose the outer lifetime. `lease_handoff` accepts an inherited
   descriptor only when it names a regular file above the standard streams.
+- A refusal is reported by class through `lease_refusal`, never inferred from
+  an integer status or from standard error. The five classes map one-to-one to
+  the refusal sites in `lease_launcher`, and the marker descriptor is never
+  added to the workload's `pass_fds`, so a workload status cannot write one. A
+  marker descriptor that names the same file as any lease — one inherited
+  through `RUST_CLEANUP_LEASE_FDS` (validated or merely listed) or one acquired
+  here — is refused before the workload starts because writing into a registry
+  lock file would corrupt it.
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. Only the reclaimer's exclusive acquisition
   authorizes deletion, and it must be held through the removal.

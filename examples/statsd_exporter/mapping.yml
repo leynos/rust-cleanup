@@ -1,0 +1,147 @@
+# Map rust-cleanup's bounded StatsD series to Prometheus names and labels.
+#
+# rust-cleanup sends one line per record field, named
+# `rust_cleanup.<operation>.<series>` with DogStatsD tags for `outcome`, `mode`
+# and `dry_run`. See docs/adr-003-statsd-metrics-export.md.
+#
+# Two rules apply to every mapping here:
+#
+# - `honor_labels: true` takes each label from the event's DogStatsD tag, which
+#   is the only place the sink's validated value lives. The literal in `labels`
+#   is the fallback the exporter uses when a tag is absent.
+# - Every mapping lists the same three labels, so no metric family can be split
+#   by a series that carries a different label set.
+#
+# Counters keep the `_total` suffix Prometheus expects. It is written here
+# rather than by the sink because the record vocabulary names a field, and this
+# file is where a field becomes a Prometheus series. Timer segments are
+# converted from milliseconds to seconds by the exporter.
+#
+# Anything not matched below is still exposed under its escaped StatsD name,
+# which is deliberate: an added operation becomes visible without editing this
+# file, and an added counter field is a reviewable addition to this list.
+
+defaults:
+  observer_type: histogram
+  histogram_options:
+    buckets:
+      - 0.001
+      - 0.0025
+      - 0.005
+      - 0.01
+      - 0.025
+      - 0.05
+      - 0.1
+      - 0.25
+      - 0.5
+      - 1
+      - 2.5
+      - 5
+      - 10
+      - 30
+      - 60
+      - 120
+      - 300
+  match_type: glob
+
+mappings:
+  # Span durations. The `ms` StatsD type is received in milliseconds and
+  # exposed in seconds, so the series is `<operation>_duration_seconds`.
+  - match: "rust_cleanup.*.duration"
+    name: "rust_cleanup_${1}_duration_seconds"
+    help: "Elapsed time of one completed rust-cleanup operation boundary."
+    honor_labels: true
+    labels:
+      outcome: "unset"
+      mode: "unset"
+      dry_run: "unset"
+
+  # Completed boundaries. For the `sweep` and `invocation` operations this is
+  # the sweep count, split by outcome.
+  - match: "rust_cleanup.*.span"
+    name: "rust_cleanup_${1}_span_total"
+    help: "Completed rust-cleanup operation boundaries, by outcome and mode."
+    honor_labels: true
+    labels: &labels
+      outcome: "unset"
+      mode: "unset"
+      dry_run: "unset"
+
+  # Every counter field of the record vocabulary. Naming each one explicitly
+  # keeps the exported surface fixed: a new field becomes visible only when it
+  # is added here and in the vocabulary, with a test to match.
+  - match: "rust_cleanup.*.scanned"
+    name: "rust_cleanup_${1}_scanned_total"
+    help: "Candidate directories discovered by one rust-cleanup operation."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.protected"
+    name: "rust_cleanup_${1}_protected_total"
+    help: "Candidates preserved by one rust-cleanup operation."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.eligible"
+    name: "rust_cleanup_${1}_eligible_total"
+    help: "Stale, unprotected candidates planned by one operation."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.deleted"
+    name: "rust_cleanup_${1}_deleted_total"
+    help: "Candidate directories deleted, or planned in a dry run."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed"
+    name: "rust_cleanup_${1}_failed_total"
+    help: "Deletions and inspections that failed during one operation."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.filesystems"
+    name: "rust_cleanup_${1}_filesystems_total"
+    help: "Backing filesystems processed by one rust-cleanup operation."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.unknown_activity"
+    name: "rust_cleanup_${1}_unknown_activity_total"
+    help: "Candidates preserved because activity could not be established."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.unidentified"
+    name: "rust_cleanup_${1}_unidentified_total"
+    help: "Targets preserved because their filesystem could not be identified."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.omitted"
+    name: "rust_cleanup_${1}_omitted_total"
+    help: "Candidates discovery declined to offer for deletion."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.roots"
+    name: "rust_cleanup_${1}_roots_total"
+    help: "Effective scan roots one operation walked."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.protected_active_build"
+    name: "rust_cleanup_${1}_protected_active_build_total"
+    help: "Candidates preserved because a build may own them."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.protected_changed"
+    name: "rust_cleanup_${1}_protected_changed_total"
+    help: "Candidates preserved because activity changed after planning."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.protected_lease_held"
+    name: "rust_cleanup_${1}_protected_lease_held_total"
+    help: "Candidates preserved because another holder owns their lease."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.protected_lease_unknown"
+    name: "rust_cleanup_${1}_protected_lease_unknown_total"
+    help: "Candidates preserved because the lease could not be established."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.protected_path_replaced"
+    name: "rust_cleanup_${1}_protected_path_replaced_total"
+    help: "Candidates preserved because their path was replaced."
+    honor_labels: true
+    labels: *labels

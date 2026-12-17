@@ -1,4 +1,4 @@
-# Architectural decision record (ADR) 003: Cyclopts for the cleaner's command line
+# Architectural decision record (ADR) 005: Cyclopts for the cleaner's command line
 
 ## Status
 
@@ -81,6 +81,16 @@ arguments mean and imports the parser module only when `main` runs, so
   removed: Cyclopts has no parser object to return.
 
 ## Consequences
+
+Cyclopts is the first direct runtime dependency the package has had. Two
+earlier accepted decisions leaned on an empty dependency set and are not
+rewritten. [ADR 003](adr-003-statsd-metrics-export.md) chose StatsD partly
+because it adds no dependency; that choice still stands on its other grounds
+(no resident process, a bounded wire format, and an opt-in export that cannot
+fail a cleanup), and the StatsD sink itself still uses only the standard
+library. [ADR 004](adr-004-conservative-partial-output-evidence.md) keeps its
+own change free of new dependencies, which remains true of that change. What
+changed is the package as a whole, not either decision.
 
 Installing the package now resolves Cyclopts and its runtime dependencies
 (including `attrs`, `rich`, and `pygments`) as well as the package itself. A
