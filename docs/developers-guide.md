@@ -55,12 +55,12 @@ Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
 contention, or why importing `CompletedProcess` is harmless.
 
-`tool.skylos.whitelist.documented` records two symbols in
-`rust_cleanup/metrics.py`: `_UdpSender.send` and its private `_address` helper.
-They implement `DatagramSender`, and the sink calls them through that protocol
-type, which Skylos cannot follow. `tests/test_metrics_sink.py` exercises them
-through a real loopback socket, so a broken send or resolution fails the suite.
-Remove the entries if Skylos learns to resolve protocol calls.
+`tool.skylos.whitelist.documented` records two symbols, `send` and `_address`,
+on `rust_cleanup.statsd_transport.UdpSender`. It implements the
+`DatagramSender` protocol, and the sink calls those methods through that
+protocol type, which Skylos cannot follow. `tests/test_metrics_sink.py`
+exercises them through a real loopback socket, so a broken send or resolution
+fails the suite. Remove the entries if Skylos learns to resolve protocol calls.
 
 ### Import duplication follow-up
 
