@@ -252,3 +252,64 @@ def test_an_unencodable_host_is_a_warning_not_a_failed_sweep(
 
     warnings = [record for record in caplog.records if "StatsD endpoint" in record.msg]
     assert len(warnings) == 1, "the failure was not reported exactly once"
+
+
+def test_a_numeric_host_is_resolved_without_a_lookup() -> None:
+    """An IP literal never waits on the system resolver."""
+    lookups: list[str] = []
+
+    def forbid_resolver(*_args: object, **_kwargs: object) -> list[object]:
+        """Fail the test if the resolver is consulted for a numeric host.
+
+        Raises
+        ------
+        AssertionError
+            Whenever the resolver is called, because a literal needs none.
+        """
+        lookups.append("lookup")
+        message = "the resolver must not be consulted"
+        raise AssertionError(message)
+
+    with mock.patch.object(socket, "getaddrinfo", forbid_resolver):
+        sender = datagram_sender(StatsdEndpoint("127.0.0.1", 9125))
+
+    assert not lookups, "a numeric host contacted the resolver"
+    assert sender is not None, "the numeric endpoint did not resolve"
+
+
+def test_a_slow_resolution_is_abandoned_within_the_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A resolver that overruns the budget disables the export, not the sweep.
+
+    ``getaddrinfo`` has no timeout, so a slow resolver would otherwise delay
+    startup. The bounded wait abandons the lookup and the composition falls
+    back to the journal sink, without waiting for the unfinished thread.
+    """
+    import time
+
+    import rust_cleanup.statsd_transport as transport
+
+    def slow_resolver(*_args: object, **_kwargs: object) -> list[object]:
+        """Block past the budget, then return nothing useful.
+
+        Returns
+        -------
+        list[object]
+            An empty result, after the delay that exceeds the budget.
+        """
+        time.sleep(transport.RESOLVE_BUDGET_SECONDS + 5)
+        return []
+
+    monkeypatch.setattr(transport, "RESOLVE_BUDGET_SECONDS", 0.05)
+    with mock.patch.object(socket, "getaddrinfo", slow_resolver):
+        started = time.monotonic()
+        sink = configured_event_sink({
+            "RUST_CLEANUP_STATSD_ENDPOINT": "collector.example:9125"
+        })
+        elapsed = time.monotonic() - started
+
+    assert isinstance(sink, LoggingEventSink), "a slow resolver kept the export"
+    assert elapsed < transport.RESOLVE_BUDGET_SECONDS + 2, (
+        f"resolution overran its budget by {elapsed:.2f}s"
+    )

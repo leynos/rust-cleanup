@@ -126,3 +126,21 @@ def test_a_bare_host_round_trips_through_the_parser(port: int) -> None:
     endpoint = parse_statsd_endpoint(f"collector:{port}")
 
     assert endpoint == StatsdEndpoint("collector", port), "the parser changed the value"
+
+
+def test_a_malformed_value_never_reaches_the_reported_message() -> None:
+    """The parse reason is value-free, so a configured path or secret is not logged.
+
+    The warning names the variable and the reason only. A value such as a
+    hostname that happens to look like a path must not be echoed back into the
+    journal through the error text.
+    """
+    configured = "/home/user/private.example:notaport"
+    setting = statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: configured})
+
+    assert isinstance(setting, MalformedSetting), "a malformed value looked usable"
+    message = str(setting.error)
+    assert configured not in message, "the configured value leaked into the reason"
+    assert not any(part in message for part in ("/home/user", "private", "example")), (
+        f"a configured value fragment reached the reason: {message!r}"
+    )

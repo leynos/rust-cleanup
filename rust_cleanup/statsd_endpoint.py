@@ -109,14 +109,14 @@ def parse_statsd_endpoint(text: str) -> StatsdEndpoint:
     if not expression:
         msg = "the StatsD endpoint is empty"
         raise ValueError(msg)
-    host, port_text = _split_host(expression, text)
+    host, port_text = _split_host(expression)
     if not host:
-        msg = f"the StatsD endpoint {text!r} names no host"
+        msg = "the StatsD endpoint names no host"
         raise ValueError(msg)
-    return StatsdEndpoint(host, _port_value(port_text, text))
+    return StatsdEndpoint(host, _port_value(port_text))
 
 
-def _split_host(expression: str, original: str) -> tuple[str, str]:
+def _split_host(expression: str) -> tuple[str, str]:
     """Split an endpoint expression into its host and port text.
 
     Returns
@@ -132,15 +132,15 @@ def _split_host(expression: str, original: str) -> tuple[str, str]:
         is not a port, or if an unbracketed address contains a colon.
     """
     if expression.startswith("["):
-        return _split_ipv6(expression, original)
+        return _split_ipv6(expression)
     host, _, port_text = expression.partition(":")
     if ":" in port_text:
-        msg = f"bracket an IPv6 address in the StatsD endpoint {original!r}"
+        msg = "bracket an IPv6 address in the StatsD endpoint"
         raise ValueError(msg)
     return host, port_text
 
 
-def _split_ipv6(expression: str, original: str) -> tuple[str, str]:
+def _split_ipv6(expression: str) -> tuple[str, str]:
     """Split a bracketed IPv6 endpoint into its host and port text.
 
     Returns
@@ -155,17 +155,17 @@ def _split_ipv6(expression: str, original: str) -> tuple[str, str]:
     """
     host, separator, remainder = expression[1:].partition("]")
     if not separator:
-        msg = f"unterminated IPv6 address in StatsD endpoint {original!r}"
+        msg = "unterminated IPv6 address in the StatsD endpoint"
         raise ValueError(msg)
     if not remainder:
         return host, ""
     if not remainder.startswith(":"):
-        msg = f"unexpected text after the IPv6 address in {original!r}"
+        msg = "unexpected text after the IPv6 address in the StatsD endpoint"
         raise ValueError(msg)
     return host, remainder[1:]
 
 
-def _port_value(port_text: str, expression: str) -> int:
+def _port_value(port_text: str) -> int:
     """Return a validated UDP port, or the default when none was written.
 
     Returns
@@ -183,7 +183,7 @@ def _port_value(port_text: str, expression: str) -> int:
     try:
         port = int(port_text)
     except ValueError:
-        msg = f"the StatsD endpoint {expression!r} has a non-numeric port"
+        msg = "the StatsD endpoint has a non-numeric port"
         raise ValueError(msg) from None
     return port
 
@@ -213,15 +213,21 @@ def statsd_endpoint_setting(
     Examples
     --------
     An unset variable is ``None``:
+
     >>> statsd_endpoint_setting({}) is None
     True
+
     A usable value parses:
+
     >>> environment = {STATSD_ENDPOINT_VARIABLE: "collector:8126"}
     >>> statsd_endpoint_setting(environment)
     StatsdEndpoint(host='collector', port=8126)
-    A malformed value keeps its reason:
-    >>> statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: "host:notaport"}).error
-    'the StatsD endpoint ... has a non-numeric port'
+
+    A malformed value keeps its reason, without the written text in it:
+
+    >>> setting = statsd_endpoint_setting({STATSD_ENDPOINT_VARIABLE: "host:x"})
+    >>> str(setting.error)
+    'the StatsD endpoint has a non-numeric port'
     """
     values = os.environ if environment is None else environment
     expression = values.get(STATSD_ENDPOINT_VARIABLE, "")

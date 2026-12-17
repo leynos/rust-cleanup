@@ -14,16 +14,21 @@ has.
 """
 
 import socket
+import threading
 import typing as typ
 
 __all__ = ["DatagramSender", "UdpSender", "datagram_sender"]
 
-if typ.TYPE_CHECKING:
-    from rust_cleanup.statsd_endpoint import StatsdEndpoint
+from rust_cleanup.statsd_endpoint import StatsdEndpoint  # ruff: ignore[typing-only-first-party-import] - used at run time.
 
 # The socket family and address a datagram is sent to, as ``getaddrinfo``
 # returns them.
 type Address = tuple[int, tuple[object, ...]]
+
+# How long a name lookup may delay startup. A numeric host skips the lookup
+# entirely; a name that overruns this budget disables the export rather than
+# delaying cleanup.
+RESOLVE_BUDGET_SECONDS = 2.0
 
 
 class DatagramSender(typ.Protocol):
@@ -76,6 +81,7 @@ class UdpSender:
         self._endpoint = endpoint
         self._address = address
         self._resolution_failed = False
+        self._budget_seconds = RESOLVE_BUDGET_SECONDS
 
     def send(self, payload: bytes, /) -> None:
         """Send one datagram, opening and closing its socket for the send.
@@ -121,7 +127,14 @@ class UdpSender:
         return self._address
 
     def _resolve(self) -> Address:
-        """Resolve the endpoint, reporting every failure as an ``OSError``.
+        """Resolve the endpoint within a bounded budget, or fail as ``OSError``.
+
+        A numeric host needs no lookup, so an IP literal resolves immediately
+        and cannot be delayed by a slow or absent resolver. A name is resolved
+        in a daemon thread and awaited only until the budget expires; a lookup
+        that overruns is abandoned rather than waited for, and the export is
+        disabled by the raised ``OSError``. The thread is a daemon so a resolver
+        the standard library cannot cancel never keeps the process alive.
 
         Returns
         -------
@@ -131,24 +144,122 @@ class UdpSender:
         Raises
         ------
         OSError
-            If the host cannot be resolved, including a name that cannot be
-            encoded.
+            If the host cannot be resolved within the budget, including a name
+            that cannot be encoded.
         """
         try:
-            resolved = socket.getaddrinfo(
-                self._endpoint.host,
-                self._endpoint.port,
-                type=socket.SOCK_DGRAM,
-            )
-        except UnicodeError as error:
-            self._resolution_failed = True
-            msg = f"cannot encode the StatsD endpoint host {self._endpoint.host!r}"
-            raise OSError(msg) from error
+            self._address = _resolve_within(self._endpoint, self._budget_seconds)
         except OSError:
             self._resolution_failed = True
             raise
-        family, _, _, _, sockaddr = resolved[0]
-        return family, sockaddr
+        return self._address
+
+
+def _resolve_within(endpoint: StatsdEndpoint, budget_seconds: float) -> Address:
+    """Resolve ``endpoint`` now, waiting at most ``budget_seconds`` for a name.
+
+    A numeric host is resolved without any thread, so an IP literal never
+    depends on the system resolver. A name runs in a daemon thread that the
+    caller waits for only up to the budget; an overrunning lookup is abandoned,
+    because the standard library's resolver cannot be cancelled and waiting for
+    it would delay cleanup.
+
+    Returns
+    -------
+    tuple[int, tuple[object, ...]]
+        The resolved family and the address a datagram is sent to.
+
+    Raises
+    ------
+    OSError
+        If the host cannot be resolved within the budget, including a name that
+        cannot be encoded.
+    """  # ruff: ignore[docstring-extraneous-exception] - raised by the helpers.
+    if _is_numeric_host(endpoint.host):
+        # A dotted-quad literal becomes an address directly; no resolver, and
+        # so no lookup that could stall startup, is involved.
+        return socket.AF_INET, (endpoint.host, endpoint.port)
+    return _resolve_or_abandon(endpoint, budget_seconds)
+
+
+def _is_numeric_host(host: str) -> bool:
+    """Return whether ``host`` is an IPv4 literal, which needs no resolver.
+
+    Returns
+    -------
+    bool
+        ``True`` for a dotted-quad address, ``False`` for a name.
+    """
+    try:
+        socket.inet_pton(socket.AF_INET, host)
+    except OSError:
+        return False
+    return True
+
+
+def _lookup(endpoint: StatsdEndpoint) -> Address:
+    """Resolve ``endpoint`` in the calling thread.
+
+    Returns
+    -------
+    tuple[int, tuple[object, ...]]
+        The resolved family and address.
+
+    Raises
+    ------
+    OSError
+        If the host cannot be resolved, including a name that cannot be
+        encoded.
+    """
+    try:
+        family, _, _, _, sockaddr = socket.getaddrinfo(
+            endpoint.host, endpoint.port, type=socket.SOCK_DGRAM
+        )[0]
+    except UnicodeError as error:
+        msg = f"cannot encode the StatsD endpoint host {endpoint.host!r}"
+        raise OSError(msg) from error
+    return family, sockaddr
+
+
+def _resolve_or_abandon(endpoint: StatsdEndpoint, budget_seconds: float) -> Address:
+    """Resolve a name in a daemon thread, abandoning it past the budget.
+
+    Returns
+    -------
+    tuple[int, tuple[object, ...]]
+        The resolved family and address on success.
+
+    Raises
+    ------
+    OSError
+        If the lookup fails, or does not finish within ``budget_seconds``.
+    """
+    outcome: list[object] = []
+
+    def lookup() -> None:
+        """Record the resolved address or the raised failure."""
+        try:
+            outcome.append(_lookup(endpoint))
+        except BaseException as error:  # ruff: ignore[blind-except] - reported below.
+            outcome.append(error)
+
+    worker = threading.Thread(target=lookup, name="statsd-resolve", daemon=True)
+    worker.start()
+    worker.join(budget_seconds)
+    if worker.is_alive():
+        msg = f"resolving the StatsD endpoint host timed out after {budget_seconds:g}s"
+        raise OSError(msg)
+    if not outcome:
+        msg = "the StatsD resolver returned no result"
+        raise OSError(msg)
+    match outcome[0]:
+        case OSError() as error:
+            raise error
+        case (int() as family, tuple() as sockaddr):
+            return family, sockaddr
+        case _:
+            msg = "the StatsD resolver returned an unexpected result"
+            raise OSError(msg)
 
 
 def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
