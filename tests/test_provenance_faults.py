@@ -142,13 +142,16 @@ def test_a_failed_publication_reports_no_record(
 def test_a_record_in_a_non_private_directory_is_not_trusted(tmp_path: Path) -> None:
     """A record below a group-writable directory is not evidence.
 
-    The write path refuses such a directory, so the read path must not trust a
-    record that may have been planted there.
+    A valid record is written into a private directory and read back, so the
+    privacy guard is the only thing under test; widening the directory then
+    makes the same record unusable.
     """
-    store = _store(tmp_path)
+    ext4_or_skip(tmp_path)
     candidate = tmp_path / "target"
     candidate.mkdir()
-    write_record_file(store, candidate, "{}")
+    store = _store(tmp_path)
+    assert store.enrol(candidate) is not None, "the fixture was not recorded"
+    assert store.read(candidate) is not None, "a private record was not read"
     store.directory.chmod(0o777)
 
     assert store.read(candidate) is None, (

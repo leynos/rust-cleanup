@@ -80,7 +80,11 @@ def write_record_file(store: ProvenanceStore, candidate: Path, body: str) -> Pat
     import hashlib
     import os
 
-    store.directory.mkdir(parents=True, exist_ok=True)
+    from rust_cleanup.private_directory import prepare_private_directory
+
+    # The reader now trusts a record only inside a private, owned directory, so
+    # the raw writer mirrors the enrolment path and prepares it.
+    prepare_private_directory(store.directory)
     name = hashlib.sha256(os.fsencode(str(candidate.resolve()))).hexdigest()
     path = store.directory / f"{name}.json"
     path.write_text(body, encoding="utf-8")

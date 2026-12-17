@@ -12,6 +12,7 @@ import pytest
 
 from rust_cleanup import sweep_enrolment
 from rust_cleanup.filesystem import ResolvedTarget
+from rust_cleanup.provenance_identity import DirectoryIdentity
 from rust_cleanup.reclaim import FileIdentity
 from rust_cleanup.sweep_enrolment import Enrolment
 
@@ -40,10 +41,11 @@ class _Store:
     def __init__(self, result: object | None = None) -> None:
         """Start with nothing enrolled and a configurable result."""
         self.enrolled: list[Path] = []
+        self.identities: list[object] = []
         self.result = result
 
-    def enrol(self, path: Path, _identity: object = None) -> object | None:
-        """Record ``path`` and report the configured result.
+    def enrol(self, path: Path, identity: object = None) -> object | None:
+        """Record ``path`` and the identity it was given.
 
         Returns
         -------
@@ -51,6 +53,7 @@ class _Store:
             The configured result, standing in for a stored record or ``None``.
         """
         self.enrolled.append(path)
+        self.identities.append(identity)
         return self.result
 
 
@@ -119,6 +122,9 @@ def _enrolment(
     )
 
 
+_RECORDED_IDENTITY = DirectoryIdentity(1, 2, 3, 1)
+
+
 class EnrolmentCase(typ.NamedTuple):
     """One scripted enrolment scenario and its outcome.
 
@@ -153,7 +159,7 @@ _CASES = {
     "dry-run": EnrolmentCase(
         live_identity=_TARGET_IDENTITY,
         target_identity=_TARGET_IDENTITY,
-        record_identity=object(),
+        record_identity=_RECORDED_IDENTITY,
         dry_run=True,
         store_result=object(),
         is_recorded=False,
@@ -162,7 +168,7 @@ _CASES = {
     "changed-identity": EnrolmentCase(
         live_identity=FileIdentity(9, 9),
         target_identity=_TARGET_IDENTITY,
-        record_identity=object(),
+        record_identity=_RECORDED_IDENTITY,
         dry_run=False,
         store_result=object(),
         is_recorded=False,
@@ -180,7 +186,7 @@ _CASES = {
     "failed-write": EnrolmentCase(
         live_identity=_TARGET_IDENTITY,
         target_identity=_TARGET_IDENTITY,
-        record_identity=object(),
+        record_identity=_RECORDED_IDENTITY,
         dry_run=False,
         store_result=None,
         is_recorded=True,
@@ -189,7 +195,7 @@ _CASES = {
     "verified": EnrolmentCase(
         live_identity=_TARGET_IDENTITY,
         target_identity=_TARGET_IDENTITY,
-        record_identity=object(),
+        record_identity=_RECORDED_IDENTITY,
         dry_run=False,
         store_result=object(),
         is_recorded=True,
@@ -231,4 +237,8 @@ def test_enrolment_records_only_a_still_verified_directory(
     assert bool(store.enrolled) is case.is_recorded, (
         f"recording disagreed for {case!r}: {store.enrolled!r}"
     )
+    if case.is_recorded:
+        assert store.identities == [case.record_identity], (
+            "the verified identity was not passed to the store"
+        )
     assert bool(warnings) is case.warns, f"warning disagreed for {case!r}: {warnings!r}"

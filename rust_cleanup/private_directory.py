@@ -149,3 +149,19 @@ def _ancestors_are_trusted(directory: Path) -> bool:
         if writable and not sticky:
             return False
     return True
+
+
+def is_trusted_private_directory(directory: Path) -> bool:
+    """Report whether a directory is private and no ancestor can rename it.
+
+    This is the read-side counterpart to :func:`prepare_private_directory`: a
+    reader that trusts a record must apply both the owner-only rule and the
+    ancestor check, so a record cannot be read from a directory another account
+    could have swapped into place.
+
+    Returns
+    -------
+    bool
+        Whether the directory is private, owned, and beneath trusted ancestors.
+    """
+    return is_private_directory(directory) and _ancestors_are_trusted(directory)

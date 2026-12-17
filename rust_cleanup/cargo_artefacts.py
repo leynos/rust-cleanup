@@ -35,8 +35,10 @@ from rust_cleanup.bounded_reads import child_directories, read_prefix, regular_f
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-# rustc's metadata magic: b"rust" followed by a little-endian format version.
-RUSTC_METADATA_MAGIC = b"rust\0\0\0\x0a"
+# rustc's metadata magic. The header is b"rust\0\0\0" followed by a
+# METADATA_VERSION byte that rustc bumps when the format changes (9, 10, and 11
+# are all current in different releases), so only the stable prefix is matched.
+RUSTC_METADATA_MAGIC = b"rust\0\0\0"
 
 # rustc's incremental cache magic, shared by dep-graph and query-cache files.
 INCREMENTAL_MAGIC = b"RSIC"
@@ -78,7 +80,7 @@ FAMILY_INCREMENTAL = "incremental"
 # deletion.
 MINIMUM_FAMILIES = 2
 
-_DEP_INFO_TARGET = re.compile(r"\A[^:\n]+:\s+[^\n]*\.rs(?:\s|\Z)")
+_DEP_INFO_TARGET = re.compile(r"\.rs(?:\s|\Z)")
 
 
 def is_fingerprint_record(data: bytes | None) -> bool:
@@ -145,7 +147,14 @@ def is_dep_info(data: bytes | None) -> bool:
     first_line, separator, _rest = text.partition("\n")
     if not separator:
         return False
-    return _DEP_INFO_TARGET.match(first_line) is not None
+    # Split the target list from its dependencies once, then scan the
+    # dependency list for a ``.rs`` token. Splitting first avoids the quadratic
+    # backtracking a single ``[^:]+:\s+[^\n]*\.rs`` pattern invites on a long
+    # run of spaces.
+    _targets, colon, dependencies = first_line.partition(":")
+    if not colon:
+        return False
+    return _DEP_INFO_TARGET.search(dependencies) is not None
 
 
 def _holds_fingerprint_record(record: Path) -> bool:

@@ -87,7 +87,11 @@ def git_environment() -> dict[str, str]:
     environment = {
         name: value
         for name, value in os.environ.items()
-        if name not in REDIRECTING_VARIABLES
+        # Strip Git config injected through the environment as well as the
+        # repository-redirection variables: an inherited ``core.worktree`` or
+        # index setting would change what the ownership query sees. The sweep
+        # reapplies only the config it needs (FSMonitor off) below.
+        if name not in REDIRECTING_VARIABLES and not _is_git_config_variable(name)
     }
     environment["GIT_OPTIONAL_LOCKS"] = "0"
     environment["GIT_TERMINAL_PROMPT"] = "0"
@@ -96,31 +100,56 @@ def git_environment() -> dict[str, str]:
     # repository-configured ``core.fsmonitor`` program as the cleanup user.
     # Disabling it keeps an evidence query from running a program defined in
     # the very repository it is judging.
-    # Disable FSMonitor without discarding any config the caller already
-    # injected through these variables: append our entry after any existing
-    # ones instead of overwriting the count.
-    existing = _existing_config_count(environment)
-    environment["GIT_CONFIG_COUNT"] = str(existing + 1)
-    environment[f"GIT_CONFIG_KEY_{existing}"] = "core.fsmonitor"
-    environment[f"GIT_CONFIG_VALUE_{existing}"] = "false"
+    # Re-inject only what the query needs: FSMonitor off, so an evidence query
+    # does not run a program the repository defines, and any inherited
+    # ``safe.directory`` entries, so a container's ownership exemption still
+    # applies. Every other inherited setting is dropped, because a
+    # ``core.worktree`` or index override could change what is tracked.
+    forwarded = _safe_directories(dict(os.environ))
+    entries = [*forwarded, ("core.fsmonitor", "false")]
+    environment["GIT_CONFIG_COUNT"] = str(len(entries))
+    for index, (key, value) in enumerate(entries):
+        environment[f"GIT_CONFIG_KEY_{index}"] = key
+        environment[f"GIT_CONFIG_VALUE_{index}"] = value
     return environment
 
 
-def _existing_config_count(environment: dict[str, str]) -> int:
-    """Return how many ``GIT_CONFIG_COUNT`` entries the caller already set.
+def _safe_directories(environment: dict[str, str]) -> list[tuple[str, str]]:
+    """Return the inherited ``safe.directory`` entries to forward.
+
+    Git's ownership exemption is the one inherited setting an evidence query
+    still needs, so a container or CI host that marks its checkout safe keeps
+    working. Every other inherited setting is dropped.
 
     Returns
     -------
-    int
-        The existing count, or ``0`` when it is absent or not a non-negative
-        integer.
+    list[tuple[str, str]]
+        ``(safe.directory, path)`` pairs in the order they were supplied.
     """
-    raw = environment.get("GIT_CONFIG_COUNT", "0")
     try:
-        count = int(raw)
+        count = int(environment.get("GIT_CONFIG_COUNT", "0"))
     except ValueError:
-        return 0
-    return max(count, 0)
+        return []
+    forwarded: list[tuple[str, str]] = []
+    for index in range(max(count, 0)):
+        key = environment.get(f"GIT_CONFIG_KEY_{index}", "")
+        if key == "safe.directory":
+            forwarded.append((key, environment.get(f"GIT_CONFIG_VALUE_{index}", "")))
+    return forwarded
+
+
+def _is_git_config_variable(name: str) -> bool:
+    """Report whether ``name`` is a ``GIT_CONFIG_*`` injection variable.
+
+    Returns
+    -------
+    bool
+        Whether the variable carries config into Git through the environment.
+    """
+    return name == "GIT_CONFIG_COUNT" or name.startswith((
+        "GIT_CONFIG_KEY_",
+        "GIT_CONFIG_VALUE_",
+    ))
 
 
 def git_executable() -> str | None:
