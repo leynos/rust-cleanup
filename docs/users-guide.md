@@ -883,7 +883,9 @@ targets = list(scan.targets)
 That break is deliberate. The old signature could not report an incomplete
 scan, so a caller that only wanted a list had no way to notice one. Code that
 genuinely wants the paths and does not delete can still use `scan.targets`
-after checking `scan.complete`.
+after checking `scan.complete`. The
+[migration guide](v0-1-0-migration-guide.md#discovery-query-failure-reporting)
+records the removal for the unreleased `0.1.0` release.
 
 `rust_cleanup.cleanup` is a compatibility facade that preserves the historical
 import path. It re-exports only the names in its own `__all__`, which omit

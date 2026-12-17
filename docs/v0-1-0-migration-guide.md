@@ -43,3 +43,13 @@ and cleaner must run as the same user with the same `HOME` and
 `XDG_STATE_HOME`. The
 [users' guide](users-guide.md#coordinate-builds-with-process-lifetime-leases)
 documents the command, receipts, and rollout.
+
+## Discovery query failure reporting
+
+The same unreleased `0.1.0` version removes the `find_target_dirs` helper,
+which returned a list of paths and so discarded the scan's failure count.
+Importing the name from `rust_cleanup`, `rust_cleanup.cleanup`, or
+`rust_cleanup.discovery` now fails, and callers use `scan_target_dirs` and check
+`scan.complete` before relying on `scan.targets`. The
+[users' guide](users-guide.md#migrating-from-find_target_dirs) gives the
+replacement and the errors raised by the removed import paths.
