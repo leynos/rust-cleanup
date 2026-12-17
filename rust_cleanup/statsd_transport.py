@@ -117,13 +117,11 @@ class UdpSender:
 
     @property
     def address(self) -> Address:
-        """The resolved address, resolving the endpoint if it is not resolved yet.
+        """The resolved address, as a pure read.
 
-        A failed resolution is remembered for the rest of the invocation. A
-        sweep emits one datagram per series, so retrying a name the resolver
-        has already rejected would repeat the lookup, and its latency, for
-        every remaining line. Each later send still raises, which is what lets
-        the sink keep one warning per invocation without sending silently.
+        This never performs a lookup: callers resolve explicitly with
+        :meth:`resolve` first. A failed or absent resolution raises, so a send
+        still reports the failure it inherited from that earlier attempt.
 
         Returns
         -------
@@ -133,13 +131,11 @@ class UdpSender:
         Raises
         ------
         OSError
-            If the endpoint cannot be resolved, either now or earlier in this
-            invocation.
+            If the endpoint has not been resolved, or its resolution failed
+            earlier in this invocation.
         """
-        if self._address is None and not self._resolution_failed:
-            self._address = self._resolve()
         if self._address is None:
-            msg = f"cannot resolve the StatsD endpoint host {self._endpoint.host!r}"
+            msg = f"the StatsD endpoint host {self._endpoint.host!r} is not resolved"
             raise OSError(msg)
         return self._address
 

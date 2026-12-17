@@ -318,8 +318,8 @@ strict = true
 
 
 [tool.skylos.whitelist.documented]
-send = "implements the DatagramSender protocol, which rust_cleanup.metrics.StatsdEventSink calls through its declared protocol type; the only concrete caller is the UDP round-trip test, and Skylos cannot follow an attribute call on a protocol value. Scope: docs/developers-guide.md#static-analysis-exceptions."
-_address = "private helper of _UdpSender.send, reached only through the DatagramSender protocol call Skylos cannot follow. Scope: docs/developers-guide.md#static-analysis-exceptions."
+send = "UdpSender.send in rust_cleanup/statsd_transport.py implements the DatagramSender protocol, which StatsdEventSink calls through its declared protocol type; Skylos cannot follow an attribute call on a protocol value. Exercised by tests/test_metrics_sink.py through a real loopback socket. Scope: docs/developers-guide.md#static-analysis-exceptions."
+_address = "private helper of UdpSender.send in rust_cleanup/statsd_transport.py, reached only through the DatagramSender protocol call Skylos cannot follow. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"
