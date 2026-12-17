@@ -237,6 +237,10 @@ class _CleanupSweep:
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)
         targets, unresolved, escaped = self._resolve_targets(scan.targets)
+        # Record each verified target before planning. This writes provenance
+        # records, so it is an explicit step in the command sequence rather than
+        # a side effect hidden inside resolution.
+        self.enrolment.enrol_targets(targets)
         unidentified = len(unresolved)
         try:
             record_unresolved_receipts(
@@ -284,7 +288,9 @@ class _CleanupSweep:
     ]:
         """Identify each in-root target, preserving the ones that fail.
 
-        A target that resolves outside every effective root is returned as an
+        This step reads and writes nothing: the enrolment that records verified
+        output runs in :meth:`execute` after resolution. A target that resolves
+        outside every effective root is returned as an
         omission instead of an error: the roots, not the walk, define what may
         be deleted, and an operator needs to see that something was excluded.
 
@@ -298,7 +304,6 @@ class _CleanupSweep:
         resolved, unresolved = sweep_discovery.resolve_targets(
             kept, self.identity_getter
         )
-        self.enrolment.enrol_targets(resolved)
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
         return resolved, list(unresolved), escaped

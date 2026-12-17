@@ -179,6 +179,38 @@ def git_reason(observation: FallbackObservation) -> str | None:
     return OMIT_FALLBACK_GIT
 
 
+def needs_git(*, vetoed: bool, evidence_units: int) -> bool:
+    """Report whether the Git answer could change the verdict.
+
+    ``decline`` consults Git only after the structural veto and the evidence
+    minimum, so a caller that would query Git can gate on this predicate instead
+    of repeating that order. It is the single definition both the rule and the
+    survey use.
+
+    Parameters
+    ----------
+    vetoed : bool
+        Whether a structural veto already declines the candidate.
+    evidence_units : int
+        Independent evidence units the survey found.
+
+    Returns
+    -------
+    bool
+        Whether Git's answer could still affect the decision.
+
+    Examples
+    --------
+    >>> needs_git(vetoed=False, evidence_units=2)
+    True
+    >>> needs_git(vetoed=False, evidence_units=1)
+    False
+    >>> needs_git(vetoed=True, evidence_units=2)
+    False
+    """
+    return not vetoed and evidence_units >= MINIMUM_FAMILIES
+
+
 def decline(observation: FallbackObservation) -> str | None:
     """Return the fixed reason the fallback declines a candidate, or ``None``.
 

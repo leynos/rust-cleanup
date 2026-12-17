@@ -25,13 +25,13 @@ import typing as typ
 
 from rust_cleanup import cargo_artefacts
 from rust_cleanup.bounded_reads import Entry, scan_entries
-from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
 from rust_cleanup.fallback import (
     GIT_ABSENT,
     GIT_IGNORED,
     GIT_OWNED,
     FallbackObservation,
     decline,
+    needs_git,
     veto_reason,
 )
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
@@ -224,15 +224,15 @@ def _git_view_at(
     checks pass, so querying Git for a vetoed or under-evidenced candidate is
     wasted work. Worse, the query runs ``git`` inside a candidate that may hold
     a nested repository, which can execute a repository-configured program. The
-    predicate here matches ``fallback.decline`` exactly, so the two cannot
-    diverge.
+    gate is :func:`fallback.needs_git`, the same predicate ``decline`` uses, so
+    the two cannot diverge.
 
     Returns
     -------
     str
         Git's view when it can affect the verdict, otherwise ``absent``.
     """
-    if survey.vetoed or evidence_units < MINIMUM_FAMILIES:
+    if not needs_git(vetoed=survey.vetoed, evidence_units=evidence_units):
         return GIT_ABSENT
     try:
         answer = query(path)
