@@ -216,7 +216,10 @@ def _collect(
     *paths: typ.Annotated[
         Path,
         Parameter(
-            help="Root directories to search; omit to use the configured defaults"
+            help="Root directories to search; omit to use the configured defaults",
+            # Cyclopts would decode a value shaped like a JSON list into several
+            # paths, so a directory named ``["other"]`` would scan ``other``.
+            json_list=False,
         ),
     ],
     options: RunOptions | None = None,
