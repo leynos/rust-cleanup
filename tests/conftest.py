@@ -44,6 +44,7 @@ if typ.TYPE_CHECKING:
 
 _LOGGER_NAME = "rust_cleanup"
 
+
 # The scan-root, XDG, metrics, and refusal arrangements live in support modules
 # so no suite can fork them, and are registered here because pytest only
 # discovers fixtures declared in ``conftest.py`` or a plugin. ``isolation_support``
