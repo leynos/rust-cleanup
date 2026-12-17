@@ -554,6 +554,108 @@ remains an acceptance-test fixture; use the examples above for installation.
 [^systemd-unit]: [systemd unit specifiers](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Specifiers).
 [^systemd-timer]: [systemd timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnActiveSec=).
 
+## Publish metrics for monitoring
+
+Every sweep already writes its bounded events to the journal. If the journal is
+not enough for graphing or alerting, the cleaner can also publish the same
+records as StatsD metrics to a host-local `statsd_exporter`, which Prometheus
+scrapes. The export is opt-in and needs no new Python dependency.
+
+### What is exported
+
+Each record becomes three kinds of series, all derived from the record
+vocabulary, so no new naming scheme is introduced:
+
+- `rust_cleanup_<operation>_span_total` counts completed boundaries. It is split
+  by `outcome`, `mode`, and `dry_run`.
+- `rust_cleanup_<operation>_duration_seconds` is the span's measured duration,
+  as a histogram.
+- `rust_cleanup_<operation>_<field>_total` counts each bounded numeric field,
+  such as `deleted`, `protected`, or `failed`.
+
+Labels stay inside the fixed vocabulary. Target paths, mount points, the
+per-run correlation token, and raw exception text are never exported; the
+export has the same secrecy boundary as the journal records. An out-of-
+vocabulary label is dropped rather than written.
+
+### Answer "is reclamation keeping up with pressure?"
+
+Several series answer that question together:
+
+| Question                                         | Series                                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Is the cleaner being invoked on schedule?        | `rate(rust_cleanup_invocation_span_total[15m])`                                              |
+| Is it completing real sweeps, not just starting? | `rate(rust_cleanup_sweep_span_total{dry_run="false",outcome=~"completed\|unresolved"}[15m])` |
+| Did a sweep leave pressure unresolved?           | `increase(rust_cleanup_unresolved_pressure_span_total{outcome="unresolved"}[1h])`            |
+| Is reclamation reaching its watermark?           | `increase(rust_cleanup_recovery_watermark_span_total{outcome="reached"}[1h])`                |
+| Is space actually being freed?                   | `sum(increase(rust_cleanup_deletion_deleted_total[1h]))`                                     |
+| Is output being preserved instead of reclaimed?  | `sum(increase(rust_cleanup_filesystem_decision_protected_total[1h]))`                        |
+| Are deletions failing?                           | `increase(rust_cleanup_deletion_failed_total[1h])`                                           |
+
+Use the two activity series together. An invocation can end in lock contention,
+a configuration error, or a dry run without completing a real sweep, so
+invocation activity alone can look healthy while nothing is being reclaimed.
+The real-sweep series is filtered to `dry_run="false"` and the `completed` and
+`unresolved` outcomes, so a dry run or a failed sweep is excluded. Alert
+separately on invocation activity ceasing and on the filtered real-sweep series
+ceasing to increase, both over an interval longer than the configured schedule.
+
+Use `rust_cleanup_deletion_deleted_total` for space actually freed. It is
+emitted only on the real reclamation path. The filesystem-decision `deleted`
+counter is not safe for that question: a dry run puts its planned deletions in
+the same field, and the finish record does not carry `dry_run`, so a
+reclamation query against it can report space as freed when nothing was
+deleted. That ambiguity is recorded in
+[ADR 003](adr-003-statsd-metrics-export.md#known-risks-and-limitations).
+
+A run of unresolved-pressure results while the deletion counters stay near
+zero, and the protected counters climb, is the signal that reclamation cannot
+keep up: eligible space is being preserved, not reclaimed. Pair that with a
+rising `rust_cleanup_deletion_failed_total` to tell a permission or I/O problem
+from a policy problem.
+
+Do not read the absence of the deletion, recovery-watermark, or
+unresolved-pressure series as missing telemetry on its own. A healthy sweep
+with no filesystem candidates completes without emitting them. Diagnose missing
+telemetry from the scrape target's own health (`up`, or `statsd_exporter`'s
+`/-/healthy` endpoint) and from the invocation and real-sweep activity series,
+which a running cleaner emits on every invocation. Telemetry is missing when
+those activity series stop and the scrape target is down; a quiet sweep is a
+healthy sweep that had nothing to do.
+
+### Enable the export
+
+Install the exporter and its mapping, then enable the drop-in on the cleaner's
+service:
+
+```bash
+install -Dm644 examples/statsd_exporter/mapping.yml "$HOME/.local/share/rust-cleanup/statsd_exporter/mapping.yml"
+install -Dm755 "$(command -v statsd_exporter)" "$HOME/.local/bin/statsd_exporter"
+install -Dm644 examples/systemd/rust-cleanup-statsd-exporter.service \
+    "$HOME/.config/systemd/user/rust-cleanup-statsd-exporter.service"
+install -Dm644 examples/systemd/rust-cleanup.service.d/10-metrics.conf \
+    "$HOME/.config/systemd/user/rust-cleanup.service.d/10-metrics.conf"
+systemctl --user daemon-reload
+systemctl --user enable --now rust-cleanup-statsd-exporter.service
+```
+
+The drop-in sets `RUST_CLEANUP_STATSD_ENDPOINT=127.0.0.1:9125`, the address the
+example exporter listens on. The exporter and its StatsD listener are bound to
+the loopback interface, which restricts the listener to the local host and its
+network namespace; another local account can still submit metrics unless
+separate access control prevents it. The cleaner and the collector run as the
+same account. Point Prometheus at `127.0.0.1:9102/metrics`, the example
+exporter's scrape endpoint.
+
+`RUST_CLEANUP_STATSD_ENDPOINT` accepts `host`, `host:port`, or a bracketed IPv6
+address such as `[::1]:9125`. An unset, empty, or malformed value disables the
+export: a typo costs metrics, never a cleanup, and the reason is written to the
+journal. Remove the drop-in and reload to stop publishing.
+
+The mapping is an example, not a fixed part of the contract. Add a rule for a
+new operation or counter field to expose it under a named Prometheus series;
+anything unmatched is still exposed under its escaped StatsD name.
+
 ## Coordinate builds with process-lifetime leases
 
 A Cargo build can own its tree for a long time without writing to it, for
@@ -607,6 +709,69 @@ The registry is `$XDG_STATE_HOME/rust-cleanup/leases`. There is no
 per-invocation registry override: participants must share one user, `HOME`, and
 `XDG_STATE_HOME`, and therefore one registry marker version. Do not run a
 launcher and a cleaner with different environments and expect protection.
+
+### Tell a refusal from the workload's status
+
+A refusal exits 2, and a workload can exit 2 as well: `cargo run` returns the
+program's status, and many programs report 2 for a usage error. The launcher
+also exits 126 or 127 for an executable it cannot run or find. A wrapper that
+only reads the status therefore cannot say whether the workload ever started.
+
+`--refusal-fd FD` removes the guesswork. The value is a writable descriptor
+above the standard streams, typically the write end of a pipe the caller
+opened. It must not name the same file as a lease descriptor in
+`RUST_CLEANUP_LEASE_FDS`; a value that does, including a duplicate made with
+`dup`, is refused before any marker is written because writing there would
+corrupt a registry lock file. If, and only if, the launcher refuses, it writes
+one bounded line naming the refusal class to that descriptor:
+
+```text
+refusal=unresolved
+```
+
+The five classes are:
+
+| Class                  | Meaning                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unresolved`           | Cargo's output directories could not be resolved before any lease was taken: a `--config` option, a Cargo alias, an unsupported wrapper, an unresolvable workspace, or no workload command. `--print-units` reports these too. |
+| `registry-unavailable` | The lease registry is unavailable, unsupported, or written by an incompatible version.                                                                                                                                         |
+| `busy`                 | Another holder owns a managed tree and `--no-wait` was given.                                                                                                                                                                  |
+| `environment-changed`  | The working directory or Cargo's output directories changed while the launcher waited for the lease.                                                                                                                           |
+| `descriptor-handoff`   | A held lease could not be made inheritable for the workload.                                                                                                                                                                   |
+
+The workload never inherits the descriptor, so a workload status, including 2,
+writes nothing; a wrapper therefore separates the two cases exactly:
+
+```bash
+marker=$(mktemp)
+rust-cleanup-lease --refusal-fd 9 -- cargo run -- --bad-option 9>"$marker"
+status=$?
+if [ -s "$marker" ]; then
+  read -r line <"$marker"
+  echo "the launcher refused before the workload ran: $line"
+fi
+rm -f "$marker"
+exit "$status"
+```
+
+The marker is a diagnostic, not a precondition. The launcher releases its
+leases before it reports any refusal, so a pipe the caller never reads cannot
+hold a lease open, and it waits at most about two seconds for the descriptor:
+one for readiness and one for the write. An empty marker means only that no
+refusal was recorded. It can still mean the workload never started: when the
+executable cannot be found or run, the launcher exits 127 or 126 without
+writing a marker, and it exits 2 without a marker when the marker could not be
+written. A wrapper that must be certain combines the marker with the status and
+treats 126, 127, or a reported marker-write error as cases to handle separately.
+
+A command-line usage error, such as an unrecognized option or a `--refusal-fd`
+value that is not a writable descriptor above the standard streams, also exits
+2 and writes no marker. A descriptor number beyond what the operating system
+can represent is rejected the same way, rather than raising a traceback. That
+value comes from the caller itself, so validate it before starting the
+launcher; the parser reports the bad argument on standard error. A caller that
+does not pass `--refusal-fd` sees the earlier behaviour unchanged, and
+`--print-units` remains a valid pre-check for the `unresolved` class.
 
 ### Lifetime and supervisors
 
@@ -737,12 +902,15 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option          | Purpose                                                              |
-| --------------- | -------------------------------------------------------------------- |
-| `--help`, `-h`  | Display the installed launcher's help.                               |
-| `--no-wait`     | Refuse when the cleaner holds an exclusive lease instead of waiting. |
-| `--print-units` | Print the resolved lease units and exit without running the command. |
+| Option            | Purpose                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `--help`, `-h`    | Display the installed launcher's help.                                                          |
+| `--no-wait`       | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
+| `--print-units`   | Print the resolved lease units and exit without running the command.                            |
+| `--refusal-fd FD` | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an
-executable that cannot be run or found.
+executable that cannot be run or found. A workload status can be 2 as well, so
+use [`--refusal-fd`](#tell-a-refusal-from-the-workloads-status) when a wrapper
+must tell the two apart.

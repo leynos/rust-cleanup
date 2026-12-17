@@ -369,6 +369,34 @@ exception text. Human diagnostics can contain mount points, target paths, and
 error messages; the privacy boundary applies to structured events, not the
 complete stderr stream.[^telemetry]
 
+#### Metrics export
+
+The journal records are the telemetry contract; publishing them to a metrics
+backend is a separate, opt-in adapter over the same `EventSink` port. The
+command line composes the logging sink with a StatsD sink when the deployment
+sets `RUST_CLEANUP_STATSD_ENDPOINT`, and publishes through a `FanoutEventSink`
+so the journal transcript is never replaced. The decision and its alternatives
+are recorded in [ADR 003](adr-003-statsd-metrics-export.md).
+
+The adapter derives names from the record rather than restating them: the
+operation becomes a name segment, every bounded numeric field becomes a
+counter, and `duration_ms` becomes a millisecond timer. Only `outcome`, `mode`,
+and `dry_run` become labels, always all three, with an `unset` sentinel for a
+record that omits one; Prometheus rejects a metric family whose series disagree
+about their label names. The correlation token is never a label: a per-run
+value would make every sweep its own series.
+
+The sink fails soft. A send error warns once per invocation and the sweep
+continues, so an absent collector costs metrics and never a deletion or an exit
+status. Configuration is deployment input, not library configuration, which is
+why it lives in the environment rather than the TOML schema: the cleaner's
+behaviour toward space does not depend on where its metrics go.
+
+Trace spans stay the injected-clock spans already emitted. Their durations are
+exported as histograms, which answer the timing questions an operator has. A
+distributed tracer would duplicate that vocabulary behind a runtime dependency
+and add trace-context propagation the one-shot timer model does not use.
+
 ## 8. Failure modes and limits
 
 | Failure                   | Implemented response                                        | Limit                                                          |
@@ -886,6 +914,24 @@ pass them on explicitly. A workload whose identity, registry, or lock
 capability cannot be established is refused before it starts, as is one whose
 Cargo arguments contain `--config`.
 
+A refusal exits 2, and a workload can exit 2 too, so the launcher offers an
+opt-in marker for callers that must tell them apart. `--refusal-fd` names a
+writable descriptor above the standard streams; on a refusal, and only then,
+the launcher writes one bounded `refusal=<class>` line to it. The classes are
+`unresolved`, `registry-unavailable`, `busy`, `environment-changed`, and
+`descriptor-handoff`, matching the resolution and acquisition phases. The
+workload never inherits the descriptor, so a workload status writes nothing.
+
+A descriptor that names the same file as an inherited or acquired lease,
+detected by device and inode, so a duplicate is caught too, is refused before
+any marker is written because that write would corrupt a registry lock file.
+The marker is a diagnostic and is written last, after every lease is released:
+the launcher polls the descriptor, then writes on a daemon thread it waits for
+at most one second, so an unread pipe cannot hold a lease even when the write
+stalls. An unavailable descriptor is reported on standard error while the
+refusal status still applies. Omitting the option leaves the previous behaviour
+unchanged.
+
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
@@ -966,7 +1012,10 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
         consulted 2026-11-12;
         [implemented config and state fallback](../rust_cleanup/xdg.py).
 [^telemetry]: [Event validation and diagnostic logging](../rust_cleanup/observability.py)
-              and [sweep event boundaries](../rust_cleanup/sweep_telemetry.py).
+              and [sweep event boundaries](../rust_cleanup/sweep_telemetry.py);
+              [StatsD export](../rust_cleanup/metrics.py),
+              [series derivation](../rust_cleanup/statsd_lines.py), and
+              [ADR 003](adr-003-statsd-metrics-export.md).
 [^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
                  [oldest-first properties](../tests/test_pressure_cleanup.py),
                  and [deletion guard contracts](../tests/test_reclamation.py).

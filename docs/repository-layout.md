@@ -28,19 +28,29 @@ installed `rust-cleanup` command.
   `cargo_workspace.py`, `cargo_dirs.py`, `lease_marker.py`, `lease_registry.py`,
   `lease_inspection.py`, `lease_handle.py`, `lease_sidecar.py`,
   `private_directory.py`, and `lease_launcher.py` implement process-lifetime
-  build-tree leases and the `rust-cleanup-lease` command.
+  build-tree leases and the `rust-cleanup-lease` command; `lease_refusal.py`
+  gives that command its bounded refusal marker for callers that wrap it, and
+  `lease_workload.py` starts the wrapped workload.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
-  lifecycle telemetry.
+  lifecycle telemetry. `metrics.py` composes the optional StatsD sink over the
+  same port and applies its warn-once policy, `statsd_lines.py` derives its
+  series from the record vocabulary, `statsd_endpoint.py` parses the deployment
+  setting into an unset, malformed, or usable outcome, and
+  `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests. `tests/fixtures/rust-cleanup.timer.j2` is
 a copy of the upstream Ansible timer template for opt-in host acceptance tests.
 `examples/systemd/` contains copyable user service and timer units based on the
 dev-env-rocky deployment; installation and operation are documented in the
-[users' guide](users-guide.md#install-a-systemd-user-timer). `scripts/` and
-`.github/` retain the repository's generated automation.
+[users' guide](users-guide.md#install-a-systemd-user-timer). It also holds the
+optional metrics collector unit and the service drop-in that enables the export.
+`examples/statsd_exporter/mapping.yml` maps the exported series to Prometheus
+names; see
+[publish metrics for monitoring](users-guide.md#publish-metrics-for-monitoring).
+`scripts/` and `.github/` retain the repository's generated automation.
 
 Import provenance and validation conventions are recorded in the
 [Developers' guide](developers-guide.md#source-import).

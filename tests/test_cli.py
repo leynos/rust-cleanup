@@ -35,6 +35,12 @@ from rust_cleanup.state import StateStore
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+
+@pytest.fixture(autouse=True)
+def _isolate_xdg(isolate_xdg: None) -> None:
+    """Request the shared XDG isolation for every case in this module."""
+
+
 # Every policy flag the command line offers, each with a value that differs
 # from the shipped default and from every other mode's value. Distinct values
 # are what let one sweep prove each flag reached its own field: a swap between
@@ -56,33 +62,6 @@ _POLICY_FLAGS = (
     "--critical-stale-after",
     "95s",
 )
-
-
-@pytest.fixture(autouse=True)
-def _isolate_xdg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Point every XDG lookup at ``tmp_path`` for the duration of one test.
-
-    The command line resolves its configuration, its hysteresis state, and its
-    advisory lock through the XDG directories. Without this the tests below
-    read the host configuration, overwrite the host state document, and
-    contend for the host runtime lock.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that sets the three XDG environment variables.
-    tmp_path : Path
-        Test root under which the config, state, and runtime directories are
-        created.
-    """
-    for variable, name in (
-        ("XDG_CONFIG_HOME", "config"),
-        ("XDG_STATE_HOME", "state"),
-        ("XDG_RUNTIME_DIR", "runtime"),
-    ):
-        directory = tmp_path / name
-        directory.mkdir()
-        monkeypatch.setenv(variable, str(directory))
 
 
 def _main_with_failing_cleanup(root: Path, error: Exception) -> int:
