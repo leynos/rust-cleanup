@@ -18,9 +18,9 @@ from rust_cleanup import (
     advisory_lock,
     cleanup_scan_roots,
     cli,
-    find_target_dirs,
     is_cache_dir,
 )
+from rust_cleanup.discovery import scan_target_dirs
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.locking import lock_path
 from rust_cleanup.pressure import FilesystemIdentity, Mode
@@ -114,7 +114,9 @@ def test_symlinked_target_cannot_redirect_reclamation(tmp_path: Path) -> None:
     root.mkdir()
     (root / TARGET_DIR).symlink_to(external, target_is_directory=True)
     assert is_cache_dir(external), "the symlink destination was not cache-marked"
-    assert not find_target_dirs(root), "a symlinked target was discovered"
+    scan = scan_target_dirs(root)
+    assert scan.complete, "the scan reported an inspection failure"
+    assert not scan.targets, "a symlinked target was discovered"
 
     outcome = cleanup_scan_roots(
         (root,),

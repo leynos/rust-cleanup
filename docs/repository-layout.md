@@ -7,7 +7,9 @@ installed `rust-cleanup` command.
 - `scan_config.py`, `scan_root_expressions.py`, `roots.py`, and `xdg.py` resolve
   configuration and scan roots.
 - `discovery.py`, `cargo_layout.py`, and `sweep_discovery.py` identify
-  disposable Cargo output and refuse source trees.
+  disposable Cargo output and refuse source trees. `discovery.scan_target_dirs`
+  is the only public tree query and always reports its failure count. See
+  [Discovery queries must expose failure](developers-guide.md#discovery-queries-must-expose-failure).
 - `fallback.py`, `fallback_survey.py`, `cargo_artefacts.py`,
   `bounded_reads.py`, and `git_evidence.py` recognize partially cleaned output
   from independent evidence: Git ownership, content-validated Cargo artefact

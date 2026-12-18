@@ -847,10 +847,50 @@ observe a shared holder; deletion still takes the exclusive lock.
 
 The runtime is importable. The stable surface is the export list of the
 `rust_cleanup` package, which includes `main`, `cleanup_scan_roots`,
-`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `find_target_dirs`,
-`delete_directory`, and `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire
-the command's invocation lock; pass a path to `advisory_lock` when overlap
-matters.
+`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `delete_directory`, and
+`CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
+invocation lock; pass a path to `advisory_lock` when overlap matters.
+
+Discovery is a query in its own right, and it is reached through
+`rust_cleanup.discovery.scan_target_dirs`. That function always returns a
+`DiscoveryScan`, whose `targets` are the discovered build-output directories,
+`omissions` are the candidates it deliberately declined, and `failures` counts
+the scan's own traversal and candidate inspections that could not be completed.
+Read `scan.complete`, or its equivalent `scan.failures == 0`, before treating
+the target list as the scan's complete result. Deliberately skipped directories
+and directories below an accepted target are not walked. Optional fallback
+evidence that cannot be inspected declines that candidate with a
+`fallback-unreadable` omission instead, which does not make the scan
+incomplete; inspect `scan.omissions` for that reason if it matters. A caller
+that needs the count itself can read `scan.failures`. There is no function that
+returns a bare target list, because such a list cannot show whether the scan
+behind it succeeded. The sweep applies the same rule: an incomplete scan makes
+it refuse to delete anything and exit with status 1.
+
+### Migrating from find_target_dirs
+
+The former `find_target_dirs` helper is removed, and it is not available from
+`rust_cleanup`, `rust_cleanup.cleanup`, or `rust_cleanup.discovery`. A
+`from ... import find_target_dirs` now raises `ImportError` and an attribute
+lookup raises `AttributeError`, rather than returning a list that looks
+complete. Replace each call with `scan_target_dirs` and read the field the
+caller needs:
+
+```python
+from rust_cleanup.discovery import scan_target_dirs
+
+scan = scan_target_dirs(root_path)
+if not scan.complete:
+    raise RuntimeError(f"discovery failed in {scan.failures} place(s)")
+targets = list(scan.targets)
+```
+
+That break is deliberate. The old signature could not report an incomplete
+scan, so a caller that only wanted a list had no way to notice one. Code that
+genuinely wants the paths and does not delete can still use `scan.targets`
+after checking `scan.complete`. The
+[migration guide](v0-1-0-migration-guide.md#discovery-query-failure-reporting)
+records the removal for the unreleased `0.1.0` release.
 
 `rust_cleanup.cleanup` is a compatibility facade that preserves the historical
 import path. It re-exports only the names in its own `__all__`, which omit

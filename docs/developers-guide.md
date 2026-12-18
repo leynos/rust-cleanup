@@ -254,6 +254,43 @@ users' guide spells out which series answers which question. When a dashboard
 claim depends on a series, check that the mapping and the record still produce
 it rather than assuming the name.
 
+## Discovery queries must expose failure
+
+`discovery.scan_target_dirs` is the only public query over the tree, and it
+returns a `DiscoveryScan` rather than a list. The scan separates a decided
+omission from a failed inspection: `omissions` records the candidates that were
+deliberately declined, while `failures` counts the scan's own traversal and
+candidate inspections that could not be read. `complete` is true only when
+`failures` is zero. Deliberately skipped directories and directories below an
+accepted target are not walked, so `complete` covers the candidates the walk
+examines. Optional fallback evidence that cannot be inspected is declined as a
+`fallback-unreadable` omission, not counted as a failure, so a complete scan
+can still carry such an omission; a caller that needs to know about one inspects
+`scan.omissions`.
+
+Keep that distinction when adding discovery code:
+
+- Return the failure count, or a value that carries it, from any new query. Do
+  not add a convenience wrapper that returns a bare target list; a list looks
+  complete even when the scan that produced it was not, and the caller least
+  likely to look for a failure count is the one about to delete what the list
+  contains. This is why `find_target_dirs` was removed rather than repaired, as
+  issue 57 decided.[^1]
+- A caller that only lists paths reads `scan.targets`. A caller that deletes
+  reads `scan.complete` first.
+- Do not fold an omission into `failures`. Declining a candidate is a
+  decision, and counting it as a failure would make every scan with a lookalike
+  directory refuse to run. That includes the fallback's `fallback-unreadable`
+  decline: the candidate is dropped, while the scan can still be complete.
+
+The destructive path already follows this rule. `sweep_discovery.scan_roots`
+aggregates per-root scans, `sweep_telemetry.scan_every_root` reports the
+outcome and failure count on the discovery telemetry event, and
+`sweep_telemetry.abandon_sweep` returns an unresolved outcome for an incomplete
+scan before anything is deleted or persisted. Keep the abandonment test in
+`tests/test_observability_sweep.py` and the CLI refusal test in
+`tests/test_cli_rendering.py` passing whenever this boundary changes.
+
 ## Build-tree leases
 
 The lease protocol is documented in
@@ -400,3 +437,7 @@ the Python targets and from the duplication gate. A `uv` that reports only
 online by the helper: warm the cache once with `uv tool run` on that source.
 The helper was verified here with uv 0.13.7, which names the offline reason for
 a cold cache; an older uv needs that warm-up before the first `make` run.
+
+[^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
+
+[issue-57]: https://github.com/leynos/rust-cleanup/issues/57

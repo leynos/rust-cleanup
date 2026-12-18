@@ -160,6 +160,18 @@ links. A linked destination can be inspected to classify an omission, without
 walking it for deletion. The selected scan root itself is never a deletion
 candidate.
 
+`scan_target_dirs` is the only public query over the tree, and it returns a
+`DiscoveryScan` that carries the target list, the declined candidates, and the
+count of the scan's own inspections that failed. `complete` means that count is
+zero for the directories the walk examines; deliberately skipped directories
+and directories below an accepted target are not walked. Optional fallback
+evidence that cannot be inspected is recorded as a `fallback-unreadable`
+omission rather than a failure, so a complete scan can carry one. There is
+deliberately no query that returns a bare target list, because such a list
+would look complete even when the scan was not. The
+[developers' guide](developers-guide.md#discovery-queries-must-expose-failure)
+records the rule for new discovery code.
+
 ### 4.1. Conservative evidence for partially cleaned output
 
 A partial cleanup can remove `.rustc_info.json` and Cargo's profile names while

@@ -11,6 +11,20 @@ recorded with a fixed reason, so an empty result can be told apart from a scan
 that refused what it found. Traversal and marker inspections that fail are
 counted rather than swallowed, so a caller can refuse to act on a scan it knows
 to be incomplete.
+
+:func:`scan_target_dirs` is the only public query over the tree, and it always
+returns a :class:`DiscoveryScan`. There is deliberately no helper that hands
+back a bare target list: a list looks complete even when the scan that produced
+it was not, so the failure count would be lost exactly for the callers least
+likely to look for it. A caller that wants only the paths reads
+``scan.targets``; a caller that deletes reads ``scan.complete`` first. Optional
+fallback evidence that cannot be inspected declines that candidate with a
+``fallback-unreadable`` omission rather than adding to ``failures``, so a
+complete scan can still carry such an omission. The destructive sweep calls
+:func:`scan_target_dirs` directly through
+:func:`rust_cleanup.sweep_discovery.scan_roots`, reports the failure count on
+its discovery telemetry event, and abandons the run when the scan is
+incomplete.
 """
 
 import dataclasses
@@ -46,7 +60,6 @@ __all__ = [
     "Omission",
     "decline_reason",
     "fallback_check",
-    "find_target_dirs",
     "inspect_activity",
     "is_cache_dir",
     "newest_mtime",
@@ -81,9 +94,9 @@ class DiscoveryScan:
     targets : tuple[pathlib.Path, ...]
         Build-output directories discovered below the root.
     failures : int
-        Number of directories or subtrees that could not be inspected. Any
-        non-zero count means the scan is incomplete, so the target list cannot
-        be treated as the whole truth.
+        Number of the scan's own directories or subtrees that could not be
+        inspected. Any non-zero count means the scan is incomplete, so the
+        scan cannot drive deletion.
     omissions : tuple[Omission, ...]
         Candidate directories that were deliberately not reported, with fixed
         reason tokens. A deliberate decision never makes a scan incomplete.
@@ -95,7 +108,13 @@ class DiscoveryScan:
 
     @property
     def complete(self) -> bool:
-        """Whether every directory below the root could be inspected."""
+        """Whether the scan completed without a counted inspection failure.
+
+        Deliberately skipped directories and directories below an accepted
+        target are not walked, and optional fallback evidence that cannot be
+        inspected is recorded as a ``fallback-unreadable`` omission; neither
+        makes the scan incomplete.
+        """
         return self.failures == 0
 
 
@@ -254,8 +273,10 @@ def scan_target_dirs(
     carries the layout Cargo writes. Every other candidate is recorded as an
     omission with a fixed reason, so a small result can be distinguished from a
     scan that declined what it found. Traversal errors are counted instead of
-    ignored, so a caller that deletes can first establish that it saw the whole
-    tree.
+    ignored, so a caller that deletes can first establish that the walk
+    encountered no counted inspection failure. The walk skips deliberately
+    excluded directories and stops below accepted targets, as
+    :attr:`DiscoveryScan.complete` records.
 
     A directory holding ``.rustc_info.json`` but no Cargo profile is still
     descended into: the evidence may belong to a parent that wraps a real
@@ -273,7 +294,12 @@ def scan_target_dirs(
     -------
     DiscoveryScan
         The discovered targets, the declined candidates, and the number of
-        failed inspections.
+        failed inspections. ``failures`` counts the scan's own traversal and
+        candidate inspections that failed; optional fallback evidence that
+        cannot be inspected declines the candidate with a ``fallback-unreadable``
+        omission instead, so ``complete`` can be true while such an omission
+        is present and callers can inspect ``scan.omissions`` for that reason.
+        Only a complete scan's target list may drive deletion.
     """
     targets: list[Path] = []
     omissions: list[Omission] = []
@@ -341,26 +367,3 @@ def _linked_candidates(here: Path, dirs: list[str]) -> tuple[list[Omission], int
         elif holds_info:
             found.append(Omission(link, cargo_layout.OMIT_SYMLINK))
     return found, failures
-
-
-def find_target_dirs(root_path: Path) -> list[Path]:
-    """Discover every cache-marked target directory exactly once below a root.
-
-    Symbolic links named ``target`` are ignored, so a link cannot redirect
-    reclamation to a directory outside the requested root.
-
-    This is the convenience form of :func:`scan_target_dirs`; it drops the
-    failure count. Callers that act destructively on the result should use
-    :func:`scan_target_dirs` and check :attr:`DiscoveryScan.complete`.
-
-    Parameters
-    ----------
-    root_path : Path
-        Root directory searched for cache-marked target directories.
-
-    Returns
-    -------
-    list[pathlib.Path]
-        All cache-marked target directories below the root.
-    """
-    return list(scan_target_dirs(root_path).targets)

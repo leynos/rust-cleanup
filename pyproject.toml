@@ -470,9 +470,6 @@ reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inpu
 unit = "rust_cleanup/config_loading.py"
 reason = "Pressure and critical construction retain separate TOML keys, diagnostic contexts, and validation order. Imported locations: rust_cleanup/config_loading.py:361-371, rust_cleanup/config_loading.py:372-382. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_directory_operations.py::test_skips_git_directory", "tests/test_directory_operations.py::test_skips_node_modules"]
-reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, and preservation assertions for distinct safety conditions. Imported locations: tests/test_directory_operations.py:262-271, tests/test_directory_operations.py:273-282. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 unit = "tests/test_cargo_locks.py"
 reason = "Lock-probe cases independently exercise open flags, absent locks, and operating-system lock failures. Imported locations: tests/test_cargo_locks.py:189-230, tests/test_cargo_locks.py:233-250. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
