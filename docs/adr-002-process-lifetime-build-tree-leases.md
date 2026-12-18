@@ -246,3 +246,40 @@ number can be produced by a workload too; a side channel the workload never
 inherits is the only way to attribute the status without parsing text. The
 marker's five classes match the resolution and acquisition phases, and
 `--print-units` remains a valid pre-check for the `unresolved` class alone.
+
+## Addendum: 2026-12-17
+
+Planning reads `/proc/locks`, and a read of that file can miss a lock that is
+held throughout. The kernel returns at most one page per `read` (about 4 KiB,
+or roughly 58 entries) and resumes the next `read` by position rather than from
+a snapshot, so locks that other processes take and drop between two reads can
+shift an entry past the reader. With 150 locks held by two other processes and
+those locks taken and dropped continuously, the old reader missed a held lock
+in 2 of 20731 reads, against 0 of 40311 reads without churn. A miss made
+`inspect` answer "unheld", which is the unsafe direction for a query.
+
+What the table can be trusted for is asymmetric. A listed lock is held. Only
+absence is unreliable. That holds even for a table that arrived in one piece,
+because it may have shrunk before the `read` that found its end, moving an
+entry from the second page behind the reader. The reader therefore always reads
+the table four times with different read sizes, so the page boundaries fall on
+different entries, and takes the union. A lock is now missed only if every pass
+skips it. A first design accepted a table only when two consecutive reads
+agreed. It was dropped because a neighbour that churns continuously makes both
+reads tear at the same boundary, so they agree and both omit the same lock.
+
+This lowers the miss rate; it does not prove there is none, and the planner's
+answer remains a forecast. Two alternatives that would be exact were rejected.
+A transient exclusive `flock` probe on the lock file detects any holder, but it
+makes a managed build's non-blocking shared acquisition (`--no-wait`) fail
+while the probe is held. A transient shared probe cannot see shared holders.
+Safety does not rest on the planner: the reclaimer takes the real exclusive
+lock without waiting and refuses a held lease even when planning missed it. A
+miss can therefore only mislead a dry run or a plan that deletion then refuses.
+
+The reader's contract is pinned by generated tests in
+`tests/test_lease_inspection_properties.py`. They check that where the bytes of
+a table are split into reads never changes what is parsed, that the answer is
+exactly the union of what the passes delivered, and that it is `None` when, and
+only when, a pass cannot be read. They do not claim that a lock held throughout
+is always returned: only an inode that at least one pass saw is promised.

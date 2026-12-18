@@ -282,8 +282,13 @@ Keep the following boundaries when changing it:
   here — is refused before the workload starts because writing into a registry
   lock file would corrupt it.
 - The planner's lease query is read-only: it reads the kernel lock table and
-  creates no registry state. Only the reclaimer's exclusive acquisition
-  authorizes deletion, and it must be held through the removal.
+  creates no registry state. A listed lock is held, but an unlisted one may
+  have been skipped by a read that resumed after other processes changed the
+  table, so treat the answer as a forecast. Do not probe the lock file with a
+  transient `flock` to confirm it: an exclusive probe makes a `--no-wait`
+  launcher refuse, and a shared probe cannot see shared holders. Only the
+  reclaimer's exclusive acquisition authorizes deletion, and it must be held
+  through the removal.
 
 Lease contracts use real registries and child processes rather than mocked
 `flock` calls: shared holders, a blocked builder, an inherited descriptor that
