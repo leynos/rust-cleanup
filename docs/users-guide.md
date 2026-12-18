@@ -857,14 +857,15 @@ Discovery is a query in its own right, and it is reached through
 `omissions` are the candidates it deliberately declined, and `failures` counts
 the scan's own traversal and candidate inspections that could not be completed.
 Read `scan.complete`, or its equivalent `scan.failures == 0`, before treating
-the target list as the whole tree. Optional fallback evidence that cannot be
-inspected declines that candidate with a `fallback-unreadable` omission
-instead, which does not make the scan incomplete; inspect `scan.omissions` for
-that reason if it matters. A caller that needs the count itself can read
-`scan.failures`. There is no function that returns a bare target list, because
-such a list cannot show whether the scan behind it succeeded. The sweep applies
-the same rule: an incomplete scan makes it refuse to delete anything and exit
-with status 1.
+the target list as the scan's complete result. Deliberately skipped directories
+and directories below an accepted target are not walked. Optional fallback
+evidence that cannot be inspected declines that candidate with a
+`fallback-unreadable` omission instead, which does not make the scan
+incomplete; inspect `scan.omissions` for that reason if it matters. A caller
+that needs the count itself can read `scan.failures`. There is no function that
+returns a bare target list, because such a list cannot show whether the scan
+behind it succeeded. The sweep applies the same rule: an incomplete scan makes
+it refuse to delete anything and exit with status 1.
 
 ### Migrating from find_target_dirs
 

@@ -94,9 +94,9 @@ class DiscoveryScan:
     targets : tuple[pathlib.Path, ...]
         Build-output directories discovered below the root.
     failures : int
-        Number of directories or subtrees that could not be inspected. Any
-        non-zero count means the scan is incomplete, so the target list cannot
-        be treated as the whole truth.
+        Number of the scan's own directories or subtrees that could not be
+        inspected. Any non-zero count means the scan is incomplete, so the
+        target list cannot be treated as the whole truth.
     omissions : tuple[Omission, ...]
         Candidate directories that were deliberately not reported, with fixed
         reason tokens. A deliberate decision never makes a scan incomplete.
@@ -108,7 +108,13 @@ class DiscoveryScan:
 
     @property
     def complete(self) -> bool:
-        """Whether every directory below the root could be inspected."""
+        """Whether the scan completed without a counted inspection failure.
+
+        Deliberately skipped directories and directories below an accepted
+        target are not walked, and optional fallback evidence that cannot be
+        inspected is recorded as a ``fallback-unreadable`` omission; neither
+        makes the scan incomplete.
+        """
         return self.failures == 0
 
 

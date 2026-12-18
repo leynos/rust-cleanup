@@ -261,10 +261,12 @@ returns a `DiscoveryScan` rather than a list. The scan separates a decided
 omission from a failed inspection: `omissions` records the candidates that were
 deliberately declined, while `failures` counts the scan's own traversal and
 candidate inspections that could not be read. `complete` is true only when
-`failures` is zero. Optional fallback evidence that cannot be inspected is
-declined as a `fallback-unreadable` omission, not counted as a failure, so a
-complete scan can still carry such an omission; a caller that needs to know
-about one inspects `scan.omissions`.
+`failures` is zero. Deliberately skipped directories and directories below an
+accepted target are not walked, so `complete` covers the candidates the walk
+examines. Optional fallback evidence that cannot be inspected is declined as a
+`fallback-unreadable` omission, not counted as a failure, so a complete scan
+can still carry such an omission; a caller that needs to know about one inspects
+`scan.omissions`.
 
 Keep that distinction when adding discovery code:
 
