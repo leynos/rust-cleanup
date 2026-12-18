@@ -3,8 +3,10 @@
 Discovery decides what the sweep is allowed to delete, so a scan that failed
 part way must be distinguishable from one that found little. ``DiscoveryScan``
 separates the two: ``omissions`` records candidates the scan deliberately
-declined, and ``failures`` counts the inspections it could not complete, with
-``complete`` true only when there were none.
+declined, and ``failures`` counts the scan's own inspections it could not
+complete, with ``complete`` true only when there were none. Optional fallback
+evidence that cannot be inspected declines that candidate as a
+``fallback-unreadable`` omission instead of failing the whole scan.
 
 The positive-evidence rules for which directories count as Cargo output live in
 :mod:`test_cargo_discovery`. These contracts are about the scan's own
@@ -16,9 +18,10 @@ import os
 import typing as typ
 
 import pytest
+from fault_doubles import raises_oserror
 
-from rust_cleanup import TARGET_DIR
-from rust_cleanup.discovery import scan_target_dirs
+from rust_cleanup import TARGET_DIR, fallback_survey
+from rust_cleanup.discovery import fallback_check, scan_target_dirs
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -90,3 +93,28 @@ def test_an_uninspectable_candidate_makes_the_scan_incomplete(
     finally:
         blocked.chmod(0o700)
     assert not scan.complete, f"an uninspectable {uninspectable} did not fail the scan"
+
+
+def test_a_fallback_unreadable_omission_leaves_the_scan_complete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Optional fallback evidence failures decline a candidate, not the scan.
+
+    The fallback is optional evidence, so a tree it cannot inspect is recorded
+    as a ``fallback-unreadable`` omission rather than incrementing ``failures``.
+    ``complete`` can therefore be true while such an omission is present, and a
+    caller that needs to know about it inspects ``scan.omissions``.
+    """
+    candidate = tmp_path / TARGET_DIR
+    candidate.mkdir()
+    (candidate / "debug").mkdir()
+    monkeypatch.setattr(fallback_survey, "scan_entries", raises_oserror("cannot list"))
+
+    scan = scan_target_dirs(tmp_path, fallback_check)
+
+    assert scan.failures == 0, "optional fallback evidence failure counted as a failure"
+    assert scan.complete, "a fallback-unreadable omission made the scan incomplete"
+    assert not scan.targets, "a candidate the fallback could not inspect was offered"
+    assert [omission.reason for omission in scan.omissions] == [
+        "fallback-unreadable"
+    ], "the fallback decline reason was not preserved in the scan's omissions"

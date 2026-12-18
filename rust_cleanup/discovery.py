@@ -17,8 +17,11 @@ returns a :class:`DiscoveryScan`. There is deliberately no helper that hands
 back a bare target list: a list looks complete even when the scan that produced
 it was not, so the failure count would be lost exactly for the callers least
 likely to look for it. A caller that wants only the paths reads
-``scan.targets``; a caller that deletes reads ``scan.complete`` first. The
-destructive sweep calls :func:`scan_target_dirs` directly through
+``scan.targets``; a caller that deletes reads ``scan.complete`` first. Optional
+fallback evidence that cannot be inspected declines that candidate with a
+``fallback-unreadable`` omission rather than adding to ``failures``, so a
+complete scan can still carry such an omission. The destructive sweep calls
+:func:`scan_target_dirs` directly through
 :func:`rust_cleanup.sweep_discovery.scan_roots`, reports the failure count on
 its discovery telemetry event, and abandons the run when the scan is
 incomplete.
@@ -283,8 +286,12 @@ def scan_target_dirs(
     -------
     DiscoveryScan
         The discovered targets, the declined candidates, and the number of
-        failed inspections. ``complete`` is false whenever any inspection
-        failed, and only a complete scan's target list may drive deletion.
+        failed inspections. ``failures`` counts the scan's own traversal and
+        candidate inspections that failed; optional fallback evidence that
+        cannot be inspected declines the candidate with a ``fallback-unreadable``
+        omission instead, so ``complete`` can be true while such an omission
+        is present and callers can inspect ``scan.omissions`` for that reason.
+        Only a complete scan's target list may drive deletion.
     """
     targets: list[Path] = []
     omissions: list[Omission] = []

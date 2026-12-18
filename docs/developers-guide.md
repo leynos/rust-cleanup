@@ -259,9 +259,12 @@ it rather than assuming the name.
 `discovery.scan_target_dirs` is the only public query over the tree, and it
 returns a `DiscoveryScan` rather than a list. The scan separates a decided
 omission from a failed inspection: `omissions` records the candidates that were
-deliberately declined, while `failures` counts the directories, subtrees, and
-symbolic-link destinations that could not be read. `complete` is true only when
-`failures` is zero.
+deliberately declined, while `failures` counts the scan's own traversal and
+candidate inspections that could not be read. `complete` is true only when
+`failures` is zero. Optional fallback evidence that cannot be inspected is
+declined as a `fallback-unreadable` omission, not counted as a failure, so a
+complete scan can still carry such an omission; a caller that needs to know
+about one inspects `scan.omissions`.
 
 Keep that distinction when adding discovery code:
 
@@ -275,7 +278,8 @@ Keep that distinction when adding discovery code:
   reads `scan.complete` first.
 - Do not fold an omission into `failures`. Declining a candidate is a
   decision, and counting it as a failure would make every scan with a lookalike
-  directory refuse to run.
+  directory refuse to run. That includes the fallback's `fallback-unreadable`
+  decline: the candidate is dropped, while the scan can still be complete.
 
 The destructive path already follows this rule. `sweep_discovery.scan_roots`
 aggregates per-root scans, `sweep_telemetry.scan_every_root` reports the

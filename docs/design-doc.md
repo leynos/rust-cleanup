@@ -162,9 +162,11 @@ candidate.
 
 `scan_target_dirs` is the only public query over the tree, and it returns a
 `DiscoveryScan` that carries the target list, the declined candidates, and the
-count of inspections that failed. There is deliberately no query that returns a
-bare target list, because such a list would look complete even when the scan
-was not. The
+count of the scan's own inspections that failed. Optional fallback evidence
+that cannot be inspected is recorded as a `fallback-unreadable` omission rather
+than a failure, so a complete scan can carry one. There is deliberately no
+query that returns a bare target list, because such a list would look complete
+even when the scan was not. The
 [developers' guide](developers-guide.md#discovery-queries-must-expose-failure)
 records the rule for new discovery code.
 
@@ -218,13 +220,6 @@ The fallback declines genuine output that contains a manifest or a link, needs
 Git, and records provenance only on ext4. Those boundaries are deliberate and
 are recorded as remaining omissions in the users' guide; the aim is a
 conservative, testable increase in coverage, not zero false positives.
-`scan_target_dirs` is the only public query over the tree, and it returns a
-`DiscoveryScan` that carries the target list, the declined candidates, and the
-count of inspections that failed. There is deliberately no query that returns a
-bare target list, because such a list would look complete even when the scan
-was not. The
-[developers' guide](developers-guide.md#discovery-queries-must-expose-failure)
-records the rule for new discovery code.
 
 ## 5. Pressure policy and persisted state
 
