@@ -96,7 +96,7 @@ class DiscoveryScan:
     failures : int
         Number of the scan's own directories or subtrees that could not be
         inspected. Any non-zero count means the scan is incomplete, so the
-        target list cannot be treated as the whole truth.
+        scan cannot drive deletion.
     omissions : tuple[Omission, ...]
         Candidate directories that were deliberately not reported, with fixed
         reason tokens. A deliberate decision never makes a scan incomplete.
@@ -273,8 +273,10 @@ def scan_target_dirs(
     carries the layout Cargo writes. Every other candidate is recorded as an
     omission with a fixed reason, so a small result can be distinguished from a
     scan that declined what it found. Traversal errors are counted instead of
-    ignored, so a caller that deletes can first establish that it saw the whole
-    tree.
+    ignored, so a caller that deletes can first establish that the walk
+    encountered no counted inspection failure. The walk skips deliberately
+    excluded directories and stops below accepted targets, as
+    :attr:`DiscoveryScan.complete` records.
 
     A directory holding ``.rustc_info.json`` but no Cargo profile is still
     descended into: the evidence may belong to a parent that wraps a real
