@@ -324,8 +324,8 @@ def start_launcher(
 def terminate_launcher(launcher: subprocess.Popen[bytes]) -> None:
     """Terminate a launcher's process group and reap it.
 
-    The workload is the launcher's child and inherits its output pipes, so a
-    timeout must end the whole group rather than only the launcher.
+    The workload replaces the launcher, and anything it starts inherits its
+    output pipes, so a timeout must end the whole group.
     """
     if launcher.poll() is None:
         with contextlib.suppress(ProcessLookupError):

@@ -57,7 +57,7 @@ def prepare_private_directory(directory: Path) -> bool:
         return False
     if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
         return False
-    if not _ancestors_are_trusted(directory):
+    if not ancestors_are_trusted(directory):
         return False
     if is_private_directory(directory):
         return True
@@ -84,10 +84,10 @@ def open_private_directory(directory: Path) -> int | None:
             directory,
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
         )
-        status = os.fstat(descriptor)
     except OSError:
         return None
-    if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
+    status = _owned_directory_status(descriptor)
+    if status is None:
         os.close(descriptor)
         return None
     if status.st_mode & 0o077:
@@ -105,6 +105,22 @@ def open_private_directory(directory: Path) -> int | None:
     return descriptor
 
 
+def _owned_directory_status(descriptor: int) -> os.stat_result | None:
+    """Return the status of an open directory this user owns.
+
+    Returns
+    -------
+    os.stat_result | None
+        The status, or ``None`` when it cannot be read or does not qualify.
+    """
+    try:
+        status = os.fstat(descriptor)
+    except OSError:
+        return None
+    owned = stat.S_ISDIR(status.st_mode) and status.st_uid == os.geteuid()
+    return status if owned else None
+
+
 def _is_private_status(status: os.stat_result) -> bool:
     """Report whether an open entry is a private, owner-controlled directory.
 
@@ -119,7 +135,7 @@ def _is_private_status(status: os.stat_result) -> bool:
     return not status.st_mode & 0o077
 
 
-def _ancestors_are_trusted(directory: Path) -> bool:
+def ancestors_are_trusted(directory: Path) -> bool:
     """Report whether no ancestor can be renamed by another account.
 
     An ancestor that others may write to, and that is not sticky, lets a local
@@ -164,4 +180,4 @@ def is_trusted_private_directory(directory: Path) -> bool:
     bool
         Whether the directory is private, owned, and beneath trusted ancestors.
     """
-    return is_private_directory(directory) and _ancestors_are_trusted(directory)
+    return is_private_directory(directory) and ancestors_are_trusted(directory)
