@@ -79,7 +79,7 @@ class RacingLeases:
         self.held: list[TreeLease] = []
 
     @contextlib.contextmanager
-    def inspection_pass(self) -> cabc.Iterator[None]:
+    def inspection_pass(self) -> cabc.Generator[None]:
         """Scope a pass in which ``inspect`` takes the race lease.
 
         Yields

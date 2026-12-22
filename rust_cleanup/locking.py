@@ -70,7 +70,7 @@ def _open_lock(path: Path) -> int:
 
 
 @contextlib.contextmanager
-def advisory_lock(path: Path) -> cabc.Iterator[bool]:
+def advisory_lock(path: Path) -> cabc.Generator[bool]:
     """Acquire a non-blocking private advisory lock, yielding false if busy.
 
     The caller supplies the lock path, so environment lookup and path selection

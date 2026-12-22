@@ -47,7 +47,7 @@ def _read_build_settings(path: Path) -> dict[str, str]:
     ------
     LeaseIdentityError
         If the file cannot be parsed or holds an invalid setting.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     return _build_settings(path, _load_config_table(path))
 
 
@@ -155,7 +155,7 @@ def _config_in(directory: Path) -> Path | None:
     ------
     LeaseIdentityError
         If an entry cannot be inspected.
-    """  # ruff: ignore[docstring-extraneous-exception] - is_regular_file_following raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - is_regular_file_following raises it.
     for name in CONFIG_FILE_NAMES:
         config = directory / name
         if is_regular_file_following(config):

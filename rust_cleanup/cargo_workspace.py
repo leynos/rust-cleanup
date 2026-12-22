@@ -39,7 +39,7 @@ def _excluded_member(workspace_manifest: Path, package_dir: Path) -> bool:
     ------
     LeaseIdentityError
         If the workspace manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _manifest_data raises it.
     match _manifest_data(workspace_manifest).get("workspace"):
         case dict() as workspace:
             pass
@@ -119,7 +119,7 @@ def _workspace_root(start: Path) -> Path | None:
     LeaseIdentityError
         If an encountered manifest cannot be inspected or parsed, or a
         ``package.workspace`` pointer names no usable workspace.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     nearest, nearest_manifest = _nearest_manifest(start)
     if nearest is None or nearest_manifest is None:
         return None
@@ -145,7 +145,7 @@ def _excluded_from(workspace: Path, nearest: Path | None) -> bool:
     ------
     LeaseIdentityError
         If the workspace manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _excluded_member raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _excluded_member raises it.
     if nearest is None or nearest == workspace:
         return False
     return _excluded_member(workspace / "Cargo.toml", nearest)
@@ -163,7 +163,7 @@ def _nearest_manifest(start: Path) -> tuple[Path | None, Path | None]:
     ------
     LeaseIdentityError
         If a manifest cannot be inspected.
-    """  # ruff: ignore[docstring-extraneous-exception] - is_regular_file raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - is_regular_file raises it.
     for directory in (start, *start.parents):
         manifest = directory / "Cargo.toml"
         if is_regular_file_following(manifest):
@@ -183,7 +183,7 @@ def _first_workspace(start: Path) -> Path | None:
     ------
     LeaseIdentityError
         If a manifest cannot be inspected or parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     for directory in (start, *start.parents):
         manifest = directory / "Cargo.toml"
         if is_regular_file_following(manifest) and _declares_workspace(manifest):
@@ -248,7 +248,7 @@ def _declares_workspace(manifest: Path) -> bool:
     ------
     LeaseIdentityError
         If the manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _manifest_data raises it.
     return "workspace" in _manifest_data(manifest)
 
 
@@ -264,7 +264,7 @@ def _workspace_pointer(manifest: Path) -> str | None:
     ------
     LeaseIdentityError
         If the manifest cannot be parsed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _manifest_data raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _manifest_data raises it.
     match _manifest_data(manifest).get("package"):
         case dict() as package:
             match package.get("workspace"):

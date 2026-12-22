@@ -98,7 +98,7 @@ def scan_policy(
     --------
     >>> scan_policy({}, home=Path("/home/dev")).roots is None
     True
-    """  # ruff: ignore[docstring-extraneous-exception] - the helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - the helpers raise it.
     scan_data = _scan_section(config_data)
     roots = None if scan_data is None else _roots_value(scan_data)
     if roots is None:

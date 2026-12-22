@@ -65,7 +65,7 @@ def _names(directory: Path) -> set[str]:
     OSError
         If the directory cannot be read, which callers treat as an inspection
         failure rather than as an empty directory.
-    """  # ruff: ignore[docstring-extraneous-exception] - scandir raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - scandir raises it.
     with os.scandir(directory) as entries:
         return {entry.name for entry in entries}
 
@@ -102,7 +102,7 @@ def _holds_profile_artefact(profile: Path) -> bool:
     ------
     OSError
         If the profile cannot be read.
-    """  # ruff: ignore[docstring-extraneous-exception] - _names raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
     names = _names(profile)
     return SOURCE_MARKERS.isdisjoint(names) and not PROFILE_ARTEFACTS.isdisjoint(names)
 
@@ -126,7 +126,7 @@ def _holds_nested_profile_artefact(profile: Path) -> bool:
     ------
     OSError
         If ``profile`` or a child cannot be read.
-    """  # ruff: ignore[docstring-extraneous-exception] - _names raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
     names = _names(profile)
     if not SOURCE_MARKERS.isdisjoint(names):
         return False
@@ -160,7 +160,7 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
     ------
     OSError
         If a directory that would provide the evidence cannot be read.
-    """  # ruff: ignore[docstring-extraneous-exception] - _names raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
     profiles = [target / name for name in entries]
     return any(
         _is_plain_directory(profile)
@@ -226,7 +226,7 @@ def classify(
     ------
     OSError
         If the directory cannot be read.
-    """  # ruff: ignore[docstring-extraneous-exception] - _names raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
     if path.is_symlink():
         return OMIT_SYMLINK
     if entries is None:
