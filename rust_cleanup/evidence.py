@@ -4,7 +4,8 @@ The reclaimer asks its evidence port whether a planned directory is still
 build output. Discovery owns that rule; this module adapts it to the port
 without making the reclaimer import the discovery walker.
 
-A fallback-admitted candidate must be re-checked with the same independent
+A target the base rule accepted is re-checked by the base rule alone. A
+fallback-admitted candidate must be re-checked with the same independent
 evidence that admitted it. Re-applying only the base rule would preserve every
 partially cleaned target at the last moment, which would make the fallback
 useless; skipping the re-check would let a directory become a checkout between
@@ -46,10 +47,14 @@ class DeclineReasonChecker:
         Independent-evidence fallback re-applied alongside the base rule, so a
         fallback-admitted candidate is re-checked on the same grounds. ``None``
         applies the base rule alone.
+    base_accepted : frozenset[pathlib.Path]
+        Canonical paths the base rule accepted at discovery, which the fallback
+        and its vetoes are not applied to. A path not named here gets both.
     """
 
     classify: FallbackClassify = discovery.decline_reason
     fallback: FallbackChecker | None = None
+    base_accepted: frozenset[Path] = frozenset()
 
     def __call__(self, path: Path, /) -> str | None:
         """Return why discovery would decline ``path``, or ``None``.
@@ -69,7 +74,8 @@ class DeclineReasonChecker:
             ``None`` when the directory is still accepted as build output,
             otherwise the fixed omission token that now declines it.
         """
+        fallback = None if path in self.base_accepted else self.fallback
         try:
-            return self.classify(path, self.fallback)
+            return self.classify(path, fallback)
         except OSError:
             return UNREADABLE_EVIDENCE
