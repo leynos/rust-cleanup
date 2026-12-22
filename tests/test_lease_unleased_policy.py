@@ -228,13 +228,15 @@ def test_an_unsafe_lock_entry_is_skipped(case: _Case, entry: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("number", "runs"),
-    [(errno.ENOLCK, False), (errno.EIO, False), (errno.EOPNOTSUPP, True)],
+    "number", [errno.ENOLCK, errno.EIO, errno.ENOSYS, errno.EOPNOTSUPP]
 )
-def test_a_failing_flock_refuses_unless_the_filesystem_has_no_locks(
-    case: _Case, monkeypatch: pytest.MonkeyPatch, number: int, *, runs: bool
+def test_a_failing_flock_refuses_while_a_cleaner_holds_the_lock(
+    case: _Case,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    number: int,
 ) -> None:
-    """Only a filesystem that cannot lock rules out a holder."""
+    """A seccomp filter can fail this process's ``flock`` and not a cleaner's."""
 
     def failing(*_arguments: object) -> typ.NoReturn:
         """Fail the lock.
@@ -246,11 +248,16 @@ def test_a_failing_flock_refuses_unless_the_filesystem_has_no_locks(
         """
         raise OSError(number, os.strerror(number))
 
-    monkeypatch.setattr(fcntl, "flock", failing)
+    cleaner = _hold(case, case.workspace / "target")
+    with monkeypatch.context() as broken:
+        broken.setattr(fcntl, "flock", failing)
+        try:
+            status = case.run()
+        finally:
+            cleaner.release()
 
-    status = case.run()
-
-    (_assert_ran if runs else _assert_refused)(case, status)
+    _assert_refused(case, status)
+    assert "cannot lock" in capfd.readouterr().err, "the refusal gave no reason"
 
 
 def test_a_registry_that_cannot_be_opened_for_want_of_descriptors_refuses(

@@ -827,8 +827,15 @@ launcher cannot tell whether a cleaner holds a tree:
 
 - it has no file descriptors or lock records left (`EMFILE`, `ENFILE`,
   `ENOLCK`), meets an I/O error, or meets any other error it cannot explain;
+- `flock` fails for any reason but contention, including `ENOSYS` and
+  `EOPNOTSUPP`, which a seccomp filter can report while a cleaner outside it
+  holds the lock;
 - it cannot pass the locks it holds on to the workload;
 - the output settings keep changing while it locks them.
+
+Where the registry's filesystem has no `flock` at all, leased and unleased
+starts are both refused. Put the registry, under `$XDG_STATE_HOME`, on a
+filesystem that supports it.
 
 With `--config`, an alias or an unsupported wrapper, the launcher locks the
 directories named by the environment, configuration files, the workspace,

@@ -357,21 +357,25 @@ set covers the current one; after four rounds it refuses.
 
 The cleaner locks only a regular file that it owns and could open for writing,
 in a registry directory it owns beneath ancestors that no other account can
-rename, on a filesystem with `flock`. The grouping of failures follows from
-that.
+rename. The grouping of failures follows from that.
 
-| What the launcher meets                                                                                     | Result                             |
-| ----------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| No registry directory, or one the cleaner would reject                                                      | Skips                              |
-| A lock entry that is a symbolic link, not a regular file, or another user's                                 | Skips                              |
-| No lock file, and `ENOSPC`, `EDQUOT`, `EROFS`, `EACCES` or `EPERM` on creating it                           | Skips                              |
-| An existing lock file that cannot be opened for writing for one of those reasons                            | Locks it through a read-only open  |
-| `flock` reporting `EOPNOTSUPP` or `ENOSYS`                                                                  | Skips                              |
-| `EMFILE`, `ENFILE`, `ENOLCK`, `EIO` or any other errno, on the registry, a lock file, `flock` or resolution | Refuses with status 2 and says why |
-| Held locks that cannot be made inheritable                                                                  | Refuses with status 2              |
-| Output directories still changing after the last round                                                      | Refuses with status 2              |
+| What the launcher meets                                                                                                                   | Result                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| No registry directory, or one the cleaner would reject                                                                                    | Skips                              |
+| A lock entry that is a symbolic link, not a regular file, or another user's                                                               | Skips                              |
+| No lock file, and `ENOSPC`, `EDQUOT`, `EROFS`, `EACCES` or `EPERM` on creating it                                                         | Skips                              |
+| An existing lock file that cannot be opened for writing for one of those reasons                                                          | Locks it through a read-only open  |
+| `EMFILE`, `ENFILE`, `ENOLCK`, `EIO` or any other errno, on the registry, a lock file or resolution, or any `flock` failure but contention | Refuses with status 2 and says why |
+| Held locks that cannot be made inheritable                                                                                                | Refuses with status 2              |
+| Output directories still changing after the last round                                                                                    | Refuses with status 2              |
 
 _Table 2: When an unleased start goes ahead without a lock._
+
+No `flock` failure is evidence that nothing holds a lock. A seccomp filter can
+make the launcher's `flock` report `ENOSYS` or `EOPNOTSUPP` while a cleaner
+outside the filter holds the lock. The consequence is that where the registry's
+filesystem has no `flock` at all, leased and unleased starts are both refused,
+so the registry must be on a filesystem that supports it.
 
 A skipped lock is named on standard error. Errors met while resolving paths
 that describe the paths themselves (`ENOENT`, `ENOTDIR`, `EISDIR`, `ELOOP`,

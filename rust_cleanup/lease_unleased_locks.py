@@ -4,11 +4,15 @@ One rule governs every case: **a lock is skipped only when no cleaner could be
 holding it.** Otherwise the start waits for the holder or is refused.
 
 The cleaner takes a lock only on a regular file it owns, inside a registry
-directory it owns beneath ancestors no other account can rename, and only on a
-filesystem that has ``flock``. So an entry that fails those tests, or a file
-that does not exist and cannot be made, cannot be held. Anything that says
-something about this process or leaves the question open - no descriptors, no
-lock records, an I/O error, any errno not listed here - refuses.
+directory it owns beneath ancestors no other account can rename. So an entry
+that fails those tests, or a file that does not exist and cannot be made,
+cannot be held. Anything that says something about this process or leaves the
+question open - no descriptors, no lock records, an I/O error, any errno not
+listed here - refuses.
+
+No ``flock`` failure but contention rules out a holder. A seccomp filter can
+make this process's call report ``ENOSYS`` or ``EOPNOTSUPP`` while a cleaner
+outside the filter holds the lock, so those refuse too.
 
 This does not require the registry's version marker to match, so a cleaner from
 another release is still waited for.
@@ -46,7 +50,6 @@ _CANNOT_WRITE = frozenset({
     errno.EACCES,
     errno.EPERM,
 })
-_NO_LOCK_SUPPORT = frozenset({errno.EOPNOTSUPP, errno.ENOSYS})
 _MAX_ROUNDS = 4
 _OPEN_FLAGS = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 
@@ -198,11 +201,8 @@ class _Locking:
         except BlockingIOError as error:
             raise _BusyError from error
         except OSError as error:
-            if error.errno not in _NO_LOCK_SUPPORT:
-                msg = f"cannot lock {path}: {error.strerror}"
-                raise UnsafeStartError(msg) from error
-            os.close(self.held.pop())
-            self.skipped.append(f"the filesystem of the registry cannot lock {path}")
+            msg = f"cannot lock {path}: {error.strerror}"
+            raise UnsafeStartError(msg) from error
 
     def _open_lock(self, registry: int, path: Path) -> int | None:
         """Open the lock file for ``path`` if a cleaner could be holding it.
