@@ -1,11 +1,16 @@
 """What the unleased path reports and holds: failures, reasons and locks."""
 
 import datetime as dt
+import errno
+import os
+import stat
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the launcher under test.
 import sys
 import typing as typ
 
+import pytest
 from cargo_resolution_support import make_workspace
+from fault_support import open_descriptors
 from lease_arrangement import exclusive_is_refused, incompatible_registry
 from refusal_support import LAUNCHER_TIMEOUT
 from test_lease_workflow_support import (
@@ -15,17 +20,18 @@ from test_lease_workflow_support import (
     wait_for,
 )
 
+from rust_cleanup import lease_lock_targets
+from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_journal import record_unleased
 from rust_cleanup.lease_launcher import main
 from rust_cleanup.lease_lock_targets import Workload, lock_targets
 from rust_cleanup.lease_marker import MARKER_NAME
 from rust_cleanup.lease_refusal import RefusalClass
+from rust_cleanup.lease_unleased_locks import hold_reachable_locks
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
     from rust_cleanup.lease_registry import LeaseRegistry
 
@@ -193,3 +199,56 @@ def test_an_unleased_workload_holds_its_trees_against_a_cleaner(
     assert after is LeaseStatus.ACQUIRED, "the cleaner stayed refused"
     assert lease is not None, "no lease came with the grant"
     lease.release()
+
+
+@pytest.mark.parametrize("fault", ["resolution", "examination"])
+def test_a_host_failure_before_locking_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """Failing to name or examine a tree says nothing about a cleaner."""
+    workspace = make_workspace(tmp_path / "ws")
+    registry = incompatible_registry(tmp_path)
+    failure = OSError(errno.EMFILE, "too many open files")
+
+    def failing(*_arguments: object, **_keywords: object) -> typ.NoReturn:
+        """Fail the way an exhausted process does.
+
+        Raises
+        ------
+        LeaseIdentityError
+            For resolution.
+        """
+        if fault == "resolution":
+            msg = "cannot resolve"
+            raise LeaseIdentityError(msg) from failure
+        raise failure
+
+    if fault == "resolution":
+        monkeypatch.setattr(lease_lock_targets, "build_lease_units", failing)
+    else:
+        real = os.fstat
+
+        def examining(descriptor: int) -> os.stat_result:
+            """Fail for a lock file only, leaving directories readable.
+
+            Returns
+            -------
+            os.stat_result
+                The real status of anything else.
+            """
+            status = real(descriptor)
+            if stat.S_ISREG(status.st_mode):
+                failing()
+            return status
+
+        monkeypatch.setattr(os, "fstat", examining)
+    workload = Workload(["cargo", "build"], {}, workspace)
+    monkeypatch.chdir(workspace)
+    before = open_descriptors()
+
+    held = hold_reachable_locks(registry.directory, workload, wait=False)
+    monkeypatch.undo()
+
+    assert held.status is LeaseStatus.UNKNOWN, "the start was allowed"
+    assert "too many open files" in held.reason, held.reason
+    assert open_descriptors() == before, "a descriptor was left open"

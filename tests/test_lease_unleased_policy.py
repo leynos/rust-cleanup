@@ -212,14 +212,17 @@ def test_an_existing_lock_file_is_still_honoured_when_it_is_not_writable(
     _assert_refused(case, status)
 
 
-@pytest.mark.parametrize("entry", ["symlink", "directory"])
+@pytest.mark.parametrize("entry", ["symlink", "directory", "fifo"])
 def test_an_unsafe_lock_entry_is_skipped(case: _Case, entry: str) -> None:
     """The cleaner refuses the same entry, so it cannot hold it."""
     lock = case.lock_file(case.workspace / "target")
-    if entry == "symlink":
-        lock.symlink_to(case.workspace / "elsewhere")
-    else:
-        lock.mkdir()
+    match entry:
+        case "symlink":
+            lock.symlink_to(case.workspace / "elsewhere")
+        case "directory":
+            lock.mkdir()
+        case _:
+            os.mkfifo(lock)
 
     _assert_ran(case, case.run())
 

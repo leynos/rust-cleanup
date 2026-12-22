@@ -84,10 +84,10 @@ def open_private_directory(directory: Path) -> int | None:
             directory,
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
         )
-        status = os.fstat(descriptor)
     except OSError:
         return None
-    if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
+    status = _owned_directory_status(descriptor)
+    if status is None:
         os.close(descriptor)
         return None
     if status.st_mode & 0o077:
@@ -103,6 +103,22 @@ def open_private_directory(directory: Path) -> int | None:
         os.close(descriptor)
         return None
     return descriptor
+
+
+def _owned_directory_status(descriptor: int) -> os.stat_result | None:
+    """Return the status of an open directory this user owns.
+
+    Returns
+    -------
+    os.stat_result | None
+        The status, or ``None`` when it cannot be read or does not qualify.
+    """
+    try:
+        status = os.fstat(descriptor)
+    except OSError:
+        return None
+    owned = stat.S_ISDIR(status.st_mode) and status.st_uid == os.geteuid()
+    return status if owned else None
 
 
 def _is_private_status(status: os.stat_result) -> bool:
