@@ -39,6 +39,7 @@ from rust_cleanup.lease_handoff import (
     listed_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_lock import close_all
 from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
@@ -233,15 +234,21 @@ def _start_unleased(
     if status is LeaseStatus.BUSY:
         busy, explanation = _describe(status)
         return execution.channel.report(busy, explanation, EXIT_REFUSED)
-    announce(refusal, message)
-    record_unleased(journal, refusal, message)
+    # The workload is about to start, so the reason must not say otherwise.
+    reason = message.removeprefix("refusing to start: ")
+    announce(refusal, reason)
+    record_unleased(journal, refusal, reason)
     environment = execution.environment
     if descriptors and inherit_descriptors(descriptors):
         inherited = inherited_lease_descriptors(environment, registry.directory)
         environment = child_environment(
             environment, tuple(dict.fromkeys((*inherited, *descriptors)))
         )
-    return start_workload(execution.command, environment)
+    try:
+        return start_workload(execution.command, environment)
+    finally:
+        # Reached only when the start failed; a started workload keeps them.
+        close_all(descriptors)
 
 
 def _describe(status: LeaseStatus) -> tuple[RefusalClass, str]:

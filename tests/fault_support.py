@@ -7,6 +7,7 @@ leaving each suite to name the call and error it needs.
 
 import errno
 import typing as typ
+from pathlib import Path
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -63,3 +64,18 @@ def fail_with_os_error(
         raise OSError(error_number, message)
 
     return fail
+
+
+def open_descriptors() -> set[str]:
+    """Return the names of this process's open descriptors.
+
+    Returns
+    -------
+    set[str]
+        One name per descriptor.
+    """
+    return {entry.name for entry in Path("/proc/self/fd").iterdir()}
+
+
+# The plain I/O failure the fail-closed suites inject.
+fail_io = fail_with_os_error("input/output error")

@@ -797,7 +797,7 @@ On a refusal the launcher appends one line to that file, prints the reason and
 the workload:
 
 ```text
-2026-12-22T10:15:00Z kind=refused pid=4211 class=registry-unavailable detail=refusing to start: ...
+2026-12-22T10:15:00Z kind=refused pid=4211 class=registry-unavailable detail=the build-tree lease registry ...
 ```
 
 The reason is cut to 200 printable ASCII characters. The line holds no command
