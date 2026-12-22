@@ -48,7 +48,11 @@ class Enrolment:
     warn: cabc.Callable[[str], None]
     dry_run: bool
 
-    def enrol_targets(self, targets: cabc.Iterable[ResolvedTarget]) -> None:
+    def enrol_targets(
+        self,
+        targets: cabc.Iterable[ResolvedTarget],
+        base_accepted: frozenset[Path] = frozenset(),
+    ) -> None:
         """Record every accepted target, skipping a dry run and a replacement.
 
         Enrolment never fails a sweep: a directory that cannot be identified or
@@ -58,33 +62,40 @@ class Enrolment:
         ----------
         targets : collections.abc.Iterable[ResolvedTarget]
             Identified targets whose layout discovery accepted.
+        base_accepted : frozenset[pathlib.Path], default=frozenset()
+            Targets the base rule accepted, re-checked by that rule alone.
         """
         if self.dry_run:
             return
         for target in targets:
+            admission = None if target.path in base_accepted else self.admission
             try:
-                self._enrol_one(target)
+                self._enrol_one(target, admission)
             except OSError:
                 self.warn("Warning: cannot record a verified output directory")
 
-    def _enrol_one(self, target: ResolvedTarget) -> None:
+    def _enrol_one(
+        self, target: ResolvedTarget, admission: FallbackChecker | None
+    ) -> None:
         """Record ``target`` only while it is still the directory discovery saw.
 
         The identity is captured between two verifications, so the identity the
         record stores is the one that passed admission. A replacement in the
         interval either changes the inode or is caught by the second check.
         """
-        if not self._still_verified(target):
+        if not self._still_verified(target, admission):
             return
         found = directory_identity(target.path)
         if found is None:
             return
-        if not self._still_verified(target):
+        if not self._still_verified(target, admission):
             return
         if self.provenance.enrol(target.path, found) is None:
             self.warn("Warning: cannot record a verified output directory")
 
-    def _still_verified(self, target: ResolvedTarget) -> bool:
+    def _still_verified(
+        self, target: ResolvedTarget, admission: FallbackChecker | None
+    ) -> bool:
         """Report whether ``target`` is unchanged and still accepted output.
 
         Returns
@@ -95,10 +106,10 @@ class Enrolment:
         """
         if self.identity_of(target.path) != target.identity:
             return False
-        return _admission_reason(target.path, self.admission) is None
+        return _admission_reason(target.path, admission) is None
 
 
-def _admission_reason(path: Path, admission: FallbackChecker) -> str | None:
+def _admission_reason(path: Path, admission: FallbackChecker | None) -> str | None:
     """Return discovery's decline token for ``path``, or ``None``.
 
     Returns

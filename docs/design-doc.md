@@ -154,11 +154,12 @@ considered directory, classification applies this order:[^discovery]
 
 This is a structural heuristic, not a parser for Cargo's internal metadata or a
 cache-tag signature validator. Source markers take precedence over cache
-markers. The walk excludes `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
-`.pytest_cache`, `.cargo`, and `.rustup`; it does not traverse directory
-links. A linked destination can be inspected to classify an omission, without
-walking it for deletion. The selected scan root itself is never a deletion
-candidate.
+markers. A directory accepted by step 3 or 4 is not surveyed further: the
+fallback's recursive vetoes do not apply to it. The walk excludes `.git`,
+`.svn`, `.hg`, `node_modules`, `__pycache__`, `.pytest_cache`, `.cargo`, and
+`.rustup`; it does not traverse directory links. A linked destination can be
+inspected to classify an omission, without walking it for deletion. The
+selected scan root itself is never a deletion candidate.
 
 `scan_target_dirs` is the only public query over the tree, and it returns a
 `DiscoveryScan` that carries the target list, the declined candidates, and the
@@ -184,6 +185,10 @@ Git must own the enclosing repository, ignore the candidate, and track no file
 at any depth beneath it. The working tree's own view is used, so a linked
 worktree reports its own root. A candidate outside any repository is declined
 rather than guessed.
+
+The vetoes below apply only to a directory the fallback admits. A target the
+base rule accepts may hold a manifest, a link, repository metadata, or any
+number of entries, as ordinary Cargo output does, and is not walked for them.
 
 The tree must hold no veto: no `Cargo.toml` or `Cargo.lock`, no repository
 metadata, no symbolic link, no cross-device entry, and no unlistable directory.
@@ -212,11 +217,18 @@ walk that gathers it lives in `fallback_survey.py`, and the Git query in
 `git_evidence.py`. Because the verdict is a value, discovery and the
 pre-deletion re-check ask the same rule of the same tree. A fallback-admitted
 candidate is therefore re-checked on the same evidence immediately before
-deletion. A directory that becomes a checkout or gains a link is always
-preserved. A directory that loses a family is preserved only when the evidence
-that remains no longer satisfies the admission rule: two families that drop to
-one leave one live family, which with a matched record still meets the minimum,
-so such a candidate is not preserved for that reason alone.
+deletion.
+
+`DiscoveryScan.base_accepted` records which targets the base rule accepted. The
+sweep re-checks those, and enrols them, by the base rule alone. Every other
+path gets the fallback and its vetoes, including a fallback-admitted directory
+that has since gained a cache marker and would pass the base rule. A path the
+record does not name is therefore treated strictly. A directory that becomes a
+checkout or gains a link is always preserved. A directory that loses a family
+is preserved only when the evidence that remains no longer satisfies the
+admission rule: two families that drop to one leave one live family, which with
+a matched record still meets the minimum, so such a candidate is not preserved
+for that reason alone.
 
 The fallback declines genuine output that contains a manifest or a link, needs
 Git, and records provenance only on ext4. Those boundaries are deliberate and
@@ -287,7 +299,8 @@ order:
 2. Probe existing profile `.cargo-lock` files; proceed only with a definite
    free result.
 3. Read activity again; preserve unknown, changed, or insufficiently old output.
-4. Reapply Cargo-evidence and source-tree classification.
+4. Reapply Cargo-evidence and source-tree classification, with the fallback
+   and its vetoes for a candidate the base rule did not accept at discovery.
 5. Reject a link or a path that no longer resolves within an effective root.
 
 The first failing check supplies the protection reason. Reordering the checks

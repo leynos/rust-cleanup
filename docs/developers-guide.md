@@ -187,7 +187,8 @@ Tests script the ports instead of patching module attributes.
   walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
   `.fingerprint`, `deps`, or `incremental`), and returns the observation;
   `checker_for(store)` composes it with a provenance store. Discovery applies
-  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`.
+  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`, and
+  never surveys a target the base rule accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -201,6 +202,15 @@ Tests script the ports instead of patching module attributes.
   `provenance_store.py` is the atomic, owner-only store. `decline_reason` and
   `DeclineReasonChecker` re-apply the fallback at deletion time, so a
   fallback-admitted candidate is re-checked on the same grounds.
+  `DiscoveryScan.base_accepted`, narrowed by
+  `sweep_discovery.veto_exempt_targets`, names the only paths checked by the
+  base rule alone; `decline_reason` given a fallback stays strict for all
+  others. `Enrolment.enrol_targets(targets, base_accepted=frozenset())` in
+  `sweep_enrolment.py` chooses the admission rule per target: the base rule
+  alone for a path in `base_accepted`, and the fallback with its vetoes for
+  every other path, including all of them when the argument is omitted. It
+  applies the chosen rule before and after reading the directory's identity,
+  and writes nothing on a dry run.
 - `trust_output.py` implements `--trust-output`, including its own confirmation
   and failure lines. `render.py` owns the sweep's human rendering: the omission
   lines, the empty-scan summary, and the per-filesystem detail.
