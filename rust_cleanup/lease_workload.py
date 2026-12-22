@@ -1,14 +1,18 @@
-"""Start a managed workload and map its status to a shell-style one.
+"""Replace the launcher with a managed workload.
 
-The launcher holds the leases; this module only runs the workload's process
-and turns a start failure into the status a shell would report. It owns those
-two statuses, and the launcher re-exports them for callers and tests that
-check the launcher's documented surface.
+The launcher execs the workload rather than supervising it. The lease
+descriptors are inheritable, so the kernel holds the lease for as long as the
+workload, and signals, terminal handling, and the exit status are the
+workload's own with nothing forwarded or translated. This module also turns a
+start failure into the status a shell would report; it owns those two
+statuses, and the launcher re-exports them for callers and tests that check
+the launcher's documented surface.
 """
 
 import contextlib
 import errno
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - executing the operator's workload is the purpose.
+import os
+import signal
 import sys
 import typing as typ
 
@@ -20,39 +24,46 @@ EXIT_NOT_FOUND = 127
 
 _LAUNCHER_NAME = "rust-cleanup-lease"
 
+# CPython ignores these for itself, and an ignored signal stays ignored across
+# exec, so a workload such as ``yes | head`` would see write errors instead of
+# ending quietly.
+_IGNORED_BY_PYTHON = (signal.SIGPIPE, signal.SIGXFSZ)
 
-def run_workload(
-    command: cabc.Sequence[str],
-    environment: cabc.Mapping[str, str],
-    descriptors: cabc.Sequence[int],
+
+def start_workload(
+    command: cabc.Sequence[str], environment: cabc.Mapping[str, str]
 ) -> int:
-    """Start the workload and return its status, mapping start failures.
+    """Become ``command``, returning only when it cannot be started.
+
+    Every inheritable descriptor passes to the workload, so the caller must
+    have made non-inheritable any that must stay behind.
 
     Parameters
     ----------
     command : collections.abc.Sequence[str]
         Workload command words.
     environment : collections.abc.Mapping[str, str]
-        Environment the workload inherits, naming its lease descriptors.
-    descriptors : collections.abc.Sequence[int]
-        Descriptor numbers passed to the workload.
+        Environment the workload receives.
 
     Returns
     -------
     int
-        The workload's exit status, or a shell-style error status.
+        A shell-style status for a workload that could not be started. A
+        started workload never returns here.
 
     Raises
     ------
     OSError
         If starting the workload fails for a reason other than a known
         shell-style status.
+
+    Examples
+    --------
+    >>> start_workload(["no-such-workload"], {"PATH": "/nonexistent"})
+    127
     """
     try:
-        with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - operator's argv, no shell.
-            list(command), env=environment, pass_fds=tuple(descriptors)
-        ) as process:
-            status = _wait_for(process)
+        return replace_process(command, environment)
     except FileNotFoundError:
         _say(f"command not found: {command[0]}")
         return EXIT_NOT_FOUND
@@ -64,27 +75,39 @@ def run_workload(
             _say(f"command has an unrecognized executable format: {command[0]}")
             return EXIT_NOT_EXECUTABLE
         raise
-    return status if status >= 0 else 128 - status
+
+
+def replace_process(
+    command: cabc.Sequence[str], environment: cabc.Mapping[str, str]
+) -> typ.NoReturn:
+    """Exec ``command`` over this process, searching the environment's PATH.
+
+    This is the only point the launcher cannot return from, kept apart so that
+    in-process tests can stand a child process in for it. A workload that
+    cannot be executed leaves this process's signal handling as it was and
+    lets the ``OSError`` from the exec escape.
+
+    Parameters
+    ----------
+    command : collections.abc.Sequence[str]
+        Workload command words.
+    environment : collections.abc.Mapping[str, str]
+        Environment the workload receives.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(OSError, ValueError):
+            stream.flush()
+    previous = [
+        (number, signal.signal(number, signal.SIG_DFL)) for number in _IGNORED_BY_PYTHON
+    ]
+    try:
+        os.execvpe(command[0], list(command), dict(environment))  # ruff: ignore[start-process-with-no-shell] - operator's argv, no shell.
+    finally:
+        for number, handler in previous:
+            signal.signal(number, handler)
 
 
 def _say(message: str) -> None:
     """Write one diagnostic line, ignoring a closed standard error."""
     with contextlib.suppress(OSError, ValueError):
         print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)
-
-
-def _wait_for(process: subprocess.Popen) -> int:
-    """Wait for the workload, surviving terminal interrupts it also receives.
-
-    Returns
-    -------
-    int
-        The workload's raw wait status.
-    """
-    while True:
-        try:
-            return process.wait()
-        except KeyboardInterrupt:
-            # The terminal delivered the signal to the child too. Wait for it
-            # rather than abandoning a workload that still holds the lease.
-            continue

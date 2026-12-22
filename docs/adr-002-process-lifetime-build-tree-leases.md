@@ -134,13 +134,14 @@ Use option C with a process-lifetime `flock` protocol.
 
 ### Supervisor lifetime contract
 
-The launcher holds the shared leases itself and passes the open descriptors to
-the workload it execs. `flock` releases a lock when the last descriptor for
-that open file description closes, so:
+The launcher takes the shared leases and then execs the workload with the open
+descriptors inherited, so no launcher process remains. `flock` releases a lock
+when the last descriptor for that open file description closes, so:
 
-- normal completion releases when the launcher and every child have exited;
-- a killed launcher does not release the lease while an inherited child still
-  runs;
+- normal completion releases when the workload and every process that inherited
+  its descriptors have exited;
+- killing the workload does not release the lease while a process it started
+  still holds a descriptor;
 - killing every holder releases immediately, with no expiry inference.
 
 A deployment that supervises the workload through systemd should keep the
@@ -212,9 +213,10 @@ publication remain operator actions.
   to preserve the tree, but the protocol does not detect every alias.
 - The registry must be on a filesystem with working `flock`; unsupported
   capabilities are reported as unknown rather than as free.
-- The launcher intentionally keeps the workload in the caller's process group
-  and lets an inherited descriptor outlive a killed launcher. A supervisor that
-  cannot preserve that lifetime must not claim the guarantee.
+- The workload runs in the launcher's own process, so it stays in the caller's
+  process group, and an inherited descriptor can outlive it in a process it
+  started. A supervisor that cannot preserve that lifetime must not claim the
+  guarantee.
 
 ## Architectural rationale
 
@@ -283,3 +285,29 @@ a table are split into reads never changes what is parsed, that the answer is
 exactly the union of what the passes delivered, and that it is `None` when, and
 only when, a pass cannot be read. They do not claim that a lock held throughout
 is always returned: only an inode that at least one pass saw is promised.
+
+## Addendum: 2026-12-22 (exec)
+
+The launcher first ran the workload as a child and waited for it. A signal sent
+to the launcher alone then ended the launcher and left the build running, so a
+wrapper that put the launcher in front of `cargo` changed what stopping `cargo`
+meant. The launcher now execs the workload.
+
+Nothing needed a surviving parent. The refusal marker is written only before
+the workload starts, the 126 and 127 statuses come from a start that failed,
+and the kernel, not the launcher, releases the leases. Forwarding signals was
+rejected: it cannot forward `SIGKILL`, and it would have to reproduce process
+groups, stop and continue, terminal handling, and death by signal, each of
+which exec gives unchanged.
+
+What this changes for a caller:
+
+- Signals reach the workload, and death by signal is reported as such. The
+  launcher used to translate it into an exit status of 128 plus the number.
+- The workload receives every descriptor the caller left inheritable, such as a
+  GNU Make jobserver, where the child process received only the standard
+  streams and the lease descriptors. The marker descriptor is made
+  non-inheritable first.
+- `SIGPIPE` and `SIGXFSZ` are restored to their defaults, because CPython
+  ignores them and an ignored signal stays ignored across exec.
+- The launcher's own buffered output is flushed before exec.

@@ -74,6 +74,22 @@ def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Iterator[Lease
         lease.release()
 
 
+def launcher_registry(tmp_path: Path) -> LeaseRegistry:
+    """Return the registry a launcher derives from the isolated state home.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Test directory whose ``state`` child is the launcher's state home.
+
+    Returns
+    -------
+    LeaseRegistry
+        The registry at the launcher's default location.
+    """
+    return LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
+
+
 def incompatible_registry(tmp_path: Path) -> LeaseRegistry:
     """Create a registry whose version marker another release wrote.
 

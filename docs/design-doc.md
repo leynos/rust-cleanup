@@ -1124,15 +1124,17 @@ use them. Units are acquired in bytewise order.
 ### 12.2. Build-side shared leases
 
 `rust-cleanup-lease -- COMMAND...` resolves the units, takes shared leases, and
-passes the descriptors into the workload. The lease covers admission waits,
-compilation, and supervised tools because it is taken before the workload
-starts. Descriptors are inheritable: `flock` releases the lease when the last
-process holding one exits, so a killed launcher does not release protection
-while a supervised child still runs. Their numbers are published in
-`RUST_CLEANUP_LEASE_FDS` so a supervisor that closes descriptors by default can
-pass them on explicitly. A workload whose identity, registry, or lock
-capability cannot be established is refused before it starts, as is one whose
-Cargo arguments contain `--config`.
+execs the workload with the descriptors inherited, so signals, terminal
+handling, and the exit status are the workload's own
+([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-22-exec)).
+The lease covers admission waits, compilation, and supervised tools because it
+is taken before the workload starts. Descriptors are inheritable: `flock`
+releases the lease when the last process holding one exits, so killing the
+workload does not release protection while a process it started still runs.
+Their numbers are published in `RUST_CLEANUP_LEASE_FDS` so a supervisor that
+closes descriptors by default can pass them on explicitly. A workload whose
+identity, registry, or lock capability cannot be established is refused before
+it starts, as is one whose Cargo arguments contain `--config`.
 
 A refusal exits 2, and a workload can exit 2 too, so the launcher offers an
 opt-in marker for callers that must tell them apart. `--refusal-fd` names a
@@ -1203,7 +1205,7 @@ The suite exercises real registries and child processes: an equally old leased
 tree survives while an unleased control is reclaimed; the held build then
 completes against its own artefacts and becomes reclaimable after its lease
 ends; a builder arriving after planning is still protected; a builder cannot
-acquire the tree during deletion; two shared holders coexist; a killed launcher
+acquire the tree during deletion; two shared holders coexist; a killed workload
 does not release a surviving child's lease; split target/build roots, aliases,
 nested candidates, unreadable lock capabilities, replaced paths, dry runs, and
 pressure modes preserve the expected trees; and receipts identify each

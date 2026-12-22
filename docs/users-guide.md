@@ -704,6 +704,12 @@ defaults. A `--config` option that could redirect output, an unresolvable
 workspace, or an unavailable registry refuses the workload before it touches
 the tree. `--print-units` shows the resolved units without running anything.
 
+Once the leases are held, the launcher replaces itself with the workload. The
+process a caller started is then the workload: a signal sent to it stops the
+build, death by signal is reported as such, and the exit status, terminal, and
+open descriptors are the ones the workload would have had if started directly.
+An executable that cannot be found or run is reported as 127 or 126.
+
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
 a deletion it raced has finished.
@@ -780,12 +786,12 @@ does not pass `--refusal-fd` sees the earlier behaviour unchanged, and
 
 The launcher leases the target and build directories together with every
 ancestor, so a marker that appears later cannot move the tree outside the
-protected set. It passes its lease descriptors into the workload, so the lease
+protected set. The workload inherits the lease descriptors, so the lease
 survives an admission wait, compilation, and any supervised tool that still
 reads the artefacts. A normal exit releases the lease when the last process
-holding a descriptor exits. Killing the launcher does not release it while a
-supervised child still runs, and killing every holder releases it immediately;
-no PID, timestamp, or heartbeat is consulted.
+holding a descriptor exits. Killing the workload does not release it while a
+process it started still runs, and killing every holder releases it
+immediately; no PID, timestamp, or heartbeat is consulted.
 
 A systemd supervisor should keep the workload and its output consumers in one
 cgroup and use group-wide cancellation. A wrapper that starts the real workload

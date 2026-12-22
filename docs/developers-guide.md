@@ -44,7 +44,9 @@ Vulture checks the top-level test tree. Its configured name exceptions cover
 pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
 restore fixture (`_restore_package_logging`), the autouse fixture
 `_isolated_cargo_environment`, the shared XDG fixture and its per-module
-wrappers (`isolate_xdg`, `_isolate_xdg`), Python's `__call__` and
+wrappers (`isolate_xdg`, `_isolate_xdg`), the autouse fixture that keeps the
+lease launcher's exec out of the test process
+(`_never_replace_the_test_process`), Python's `__call__` and
 `DatagramSender.send` protocols, and `RunOptions` fields consumed through
 keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
 `active_build_detector`, `usage_getter`, `identity_getter`, `events`,
@@ -169,7 +171,7 @@ Tests script the ports instead of patching module attributes.
   environment checks and the `Refusal` value; `lease_refusal.py` is the
   launcher-only refusal marker: the `RefusalClass` values, the bounded
   `refusal=<class>` line, the `--refusal-fd` argument check, and the lease-file
-  collision check. `lease_workload.py` starts the workload and maps a start
+  collision check. `lease_workload.py` execs the workload and maps a start
   failure to its shell-style status. `atomic_publish.py` owns the
   temporary-write and exclusive-link helpers shared by the marker and sidecar
   writers.
@@ -307,17 +309,20 @@ Keep the following boundaries when changing it:
   another legitimate holder may use it. `lease_marker` publishes the version
   marker atomically and reads it without blocking.
 - `lease_launcher` takes leases before starting the workload and passes the
-  descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
-  that would lose the outer lifetime. `lease_handoff` accepts an inherited
-  descriptor only when it names a regular file above the standard streams.
+  descriptors on. It execs rather than supervising, so nothing may depend on
+  code running after the workload starts, and any descriptor the workload must
+  not have is made non-inheritable first. Do not move acquisition into each
+  `RUSTC_WRAPPER` invocation; that would lose the outer lifetime.
+  `lease_handoff` accepts an inherited descriptor only when it names a regular
+  file above the standard streams.
 - A refusal is reported by class through `lease_refusal`, never inferred from
   an integer status or from standard error. The five classes map one-to-one to
   the refusal sites in `lease_launcher`, and the marker descriptor is never
-  added to the workload's `pass_fds`, so a workload status cannot write one. A
-  marker descriptor that names the same file as any lease — one inherited
-  through `RUST_CLEANUP_LEASE_FDS` (validated or merely listed) or one acquired
-  here — is refused before the workload starts because writing into a registry
-  lock file would corrupt it.
+  inherited by the workload, so a workload status cannot write one. A marker
+  descriptor that names the same file as any lease — one inherited through
+  `RUST_CLEANUP_LEASE_FDS` (validated or merely listed) or one acquired here —
+  is refused before the workload starts because writing into a registry lock
+  file would corrupt it.
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. A listed lock is held, but an unlisted one may
   have been skipped by a read that resumed after other processes changed the
@@ -329,8 +334,11 @@ Keep the following boundaries when changing it:
 
 Lease contracts use real registries and child processes rather than mocked
 `flock` calls: shared holders, a blocked builder, an inherited descriptor that
-outlives its launcher, and both race orders. Keep barrier timeouts bounded and
-the registry in an isolated temporary directory. The vulture exception
+outlives the workload that started it, and both race orders. In-process calls
+to the launcher run the workload in a child (`tests/isolation_support.py`),
+because a real exec would replace pytest; `tests/test_lease_exec.py` covers the
+exec itself with real launcher processes. Keep barrier timeouts bounded and the
+registry in an isolated temporary directory. The vulture exception
 `_isolated_cargo_environment` names the autouse fixture that keeps host Cargo
 configuration out of those cases.
 

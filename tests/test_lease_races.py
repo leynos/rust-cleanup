@@ -171,14 +171,21 @@ def test_a_builder_cannot_touch_the_tree_while_cleanup_deletes_it(
 def test_a_killed_launcher_does_not_release_a_surviving_child_lease(
     tmp_path: Path,
 ) -> None:
-    """Protection lasts until the last process holding the descriptor exits."""
+    """Protection lasts until the last process holding the descriptor exits.
+
+    The launcher has become the workload, so killing it kills the workload; a
+    process the workload started keeps the inherited descriptors.
+    """
     fixture = _race_fixture(tmp_path)
     pid_file = tmp_path / "child.pid"
     workload = (
-        "import os, sys, time\n"
+        "import subprocess, sys, time\n"
         "from pathlib import Path\n"
+        "child = subprocess.Popen(\n"
+        "    [sys.executable, '-c', 'import time; time.sleep(60)'], close_fds=False\n"
+        ")\n"
         "temporary = Path(sys.argv[1] + '.tmp')\n"
-        "temporary.write_text(str(os.getpid()))\n"
+        "temporary.write_text(str(child.pid))\n"
         "temporary.replace(sys.argv[1])\n"
         "time.sleep(60)\n"
     )

@@ -13,6 +13,7 @@ from cargo_resolution_support import make_workspace
 from lease_arrangement import (
     exclusive_tree,
     hold_exclusive,
+    launcher_registry,
     redirect_output_on_acquisition,
 )
 from test_lease_workflow_support import ChildBarrier, run_blocked_child
@@ -48,17 +49,6 @@ def _isolated_cargo_environment(
     monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
     monkeypatch.delenv("CARGO_BUILD_TARGET_DIR", raising=False)
     monkeypatch.delenv("CARGO_BUILD_BUILD_DIR", raising=False)
-
-
-def _registry(tmp_path: Path) -> LeaseRegistry:
-    """Return the registry the launcher derives from the isolated state home.
-
-    Returns
-    -------
-    LeaseRegistry
-        The registry at the launcher's default location.
-    """
-    return LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
 
 
 def test_the_launcher_prints_the_resolved_units(
@@ -135,7 +125,7 @@ def test_the_workload_runs_and_its_status_is_propagated(
     status = main(["--", sys.executable, "-c", "raise SystemExit(7)"])
 
     assert status == 7, "the workload's exit status was not propagated"
-    assert _registry(tmp_path).directory.is_dir(), (
+    assert launcher_registry(tmp_path).directory.is_dir(), (
         "the launcher never contacted the derived registry"
     )
 
@@ -181,7 +171,7 @@ def test_inherited_lease_descriptors_reach_the_workload(
     workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A nested launcher passes an outer registry lock descriptor on."""
-    registry = _registry(tmp_path)
+    registry = launcher_registry(tmp_path)
     status, lease = registry.acquire_shared(tmp_path / "outer-unit")
     assert status is LeaseStatus.ACQUIRED, "the fixture could not lease the unit"
     assert lease is not None, "an acquired lease returned no holder"
@@ -219,7 +209,7 @@ def test_no_wait_refuses_a_tree_another_holder_owns(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A non-waiting launcher fails before it touches the tree."""
-    registry = _registry(tmp_path)
+    registry = launcher_registry(tmp_path)
     with exclusive_tree(registry, workspace / "target"):
         status = main([
             "--no-wait",
@@ -349,7 +339,7 @@ def test_changed_output_settings_refuse_the_start(
 
 def test_a_busy_tree_is_waited_for_by_default(workspace: Path, tmp_path: Path) -> None:
     """The default launcher waits for the cleaner, then touches the tree."""
-    registry = _registry(tmp_path)
+    registry = launcher_registry(tmp_path)
     marker = tmp_path / "workload-ran"
     started = tmp_path / "launcher-started"
     lease = hold_exclusive(registry, workspace / "target")

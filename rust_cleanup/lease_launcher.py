@@ -7,11 +7,11 @@ wait, the compilation, and supervised tools - in one invocation::
 
 The launcher resolves Cargo's target and build directories before it starts
 anything, takes the shared lease for every managed unit in deterministic
-order, and only then runs the workload. The lease descriptors are made
-inheritable and passed to the child, so the kernel keeps the lease until the
-last process holding one of them exits. Killing the launcher therefore does
-not release protection while a supervised child still runs; closing every
-copy releases it immediately, with no PID, timestamp, or heartbeat inference.
+order, and only then replaces itself with the workload. The lease descriptors
+are made inheritable first, so the kernel keeps the lease until the last
+process holding one of them exits, and signalling the launcher signals the
+workload itself. Closing every copy releases the lease immediately, with no
+PID, timestamp, or heartbeat inference.
 The numbers are also published in ``RUST_CLEANUP_LEASE_FDS`` so a supervisor
 that closes descriptors by default can pass them on.
 
@@ -22,6 +22,7 @@ tree it is about to use. A refusal exits 2, which a workload can also exit, so
 """
 
 import argparse
+import contextlib
 import dataclasses
 import os
 import typing as typ
@@ -46,13 +47,16 @@ from rust_cleanup.lease_refusal import (
 )
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
-from rust_cleanup.lease_workload import run_workload
+from rust_cleanup.lease_workload import start_workload
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 EXIT_REFUSED = 2
+
+# Named so the call site reads as a policy choice rather than a bare flag.
+_NOT_INHERITED = False
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -172,7 +176,7 @@ def _run(
     leases: cabc.Sequence[Lease],
     lock_directory: Path,
 ) -> int:
-    """Run the execution's workload with the lease descriptors inherited.
+    """Become the execution's workload with the lease descriptors inherited.
 
     Parameters
     ----------
@@ -187,7 +191,7 @@ def _run(
     Returns
     -------
     int
-        The workload's exit status, or a shell-style error status.
+        A refusal or start-failure status. A started workload does not return.
     """
     own = inherited_descriptors(leases)
     if own is None:
@@ -203,7 +207,20 @@ def _run(
         )
     descriptors = tuple(dict.fromkeys((*inherited, *own)))
     environment_for_child = child_environment(execution.environment, descriptors)
-    return run_workload(execution.command, environment_for_child, descriptors)
+    _withhold(execution.channel.descriptor)
+    return start_workload(execution.command, environment_for_child)
+
+
+def _withhold(descriptor: int | None) -> None:
+    """Keep the marker descriptor out of a workload about to be exec'd.
+
+    A descriptor the caller opened is inheritable, so without this it would
+    pass to the workload, which could then forge a refusal.
+    """
+    if descriptor is not None:
+        # A descriptor that is already gone cannot be inherited either.
+        with contextlib.suppress(OSError):
+            os.set_inheritable(descriptor, _NOT_INHERITED)
 
 
 def _refuse_handoff(
@@ -260,7 +277,8 @@ def main(
     Returns
     -------
     int
-        The workload's status, or a refusal status before anything ran.
+        A refusal or start-failure status. A started workload replaces this
+        process, so its status is the process's own.
     """
     args = build_parser().parse_args(argv)
     command = _command_words(args.command)

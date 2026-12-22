@@ -32,7 +32,7 @@ installed `rust-cleanup` command.
   `private_directory.py`, and `lease_launcher.py` implement process-lifetime
   build-tree leases and the `rust-cleanup-lease` command; `lease_refusal.py`
   gives that command its bounded refusal marker for callers that wrap it, and
-  `lease_workload.py` starts the wrapped workload.
+  `lease_workload.py` execs the wrapped workload.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded

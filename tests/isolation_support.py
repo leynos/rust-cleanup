@@ -7,11 +7,16 @@ result depends on unrelated lease state and on the ambient directory's
 permissions. The act runner made exactly that visible: a target was reported
 ``lease-unknown`` and skipped because the inherited registry was unusable.
 
+The lease launcher also needs isolating from the test process itself, which its
+exec would otherwise replace.
+
 Registering one autouse fixture here gives every test a private, owner-only
 state and runtime directory without each suite arranging it.
 """
 
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - stands in for exec.
 import sys
+import typing as typ
 from pathlib import Path
 
 import pytest
@@ -27,6 +32,10 @@ import pytest
 _REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
+
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 
 @pytest.fixture(autouse=True)
@@ -49,3 +58,33 @@ def _isolate_xdg(
     private.mkdir(mode=0o700)
     for name in ("XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
         monkeypatch.setenv(name, str(private))
+
+
+def _run_as_child(
+    command: cabc.Sequence[str], environment: cabc.Mapping[str, str]
+) -> int:
+    """Run a workload in a child that inherits what an exec would.
+
+    Returns
+    -------
+    int
+        The child's status, with death by signal shown as a shell would.
+    """
+    status = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the test's own argv.
+        list(command), env=dict(environment), close_fds=False, check=False
+    ).returncode
+    return status if status >= 0 else 128 - status
+
+
+@pytest.fixture(autouse=True)
+def _never_replace_the_test_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stand a child in for the launcher's exec during in-process calls.
+
+    A real exec would replace pytest with the workload, and a workload that
+    exits 0 would then report the whole run as passing. Tests of the exec
+    itself start a launcher process, which this does not reach.
+    """
+    # Imported here because this plugin also puts the repository on the path.
+    from rust_cleanup import lease_workload
+
+    monkeypatch.setattr(lease_workload, "replace_process", _run_as_child)
