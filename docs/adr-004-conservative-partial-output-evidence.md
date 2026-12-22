@@ -56,13 +56,6 @@ any depth beneath it. The working tree's own view is used, so a linked worktree
 reports its own root, and a candidate outside any repository is declined rather
 than guessed.
 
-These conditions, including every veto, govern only what the fallback admits. A
-directory the base classifier accepts is treated as it was before this
-decision: it is not surveyed, at discovery or before deletion. The sweep
-remembers which targets the base classifier accepted and applies the fallback's
-rule to every other candidate at the pre-deletion check, so a fallback-admitted
-directory cannot shed its vetoes by gaining a cache marker.[^4]
-
 The tree contains no veto: no `Cargo.toml` or `Cargo.lock`, no repository
 metadata such as `.git` or `.hg`, no symbolic link, no entry on another device,
 and no directory that could not be listed. A veto is final, because the cost of
@@ -123,6 +116,21 @@ the only alternative to keeping it.
     [§9](design-doc.md#9-correctness-invariants-and-verification).
 [^3]: [Users' guide](users-guide.md#recognize-disposable-output) and
     [developers' guide](developers-guide.md#ports-and-injectable-boundaries).
-[^4]: Issue #72. The first implementation also applied the vetoes to
-    base-accepted targets, which kept ordinary Cargo targets holding packaged
-    manifests, links, or many files.
+
+## Addendum: 2026-12-22
+
+The first implementation applied the fallback's survey and vetoes to targets
+the base classifier accepted as well. That kept ordinary Cargo targets holding
+packaged manifests, links, or many files, which were deleted before this
+decision (issue #72). The vetoes in this decision govern only what the fallback
+admits:
+
+- A target the base classifier accepts is exempt from the survey and the
+  vetoes.
+- The pre-deletion check and provenance enrolment apply the base rule alone to
+  such a target.
+- A candidate the fallback admitted keeps its vetoes until it is deleted, even
+  if it gains a cache marker that would let it pass the base rule.
+
+The sweep records which targets the base classifier accepted at discovery. A
+path the record does not name is treated as fallback-admitted.

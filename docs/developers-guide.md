@@ -201,7 +201,12 @@ Tests script the ports instead of patching module attributes.
   `DiscoveryScan.base_accepted`, narrowed by
   `sweep_discovery.veto_exempt_targets`, names the only paths checked by the
   base rule alone; `decline_reason` given a fallback stays strict for all
-  others.
+  others. `Enrolment.enrol_targets(targets, base_accepted=frozenset())` in
+  `sweep_enrolment.py` chooses the admission rule per target: the base rule
+  alone for a path in `base_accepted`, and the fallback with its vetoes for
+  every other path, including all of them when the argument is omitted. It
+  applies the chosen rule before and after reading the directory's identity,
+  and writes nothing on a dry run.
 - `trust_output.py` implements `--trust-output`, including its own confirmation
   and failure lines. `render.py` owns the sweep's human rendering: the omission
   lines, the empty-scan summary, and the per-filesystem detail.
