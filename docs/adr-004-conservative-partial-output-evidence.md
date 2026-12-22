@@ -56,6 +56,13 @@ any depth beneath it. The working tree's own view is used, so a linked worktree
 reports its own root, and a candidate outside any repository is declined rather
 than guessed.
 
+These conditions, including every veto, govern only what the fallback admits. A
+directory the base classifier accepts is treated as it was before this
+decision: it is not surveyed, at discovery or before deletion. The sweep
+remembers which targets the base classifier accepted and applies the fallback's
+rule to every other candidate at the pre-deletion check, so a fallback-admitted
+directory cannot shed its vetoes by gaining a cache marker.[^4]
+
 The tree contains no veto: no `Cargo.toml` or `Cargo.lock`, no repository
 metadata such as `.git` or `.hg`, no symbolic link, no entry on another device,
 and no directory that could not be listed. A veto is final, because the cost of
@@ -116,3 +123,6 @@ the only alternative to keeping it.
     [§9](design-doc.md#9-correctness-invariants-and-verification).
 [^3]: [Users' guide](users-guide.md#recognize-disposable-output) and
     [developers' guide](developers-guide.md#ports-and-injectable-boundaries).
+[^4]: Issue #72. The first implementation also applied the vetoes to
+    base-accepted targets, which kept ordinary Cargo targets holding packaged
+    manifests, links, or many files.

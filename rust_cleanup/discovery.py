@@ -100,11 +100,15 @@ class DiscoveryScan:
     omissions : tuple[Omission, ...]
         Candidate directories that were deliberately not reported, with fixed
         reason tokens. A deliberate decision never makes a scan incomplete.
+    base_accepted : frozenset[pathlib.Path]
+        The targets the base rule accepted on its own evidence. Every other
+        target was admitted by the fallback and stays subject to its vetoes.
     """
 
     targets: tuple[Path, ...]
     failures: int = 0
     omissions: tuple[Omission, ...] = ()
+    base_accepted: frozenset[Path] = frozenset()
 
     @property
     def complete(self) -> bool:
@@ -171,18 +175,16 @@ def _is_candidate(name: str, files: list[str]) -> bool:
 def _apply_fallback(
     path: Path, base_reason: str | None, fallback_check: FallbackChecker | None
 ) -> str | None:
-    """Let the fallback reconsider the two base declines it owns.
+    """Apply the fallback to a candidate the base rule alone cannot vouch for.
 
-    The fallback exists for exactly the case where the base classifier's layout
-    evidence has gone: an unmarked candidate or a lookalike. A base decline for
-    a symbolic link or a source tree is final, because no additional evidence
-    makes a checkout or a link disposable.
+    The fallback reconsiders two base declines, an unmarked candidate and a
+    lookalike, where the layout evidence has gone. A base decline for a symbolic
+    link or a source tree is final.
 
-    When the base rule *accepts* a candidate, the fallback still runs in
-    veto-only mode: the base classifier checks only the direct children for
-    source markers, so a candidate that gained a cache marker and a nested
-    manifest would otherwise be accepted. That veto is applied to every
-    re-checked candidate, so no route to deletion can skip it.
+    A base acceptance here comes from the re-check of a directory not known to
+    have been base-accepted at discovery: one the fallback admitted can gain a
+    cache marker afterwards, and the marker must not switch its vetoes off, so
+    they are applied to it. Discovery never sends a base acceptance here.
 
     Returns
     -------
@@ -204,20 +206,20 @@ def _decline(
     files: list[str],
     entries: set[str],
     fallback_check: FallbackChecker | None = None,
-) -> str | None:
-    """Return the reason to decline ``path``, or ``None`` to accept it.
+) -> tuple[str | None, bool]:
+    """Classify one candidate met by the walk.
 
-    The classification is shared with :func:`decline_reason`, so the rule that
-    offers a directory and the rule that re-checks it before deletion cannot
-    disagree. Source markers are refused before the cache marker is honoured:
-    a checkout carrying ``CACHEDIR.TAG`` is still a checkout. A declined
-    candidate then reaches the fallback, which may accept it on independent
-    evidence.
+    The base rule is shared with :func:`decline_reason`. Source markers are
+    refused before the cache marker is honoured: a checkout carrying
+    ``CACHEDIR.TAG`` is still a checkout. A target the base rule accepts is not
+    surveyed; a declined candidate reaches the fallback, which may accept it on
+    independent evidence.
 
     Returns
     -------
-    str | None
-        The omission token, or ``None`` for an accepted target.
+    tuple[str | None, bool]
+        The omission token, or ``None`` for an accepted target, and whether the
+        base rule accepted it on its own.
 
     Raises
     ------
@@ -225,13 +227,20 @@ def _decline(
         If the layout cannot be established.
     """  # ruff: ignore[docstring-extraneous-exception] - classify raises it.
     base = cargo_layout.classify(path, entries, marked=CACHEDIR_TAG in files)
-    return _apply_fallback(path, base, fallback_check)
+    if base is None:
+        return None, True
+    return _apply_fallback(path, base, fallback_check), False
 
 
 def decline_reason(
     directory: Path, fallback_check: FallbackChecker | None = None
 ) -> str | None:
     """Re-apply the acceptance rule to one already-discovered target.
+
+    With a ``fallback_check`` this is the strict form, for a directory the
+    fallback admitted: the recursive vetoes apply even if the base rule now
+    accepts it. Pass ``None`` for a target in
+    :attr:`DiscoveryScan.base_accepted`.
 
     Discovery decides what may be deleted, and the tree can change between that
     decision and the deletion. Asking the same rule again immediately before
@@ -303,6 +312,7 @@ def scan_target_dirs(
     """
     targets: list[Path] = []
     omissions: list[Omission] = []
+    base_accepted: set[Path] = set()
     failures = 0
 
     def collect_error(_error: OSError) -> None:
@@ -321,12 +331,14 @@ def scan_target_dirs(
         if here != root_path and _is_candidate(here.name, files):
             entries = set(dirs) | set(files)
             try:
-                reason = _decline(here, files, entries, fallback_check)
+                reason, by_base = _decline(here, files, entries, fallback_check)
             except OSError:
                 failures += 1
             else:
                 if reason is None:
                     targets.append(here)
+                    if by_base:
+                        base_accepted.add(here)
                     dirs.clear()
                 else:
                     omissions.append(Omission(here, reason))
@@ -334,7 +346,9 @@ def scan_target_dirs(
         omissions.extend(linked)
         failures += linked_failures
         dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
-    return DiscoveryScan(tuple(targets), failures, tuple(omissions))
+    return DiscoveryScan(
+        tuple(targets), failures, tuple(omissions), frozenset(base_accepted)
+    )
 
 
 def _linked_candidates(here: Path, dirs: list[str]) -> tuple[list[Omission], int]:
