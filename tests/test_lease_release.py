@@ -5,6 +5,7 @@ launcher lives, so every way out of the unleased start is checked by taking the
 lock files exclusively afterwards.
 """
 
+import datetime as dt
 import errno
 import fcntl
 import os
@@ -15,17 +16,20 @@ from unittest import mock
 
 import pytest
 from cargo_resolution_support import make_workspace
-from fault_support import open_descriptors
+from fault_support import fail_with_os_error, open_descriptors
 from lease_arrangement import hold_exclusive, launcher_registry
 from test_lease_workflow_support import launcher_environment
 
-from rust_cleanup import lease_launcher, lease_unleased, lease_workload
+from rust_cleanup import lease_handoff, lease_launcher, lease_workload
 from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE
 from rust_cleanup.lease_identity import reclaim_unit
+from rust_cleanup.lease_journal import record_unleased
+from rust_cleanup.lease_lock_targets import Workload
 from rust_cleanup.lease_marker import MARKER_NAME
 from rust_cleanup.lease_refusal import RefusalClass
 from rust_cleanup.lease_sidecar import digest
+from rust_cleanup.lease_unleased_locks import hold_reachable_locks
 
 # Bound at import, before the autouse stand-in replaces the module attribute.
 from rust_cleanup.lease_workload import replace_process
@@ -46,7 +50,7 @@ class _Case(typ.NamedTuple):
     ----------
     registry : LeaseRegistry
         Registry at the launcher's default location.
-    workload : lease_unleased.Workload
+    workload : Workload
         A build in the workspace, with separate target and build directories.
     units : tuple[pathlib.Path, ...]
         The managed paths it leases, in the order they are locked.
@@ -55,7 +59,7 @@ class _Case(typ.NamedTuple):
     """
 
     registry: LeaseRegistry
-    workload: lease_unleased.Workload
+    workload: Workload
     units: tuple[Path, ...]
     journal: Path
 
@@ -74,7 +78,7 @@ def case(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Case:
     environment["CARGO_BUILD_BUILD_DIR"] = str(workspace / "scratch-build")
     monkeypatch.chdir(workspace)
     monkeypatch.setattr(os, "environ", environment)
-    workload = lease_unleased.Workload(["cargo", "build"], environment, workspace)
+    workload = Workload(["cargo", "build"], environment, workspace)
     units = build_lease_units(workspace, workload.command, environment)
     assert len(units) > 1, "the case needs one lock to be held before the next"
     return _Case(
@@ -99,14 +103,13 @@ def test_a_busy_tree_closes_what_was_already_held(case: _Case) -> None:
     cleaner = hold_exclusive(case.registry, case.units[-1])
     before = open_descriptors()
     try:
-        status, held = lease_unleased.hold_reachable_locks(
-            case.registry.directory, case.workload, wait=False
-        )
+        held = hold_reachable_locks(case.registry.directory, case.workload, wait=False)
         after = open_descriptors()
     finally:
         cleaner.release()
 
-    assert (status, held) == (LeaseStatus.BUSY, []), "a held tree was passed over"
+    assert held.status is LeaseStatus.BUSY, "a held tree was passed over"
+    assert not held.descriptors, "a busy result kept a lock"
     assert after == before, "a descriptor was left open"
     _assert_every_lock_is_free(case.registry)
 
@@ -115,54 +118,49 @@ def test_an_interrupted_wait_closes_what_was_already_held(
     case: _Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A signal during the wait for a later tree leaves no lock behind."""
-    real = lease_unleased.flock_descriptor
+    real = fcntl.flock
     taken: list[int] = []
 
-    def interrupted(descriptor: int, operation: int, *, wait: bool) -> LeaseStatus:
-        """Grant the first lock and interrupt the wait for the second.
-
-        Returns
-        -------
-        LeaseStatus
-            The first lock's outcome.
+    def interrupted(descriptor: int, operation: int) -> None:
+        """Grant the first shared lock and interrupt the wait for the second.
 
         Raises
         ------
         KeyboardInterrupt
             On the second lock.
         """
-        if taken:
-            raise KeyboardInterrupt
-        taken.append(descriptor)
-        return real(descriptor, operation, wait=wait)
+        if operation & fcntl.LOCK_SH:
+            if taken:
+                raise KeyboardInterrupt
+            taken.append(descriptor)
+        real(descriptor, operation)
 
-    monkeypatch.setattr(lease_unleased, "flock_descriptor", interrupted)
+    monkeypatch.setattr(fcntl, "flock", interrupted)
     before = open_descriptors()
 
     with pytest.raises(KeyboardInterrupt):
-        lease_unleased.hold_reachable_locks(
-            case.registry.directory, case.workload, wait=True
-        )
+        hold_reachable_locks(case.registry.directory, case.workload, wait=True)
 
+    monkeypatch.undo()
     assert taken, "no lock was held when the wait was interrupted"
     assert open_descriptors() == before, "a descriptor was left open"
     _assert_every_lock_is_free(case.registry)
 
 
-def test_a_lock_that_cannot_be_taken_is_closed_and_passed_over(
+def test_a_lock_that_cannot_be_taken_is_reported_to_the_caller(
     case: _Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An ``flock`` failure other than contention keeps no descriptor."""
+    """An ``flock`` failure that may hide a holder is an answer, not silence."""
     monkeypatch.setattr(
-        lease_unleased, "flock_descriptor", lambda *_, **__: LeaseStatus.UNKNOWN
+        fcntl, "flock", fail_with_os_error("no locks available", errno.ENOLCK)
     )
     before = open_descriptors()
 
-    outcome = lease_unleased.hold_reachable_locks(
-        case.registry.directory, case.workload, wait=True
-    )
+    held = hold_reachable_locks(case.registry.directory, case.workload, wait=True)
 
-    assert outcome == (LeaseStatus.ACQUIRED, []), "an unlocked file was reported held"
+    assert held.status is LeaseStatus.UNKNOWN, "an unlocked tree was reported held"
+    assert not held.descriptors, "a descriptor was handed back"
+    assert "no locks available" in held.reason, "the reason was not given"
     assert open_descriptors() == before, "a descriptor was left open"
 
 
@@ -172,21 +170,20 @@ def test_an_unsafe_lock_entry_does_not_stop_the_other_trees(case: _Case) -> None
     name = f"{digest(reclaim_unit(case.units[0]))}.lock"
     (case.registry.directory / name).mkdir()
 
-    status, held = lease_unleased.hold_reachable_locks(
-        case.registry.directory, case.workload, wait=False
-    )
-    for descriptor in held:
+    held = hold_reachable_locks(case.registry.directory, case.workload, wait=False)
+    for descriptor in held.descriptors:
         os.close(descriptor)
 
     files = [p for p in case.registry.directory.glob("*.lock") if p.is_file()]
-    assert status is LeaseStatus.ACQUIRED, "an unsafe entry stopped the start"
+    assert held.status is LeaseStatus.ACQUIRED, "an unsafe entry stopped the start"
     assert files, "no other tree was locked"
-    assert len(held) == len(files), "a lockable tree was not held"
+    assert len(held.descriptors) == len(files), "a lockable tree was not held"
+    assert len(held.skipped) == 1, "the skipped lock was not reported"
 
 
 @pytest.mark.parametrize("fault", ["registry-is-a-file", "unresolvable"])
 def test_nothing_reachable_holds_nothing(case: _Case, fault: str) -> None:
-    """With no registry, or no directory that can be named, there is no lock."""
+    """No registry means no lock; ``--config`` alone does not mean that."""
     workload = case.workload
     if fault == "registry-is-a-file":
         case.registry.directory.parent.mkdir(parents=True)
@@ -194,11 +191,13 @@ def test_nothing_reachable_holds_nothing(case: _Case, fault: str) -> None:
     else:
         workload = workload._replace(command=["cargo", "build", "--config", "a=b"])
 
-    outcome = lease_unleased.hold_reachable_locks(
-        case.registry.directory, workload, wait=False
-    )
+    held = hold_reachable_locks(case.registry.directory, workload, wait=False)
+    for descriptor in held.descriptors:
+        os.close(descriptor)
 
-    assert outcome == (LeaseStatus.ACQUIRED, []), fault
+    assert held.status is LeaseStatus.ACQUIRED, fault
+    assert bool(held.descriptors) is (fault == "unresolvable"), fault
+    assert bool(held.skipped) is (fault == "registry-is-a-file"), fault
 
 
 @pytest.mark.parametrize("kind", ["directory", "fifo"])
@@ -214,7 +213,12 @@ def test_a_journal_that_is_not_a_file_is_reported_and_left_alone(
     else:
         journal.mkdir()
     try:
-        lease_unleased.record_unleased(journal, RefusalClass.UNRESOLVED, "why")
+        record_unleased(
+            journal,
+            RefusalClass.UNRESOLVED,
+            "why",
+            now=lambda: dt.datetime.now(dt.UTC),
+        )
         received = b"" if reader is None else os.read(reader, 4096)
     finally:
         if reader is not None:
@@ -234,11 +238,11 @@ def test_an_inherited_lease_that_cannot_be_passed_on(
     *,
     unleased: bool,
 ) -> None:
-    """It refuses by default, runs with the option, and keeps no lease either way."""
+    """Locks that cannot reach the workload protect nothing, so nothing starts."""
     outer = case.registry.acquire_shared(case.units[0])[1]
     assert outer is not None, "the outer lease was not granted"
     os.environ[LEASE_FDS_VARIABLE] = str(outer.descriptors[0])
-    monkeypatch.setattr(lease_launcher, "inherit_descriptors", lambda _: False)
+    monkeypatch.setattr(lease_handoff, "inherit_descriptors", lambda _: False)
     ran = case.journal.with_name("ran")
     write = f"from pathlib import Path; Path({str(ran)!r}).write_text('ran')"
     options = [_OPTION, str(case.journal)] if unleased else []
@@ -247,11 +251,11 @@ def test_an_inherited_lease_that_cannot_be_passed_on(
     finally:
         outer.release()
 
-    assert status == (0 if unleased else lease_launcher.EXIT_REFUSED), status
-    assert ran.exists() is unleased, "the wrong invocation started the workload"
-    assert "inherited build-tree lease" in capfd.readouterr().err, (
-        "the hand-off failure was not named"
-    )
+    assert status == lease_launcher.EXIT_REFUSED, status
+    assert not ran.exists(), "the workload started without its locks"
+    assert not case.journal.exists(), "a refused start was journalled"
+    expected = "held build-tree locks" if unleased else "inherited build-tree lease"
+    assert expected in capfd.readouterr().err, "the hand-off failure was not named"
     _assert_every_lock_is_free(case.registry)
 
 

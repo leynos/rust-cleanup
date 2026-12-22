@@ -169,12 +169,14 @@ def test_the_callers_other_descriptors_reach_the_workload(tmp_path: Path) -> Non
     """A descriptor the caller passed, such as a jobserver's, is not closed."""
     read_end, write_end = os.pipe()
     try:
-        completed = _run_launcher(
-            tmp_path,
-            [sys.executable, "-c", f"import os; os.write({write_end}, b'here')"],
-            pass_fds=(write_end,),
-        )
-        os.close(write_end)
+        try:
+            completed = _run_launcher(
+                tmp_path,
+                [sys.executable, "-c", f"import os; os.write({write_end}, b'here')"],
+                pass_fds=(write_end,),
+            )
+        finally:
+            os.close(write_end)
         received = os.read(read_end, 4)
     finally:
         os.close(read_end)

@@ -25,6 +25,7 @@ instead; see :mod:`rust_cleanup.lease_unleased`.
 
 import contextlib
 import dataclasses
+import datetime as dt
 import os
 import typing as typ
 from pathlib import Path
@@ -32,14 +33,12 @@ from pathlib import Path
 from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
-    child_environment,
-    inherit_descriptors,
+    handoff_environment,
     inherited_descriptors,
-    inherited_lease_descriptors,
     listed_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
-from rust_cleanup.lease_lock import close_all
+from rust_cleanup.lease_lock_targets import Workload
 from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
@@ -49,12 +48,7 @@ from rust_cleanup.lease_refusal import (
 )
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
-from rust_cleanup.lease_unleased import (
-    Workload,
-    announce,
-    hold_reachable_locks,
-    record_unleased,
-)
+from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
 from rust_cleanup.lease_workload import start_workload
 from rust_cleanup.reclaim import LeaseStatus
 
@@ -65,6 +59,17 @@ EXIT_REFUSED = 2
 
 # Named so the call site reads as a policy choice rather than a bare flag.
 _NOT_INHERITED = False
+
+
+def _utc_now() -> dt.datetime:
+    """Return the current time in UTC.
+
+    Returns
+    -------
+    datetime.datetime
+        An aware timestamp.
+    """
+    return dt.datetime.now(dt.UTC)
 
 
 def _acquire_all(
@@ -153,18 +158,16 @@ def _run(
             "cannot pass the build-tree lease to the workload",
             held=leases,
         )
-    inherited = inherited_lease_descriptors(execution.environment, lock_directory)
-    if not inherit_descriptors(inherited):
+    environment = handoff_environment(execution.environment, lock_directory, own)
+    if environment is None:
         return _refuse(
             execution,
             RefusalClass.DESCRIPTOR_HANDOFF,
             "cannot pass an inherited build-tree lease to the workload",
             held=leases,
         )
-    descriptors = tuple(dict.fromkeys((*inherited, *own)))
-    environment_for_child = child_environment(execution.environment, descriptors)
     _withhold(execution.channel.descriptor)
-    return start_workload(execution.command, environment_for_child)
+    return start_workload(execution.command, environment)
 
 
 def _withhold(descriptor: int | None) -> None:
@@ -204,51 +207,15 @@ def _refuse(
         # Typed so that static analysis can follow the call to the channel.
         channel: RefusalChannel = execution.channel
         return channel.report(refusal, message, EXIT_REFUSED)
-    return _start_unleased(execution, journal, refusal, message)
-
-
-def _start_unleased(
-    execution: _Execution, journal: Path, refusal: RefusalClass, message: str
-) -> int:
-    """Record the refusal and exec the workload, holding what can be held.
-
-    The output directories are resolved afresh, because they may be what
-    changed.
-
-    Returns
-    -------
-    int
-        A refusal status for a held tree the caller would not wait for, or a
-        start-failure status.
-    """
     registry = execution.registry or LeaseRegistry()
-    cwd = execution.cwd
-    # A working directory removed while the launcher waited has no new name.
-    with contextlib.suppress(OSError):
-        cwd = Path.cwd()
-    status, descriptors = hold_reachable_locks(
+    start = UnleasedStart(
+        journal,
+        Workload(execution.command, execution.environment, execution.cwd),
         registry.directory,
-        Workload(execution.command, execution.environment, cwd),
-        wait=execution.wait,
+        execution.wait,
+        execution.now,
     )
-    if status is LeaseStatus.BUSY:
-        busy, explanation = _describe(status)
-        return execution.channel.report(busy, explanation, EXIT_REFUSED)
-    # The workload is about to start, so the reason must not say otherwise.
-    reason = message.removeprefix("refusing to start: ")
-    announce(refusal, reason)
-    record_unleased(journal, refusal, reason)
-    environment = execution.environment
-    if descriptors and inherit_descriptors(descriptors):
-        inherited = inherited_lease_descriptors(environment, registry.directory)
-        environment = child_environment(
-            environment, tuple(dict.fromkeys((*inherited, *descriptors)))
-        )
-    try:
-        return start_workload(execution.command, environment)
-    finally:
-        # Reached only when the start failed; a started workload keeps them.
-        close_all(descriptors)
+    return start_unleased(start, refusal, message, refused_status=EXIT_REFUSED)
 
 
 def _describe(status: LeaseStatus) -> tuple[RefusalClass, str]:
@@ -346,6 +313,8 @@ class _Execution:
         Whether to wait for an exclusive holder instead of refusing.
     unleased_journal : pathlib.Path | None
         Journal for a refusal the workload runs past, or ``None`` to refuse.
+    now : collections.abc.Callable[[], datetime.datetime]
+        Clock the journal is stamped with.
     """
 
     command: cabc.Sequence[str]
@@ -356,6 +325,7 @@ class _Execution:
     channel: RefusalChannel
     wait: bool = True
     unleased_journal: Path | None = None
+    now: cabc.Callable[[], dt.datetime] = _utc_now
 
 
 def _execute(execution: _Execution) -> int:

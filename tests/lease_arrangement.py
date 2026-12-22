@@ -7,6 +7,7 @@ tree" precondition and the redirection race have one definition.
 """
 
 import contextlib
+import fcntl
 import os
 import typing as typ
 from pathlib import Path
@@ -197,3 +198,27 @@ def _is_waiter(line: str, pid: int, identity: str) -> bool:
     if "->" not in fields:
         return False
     return str(pid) in fields and identity in fields
+
+
+def exclusive_is_refused(lock: Path) -> bool:
+    """Try the cleaner's lock from an independent descriptor, then drop it.
+
+    Parameters
+    ----------
+    lock : pathlib.Path
+        Lock file, created if nothing has yet.
+
+    Returns
+    -------
+    bool
+        Whether another holder stands in the way.
+    """
+    descriptor = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    else:
+        return False
+    finally:
+        os.close(descriptor)

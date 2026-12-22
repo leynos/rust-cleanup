@@ -18,7 +18,6 @@ from fault_support import refuse_set_inheritable
 from lease_arrangement import (
     exclusive_tree,
     hold_exclusive,
-    incompatible_registry,
     launcher_registry,
     redirect_output_on_acquisition,
     wait_until_blocked,
@@ -250,40 +249,6 @@ def test_a_busy_tree_is_never_started_unleased(case: _Case, fault: str) -> None:
     assert not case.ran.exists(), "the workload started against a held tree"
 
 
-def test_an_unleased_workload_still_protects_what_it_can(case: _Case) -> None:
-    """Reachable lock files are held shared for the unleased workload."""
-    registry = incompatible_registry(case.tmp_path)
-    probe = (
-        "import fcntl, os, sys\n"
-        "descriptors = os.environ['RUST_CLEANUP_LEASE_FDS'].split(',')\n"
-        "for value in descriptors:\n"
-        "    fcntl.flock(int(value), fcntl.LOCK_SH | fcntl.LOCK_NB)\n"
-    )
-
-    completed = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed interpreter and script.
-        [
-            sys.executable,
-            "-c",
-            LAUNCHER,
-            _OPTION,
-            str(case.journal),
-            "--",
-            sys.executable,
-            "-c",
-            probe,
-        ],
-        cwd=case.workspace,
-        env=launcher_environment(case.tmp_path, case.workspace),
-        timeout=LAUNCHER_TIMEOUT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert list(registry.directory.glob("*.lock")), "no lock was held"
-
-
 def test_an_empty_workload_is_still_refused(case: _Case) -> None:
     """There is nothing to start, so the refusal stands."""
     status = main([_OPTION, str(case.journal)])
@@ -374,10 +339,10 @@ def test_changed_output_settings_run_unleased(
     assert list(locks), "the redirected trees were not held"
 
 
-def test_a_failed_descriptor_hand_off_runs_unleased(in_process: _Case) -> None:
-    """A lease that cannot be inherited does not stop the workload."""
+def test_a_failed_descriptor_hand_off_still_refuses(in_process: _Case) -> None:
+    """Locks that cannot be inherited would close at exec and protect nothing."""
     with mock.patch.object(os, "set_inheritable", refuse_set_inheritable):
         status = _run_in_process(in_process)
 
-    assert status == 7, "the workload did not run"
-    assert in_process.classes() == ["descriptor-handoff"], "wrong class"
+    assert status == EXIT_REFUSED, "the workload ran without its locks"
+    assert not in_process.classes(), "a refused start was journalled"

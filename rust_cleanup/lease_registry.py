@@ -283,7 +283,7 @@ class LeaseRegistry:
         """
         descriptors: list[int] = []
         for target in targets:
-            descriptor = self.open_lock(target, directory_fd)
+            descriptor = self._open_lock(target, directory_fd)
             if descriptor is None:
                 _close_all(descriptors)
                 return LeaseStatus.UNKNOWN, []
@@ -356,7 +356,7 @@ class LeaseRegistry:
         return create_marker_at(directory_fd)
 
     @staticmethod
-    def open_lock(unit: Path, directory_fd: int) -> int | None:
+    def _open_lock(unit: Path, directory_fd: int) -> int | None:
         """Open and validate the persistent lock, tightening its mode.
 
         Returns

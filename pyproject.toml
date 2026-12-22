@@ -371,6 +371,15 @@ package = true
 
 
 [[tool.duplication_gate.allow]]
+unit = "tests/test_private_directory.py"
+reason = "Two one-line refusals of an untrusted ancestor, each with its own arrangement and message; there is no logic to share."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/cargo_locks.py", "rust_cleanup/lease_unleased_locks.py"]
+reason = "Both modules open and flock files, so they import the same standard-library names; the import block holds no duplicated algorithm."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_unleased.py", "tests/test_sweep_enrolment.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+[[tool.duplication_gate.allow]]
 members = ["tests/test_observability_secrecy.py", "tests/test_observability_sweep.py"]
 reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_secrecy.py:41-52, tests/test_observability_sweep.py:32-43. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]

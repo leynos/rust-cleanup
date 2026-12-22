@@ -57,7 +57,7 @@ def prepare_private_directory(directory: Path) -> bool:
         return False
     if not stat.S_ISDIR(status.st_mode) or status.st_uid != os.geteuid():
         return False
-    if not _ancestors_are_trusted(directory):
+    if not ancestors_are_trusted(directory):
         return False
     if is_private_directory(directory):
         return True
@@ -119,7 +119,7 @@ def _is_private_status(status: os.stat_result) -> bool:
     return not status.st_mode & 0o077
 
 
-def _ancestors_are_trusted(directory: Path) -> bool:
+def ancestors_are_trusted(directory: Path) -> bool:
     """Report whether no ancestor can be renamed by another account.
 
     An ancestor that others may write to, and that is not sticky, lets a local
@@ -164,4 +164,4 @@ def is_trusted_private_directory(directory: Path) -> bool:
     bool
         Whether the directory is private, owned, and beneath trusted ancestors.
     """
-    return is_private_directory(directory) and _ancestors_are_trusted(directory)
+    return is_private_directory(directory) and ancestors_are_trusted(directory)
