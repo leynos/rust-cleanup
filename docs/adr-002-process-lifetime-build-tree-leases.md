@@ -311,3 +311,47 @@ What this changes for a caller:
 - `SIGPIPE` and `SIGXFSZ` are restored to their defaults, because CPython
   ignores them and an ignored signal stays ignored across exec.
 - The launcher's own buffered output is flushed before exec.
+
+## Addendum: 2026-12-22 (unleased start on refusal)
+
+A wrapper that stands in front of every `cargo` must not stop a build because a
+lease cannot be taken. It cannot do that from outside: `--print-units` finds
+only the resolution refusals, so an unusable registry passes it and the real
+run then exits 2 without starting Cargo, and reading `--refusal-fd` needs a
+surviving parent, which exec removed.
+
+`--unleased-on-refusal JOURNAL` is the opt-in answer. The launcher appends
+`<time> kind=refused pid=<pid> class=<class> detail=<reason>` to the journal,
+says so on standard error, and execs the workload. The default stays
+fail-closed. The option excludes `--refusal-fd`, because a marker means that
+the workload did not start. A journal that cannot be written is reported and
+does not stop the workload.
+
+One rule holds in every class: the workload is not started while an exclusive
+holder has a tree that can be named. Before an unleased start the launcher
+resolves the output directories afresh, takes a shared lock on every lock file
+it can reach for them, waits for a cleaner that holds one, and lets the
+workload inherit the locks. It does this without requiring the version marker
+to match, so a cleaner from another release is still waited for.
+
+| Class                  | With the option                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `unresolved`           | Runs. No tree can be named, so there is no lock to wait for.                         |
+| `registry-unavailable` | Runs, holding every lock file that can still be reached.                             |
+| `busy`                 | Refuses. It arises only with `--no-wait`, and a held tree is never started unleased. |
+| `environment-changed`  | Runs, holding the locks of the directories as they are now.                          |
+| `descriptor-handoff`   | Runs. The leases already held stay held until exec, so no cleaner holds a tree then. |
+
+_Table 2: What each refusal class does with `--unleased-on-refusal`._
+
+An empty command line is still refused, since there is nothing to run.
+
+The accepted gap: an unleased workload may not be visible to the cleaner, and
+only the cleaner's process, Cargo-lock and activity checks then protect its
+tree. That is the protection an unwrapped build has, and the journal line makes
+it countable. Re-running the lease protocol after `environment-changed` was
+rejected, because a directory that keeps moving would never start the build.
+
+Appending to the launcher's own journal was chosen over running a
+caller-supplied reporting command, which would put a second program, and its
+failures and delays, between the caller and the build.

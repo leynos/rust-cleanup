@@ -167,6 +167,8 @@ Tests script the ports instead of patching module attributes.
   `RUST_CLEANUP_LEASE_FDS` entries without registry validation; the launcher
   uses that list for the marker collision check, so a descriptor the caller
   listed is refused as a marker even when the registry cannot confirm it.
+  `lease_arguments.py` parses the command line, and `lease_unleased.py` holds
+  reachable locks and writes the journal for `--unleased-on-refusal`.
   `lease_revalidation.py` owns the pre-execution working-directory, output, and
   environment checks and the `Refusal` value; `lease_refusal.py` is the
   launcher-only refusal marker: the `RefusalClass` values, the bounded
@@ -323,6 +325,10 @@ Keep the following boundaries when changing it:
   `RUST_CLEANUP_LEASE_FDS` (validated or merely listed) or one acquired here —
   is refused before the workload starts because writing into a registry lock
   file would corrupt it.
+- Every refusal site goes through `lease_launcher._refuse`, so that
+  `--unleased-on-refusal` covers it; `busy` alone reports directly, because a
+  held tree is never started unleased. A new refusal class must decide which it
+  is.
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. A listed lock is held, but an unlisted one may
   have been skipped by a read that resumed after other processes changed the

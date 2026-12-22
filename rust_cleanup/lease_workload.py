@@ -65,14 +65,14 @@ def start_workload(
     try:
         return replace_process(command, environment)
     except FileNotFoundError:
-        _say(f"command not found: {command[0]}")
+        say(f"command not found: {command[0]}")
         return EXIT_NOT_FOUND
     except PermissionError:
-        _say(f"command is not executable: {command[0]}")
+        say(f"command is not executable: {command[0]}")
         return EXIT_NOT_EXECUTABLE
     except OSError as error:
         if error.errno == errno.ENOEXEC:
-            _say(f"command has an unrecognized executable format: {command[0]}")
+            say(f"command has an unrecognized executable format: {command[0]}")
             return EXIT_NOT_EXECUTABLE
         raise
 
@@ -107,7 +107,17 @@ def replace_process(
             signal.signal(number, handler)
 
 
-def _say(message: str) -> None:
-    """Write one diagnostic line, ignoring a closed standard error."""
+def say(message: str) -> None:
+    """Write one launcher diagnostic, ignoring a closed standard error.
+
+    Parameters
+    ----------
+    message : str
+        Text to report, without the launcher's name prefix.
+
+    Examples
+    --------
+    >>> say("starting")
+    """
     with contextlib.suppress(OSError, ValueError):
         print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)

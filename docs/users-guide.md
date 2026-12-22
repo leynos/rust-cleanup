@@ -782,6 +782,39 @@ launcher; the parser reports the bad argument on standard error. A caller that
 does not pass `--refusal-fd` sees the earlier behaviour unchanged, and
 `--print-units` remains a valid pre-check for the `unresolved` class.
 
+### Run a build even when a lease cannot be taken
+
+The launcher refuses by default, so that no managed build writes a tree the
+cleaner cannot see is in use. A wrapper that stands in front of every build may
+prefer the build to run:
+
+```bash
+rust-cleanup-lease --unleased-on-refusal "$HOME/.local/state/unleased.log" -- cargo build
+```
+
+On a refusal the launcher appends one line to that file, prints the reason and
+`starting the workload without a lease (<class>)` on standard error, and execs
+the workload:
+
+```text
+2026-12-22T10:15:00Z kind=refused pid=4211 class=registry-unavailable detail=refusing to start: ...
+```
+
+The reason is cut to 200 printable ASCII characters. The line holds no command
+line, but a reason can quote a configured path or alias name. The launcher
+creates the file and its directory, and does not rotate it. If it cannot write
+the line, it says so and runs the workload anyway.
+
+A held tree is not a reason to run unleased. The launcher still waits for a
+cleaner, including one whose registry it cannot otherwise use, and with
+`--no-wait` a held tree is still refused with status 2. Every class except
+`busy` runs; an empty command line is refused. An unleased build is protected
+only by the cleaner's process and activity checks, unless the launcher could
+still hold lock files for its trees.
+
+The option cannot be combined with `--refusal-fd`, and has no effect with
+`--print-units`.
+
 ### Lifetime and supervisors
 
 The launcher leases the target and build directories together with every
