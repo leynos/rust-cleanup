@@ -143,7 +143,7 @@ def _checked_lock(lock: Path) -> os.stat_result | None:
     ------
     FileNotFoundError
         If the lock file does not exist.
-    """  # ruff: ignore[docstring-extraneous-exception] - open_regular_file raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - open_regular_file raises it.
     opened = open_regular_file(lock, require_owner=True)
     if opened is None:
         return None

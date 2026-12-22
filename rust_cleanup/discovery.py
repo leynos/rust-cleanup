@@ -225,7 +225,7 @@ def _decline(
     ------
     OSError
         If the layout cannot be established.
-    """  # ruff: ignore[docstring-extraneous-exception] - classify raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
     base = cargo_layout.classify(path, entries, marked=CACHEDIR_TAG in files)
     if base is None:
         return None, True
@@ -268,7 +268,7 @@ def decline_reason(
     OSError
         If the directory cannot be read, so the caller treats an uninspectable
         candidate as protected rather than as absent evidence.
-    """  # ruff: ignore[docstring-extraneous-exception] - classify raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
     base = cargo_layout.classify(directory, marked=is_cache_dir(directory))
     return _apply_fallback(directory, base, fallback_check)
 

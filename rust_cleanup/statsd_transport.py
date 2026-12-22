@@ -94,7 +94,7 @@ class UdpSender:
         OSError
             If the endpoint has not been resolved and cannot be, or the
             datagram cannot be sent.
-        """  # ruff: ignore[docstring-extraneous-exception] - raised by socket calls.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by socket calls.
         self.resolve()
         family, address = self.address
         with socket.socket(family, socket.SOCK_DGRAM) as datagram:
@@ -111,7 +111,7 @@ class UdpSender:
         ------
         OSError
             If the endpoint cannot be resolved.
-        """  # ruff: ignore[docstring-extraneous-exception] - raised by _resolve.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _resolve.
         if self._address is None and not self._resolution_failed:
             self._address = self._resolve()
 
@@ -187,7 +187,7 @@ def _resolve_within(endpoint: StatsdEndpoint, budget_seconds: float) -> Address:
     OSError
         If the host cannot be resolved within the budget, including a name that
         cannot be encoded.
-    """  # ruff: ignore[docstring-extraneous-exception] - raised by the helpers.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by the helpers.
     if _is_numeric_host(endpoint.host):
         # A dotted-quad literal becomes an address directly; no resolver, and
         # so no lookup that could stall startup, is involved.
@@ -253,7 +253,7 @@ def _resolve_or_abandon(endpoint: StatsdEndpoint, budget_seconds: float) -> Addr
         """Record the resolved address or the raised failure."""
         try:
             outcome.append(_lookup(endpoint))
-        except BaseException as error:  # ruff: ignore[blind-except] - reported below.
+        except BaseException as error:  # ruff: ignore[catch-exception-or-base-exception] - reported below.
             outcome.append(error)
 
     worker = threading.Thread(target=lookup, name="statsd-resolve", daemon=True)
@@ -301,7 +301,7 @@ def datagram_sender(endpoint: StatsdEndpoint) -> DatagramSender:
     >>> sender = datagram_sender(StatsdEndpoint("127.0.0.1", 9125))
     >>> callable(sender.send)
     True
-    """  # ruff: ignore[docstring-extraneous-exception] - raised by UdpSender.resolved.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by UdpSender.resolved.
     sender = UdpSender(endpoint)
     sender.resolve()
     return sender

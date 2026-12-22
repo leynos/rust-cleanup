@@ -153,7 +153,7 @@ class RecordingSink:
 class InactiveBuilds:
     """A deterministic detector that protects nothing."""
 
-    def detect(  # ruff: ignore[no-self-use] - implements the ActiveBuildDetector protocol.
+    def detect(  # ruff: ignore[unused-self] - implements the ActiveBuildDetector protocol.
         self, target_path: Path
     ) -> BuildStatus:
         """Return ``FREE`` for every target path.

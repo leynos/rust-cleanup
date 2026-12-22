@@ -83,7 +83,7 @@ def _plain_directories(directory: Path) -> list[Path]:
     ------
     OSError
         If the directory cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - os.scandir raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - os.scandir raises it.
     with os.scandir(directory) as entries:
         return [
             Path(entry.path) for entry in entries if entry.is_dir(follow_symlinks=False)
@@ -108,7 +108,7 @@ def _profile_directories(candidate: Path) -> list[Path]:
     ------
     OSError
         If a directory that would be inspected cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - _plain_directories raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _plain_directories raises it.
     profiles: list[Path] = []
     for child in _plain_directories(candidate):
         profiles.append(child)
@@ -212,7 +212,7 @@ class FileLockProbe:
     observation, not a lease held across a later deletion.
     """
 
-    def holds_lock(  # ruff: ignore[no-self-use] - implements the LockProbe protocol.
+    def holds_lock(  # ruff: ignore[unused-self] - implements the LockProbe protocol.
         self, candidate: Path
     ) -> bool | None:
         """Report whether ``candidate`` is held by a running build.

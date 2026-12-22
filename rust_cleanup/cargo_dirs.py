@@ -142,7 +142,7 @@ def _resolve_setting(
     ------
     LeaseIdentityError
         If the value uses an unsupported template.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     value = (
         _substitute_workspace_root(setting.value, workspace)
         if expand_template
@@ -326,7 +326,7 @@ def resolve_build_directories(
         If ``--config`` could override an output directory, an ``env`` wrapper
         changes directory ambiguously, or no identity can be established
         without guessing.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     return _directories_from_context(_context(cwd, arguments, environment))
 
 
@@ -359,7 +359,7 @@ def build_lease_units(
     ------
     LeaseIdentityError
         If the directories cannot be resolved.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     context = _context(cwd, arguments, environment)
     directories = _directories_from_context(context)
     target_names = _named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS)

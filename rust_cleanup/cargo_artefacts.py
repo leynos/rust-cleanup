@@ -217,7 +217,7 @@ def has_fingerprint_record(profile: Path) -> bool:
     >>> from pathlib import Path
     >>> has_fingerprint_record(Path("/nonexistent/debug"))
     False
-    """  # ruff: ignore[docstring-extraneous-exception] - child_directories raises.
+    """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
     return any(_holds_fingerprint_record(record) for record in records)
 
@@ -240,7 +240,7 @@ def has_rustc_output(profile: Path) -> bool:
     ------
     OSError
         If the dependency directory cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - regular_files raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
     deps = profile / "deps"
     if any(
         read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
@@ -275,7 +275,7 @@ def has_incremental_session(profile: Path) -> bool:
     ------
     OSError
         If a directory that could supply the evidence cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - child_directories raises.
+    """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     incremental = profile / "incremental"
     return any(
         _holds_session(session)
@@ -324,7 +324,7 @@ def profile_families(profile: Path) -> frozenset[str]:
     >>> from pathlib import Path
     >>> sorted(profile_families(Path("/nonexistent/debug")))
     []
-    """  # ruff: ignore[docstring-extraneous-exception] - helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - helpers raise it.
     found: set[str] = set()
     if has_fingerprint_record(profile):
         found.add(FAMILY_FINGERPRINT)

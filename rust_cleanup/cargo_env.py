@@ -107,7 +107,7 @@ def apply_env(
     ------
     LeaseIdentityError
         If an option is not supported or names a conflicting directory.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     options = _EnvOptions()
     index = _collect_env_options(words, index, options)
     _apply_environment(options, environment)
@@ -233,7 +233,7 @@ def _option_argument(words: list[str], index: int, spec: _OptionSpec, word: str)
     ------
     LeaseIdentityError
         If a separate value is missing.
-    """  # ruff: ignore[docstring-extraneous-exception] - option_value raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - option_value raises it.
     return spec.value if spec.value is not None else option_value(words, index, word)
 
 

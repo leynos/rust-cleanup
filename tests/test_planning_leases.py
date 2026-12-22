@@ -111,7 +111,7 @@ def test_the_planner_accepts_a_read_only_inspector(tmp_path: Path) -> None:
             return LeaseStatus.ACQUIRED
 
         @contextlib.contextmanager
-        def inspection_pass(self) -> cabc.Iterator[None]:
+        def inspection_pass(self) -> cabc.Generator[None]:
             """Scope a pass with no cached state.
 
             Yields

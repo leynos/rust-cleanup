@@ -53,7 +53,7 @@ def hold_exclusive(registry: LeaseRegistry, target: Path) -> Lease:
 
 
 @contextlib.contextmanager
-def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Iterator[Lease]:
+def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Generator[Lease]:
     """Hold one exclusive lease on ``target`` for the duration of the block.
 
     Parameters
