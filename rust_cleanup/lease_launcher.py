@@ -193,8 +193,8 @@ def _refuse(
 
     A refusal releases the leases before it reports, so waiting for a caller
     that never reads its marker pipe cannot hold them; a duplicate release from
-    the caller's ``finally`` is harmless. An unleased start keeps them, so no
-    cleaner can take those trees before the workload is running.
+    the caller's ``finally`` is harmless. An unleased start keeps them until
+    exec, and takes its own locks first.
 
     Returns
     -------

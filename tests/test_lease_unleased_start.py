@@ -53,7 +53,7 @@ def _launch(tmp_path: Path, *arguments: str) -> subprocess.CompletedProcess[str]
     )
 
 
-def test_an_unrecognised_executable_is_reported_not_raised(tmp_path: Path) -> None:
+def test_an_unrecognized_executable_is_reported_not_raised(tmp_path: Path) -> None:
     """``ENOEXEC`` gets the shell's status on the unleased path too."""
     program = tmp_path / "program"
     program.write_bytes(b"\x00\x01\x02")

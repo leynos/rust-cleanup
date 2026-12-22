@@ -167,16 +167,17 @@ Tests script the ports instead of patching module attributes.
   `RUST_CLEANUP_LEASE_FDS` entries without registry validation; the launcher
   uses that list for the marker collision check, so a descriptor the caller
   listed is refused as a marker even when the registry cannot confirm it.
-  `lease_arguments.py` parses the command line, and `lease_unleased.py` holds
-  reachable locks and writes the journal for `--unleased-on-refusal`.
-  `lease_revalidation.py` owns the pre-execution working-directory, output, and
-  environment checks and the `Refusal` value; `lease_refusal.py` is the
-  launcher-only refusal marker: the `RefusalClass` values, the bounded
-  `refusal=<class>` line, the `--refusal-fd` argument check, and the lease-file
-  collision check. `lease_workload.py` execs the workload and maps a start
-  failure to its shell-style status. `atomic_publish.py` owns the
-  temporary-write and exclusive-link helpers shared by the marker and sidecar
-  writers.
+  `lease_arguments.py` parses the command line. For `--unleased-on-refusal`,
+  `lease_unleased.py` starts the workload, `lease_lock_targets.py` names the
+  trees, `lease_unleased_locks.py` decides which locks may be skipped, and
+  `lease_journal.py` records the run. `lease_revalidation.py` owns the
+  pre-execution working-directory, output, and environment checks and the
+  `Refusal` value; `lease_refusal.py` is the launcher-only refusal marker: the
+  `RefusalClass` values, the bounded `refusal=<class>` line, the `--refusal-fd`
+  argument check, and the lease-file collision check. `lease_workload.py` execs
+  the workload and maps a start failure to its shell-style status.
+  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
+  shared by the marker and sidecar writers.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
@@ -339,6 +340,10 @@ Keep the following boundaries when changing it:
   `--unleased-on-refusal` covers it; `busy` alone reports directly, because a
   held tree is never started unleased. A new refusal class must decide which it
   is.
+- An unleased start skips a lock only when no cleaner could be holding it. Add
+  an errno to the skipping sets in `lease_unleased_locks.py` only with an
+  argument that the cleaner's own open or `flock` must fail the same way
+  ([ADR 002](adr-002-process-lifetime-build-tree-leases.md#the-lock-rule)).
 - The planner's lease query is read-only: it reads the kernel lock table and
   creates no registry state. A listed lock is held, but an unlisted one may
   have been skipped by a read that resumed after other processes changed the

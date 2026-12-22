@@ -1169,8 +1169,9 @@ unchanged.
 
 `--unleased-on-refusal` is the opt-in exception to refusing: the launcher
 records the refusal in the named journal and execs the workload, after waiting
-for and holding every lock file it can still reach for the workload's trees. A
-held tree is never started unleased
+for and holding every lock file it can still reach for the workload's trees. It
+skips a lock only when no cleaner could be holding it, and otherwise waits or
+refuses. A held tree is never started unleased
 ([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-22-unleased-start-on-refusal)).
 
 The launcher is installed as a console script and is intended for the

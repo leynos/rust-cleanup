@@ -134,14 +134,13 @@ Use option C with a process-lifetime `flock` protocol.
 
 ### Supervisor lifetime contract
 
-The launcher takes the shared leases and then execs the workload with the open
-descriptors inherited, so no launcher process remains. `flock` releases a lock
-when the last descriptor for that open file description closes, so:
+The launcher holds the shared leases itself and passes the open descriptors to
+the workload it execs. `flock` releases a lock when the last descriptor for
+that open file description closes, so:
 
-- normal completion releases when the workload and every process that inherited
-  its descriptors have exited;
-- killing the workload does not release the lease while a process it started
-  still holds a descriptor;
+- normal completion releases when the launcher and every child have exited;
+- a killed launcher does not release the lease while an inherited child still
+  runs;
 - killing every holder releases immediately, with no expiry inference.
 
 A deployment that supervises the workload through systemd should keep the
@@ -213,10 +212,9 @@ publication remain operator actions.
   to preserve the tree, but the protocol does not detect every alias.
 - The registry must be on a filesystem with working `flock`; unsupported
   capabilities are reported as unknown rather than as free.
-- The workload runs in the launcher's own process, so it stays in the caller's
-  process group, and an inherited descriptor can outlive it in a process it
-  started. A supervisor that cannot preserve that lifetime must not claim the
-  guarantee.
+- The launcher intentionally keeps the workload in the caller's process group
+  and lets an inherited descriptor outlive a killed launcher. A supervisor that
+  cannot preserve that lifetime must not claim the guarantee.
 
 ## Architectural rationale
 
@@ -300,6 +298,24 @@ rejected: it cannot forward `SIGKILL`, and it would have to reproduce process
 groups, stop and continue, terminal handling, and death by signal, each of
 which exec gives unchanged.
 
+This addendum supersedes wording above, which is left as accepted.
+
+- Under "Supervisor lifetime contract": "The launcher holds the shared leases
+  itself and passes the open descriptors to the workload it execs", with
+  "normal completion releases when the launcher and every child have exited"
+  and "a killed launcher does not release the lease while an inherited child
+  still runs". Now the launcher takes the shared leases and execs the workload
+  in its own process, so no launcher process remains to hold them. Normal
+  completion releases when the workload and every process that inherited its
+  descriptors have exited. Killing the workload does not release the lease
+  while a process it started still holds a descriptor. Killing every holder
+  still releases at once.
+- Under "Consequences": "The launcher intentionally keeps the workload in the
+  caller's process group and lets an inherited descriptor outlive a killed
+  launcher". Now the workload runs in the launcher's own process, so it stays
+  in the caller's process group, and an inherited descriptor can outlive it in
+  a process it started.
+
 What this changes for a caller:
 
 - Signals reach the workload, and death by signal is reported as such. The
@@ -324,25 +340,61 @@ surviving parent, which exec removed.
 `<time> kind=refused pid=<pid> class=<class> detail=<reason>` to the journal,
 says so on standard error, and execs the workload. The default stays
 fail-closed. The option excludes `--refusal-fd`, because a marker means that
-the workload did not start. A journal that cannot be written is reported and
-does not stop the workload.
+the workload did not start. A journal that cannot be written in full is
+reported and does not stop the workload.
 
-One rule holds in every class: the workload is not started while an exclusive
-holder has a tree that can be named. Before an unleased start the launcher
-resolves the output directories afresh, takes a shared lock on every lock file
-it can reach for them, waits for a cleaner that holds one, and lets the
-workload inherit the locks. It does this without requiring the version marker
-to match, so a cleaner from another release is still waited for.
+### The lock rule
+
+**An unleased start skips a lock only when no cleaner could be holding it. In
+every other case it waits or refuses.**
+
+Before an unleased start the launcher resolves the output directories afresh,
+takes a shared lock on every lock file that covers them, waits for a cleaner
+that holds one, and lets the workload inherit the locks. It does this without
+requiring the version marker to match, so a cleaner from another release is
+still waited for. It then resolves again and locks what is new, until the held
+set covers the current one; after four rounds it refuses.
+
+The cleaner locks only a regular file that it owns and could open for writing,
+in a registry directory it owns beneath ancestors that no other account can
+rename, on a filesystem with `flock`. The grouping of failures follows from
+that.
+
+| What the launcher meets                                                                                     | Result                             |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| No registry directory, or one the cleaner would reject                                                      | Skips                              |
+| A lock entry that is a symbolic link, not a regular file, or another user's                                 | Skips                              |
+| No lock file, and `ENOSPC`, `EDQUOT`, `EROFS`, `EACCES` or `EPERM` on creating it                           | Skips                              |
+| An existing lock file that cannot be opened for writing for one of those reasons                            | Locks it through a read-only open  |
+| `flock` reporting `EOPNOTSUPP` or `ENOSYS`                                                                  | Skips                              |
+| `EMFILE`, `ENFILE`, `ENOLCK`, `EIO` or any other errno, on the registry, a lock file, `flock` or resolution | Refuses with status 2 and says why |
+| Held locks that cannot be made inheritable                                                                  | Refuses with status 2              |
+| Output directories still changing after the last round                                                      | Refuses with status 2              |
+
+_Table 2: When an unleased start goes ahead without a lock._
+
+A skipped lock is named on standard error. Errors met while resolving paths
+that describe the paths themselves (`ENOENT`, `ENOTDIR`, `EISDIR`, `ELOOP`,
+`EACCES`, `EPERM`) leave the directory unresolved; they do not refuse.
+
+### What can be named
+
+When the invocation cannot be resolved, as with `--config`, an alias or an
+unsupported wrapper, the launcher still locks every output directory that it
+can name from the environment, the configuration files, the workspace,
+`--target-dir` and `--build-dir`. **A directory redirected only by `--config`,
+or only by an alias, is not covered.**
 
 | Class                  | With the option                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------ |
-| `unresolved`           | Runs. No tree can be named, so there is no lock to wait for.                         |
+| `unresolved`           | Runs, holding the locks of the directories that can still be named.                  |
 | `registry-unavailable` | Runs, holding every lock file that can still be reached.                             |
 | `busy`                 | Refuses. It arises only with `--no-wait`, and a held tree is never started unleased. |
 | `environment-changed`  | Runs, holding the locks of the directories as they are now.                          |
-| `descriptor-handoff`   | Runs. The leases already held stay held until exec, so no cleaner holds a tree then. |
+| `descriptor-handoff`   | Refuses if there are locks to pass on, and runs only if there are none.              |
 
-_Table 2: What each refusal class does with `--unleased-on-refusal`._
+_Table 3: What each refusal class does with `--unleased-on-refusal`, subject to
+the lock rule._
 
 An empty command line is still refused, since there is nothing to run.
 

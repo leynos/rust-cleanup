@@ -814,14 +814,28 @@ the workload:
 The reason is cut to 200 printable ASCII characters. The line holds no command
 line, but a reason can quote a configured path or alias name. The launcher
 creates the file and its directory, and does not rotate it. If it cannot write
-the line, it says so and runs the workload anyway.
+the line in full, it says so and runs the workload anyway.
 
 A held tree is not a reason to run unleased. The launcher still waits for a
 cleaner, including one whose registry it cannot otherwise use, and with
-`--no-wait` a held tree is still refused with status 2. Every class except
-`busy` runs; an empty command line is refused. An unleased build is protected
-only by the cleaner's process and activity checks, unless the launcher could
-still hold lock files for its trees.
+`--no-wait` a held tree is still refused with status 2. It goes ahead without a
+lock only when no cleaner could be holding that lock, and names each lock it
+skips on standard error.
+
+So a build can still be stopped, with status 2 and the reason, when the
+launcher cannot tell whether a cleaner holds a tree:
+
+- it has no file descriptors or lock records left (`EMFILE`, `ENFILE`,
+  `ENOLCK`), meets an I/O error, or meets any other error it cannot explain;
+- it cannot pass the locks it holds on to the workload;
+- the output settings keep changing while it locks them.
+
+With `--config`, an alias or an unsupported wrapper, the launcher locks the
+directories named by the environment, configuration files, the workspace,
+`--target-dir` and `--build-dir`. **A directory that only `--config` or an
+alias redirects is not covered.** An unleased build is protected only by the
+cleaner's process and activity checks, except for the trees whose locks the
+launcher holds. An empty command line is refused.
 
 The option cannot be combined with `--refusal-fd`, and has no effect with
 `--print-units`.
