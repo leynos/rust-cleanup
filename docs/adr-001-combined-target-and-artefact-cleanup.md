@@ -154,7 +154,9 @@ The profile guard is the per-group Cargo lock set that partial cleanup must
 acquire without waiting; roadmap 3.1.1 calls it a "profile mutation lease". It
 is distinct from the build-tree lease of ADR 002. The "lease" wording of
 roadmaps 4.2.1 and 4.2.2 and the contract file's `lease_state` field likewise
-mean the profile guard, and roadmap 1.1.2 decides whether to rename that field.
+mean the profile guard, and roadmap 1.1.2 decides whether to rename that field;
+[the note of 2026-12-24](#note-the-guard-field-in-the-case-file)
+records it.
 
 The guard holds one cumulative exclusion set of required and conditional locks,
 as [amendment A1](#amendments) states. Admitting a certified Cargo row can
@@ -297,6 +299,14 @@ only the group's own `.fingerprint/<name-hash>` directory and its files count.
 This keeps more than cargo-sweep, which reads access times alone, and is a
 deliberate difference from it. Mounts with disabled access times stay
 preserved, because modification times show writes but not reuse.
+
+### Note: the guard field in the case file
+
+Dated 2026-12-24. Roadmap 1.1.2 renamed the contract file's `lease_state` field
+to `guard_result`, and its outcome
+`release-lease-and-report-partial-work-without-rollback` to
+`release-guard-and-report-partial-work-without-rollback`, so that "lease" means
+only the build-tree lease.
 
 [^upstream]: [cargo-sweep source at revision 94a7cf0](https://github.com/holmgr/cargo-sweep/tree/94a7cf012d40d314896c0fa6986132b0a1e931ba),
              version 0.8.0; [README maintenance notice](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/README.md).

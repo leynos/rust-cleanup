@@ -136,10 +136,10 @@ class WholeTargetOperation:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class OperationPlan:
-    """One filesystem's disjoint operations, each sequence in execution order.
+    """One filesystem's operations, each sequence in execution order.
 
-    Target paths must be canonical. A whole-target operation that is later
-    invalidated stays in the plan, so its groups can never be added back.
+    Paths are canonical. Only a group under a whole target is refused; repeated
+    groups and nested whole targets are the planner's to avoid.
     """
 
     filesystem: FilesystemIdentity
@@ -212,8 +212,20 @@ class GroupCounts:
         -------
         GroupCounts
             The derived counters.
+
+        Raises
+        ------
+        ValueError
+            If two records name one group.
         """
         records = tuple(records)
+        named = {
+            (r.group.target, r.group.profile, r.group.layout, r.group.hash)
+            for r in records
+        }
+        if len(named) != len(records):
+            msg = "a group has more than one disposition"
+            raise ValueError(msg)
         states = collections.Counter(record.state for record in records)
         return cls(
             planned=states[GroupState.PLANNED],
