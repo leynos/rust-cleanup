@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: BLOCKED (test-code tolerance, before committing `EP-M2`)
+Status: IN PROGRESS (`EP-M1` complete; stopped for review before `EP-M2`)
 
 Branch: `roadmap-1-2-1`, based on `roadmap-1-1-2`.
 
@@ -67,6 +67,7 @@ Counted against `roadmap-1-1-2`, excluding this file.
 - [x] (2026-12-24) Plan approved with changes; 1.1.2 assessment repairs
   merged in.
 - [x] (2026-12-24) `EP-M1` harness, toolchain handling, and blocking witnesses.
+- [x] (2026-12-24) Merged the reviewed 1.1.2 branch and `main`.
 - [ ] `EP-M2` conditional-lock, clean, `--target`, and build-directory cases.
 - [ ] `EP-M3` matrix, certified set, CI job, and documentation.
 
@@ -117,8 +118,9 @@ Approved by the desk under delegated authority, 2026-12-24.
   unlinked files no longer excludes it. The profile directory handle alone is
   not enough, because an interrupted remover can take the lock files and leave
   the directory, so a new build works in the directory the cleaner holds open.
-  Amendment A3 to ADR 001 records such a remover as outside the writer rule and
-  requires of roadmap 3.1.1:
+  Amendment A3 to ADR 001 records such a remover as outside the writer rule. It
+  is an addendum in the Amendments section only: it names the text it
+  supersedes, which is left as accepted. It requires of roadmap 3.1.1:
   - removal relative to directory handles, with the group's own directories
     opened by handle too;
   - a check that every held lock is still the file at its name before each
