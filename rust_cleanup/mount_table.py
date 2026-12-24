@@ -23,6 +23,11 @@ _TRAILING_FIELDS = 3
 _SEPARATOR = b"-"
 _NUMBER = re.compile(rb"[0-9]+")
 _DEVICE = re.compile(rb"[0-9]+:[0-9]+")
+# A path, or a name such as ``net:[4026531840]`` for a namespace file.
+_ROOT = re.compile(rb"/.*|[A-Za-z0-9_]+:\[[0-9]+\]")
+# The kernel writes these first. Checking them catches a mount point holding an
+# unescaped space, whose tail would otherwise be read as the options.
+_OPTIONS = re.compile(rb"r[ow](,.*)?")
 _ESCAPE = re.compile(rb"\\([0-3][0-7]{2})")
 _STRAY_BACKSLASH = re.compile(rb"\\(?![0-3][0-7]{2})")
 # The kernel marks a removed directory with this suffix. No real path holds two
@@ -106,9 +111,15 @@ def _mount_point(line: bytes) -> bytes | None:
         return None
     if len(fields) - separator - 1 < _TRAILING_FIELDS:
         return None
-    mount_id, parent_id, device, _root, point = fields[:5]
-    numbered = _NUMBER.fullmatch(mount_id) and _NUMBER.fullmatch(parent_id)
-    if not (numbered and _DEVICE.fullmatch(device)):
+    mount_id, parent_id, device, root, point, options = fields[:_FIXED_FIELDS]
+    expected = (
+        (_NUMBER, mount_id),
+        (_NUMBER, parent_id),
+        (_DEVICE, device),
+        (_ROOT, root),
+        (_OPTIONS, options),
+    )
+    if not all(pattern.fullmatch(field) for pattern, field in expected):
         return None
     return _decode(point)
 

@@ -77,7 +77,7 @@ def test_a_sibling_sharing_the_name_prefix_does_not_keep_a_target(
 
 @pytest.mark.parametrize(
     ("name", "linked"),
-    [("real", True), (os.fsdecode(b"caf\xe9 build"), False)],
+    [("real", True), (os.fsdecode(b"\xff\xfe build"), False)],
     ids=["through-a-linked-root", "not-utf8"],
 )
 def test_the_target_is_compared_as_the_table_names_it(
@@ -195,6 +195,48 @@ def test_a_mount_found_before_deletion_is_receipted(
         for path in (tmp_path / "receipts").glob("*.jsonl")
     )
     assert '"mount-point"' in receipts, f"no receipt for the mount: {receipts!r}"
+
+
+@pytest.mark.parametrize("when", ["discovery", "deletion"])
+def test_a_path_written_with_a_bare_space_is_not_guessed_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, when: str
+) -> None:
+    """The line would otherwise read as a mount well above the target."""
+    target = _target(tmp_path / "root" / "project name")
+    table = tmp_path / "mountinfo"
+    _use_table(monkeypatch, table)
+    bare = f"36 35 8:1 / {target / 'data'} rw - ext4 /dev/sda1 rw\n".encode()
+
+    def damage() -> None:
+        """Add the unescaped line to the table."""
+        table.write_bytes(table.read_bytes() + bare)
+
+    class DamagesBeforeDeletion:
+        """Add the line once the target has been planned."""
+
+        def detect(self, _target_path: Path) -> BuildStatus:
+            """Damage the table and report the target free.
+
+            Returns
+            -------
+            BuildStatus
+                Always free.
+            """
+            damage()
+            return BuildStatus.FREE
+
+    if when == "discovery":
+        damage()
+        outcome = inert_sweep(tmp_path / "root", tmp_path)
+        reasons = {item.reason: 1 for item in outcome.omissions}
+    else:
+        outcome = inert_sweep(
+            tmp_path / "root", tmp_path, detector_factory=DamagesBeforeDeletion
+        )
+        reasons = dict(outcome.protection_reasons)
+
+    assert (target / "data" / "keep").exists(), "the mounted tree was deleted"
+    assert reasons == {"mount-unknown": 1}, f"unexpected reasons: {reasons!r}"
 
 
 def _mounted_after_discovery() -> cabc.Callable[[Path], str | None]:

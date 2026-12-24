@@ -86,7 +86,7 @@ def test_arbitrary_bytes_never_raise(table: bytes) -> None:
         (rb"/a\012b", b"/a\nb"),
         (rb"/a\134b", b"/a\\b"),
         (rb"/a\134040", rb"/a\040"),
-        (b"/caf\xe9", b"/caf\xe9"),
+        (b"/\xff\xfe", b"/\xff\xfe"),
         (b"/a/target//deleted", b"/a/target"),
         (rb"/a/target\040(deleted)", b"/a/target (deleted)"),
     ],
@@ -105,9 +105,17 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
     [
         b"36 35 8:1 / /mnt rw - ext4  rw",
         b"36 35 0:4 net:[4026531992] /run/netns/x rw shared:1 - nsfs nsfs rw",
+        b"36 35 8:1 / /mnt ro - ext4 /dev/sda1 ro",
+        b"36 35 8:1 / /mnt rw,nosuid shared:1 later_tag:7 - ext4 /dev/sda1 rw",
         rb"36 35 8:1 / /mnt rw - 9p C:\134 rw,path=C:\Program Files\x",
     ],
-    ids=["empty-source", "root-is-not-a-path", "spaces-in-super-options"],
+    ids=[
+        "empty-source",
+        "root-is-not-a-path",
+        "read-only",
+        "unknown-optional-tag",
+        "spaces-in-super-options",
+    ],
 )
 def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
     """Lines the kernel writes must not make the whole table unusable."""
@@ -125,6 +133,11 @@ def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
         b"36 35 81 / /mnt rw - ext4 /dev/sda1 rw",
         b"36 35 8:1 / mnt rw - ext4 /dev/sda1 rw",
         rb"36 35 8:1 / /mn\t rw - ext4 /dev/sda1 rw",
+        # An unescaped space moves the rest of the path into the options field.
+        b"36 35 8:1 / /srv/project name/target/data rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rwx/data rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 srv /mnt rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 net:[x] /mnt rw - nsfs nsfs rw",
     ],
 )
 def test_one_bad_line_refuses_the_whole_table(line: bytes) -> None:

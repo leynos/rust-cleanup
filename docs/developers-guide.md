@@ -142,6 +142,9 @@ Tests script the ports instead of patching module attributes.
 
 - `UsageGetter`, `IdentityGetter`, and `DirectoryDeleter` (`filesystem.py`)
   measure used capacity, identify a backing mount, and remove one tree.
+  `delete_directory`, which the package exports, deletes without the checks
+  below, the mount check among them, and is only for callers that have made
+  them.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the
