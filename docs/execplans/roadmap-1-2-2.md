@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved with changes, 2026-12-24)
+Status: COMPLETE (2026-12-24)
 
 Branch: `roadmap-1-2-2`, stacked on `roadmap-1-2-1`.
 
@@ -128,7 +128,7 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
 - [x] (2026-12-24) Mount classifier, access-time record, and baseline written;
   the mount job reproduces the record on every mount.
 - [x] (2026-12-24) Design §11.7, roadmap tick and D6, developers' guide.
-- [ ] `EP-M2` access-time records, mount job, and baseline.
+- [x] (2026-12-24) `EP-M2` access-time records, mount job, and baseline.
 
 ## Surprises & discoveries
 
@@ -207,11 +207,9 @@ Desk decisions, 2026-12-24.
 
 Both milestones are complete. The corpus reproduces cargo-sweep's selections;
 the mount job reproduces the access-time record on ext4, XFS, btrfs, bind
-mounts, and a subvolume. The finding that matters: on `noatime`, a group that is
-only read looks unused to both rules. The share under build script run units was
-small in the sample (median 0.03%, at most 2.1%).
-
-Not started.
+mounts, and a subvolume. The finding that matters: on `noatime`, a group that
+is only read looks unused to both rules. The share under build script run units
+was small in the sample (median 0.03%, at most 2.1%).
 
 ## Context and orientation
 
