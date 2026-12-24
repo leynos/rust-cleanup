@@ -1084,8 +1084,31 @@ inspection, and member revalidation still exclude concurrent writers.
 
 Because the mount ID does not depend on `st_dev`, btrfs subvolumes and bind
 mounts resolve like any other mount. The lookup was checked on XFS, ext4,
-tmpfs, overlay, and 9p mounts; btrfs was unavailable, so it is unverified and
-roadmap 1.2.2 tests it.
+tmpfs, overlay, and 9p mounts, and roadmap 1.2.2 checks it on ext4, XFS, and
+btrfs images, bind mounts, and a btrfs subvolume.
+
+Roadmap 1.2.2 recorded what Cargo 1.99.1 and 1.100.1 do to fingerprint times
+five days after a build ([the record](design/access-time-evidence.json),
+reproduced by the `mount-witness` workflow):
+
+- `strictatime` and `relatime` mounts gave the same record. A no-op `build`,
+  `check`, or `test` renews `atime` and writes nothing.
+- On a `noatime` mount a no-op `build`, `check`, or `test`, and a read, leave
+  both `atime` and `mtime` old. Neither cargo-sweep's rule nor ours can then
+  see a group that is only read, so the `disabled` class is what protects it:
+  that class must not be removed or relaxed.
+- A file Cargo creates anew, such as dep-info after an edit, has a fresh `atime`
+  on a `noatime` mount too, being a new file.
+- A file rewritten without being read keeps its old `atime`; cargo-sweep's
+  rule would take it and ours keeps it. A copy that preserves times looks as
+  old as its source.
+- A dry run leaves the times of a marked target alone. One admitted through the
+  partial-output fallback has some access times renewed today, which roadmap
+  2.1.2 has to stop.
+
+A baseline of today's whole-target sweep, on a generated workload, is in
+[cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
+observations of one machine, not limits.
 
 Reading metadata must not open fingerprint contents merely to calculate age.
 That can refresh the evidence the cleaner is trying to measure. Empty,

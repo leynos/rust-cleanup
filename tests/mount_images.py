@@ -45,11 +45,19 @@ def _run(*command: str) -> None:
 
 
 def require() -> None:
-    """Skip unless this is a hosted runner that was asked to mount."""
-    if not os.environ.get(MODE_VARIABLE):
+    """Skip unless this is a hosted runner that was asked to mount.
+
+    With the variable set to ``required``, fail instead: a job must not pass
+    with every case skipped.
+    """
+    mode = os.environ.get(MODE_VARIABLE)
+    if not mode:
         pytest.skip(f"set {MODE_VARIABLE}=1 to mount images")
     if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
-        pytest.skip("images are only mounted on a GitHub-hosted runner")
+        reason = "images are only mounted on a GitHub-hosted runner"
+        if mode == "required":
+            pytest.fail(reason)
+        pytest.skip(reason)
 
 
 @contextlib.contextmanager

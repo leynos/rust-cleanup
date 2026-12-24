@@ -50,6 +50,19 @@ def classify_sources(mount_id: int, mountinfo: str, flags: int) -> tuple[str, st
     return listed, "atime-disabled" if listed == "disabled" else ""
 
 
+def preserves(mount_class: str) -> bool:
+    """Report whether design §11.7 preserves partial candidates for a class.
+
+    ``disabled`` protects what is only read: neither age rule sees such a use.
+
+    Returns
+    -------
+    bool
+        ``True`` for every class but ``strict`` and ``coalesced``.
+    """
+    return mount_class not in {"strict", "coalesced"}
+
+
 def classify(directory: Path) -> tuple[str, str]:
     """Class the mount that holds a directory, without opening any file in it.
 

@@ -301,6 +301,20 @@ suite, with a test-local grouping that roadmap 2.1.2 replaces.
 
 The `sweep-witness` workflow runs on changes to the corpus or its tests.
 
+### Access times and the baseline
+
+- `make atime-witness` runs the scenarios of
+  `docs/design/access-time-evidence.json` on the mount that holds the checkout,
+  with the pinned toolchains, and checks the classifier and dry-run cases.
+- `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
+  mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
+  it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
+- `make baseline` generates targets below `build/baseline/`, sweeps them for
+  real with private XDG directories, appends the observation to
+  `docs/design/cleanup-baseline.json`, and removes them. `BASELINE_LARGE=1`
+  takes a larger size. `python tests/workload_baseline.py --share DIR` reads a
+  target and reports the share under build script run units.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in

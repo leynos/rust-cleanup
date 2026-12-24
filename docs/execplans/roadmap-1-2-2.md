@@ -86,7 +86,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
-| Files            | 9       | 11      |
+| Files            | 9       | 12      |
 
 Each limit includes about a quarter for review fixes. They are deliberately
 generous against the first estimate: 1.1.2 raised production from 300 to 420
@@ -127,8 +127,7 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
   passed on ext4, XFS, and btrfs.
 - [x] (2026-12-24) Mount classifier, access-time record, and baseline written;
   the mount job reproduces the record on every mount.
-- [ ] Design §11.7, roadmap tick and D6, developers' guide. Waiting on the file
-  limit: the plan lists twelve files against a limit of eleven.
+- [x] (2026-12-24) Design §11.7, roadmap tick and D6, developers' guide.
 - [ ] `EP-M2` access-time records, mount job, and baseline.
 
 ## Surprises & discoveries
@@ -196,6 +195,13 @@ Desk decisions, 2026-12-24.
 - D10. Labels `unknown-name` and `preserved-container`, named in the first
   draft, mark no difference: cargo-sweep never selects an unhashed name or a
   container either. `nested-target-root` was needed instead.
+
+- D11. (2026-12-24, desk) Plan amendment: `EP-M2` may touch twelve files, not
+  eleven. The plan's own list for it came to twelve.
+- D12. (2026-12-24, desk) The `noatime` rule stays: the `disabled` class
+  preserves candidates and is what protects content that is only read.
+- D13. (2026-12-24, desk) The `OUT_DIR` share is measured read-only on real
+  targets of one machine, and only aggregates are published.
 
 ## Outcomes & retrospective
 

@@ -59,7 +59,12 @@ def test_the_record_covers_every_class_and_scenario() -> None:
 
 
 def test_noatime_leaves_a_group_that_is_only_read_looking_unused() -> None:
-    """The finding for design §11.7: neither rule sees a no-op build."""
+    """Neither rule sees a no-op build, so the class itself must preserve."""
+    design = (atime.ROOT / "docs/design-doc.md").read_text("utf-8")
+    bullet = design.split("- `disabled` when both sources")[1].split("\n- ")[0]
+
+    assert atime.preserves("disabled"), "a disabled mount no longer preserves"
+    assert "preserve partial candidates" in " ".join(bullet.split()), "design §11.7"
     disabled = atime.RECORD["classes"]["disabled"]["build"]
 
     assert not disabled["upstream_keeps"], "atime moved on a noatime mount"
