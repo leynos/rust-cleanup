@@ -49,7 +49,7 @@ returns a typed `CliArguments`; `rust_cleanup/cli.py` keeps everything the
 arguments mean and imports the parser module only when `main` runs, so
 `import rust_cleanup` and the launcher never load Cyclopts.
 
-- Cyclopts is declared as `cyclopts>=4.25,<5` under `dependencies`, and the
+- Cyclopts is declared as `cyclopts>=5.9,<6` under `dependencies`, and the
   lockfile records it. Its runtime closure is `attrs`, `docstring-parser`,
   `rich`, `rich-rst`, `markdown-it-py`, `mdurl` and `pygments`, all under
   permissive licences (MIT, BSD-2-Clause and Apache-2.0 for Cyclopts itself),
@@ -65,9 +65,10 @@ arguments mean and imports the parser module only when `main` runs, so
   [ADR 003](adr-003-statsd-metrics-export.md), is still read by the metrics
   code, not by the command-line parser.
 - Cyclopts' additions that would change the interface are disabled: there is no
-  `--version`, no `--no-<flag>` negation, and a repeated option keeps its last
-  value as before. Percentages keep Python's `int` strictness through a
-  converter, because Cyclopts' default would round `1.5` and accept `0x10`.
+  `--version` and no `--no-<flag>` negation. A repeated scalar option keeps its
+  last value, and repeated `--trust-output` keeps every path, both as before.
+  Percentages keep Python's `int` strictness through a converter, because
+  Cyclopts' default would round `1.5` and accept `0x10`.
 - Usage errors are reported on standard error as `rust-cleanup: error: ...` and
   exit 2; help goes to standard output and exits 0. Both end as `SystemExit`,
   as before.
@@ -78,7 +79,6 @@ arguments mean and imports the parser module only when `main` runs, so
   suggests the full name.
 - `--dry-run=VALUE` and `--verbose=VALUE` are accepted with a boolean value.
 - Paths may follow options, so `PATH --dry-run PATH` works.
-- A lone `-` is a usage error (status 2) instead of a missing path (status 1).
 - Message wording for usage errors and the layout of `--help` differ.
 - `rust_cleanup.cleanup.build_parser` and `rust_cleanup.cli.build_parser` are
   removed: Cyclopts has no parser object to return.
@@ -98,13 +98,13 @@ changed is the package as a whole, not either decision.
 Installing the package now resolves Cyclopts and its runtime dependencies
 (including `attrs`, `rich`, and `pygments`) as well as the package itself. A
 deployment that copies the source and runs `uv tool install` resolves them
-afresh from the `cyclopts>=4.25,<5` range in `pyproject.toml`:
-`uv tool install` does not read the source project's `uv.lock`. Checked with uv
-0.13.7 offline: a copy of this project whose `uv.lock` pinned Cyclopts to a
-nonexistent `0.0.1` installed Cyclopts 4.25.3, while the lockfile recorded
-4.25.2. A deployment that must use the tested versions exports the lock as
-constraints and passes them:
+afresh from the `cyclopts>=5.9,<6` range in `pyproject.toml`: `uv tool install`
+does not read the source project's `uv.lock`. Checked with uv 0.13.7 offline: a
+copy of this project whose `uv.lock` pinned Cyclopts to a nonexistent `0.0.1`
+installed Cyclopts 5.9.0 from the range. A deployment that must use the tested
+versions exports the lock as constraints and passes them:
 `uv export --locked --no-dev --no-emit-project --no-hashes -o constraints.txt`,
-then `uv tool install --constraints constraints.txt .`. That installed 4.25.2.
-An offline or air-gapped host needs those wheels in a local index or cache
-first.
+then `uv tool install --constraints constraints.txt .`. The exported file holds
+no hashes (`--no-hashes`), so it pins versions without verifying that each
+wheel is the one that was tested. An offline or air-gapped host needs those
+wheels in a local index or cache first.

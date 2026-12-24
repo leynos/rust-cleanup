@@ -28,9 +28,8 @@ Cyclopts now parses the `rust-cleanup` command line
 ([ADR 005](adr-005-cyclopts-cleaner-command-line.md)). Anyone who scripted an
 earlier build should note that options must be spelled in full (`--dry` is no
 longer an abbreviation), `--dry-run=false` and `--verbose=false` are accepted
-as explicit booleans, paths may appear after options, a lone `-` is a usage
-error that exits 2 instead of a missing path that exits 1, and the help layout
-and usage-error wording changed. Exit statuses are otherwise unchanged.
+as explicit booleans, paths may appear after options, and the help layout and
+usage-error wording changed. Exit statuses are unchanged.
 
 ## Behaviour change
 

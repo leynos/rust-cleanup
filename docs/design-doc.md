@@ -708,10 +708,9 @@ is not an alias for cargo-sweep's `--all` mode. No persistent artefact age
 index or new pressure-state schema is required.
 
 The settings live in `$XDG_CONFIG_HOME/rust-cleanup/config.toml`, falling back
-to `~/.config`. Cyclopts defines `--artefacts`, `--no-artefacts`, and
-`--artefact-stale-after`; precedence is the command line, then the file, then
-the defaults. Moving the existing command from argparse to Cyclopts is separate
-code work on its own branch.
+to `~/.config`. The Cyclopts grammar described in section 7.1 gains
+`--artefacts`, `--no-artefacts`, and `--artefact-stale-after`; precedence is
+the command line, then the file, then the defaults.
 
 For a captured invocation time `now`, a group is eligible when its observed
 fingerprint access age is at least its limit. Future access timestamps have age

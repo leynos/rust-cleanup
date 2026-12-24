@@ -116,9 +116,6 @@ does not expand into a wildcard selection.
 | Root cannot be inspected                    | Refuse the sweep.                            |
 | Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once. |
 
-A lone `-` is not a path: it is a usage error that exits 2 before any root is
-checked.
-
 A symbolic link supplied as a root can resolve to a directory. Links found
 inside the walk are not traversed for cleanup. The root directory itself is
 never a deletion candidate.
@@ -1021,20 +1018,25 @@ rust-cleanup [OPTIONS] [PATH ...]
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
 
-Short flags can be bundled (`-nv`), value-taking options accept `--name value`
-or `--name=value`, `--` ends the options so a path may start with a dash, and a
-repeated scalar option such as `--config` or `--normal-stale-after` keeps its
-last value. Repeated `--trust-output` keeps every path. Paths are taken
-literally, so a directory named like a JSON list, such as `["other"]`, is
-scanned as written. Options must be spelled in full: `--dry` is not an
-abbreviation of `--dry-run`. `--dry-run` and `--verbose` take no separate
-value, so in `--verbose false` the word `false` is a path; write
-`--dry-run=false` or `--verbose=false` for an explicit boolean. There are no
-`--no-dry-run` or `--no-verbose` forms and no `--version`. A lone `-` is a
-usage error that exits 2, not a missing path that exits 1. Paths may appear
-before, between or after options. A usage error prints
-`rust-cleanup: error: ...` on standard error and exits 2; `--help` prints on
-standard output and exits 0.
+The command line follows these rules:
+
+- Short flags can be bundled (`-nv`).
+- A value-taking option accepts `--name value` or `--name=value`.
+- `--` ends the options, so a path after it may start with a dash.
+- A repeated scalar option, such as `--config` or `--normal-stale-after`, keeps
+  its last value. Repeated `--trust-output` keeps every path.
+- Paths are taken literally, so a directory named like a JSON list, such as
+  `["other"]`, is scanned as written. A lone `-` is a path too.
+- Options must be spelled in full: `--dry` is not an abbreviation of
+  `--dry-run`.
+- `--dry-run` and `--verbose` take no separate value, so in `--verbose false`
+  the word `false` is a path. Write `--dry-run=false` or `--verbose=false` for
+  an explicit boolean.
+- There are no `--no-dry-run` or `--no-verbose` forms, and no `--version`.
+- Paths may appear before, between or after options.
+
+A usage error prints `rust-cleanup: error: ...` on standard error and exits 2.
+`--help` prints on standard output and exits 0.
 
 The managed launcher has its own reference:
 
