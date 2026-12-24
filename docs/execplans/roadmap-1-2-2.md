@@ -123,8 +123,12 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
 - [x] (2026-12-24) `EP-M1` corpus, pinned cargo-sweep, and rule comparison. The
   witness reproduces all recorded selections. Seeded faults failed it: `>` for
   `>=` in the age rule, one removed label, and one changed age.
-- [ ] (2026-12-24) Merged the 1.2.1 assessment repairs; mount-image probe
-  written, awaiting its first run.
+- [x] (2026-12-24) Merged the 1.2.1 assessment repairs; the mount-image probe
+  passed on ext4, XFS, and btrfs.
+- [x] (2026-12-24) Mount classifier, access-time record, and baseline written;
+  the mount job reproduces the record on every mount.
+- [ ] Design §11.7, roadmap tick and D6, developers' guide. Waiting on the file
+  limit: the plan lists twelve files against a limit of eleven.
 - [ ] `EP-M2` access-time records, mount job, and baseline.
 
 ## Surprises & discoveries
@@ -148,6 +152,16 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
 - (2026-12-24, desk) Partial cleanup preserves build script run units. The
   `EP-M2` baseline also reports the bytes under them (`OUT_DIR`) as a share of
   the target.
+
+- (2026-12-24) On `noatime` mounts a no-op build, check, or test, and a read,
+  leave both `atime` and `mtime` old, so neither rule sees a group that is only
+  read. Design §11.7 preserves candidates on a `disabled` mount. A file Cargo
+  creates anew (dep-info, after an edit or a lost output) has a new `atime`
+  there too.
+- (2026-12-24) `strictatime` and `relatime` gave the same record in every
+  scenario.
+- (2026-12-24) The first baseline: 400 targets of 250 files, 4009 planning
+  scans, 401 process scans. Times vary widely with host load.
 
 ## Decision log
 
