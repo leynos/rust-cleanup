@@ -54,6 +54,13 @@ def _later_tick(path: Path, recorded: harness.Identity) -> None:
         probe.touch()
 
 
+def _rewrite_in_place(output: Path, recorded: harness.Identity) -> None:
+    """Rewrite a file and put its size and modification time back."""
+    _later_tick(output, recorded)
+    output.write_text("other", "utf-8")
+    os.utime(output, ns=(recorded.mtime_ns, recorded.mtime_ns))
+
+
 def test_an_open_writer_can_lose_its_output(
     profile: Path, unit: harness.HeldUnit
 ) -> None:
@@ -85,9 +92,7 @@ def test_a_rewrite_that_restores_size_and_mtime_is_caught_by_ctime(
     output = profile / "unit/output"
     members = harness.manifest(unit.directory)
     recorded = members["output"]
-    _later_tick(output, recorded)
-    output.write_text("other", "utf-8")
-    os.utime(output, ns=(recorded.mtime_ns, recorded.mtime_ns))
+    _rewrite_in_place(output, recorded)
 
     now = harness.identity("output", unit.directory)
     removed = harness.remove_members(unit, members)
@@ -126,3 +131,40 @@ def test_a_replacement_after_the_member_check_is_removed(
 
     assert removed == ["output"], "the window closed; update A3"
     assert not output.exists(), "the replacement survived"
+
+
+def test_linked_members_are_removed_together(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Our own unlink moves the other name's change time; that is no intruder."""
+    os.link(profile / "unit/output", profile / "unit/twin")
+    members = harness.manifest(unit.directory)
+    _later_tick(profile / "unit/output", members["output"])
+
+    assert sorted(harness.remove_members(unit, members)) == ["output", "twin"], "left"
+
+
+def test_a_rewritten_link_group_is_refused(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Every name is checked in full before the first of them is unlinked."""
+    output = profile / "unit/output"
+    os.link(output, profile / "unit/twin")
+    members = harness.manifest(unit.directory)
+    recorded = members["output"]
+    _rewrite_in_place(output, recorded)
+
+    assert not harness.remove_members(unit, members), "a rewritten name was removed"
+
+
+def test_a_link_between_an_output_and_the_fingerprint_preserves_the_unit(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Outputs go first; a shared inode would tie the two stages together."""
+    (profile / "unit/fingerprint").mkdir()
+    (profile / "unit/fingerprint/lib").hardlink_to(profile / "unit/output")
+    members = harness.manifest(unit.directory)
+
+    removed = harness.remove_members(unit, members, fingerprint="fingerprint")
+
+    assert not removed, "a unit with a shared link was touched"

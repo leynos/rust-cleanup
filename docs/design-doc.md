@@ -1012,7 +1012,10 @@ succeeds without it
 Every other unit is preserved, with its own reason. Build script run units are
 preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
 Units holding split debug information are preserved too, being unwitnessed. A
-member's identity includes its change time.
+member's identity includes its change time. Members of one unit that share an
+inode form a link group, checked in full before its first unlink; its later
+names are then checked without the change time, which leaves a window from the
+group check to the last unlink.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial

@@ -93,30 +93,63 @@ def held_unit(
             os.close(descriptor)
 
 
+def _unchanged(
+    unit: HeldUnit, name: str, recorded: Identity, *, ctime: bool = True
+) -> bool:
+    """Report whether a member is still as the manifest records it.
+
+    Returns
+    -------
+    bool
+        ``False`` when it differs or is gone.
+    """
+    try:
+        now = identity(name, unit.directory)
+    except FileNotFoundError:
+        return False
+    if not ctime:
+        now = dataclasses.replace(now, ctime_ns=recorded.ctime_ns)
+    return now == recorded
+
+
 def remove_members(
     unit: HeldUnit,
     members: dict[str, Identity],
     step: cabc.Callable[[str, str], None] = lambda stage, name: None,
+    *,
+    fingerprint: str = "",
 ) -> list[str]:
-    """Unlink the manifest's members while every check passes.
+    """Unlink the manifest's members, outputs first, while every check passes.
+
+    Members sharing an inode are a link group: every name is checked in full
+    before the first is unlinked. Our own unlink then moves the change time of
+    the others, so they are checked without it.
 
     Returns
     -------
     list[str]
-        The members removed; the first failed check ends the work.
+        The members removed; the first failed check ends the work. None when a
+        link group spans the outputs and the ``fingerprint`` directory.
     """
     removed: list[str] = []
     if not unit.locks_current():
         return removed
     step("locks-checked", "")
-    for name, recorded in members.items():
-        try:
-            unchanged = identity(name, unit.directory) == recorded
-        except FileNotFoundError:
-            unchanged = False
-        if not unchanged:
+    last = {n for n in members if fingerprint and n.startswith(f"{fingerprint}/")}
+    groups: dict[tuple[int, int], list[str]] = {}
+    for name in sorted(members, key=last.__contains__):
+        recorded = members[name]
+        groups.setdefault((recorded.device, recorded.inode), []).append(name)
+    if any(0 < len(last.intersection(names)) < len(names) for names in groups.values()):
+        return removed
+    for names in groups.values():
+        if not all(_unchanged(unit, name, members[name]) for name in names):
             break
-        step("member-checked", name)
-        os.unlink(name, dir_fd=unit.directory)
-        removed.append(name)
+        for name in names:
+            first = name == names[0]
+            if not first and not _unchanged(unit, name, members[name], ctime=False):
+                return removed
+            step("member-checked", name)
+            os.unlink(name, dir_fd=unit.directory)
+            removed.append(name)
     return removed

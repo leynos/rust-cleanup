@@ -209,7 +209,8 @@ planner. See design-doc.md §11.4.
     sweep that admits a target through the partial-output fallback leaves every
     fingerprint access time unchanged, or reports that target's access-time
     evidence as unavailable. The manifest records each member's device, inode,
-    size, modification time, and change time, and classifies each unit's kind:
+    size, modification time, and change time, records each unit's link groups,
+    and classifies each unit's kind:
     kinds with no recovery witness, build script run units among them, are
     marked preserved with their own reason
     ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
@@ -262,7 +263,8 @@ cleanup. See design-doc.md §11.6.
     earlier locks, and cancellation leaves no lock held or replacement created.
     Meet ADR 001 amendment A3: act relative to directory handles, check held
     locks and each manifest member before removing it, remove only units of an
-    eligible kind, preserve a profile whose builds moved to a separate build
+    eligible kind, remove link groups as A3 states, preserve a profile whose
+    builds moved to a separate build
     directory, and decide whether a failed record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.

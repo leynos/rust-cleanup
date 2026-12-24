@@ -7,6 +7,8 @@ missing, the next command restores it or succeeds without it.
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
+import removal_harness as harness
+from cargo_witness_profile import lock_names
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
 COMMANDS = pytest.mark.parametrize(
@@ -29,6 +31,21 @@ def _workspace(row: dict, crate: support.Crate, command: tuple[str, ...]) -> lis
     return found
 
 
+def _eligible(row: dict, found: list) -> list:
+    """Leave out the preserved kinds, and refuse a kind nobody classified.
+
+    Returns
+    -------
+    list
+        The units partial cleanup may remove.
+    """
+    recorded = support.EVERY_ROW["partial_removal"]
+    kept = [unit for unit in found if unit.kind not in recorded["preserved_kinds"]]
+    unknown = [u.name for u in kept if u.kind not in recorded["eligible_kinds"]]
+    assert not unknown, support.advice(row["cargo"])
+    return kept
+
+
 @COMMANDS
 @support.ROWS
 def test_eligible_kinds_recover_from_any_one_lost_file(
@@ -40,10 +57,7 @@ def test_eligible_kinds_recover_from_any_one_lost_file(
         found = _workspace(row, crate, command)
         saved = removal.save(crate)
         absent = set()
-        for unit in found:
-            if unit.kind in recorded["preserved_kinds"]:
-                continue
-            assert unit.kind in recorded["eligible_kinds"], unit.name
+        for unit in _eligible(row, found):
             for member in unit.members:
                 removal.restore(crate, saved)
                 member.unlink()
@@ -80,6 +94,36 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
 
             lost = {removal.pattern(p, unit) for p in outputs if not p.is_file()}
             assert lost <= set(recorded["absent_after_a_passing_build"]), unit.name
+
+
+@COMMANDS
+@support.ROWS
+def test_the_protocol_removes_every_eligible_unit_completely(
+    row: dict, command: tuple[str, ...]
+) -> None:
+    """The checks do not stop on the unit's own removal, and Cargo recovers."""
+    linked = False
+    with support.probe_crate(support.require(row["cargo"])) as crate:
+        found = _workspace(row, crate, command)
+        profile = crate.profile()
+        for unit in _eligible(row, found):
+            names = [str(path.relative_to(profile)) for path in unit.members]
+            with harness.held_unit(profile, profile, lock_names(profile)) as held:
+                members = {n: harness.identity(n, held.directory) for n in names}
+                linked |= len({m.inode for m in members.values()}) < len(members)
+
+                removed = harness.remove_members(
+                    held,
+                    members,
+                    fingerprint=str(unit.fingerprint.relative_to(profile)),
+                )
+
+            assert sorted(removed) == sorted(names), f"stopped in {unit.kind}"
+            assert removal.builds(crate, command), unit.kind
+
+    # The legacy build script unit holds a hard-linked pair: keep it covered.
+    if row["layout"] == "legacy" and command == removal.BUILD:
+        assert linked, "no unit held a link group"
 
 
 @support.ROWS
