@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval)
+Status: IN PROGRESS (approved with changes, 2026-12-24)
 
 Branch: `roadmap-1-2-2`, stacked on `roadmap-1-2-1`.
 
@@ -60,7 +60,12 @@ refreshes `atime` under `relatime`. `EP-M2` measures that: see INV-WRITTEN.
   `CARGO_TARGET_DIR` set to that tree, because it asks `cargo metadata` where
   the target is and a user's configuration could point it elsewhere.
 - Measurements that delete (the baseline sweeps for real) run only on a tree the
-  harness created below `build/`, with private XDG directories.
+  harness created below `build/`, with private XDG directories. The generated
+  tree is passed as the only scan root, and the harness refuses to start if the
+  resolved configuration names any other, so a user's own rust-cleanup settings
+  cannot widen it.
+- cargo-sweep is compiled into a target directory below `build/`, removed
+  afterwards; the shared Cargo registry cache is kept.
 - Timing and memory are recorded as observations. No test or gate asserts them.
 - Python 3.14, standard library only; no file over 400 lines. The text is
   public: no host names, user names, or private paths, including in recorded
@@ -113,7 +118,7 @@ to 900 and ended at 897. Also stop and report when:
 ## Progress
 
 - [x] (2026-12-24) Reconnaissance and first draft.
-- [ ] Plan approved.
+- [x] (2026-12-24) Plan approved with changes.
 - [ ] `EP-M1` corpus, pinned cargo-sweep, and rule comparison.
 - [ ] `EP-M2` access-time records, mount job, and baseline.
 
@@ -133,7 +138,7 @@ to 900 and ended at 897. Also stop and report when:
 
 ## Decision log
 
-Desk decisions, 2026-12-24, unless marked proposed.
+Desk decisions, 2026-12-24.
 
 - D1. Mount cases run in a hosted CI job that makes loop-mounted ext4, XFS, and
   btrfs images with `strictatime`, `relatime`, and `noatime`, a bind mount of
@@ -142,7 +147,7 @@ Desk decisions, 2026-12-24, unless marked proposed.
 - D2. cargo-sweep 0.8.0 comes from crates.io with SHA-256
   `cec716511a84b252eddd058bdbed93c54780ec63a430c1c7461877d558bf51ab`, installed
   with `--locked` into `build/cargo-sweep/`. The harness verifies the checksum
-  of the downloaded crate before building it. Proposed: the design names the
+  of the downloaded crate before building it. The design names the
   published crate and its build commit, `82f42d3`, beside `94a7cf0`.
 - D3. The selection is recorded once as data; the default suite needs no
   cargo-sweep.
@@ -150,12 +155,18 @@ Desk decisions, 2026-12-24, unless marked proposed.
   and is removed afterwards; a larger size is opt-in.
 - D5. Only today's whole-target sweep is measured, in a format later tasks
   append to.
-- D6. Proposed: name `O_NOATIME` in roadmap 2.1.2, the task that extracts groups
+- D6. Name `O_NOATIME` in roadmap 2.1.2, the task that extracts groups
   and already carries the behaviour; it is the first to read payload files for
   the fallback inspection before partial cleanup is enabled (3.1.2).
-- D7. Proposed: the second mount guard (`github-hosted`) in addition to root, so
+- D7. The second mount guard (`github-hosted`) in addition to root, so
   that a developer with passwordless `sudo` who sets the variable still mounts
   nothing.
+
+- D8. The cases that fix the test-local reading of design §11.2's grouping live
+  in the corpus data. Roadmap 2.1.2 runs the same data and deletes the local
+  grouping, and its roadmap line says so.
+- D9. The mount job and the cargo-sweep job have path filters, and the built
+  cargo-sweep is cached by the crate's checksum.
 
 ## Outcomes & retrospective
 
@@ -227,6 +238,12 @@ change access time.
   times). The record says, per mount class, whether any child's `atime` is new.
   The probe case (rewrite without read) is the positive control that the two
   rules can disagree.
+- INV-NOATIME: the records say what a `noatime` mount means. `atime` never moves
+  there, so the access-time rule says nothing about use and the last-use rule
+  reduces to `mtime`. A no-op build, which only reads, is recorded with both
+  rules' decisions. If it leaves both times old, that is a finding for design
+  §11.7, reported before `EP-M2` closes; the rule is not changed. §11.7 already
+  preserves candidates on a mount classed `disabled`.
 - INV-QUIET: snapshot every fingerprint file's `atime`, run
   `rust-cleanup --dry-run`, and compare. Include a target admitted by the
   partial-output fallback, which is expected to renew access times today; record
@@ -236,7 +253,8 @@ change access time.
 - INV-BASELINE: a child process runs today's sweep on the generated tree under
   an audit hook that counts directory scans (planning walks, and `/proc` scans
   as process snapshots) and records the time of the first removal; peak memory
-  is the child's maximum resident size. The record is checked for shape only.
+  is the child's maximum resident size. The record is checked for shape only. A
+  test shows the harness refusing a configuration that names another root.
 
 Not proved: other operating systems; network and overlay filesystems; how often
 real agent workloads meet the just-written case; latency of an inventory that
@@ -256,7 +274,8 @@ harness before either is added.
   `RUST_CLEANUP_SWEEP_WITNESS`): run the pinned binary and compare.
 - `docs/design/upstream-corpus.json`.
 - `make cargo-sweep-pinned`: download the crate, verify the checksum, install it
-  with `--locked --root build/cargo-sweep`; it prints what it will install.
+  with `--locked --root build/cargo-sweep` and a target directory below
+  `build/` that it removes; it prints what it will install.
   `make sweep-witness` runs the witness and installs nothing.
 - A job in the `cargo-witness` workflow; design §11.2; developers' guide.
 
@@ -343,3 +362,6 @@ dependency is added.
 ## Revision note
 
 - 2026-12-24: first draft.
+- 2026-12-24: approved. Added the target directory for building cargo-sweep,
+  the single-root refusal, the `noatime` record, grouping cases as corpus data,
+  path filters, and caching.
