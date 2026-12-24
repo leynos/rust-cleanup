@@ -589,10 +589,38 @@ service as well:
 systemctl --user stop rust-cleanup.service
 ```
 
-Cancellation cannot restore deleted output and can interrupt a recursive
-removal partway through. A later dry run or timer activation observes the host
-again rather than replaying the earlier plan. The timer under `tests/fixtures/`
-remains an acceptance-test fixture; use the examples above for installation.
+Cancellation cannot restore deleted output. A later dry run or timer activation
+observes the host again rather than replaying the earlier plan. The timer under
+`tests/fixtures/` remains an acceptance-test fixture; use the examples above
+for installation.
+
+## Stopped removals
+
+A removal renames each top-level entry of a target into a holding directory
+inside it, named `.rust-cleanup-removing-<random>`, and then deletes that.
+Cargo therefore sees each entry whole or not at all, and a removal stopped by a
+signal, a restart or an error leaves a target that the next `cargo build`
+completes. No manual step is needed.
+
+The next sweep deletes what is still held. It does so without regard to disk
+pressure or age, because no build can use held content, even when the rest of
+the target is in use again. It still looks only inside the configured scan
+roots, with the usual exclusions, takes the target's exclusive lease (a target
+in use by a leased build waits for a later sweep), and keeps anything with a
+mount inside. Each one is reported as `Finished a stopped removal`; a dry run
+reports `Would finish a stopped removal`. A directory of your own is left alone
+even if its name starts the same way, because a holding directory is recognized
+by the marker file inside it.
+
+If an entry cannot be moved, what was already held is deleted, the rest stays,
+and the failure names the entry. On a full disk or exhausted quota the holding
+directory may be impossible to create. Cargo's unit fingerprints are then
+removed first, so that build scripts run again, and if holding still fails the
+target is deleted in place. That is reported on standard error and recorded as
+`deleted-in-place` in the receipt.
+
+A build that takes no lease and is already running can still be broken by a
+removal.
 
 [^deployment-role]: The role is maintained outside this repository and is not
                     publicly available. The examples record its unit shape: a
@@ -1019,7 +1047,7 @@ do not exist. Each sweep selects a retention mode for every filesystem, and
 | Malformed-state warning                    | Inspect the state file and permissions. Moving it aside discards hysteresis history and derives fresh modes next time. |
 | State-save error after cleanup             | Correct directory permissions or storage failure; already removed targets cannot be restored by retrying.              |
 | Initial usage unavailable                  | Investigate the filesystem or mount; all its candidates are preserved until usage can be measured.                     |
-| Deletion failure                           | Inspect the reported target and error; recursive removal can have partially removed its contents.                      |
+| Deletion failure                           | Inspect the reported target and error; see [stopped removals](#stopped-removals).                                      |
 
 For implementation constraints and the remaining concurrency interval, read
 [Failure modes and limits](design-doc.md#8-failure-modes-and-limits).

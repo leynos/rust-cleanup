@@ -2,7 +2,7 @@
 
 These adapters are the only place where cleanup policy meets the operating
 system's view of storage: how full a filesystem is, which mounted filesystem
-backs a path, and removing a target tree. Keeping them out of
+backs a path, and the ports a removal is made through. Keeping them out of
 :mod:`rust_cleanup.pressure` leaves that module a pure policy table, and lets
 the sweep inject fakes in tests without touching a real mount.
 
@@ -19,7 +19,6 @@ import shutil
 import stat
 import typing as typ
 
-from rust_cleanup.errors import CleanupError
 from rust_cleanup.pressure import FilesystemIdentity
 from rust_cleanup.reclaim import FileIdentity
 
@@ -55,7 +54,7 @@ class DirectoryDeleter(typ.Protocol):
     and leaves to the next run.
     """
 
-    def __call__(self, directory: Path, /) -> bool:
+    def __call__(self, directory: Path, /) -> bool | str:
         """Delete ``directory`` and report that it was removed.
 
         Parameters
@@ -65,8 +64,9 @@ class DirectoryDeleter(typ.Protocol):
 
         Returns
         -------
-        bool
-            ``True`` when the directory was removed.
+        bool | str
+            ``True`` when the directory was removed, or the receipt decision
+            that names how, when that was not the usual way.
 
         Raises
         ------
@@ -281,29 +281,3 @@ def resolve_target(target: Path, identity_getter: IdentityGetter) -> TargetResol
         # the target is preserved rather than planned under a stale policy.
         return TargetResolution(None, UNRESOLVED_INSPECTION)
     return TargetResolution(ResolvedTarget(canonical, filesystem, identity), None)
-
-
-def delete_directory(directory: Path) -> bool:
-    """Delete a directory tree or raise :class:`CleanupError` on failure.
-
-    Parameters
-    ----------
-    directory : Path
-        Target directory to remove.
-
-    Returns
-    -------
-    bool
-        ``True`` when the directory was removed.
-
-    Raises
-    ------
-    CleanupError
-        If the directory cannot be removed.
-    """
-    try:
-        shutil.rmtree(directory)
-    except (OSError, shutil.Error) as error:
-        msg = f"failed to delete {directory}: {error}"
-        raise CleanupError(msg) from error
-    return True

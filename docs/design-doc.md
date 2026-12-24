@@ -317,6 +317,20 @@ line, or an empty table refuses the whole table. A system without the table
 keeps every target, which changes nothing there: without `/proc` the process
 detector already reports ownership as uncertain.
 
+The removal itself renames every top-level entry except `CACHEDIR.TAG` and
+`.rustc_info.json` into a marked holding directory inside the target, entries
+that hold profiles last, synchronizes the target and holding directories once,
+deletes the held content and only then the two files. `shutil.rmtree` alone
+could stop with a build script's saved output present and its generated files
+gone, which Cargo never repairs. Discovery, activity, evidence and lock probes
+skip a recognized holding directory, and a later sweep finishes it under the
+target's lease and mount check, without a pressure or age rule. A full disk or
+quota (`ENOSPC`, `EDQUOT`) removes unit fingerprints first and, if a holding
+directory still cannot be made, deletes in place. Fingerprint removal is not
+the normal route, because a build script would run again over a half-deleted
+`OUT_DIR`, and one that skips work when a directory exists could keep failing.
+Every other error stops the removal with no fallback.
+
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
 build outranks a changed timestamp.[^reclamation] The evidence and scope
@@ -448,7 +462,7 @@ and add trace-context propagation the one-shot timer model does not use.
 | Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                          |
 | Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.   |
 | Usage reread unavailable  | Stop that plan and report unresolved recovery.              | Earlier deletions remain completed.                            |
-| Deletion failure          | Record failure and continue eligible work.                  | A recursive removal can have partially removed a tree.         |
+| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.        |
 | State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                     |
 | Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                        |
 
@@ -1275,7 +1289,7 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
              and [usage readings](../rust_cleanup/usage.py).
 [^state]: [State format and replacement protocol](../rust_cleanup/state.py).
 [^reclamation]: [Ordered reclamation guards](../rust_cleanup/reclamation.py), [activity revalidation](../rust_cleanup/reclaim.py),
-                and [recursive removal](../rust_cleanup/filesystem.py).
+                and [recoverable removal](../rust_cleanup/removal.py).
 [^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration validation](../rust_cleanup/config_loading.py),
         and [invocation lock](../rust_cleanup/locking.py).
 [^xdg]: [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/),

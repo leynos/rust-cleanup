@@ -22,9 +22,11 @@ installed `rust-cleanup` command.
 - `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
   build output.
 - `sweep.py`, `reclaim.py`, `reclamation.py`, `deletion_checks.py`, and
-  `filesystem.py` coordinate and revalidate deletion through injectable
-  filesystem interfaces. `evidence.py` adapts discovery's acceptance rule to
-  the reclaimer's evidence port, and `run.py` carries the injected run options.
+  `filesystem.py` coordinate and revalidate deletion; `removal.py`,
+  `holding.py` and `leftovers.py` remove a target so that stopping partway is
+  recoverable, through injectable filesystem interfaces. `evidence.py` adapts
+  discovery's acceptance rule to the reclaimer's evidence port, and `run.py`
+  carries the injected run options.
 - `lease_identity.py`, `cargo_settings.py`, `cargo_env.py`,
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,
   `cargo_workspace.py`, `cargo_dirs.py`, `lease_marker.py`, `lease_registry.py`,

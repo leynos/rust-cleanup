@@ -28,12 +28,12 @@ from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
     ResolvedTarget,
-    delete_directory,
     filesystem_identity,
     path_identity,
     usage_percent,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.leftovers import finish_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
     EventEmitter,
@@ -45,6 +45,7 @@ from rust_cleanup.plans import filesystem_sort_key
 from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
+from rust_cleanup.removal import delete_directory
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
@@ -257,6 +258,8 @@ class _CleanupSweep:
         self.enrolment.enrol_targets(targets, exempt)
         unidentified = len(unresolved)
         try:
+            # Before planning, so usage is read with that space already freed.
+            self.leftovers = finish_leftovers(scan.leftovers, self.reclaimer)
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
@@ -274,6 +277,7 @@ class _CleanupSweep:
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
+                leftovers=self.leftovers,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
