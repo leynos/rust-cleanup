@@ -1,0 +1,128 @@
+"""Schedules that ADR 001 amendment A3 must answer, run one step at a time.
+
+Plain files stand for a profile, so these need no toolchain.
+"""
+
+import dataclasses
+import os
+import typing as typ
+
+import pytest
+import removal_harness as harness
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+LOCKS = (".cargo-build-lock", ".cargo-lock")
+
+
+@pytest.fixture
+def profile(tmp_path: Path) -> Path:
+    """Write a profile with its lock files and one unit with one output.
+
+    Returns
+    -------
+    Path
+        The profile directory.
+    """
+    (tmp_path / "unit").mkdir()
+    for name in LOCKS:
+        (tmp_path / name).touch()
+    (tmp_path / "unit/output").write_text("built", "utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def unit(profile: Path) -> cabc.Generator[harness.HeldUnit]:
+    """Hold the profile's locks and open its unit.
+
+    Yields
+    ------
+    harness.HeldUnit
+        The unit, with its lock check.
+    """
+    with harness.held_unit(profile, profile / "unit", LOCKS) as opened:
+        yield opened
+
+
+def _later_tick(path: Path, recorded: harness.Identity) -> None:
+    """Wait until the filesystem stamps a later change time than ``recorded``."""
+    probe = path.with_name("clock")
+    probe.touch()
+    while probe.stat().st_ctime_ns <= recorded.ctime_ns:
+        probe.touch()
+
+
+def test_an_open_writer_can_lose_its_output(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Schedule (i): no check sees a writer that has changed nothing yet."""
+    output = profile / "unit/output"
+    opened: list[int] = []
+
+    def intrude(stage: str, _: str) -> None:
+        """Remove the locks and open the output, after the lock check."""
+        if stage == "locks-checked":
+            for name in LOCKS:
+                (profile / name).unlink()
+            opened.append(os.open(output, os.O_WRONLY))
+
+    removed = harness.remove_members(unit, harness.manifest(unit.directory), intrude)
+    written = os.write(opened[0], b"new")
+    links = os.fstat(opened[0]).st_nlink
+    os.close(opened[0])
+
+    assert removed == ["output"], "the member check had nothing to see"
+    assert (written, links, output.exists()) == (3, 0, False), "output not lost"
+    assert not unit.locks_current(), "the next group must be refused"
+
+
+def test_a_rewrite_that_restores_size_and_mtime_is_caught_by_ctime(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Schedule (ii): every field but the change time can be put back."""
+    output = profile / "unit/output"
+    members = harness.manifest(unit.directory)
+    recorded = members["output"]
+    _later_tick(output, recorded)
+    output.write_text("other", "utf-8")
+    os.utime(output, ns=(recorded.mtime_ns, recorded.mtime_ns))
+
+    now = harness.identity("output", unit.directory)
+    removed = harness.remove_members(unit, members)
+
+    restored = dataclasses.replace(recorded, ctime_ns=now.ctime_ns)
+    assert now == restored, "only the change time should differ"
+    assert now != recorded, "the change time did not move"
+    assert not removed, "the rewritten member was removed"
+    assert output.exists(), "the rewritten member is gone"
+
+
+def test_a_new_hard_link_counts_as_a_change(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Linking a member moves its change time, which preserves it."""
+    members = harness.manifest(unit.directory)
+    _later_tick(profile / "unit/output", members["output"])
+    os.link(profile / "unit/output", profile / "uplifted")
+
+    assert not harness.remove_members(unit, members), "a linked member was removed"
+
+
+def test_a_replacement_after_the_member_check_is_removed(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """The window that remains, between a member's check and its unlink."""
+    output = profile / "unit/output"
+
+    def replace(stage: str, name: str) -> None:
+        """Replace the output just after its check."""
+        if stage == "member-checked":
+            (profile / "new").write_text("newer build", "utf-8")
+            (profile / "new").replace(output)
+
+    removed = harness.remove_members(unit, harness.manifest(unit.directory), replace)
+
+    assert removed == ["output"], "the window closed; update A3"
+    assert not output.exists(), "the replacement survived"

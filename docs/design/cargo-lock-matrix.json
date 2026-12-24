@@ -59,6 +59,30 @@
       "appears_while_waiting": false,
       "held_while_waiting": false
     },
+    "partial_removal": {
+      "eligible_kinds": [
+        "lib",
+        "bin",
+        "test-lib",
+        "test-bin",
+        "test-integration-test",
+        "test-bench",
+        "example",
+        "build-script",
+        "doc-lib"
+      ],
+      "preserved_kinds": {
+        "run-build-script": "a lost OUT_DIR file is never written again"
+      },
+      "absent_after_a_passing_build": [
+        "*.d",
+        "*.json",
+        "output-*",
+        "invoked.timestamp",
+        "root-output",
+        "stderr"
+      ]
+    },
     "separate_build_dir": {
       "target_profile": [".cargo-lock", ".cargo-artifact-lock"],
       "build_profile": [".cargo-build-lock"]

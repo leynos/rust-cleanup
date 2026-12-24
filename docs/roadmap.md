@@ -85,7 +85,8 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     conditional locks hold: test a conditional lock file that appears while the
     required ones are held (if it is not excluded, that lock becomes required),
     other commands and versions, `--target`, and a separate `build.build-dir`.
-    A full `cargo clean` takes no lock; ADR 001 amendment A3 covers it.
+    A full `cargo clean` waited for none of the profile locks tested; ADR 001
+    amendment A3 covers it.
 - [ ] 1.2.2. Establish a pinned upstream comparison corpus and workload
       baseline.
   - Requires 1.1.2.
@@ -207,7 +208,11 @@ planner. See design-doc.md §11.4.
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback leaves every
     fingerprint access time unchanged, or reports that target's access-time
-    evidence as unavailable.
+    evidence as unavailable. The manifest records each member's device, inode,
+    size, modification time, and change time, and classifies each unit's kind:
+    kinds with no recovery witness, build script run units among them, are
+    marked preserved with their own reason
+    ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
 
 ### 2.2. Make artefact retention and disjoint plans inspectable
 
@@ -256,8 +261,9 @@ cleanup. See design-doc.md §11.6.
     unknown results preserve groups; failed multi-lock acquisition releases
     earlier locks, and cancellation leaves no lock held or replacement created.
     Meet ADR 001 amendment A3: act relative to directory handles, check held
-    locks and each manifest member before removing it, and decide whether a
-    failed record carries a reason.
+    locks and each manifest member before removing it, remove only units of an
+    eligible kind, preserve a profile whose builds moved to a separate build
+    directory, and decide whether a failed record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.

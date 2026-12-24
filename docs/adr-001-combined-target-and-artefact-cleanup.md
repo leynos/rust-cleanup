@@ -323,9 +323,9 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 >   opened by handle too;
 > - checks that every held lock is still the file at its name before each group,
 >   and again before that group's fingerprint is removed;
-> - in both layouts, checks each member's identity (device, inode, size, and
->   modification time, as the manifest records them) immediately before its
->   unlink;
+> - in both layouts, checks each member's identity (device, inode, size,
+>   modification time, and change time, as the manifest records them)
+>   immediately before its unlink;
 > - removes only the members the manifest lists, so a file that a new build adds
 >   is never touched, and removes a directory only when it is empty.
 >
@@ -334,18 +334,60 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > has been removed, it is recorded `failed`, with the removed members listed.
 > Roadmap 3.1.1 decides whether failed records gain a reason.
 >
-> Outputs are removed before the fingerprint, so that a group stopped partway is
-> one Cargo builds again.
+> **Eligible kinds.** A unit is eligible for partial removal only if real-Cargo
+> witnesses show, for its kind, that with any one of its removed files missing
+> the next build either restores it or succeeds without it. A kind with no such
+> witness is preserved, with its own reason. Outputs are removed before the
+> fingerprint, so that an eligible unit stopped partway is one a later build
+> recovers.
+>
+> The guarantee is this, and no more: a build that takes no lock may lose an
+> output and fail, but a later ordinary build recovers without a manual clean.
+> It does not promise that no file such a build wrote is ever removed.
 
-A window remains, the same in both layouts: a member replaced or rewritten
-between its identity check and its unlink is removed.
+**Why not a stronger promise.** No check can exclude a process that takes no
+lock. After the locks are removed, such a build can open a listed output
+without changing its metadata; the member check passes, the file is unlinked,
+and the build writes to an inode with no name. A member replaced between its
+check and its unlink is removed too. The change time is part of the identity
+because a writer cannot set it back after rewriting a file and restoring its
+size and modification time. It also makes a new hard link look like a change,
+which only preserves more. A rewrite within the same filesystem timestamp tick
+as the recorded change time is not detected.
 
-Real-Cargo witnesses in `tests/test_cargo_witness_clean.py` show that `clean`
-waits for no lock, that the held-lock check catches both a full and an
-interrupted clean, and, in both layouts, that Cargo rebuilds a unit whose
-outputs were removed while its fingerprint remained. Their harness empties a
-unit by handle to show the hazard; it is not the guard, which roadmap 3.1.1
-implements and tests.
+**Witnessed kinds.** On Linux, on every certified row, a unit of each of these
+kinds recovered from the loss of any one of its files: `lib` (including
+`proc-macro`, `cdylib`, and `staticlib` targets), `bin`, `test-lib`, `test-bin`,
+`test-integration-test`, `test-bench`, `example`, `build-script` (the compiled
+script), and `doc-lib`. Some files are not restored, and the build passes
+without them: dep-info (`*.d`), the fingerprint's `*.json` and `output-*` files,
+`invoked.timestamp`, and a build script's `root-output` and `stderr`. Split
+debug information (`.dwo`, `.dwp`, unpacked `.o`) was not witnessed: a unit
+that holds any is preserved. So is every kind not listed.
+
+**Build script run units are preserved whole, in both layouts.** With only a
+generated file under `out/` removed, Cargo never runs the script again: every
+later build failed with status 101 on 1.99.1 (legacy) and 1.100.1 (per-unit),
+also after the source changed, until the unit was cleaned by hand.
+
+Alternatives not taken:
+
+- *Remove the script's record file first* (`output`, or `run/stdout`). Cargo
+  then runs the script again. A new build that rewrites the record and loses a
+  generated file between that file's check and unlink is still broken for good.
+- *Remove the fingerprint first* for these units. It recovers, but reverses
+  outputs-before-fingerprint, which every other unit relies on.
+- *Move the whole run unit directory aside with one rename, then delete it*, so
+  that the record and `out/` go together. This is a candidate for a later task,
+  not part of this design; it would have to handle files that are not in the
+  manifest.
+
+Real-Cargo witnesses show that `clean` waits for none of the profile locks
+tested, that the held-lock check catches both a full and an interrupted clean,
+and which kinds recover (`tests/test_cargo_witness_clean.py` and
+`tests/test_cargo_witness_removal.py`). `tests/test_removal_interleavings.py`
+runs the schedules above one step at a time. The harness is not the guard,
+which roadmap 3.1.1 implements and tests.
 
 ### Note: the guard field in the case file
 

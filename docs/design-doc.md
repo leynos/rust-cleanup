@@ -931,10 +931,18 @@ On every certified row:
 - `.cargo-artifact-lock` alone blocked commands that produce artefacts, not
   `check` or `clippy`. It did not appear while a writer waited for the required
   locks, so it stays conditional.
-- No form of `cargo clean` without `-p` waited for any lock
+- No form of `cargo clean` without `-p` waited for any of these locks in the
+  profile it was held in
   ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
 - With a separate `build.build-dir`, neither directory's profile has the
   required set. Such setups get no partial cleanup for now.
+- A profile built the ordinary way and then moved to a separate build directory
+  keeps `.cargo-build-lock`, so its lock names still pass. Names cannot show
+  this. Roadmap 3.1.1 must preserve such a profile by another signal, and
+  preserve the profile when it cannot establish one. One candidate, witnessed
+  for a binary only: before the move, the uplifted binary is the same inode as
+  a unit file in the profile; after it, it is not. It says nothing for a
+  profile with no uplifted output.
 
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
@@ -996,6 +1004,15 @@ hold time, overrun, and groups reclaimed per invocation under many-agent load;
 a measured shortfall is handled by a future amendment of ADR 001, not by a gate
 on the default. This changes no build-tree lease state, registry format,
 build-tree lease identity, or launcher behaviour.
+
+Partial removal takes only units of a kind that real-Cargo witnesses show to
+recover: with any one removed file missing, the next build restores it or
+succeeds without it
+([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+Every other unit is preserved, with its own reason. Build script run units are
+preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
+Units holding split debug information are preserved too, being unwitnessed. A
+member's identity includes its change time.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial

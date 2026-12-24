@@ -4,14 +4,14 @@ The handle harness shows ADR 001 amendment A3; it is not the guard of 3.1.1.
 """
 
 import contextlib
-import functools
 import os
 import shutil
 import typing as typ
 
 import cargo_witness_support as support
 import pytest
-from cargo_witness_profile import held, lock_names, snapshot
+import removal_harness as harness
+from cargo_witness_profile import lock_names, snapshot
 
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.artefact_vocabulary import CERTIFIED_LOCKS as LOCKS
@@ -28,17 +28,24 @@ REPEATS = 20
 
 @pytest.mark.parametrize("remover", support.EVERY_ROW["removers_that_wait"])
 @support.ROWS
-def test_clean_takes_no_lock(row: dict, remover: str) -> None:
-    """Whether a remover waits for the held locks is as recorded."""
+def test_clean_waits_for_no_tested_lock(row: dict, remover: str) -> None:
+    """Whether a remover waits for one profile's locks is as recorded."""
     version = row["cargo"]
     with support.probe_crate(support.require(version)) as crate:
         crate.cargo("build", "--release")
         crate.cargo("doc")
         profile = crate.profile("release" if "--release" in remover else "debug")
+        # ``--doc`` removes the documentation; the rest remove profile files.
+        removed_from = crate.path / "target/doc" if "--doc" in remover else profile
+        before = snapshot(removed_from)
+        assert before, "nothing for the remover to remove"
+
         seen = support.witness(
             crate, remover.split(), profile, [profile / name for name in ALL]
         )
+        left = snapshot(removed_from) if removed_from.exists() else {}
 
+    assert set(before) - set(left), f"{remover} removed nothing: {seen.output}"
     expected = support.EVERY_ROW["removers_that_wait"][remover]
     assert seen.waited is expected, f"{support.advice(version)} {seen.output}"
     assert seen.returncode == 0, seen.output
@@ -63,10 +70,13 @@ def test_lock_created_late_cannot_let_a_writer_in(row: dict, command: str) -> No
             seen = support.witness(
                 crate, [command], profile, [profile / name for name in LOCKS.required]
             )
+            appeared = (profile / conditional).exists()
 
         assert seen.waited, seen.output
         assert not seen.changed_while_held, seen.output
         assert seen.returncode == 0, seen.output
+        assert appeared, f"{command} never created {conditional}"
+        assert seen.changed, f"{command} did not change the profile"
         found = (conditional in seen.others, seen.others.get(conditional, False))
         recorded = (late["appears_while_waiting"], late["held_while_waiting"])
         assert found == recorded, support.advice(version)
@@ -87,114 +97,112 @@ def test_a_separate_build_directory_is_unsupported(row: dict) -> None:
             assert vocabulary.lock_file_shortfall(present, LOCKS), directory
 
 
-def _remove_contents(directory: int) -> None:
-    """Empty a directory, naming every entry relative to its handle."""
-    with os.scandir(directory) as entries:
-        for entry in entries:
-            if entry.is_dir(follow_symlinks=False):
-                shutil.rmtree(entry.name, dir_fd=directory)
-            else:
-                os.unlink(entry.name, dir_fd=directory)
+def _uplifted_from_here(profile: Path) -> bool:
+    """Report whether the uplifted binary is one of this profile's unit files.
+
+    Returns
+    -------
+    bool
+        ``True`` when a unit here holds the same inode.
+    """
+    units = [*profile.glob("deps/probe-*"), *profile.glob("build/probe/*/out/probe")]
+    return any(path.samefile(profile / "probe") for path in units)
+
+
+@support.ROWS
+def test_a_kept_build_lock_passes_the_name_check(row: dict) -> None:
+    """Moving to a separate build directory leaves the old lock files.
+
+    The names then say the set is complete. Where Cargo put the uplifted binary
+    together differs, which is a signal other than names.
+    """
+    toolchain = support.require(row["cargo"])
+    with support.probe_crate(toolchain) as crate:
+        crate.cargo("build")
+        profile = crate.profile()
+        assert _uplifted_from_here(profile), "the control failed"
+        moved = support.Crate(crate.path, toolchain, "build")
+        moved.edit()
+
+        moved.cargo("build")
+
+        names = frozenset(lock_names(profile))
+        assert vocabulary.lock_file_shortfall(names, LOCKS) is None, names
+        assert not _uplifted_from_here(profile), "the signal did not change"
+
+
+def _unit(profile: Path) -> Path:
+    """Pick one unit of either layout.
+
+    Returns
+    -------
+    Path
+        Its directory of fingerprint or unit files.
+    """
+    return min([*profile.glob(".fingerprint/probe-*"), *profile.glob("build/probe/*")])
 
 
 @contextlib.contextmanager
-def _held_unit(
-    profile: Path,
-) -> cabc.Generator[tuple[cabc.Callable[[], bool], int]]:
-    """Open a profile and one unit of it by handle, holding the profile's locks.
+def _held_probe_unit(
+    row: dict,
+) -> cabc.Generator[tuple[support.Crate, Path, harness.HeldUnit, dict]]:
+    """Build a crate and hold one unit of it, with its manifest.
 
     Yields
     ------
-    tuple[cabc.Callable[[], bool], int]
-        A check that every held lock is still the file at its name, and the
-        unit's directory handle.
+    tuple[support.Crate, Path, harness.HeldUnit, dict]
+        The crate, its profile, the held unit, and the unit's manifest.
     """
-    # One unit of either layout.
-    unit = min([*profile.glob(".fingerprint/probe-*"), *profile.glob("build/probe/*")])
-    descriptors = [os.open(profile, os.O_DIRECTORY | os.O_NOFOLLOW)]
-    root = descriptors[0]
-    try:
-        unit_handle = os.open(
-            unit.relative_to(profile), os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root
-        )
-        descriptors.append(unit_handle)
-        with held([profile / name for name in sorted(ALL)]):
-            want = {(name, (profile / name).stat().st_ino) for name in ALL}
-            # A held lock is current while its name still leads to its inode.
-            now = functools.partial(os.scandir, root)
-            yield lambda: want <= {(e.name, e.inode()) for e in now()}, unit_handle
-    finally:
-        for descriptor in descriptors:
-            os.close(descriptor)
+    with support.probe_crate(support.require(row["cargo"])) as crate:
+        crate.cargo("build")
+        profile = crate.profile()
+        with harness.held_unit(profile, _unit(profile), ALL) as unit:
+            yield crate, profile, unit, harness.manifest(unit.directory)
+
+
+def _assert_nothing_removed(
+    unit: harness.HeldUnit, members: dict, profile: Path, built: dict
+) -> None:
+    """Check that stale locks are seen and the new build keeps every file."""
+    assert not unit.locks_current(), "stale locks passed the check"
+    assert not harness.remove_members(unit, members), "it removed"
+    assert snapshot(profile) == built, "the new build lost files"
 
 
 @support.ROWS
 def test_undisturbed_removal_by_handle(row: dict) -> None:
-    """The control: with nothing interfering, the check passes and it removes."""
-    with support.probe_crate(support.require(row["cargo"])) as crate:
-        crate.cargo("build")
-        with _held_unit(crate.profile()) as (current, unit):
-            assert current(), "the held locks are not at their names"
-            _remove_contents(unit)
-            with os.scandir(unit) as left:
-                assert not list(left), "the unit was not removed"
+    """The control: with nothing interfering, the checks pass and it removes."""
+    with _held_probe_unit(row) as (_, _, unit, members):
+        removed = harness.remove_members(unit, members)
+
+        assert members, "the unit has no files"
+        assert removed == list(members), "the unit was not removed"
 
 
 @support.ROWS
 def test_full_clean_leaves_the_new_build_alone(row: dict) -> None:
     """A recreated profile is another directory, and the check fails."""
-    with support.probe_crate(support.require(row["cargo"])) as crate:
+    with _held_probe_unit(row) as (crate, profile, unit, members):
+        crate.cargo("clean")
         crate.cargo("build")
-        profile = crate.profile()
-        with _held_unit(profile) as (current, unit):
-            crate.cargo("clean")
-            crate.cargo("build")
-            built = snapshot(profile)
+        built = snapshot(profile)
 
-            assert not current(), "stale locks passed the check"
-            _remove_contents(unit)
-            assert snapshot(profile) == built, "the new build lost files"
+        _assert_nothing_removed(unit, members, profile, built)
 
 
 @support.ROWS
 def test_interrupted_clean_is_caught_by_the_lock_check(row: dict) -> None:
-    """The directory survives, so only the lock check protects the new build."""
-    with support.probe_crate(support.require(row["cargo"])) as crate:
+    """The directory survives, so the handle still reaches the new build."""
+    with _held_probe_unit(row) as (crate, profile, unit, members):
+        for name in ALL:
+            (profile / name).unlink()
+        shutil.rmtree(profile / "incremental", ignore_errors=True)
+        crate.edit()
         crate.cargo("build")
-        profile = crate.profile()
-        with _held_unit(profile) as (current, unit):
-            for name in ALL:
-                (profile / name).unlink()
-            shutil.rmtree(profile / "incremental", ignore_errors=True)
-            crate.edit()
-            crate.cargo("build")
-            built = snapshot(profile)
+        built = snapshot(profile)
 
-            assert not current(), "stale locks passed the check"
-            assert snapshot(profile) == built, "the check removed something"
-            # Without the check the handle still reaches the new build's files.
-            _remove_contents(unit)
-            assert snapshot(profile) != built, "the hazard did not arise"
-
-
-@pytest.mark.parametrize("suffixes", [(".rlib",), (".rlib", ".rmeta", ".d")])
-@support.ROWS
-def test_cargo_restores_outputs_removed_before_their_fingerprint(
-    row: dict, suffixes: tuple[str, ...]
-) -> None:
-    """A removal that stops after outputs leaves units Cargo builds again."""
-    with support.probe_crate(support.require(row["cargo"])) as crate:
-        crate.cargo("build")
-        removed = [
-            path
-            for outputs in ("deps/*probe-*", "build/probe/*/out/*probe-*")
-            for path in crate.profile().glob(outputs)
-            if path.suffix in suffixes
-        ]
-        assert {path.suffix for path in removed} == set(suffixes), "no outputs"
-        for path in removed:
-            path.unlink()
-
-        crate.cargo("build")
-
-        assert all(path.is_file() for path in removed), "outputs not restored"
+        _assert_nothing_removed(unit, members, profile, built)
+        # Without any check the handle reaches the new build's files.
+        for name in harness.manifest(unit.directory):
+            os.unlink(name, dir_fd=unit.directory)
+        assert snapshot(profile) != built, "the hazard did not arise"
