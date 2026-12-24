@@ -20,6 +20,7 @@ from conftest import (
 )
 from deletion_support import FailingDeleter, RecordingDeleter
 from lease_support import granted_leases
+from mount_support import nothing_mounted
 from proc_support import UnheldLocks
 
 from rust_cleanup import sweep_discovery
@@ -183,9 +184,6 @@ def plan_for(
 def phantom_plan(root: Path) -> FilesystemPlan:
     """Build a one-candidate plan whose target path does not exist.
 
-    Scripted evidence and scope ports answer for the live filesystem, so the
-    reclaimer's policy can be exercised without creating a directory tree.
-
     Parameters
     ----------
     root : pathlib.Path
@@ -237,6 +235,7 @@ def reclaimer_for(
         correlation=_CORRELATION,
         monotonic=lambda: 0.0,
         warn=warn or (lambda _message: None),
+        mount_check=nothing_mounted,
         receipts=case.receipts,
         sweep_id=_CORRELATION,
     )

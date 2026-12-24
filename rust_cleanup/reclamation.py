@@ -69,6 +69,7 @@ if typ.TYPE_CHECKING:
         EvidenceChecker,
         FileIdentityGetter,
         LeaseGuard,
+        MountCheck,
         ScopeResolver,
     )
     from rust_cleanup.state import StateStore
@@ -117,6 +118,8 @@ class Reclaimer:
     warn : collections.abc.Callable[[str], None]
         Sink for the bounded warnings this sweep produces: a usage re-read that
         failed, and a filesystem left above its recovery watermark.
+    mount_check : MountCheck
+        Answers whether anything is mounted at or below a candidate.
     """
 
     dry_run: bool
@@ -135,6 +138,7 @@ class Reclaimer:
     correlation: str
     monotonic: Monotonic
     warn: cabc.Callable[[str], None]
+    mount_check: MountCheck
     receipts: ReceiptPort | None = None
     sweep_id: str = ""
 
@@ -297,6 +301,7 @@ class Reclaimer:
             evidence=self.evidence,
             scope_resolver=self.scope_resolver,
             roots=self.roots,
+            mount_check=self.mount_check,
         )
         return checks.protection_reason(plan, candidate)
 

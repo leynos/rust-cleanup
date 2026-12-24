@@ -207,6 +207,7 @@ def test_reclaimer_measures_its_deletion_span_with_the_injected_clock(
         correlation=_CORRELATION,
         monotonic=ScriptedClock(_STEP_SECONDS),
         warn=lambda _message: None,
+        mount_check=lambda _path: None,
     )
     plan = FilesystemPlan(
         diagnostics=FilesystemDiagnostics(

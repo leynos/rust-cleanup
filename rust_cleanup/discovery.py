@@ -29,12 +29,18 @@ incomplete.
 
 import dataclasses
 import os
+import typing as typ
 from pathlib import Path
 
 from rust_cleanup import cargo_layout, fallback
 from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.fallback import FallbackChecker, fallback_check
+from rust_cleanup.mount_probe import mount_reason
+from rust_cleanup.omissions import TARGET_DIR, Omission, linked_candidates
+
+if typ.TYPE_CHECKING:
+    from rust_cleanup.reclaim import MountCheck
 
 SKIP_DIRS = frozenset({
     ".git",
@@ -48,8 +54,6 @@ SKIP_DIRS = frozenset({
     ".cargo",
     ".rustup",
 })
-TARGET_DIR = "target"
-
 __all__ = [
     "CACHEDIR_TAG",
     "SKIP_DIRS",
@@ -66,23 +70,6 @@ __all__ = [
     "scan_target_dirs",
     "should_skip_dir",
 ]
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Omission:
-    """One candidate directory the scan declined, and why.
-
-    Attributes
-    ----------
-    path : pathlib.Path
-        The directory that was considered.
-    reason : str
-        One of ``unmarked-no-evidence``, ``lookalike``, ``symlink``,
-        ``source-tree``, or a ``fallback-*`` token.
-    """
-
-    path: Path
-    reason: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -232,6 +219,42 @@ def _decline(
     return _apply_fallback(path, base, fallback_check), False
 
 
+def _judge(
+    path: Path,
+    contents: tuple[list[str], list[str]],
+    checks: tuple[FallbackChecker | None, MountCheck],
+) -> tuple[str | None, bool, bool]:
+    """Classify one candidate, then ask whether anything is mounted inside it.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The candidate.
+    contents : tuple[list[str], list[str]]
+        Its directory and file names, as the walk listed them.
+    checks : tuple[FallbackChecker | None, MountCheck]
+        The fallback and mount ports.
+
+    Returns
+    -------
+    tuple[str | None, bool, bool]
+        The omission token, or ``None`` for a target; whether the base rule
+        accepted it on its own; and whether it is build output, which the walk
+        does not descend into even when a mount keeps it.
+
+    Raises
+    ------
+    OSError
+        If the layout cannot be established.
+    """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
+    dirs, files = contents
+    fallback_check, mount_check = checks
+    reason, by_base = _decline(path, files, {*dirs, *files}, fallback_check)
+    if reason is not None:
+        return reason, by_base, False
+    return mount_check(path), by_base, True
+
+
 def decline_reason(
     directory: Path, fallback_check: FallbackChecker | None = None
 ) -> str | None:
@@ -274,7 +297,10 @@ def decline_reason(
 
 
 def scan_target_dirs(
-    root_path: Path, fallback_check: FallbackChecker | None = None
+    root_path: Path,
+    fallback_check: FallbackChecker | None = None,
+    *,
+    mount_check: MountCheck = mount_reason,
 ) -> DiscoveryScan:
     """Discover Cargo build-output directories and any inspection failures.
 
@@ -291,6 +317,10 @@ def scan_target_dirs(
     descended into: the evidence may belong to a parent that wraps a real
     build, and refusing to look would hide it.
 
+    A directory either rule accepts is still omitted when something is mounted
+    at or below it, or when that cannot be established. It is not descended
+    into, so nothing inside it is offered on its own.
+
     Parameters
     ----------
     root_path : Path
@@ -298,6 +328,8 @@ def scan_target_dirs(
     fallback_check : FallbackChecker | None, default=None
         Independent-evidence fallback for candidates the base rule declined, or
         ``None`` to apply the base rule alone.
+    mount_check : MountCheck, default=mount_reason
+        Answers whether anything is mounted at or below an accepted directory.
 
     Returns
     -------
@@ -329,55 +361,24 @@ def scan_target_dirs(
     for root, dirs, files in os.walk(root_path, onerror=collect_error):
         here = Path(root)
         if here != root_path and _is_candidate(here.name, files):
-            entries = set(dirs) | set(files)
             try:
-                reason, by_base = _decline(here, files, entries, fallback_check)
+                reason, by_base, is_output = _judge(
+                    here, (dirs, files), (fallback_check, mount_check)
+                )
             except OSError:
                 failures += 1
             else:
                 if reason is None:
                     targets.append(here)
-                    if by_base:
-                        base_accepted.add(here)
-                    dirs.clear()
+                    base_accepted.update((here,) if by_base else ())
                 else:
                     omissions.append(Omission(here, reason))
-        linked, linked_failures = _linked_candidates(here, dirs)
+                if is_output:
+                    dirs.clear()
+        linked, linked_failures = linked_candidates(here, dirs)
         omissions.extend(linked)
         failures += linked_failures
         dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
     return DiscoveryScan(
         tuple(targets), failures, tuple(omissions), frozenset(base_accepted)
     )
-
-
-def _linked_candidates(here: Path, dirs: list[str]) -> tuple[list[Omission], int]:
-    """Report symbolic links that name build output, without following them.
-
-    A link is never traversed, so it can neither widen the deletion boundary
-    nor hide the fact that output exists outside the root. Inspection looks at
-    the destination only to decide whether the omission is worth reporting.
-
-    Returns
-    -------
-    tuple[list[Omission], int]
-        One ``symlink`` omission for each linked candidate, and the number of
-        links whose destination could not be inspected. That count belongs in
-        the scan's failure total: a link that could not be read is an open
-        question about the tree, not a decision to leave it alone.
-    """
-    found: list[Omission] = []
-    failures = 0
-    for dirname in dirs:
-        link = here / dirname
-        if not link.is_symlink():
-            continue
-        if dirname == TARGET_DIR:
-            found.append(Omission(link, cargo_layout.OMIT_SYMLINK))
-            continue
-        holds_info = cargo_layout.holds_rustc_info(link)
-        if holds_info is None:
-            failures += 1
-        elif holds_info:
-            found.append(Omission(link, cargo_layout.OMIT_SYMLINK))
-    return found, failures

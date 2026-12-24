@@ -16,6 +16,7 @@ from rust_cleanup.filesystem import (
     ResolvedTarget,
     resolve_target,
 )
+from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.reclaim import ScopeStatus
 
 if typ.TYPE_CHECKING:
@@ -23,6 +24,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.filesystem import IdentityGetter
+    from rust_cleanup.reclaim import MountCheck
 
 # A discovered path whose canonical form leaves every effective root. Reported
 # rather than silently dropped, so a root replaced or redirected mid-scan is
@@ -38,6 +40,8 @@ _RESOLUTION_FAILURES = (OSError, RuntimeError)
 def scan_roots(
     roots: cabc.Sequence[Path],
     fallback_check: discovery.FallbackChecker | None = None,
+    *,
+    mount_check: MountCheck = mount_reason,
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, aggregating targets, omissions, and failures.
 
@@ -52,6 +56,8 @@ def scan_roots(
     fallback_check : discovery.FallbackChecker | None, default=None
         Independent-evidence fallback applied to each declined candidate, or
         ``None`` to apply the base rule alone.
+    mount_check : MountCheck, default=mount_reason
+        Answers whether anything is mounted at or below an accepted directory.
 
     Returns
     -------
@@ -68,7 +74,7 @@ def scan_roots(
     base_accepted: set[Path] = set()
     failures = 0
     for root in roots:
-        scan = discovery.scan_target_dirs(root, fallback_check)
+        scan = discovery.scan_target_dirs(root, fallback_check, mount_check=mount_check)
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
         failures += scan.failures

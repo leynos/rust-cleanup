@@ -142,6 +142,9 @@ Tests script the ports instead of patching module attributes.
 
 - `UsageGetter`, `IdentityGetter`, and `DirectoryDeleter` (`filesystem.py`)
   measure used capacity, identify a backing mount, and remove one tree.
+  `delete_directory`, which the package exports, deletes without the checks
+  below, the mount check among them, and is only for callers that have made
+  them.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the
@@ -178,6 +181,16 @@ Tests script the ports instead of patching module attributes.
   the workload and maps a start failure to its shell-style status.
   `atomic_publish.py` owns the temporary-write and exclusive-link helpers
   shared by the marker and sidecar writers.
+- `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
+  directory, returning `None` only when the answer is a definite no.
+  `mount_table.py` parses `mountinfo` bytes and performs no I/O;
+  `mount_probe.py` is the adapter that reads the table several times with
+  different read sizes and takes the union. Discovery (`scan_target_dirs`) and
+  `DeletionChecks` share the port, injected through `CleanupRun.mount_check`.
+  Tests point `mount_probe.MOUNT_TABLE` at a file written with
+  `tests/mount_support.py`, so they mount nothing. The real bind-mount case in
+  `tests/test_mount_namespace.py` creates an unprivileged mount namespace and
+  runs only with `RUST_CLEANUP_MOUNT_ACCEPTANCE=1`.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.

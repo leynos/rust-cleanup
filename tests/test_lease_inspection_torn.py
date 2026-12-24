@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from kernel_table_support import ShrinkingTable, Table
 from lease_support import make_unit
 
 from rust_cleanup import lease_inspection as inspection
@@ -24,76 +25,6 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 OTHER_INODE = 99999
-# The kernel fills at most one page per ``read`` of a sequential file.
-PAGE = 4096
-
-
-class _Table:
-    """A fake raw ``/proc/locks`` file that returns one chunk per ``read``."""
-
-    def __init__(self, chunks: cabc.Sequence[bytes]) -> None:
-        """Hold the chunks that successive reads will return."""
-        self._chunks = list(chunks)
-
-    def __enter__(self) -> _Table:
-        """Enter the context, as a file object does.
-
-        Returns
-        -------
-        _Table
-            This fake file.
-        """
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        """Leave the context without suppressing anything."""
-
-    def read(self, _size: int, /) -> bytes:
-        """Return the next chunk, or an empty bytes object at the end.
-
-        Returns
-        -------
-        bytes
-            One chunk, as one ``read`` of the real table would.
-        """
-        return self._chunks.pop(0) if self._chunks else b""
-
-
-class _ShrinkingTable(_Table):
-    """A fake table that obeys the requested size and loses a lock mid-pass.
-
-    Like the kernel, it renders whole entries until the request or a page is
-    full, keeps what did not fit for the next ``read``, and remembers its place
-    by position. The first entry goes after the first ``read``, so the entry
-    just past that read moves back one place and is never rendered.
-    """
-
-    def __init__(self, entries: cabc.Sequence[bytes]) -> None:
-        """Start at the beginning of ``entries`` with nothing rendered."""
-        super().__init__(entries)
-        self._position = 0
-        self._pending = b""
-        self.sizes: list[int] = []
-
-    def read(self, size: int, /) -> bytes:
-        """Return up to ``size`` bytes, then drop the first entry once.
-
-        Returns
-        -------
-        bytes
-            The next piece of the table, or an empty bytes object at the end.
-        """
-        while len(self._pending) < size and self._position < len(self._chunks):
-            entry = self._chunks[self._position]
-            if len(self._pending) + len(entry) > PAGE:
-                break
-            self._pending += entry
-            self._position += 1
-        piece, self._pending = self._pending[:size], self._pending[size:]
-        if not self.sizes:
-            del self._chunks[0]
-        self.sizes.append(size)
-        return piece
 
 
 def _entry(inode: int, number: int = 1) -> bytes:
@@ -116,7 +47,7 @@ def _reads(*tables: cabc.Sequence[bytes]) -> mock._patch[mock.MagicMock]:
         The patcher; entering it records every open on the mock.
     """
     return mock.patch.object(
-        Path, "open", side_effect=[_Table(chunks) for chunks in tables]
+        Path, "open", side_effect=[Table(chunks) for chunks in tables]
     )
 
 
@@ -168,7 +99,7 @@ def test_a_lock_one_read_size_skips_is_found_by_the_others(size: int) -> None:
     entries = [_entry(1000 + n, n) for n in range(1, 301)]
     held = frozenset(str(1000 + n) for n in range(1, 301))
     with mock.patch.object(
-        Path, "open", side_effect=lambda *_a, **_k: _ShrinkingTable(entries)
+        Path, "open", side_effect=lambda *_a, **_k: ShrinkingTable(entries)
     ):
         one_pass = inspection._read_table(size)
         identities = inspection.lock_table_identities()
@@ -180,9 +111,7 @@ def test_a_lock_one_read_size_skips_is_found_by_the_others(size: int) -> None:
 
 def test_every_pass_reads_with_its_own_size() -> None:
     """Each pass asks for its own size throughout, and no two sizes match."""
-    tables = [
-        _ShrinkingTable([_entry(7), _entry(8, 2)]) for _ in inspection._READ_SIZES
-    ]
+    tables = [ShrinkingTable([_entry(7), _entry(8, 2)]) for _ in inspection._READ_SIZES]
     with mock.patch.object(Path, "open", side_effect=tables):
         inspection.lock_table_identities()
 
@@ -211,7 +140,7 @@ def test_every_pass_of_a_multi_read_table_adds_to_the_answer() -> None:
 @pytest.mark.parametrize("readable", [0, 1], ids=["first-pass", "later-pass"])
 def test_a_pass_that_cannot_be_read_gives_no_answer(readable: int) -> None:
     """A failed pass means no answer, even after others were read in full."""
-    passes = [_Table([_entry(7)]) for _ in range(readable)]
+    passes = [Table([_entry(7)]) for _ in range(readable)]
     with mock.patch.object(Path, "open", side_effect=[*passes, PermissionError()]):
         assert inspection.lock_table_identities() is None, (
             "a table missing a pass was reported as complete"
