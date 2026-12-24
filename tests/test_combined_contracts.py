@@ -21,7 +21,6 @@ from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.activity import ActivityInspection, partial_inventory
 from rust_cleanup.artefact_contracts import SECONDS_PER_DAY as DAY
-from rust_cleanup.config import ConfigError
 from rust_cleanup.pressure import FilesystemIdentity
 from rust_cleanup.reclaim import TargetCandidate, is_eligible
 
@@ -158,7 +157,7 @@ def test_policy_decides_the_default_and_which_limits_exist(case: dict) -> None:
     # Units are the parser's to refuse; only a count of days reaches the policy.
     for text in given:
         if text.endswith("d"):
-            with pytest.raises(ConfigError, match="whole days"):
+            with pytest.raises(ValueError, match="whole days"):
                 contracts.ArtefactPolicy(stale_after_days=int(text[:-1]))
 
 
@@ -176,7 +175,7 @@ def test_limit_case_data_is_consistent_about_precedence(case: dict) -> None:
 @pytest.mark.parametrize("days", [0, -1, 1.5, True])
 def test_policy_cannot_hold_anything_but_positive_whole_days(days: object) -> None:
     """A sub-day or non-positive limit is unrepresentable."""
-    with pytest.raises(ConfigError, match="whole days"):
+    with pytest.raises(ValueError, match="whole days"):
         contracts.ArtefactPolicy(stale_after_days=typ.cast("int", days))
 
 
@@ -274,6 +273,34 @@ def test_inventory_without_evidence_takes_no_groups() -> None:
             groups=(_group("/t"),),
             unavailable=vocabulary.PreservationReason.INVENTORY_UNAVAILABLE,
         )
+
+
+def _member(path: str) -> contracts.Member:
+    """Build one member of a group.
+
+    Returns
+    -------
+    contracts.Member
+        A member with a fixed identity.
+    """
+    return contracts.Member(PurePosixPath(path), device=1, inode=2, size=3, mtime_ns=4)
+
+
+@pytest.mark.parametrize(
+    "paths", [("b", "a"), ("a", "a")], ids=["out-of-order", "repeated"]
+)
+def test_group_refuses_a_manifest_that_is_not_in_path_order(
+    paths: tuple[str, str],
+) -> None:
+    """Revalidation compares manifests, so one tree must have one manifest."""
+    manifest = tuple(_member(path) for path in paths)
+    ordered = (_member("a"), _member("a/b"), _member("b"))
+
+    with pytest.raises(ValueError, match="path order"):
+        dataclasses.replace(_group("/t"), manifest=manifest)
+    assert dataclasses.replace(_group("/t"), manifest=ordered).manifest == ordered, (
+        "an ordered manifest was changed"
+    )
 
 
 @pytest.mark.parametrize(

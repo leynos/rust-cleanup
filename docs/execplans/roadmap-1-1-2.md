@@ -22,10 +22,10 @@ This task fixes, once, the values those parts exchange, so that each is defined
 in one place and a test fails when the examples, the sample policy, or the
 design disagree with it.
 
-After this change a maintainer can read one Python module for the types and
-fixed vocabularies, and one JSON file for worked cases. No command behaves
-differently: nothing is deleted, no option or setting is accepted, and no
-output changes.
+After this change a maintainer can read two Python modules, one for the types
+and rules and one for the fixed vocabularies (D10), and one JSON file for
+worked cases. No command behaves differently: nothing is deleted, no option or
+setting is accepted, and no output changes.
 
 ## Constraints
 
@@ -49,8 +49,8 @@ Counted against `origin/main` at `32d8518` with `git diff --numstat`, excluding
 this file.
 
 - Files: more than 11.
-- Production code: more than 440 net lines (raised from 300; see D10, D15, and
-  D17).
+- Production code: more than 450 net lines (raised from 300; see D10, D15, D17,
+  and D20).
 - Test code: more than 400 net lines.
 - Declarative data (JSON and TOML): more than 180 net lines.
 - Other documentation: more than 80 net lines.
@@ -139,7 +139,8 @@ build no checker for later tasks.
 
 ## Decision log
 
-These are proposals until the plan is approved.
+The desk approved the plan with changes on 2026-12-24. These entries record the
+decisions taken.
 
 - D1. One Python module, `rust_cleanup/artefact_contracts.py`, is the single
   representation of names, fields, defaults, and bounds. The JSON file holds
@@ -223,6 +224,13 @@ These are proposals until the plan is approved.
   domain module `pressure.py`, which other domain modules already use.
 - D19. `Member` keeps `device` and `inode`: they are the identity evidence that
   revalidation needs before removing anything.
+- D20. From assessment `rust-cleanup-1-1-2-execplan-3` and its checks, decided
+  by the desk, 2026-12-24. `ArtefactPolicy` raises `ValueError`, as the other
+  records do, so the contracts import nothing from `config.py`; roadmap 2.2.1
+  reports it as a `ConfigError` naming the setting. `ArtefactGroup` refuses a
+  manifest that is not in strict path order, because revalidation compares
+  manifests. Canonical paths, and which directory times to pass, stay the
+  caller's duty and are documented so. The production limit is 450 net lines.
 
 ## Comparison with an interim script
 
@@ -252,8 +260,8 @@ for space freed by the script, wrong removals, or rebuild cost.
 ## Outcomes & retrospective
 
 The contracts, cases, amendments, and documentation are in place, and nothing
-the command does has changed. After D17, production code is 427 net lines,
-tests 712, documentation about 120, and the files 15, all but production over
+the command does has changed. After D20, production code is 445 net lines,
+tests 739, documentation about 120, and the files 15, all but production over
 the limits above (D14, D16, D17); data is unchanged. The desk accepted these
 overruns on 2026-12-24. No failing test run was recorded before the module
 existed; the seeded faults under the verification plan are the evidence that
@@ -266,9 +274,10 @@ times on common filesystems (1.2.2) remain open.
   age rules, §11.4 names the boundaries, §11.5 the order, §11.6 the guard,
   §11.7 access-time classes, §11.8 reporting, and §11.9 says which cases are
   stale.
-- `docs/design/combined-sweep-cases.json` (`schema_version` 1) holds
-  `ttl_cases`, `age_cases`, `name_cases`, `plan_cases`, `pressure_cases`, and
-  `concurrency_cases`. No test reads it today.
+- Before this task, `docs/design/combined-sweep-cases.json` (`schema_version` 1)
+  held `ttl_cases`, `age_cases`, `name_cases`, `plan_cases`, `pressure_cases`,
+  and `concurrency_cases`, and no test read it. It is now version 2, and the
+  contract tests read it.
 - `docs/design/artefact-policy-proposal.toml` shows the proposed settings, which
   the current release rejects.
 - `rust_cleanup/activity.py` defines `ActivityInspection`, the existing
@@ -300,18 +309,18 @@ All are frozen dataclasses or string enums. The records are in
 `PreservationReason`, and the group layouts and states are in
 `rust_cleanup/artefact_vocabulary.py` (D10).
 
-| Contract                                | Content                                                                                                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ArtefactPolicy`                        | `enabled` (true), `stale_after_days` (2, positive integer)                                                                                              |
-| `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), `last_used`, output members, fingerprint members, manifest                               |
-| `Member`                                | relative path, device, inode, logical size, modification time in nanoseconds; a manifest is a sorted tuple of members including directory descendants   |
-| `TargetInventory`, `PreservedEntry`     | target, newest modification time or unknown, groups, preserved entries and profiles (relative path and reason), and why partial evidence is unavailable |
-| `WholeTargetOperation`, `OperationPlan` | one filesystem's whole-target operations in existing order, then groups in unit-batched order                                                           |
-| `GuardResult`                           | `acquired`, `busy`, `unsupported`, `unknown`                                                                                                            |
-| `LockSet`                               | required and conditional lock names; disjoint, required not empty. No certified set is defined here; roadmap 1.2.1 records it                           |
-| `AtimeClass`                            | `disabled`, `coalesced`, `strict`, `unavailable`                                                                                                        |
-| `PreservationReason`                    | the fixed codes listed below                                                                                                                            |
-| `GroupDisposition`, `GroupCounts`       | state, reason, completed member paths, estimated logical bytes; counts of `planned`, `completed`, `failed`, `preserved`, member paths, retained targets |
+| Contract                                | Content                                                                                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ArtefactPolicy`                        | `enabled` (true), `stale_after_days` (2, positive integer)                                                                                                  |
+| `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), `last_used`, output members, fingerprint members, manifest                                   |
+| `Member`                                | relative path, device, inode, logical size, modification time in nanoseconds; a manifest lists members in strict path order, directory descendants included |
+| `TargetInventory`, `PreservedEntry`     | target, newest modification time or unknown, groups, preserved entries and profiles (relative path and reason), and why partial evidence is unavailable     |
+| `WholeTargetOperation`, `OperationPlan` | one filesystem's whole-target operations in existing order, then groups in unit-batched order                                                               |
+| `GuardResult`                           | `acquired`, `busy`, `unsupported`, `unknown`                                                                                                                |
+| `LockSet`                               | required and conditional lock names; disjoint, required not empty. No certified set is defined here; roadmap 1.2.1 records it                               |
+| `AtimeClass`                            | `disabled`, `coalesced`, `strict`, `unavailable`                                                                                                            |
+| `PreservationReason`                    | the fixed codes listed below                                                                                                                                |
+| `GroupDisposition`, `GroupCounts`       | state, reason, completed member paths, estimated logical bytes; counts of `planned`, `completed`, `failed`, `preserved`, member paths, retained targets     |
 
 The preservation reason codes are:
 
@@ -499,7 +508,7 @@ None yet.
 ## Interfaces and dependencies
 
 `rust_cleanup/artefact_contracts.py` imports only `collections`, `dataclasses`,
-`typing`, `rust_cleanup.artefact_vocabulary`, and `rust_cleanup.config`, plus
+`itertools`, `typing`, and `rust_cleanup.artefact_vocabulary`, plus
 `collections.abc`, `pathlib`, and `rust_cleanup.pressure` for type checking.
 `artefact_vocabulary.py` imports only `dataclasses` and `enum`. `activity.py`
 imports both and adds `partial_inventory`. Together the modules export the

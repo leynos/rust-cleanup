@@ -6,6 +6,7 @@ neither yet: nothing here reads a filesystem, takes a lock, or deletes.
 
 import collections
 import dataclasses
+import itertools
 import typing as typ
 
 from rust_cleanup.artefact_vocabulary import (
@@ -13,7 +14,6 @@ from rust_cleanup.artefact_vocabulary import (
     GroupState,
     PreservationReason,
 )
-from rust_cleanup.config import ConfigError
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -39,13 +39,13 @@ class ArtefactPolicy:
 
         Raises
         ------
-        ConfigError
+        ValueError
             If the limit is not a positive integer.
         """
         days = self.stale_after_days
         if type(days) is not int or days <= 0:
             msg = f"invalid artefact age {days!r}; use a positive number of whole days"
-            raise ConfigError(msg)
+            raise ValueError(msg)
 
 
 DEFAULT_ARTEFACT_POLICY = ArtefactPolicy()
@@ -53,7 +53,11 @@ DEFAULT_ARTEFACT_POLICY = ArtefactPolicy()
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Member:
-    """Identity of one file or directory that belongs to a group."""
+    """Identity of one file or directory that belongs to a group.
+
+    Device, inode, and the rest are kept as observed, to be compared again
+    before the member is removed.
+    """
 
     relative_path: PurePosixPath
     device: int
@@ -66,8 +70,8 @@ class Member:
 class ArtefactGroup:
     """One profile-local fingerprint group and the evidence to revalidate it.
 
-    ``last_used`` is what :func:`group_last_used` returns. ``manifest`` is
-    sorted and also covers directory descendants.
+    ``last_used`` is what :func:`group_last_used` returns. ``manifest`` is in
+    path order and also covers directory descendants.
     """
 
     target: Path
@@ -78,6 +82,19 @@ class ArtefactGroup:
     outputs: tuple[Member, ...] = ()
     fingerprints: tuple[Member, ...] = ()
     manifest: tuple[Member, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a manifest that is out of order or names a path twice.
+
+        Raises
+        ------
+        ValueError
+            If the members' paths do not strictly increase.
+        """
+        for before, after in itertools.pairwise(self.manifest):
+            if before.relative_path >= after.relative_path:
+                msg = "a manifest lists each member once, in path order"
+                raise ValueError(msg)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -126,8 +143,9 @@ class WholeTargetOperation:
 class OperationPlan:
     """One filesystem's operations, each sequence in execution order.
 
-    Paths are canonical. Only a group under a whole target is refused; repeated
-    groups and nested whole targets are the planner's to avoid.
+    The planner supplies canonical paths; only their names are compared here. A
+    group under a whole target is refused, but avoiding repeated groups and
+    nested whole targets is also the planner's duty.
     """
 
     filesystem: FilesystemIdentity
