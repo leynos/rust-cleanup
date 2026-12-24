@@ -58,7 +58,7 @@ PYLINT_TARGETS ?= $(PYTHON_TARGETS)
 PYLINT = $(UV_ENV) $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint
 
 
-.PHONY: help all audit cargo-sweep-pinned cargo-witness cargo-witness-toolchains sweep-witness clean build lint lint-python fmt check-fmt \
+.PHONY: help all audit cargo-sweep-pinned cargo-witness cargo-witness-toolchains mount-witness sweep-witness clean build lint lint-python fmt check-fmt \
         check-python-sources \
         markdownlint nixie spelling test typecheck dead-code duplication install-nose lint-actions validate $(TOOLS) $(VENV_TOOLS)
 
@@ -179,6 +179,9 @@ cargo-sweep-pinned: build ## Install the pinned cargo-sweep below build/
 
 sweep-witness: build $(VENV_TOOLS) ## Reproduce the upstream corpus; installs nothing
 	RUST_CLEANUP_SWEEP_WITNESS=$${RUST_CLEANUP_SWEEP_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v tests/test_upstream_corpus.py
+
+mount-witness: build $(VENV_TOOLS) ## Witness access times on mounted images; hosted CI only
+	RUST_CLEANUP_MOUNT_WITNESS=$${RUST_CLEANUP_MOUNT_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v tests/test_mount_witness.py
 
 test: build $(VENV_TOOLS) ## Run tests
 	$(UV_ENV) $(ACT_TEST_ENV) $(UV_GATE) run -- pytest -v -n $(PYTEST_XDIST_WORKERS)

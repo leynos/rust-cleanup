@@ -123,6 +123,8 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
 - [x] (2026-12-24) `EP-M1` corpus, pinned cargo-sweep, and rule comparison. The
   witness reproduces all recorded selections. Seeded faults failed it: `>` for
   `>=` in the age rule, one removed label, and one changed age.
+- [ ] (2026-12-24) Merged the 1.2.1 assessment repairs; mount-image probe
+  written, awaiting its first run.
 - [ ] `EP-M2` access-time records, mount job, and baseline.
 
 ## Surprises & discoveries
@@ -142,6 +144,10 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
 - (2026-12-24) cargo-sweep 0.8.0 reads a profile's `build` and `deps`
   unconditionally. Without them it logs an error for the whole target, selects
   nothing, and exits 0. The witness fails on any logged error.
+
+- (2026-12-24, desk) Partial cleanup preserves build script run units. The
+  `EP-M2` baseline also reports the bytes under them (`OUT_DIR`) as a share of
+  the target.
 
 ## Decision log
 
@@ -298,8 +304,9 @@ harness before either is added.
 - `tests/workload_baseline.py`: generate, measure, remove; `--large`.
 - `docs/design/access-time-evidence.json`, `docs/design/cleanup-baseline.json`.
 - `.github/workflows/mount-witness.yml`: installs `xfsprogs` and `btrfs-progs`,
-  runs as the runner user with `sudo` only for `mkfs`, `mount`, and `umount`;
-  read-only permissions, pinned actions, a timeout.
+  runs as the runner user with `sudo` only for `mount`, `umount`, and the
+  `chown` of each mounted root; read-only permissions, pinned actions, a
+  timeout.
 - `make mount-witness`, `make baseline`; design §11.7; roadmap (tick 1.2.2, D6);
   developers' guide.
 
