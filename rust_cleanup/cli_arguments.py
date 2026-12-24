@@ -90,7 +90,7 @@ type _Percent = typ.Annotated[
 
 @Parameter(name="*")
 @dataclasses.dataclass(frozen=True, slots=True)
-class RunOptions:
+class InvocationOptions:
     """The options that are not retention policy.
 
     Attributes
@@ -252,7 +252,7 @@ def _collect(
             json_list=False,
         ),
     ],
-    options: RunOptions | None = None,
+    options: InvocationOptions | None = None,
     overrides: PolicyOverrides | None = None,
 ) -> CliArguments:
     """Gather the parsed command line; Cyclopts calls this once per invocation.
@@ -262,7 +262,7 @@ def _collect(
     CliArguments
         The validated arguments.
     """
-    chosen = RunOptions() if options is None else options
+    chosen = InvocationOptions() if options is None else options
     return CliArguments(
         paths=paths,
         dry_run=chosen.dry_run,

@@ -138,6 +138,57 @@ the spelling gate. Spelling uses `typos-config-builder` with scope `all`.
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
 the Python dependencies.
 
+## Command-line parser
+
+`rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
+else. `parse_arguments(argv)` returns a `CliArguments`, and
+`rust_cleanup/cli.py` consumes that typed result and decides what it means.
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md) records the decision.
+`rust-cleanup-lease` is separate: `rust_cleanup/lease_arguments.py` parses it
+with argparse.
+
+`parse_arguments` reads `sys.argv[1:]` when `argv` is `None`. A usage error is
+reported on standard error and raises `SystemExit` with status 2
+(`USAGE_ERROR_STATUS`); help is printed and raises `SystemExit` with status 0.
+
+- `CliArguments` is the whole result: `paths`, `dry_run`, `verbose`, `config`,
+  `trust_output` and `overrides`. An empty `paths` means the configured
+  defaults. Paths are not checked here.
+- `PolicyOverrides` holds the retention options. Each field is named after its
+  option, and `None` means the option was not given. `cli.py` passes the fields
+  to `load_config` by name, so a field name must match the loader's override
+  key. Durations stay text; the loader validates them.
+- `InvocationOptions` groups the other options for Cyclopts, which offers each
+  field as its own flag. Nothing outside the parser module uses it.
+
+`cli.py` imports the parser module only inside `main`. Importing `rust_cleanup`
+or running the lease launcher must not load Cyclopts, and
+`tests/test_cli_process.py` checks both in a fresh interpreter.
+
+Cyclopts converts only the last occurrence of a repeated scalar option. An
+option whose conversion can fail needs `n_tokens=-1` and a converter that
+checks every token, as the percentages have, plus an explicit `metavar` to keep
+`...` out of the help.
+
+When an option changes, update:
+
+- `rust_cleanup/cli_arguments.py`, then `cli.py` or the configuration loader if
+  its meaning changes;
+- `tests/test_cli_arguments.py`, marking a deliberate change of behaviour as
+  `DELIBERATE CHANGE`, and `tests/test_cli_repeated_values.py` for a value that
+  is converted;
+- `tests/__snapshots__/test_cli_snapshots.ambr`, which pins the help and usage
+  errors;
+- `tests/cli_support.py`, if the option's value reaches somewhere the helper
+  does not record; and
+- the [users' guide](users-guide.md).
+
+`tests/cli_support.py` provides `make_invoker` and the `invoke` fixture. They
+run `cli.main` in-process with the loader, lock, sweep and renderer replaced by
+recorders, and return an `Observed` holding the status, the values those
+recorders received and both output streams. `tests/test_cli_process.py` runs
+the installed command instead, with a private home and XDG directories.
+
 ## Ports and injectable boundaries
 
 The sweep is a hexagonal application: the domain defines narrow ports, the
