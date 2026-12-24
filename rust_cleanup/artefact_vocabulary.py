@@ -1,0 +1,126 @@
+"""Fixed vocabularies of the combined cleanup in design section 11.
+
+The records and plans that carry them are in
+:mod:`rust_cleanup.artefact_contracts`. Nothing uses either yet.
+"""
+
+import dataclasses
+import enum
+
+
+class GroupLayout(enum.StrEnum):
+    """Which Cargo layout a group belongs to."""
+
+    LEGACY = "legacy"
+    PER_UNIT = "per-unit"
+
+
+class GuardResult(enum.StrEnum):
+    """Outcome of asking for the profile mutation guard."""
+
+    ACQUIRED = "acquired"
+    BUSY = "busy"
+    UNSUPPORTED = "unsupported"
+    UNKNOWN = "unknown"
+
+
+class AtimeClass(enum.StrEnum):
+    """Access-time behaviour of the mount holding a fingerprint directory."""
+
+    DISABLED = "disabled"
+    COALESCED = "coalesced"
+    STRICT = "strict"
+    UNAVAILABLE = "unavailable"
+
+
+class PreservationReason(enum.StrEnum):
+    """Why a group, entry, or profile was, or would be, kept."""
+
+    ACTIVE_BUILD = "active-build"
+    LEASE_HELD = "lease-held"
+    LEASE_UNKNOWN = "lease-unknown"
+    WHOLE_TARGET_IN_UNIT = "whole-target-in-unit"
+    BATCH_GROUP_CAP = "batch-group-cap"
+    BATCH_HOLD_TIME = "batch-hold-time"
+    CANCELLED = "cancelled"
+    GUARD_BUSY = "guard-busy"
+    GUARD_LOCK_MISSING = "guard-lock-missing"
+    GUARD_LOCK_UNLISTED = "guard-lock-unlisted"
+    GUARD_UNKNOWN = "guard-unknown"
+    ATIME_DISABLED = "atime-disabled"
+    ATIME_MOUNT_UNMATCHED = "atime-mount-unmatched"
+    ATIME_SOURCES_DISAGREE = "atime-sources-disagree"
+    ATIME_UNREADABLE = "atime-unreadable"
+    ATIME_EVIDENCE_READ_REFUSED = "atime-evidence-read-refused"
+    # Includes an empty fingerprint directory.
+    FINGERPRINT_UNKNOWN = "fingerprint-unknown"
+    REVALIDATION_CHANGED = "revalidation-changed"
+    INVENTORY_UNAVAILABLE = "inventory-unavailable"
+    ORPHAN_ENTRY = "orphan-entry"
+    UNRECOGNIZED_NAME = "unrecognized-name"
+    AMBIGUOUS_BUILD_ENTRY = "ambiguous-build-entry"
+    UNRECOGNIZED_UNIT_ENTRY = "unrecognized-unit-entry"
+    UNSUPPORTED_LAYOUT = "unsupported-layout"
+    NESTED_TARGET_ROOT = "nested-target-root"
+    MEMBER_LINK = "member-link"
+    MEMBER_OTHER_DEVICE = "member-other-device"
+
+
+class GroupState(enum.StrEnum):
+    """What happened, or in a preview would happen, to one group."""
+
+    PLANNED = "planned"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    PRESERVED = "preserved"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class LockSet:
+    """Lock names of a profile guard.
+
+    Required locks must exist; conditional locks are taken when present. No
+    certified set is defined here: roadmap task 1.2.1 records it.
+    """
+
+    required: frozenset[str]
+    conditional: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        """Refuse a set with nothing required or a name with two roles.
+
+        Raises
+        ------
+        ValueError
+            If the set is meaningless.
+        """
+        if not self.required or self.required & self.conditional:
+            msg = "a lock set needs required names that are not also conditional"
+            raise ValueError(msg)
+
+
+def lock_file_shortfall(
+    present: frozenset[str], locks: LockSet
+) -> PreservationReason | None:
+    """Report why the lock files visible in a profile rule it out.
+
+    ``None`` does not mean the guard is acquired, only that it may be tried.
+
+    Parameters
+    ----------
+    present : frozenset[str]
+        Names of the regular files in the profile.
+    locks : LockSet
+        The certified set.
+
+    Returns
+    -------
+    PreservationReason | None
+        A missing required lock, else an unlisted Cargo lock name, else ``None``.
+    """
+    if not locks.required <= present:
+        return PreservationReason.GUARD_LOCK_MISSING
+    unlisted = present - locks.required - locks.conditional
+    if any(n.startswith(".cargo") and n.endswith("lock") for n in unlisted):
+        return PreservationReason.GUARD_LOCK_UNLISTED
+    return None

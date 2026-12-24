@@ -56,7 +56,7 @@ and ADR 001.
   - Success: an accepted decision identifies supported profile shapes,
     orphan/unknown preservation, atime limitations, default combined operation,
     and the explicit deferred scope.
-- [ ] 1.1.2. Finalize inventory, group, operation, guard-result, and outcome
+- [x] 1.1.2. Finalize inventory, group, operation, guard-result, and outcome
   contracts, extending the proposed JSON and TOML artefacts.
   - Requires 1.1.1.
   - See
@@ -81,7 +81,10 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
   - Success: offline build, check, test, and clean witnesses document the
     relevant lock sets and demonstrate blocking while held and progress after
     release. Include legacy locks and the additional locks observed with Cargo
-    1.99.1; unknown sets remain unsupported.
+    1.99.1; unknown sets remain unsupported. Show that ADR 001's required and conditional
+    locks hold: test a conditional lock file that appears while the required
+    ones are held (if it is not excluded, that lock becomes required), other
+    commands and versions, `--target`, and a separate `build.build-dir`.
 - [ ] 1.2.2. Establish a pinned upstream comparison corpus and workload
       baseline.
   - Requires 1.1.2.
@@ -94,7 +97,9 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     Record evidence that atime detection and selection behave correctly on the
     common Linux filesystems and access-time modes, including mount-ID lookup on
     btrfs subvolumes and bind mounts. This tests the feature; it does not decide
-    where users may run it.
+    where users may run it. Confirm that the cleaner's own dry run and
+    pruning do not refresh the times it judges by, and label the last-use
+    rule's difference from cargo-sweep.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 
@@ -340,7 +345,10 @@ any performance work needed before default activation. See design-doc.md
     targets still reclaim space, cleaner invocations serialize, and cancellation
     releases leases. Compare structural traversal counts, process snapshots,
     memory, and time to safe reclamation with the phase 1 workload baseline;
-    investigate any extra ordinary root or target planning traversal.
+    investigate any extra ordinary root or target planning traversal. If
+    reclaim throughput falls short, improve per-group process inspection first:
+    it took about 13 ms a group against 0.5 ms for locking and removal. Each
+    group still gets a fresh inspection.
 
 ## 5. Activate the combined pass through the existing deployment
 

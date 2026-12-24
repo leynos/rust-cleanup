@@ -26,6 +26,8 @@ ignore = [
   '\bCARGO_TERM_COLOR\b',
   # `statsd_exporter` mapping key, spelled as its published API requires.
   '\bhonor_labels\b',
+  # Cargo's own lock file name, quoted in the JSON contract cases.
+  '\.cargo-artifact-lock\b',
 ]
 
 [files]

@@ -64,6 +64,10 @@ protocol type, which Skylos cannot follow. `tests/test_metrics_sink.py`
 exercises them through a real loopback socket, so a broken send or resolution
 fails the suite. Remove the entries if Skylos learns to resolve protocol calls.
 
+It also records `GroupCounts.from_dispositions` in
+`rust_cleanup.artefact_contracts`, which only its tests call until roadmap
+tasks 2.2.2 and 3.2.2 do. Remove that entry then.
+
 ### Import duplication follow-up
 
 The imported test suite contains repeated arrangements for separate safety
@@ -226,6 +230,14 @@ Tests script the ports instead of patching module attributes.
   `LoggingEventSink` is the journal transcript and `FanoutEventSink` adds a
   second destination without changing the record between them.
 - `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
+
+### Combined-cleanup contracts
+
+`rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
+bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
+tokens and lock-set rule. The command uses neither yet.
+`tests/test_combined_contracts.py` fails when the contract cases, the proposed
+policy file, or design §11 disagree with it, so change them together.
 
 ## Metrics export
 

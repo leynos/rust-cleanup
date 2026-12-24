@@ -37,6 +37,8 @@ installed `rust-cleanup` command.
   `lease_unleased.py` starts the workload, with `lease_lock_targets.py`,
   `lease_unleased_locks.py` and `lease_journal.py` naming the trees, holding
   their locks and recording the run.
+- `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
+  fixed tokens of the unimplemented combined cleanup; nothing calls them yet.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded

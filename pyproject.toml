@@ -322,6 +322,7 @@ strict = true
 send = "UdpSender.send in rust_cleanup/statsd_transport.py implements the DatagramSender protocol, which StatsdEventSink calls through its declared protocol type; Skylos cannot follow an attribute call on a protocol value. Exercised by tests/test_metrics_sink.py through a real loopback socket. Scope: docs/developers-guide.md#static-analysis-exceptions."
 _address = "private helper of UdpSender.send in rust_cleanup/statsd_transport.py, reached only through the DatagramSender protocol call Skylos cannot follow. Scope: docs/developers-guide.md#static-analysis-exceptions."
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
+from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_contracts.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"
@@ -356,7 +357,10 @@ min_confidence = 60
 # `also_copy` or guard themselves with a skipif. See the shared-actions
 # caller guide (docs/mutation-mutmut-workflow.md).
 source_paths = ["rust_cleanup/"]
-also_copy = ["scripts/", ".github/", "Makefile", "pyproject.toml"]
+also_copy = [
+    "scripts/", ".github/", "Makefile", "pyproject.toml", "docs/design/",
+    "docs/design-doc.md",
+]
 pytest_add_cli_args_test_selection = ["tests/"]
 
 [tool.pytest.ini_options]
@@ -713,6 +717,9 @@ reason = "A test file and a runtime module share an import block for the provena
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/sweep_enrolment.py", "tests/test_sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
 reason = "Three modules share a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/artefact_contracts.py", "rust_cleanup/artefact_vocabulary.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/diagnostics.py", "tests/test_sweep_enrolment.py"]
+reason = "A module's collections, dataclasses and typing import block with its TYPE_CHECKING imports matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 

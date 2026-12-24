@@ -1,0 +1,274 @@
+"""Contracts for the combined target and artefact cleanup of design section 11.
+
+Fixed tokens are in :mod:`rust_cleanup.artefact_vocabulary`. The command uses
+neither yet: nothing here reads a filesystem, takes a lock, or deletes.
+"""
+
+import collections
+import dataclasses
+import typing as typ
+
+from rust_cleanup.artefact_vocabulary import (
+    GroupLayout,
+    GroupState,
+    PreservationReason,
+)
+from rust_cleanup.config import ConfigError
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path, PurePosixPath
+
+    from rust_cleanup.activity import ActivityInspection
+    from rust_cleanup.pressure import FilesystemIdentity
+
+SECONDS_PER_DAY = 86_400
+# Bounds of one batch of groups under one build-tree lease.
+BATCH_MAX_GROUPS = 512
+BATCH_MAX_HOLD_SECONDS = 5.0
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ArtefactPolicy:
+    """The artefact strategy's settings; ages are whole days in every mode."""
+
+    enabled: bool = True
+    stale_after_days: int = 2
+
+    def __post_init__(self) -> None:
+        """Reject a limit that is not a positive whole number of days.
+
+        Raises
+        ------
+        ConfigError
+            If the limit is not a positive integer.
+        """
+        days = self.stale_after_days
+        if type(days) is not int or days <= 0:
+            msg = f"invalid artefact age {days!r}; use a positive number of whole days"
+            raise ConfigError(msg)
+
+
+DEFAULT_ARTEFACT_POLICY = ArtefactPolicy()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Member:
+    """Identity of one file or directory that belongs to a group."""
+
+    relative_path: PurePosixPath
+    device: int
+    inode: int
+    size: int
+    mtime_ns: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ArtefactGroup:
+    """One profile-local fingerprint group and the evidence to revalidate it.
+
+    ``last_used`` is what :func:`group_last_used` returns. ``manifest`` is
+    sorted and also covers directory descendants.
+    """
+
+    target: Path
+    profile: PurePosixPath
+    hash: str
+    layout: GroupLayout
+    last_used: float | None
+    outputs: tuple[Member, ...] = ()
+    fingerprints: tuple[Member, ...] = ()
+    manifest: tuple[Member, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class PreservedEntry:
+    """A profile or entry that yields no group, and why."""
+
+    relative_path: PurePosixPath
+    reason: PreservationReason
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class TargetInventory:
+    """One target's whole activity and whatever partial evidence it supplied."""
+
+    target: Path
+    activity: ActivityInspection
+    groups: tuple[ArtefactGroup, ...] = ()
+    preserved: tuple[PreservedEntry, ...] = ()
+    unavailable: PreservationReason | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse candidates from an inventory that says it has no evidence.
+
+        Raises
+        ------
+        ValueError
+            If groups accompany a reason for unavailable evidence.
+        """
+        if self.unavailable is not None and self.groups:
+            msg = "unavailable partial evidence cannot supply groups"
+            raise ValueError(msg)
+
+    @classmethod
+    def from_activity(
+        cls, target: Path, activity: ActivityInspection
+    ) -> TargetInventory:
+        """Wrap a legacy activity adapter's result, which supplies no groups.
+
+        Returns
+        -------
+        TargetInventory
+            An inventory that preserves every partial candidate.
+        """
+        return cls(
+            target, activity, unavailable=PreservationReason.INVENTORY_UNAVAILABLE
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class WholeTargetOperation:
+    """Deletion of one whole target directory."""
+
+    target: Path
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class OperationPlan:
+    """One filesystem's disjoint operations, each sequence in execution order.
+
+    Target paths must be canonical. A whole-target operation that is later
+    invalidated stays in the plan, so its groups can never be added back.
+    """
+
+    filesystem: FilesystemIdentity
+    whole: tuple[WholeTargetOperation, ...] = ()
+    groups: tuple[ArtefactGroup, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a group at or below a whole-target operation.
+
+        Raises
+        ------
+        ValueError
+            If a group would duplicate part of a whole-target deletion.
+        """
+        for group in self.groups:
+            if any(group.target.is_relative_to(item.target) for item in self.whole):
+                msg = "a group cannot lie inside a whole-target operation"
+                raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GroupDisposition:
+    """The single record of one group in a preview or a run.
+
+    ``estimated_bytes`` is a logical size, never a measure of space freed.
+    """
+
+    group: ArtefactGroup
+    state: GroupState
+    reason: PreservationReason | None = None
+    completed_members: tuple[PurePosixPath, ...] = ()
+    estimated_bytes: int = 0
+
+    def __post_init__(self) -> None:
+        """Refuse a record whose state, reason, and members contradict.
+
+        Raises
+        ------
+        ValueError
+            If a reason or removed member is missing or misplaced.
+        """
+        preserved = self.state is GroupState.PRESERVED
+        unattempted = preserved or self.state is GroupState.PLANNED
+        misplaced_members = unattempted and bool(self.completed_members)
+        if preserved is (self.reason is None) or misplaced_members:
+            msg = f"contradictory disposition for a {self.state} group"
+            raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GroupCounts:
+    """Counters derived from dispositions, separate from target counters.
+
+    A target is affected when a group is planned or completed, or when a failed
+    attempt removed members.
+    """
+
+    planned: int
+    completed: int
+    failed: int
+    preserved: int
+    completed_member_paths: int
+    affected_retained_targets: int
+
+    @classmethod
+    def from_dispositions(cls, records: cabc.Iterable[GroupDisposition]) -> GroupCounts:
+        """Count one record per group.
+
+        Returns
+        -------
+        GroupCounts
+            The derived counters.
+        """
+        records = tuple(records)
+        states = collections.Counter(record.state for record in records)
+        return cls(
+            planned=states[GroupState.PLANNED],
+            completed=states[GroupState.COMPLETED],
+            failed=states[GroupState.FAILED],
+            preserved=states[GroupState.PRESERVED],
+            completed_member_paths=sum(len(r.completed_members) for r in records),
+            affected_retained_targets=len({
+                r.group.target
+                for r in records
+                if r.completed_members
+                or r.state in {GroupState.PLANNED, GroupState.COMPLETED}
+            }),
+        )
+
+
+def group_last_used(
+    fingerprint_times: tuple[tuple[float, float], ...],
+    directory_mtimes: tuple[float, ...],
+) -> float | None:
+    """Date a group by its latest access or modification, as ADR 001 rules.
+
+    Pass each fingerprint child's times, and the modification times of the
+    group's own directories only, never of a directory groups share.
+
+    Returns
+    -------
+    float | None
+        ``None`` without a fingerprint child, which a caller preserves.
+    """
+    if not fingerprint_times:
+        return None
+    return max(*(t for pair in fingerprint_times for t in pair), *directory_mtimes)
+
+
+def is_artefact_eligible(
+    last_used: float | None, now: float, policy: ArtefactPolicy
+) -> bool | None:
+    """Apply the age rule: an age equal to the limit is eligible.
+
+    Parameters
+    ----------
+    last_used : float | None
+        Latest observed use in seconds, or ``None`` when unknown.
+    now : float
+        The invocation's captured time in seconds.
+    policy : ArtefactPolicy
+        The settings that supply the limit.
+
+    Returns
+    -------
+    bool | None
+        ``None`` when the age is unknown, which a caller preserves. A future time
+        counts as age zero.
+    """
+    if last_used is None:
+        return None
+    return max(0.0, now - last_used) >= policy.stale_after_days * SECONDS_PER_DAY
