@@ -21,12 +21,16 @@ console entry point remains `rust-cleanup = rust_cleanup:main`. This repository
 retains its generated Python 3.14 baseline and quality tooling; the original
 package declared an older Python floor.
 
-The runtime uses only the Python standard library. Hypothesis supplies the
-imported property tests, Syrupy preserves the CLI snapshot contracts, and
-Jinja2 renders the timer acceptance fixture. Tests remain under top-level
-`tests/`. The subprocess locking test uses this repository's package root. The
-original Ansible timer template is retained under `tests/fixtures/` for the
-timer tests; Ansible provisioning remains in `dev-env-rocky`.
+The cleaner's command line is parsed with Cyclopts, the only direct runtime
+dependency (see [ADR 005](adr-005-cyclopts-cleaner-command-line.md)); the rest
+of the runtime uses the Python standard library, and the lease launcher stays
+on argparse. `rust_cleanup.cli` imports the parser module lazily so importing
+the package does not load Cyclopts. Hypothesis supplies the imported property
+tests, Syrupy preserves the CLI snapshot contracts, and Jinja2 renders the
+timer acceptance fixture. Tests remain under top-level `tests/`. The subprocess
+locking test uses this repository's package root. The original Ansible timer
+template is retained under `tests/fixtures/` for the timer tests; Ansible
+provisioning remains in `dev-env-rocky`.
 
 Ordinary tests do not modify systemd units. The host acceptance test requires
 `RUST_CLEANUP_HOST_ACCEPTANCE=1` and an available Linux systemd user manager.
@@ -63,6 +67,10 @@ on `rust_cleanup.statsd_transport.UdpSender`. It implements the
 protocol type, which Skylos cannot follow. `tests/test_metrics_sink.py`
 exercises them through a real loopback socket, so a broken send or resolution
 fails the suite. Remove the entries if Skylos learns to resolve protocol calls.
+
+It also records `GroupCounts.from_dispositions` in
+`rust_cleanup.artefact_contracts`, which only its tests call until roadmap
+tasks 2.2.2 and 3.2.2 do. Remove that entry then.
 
 ### Import duplication follow-up
 
@@ -143,6 +151,58 @@ RUST_CLEANUP_CARGO_ACCEPTANCE=1 RUST_CLEANUP_CARGO=1.99.1,1.100.1 \
 
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
 the Python dependencies.
+
+## Command-line parser
+
+`rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
+else. `parse_arguments(argv)` returns a `CliArguments`, and
+`rust_cleanup/cli.py` consumes that typed result and decides what it means.
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md) records the decision.
+`rust-cleanup-lease` is separate: `rust_cleanup/lease_arguments.py` parses it
+with argparse.
+
+`parse_arguments` reads `sys.argv[1:]` when `argv` is `None`. A usage error is
+reported on standard error and raises `SystemExit` with status 2
+(`USAGE_ERROR_STATUS`); help is printed and raises `SystemExit` with status 0.
+
+- `CliArguments` is the whole result: `paths`, `dry_run`, `verbose`, `config`,
+  `trust_output` and `overrides`. An empty `paths` means the configured
+  defaults. Paths are not checked here.
+- `PolicyOverrides` holds the retention options. Each field is named after its
+  option, and `None` means the option was not given. `cli.py` passes the fields
+  to `load_config` by name, so a field name must match the loader's override
+  key. Durations stay text; the loader validates them.
+- `InvocationOptions` groups the other options for Cyclopts, which offers each
+  field as its own flag. Nothing outside the parser module uses it.
+
+`cli.py` imports the parser module only inside `main`. Importing `rust_cleanup`
+or running the lease launcher must not load Cyclopts;
+`tests/test_cli_process.py` checks that importing either one does not, in a
+fresh interpreter.
+
+Cyclopts converts only the last occurrence of a repeated scalar option. An
+option whose conversion can fail needs `n_tokens=-1` and a converter that
+checks every token, as the percentages have, plus an explicit `metavar` to keep
+`...` out of the help.
+
+When an option changes, update:
+
+- `rust_cleanup/cli_arguments.py`, then `cli.py` or the configuration loader if
+  its meaning changes;
+- `tests/test_cli_arguments.py`, marking a deliberate change of behaviour as
+  `DELIBERATE CHANGE`, and `tests/test_cli_repeated_values.py` for a value that
+  is converted;
+- `tests/__snapshots__/test_cli_snapshots.ambr`, which pins the help and usage
+  errors;
+- `tests/cli_support.py`, if the option's value reaches somewhere the helper
+  does not record; and
+- the [users' guide](users-guide.md).
+
+`tests/cli_support.py` provides `make_invoker` and the `invoke` fixture. They
+run `cli.main` in-process with the loader, lock, sweep and renderer replaced by
+recorders, and return an `Observed` holding the status, the values those
+recorders received and both output streams. `tests/test_cli_process.py` runs
+the installed command instead, with a private home and XDG directories.
 
 ## Ports and injectable boundaries
 
@@ -261,6 +321,18 @@ Tests script the ports instead of patching module attributes.
   `LoggingEventSink` is the journal transcript and `FanoutEventSink` adds a
   second destination without changing the record between them.
 - `Monotonic` (`timing.py`) supplies the clock the sweep measures spans with.
+
+### Combined-cleanup contracts
+
+`rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
+bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
+tokens and lock-set rule. The command uses neither yet.
+`activity.partial_inventory` translates a whole-target inspection into an
+inventory without groups, so the contracts do not depend on the adapter.
+`tests/test_combined_contracts.py` fails when the contract cases disagree with
+the code, and `tests/test_combined_design.py` when the proposed policy file or
+design §11 does, so change them together. `tests/test_combined_properties.py`
+holds the rules over generated inputs.
 
 ## Metrics export
 
@@ -454,7 +526,10 @@ under `.github/`.
   `leynos/shared-actions` default moves past 3.8.1, remove the pin and, in the
   same change, remove or rewrite that test, which otherwise fails because it
   requires an explicit version. mutmut works in a generated copy of the tree
-  under `mutants/`, which Git ignores.
+  under `mutants/`, which Git ignores. That copy holds only `source_paths`, the
+  tests, and what `also_copy` in `pyproject.toml` lists, so a test that reads
+  another file needs it added there; `docs/design/` and `docs/design-doc.md`
+  are listed for the combined-cleanup contract tests.
 
 - `.github/actions/build-wheels` wraps `cibuildwheel` with `uvx` and uploads
   architecture-specific wheel artefacts.

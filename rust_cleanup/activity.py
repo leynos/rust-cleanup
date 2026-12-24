@@ -15,6 +15,8 @@ import dataclasses
 import os
 from pathlib import Path
 
+from rust_cleanup.artefact_contracts import TargetInventory
+from rust_cleanup.artefact_vocabulary import PreservationReason
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.holding import is_readable_holding
 
@@ -79,6 +81,31 @@ def inspect_activity(directory: Path) -> ActivityInspection:
     if errors:
         return ActivityInspection(None, uncertain=True)
     return ActivityInspection(newest, uncertain=False)
+
+
+def partial_inventory(target: Path, inspection: ActivityInspection) -> TargetInventory:
+    """Translate a whole-target inspection into an inventory without groups.
+
+    An activity adapter walks no groups, so the inventory lists none, names no
+    preserved entry, and reports its partial evidence as unavailable.
+
+    Parameters
+    ----------
+    target : Path
+        Target directory the inspection describes.
+    inspection : ActivityInspection
+        What the adapter reported. An uncertain mtime is not carried over.
+
+    Returns
+    -------
+    TargetInventory
+        An inventory with no groups and unavailable partial evidence.
+    """
+    return TargetInventory(
+        target,
+        None if inspection.uncertain else inspection.newest_mtime,
+        unavailable=PreservationReason.INVENTORY_UNAVAILABLE,
+    )
 
 
 def newest_mtime(target_path: Path) -> float | None:

@@ -1,0 +1,293 @@
+"""Contracts for the combined target and artefact cleanup of design section 11.
+
+Fixed tokens are in :mod:`rust_cleanup.artefact_vocabulary`. The command uses
+neither yet: nothing here reads a filesystem, takes a lock, or deletes.
+"""
+
+import collections
+import dataclasses
+import itertools
+import typing as typ
+
+from rust_cleanup.artefact_vocabulary import (
+    GroupLayout,
+    GroupState,
+    PreservationReason,
+)
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path, PurePosixPath
+
+    from rust_cleanup.pressure import FilesystemIdentity
+
+SECONDS_PER_DAY = 86_400
+# Bounds of one batch of groups under one build-tree lease.
+BATCH_MAX_GROUPS = 512
+BATCH_MAX_HOLD_SECONDS = 5.0
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ArtefactPolicy:
+    """The artefact strategy's settings; ages are whole days in every mode."""
+
+    enabled: bool = True
+    stale_after_days: int = 2
+
+    def __post_init__(self) -> None:
+        """Reject a limit that is not a positive whole number of days.
+
+        Raises
+        ------
+        ValueError
+            If the limit is not a positive integer.
+        """
+        days = self.stale_after_days
+        if type(days) is not int or days <= 0:
+            msg = f"invalid artefact age {days!r}; use a positive number of whole days"
+            raise ValueError(msg)
+
+
+DEFAULT_ARTEFACT_POLICY = ArtefactPolicy()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Member:
+    """Identity of one file or directory that belongs to a group.
+
+    Device, inode, and the rest are kept as observed, to be compared again
+    before the member is removed.
+    """
+
+    relative_path: PurePosixPath
+    device: int
+    inode: int
+    size: int
+    mtime_ns: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class UseEvidence:
+    """The observed times that date a group, as ADR 001 rules.
+
+    ``fingerprint_times`` pairs each fingerprint child's access and modification
+    times. A directory that groups share is no evidence about one of them, so
+    it has no place in ``own_directory_mtimes``.
+    """
+
+    fingerprint_times: tuple[tuple[float, float], ...] = ()
+    own_directory_mtimes: tuple[float, ...] = ()
+
+    @property
+    def last_used(self) -> float | None:
+        """The latest time, or ``None`` without a fingerprint child."""
+        if not self.fingerprint_times:
+            return None
+        children = itertools.chain.from_iterable(self.fingerprint_times)
+        return max(*children, *self.own_directory_mtimes)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ArtefactGroup:
+    """One profile-local fingerprint group and the evidence to revalidate it.
+
+    ``manifest`` is in path order and also covers directory descendants.
+    """
+
+    target: Path
+    profile: PurePosixPath
+    hash: str
+    layout: GroupLayout
+    use: UseEvidence
+    outputs: tuple[Member, ...] = ()
+    fingerprints: tuple[Member, ...] = ()
+    manifest: tuple[Member, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a manifest that is out of order or names a path twice.
+
+        Raises
+        ------
+        ValueError
+            If the members' paths do not strictly increase.
+        """
+        for before, after in itertools.pairwise(self.manifest):
+            if before.relative_path >= after.relative_path:
+                msg = "a manifest lists each member once, in path order"
+                raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class PreservedEntry:
+    """A profile or entry that yields no group, and why."""
+
+    relative_path: PurePosixPath
+    reason: PreservationReason
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class TargetInventory:
+    """One target's whole activity and whatever partial evidence it supplied.
+
+    ``newest_mtime`` is ``None`` when activity could not be established and
+    negative infinity for an empty target.
+    """
+
+    target: Path
+    newest_mtime: float | None
+    groups: tuple[ArtefactGroup, ...] = ()
+    preserved: tuple[PreservedEntry, ...] = ()
+    unavailable: PreservationReason | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse candidates from an inventory that says it has no evidence.
+
+        Raises
+        ------
+        ValueError
+            If groups accompany a reason for unavailable evidence.
+        """
+        if self.unavailable is not None and self.groups:
+            msg = "unavailable partial evidence cannot supply groups"
+            raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class WholeTargetOperation:
+    """Deletion of one whole target directory."""
+
+    target: Path
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class OperationPlan:
+    """One filesystem's operations, each sequence in execution order.
+
+    The planner supplies canonical paths; only their names are compared here. A
+    group under a whole target is refused, but avoiding repeated groups and
+    nested whole targets is also the planner's duty.
+    """
+
+    filesystem: FilesystemIdentity
+    whole: tuple[WholeTargetOperation, ...] = ()
+    groups: tuple[ArtefactGroup, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a group at or below a whole-target operation.
+
+        Raises
+        ------
+        ValueError
+            If a group would duplicate part of a whole-target deletion.
+        """
+        for group in self.groups:
+            if any(group.target.is_relative_to(item.target) for item in self.whole):
+                msg = "a group cannot lie inside a whole-target operation"
+                raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GroupDisposition:
+    """The single record of one group in a preview or a run.
+
+    ``estimated_bytes`` is a logical size, never a measure of space freed.
+    """
+
+    group: ArtefactGroup
+    state: GroupState
+    reason: PreservationReason | None = None
+    completed_members: tuple[PurePosixPath, ...] = ()
+    estimated_bytes: int = 0
+
+    def __post_init__(self) -> None:
+        """Refuse a record whose state, reason, and members contradict.
+
+        Raises
+        ------
+        ValueError
+            If a reason or removed member is missing or misplaced.
+        """
+        preserved = self.state is GroupState.PRESERVED
+        unattempted = preserved or self.state is GroupState.PLANNED
+        misplaced_members = unattempted and bool(self.completed_members)
+        if preserved is (self.reason is None) or misplaced_members:
+            msg = f"contradictory disposition for a {self.state} group"
+            raise ValueError(msg)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GroupCounts:
+    """Counters derived from dispositions, separate from target counters.
+
+    A target is affected when a group is planned or completed, or when a failed
+    attempt removed members.
+    """
+
+    planned: int
+    completed: int
+    failed: int
+    preserved: int
+    completed_member_paths: int
+    affected_retained_targets: int
+
+    @classmethod
+    def from_dispositions(cls, records: cabc.Iterable[GroupDisposition]) -> GroupCounts:
+        """Count one record per group.
+
+        Returns
+        -------
+        GroupCounts
+            The derived counters.
+
+        Raises
+        ------
+        ValueError
+            If two records name one group.
+        """
+        records = tuple(records)
+        named = {
+            (r.group.target, r.group.profile, r.group.layout, r.group.hash)
+            for r in records
+        }
+        if len(named) != len(records):
+            msg = "a group has more than one disposition"
+            raise ValueError(msg)
+        states = collections.Counter(record.state for record in records)
+        return cls(
+            planned=states[GroupState.PLANNED],
+            completed=states[GroupState.COMPLETED],
+            failed=states[GroupState.FAILED],
+            preserved=states[GroupState.PRESERVED],
+            completed_member_paths=sum(len(r.completed_members) for r in records),
+            affected_retained_targets=len({
+                r.group.target
+                for r in records
+                if r.completed_members
+                or r.state in {GroupState.PLANNED, GroupState.COMPLETED}
+            }),
+        )
+
+
+def is_artefact_eligible(
+    use: UseEvidence, now: float, policy: ArtefactPolicy
+) -> bool | None:
+    """Apply the age rule: an age equal to the limit is eligible.
+
+    Parameters
+    ----------
+    use : UseEvidence
+        The group's observed times in seconds.
+    now : float
+        The invocation's captured time in seconds.
+    policy : ArtefactPolicy
+        The settings that supply the limit.
+
+    Returns
+    -------
+    bool | None
+        ``None`` when the age is unknown, which a caller preserves. A future time
+        counts as age zero.
+    """
+    if use.last_used is None:
+        return None
+    return max(0.0, now - use.last_used) >= policy.stale_after_days * SECONDS_PER_DAY

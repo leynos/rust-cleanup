@@ -1,92 +1,248 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "status": "proposed",
   "time_model": {
     "now_seconds": 3456000,
     "day_seconds": 86400,
     "whole_target_eligible_when": "mtime_age > ttl",
-    "artefact_eligible_when": "fingerprint_access_age >= ttl"
+    "artefact_eligible_when": "last_use_age >= limit"
   },
-  "ttl_cases": [
+  "limit_cases": [
     {
+      "name": "normal-default",
       "mode": "normal",
       "mode_ttl_seconds": 7200,
-      "override_seconds": null,
-      "expected_ttl_seconds": 7200
+      "command_line": null,
+      "file": null,
+      "expected_days": 2
     },
     {
+      "name": "pressure-default",
       "mode": "pressure",
       "mode_ttl_seconds": 600,
-      "override_seconds": null,
-      "expected_ttl_seconds": 600
+      "command_line": null,
+      "file": null,
+      "expected_days": 2
     },
     {
+      "name": "critical-default",
       "mode": "critical",
       "mode_ttl_seconds": 120,
-      "override_seconds": null,
-      "expected_ttl_seconds": 120
+      "command_line": null,
+      "file": null,
+      "expected_days": 2
     },
     {
+      "name": "custom-mode-ttl-does-not-change-it",
       "mode": "normal",
       "mode_ttl_seconds": 14400,
-      "override_seconds": null,
-      "expected_ttl_seconds": 14400
+      "command_line": null,
+      "file": null,
+      "expected_days": 2
     },
     {
+      "name": "command-line-over-file",
       "mode": "critical",
       "mode_ttl_seconds": 120,
-      "override_seconds": 604800,
-      "expected_ttl_seconds": 604800
+      "command_line": "7d",
+      "file": "3d",
+      "expected_days": 7
+    },
+    {
+      "name": "file-over-default",
+      "mode": "pressure",
+      "mode_ttl_seconds": 600,
+      "command_line": null,
+      "file": "3d",
+      "expected_days": 3
+    },
+    {
+      "name": "one-day-allowed",
+      "mode": "normal",
+      "mode_ttl_seconds": 7200,
+      "command_line": "1d",
+      "file": null,
+      "expected_days": 1
+    },
+    {
+      "name": "zero-rejected",
+      "mode": "normal",
+      "mode_ttl_seconds": 7200,
+      "command_line": "0d",
+      "file": null,
+      "expected_days": null
+    },
+    {
+      "name": "sub-day-unit-rejected",
+      "mode": "normal",
+      "mode_ttl_seconds": 7200,
+      "command_line": null,
+      "file": "48h",
+      "expected_days": null
     }
   ],
   "age_cases": [
     {
-      "name": "recent",
-      "ttl_seconds": 7200,
-      "child_atimes_seconds": [
-        3448799,
-        3448801
-      ],
+      "name": "recent-fingerprint",
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [[3283199, 3283199], [3283201, 3283201]],
+      "directory_mtimes_seconds": [864000],
       "expected": "keep"
     },
     {
       "name": "at-cutoff",
-      "ttl_seconds": 7200,
-      "child_atimes_seconds": [
-        3448800
-      ],
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [[3283200, 3283200]],
+      "directory_mtimes_seconds": [864000],
       "expected": "eligible"
     },
     {
       "name": "older",
-      "ttl_seconds": 7200,
-      "child_atimes_seconds": [
-        3448799,
-        3440000
-      ],
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [[3283199, 3283199], [3024000, 3024000]],
+      "directory_mtimes_seconds": [864000],
       "expected": "eligible"
     },
     {
-      "name": "future",
-      "ttl_seconds": 120,
-      "child_atimes_seconds": [
-        3456001
-      ],
+      "name": "one-day-at-cutoff",
+      "stale_after_days": 1,
+      "fingerprint_times_seconds": [[3369600, 3369600]],
+      "directory_mtimes_seconds": [864000],
+      "expected": "eligible"
+    },
+    {
+      "name": "future-atime",
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [[3456001, 864000]],
+      "directory_mtimes_seconds": [864000],
+      "expected": "keep"
+    },
+    {
+      "name": "recent-modification-old-access",
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [[864000, 3283201]],
+      "directory_mtimes_seconds": [864000],
+      "expected": "keep"
+    },
+    {
+      "name": "recent-output-directory",
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [[864000, 864000]],
+      "directory_mtimes_seconds": [864000, 3283201],
       "expected": "keep"
     },
     {
       "name": "empty-fingerprint",
-      "ttl_seconds": 120,
-      "child_atimes_seconds": [],
+      "stale_after_days": 2,
+      "fingerprint_times_seconds": [],
+      "directory_mtimes_seconds": [3456000],
       "expected": "unknown"
     },
     {
       "name": "explicit-seven-days",
-      "ttl_seconds": 604800,
-      "child_atimes_seconds": [
-        2851200
-      ],
+      "stale_after_days": 7,
+      "fingerprint_times_seconds": [[2851200, 2851200]],
+      "directory_mtimes_seconds": [864000],
       "expected": "eligible"
+    }
+  ],
+  "lock_cases": [
+    {
+      "name": "conditional-lock-absent",
+      "required": [".cargo-lock", ".cargo-build-lock"],
+      "conditional": [".cargo-artifact-lock"],
+      "present": [".cargo-lock", ".cargo-build-lock"],
+      "expected": null
+    },
+    {
+      "name": "conditional-lock-present",
+      "required": [".cargo-lock", ".cargo-build-lock"],
+      "conditional": [".cargo-artifact-lock"],
+      "present": [".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"],
+      "expected": null
+    },
+    {
+      "name": "required-lock-missing",
+      "required": [".cargo-lock", ".cargo-build-lock"],
+      "conditional": [".cargo-artifact-lock"],
+      "present": [".cargo-lock"],
+      "expected": "guard-lock-missing"
+    },
+    {
+      "name": "unlisted-lock",
+      "required": [".cargo-lock", ".cargo-build-lock"],
+      "conditional": [".cargo-artifact-lock"],
+      "present": [".cargo-lock", ".cargo-build-lock", ".cargo-new-lock"],
+      "expected": "guard-lock-unlisted"
+    }
+  ],
+  "preview_cases": [
+    {
+      "name": "unit-lease-held",
+      "eligible_groups": 2,
+      "unit_state": "lease-held",
+      "lock_shortfall": null,
+      "lock_shortfall_groups": 0,
+      "expected_planned": 0,
+      "expected_preserved": {
+        "lease-held": 2
+      }
+    },
+    {
+      "name": "unit-lease-unknown",
+      "eligible_groups": 2,
+      "unit_state": "lease-unknown",
+      "lock_shortfall": null,
+      "lock_shortfall_groups": 0,
+      "expected_planned": 0,
+      "expected_preserved": {
+        "lease-unknown": 2
+      }
+    },
+    {
+      "name": "unit-has-whole-target",
+      "eligible_groups": 2,
+      "unit_state": "whole-target-in-unit",
+      "lock_shortfall": null,
+      "lock_shortfall_groups": 0,
+      "expected_planned": 0,
+      "expected_preserved": {
+        "whole-target-in-unit": 2
+      }
+    },
+    {
+      "name": "beyond-group-cap",
+      "eligible_groups": 515,
+      "unit_state": "free",
+      "lock_shortfall": null,
+      "lock_shortfall_groups": 0,
+      "expected_planned": 512,
+      "expected_preserved": {
+        "batch-group-cap": 3
+      }
+    },
+    {
+      "name": "required-lock-missing-uses-no-slot",
+      "eligible_groups": 514,
+      "unit_state": "free",
+      "lock_shortfall": "guard-lock-missing",
+      "lock_shortfall_groups": 3,
+      "expected_planned": 512,
+      "expected_preserved": {
+        "batch-group-cap": 2,
+        "guard-lock-missing": 3
+      }
+    },
+    {
+      "name": "unlisted-lock-profile-uses-no-slot",
+      "eligible_groups": 2,
+      "unit_state": "free",
+      "lock_shortfall": "guard-lock-unlisted",
+      "lock_shortfall_groups": 2,
+      "expected_planned": 2,
+      "expected_preserved": {
+        "guard-lock-unlisted": 2
+      }
     }
   ],
   "name_cases": [
@@ -188,48 +344,32 @@
     {
       "name": "whole-deletion-recovers",
       "exit_percent": 75,
-      "usage_readings": [
-        82,
-        74
-      ],
+      "usage_readings": [82, 74],
       "expected_next_action": "stop-before-artefacts"
     },
     {
       "name": "artefact-batch-recovers",
       "exit_percent": 90,
-      "usage_readings": [
-        97,
-        94,
-        89
-      ],
+      "usage_readings": [97, 94, 89],
       "expected_next_action": "stop-before-next-group"
     },
     {
       "name": "equality-does-not-recover",
       "exit_percent": 75,
-      "usage_readings": [
-        82,
-        75
-      ],
+      "usage_readings": [82, 75],
       "expected_next_action": "continue-if-safe-work-remains"
     },
     {
       "name": "partial-failure-reread",
       "exit_percent": 75,
-      "usage_readings": [
-        82,
-        74
-      ],
+      "usage_readings": [82, 74],
       "group_result": "partial-failure",
       "expected_next_action": "stop-before-next-group"
     },
     {
       "name": "reread-fails",
       "exit_percent": 75,
-      "usage_readings": [
-        82,
-        null
-      ],
+      "usage_readings": [82, null],
       "expected_next_action": "stop-unresolved"
     }
   ],
@@ -248,12 +388,17 @@
     },
     {
       "name": "build-starts-after-planning",
-      "lease_state": "busy",
+      "guard_result": "busy",
       "expected": "preserve-group-without-waiting"
     },
     {
       "name": "unknown-lock-protocol",
-      "lease_state": "unsupported",
+      "guard_result": "unsupported",
+      "expected": "preserve-group"
+    },
+    {
+      "name": "guard-state-unreadable",
+      "guard_result": "unknown",
       "expected": "preserve-group"
     },
     {
@@ -262,9 +407,9 @@
       "expected": "one-sweep-and-one-successful-noop"
     },
     {
-      "name": "cancelled-group",
-      "lease_state": "acquired",
-      "expected": "release-lease-and-report-partial-work-without-rollback"
+      "name": "cancelled-batch",
+      "guard_result": "acquired",
+      "expected": "release-guard-and-report-partial-work-without-rollback"
     }
   ]
 }
