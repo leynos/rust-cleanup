@@ -247,8 +247,9 @@ def check_records(path: Path, toolchain: Toolchain, mount_class: str) -> None:
     Raises
     ------
     RuntimeError
-        If an observation differs.
+        If any observation differs, listing every one that does.
     """
+    differing = {}
     for name, (prepare, act) in SCENARIOS.items():
         directory = path / f"{toolchain.name}-{name}"
         crate = support.Crate.create(directory, toolchain)
@@ -257,7 +258,9 @@ def check_records(path: Path, toolchain: Toolchain, mount_class: str) -> None:
         seen = observe(act(crate, crate.path / "target"))
         for field in ("atime", "mtime"):
             seen[field] = [n for n in seen[field] if not n.startswith("output-")]
-        if seen != (recorded := RECORD["classes"][mount_class][name]):
-            msg = f"{toolchain.name} {name} on {mount_class}: {seen} != {recorded}"
-            raise RuntimeError(msg)
+        if seen != RECORD["classes"][mount_class][name]:
+            differing[name] = seen
         shutil.rmtree(directory)
+    if differing:
+        msg = f"{toolchain.name} on {mount_class}: {json.dumps(differing)}"
+        raise RuntimeError(msg)
