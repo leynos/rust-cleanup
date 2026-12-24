@@ -16,7 +16,11 @@ import logging
 import typing as typ
 
 from rust_cleanup import discovery, sweep_discovery
-from rust_cleanup.diagnostics import CleanupOutcome
+from rust_cleanup.diagnostics import (
+    PROTECT_MOUNT_POINT,
+    PROTECT_MOUNT_UNKNOWN,
+    CleanupOutcome,
+)
 from rust_cleanup.receipts import (
     DECISION_DELETION_FAILED,
     DECISION_TARGET_UNRESOLVED,
@@ -32,10 +36,12 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.diagnostics import FilesystemDiagnostics
     from rust_cleanup.observability import EventPort
     from rust_cleanup.receipts import ReceiptPort
+    from rust_cleanup.reclaim import MountCheck
     from rust_cleanup.state import StateStore
     from rust_cleanup.sweep_discovery import UnresolvedTarget
 
 _LOGGER = logging.getLogger(__name__)
+_MOUNT_REASONS = frozenset({PROTECT_MOUNT_POINT, PROTECT_MOUNT_UNKNOWN})
 
 
 def log_warning(message: str) -> None:
@@ -249,10 +255,45 @@ def record_unresolved_receipts(
         )
 
 
+def record_mount_receipts(
+    receipts: ReceiptPort | None,
+    omissions: cabc.Iterable[discovery.Omission],
+    *,
+    sweep_id: str,
+) -> None:
+    """Record one receipt for each target discovery kept because of a mount.
+
+    Discovery had already accepted these as Cargo output, so they are protected
+    targets; what it declined for any other reason was never accepted. They
+    reach no filesystem plan, so their mode is ``unknown``.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor one.
+    omissions : collections.abc.Iterable[discovery.Omission]
+        Everything discovery declined.
+    sweep_id : str
+        Bounded per-invocation token tying the entries to one sweep.
+    """
+    if receipts is None:
+        return
+    for omission in omissions:
+        if omission.reason in _MOUNT_REASONS:
+            receipts.record(
+                sweep_id=sweep_id,
+                mode="unknown",
+                decision=omission.reason,
+                path=omission.path,
+            )
+
+
 def scan_every_root(
     roots: cabc.Sequence[Path],
     trace: SweepTrace,
     fallback_check: discovery.FallbackChecker | None = None,
+    *,
+    mount_check: MountCheck,
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, recording how complete the result is.
 
@@ -265,6 +306,8 @@ def scan_every_root(
     fallback_check : discovery.FallbackChecker | None, default=None
         Independent-evidence fallback for base-declined candidates, or ``None``
         to apply the base rule alone.
+    mount_check : MountCheck
+        Answers whether anything is mounted at or below an accepted directory.
 
     Returns
     -------
@@ -272,7 +315,9 @@ def scan_every_root(
         The discovered targets and how many inspections failed.
     """
     span = trace.span()
-    combined = sweep_discovery.scan_roots(roots, fallback_check)
+    combined = sweep_discovery.scan_roots(
+        roots, fallback_check, mount_check=mount_check
+    )
     trace.events.emit(
         "discovery",
         "finish",

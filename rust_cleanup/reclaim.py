@@ -213,6 +213,24 @@ class EvidenceChecker(typ.Protocol):
         """
 
 
+class MountCheck(typ.Protocol):
+    """Port reporting whether a mount requires a directory to be kept."""
+
+    def __call__(self, directory: Path, /) -> str | None:
+        """Return the fixed reason to keep ``directory``, or ``None``.
+
+        Parameters
+        ----------
+        directory : Path
+            Directory about to be accepted or deleted.
+
+        Returns
+        -------
+        str | None
+            ``None`` only when nothing is mounted at or below the directory.
+        """
+
+
 class ScopeResolver(typ.Protocol):
     """Port classifying a candidate against the live filesystem and roots."""
 

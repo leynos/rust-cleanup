@@ -31,6 +31,7 @@ if typ.TYPE_CHECKING:
         EvidenceChecker,
         FileIdentityGetter,
         LeaseGuard,
+        MountCheck,
         ScopeResolver,
     )
     from rust_cleanup.state import StateStore
@@ -80,6 +81,9 @@ class CleanupRun:
         Store of verified output records, or ``None`` for a store beside the
         persisted mode state. A store lets a revalidated record substitute for
         one artefact family.
+    mount_check : MountCheck | None
+        Mount port consulted at discovery and again before deletion, or
+        ``None`` to read the kernel's mount table.
     scope_resolver : ScopeResolver | None
         Live-scope port for the pre-deletion re-check, or ``None`` to resolve
         the default filesystem containment.
@@ -124,6 +128,7 @@ class CleanupRun:
     evidence: EvidenceChecker | None = None
     fallback: FallbackChecker | None = dataclasses.field(default=None, kw_only=True)
     provenance: ProvenanceStore | None = dataclasses.field(default=None, kw_only=True)
+    mount_check: MountCheck | None = dataclasses.field(default=None, kw_only=True)
     scope_resolver: ScopeResolver | None = None
     usage_getter: UsageGetter | None = None
     identity_getter: IdentityGetter | None = None

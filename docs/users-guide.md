@@ -15,9 +15,12 @@ configuration keys and flags are not available yet.
 ## Install from a checkout
 
 The package requires Python 3.14 or newer on Linux. It reads `/proc` to inspect
-build processes and uses advisory filesystem locks. Its runtime dependencies
-are all in Python's standard library; Cargo is not required to run the cleaner.
-The commands below install the local checkout rather than a published package.
+build processes and uses advisory filesystem locks. Its one direct runtime
+dependency is [Cyclopts](https://cyclopts.readthedocs.io/), which parses the
+`rust-cleanup` command line; installing the package installs it and its own
+requirements. The rest is Python's standard library, and Cargo is not required
+to run the cleaner. The commands below install the local checkout rather than a
+published package.
 
 With [uv](https://docs.astral.sh/uv/), run from the repository root:
 
@@ -136,21 +139,51 @@ A directory accepted this way is build output on that evidence alone. It is not
 searched for other content, so a manifest written by `cargo package` or a
 trybuild fixture, a symbolic link, a nested repository, or a very large number
 of files beneath it does not keep it. Deletion removes a symbolic link without
-following it, but it does descend into a filesystem mounted inside the
-directory, so do not mount anything inside a build output directory.
+following it. Something mounted inside the directory does keep it; see
+[mounted directories](#mounted-directories).
 
 Discovery omits symbolic links, source trees, unmarked candidates without
-evidence, and lookalikes. Verbose output shows their fixed reasons: `symlink`,
-`source-tree`, `unmarked-no-evidence`, and `lookalike`. A run that finds no
-target but declined candidates says how many on standard output, and
-`--verbose` lists them. The count covers only candidates that discovery
-considered and declined; it does not show whether discovery missed disposable
-output. A custom output directory without `.rustc_info.json` is never
-considered, so it appears in no count.
+evidence, lookalikes, and mounted directories. Verbose output shows their fixed
+reasons: `symlink`, `source-tree`, `unmarked-no-evidence`, `lookalike`,
+`mount-point`, and `mount-unknown`. A run that finds no target but declined
+candidates says how many on standard output, and `--verbose` lists them. The
+count covers only candidates that discovery considered and declined; it does
+not show whether discovery missed disposable output. A custom output directory
+without `.rustc_info.json` is never considered, so it appears in no count.
 
 The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
 package cache or installed Rust toolchains.
+
+### Mounted directories
+
+Deleting a directory also deletes the contents of anything mounted inside it,
+including a bind mount from the same filesystem. A directory with a mount point
+at or below it is therefore kept, whether or not it would otherwise be
+accepted. This includes a filesystem mounted on the output directory itself,
+such as a `tmpfs` used as `target`: the cleaner does not empty it.
+
+The cleaner reads the mount table, `/proc/self/mountinfo`, during discovery and
+again as the last check before deletion. It reports one of two reasons:
+
+| Reason          | Meaning                                                     |
+| --------------- | ----------------------------------------------------------- |
+| `mount-point`   | Something is mounted at or below the directory.             |
+| `mount-unknown` | The mount table could not be read or understood completely. |
+
+A directory kept at discovery is not searched, so nothing inside it is offered
+for deletion on its own. On a system without `/proc/self/mountinfo` every
+target is reported as `mount-unknown` and nothing is deleted; build-process
+inspection, which also needs `/proc`, already preserves every target there.
+
+The check has two limits:
+
+- It is not a lock. A filesystem mounted after the last read, including while
+  the directory is being removed, is not seen and its contents can be deleted.
+  Do not add mounts inside build output while a cleanup is running.
+- It sees the mounts visible to the cleaner's own process. A mount made in
+  another mount namespace, such as inside a container, that does not propagate
+  to the cleaner is not listed; the cleaner cannot reach its contents either.
 
 ### Partially cleaned output
 
@@ -327,9 +360,9 @@ nothing, including a provenance record.
 
 The cleaner inspects Linux build processes and probes existing Cargo profile
 locks. Immediately before a real deletion it checks build ownership, the lock,
-activity, Cargo evidence, and root containment again. An uncertain process
-snapshot can preserve every target. Output named by Cargo environment variables
-or `--target-dir` is included in ownership detection.
+activity, Cargo evidence, root containment, and the mount table again. An
+uncertain process snapshot can preserve every target. Output named by Cargo
+environment variables or `--target-dir` is included in ownership detection.
 
 | Protection reason      | Meaning                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------- |
@@ -340,6 +373,8 @@ or `--target-dir` is included in ownership detection.
 | `recent-activity`      | Activity is at or newer than the selected cutoff.                                     |
 | `evidence-lost`        | Cargo evidence disappeared, or the path became linked, unresolvable, or out of scope. |
 | `usage-unavailable`    | Initial filesystem usage could not be measured.                                       |
+| `mount-point`          | Something was mounted at or below the output after discovery.                         |
+| `mount-unknown`        | The mount table could not be read or understood completely.                           |
 
 A missing lock does not prove that output is idle. These checks reduce races;
 they cannot prevent a build starting or a directory changing after the last
@@ -876,11 +911,14 @@ continue to apply; they are the only protection for unmanaged writers.
 
 Each sweep writes bounded local receipts naming the sweep, candidate path,
 selected mode, and decision. Targets preserved before planning are recorded
-with decision `target-unresolved` and mode `unknown`. Candidates that a real
-run never attempted because the recovery watermark stopped the pass are
-recorded with decision `recovery-watermark`; candidates left after usage became
-unreadable use `usage-unavailable`. A dry run records every eligible candidate
-as `would-delete`, and a completed real run records each removal as `deleted`:
+with decision `target-unresolved` and mode `unknown`. Targets that discovery
+keeps because of a mount are recorded with `mount-point` or `mount-unknown` and
+mode `unknown`, even when the scan is incomplete and the sweep stops.
+Candidates that a real run never attempted because the recovery watermark
+stopped the pass are recorded with decision `recovery-watermark`; candidates
+left after usage became unreadable use `usage-unavailable`. A dry run records
+every eligible candidate as `would-delete`, and a completed real run records
+each removal as `deleted`:
 
 ```json
 {"decision": "lease-held", "mode": "pressure", "path": "/work/crate/target", "sweep": "run_abc123", "version": 1}
@@ -965,13 +1003,16 @@ after checking `scan.complete`. The
 [migration guide](v0-1-0-migration-guide.md#discovery-query-failure-reporting)
 records the removal for the unreleased `0.1.0` release.
 
-`rust_cleanup.cleanup` is a compatibility facade that preserves the historical
-import path. It re-exports only the names in its own `__all__`, which omit
-`CUTOFF_SECONDS`: import that constant from `rust_cleanup` or
-`rust_cleanup.config`, where it is the normal-mode cutoff, in seconds. The tool
-no longer has a fixed staleness window, so `is_stale` and `handle_stale_target`
-do not exist. Each sweep selects a retention mode for every filesystem, and
-`rust_cleanup.pressure.mode_cutoff` derives that mode's inactivity cutoff.
+`rust_cleanup.cleanup` is a compatibility facade for the names in its own
+`__all__`; it does not keep every former name. `build_parser` was removed from
+both `rust_cleanup.cli` and `rust_cleanup.cleanup`, and nothing replaces it:
+Cyclopts parses the command line inside the package, so there is no parser
+object to return. The facade omits `CUTOFF_SECONDS`: import that constant from
+`rust_cleanup` or `rust_cleanup.config`, where it is the normal-mode cutoff, in
+seconds. The tool no longer has a fixed staleness window, so `is_stale` and
+`handle_stale_target` do not exist. Each sweep selects a retention mode for
+every filesystem, and `rust_cleanup.pressure.mode_cutoff` derives that mode's
+inactivity cutoff.
 
 ## Troubleshoot a run
 
@@ -1011,6 +1052,26 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                                                                               |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
+
+The command line follows these rules:
+
+- Short flags can be bundled (`-nv`).
+- A value-taking option accepts `--name value` or `--name=value`.
+- `--` ends the options, so a path after it may start with a dash.
+- A repeated scalar option, such as `--config` or `--normal-stale-after`, keeps
+  its last value. Repeated `--trust-output` keeps every path.
+- Paths are taken literally, so a directory named like a JSON list, such as
+  `["other"]`, is scanned as written. A lone `-` is a path too.
+- Options must be spelled in full: `--dry` is not an abbreviation of
+  `--dry-run`.
+- `--dry-run` and `--verbose` take no separate value, so in `--verbose false`
+  the word `false` is a path. Write `--dry-run=false` or `--verbose=false` for
+  an explicit boolean.
+- There are no `--no-dry-run` or `--no-verbose` forms, and no `--version`.
+- Paths may appear before, between or after options.
+
+A usage error prints `rust-cleanup: error: ...` on standard error and exits 2.
+`--help` prints on standard output and exits 0.
 
 The managed launcher has its own reference:
 

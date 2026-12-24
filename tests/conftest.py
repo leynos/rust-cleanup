@@ -51,6 +51,7 @@ _LOGGER_NAME = "rust_cleanup"
 # gives every test a private XDG state and runtime directory as an autouse
 # fixture, so a test never inherits the host's lease registry.
 pytest_plugins = [
+    "cli_support",
     "isolation_support",
     "metrics_support",
     "refusal_support",
