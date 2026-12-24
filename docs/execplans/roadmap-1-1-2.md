@@ -231,6 +231,11 @@ decisions taken.
   manifest that is not in strict path order, because revalidation compares
   manifests. Canonical paths, and which directory times to pass, stay the
   caller's duty and are documented so. The production limit is 450 net lines.
+- D21. From the formal review of 2026-12-24, decided by the desk. A group no
+  longer stores a last-used time that could disagree with its evidence: it holds
+  `UseEvidence`, which computes it, and the age rule takes that record.
+  `own_directory_mtimes` names what D20 left to a comment. Nothing used the old
+  form, so no caller changes. Paths stay as they are (D18, D19).
 
 ## Comparison with an interim script
 
@@ -294,7 +299,7 @@ Inspected at `32d8518`: ADR 001 (accepted 2026-12-16), design §11, roadmap
 | Requirement        | Representation                                                         | Evidence  |
 | ------------------ | ---------------------------------------------------------------------- | --------- |
 | Whole-day limits   | `ArtefactPolicy`; `limit_cases`; TOML file                             | INV-LIMIT |
-| Age equality       | `group_last_used`, `is_artefact_eligible`; `age_cases`                 | INV-AGE   |
+| Age equality       | `UseEvidence`, `is_artefact_eligible`; `age_cases`                     | INV-AGE   |
 | Invalidated parent | `OperationPlan` refuses a group under a whole target                   | INV-PLAN  |
 | Legacy adapters    | `activity.partial_inventory` yields no groups                          | INV-LEG   |
 | Separate counters  | `GroupDisposition` records and derived `GroupCounts`                   | INV-COUNT |
@@ -312,7 +317,7 @@ All are frozen dataclasses or string enums. The records are in
 | Contract                                | Content                                                                                                                                                     |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtefactPolicy`                        | `enabled` (true), `stale_after_days` (2, positive integer)                                                                                                  |
-| `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), `last_used`, output members, fingerprint members, manifest                                   |
+| `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), `UseEvidence`, output members, fingerprint members, manifest                                 |
 | `Member`                                | relative path, device, inode, logical size, modification time in nanoseconds; a manifest lists members in strict path order, directory descendants included |
 | `TargetInventory`, `PreservedEntry`     | target, newest modification time or unknown, groups, preserved entries and profiles (relative path and reason), and why partial evidence is unavailable     |
 | `WholeTargetOperation`, `OperationPlan` | one filesystem's whole-target operations in existing order, then groups in unit-batched order                                                               |
@@ -515,12 +520,13 @@ imports both and adds `partial_inventory`. Together the modules export the
 types above plus:
 
 ```python
-def group_last_used(
-    fingerprint_times: tuple[tuple[float, float], ...],
-    directory_mtimes: tuple[float, ...],
-) -> float | None: ...
+class UseEvidence:
+    fingerprint_times: tuple[tuple[float, float], ...] = ()
+    own_directory_mtimes: tuple[float, ...] = ()
+    @property
+    def last_used(self) -> float | None: ...
 def is_artefact_eligible(
-    last_used: float | None, now: float, policy: ArtefactPolicy
+    use: UseEvidence, now: float, policy: ArtefactPolicy
 ) -> bool | None: ...
 def lock_file_shortfall(
     present: frozenset[str], locks: LockSet

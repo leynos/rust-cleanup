@@ -85,7 +85,7 @@ def _cases(section: str) -> list[object]:
     return [pytest.param(case, id=case["name"]) for case in CASES[section]]
 
 
-def _group(target: str, last_used: float | None = 0.0) -> contracts.ArtefactGroup:
+def _group(target: str) -> contracts.ArtefactGroup:
     """Build a memberless group below ``target``.
 
     Returns
@@ -98,7 +98,7 @@ def _group(target: str, last_used: float | None = 0.0) -> contracts.ArtefactGrou
         profile=PurePosixPath("debug"),
         hash="0123456789abcdef",
         layout=vocabulary.GroupLayout.PER_UNIT,
-        last_used=last_used,
+        use=contracts.UseEvidence(((0.0, 0.0),)),
     )
 
 
@@ -133,7 +133,9 @@ def test_time_model_comparisons_are_the_ones_the_code_makes(past_limit: int) -> 
     ttl = CASES["limit_cases"][0]["mode_ttl_seconds"]
     candidate = TargetCandidate(Path("/t"), FILESYSTEM, NOW - (ttl + past_limit))
 
-    artefact = contracts.is_artefact_eligible(NOW - (limit + past_limit), NOW, policy)
+    last_used = NOW - (limit + past_limit)
+    use = contracts.UseEvidence(((last_used, last_used),))
+    artefact = contracts.is_artefact_eligible(use, NOW, policy)
     whole = is_eligible(candidate, NOW - ttl)
 
     expected = holds["artefact_eligible_when"](limit + past_limit, limit)
@@ -183,11 +185,11 @@ def test_policy_cannot_hold_anything_but_positive_whole_days(days: object) -> No
 def test_age_cases(case: dict) -> None:
     """Every worked age case agrees with the eligibility rule."""
     policy = contracts.ArtefactPolicy(stale_after_days=case["stale_after_days"])
-    last_used = contracts.group_last_used(
+    use = contracts.UseEvidence(
         tuple((atime, mtime) for atime, mtime in case["fingerprint_times_seconds"]),
         tuple(case["directory_mtimes_seconds"]),
     )
-    result = contracts.is_artefact_eligible(last_used, NOW, policy)
+    result = contracts.is_artefact_eligible(use, NOW, policy)
 
     verdict = {True: "eligible", False: "keep", None: "unknown"}[result]
     assert verdict == case["expected"], "age rule differs from the case"

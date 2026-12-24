@@ -81,9 +81,28 @@ def test_design_defines_the_same_preservation_reasons() -> None:
     assert _codes(atime) | _codes(others) == enum, "preservation reasons differ"
 
 
+def _batch_bounds(passage: str) -> tuple[float, float]:
+    """Read the group and time bounds a passage states.
+
+    Returns
+    -------
+    tuple[float, float]
+        The whole numbers before ``groups`` and ``seconds``.
+    """
+    (groups,) = re.findall(r"([\d.,]+) groups", passage)
+    (seconds,) = re.findall(r"([\d.,]+) seconds", passage)
+    return float(groups.replace(",", "")), float(seconds.replace(",", ""))
+
+
 def test_design_states_the_batch_bounds() -> None:
     """Design section 11 states both batch bounds."""
-    section = " ".join(DESIGN.split("\n## 11.")[1].split("\n## 12.")[0].split())
+    stated = _batch_bounds(_passage("The batch bounds are", "checked only between"))
 
-    assert f"{contracts.BATCH_MAX_GROUPS} groups" in section, "group bound"
-    assert f"{contracts.BATCH_MAX_HOLD_SECONDS:g} seconds" in section, "time bound"
+    bounds = (contracts.BATCH_MAX_GROUPS, contracts.BATCH_MAX_HOLD_SECONDS)
+    assert stated == bounds, "batch bounds differ"
+
+
+def test_batch_bounds_are_read_as_whole_numbers() -> None:
+    """A bound that only ends in the right digits is a different bound."""
+    assert _batch_bounds("1512 groups and 15 seconds,") == (1512, 15), "digits lost"
+    assert _batch_bounds("1,512 groups and 0.5 seconds,") == (1512, 0.5), "separators"

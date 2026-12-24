@@ -1,7 +1,7 @@
 """Fixed vocabularies of the combined cleanup in design section 11.
 
 The records and plans that carry them are in
-:mod:`rust_cleanup.artefact_contracts`. Nothing uses either yet.
+:mod:`rust_cleanup.artefact_contracts`. The command uses neither yet.
 """
 
 import dataclasses
