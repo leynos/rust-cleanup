@@ -279,6 +279,22 @@ set, or the witnesses, and weekly. The weekly run also holds current stable to
 the newest row. To certify a version, add it to `observed` and
 `certified_rows`, run the witnesses, and update design §11.6 in the same change.
 
+### Comparing with cargo-sweep
+
+`docs/design/upstream-corpus.json` records trees, what cargo-sweep 0.8.0
+selects from them, what design §11.2 selects, and a label for each difference.
+`tests/test_upstream_corpus.py` checks our side and the labels in the default
+suite, with a test-local grouping that roadmap 2.1.2 replaces.
+
+- `make cargo-sweep-pinned` downloads the crate, checks its SHA-256, and builds
+  it below `build/cargo-sweep/`. It prints what it installs and leaves any
+  other cargo-sweep alone.
+- `make sweep-witness` runs the pinned binary with `--dry-run` and installs
+  nothing. Without the binary its cases skip; with
+  `RUST_CLEANUP_SWEEP_WITNESS=required` they fail.
+
+The `sweep-witness` workflow runs on changes to the corpus or its tests.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in

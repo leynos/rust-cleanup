@@ -657,6 +657,16 @@ command consulted stayed backdated. Cargo does not read every child, since
 `invoked.timestamp` and the JSON children stayed backdated, which is why the
 rule reads only the newest one.
 
+The published 0.8.0 crate, which is what `cargo install` builds, comes from
+commit `82f42d3593923db6fe715b299036512d91ddb35e`, three commits before the one
+named above; between them only the wording of log messages differs.
+
+[The upstream corpus](design/upstream-corpus.json) records, for trees given as
+names and ages, what that crate selects in a dry run and what this section
+selects, and labels every difference. The crate expects each profile with a
+`.fingerprint` directory to have `build` and `deps` too, as Cargo makes them;
+without one it logs an error for the whole target and still exits successfully.
+
 The native implementation adopts this time-and-group model, with explicit
 conservative differences:
 

@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "cargo_sweep": {
+    "version": "0.8.0",
+    "sha256": "cec716511a84b252eddd058bdbed93c54780ec63a430c1c7461877d558bf51ab",
+    "built_from_commit": "82f42d3593923db6fe715b299036512d91ddb35e"
+  },
+  "stale_after_days": 2,
+  "labels": {
+    "empty-fingerprint": "upstream only: an empty fingerprint directory is unknown to us",
+    "nested-target-root": "upstream only: we do not search a target inside a target",
+    "newer-mtime": "upstream only: we also count modification times (ADR 001, A2)",
+    "orphan": "upstream only: we keep hashed names that no fingerprint describes",
+    "per-unit-layout": "ours only: cargo-sweep 0.8.0 has no rule for this layout"
+  },
+  "trees": [
+    {
+      "name": "legacy-names",
+      "why": "Names Cargo 1.99.1 wrote: one unit unused, one used.",
+      "files": {
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 5,
+        "debug/.fingerprint/probe-a5571b0530315517/bin-probe": 1,
+        "debug/.fingerprint/probe-a5571b0530315517/bin-probe.json": 1,
+        "debug/.fingerprint/probe-a5571b0530315517/dep-bin-probe": 1,
+        "debug/.fingerprint/probe-a5571b0530315517/invoked.timestamp": 1,
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib": 5,
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta": 5,
+        "debug/deps/probe-4ee1367aad25fba0.d": 5,
+        "debug/deps/probe-a5571b0530315517": 5,
+        "debug/deps/probe-a5571b0530315517.d": 5,
+        "debug/libprobe.rlib": 5,
+        "debug/probe": 5,
+        "debug/probe.d": 5,
+        "debug/.cargo-lock": 5
+      },
+      "empty_directories": ["debug/build"],
+      "upstream_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "ours_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "differences": {}
+    },
+    {
+      "name": "age-limit",
+      "why": "The limit, a minute either side, and a future time.",
+      "files": {
+        "debug/.fingerprint/over-0123456789abcde0/lib-over": 2.0006944444444446,
+        "debug/.fingerprint/under-0123456789abcde1/lib-under": 1.9993055555555554,
+        "debug/.fingerprint/future-0123456789abcde2/lib-future": -1,
+        "debug/.fingerprint/exact-0123456789abcde3/lib-exact": 2
+      },
+      "empty_directories": ["debug/build", "debug/deps"],
+      "upstream_selected": [
+        "debug/.fingerprint/exact-0123456789abcde3",
+        "debug/.fingerprint/over-0123456789abcde0"
+      ],
+      "ours_selected": [
+        "debug/.fingerprint/exact-0123456789abcde3",
+        "debug/.fingerprint/over-0123456789abcde0"
+      ],
+      "differences": {}
+    },
+    {
+      "name": "one-hash-two-fingerprints",
+      "why": "The newest use protects the whole group.",
+      "files": {
+        "debug/.fingerprint/a-0123456789abcdea/lib-probe": 5,
+        "debug/.fingerprint/a-0123456789abcdea/lib-probe.json": 5,
+        "debug/.fingerprint/a-0123456789abcdea/dep-lib-probe": 5,
+        "debug/.fingerprint/a-0123456789abcdea/invoked.timestamp": 5,
+        "debug/.fingerprint/b-0123456789abcdea/lib-probe": 1,
+        "debug/.fingerprint/b-0123456789abcdea/lib-probe.json": 1,
+        "debug/.fingerprint/b-0123456789abcdea/dep-lib-probe": 1,
+        "debug/.fingerprint/b-0123456789abcdea/invoked.timestamp": 1,
+        "debug/deps/liba-0123456789abcdea.rlib": 5
+      },
+      "empty_directories": ["debug/build"],
+      "upstream_selected": [],
+      "ours_selected": [],
+      "differences": {}
+    },
+    {
+      "name": "orphans",
+      "why": "Hashed names that no fingerprint describes.",
+      "files": {
+        "debug/deps/libghost-0123456789abcdeb.rlib": 5,
+        "debug/stray-0123456789abcdec": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 1,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 1,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 1,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 1
+      },
+      "empty_directories": ["debug/build"],
+      "upstream_selected": [
+        "debug/deps/libghost-0123456789abcdeb.rlib",
+        "debug/stray-0123456789abcdec"
+      ],
+      "ours_selected": [],
+      "differences": {
+        "debug/deps/libghost-0123456789abcdeb.rlib": "orphan",
+        "debug/stray-0123456789abcdec": "orphan"
+      }
+    },
+    {
+      "name": "empty-fingerprint",
+      "why": "A fingerprint directory with no file in it.",
+      "files": {"debug/deps/libempty-0123456789abcded.rlib": 5},
+      "empty_directories": ["debug/.fingerprint/empty-0123456789abcded", "debug/build"],
+      "upstream_selected": [
+        "debug/.fingerprint/empty-0123456789abcded",
+        "debug/deps/libempty-0123456789abcded.rlib"
+      ],
+      "ours_selected": [],
+      "differences": {
+        "debug/.fingerprint/empty-0123456789abcded": "empty-fingerprint",
+        "debug/deps/libempty-0123456789abcded.rlib": "empty-fingerprint"
+      }
+    },
+    {
+      "name": "rewritten-unread",
+      "why": "Read long ago, written recently.",
+      "files": {
+        "debug/.fingerprint/kept-0123456789abcdee/lib-kept": [5, 1],
+        "debug/deps/libkept-0123456789abcdee.rlib": 5
+      },
+      "empty_directories": ["debug/build"],
+      "upstream_selected": [
+        "debug/.fingerprint/kept-0123456789abcdee",
+        "debug/deps/libkept-0123456789abcdee.rlib"
+      ],
+      "ours_selected": [],
+      "differences": {
+        "debug/.fingerprint/kept-0123456789abcdee": "newer-mtime",
+        "debug/deps/libkept-0123456789abcdee.rlib": "newer-mtime"
+      }
+    },
+    {
+      "name": "custom-and-triple-profiles",
+      "why": "Profiles are not only debug and release.",
+      "files": {
+        "bench-opt/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 5,
+        "bench-opt/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 5,
+        "bench-opt/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 5,
+        "bench-opt/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 5,
+        "x86_64-unknown-linux-gnu/release/.fingerprint/probe-a5571b0530315517/bin-probe": 5,
+        "x86_64-unknown-linux-gnu/release/.fingerprint/probe-a5571b0530315517/bin-probe.json": 5,
+        "x86_64-unknown-linux-gnu/release/.fingerprint/probe-a5571b0530315517/dep-bin-probe": 5,
+        "x86_64-unknown-linux-gnu/release/.fingerprint/probe-a5571b0530315517/invoked.timestamp": 5
+      },
+      "empty_directories": [
+        "bench-opt/build",
+        "bench-opt/deps",
+        "x86_64-unknown-linux-gnu/release/build",
+        "x86_64-unknown-linux-gnu/release/deps"
+      ],
+      "upstream_selected": [
+        "bench-opt/.fingerprint/probe-4ee1367aad25fba0",
+        "x86_64-unknown-linux-gnu/release/.fingerprint/probe-a5571b0530315517"
+      ],
+      "ours_selected": [
+        "bench-opt/.fingerprint/probe-4ee1367aad25fba0",
+        "x86_64-unknown-linux-gnu/release/.fingerprint/probe-a5571b0530315517"
+      ],
+      "differences": {}
+    },
+    {
+      "name": "nested-target-root",
+      "why": "A second target inside the first.",
+      "files": {
+        "nested/debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 5,
+        "nested/debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 5,
+        "nested/debug/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 5,
+        "nested/debug/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 5,
+        "nested/debug/deps/libprobe-4ee1367aad25fba0.rlib": 5,
+        "nested/.rustc_info.json": 5,
+        ".rustc_info.json": 5
+      },
+      "empty_directories": ["nested/debug/build"],
+      "upstream_selected": [
+        "nested/debug/.fingerprint/probe-4ee1367aad25fba0",
+        "nested/debug/deps/libprobe-4ee1367aad25fba0.rlib"
+      ],
+      "ours_selected": [],
+      "differences": {
+        "nested/debug/.fingerprint/probe-4ee1367aad25fba0": "nested-target-root",
+        "nested/debug/deps/libprobe-4ee1367aad25fba0.rlib": "nested-target-root"
+      }
+    },
+    {
+      "name": "per-unit-names",
+      "why": "Names Cargo 1.100.1 wrote, and a unit with an unknown entry.",
+      "files": {
+        "debug/build/probe/850868ef81ac941c/fingerprint/lib-probe": 5,
+        "debug/build/probe/850868ef81ac941c/fingerprint/invoked.timestamp": 5,
+        "debug/build/probe/850868ef81ac941c/out/probe": 5,
+        "debug/build/probe/96f8cab31837d74a/fingerprint/bin-probe": 1,
+        "debug/build/probe/96f8cab31837d74a/fingerprint/invoked.timestamp": 1,
+        "debug/build/probe/96f8cab31837d74a/out/probe": 1,
+        "debug/build/probe/0123456789abcdef/fingerprint/lib-probe": 5,
+        "debug/build/probe/0123456789abcdef/fingerprint/invoked.timestamp": 5,
+        "debug/build/probe/0123456789abcdef/out/probe": 5,
+        "debug/build/probe/0123456789abcdef/extra": 5
+      },
+      "upstream_selected": [],
+      "ours_selected": ["debug/build/probe/850868ef81ac941c"],
+      "differences": {"debug/build/probe/850868ef81ac941c": "per-unit-layout"}
+    },
+    {
+      "name": "one-hash-two-profiles",
+      "why": "Profiles never share a group.",
+      "files": {
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 5,
+        "release/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 1,
+        "release/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 1,
+        "release/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 1,
+        "release/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 1,
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib": 5,
+        "release/deps/libprobe-4ee1367aad25fba0.rlib": 5
+      },
+      "empty_directories": ["debug/build", "release/build"],
+      "upstream_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib"
+      ],
+      "ours_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib"
+      ],
+      "differences": {}
+    },
+    {
+      "name": "legacy-containers",
+      "why": "Every legacy container, beside names outside the grouping.",
+      "files": {
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 5,
+        "debug/native/probe-4ee1367aad25fba0": 5,
+        "debug/build/probe-4ee1367aad25fba0/output": 5,
+        "debug/examples/demo-0123456789abcdea": 5,
+        "debug/incremental/probe-0123456789abcdea/s": 5,
+        "debug/probe": 5,
+        "debug/deps/x-0123456789abcdeb.d": 5,
+        "debug/deps/short-0123456789abcde.d": 5
+      },
+      "upstream_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/build/probe-4ee1367aad25fba0",
+        "debug/deps/x-0123456789abcdeb.d",
+        "debug/native/probe-4ee1367aad25fba0"
+      ],
+      "ours_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/build/probe-4ee1367aad25fba0",
+        "debug/native/probe-4ee1367aad25fba0"
+      ],
+      "differences": {"debug/deps/x-0123456789abcdeb.d": "orphan"}
+    },
+    {
+      "name": "mixed-profile",
+      "why": "Both layouts in one profile; a written unit; one with no fingerprint.",
+      "files": {
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/lib-probe.json": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/dep-lib-probe": 5,
+        "debug/.fingerprint/probe-4ee1367aad25fba0/invoked.timestamp": 5,
+        "debug/build/probe/850868ef81ac941c/fingerprint/lib-probe": 5,
+        "debug/build/probe/850868ef81ac941c/fingerprint/invoked.timestamp": 5,
+        "debug/build/probe/850868ef81ac941c/out/probe": 5,
+        "debug/build/probe/96f8cab31837d74a/fingerprint/lib-probe": 5,
+        "debug/build/probe/96f8cab31837d74a/fingerprint/invoked.timestamp": [5, 1],
+        "debug/build/probe/96f8cab31837d74a/out/probe": 5,
+        "debug/build/probe/0123456789abcdef/out/probe": 5
+      },
+      "empty_directories": ["debug/build/probe/0123456789abcdef/fingerprint", "debug/deps"],
+      "upstream_selected": ["debug/.fingerprint/probe-4ee1367aad25fba0"],
+      "ours_selected": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/build/probe/850868ef81ac941c"
+      ],
+      "differences": {"debug/build/probe/850868ef81ac941c": "per-unit-layout"}
+    }
+  ]
+}

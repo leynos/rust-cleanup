@@ -203,7 +203,11 @@ planner. See design-doc.md §11.4.
   - See
     [design §§11.2–11.4](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary).
   - Success: supported direct, custom, and target-triple profiles match the
-    pinned time-selection corpus. Orphans, links, cross-device members, empty
+    pinned time-selection corpus,
+    [`upstream-corpus.json`](design/upstream-corpus.json): the extracted
+    grouping gives its recorded selections from the same data, and the
+    test-local grouping in `tests/upstream_corpus_support.py` is deleted.
+    Orphans, links, cross-device members, empty
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback leaves every
     fingerprint access time unchanged, or reports that target's access-time
