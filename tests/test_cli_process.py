@@ -7,9 +7,11 @@ environment built from nothing, so it reads no configuration, state, or lock
 of the user running the tests, and it is only ever pointed at temporary trees.
 """
 
+import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the command under test.
 import sys
+import time
 import typing as typ
 from pathlib import Path
 
@@ -23,6 +25,7 @@ if typ.TYPE_CHECKING:
 PROCESS_TIMEOUT = 60.0
 _REPORT = "print('cyclopts' in sys.modules)"
 USAGE_ERROR = 2
+_ATTEMPTS = 10
 
 # No host filesystem is this full, so a sweep stays in normal mode and its exit
 # status does not depend on how full the disk under the temporary tree is.
@@ -70,6 +73,13 @@ def _seed_workspace(root: Path) -> None:
     (root / "Cargo.toml").write_text("[workspace]\n", encoding="utf-8")
     (root / "target" / "CACHEDIR.TAG").write_text(CACHEDIR_TAG, encoding="utf-8")
     (root / "target" / "artefact").write_text("built", encoding="utf-8")
+
+
+def _age(root: Path) -> None:
+    """Date everything under ``root`` long past any retention period."""
+    long_ago = time.time() - 30 * 24 * 60 * 60
+    for entry in (root, *root.rglob("*")):
+        os.utime(entry, (long_ago, long_ago))
 
 
 def _tree(root: Path) -> dict[str, bytes | None]:
@@ -184,6 +194,39 @@ def test_a_dry_run_reports_both_roots_and_changes_neither(
     assert {name: _tree(tmp_path / name) for name in before} == before, (
         "a dry run changed a scanned tree"
     )
+
+
+@pytest.mark.parametrize("dry_run", [True, False], ids=["dry-run", "control"])
+def test_a_dry_run_keeps_a_target_the_same_command_would_delete(
+    run: cabc.Callable[..., subprocess.CompletedProcess[str]],
+    tmp_path: Path,
+    *,
+    dry_run: bool,
+) -> None:
+    """``--dry-run`` alone decides; the control shows the target was eligible.
+
+    A sweep keeps every target when it cannot inspect all of the host's
+    processes, which happens when others come and go. Such a run shows nothing
+    about the flag, so it is repeated; no other reason for keeping it is.
+    """
+    _age(tmp_path / "root")
+    before = _tree(tmp_path / "root")
+    flags = ("--dry-run",) if dry_run else ()
+
+    for _ in range(_ATTEMPTS):
+        done = run(*_NEVER_UNDER_PRESSURE, "--verbose", *flags, "root")
+        assert done.returncode == 0, done.stderr
+        if '"outcome": "uncertain"' not in done.stderr:
+            break
+    else:
+        pytest.fail(f"the host's processes were never fully inspected: {done.stderr}")
+
+    if dry_run:
+        assert "Would delete 1 of 1 target" in done.stdout, done.stdout
+        assert _tree(tmp_path / "root") == before, "a dry run deleted something"
+    else:
+        assert not (tmp_path / "root" / "target").exists(), done.stdout
+        assert (tmp_path / "root" / "Cargo.toml").exists(), "more than the target went"
 
 
 @pytest.mark.parametrize(

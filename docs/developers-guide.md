@@ -162,8 +162,9 @@ reported on standard error and raises `SystemExit` with status 2
   field as its own flag. Nothing outside the parser module uses it.
 
 `cli.py` imports the parser module only inside `main`. Importing `rust_cleanup`
-or running the lease launcher must not load Cyclopts, and
-`tests/test_cli_process.py` checks both in a fresh interpreter.
+or running the lease launcher must not load Cyclopts;
+`tests/test_cli_process.py` checks that importing either one does not, in a
+fresh interpreter.
 
 Cyclopts converts only the last occurrence of a repeated scalar option. An
 option whose conversion can fail needs `n_tokens=-1` and a converter that
