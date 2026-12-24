@@ -246,3 +246,168 @@ number can be produced by a workload too; a side channel the workload never
 inherits is the only way to attribute the status without parsing text. The
 marker's five classes match the resolution and acquisition phases, and
 `--print-units` remains a valid pre-check for the `unresolved` class alone.
+
+## Addendum: 2026-12-17
+
+Planning reads `/proc/locks`, and a read of that file can miss a lock that is
+held throughout. The kernel returns at most one page per `read` (about 4 KiB,
+or roughly 58 entries) and resumes the next `read` by position rather than from
+a snapshot, so locks that other processes take and drop between two reads can
+shift an entry past the reader. With 150 locks held by two other processes and
+those locks taken and dropped continuously, the old reader missed a held lock
+in 2 of 20731 reads, against 0 of 40311 reads without churn. A miss made
+`inspect` answer "unheld", which is the unsafe direction for a query.
+
+What the table can be trusted for is asymmetric. A listed lock is held. Only
+absence is unreliable. That holds even for a table that arrived in one piece,
+because it may have shrunk before the `read` that found its end, moving an
+entry from the second page behind the reader. The reader therefore always reads
+the table four times with different read sizes, so the page boundaries fall on
+different entries, and takes the union. A lock is now missed only if every pass
+skips it. A first design accepted a table only when two consecutive reads
+agreed. It was dropped because a neighbour that churns continuously makes both
+reads tear at the same boundary, so they agree and both omit the same lock.
+
+This lowers the miss rate; it does not prove there is none, and the planner's
+answer remains a forecast. Two alternatives that would be exact were rejected.
+A transient exclusive `flock` probe on the lock file detects any holder, but it
+makes a managed build's non-blocking shared acquisition (`--no-wait`) fail
+while the probe is held. A transient shared probe cannot see shared holders.
+Safety does not rest on the planner: the reclaimer takes the real exclusive
+lock without waiting and refuses a held lease even when planning missed it. A
+miss can therefore only mislead a dry run or a plan that deletion then refuses.
+
+The reader's contract is pinned by generated tests in
+`tests/test_lease_inspection_properties.py`. They check that where the bytes of
+a table are split into reads never changes what is parsed, that the answer is
+exactly the union of what the passes delivered, and that it is `None` when, and
+only when, a pass cannot be read. They do not claim that a lock held throughout
+is always returned: only an inode that at least one pass saw is promised.
+
+## Addendum: 2026-12-22 (exec)
+
+The launcher first ran the workload as a child and waited for it. A signal sent
+to the launcher alone then ended the launcher and left the build running, so a
+wrapper that put the launcher in front of `cargo` changed what stopping `cargo`
+meant. The launcher now execs the workload.
+
+Nothing needed a surviving parent. The refusal marker is written only before
+the workload starts, the 126 and 127 statuses come from a start that failed,
+and the kernel, not the launcher, releases the leases. Forwarding signals was
+rejected: it cannot forward `SIGKILL`, and it would have to reproduce process
+groups, stop and continue, terminal handling, and death by signal, each of
+which exec gives unchanged.
+
+This addendum supersedes wording above, which is left as accepted.
+
+- Under "Supervisor lifetime contract": "The launcher holds the shared leases
+  itself and passes the open descriptors to the workload it execs", with
+  "normal completion releases when the launcher and every child have exited"
+  and "a killed launcher does not release the lease while an inherited child
+  still runs". Now the launcher takes the shared leases and execs the workload
+  in its own process, so no launcher process remains to hold them. Normal
+  completion releases when the workload and every process that inherited its
+  descriptors have exited. Killing the workload does not release the lease
+  while a process it started still holds a descriptor. Killing every holder
+  still releases at once.
+- Under "Consequences": "The launcher intentionally keeps the workload in the
+  caller's process group and lets an inherited descriptor outlive a killed
+  launcher". Now the workload runs in the launcher's own process, so it stays
+  in the caller's process group, and an inherited descriptor can outlive it in
+  a process it started.
+
+What this changes for a caller:
+
+- Signals reach the workload, and death by signal is reported as such. The
+  launcher used to translate it into an exit status of 128 plus the number.
+- The workload receives every descriptor the caller left inheritable, such as a
+  GNU Make jobserver, where the child process received only the standard
+  streams and the lease descriptors. The marker descriptor is made
+  non-inheritable first.
+- `SIGPIPE` and `SIGXFSZ` are restored to their defaults, because CPython
+  ignores them and an ignored signal stays ignored across exec.
+- The launcher's own buffered output is flushed before exec.
+
+## Addendum: 2026-12-22 (unleased start on refusal)
+
+A wrapper that stands in front of every `cargo` must not stop a build because a
+lease cannot be taken. It cannot do that from outside: `--print-units` finds
+only the resolution refusals, so an unusable registry passes it and the real
+run then exits 2 without starting Cargo, and reading `--refusal-fd` needs a
+surviving parent, which exec removed.
+
+`--unleased-on-refusal JOURNAL` is the opt-in answer. The launcher appends
+`<time> kind=refused pid=<pid> class=<class> detail=<reason>` to the journal,
+says so on standard error, and execs the workload. The default stays
+fail-closed. The option excludes `--refusal-fd`, because a marker means that
+the workload did not start. A journal that cannot be written in full is
+reported and does not stop the workload.
+
+### The lock rule
+
+**An unleased start skips a lock only when no cleaner could be holding it. In
+every other case it waits or refuses.**
+
+Before an unleased start the launcher resolves the output directories afresh,
+takes a shared lock on every lock file that covers them, waits for a cleaner
+that holds one, and lets the workload inherit the locks. It does this without
+requiring the version marker to match, so a cleaner from another release is
+still waited for. It then resolves again and locks what is new, until the held
+set covers the current one; after four rounds it refuses.
+
+The cleaner locks only a regular file that it owns and could open for writing,
+in a registry directory it owns beneath ancestors that no other account can
+rename. The grouping of failures follows from that.
+
+| What the launcher meets                                                                                                                   | Result                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| No registry directory, or one the cleaner would reject                                                                                    | Skips                              |
+| A lock entry that is a symbolic link, not a regular file, or another user's                                                               | Skips                              |
+| No lock file, and `ENOSPC`, `EDQUOT`, `EROFS`, `EACCES` or `EPERM` on creating it                                                         | Skips                              |
+| An existing lock file that cannot be opened for writing for one of those reasons                                                          | Locks it through a read-only open  |
+| `EMFILE`, `ENFILE`, `ENOLCK`, `EIO` or any other errno, on the registry, a lock file or resolution, or any `flock` failure but contention | Refuses with status 2 and says why |
+| Held locks that cannot be made inheritable                                                                                                | Refuses with status 2              |
+| Output directories still changing after the last round                                                                                    | Refuses with status 2              |
+
+_Table 2: When an unleased start goes ahead without a lock._
+
+No `flock` failure is evidence that nothing holds a lock. A seccomp filter can
+make the launcher's `flock` report `ENOSYS` or `EOPNOTSUPP` while a cleaner
+outside the filter holds the lock. The consequence is that where the registry's
+filesystem has no `flock` at all, leased and unleased starts are both refused,
+so the registry must be on a filesystem that supports it.
+
+A skipped lock is named on standard error. Errors met while resolving paths
+that describe the paths themselves (`ENOENT`, `ENOTDIR`, `EISDIR`, `ELOOP`,
+`EACCES`, `EPERM`) leave the directory unresolved; they do not refuse.
+
+### What can be named
+
+When the invocation cannot be resolved, as with `--config`, an alias or an
+unsupported wrapper, the launcher still locks every output directory that it
+can name from the environment, the configuration files, the workspace,
+`--target-dir` and `--build-dir`. **A directory redirected only by `--config`,
+or only by an alias, is not covered.**
+
+| Class                  | With the option                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `unresolved`           | Runs, holding the locks of the directories that can still be named.                  |
+| `registry-unavailable` | Runs, holding every lock file that can still be reached.                             |
+| `busy`                 | Refuses. It arises only with `--no-wait`, and a held tree is never started unleased. |
+| `environment-changed`  | Runs, holding the locks of the directories as they are now.                          |
+| `descriptor-handoff`   | Refuses if there are locks to pass on, and runs only if there are none.              |
+
+_Table 3: What each refusal class does with `--unleased-on-refusal`, subject to
+the lock rule._
+
+An empty command line is still refused, since there is nothing to run.
+
+The accepted gap: an unleased workload may not be visible to the cleaner, and
+only the cleaner's process, Cargo-lock and activity checks then protect its
+tree. That is the protection an unwrapped build has, and the journal line makes
+it countable. Re-running the lease protocol after `environment-changed` was
+rejected, because a directory that keeps moving would never start the build.
+
+Appending to the launcher's own journal was chosen over running a
+caller-supplied reporting command, which would put a second program, and its
+failures and delays, between the caller and the build.

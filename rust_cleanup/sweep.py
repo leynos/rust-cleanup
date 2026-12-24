@@ -170,7 +170,7 @@ class _CleanupSweep:
             state_directory / RECEIPT_DIR_NAME, warn=self.warn
         )
 
-    def _build_ports(self, run: CleanupRun) -> None:
+    def _build_ports(self, run: CleanupRun, base_accepted: frozenset[Path]) -> None:
         """Build the planner and reclaimer over the ports this sweep adopted.
 
         Both passes consult the opening snapshot and a Cargo lock probe; only
@@ -200,7 +200,9 @@ class _CleanupSweep:
             path_identity=run.file_identity or path_identity,
             roots=tuple(root.resolve(strict=False) for root in self.roots),
             evidence=run.evidence
-            or DeclineReasonChecker(fallback=self.fallback_checker),
+            or DeclineReasonChecker(
+                fallback=self.fallback_checker, base_accepted=base_accepted
+            ),
             scope_resolver=run.scope_resolver
             or sweep_discovery.FilesystemScopeResolver(),
             events=self.events,
@@ -232,15 +234,16 @@ class _CleanupSweep:
         # here so a constructor cannot fail with process or state reads.
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
-        self._build_ports(self.run)
         scan = scan_every_root(self.roots, self.trace, self.fallback_checker)
         if not scan.complete:
             return abandon_sweep(self.roots, scan, self.trace, span)
+        exempt = sweep_discovery.veto_exempt_targets(scan)
+        self._build_ports(self.run, exempt)
         targets, unresolved, escaped = self._resolve_targets(scan.targets)
         # Record each verified target before planning. This writes provenance
         # records, so it is an explicit step in the command sequence rather than
         # a side effect hidden inside resolution.
-        self.enrolment.enrol_targets(targets)
+        self.enrolment.enrol_targets(targets, exempt)
         unidentified = len(unresolved)
         try:
             record_unresolved_receipts(

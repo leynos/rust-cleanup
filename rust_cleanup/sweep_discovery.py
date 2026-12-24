@@ -65,13 +65,48 @@ def scan_roots(
     """
     targets: list[Path] = []
     omissions: list[discovery.Omission] = []
+    base_accepted: set[Path] = set()
     failures = 0
     for root in roots:
         scan = discovery.scan_target_dirs(root, fallback_check)
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
         failures += scan.failures
-    return discovery.DiscoveryScan(tuple(targets), failures, tuple(omissions))
+        base_accepted |= scan.base_accepted
+    return discovery.DiscoveryScan(
+        tuple(targets), failures, tuple(omissions), frozenset(base_accepted)
+    )
+
+
+def veto_exempt_targets(scan: discovery.DiscoveryScan) -> frozenset[Path]:
+    """Return the canonical paths the fallback's vetoes do not apply to.
+
+    Only a target the base rule accepted is exempt. A canonical path that a
+    fallback admission also reaches is left out, so a doubtful directory keeps
+    its vetoes, as does any path not named here.
+
+    Parameters
+    ----------
+    scan : discovery.DiscoveryScan
+        Scan whose targets are about to be identified.
+
+    Returns
+    -------
+    frozenset[pathlib.Path]
+        Canonical paths of the exempt targets.
+
+    Examples
+    --------
+    >>> veto_exempt_targets(discovery.DiscoveryScan((), 0))
+    frozenset()
+    """
+    admitted = {
+        path.resolve(strict=False)
+        for path in scan.targets
+        if path not in scan.base_accepted
+    }
+    accepted = {path.resolve(strict=False) for path in scan.base_accepted}
+    return frozenset(accepted - admitted)
 
 
 def within_roots(path: Path, roots: cabc.Sequence[Path]) -> bool:

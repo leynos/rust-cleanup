@@ -138,6 +138,13 @@ put it in scope. Direct `Cargo.toml` or `.git` entries identify a source tree
 and override cache evidence. The marker check does not validate a cache-tag
 signature or prove ownership.
 
+A directory accepted this way is build output on that evidence alone. It is not
+searched for other content, so a manifest written by `cargo package` or a
+trybuild fixture, a symbolic link, a nested repository, or a very large number
+of files beneath it does not keep it. Deletion removes a symbolic link without
+following it, but it does descend into a filesystem mounted inside the
+directory, so do not mount anything inside a build output directory.
+
 Discovery omits symbolic links, source trees, unmarked candidates without
 evidence, and lookalikes. Verbose output shows their fixed reasons: `symlink`,
 `source-tree`, `unmarked-no-evidence`, and `lookalike`. A run that finds no
@@ -158,6 +165,8 @@ leaving dependency output behind. The base rule above then declines the
 directory as `unmarked-no-evidence` or `lookalike`, even though it may still
 hold gigabytes of build output. A conservative fallback reconsiders those two
 declines; a base decline for a symbolic link or a source tree stays final.
+Everything in this section, including every `fallback-*` reason, applies only
+to directories the base rule declined.
 
 The fallback applies only to candidates discovery already considers, so the
 directory must be named `target` or hold `.rustc_info.json`. A custom-named
@@ -186,8 +195,8 @@ family plus a fresh record is enough; see
 runs before deletion, and a declined candidate is left untouched.
 
 The fallback is deliberately conservative and makes no promise of zero false
-positives. It declines these real Cargo trees, which are remaining omissions
-rather than faults:
+positives. It declines these partially cleaned Cargo trees, which are remaining
+omissions rather than faults:
 
 - A tree containing `Cargo.toml` anywhere, such as `cargo package` output under
   `target/package/` or trybuild fixtures under `target/tests/`.
@@ -207,7 +216,9 @@ with the existing `evidence-lost` reason instead when its remaining evidence no
 longer satisfies admission before deletion. Losing one of two live families
 does not, by itself, decline the candidate: one family plus a matching
 provenance record still meets the minimum, so preservation follows the
-admission rule rather than the loss of any single artefact.
+admission rule rather than the loss of any single artefact. A directory the
+fallback admitted keeps the same vetoes until it is deleted, even if it gains a
+`CACHEDIR.TAG` file or Cargo's layout in the meantime.
 
 | Reason                           | Meaning                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------- |
@@ -300,9 +311,9 @@ returns 0. It reports `Error: cannot record verified output: PATH` and returns
 1 for a directory the platform cannot identify or write; a path that does not
 exist, is not a directory, or cannot be inspected fails earlier with the same
 status. Any positional roots are validated but not swept when the flag is
-given. The record is never a deletion permit. Reclamation still re-runs the Git
-rule, every veto, the live-family minimum, and every existing safeguard before
-removing anything.
+given. The record is never a deletion permit. Before removing a directory the
+fallback admitted, reclamation still re-runs the Git rule, every veto, the
+live-family minimum, and every existing safeguard.
 
 Records live in `$XDG_STATE_HOME/rust-cleanup/provenance`, with the home
 fallback to `$HOME/.local/state/rust-cleanup/provenance`. Each canonical path
@@ -710,6 +721,12 @@ defaults. A `--config` option that could redirect output, an unresolvable
 workspace, or an unavailable registry refuses the workload before it touches
 the tree. `--print-units` shows the resolved units without running anything.
 
+Once the leases are held, the launcher replaces itself with the workload. The
+process a caller started is then the workload: a signal sent to it stops the
+build, death by signal is reported as such, and the exit status, terminal, and
+open descriptors are the ones the workload would have had if started directly.
+An executable that cannot be found or run is reported as 127 or 126.
+
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
 a deletion it raced has finished.
@@ -782,16 +799,70 @@ launcher; the parser reports the bad argument on standard error. A caller that
 does not pass `--refusal-fd` sees the earlier behaviour unchanged, and
 `--print-units` remains a valid pre-check for the `unresolved` class.
 
+### Run a build even when a lease cannot be taken
+
+The launcher refuses by default, so that no managed build writes a tree the
+cleaner cannot see is in use. A wrapper that stands in front of every build may
+prefer the build to run:
+
+```bash
+rust-cleanup-lease --unleased-on-refusal "$HOME/.local/state/unleased.log" -- cargo build
+```
+
+On a refusal the launcher appends one line to that file, prints the reason and
+`starting the workload without a lease (<class>)` on standard error, and execs
+the workload:
+
+```text
+2026-12-22T10:15:00Z kind=refused pid=4211 class=registry-unavailable detail=the build-tree lease registry ...
+```
+
+The reason is cut to 200 printable ASCII characters. The line holds no command
+line, but a reason can quote a configured path or alias name. The launcher
+creates the file and its directory, and does not rotate it. If it cannot write
+the line in full, it says so and runs the workload anyway.
+
+A held tree is not a reason to run unleased. The launcher still waits for a
+cleaner, including one whose registry it cannot otherwise use, and with
+`--no-wait` a held tree is still refused with status 2. It goes ahead without a
+lock only when no cleaner could be holding that lock, and names each lock it
+skips on standard error.
+
+So a build can still be stopped, with status 2 and the reason, when the
+launcher cannot tell whether a cleaner holds a tree:
+
+- it has no file descriptors or lock records left (`EMFILE`, `ENFILE`,
+  `ENOLCK`), meets an I/O error, or meets any other error it cannot explain;
+- `flock` fails for any reason but contention, including `ENOSYS` and
+  `EOPNOTSUPP`, which a seccomp filter can report while a cleaner outside it
+  holds the lock;
+- it cannot pass the locks it holds on to the workload;
+- the output settings keep changing while it locks them.
+
+Where the registry's filesystem has no `flock` at all, leased and unleased
+starts are both refused. Put the registry, under `$XDG_STATE_HOME`, on a
+filesystem that supports it.
+
+With `--config`, an alias or an unsupported wrapper, the launcher locks the
+directories named by the environment, configuration files, the workspace,
+`--target-dir` and `--build-dir`. **A directory that only `--config` or an
+alias redirects is not covered.** An unleased build is protected only by the
+cleaner's process and activity checks, except for the trees whose locks the
+launcher holds. An empty command line is refused.
+
+The option cannot be combined with `--refusal-fd`, and has no effect with
+`--print-units`.
+
 ### Lifetime and supervisors
 
 The launcher leases the target and build directories together with every
 ancestor, so a marker that appears later cannot move the tree outside the
-protected set. It passes its lease descriptors into the workload, so the lease
+protected set. The workload inherits the lease descriptors, so the lease
 survives an admission wait, compilation, and any supervised tool that still
 reads the artefacts. A normal exit releases the lease when the last process
-holding a descriptor exits. Killing the launcher does not release it while a
-supervised child still runs, and killing every holder releases it immediately;
-no PID, timestamp, or heartbeat is consulted.
+holding a descriptor exits. Killing the workload does not release it while a
+process it started still runs, and killing every holder releases it
+immediately; no PID, timestamp, or heartbeat is consulted.
 
 A systemd supervisor should keep the workload and its output consumers in one
 cgroup and use group-wide cancellation. A wrapper that starts the real workload
@@ -853,10 +924,52 @@ observe a shared holder; deletion still takes the exclusive lock.
 
 The runtime is importable. The stable surface is the export list of the
 `rust_cleanup` package, which includes `main`, `cleanup_scan_roots`,
-`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `find_target_dirs`,
-`delete_directory`, and `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire
-the command's invocation lock; pass a path to `advisory_lock` when overlap
-matters.
+`CleanupRun`, `CleanupOutcome`, `advisory_lock`, `delete_directory`, and
+`CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
+invocation lock; pass a path to `advisory_lock` when overlap matters.
+
+Discovery is a query in its own right, and it is reached through
+`rust_cleanup.discovery.scan_target_dirs`. That function always returns a
+`DiscoveryScan`, whose `targets` are the discovered build-output directories,
+`omissions` are the candidates it deliberately declined, and `failures` counts
+the scan's own traversal and candidate inspections that could not be completed.
+Read `scan.complete`, or its equivalent `scan.failures == 0`, before treating
+the target list as the scan's complete result. Deliberately skipped directories
+and directories below an accepted target are not walked. `base_accepted` holds
+the targets the base rule accepted on its own evidence; the others were
+admitted by the fallback. Optional fallback evidence that cannot be inspected
+declines that candidate with a `fallback-unreadable` omission instead, which
+does not make the scan incomplete; inspect `scan.omissions` for that reason if
+it matters. A caller that needs the count itself can read `scan.failures`.
+There is no function that returns a bare target list, because such a list
+cannot show whether the scan behind it succeeded. The sweep applies the same
+rule: an incomplete scan makes it refuse to delete anything and exit with
+status 1.
+
+### Migrating from find_target_dirs
+
+The former `find_target_dirs` helper is removed, and it is not available from
+`rust_cleanup`, `rust_cleanup.cleanup`, or `rust_cleanup.discovery`. A
+`from ... import find_target_dirs` now raises `ImportError` and an attribute
+lookup raises `AttributeError`, rather than returning a list that looks
+complete. Replace each call with `scan_target_dirs` and read the field the
+caller needs:
+
+```python
+from rust_cleanup.discovery import scan_target_dirs
+
+scan = scan_target_dirs(root_path)
+if not scan.complete:
+    raise RuntimeError(f"discovery failed in {scan.failures} place(s)")
+targets = list(scan.targets)
+```
+
+That break is deliberate. The old signature could not report an incomplete
+scan, so a caller that only wanted a list had no way to notice one. Code that
+genuinely wants the paths and does not delete can still use `scan.targets`
+after checking `scan.complete`. The
+[migration guide](v0-1-0-migration-guide.md#discovery-query-failure-reporting)
+records the removal for the unreleased `0.1.0` release.
 
 `rust_cleanup.cleanup` is a compatibility facade for the names in its own
 `__all__`; it does not keep every former name. `build_parser` was removed from

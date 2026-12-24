@@ -36,7 +36,7 @@ class _ScriptedLeases:
         self.statuses = statuses
 
     @contextlib.contextmanager
-    def inspection_pass(self) -> cabc.Iterator[None]:
+    def inspection_pass(self) -> cabc.Generator[None]:
         """Scope a planning pass; this fake keeps no cache.
 
         Yields

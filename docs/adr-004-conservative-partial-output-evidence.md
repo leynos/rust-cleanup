@@ -116,3 +116,21 @@ the only alternative to keeping it.
     [§9](design-doc.md#9-correctness-invariants-and-verification).
 [^3]: [Users' guide](users-guide.md#recognize-disposable-output) and
     [developers' guide](developers-guide.md#ports-and-injectable-boundaries).
+
+## Addendum: 2026-12-22
+
+The first implementation applied the fallback's survey and vetoes to targets
+the base classifier accepted as well. That kept ordinary Cargo targets holding
+packaged manifests, links, or many files, which were deleted before this
+decision (issue #72). The vetoes in this decision govern only what the fallback
+admits:
+
+- A target the base classifier accepts is exempt from the survey and the
+  vetoes.
+- The pre-deletion check and provenance enrolment apply the base rule alone to
+  such a target.
+- A candidate the fallback admitted keeps its vetoes until it is deleted, even
+  if it gains a cache marker that would let it pass the base rule.
+
+The sweep records which targets the base classifier accepted at discovery. A
+path the record does not name is treated as fallback-admitted.

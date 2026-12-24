@@ -98,7 +98,7 @@ def _resolve(path: Path) -> Path:
     RuntimeError
         If the path contains a symbolic link loop. CPython raises this instead
         of returning a path, so callers treat it as an uninspectable root.
-    """  # ruff: ignore[docstring-extraneous-exception] - resolve raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - resolve raises it.
     return path.resolve(strict=False)
 
 
@@ -222,7 +222,7 @@ def _validate_explicit(explicit: cabc.Iterable[Path]) -> list[Path]:
         directory. Inspection fails for a symlink loop and for a path below a
         directory the process may not read, both of which raise rather than
         report a missing path.
-    """  # ruff: ignore[docstring-extraneous-exception] - _explicit_root raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _explicit_root raises it.
     return [_explicit_root(candidate) for candidate in explicit]
 
 
@@ -252,7 +252,7 @@ def validate_explicit_roots(explicit: cabc.Sequence[Path]) -> tuple[Path, ...]:
     --------
     >>> validate_explicit_roots(())
     ()
-    """  # ruff: ignore[docstring-extraneous-exception] - _validate_explicit raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _validate_explicit raises it.
     return tuple(_validate_explicit(explicit))
 
 
@@ -341,7 +341,7 @@ def select_scan_roots(
     ... )
     >>> selection.roots, selection.skipped
     ((), ())
-    """  # ruff: ignore[docstring-extraneous-exception] - _validate_explicit raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _validate_explicit raises it.
     usable, skipped, inspection_failed, builtin = _candidate_roots(
         explicit, configured, home
     )

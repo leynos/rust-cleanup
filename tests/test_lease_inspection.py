@@ -57,7 +57,9 @@ def test_the_lock_table_matches_an_inode_across_devices(tmp_path: Path) -> None:
     status = lock.stat()
     table = f"1: FLOCK ADVISORY WRITE 1 00:00:{status.st_ino} 0 EOF\n"
 
-    with mock.patch.object(Path, "open", mock.mock_open(read_data=table)):
+    with mock.patch.object(
+        Path, "open", mock.mock_open(read_data=table.encode("ascii"))
+    ):
         identities = lock_table_identities()
 
     assert identities == frozenset({str(status.st_ino)}), (

@@ -21,7 +21,7 @@ dev = [
     "pytest",
     "interrogate",
     "pip-audit",
-    "ruff==0.16.8",
+    "ruff==0.17.8",
     "pyyaml==6.0.3",
     "types-pyyaml",
     "pyright",
@@ -31,6 +31,7 @@ dev = [
 ]
 
 [tool.ruff]
+required-version = ">=0.17.7"
 line-length = 88
 preview = true
 target-version = "py314"
@@ -73,14 +74,14 @@ select = [
     "C90",
     "PLR",
     "modified-iterating-set",
-    "no-classmethod-decorator",
-    "no-staticmethod-decorator",
+    "non-decorator-classmethod",
+    "non-decorator-staticmethod",
     "too-many-locals",
     "too-many-boolean-expressions",
     "too-many-nested-blocks",
     "non-augmented-assignment",
     "literal-membership",
-    "no-self-use",
+    "unused-self",
     "unnecessary-lambda",
     "none-not-at-end-of-union",
     "class-with-mixed-type-vars",
@@ -89,8 +90,8 @@ select = [
     "property-without-return",
 ]
 extend-ignore = [
-    "incorrect-blank-line-before-class",  # Conflicts with D211; prefer enforcing no blank line before class docstring.
-    "multi-line-summary-second-line",  # Conflicts with D212; keep summary on the first line.
+    "incorrect-blank-line-before-class-docstring",  # Conflicts with D211; prefer enforcing no blank line before class docstring.
+    "multiline-docstring-summary-on-first-line",  # Conflicts with D212; keep summary on the first line.
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -343,7 +344,7 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
     "_isolate_xdg", "isolate_xdg", "_accept_admission",
-    "_isolated_cargo_environment", "__call__",
+    "_isolated_cargo_environment", "_never_replace_the_test_process", "__call__",
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
@@ -371,6 +372,18 @@ markers = [
 package = true
 
 
+[[tool.duplication_gate.allow]]
+unit = "tests/test_private_directory.py"
+reason = "Two one-line refusals of an untrusted ancestor, each with its own arrangement and message; there is no logic to share."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_registry.py", "tests/test_lease_unleased_start.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/cargo_locks.py", "rust_cleanup/lease_unleased_locks.py"]
+reason = "Both modules open and flock files, so they import the same standard-library names; the import block holds no duplicated algorithm."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_unleased.py", "tests/test_sweep_enrolment.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_observability_secrecy.py", "tests/test_observability_sweep.py"]
 reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_secrecy.py:41-52, tests/test_observability_sweep.py:32-43. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
@@ -470,9 +483,6 @@ reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inpu
 [[tool.duplication_gate.allow]]
 unit = "rust_cleanup/config_loading.py"
 reason = "Pressure and critical construction retain separate TOML keys, diagnostic contexts, and validation order. Imported locations: rust_cleanup/config_loading.py:361-371, rust_cleanup/config_loading.py:372-382. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
-members = ["tests/test_directory_operations.py::test_skips_git_directory", "tests/test_directory_operations.py::test_skips_node_modules"]
-reason = "Filesystem cleanup cases retain explicit cache evidence, pressure inputs, and preservation assertions for distinct safety conditions. Imported locations: tests/test_directory_operations.py:262-271, tests/test_directory_operations.py:273-282. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 unit = "tests/test_cargo_locks.py"
 reason = "Lock-probe cases independently exercise open flags, absent locks, and operating-system lock failures. Imported locations: tests/test_cargo_locks.py:189-230, tests/test_cargo_locks.py:233-250. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

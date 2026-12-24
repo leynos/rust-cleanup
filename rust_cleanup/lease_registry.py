@@ -149,7 +149,7 @@ class LeaseRegistry:
         self._lock_table_cache = None
 
     @contextlib.contextmanager
-    def inspection_pass(self) -> cabc.Iterator[None]:
+    def inspection_pass(self) -> cabc.Generator[None]:
         """Scope one planning pass that may reuse a lock-table snapshot.
 
         Yields

@@ -55,7 +55,7 @@ def state_home(environment: cabc.Mapping[str, str]) -> Path:
     ------
     CleanupError
         If the fallback is needed and no absolute home directory can be found.
-    """  # ruff: ignore[docstring-extraneous-exception] - raised by _account_home.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by _account_home.
     return _xdg_home(environment, "XDG_STATE_HOME", Path(".local") / "state")
 
 
@@ -77,7 +77,7 @@ def config_home(environment: cabc.Mapping[str, str]) -> Path:
     ------
     CleanupError
         If the fallback is needed and no absolute home directory can be found.
-    """  # ruff: ignore[docstring-extraneous-exception] - raised by _account_home.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by _account_home.
     return _xdg_home(environment, "XDG_CONFIG_HOME", Path(".config"))
 
 
@@ -116,7 +116,7 @@ def user_home(environment: cabc.Mapping[str, str]) -> Path:
     ------
     CleanupError
         If neither source provides an absolute home.
-    """  # ruff: ignore[docstring-extraneous-exception] - raised by _account_home.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by _account_home.
     home = Path(environment.get("HOME", ""))
     return home if home.is_absolute() else _account_home()
 

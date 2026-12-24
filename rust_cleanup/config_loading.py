@@ -66,7 +66,7 @@ def default_home(environment: cabc.Mapping[str, str] | None = None) -> Path:
     ------
     CleanupError
         If neither environment nor account database provides an absolute home.
-    """  # ruff: ignore[docstring-extraneous-exception] - raised by user_home.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by user_home.
     values = os.environ if environment is None else environment
     return xdg.user_home(values)
 

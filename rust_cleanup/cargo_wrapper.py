@@ -76,7 +76,7 @@ def parse_invocation(
     LeaseIdentityError
         If the wrapper uses an option this resolver cannot interpret, or two
         different directory changes are named.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     words = list(arguments)
     effective = dict(environment)
     index = 0
@@ -98,7 +98,7 @@ def _reject_unsupported_wrapper(command: list[str]) -> None:
     ------
     LeaseIdentityError
         If ``command`` invokes Cargo after a known wrapper or shell.
-    """  # ruff: ignore[docstring-extraneous-exception] - _refuse_wrapper raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _refuse_wrapper raises it.
     if hides_cargo(command):
         _refuse_wrapper()
 
@@ -146,7 +146,7 @@ def _cargo_chdir(arguments: cabc.Sequence[str]) -> str | None:
     ------
     LeaseIdentityError
         If two different directory changes are named.
-    """  # ruff: ignore[docstring-extraneous-exception] - merge_chdir raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - merge_chdir raises it.
     chdir: str | None = None
     words = list(arguments)
     for index, word in enumerate(words):

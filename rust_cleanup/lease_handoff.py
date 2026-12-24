@@ -166,6 +166,44 @@ def _names_registry_lock(status: os.stat_result, lock_directory: Path) -> bool:
     return False
 
 
+def handoff_environment(
+    environment: cabc.Mapping[str, str],
+    lock_directory: Path,
+    own: cabc.Iterable[int],
+) -> dict[str, str] | None:
+    """Make every lease descriptor inheritable and name them for the workload.
+
+    Descriptors this launcher inherited from an outer one are passed on beside
+    its own.
+
+    Parameters
+    ----------
+    environment : collections.abc.Mapping[str, str]
+        Environment the workload would otherwise receive.
+    lock_directory : pathlib.Path
+        Registry an inherited descriptor must belong to.
+    own : collections.abc.Iterable[int]
+        Lock descriptors this launcher holds.
+
+    Returns
+    -------
+    dict[str, str] | None
+        The workload's environment, or ``None`` when a descriptor cannot be
+        made inheritable.
+
+    Examples
+    --------
+    >>> import pathlib
+    >>> handoff_environment({}, pathlib.Path("/nonexistent"), ())
+    {'RUST_CLEANUP_LEASE_FDS': ''}
+    """
+    inherited = inherited_lease_descriptors(environment, lock_directory)
+    descriptors = tuple(dict.fromkeys((*inherited, *own)))
+    if not inherit_descriptors(descriptors):
+        return None
+    return child_environment(environment, descriptors)
+
+
 def child_environment(
     environment: cabc.Mapping[str, str], descriptors: cabc.Sequence[int]
 ) -> dict[str, str]:

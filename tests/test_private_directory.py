@@ -15,8 +15,8 @@ from lease_support import make_unit
 
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.private_directory import (
-    _ancestors_are_trusted,
     _is_private_status,
+    ancestors_are_trusted,
     is_private_directory,
     open_private_directory,
 )
@@ -162,7 +162,7 @@ class _Unresolvable:
 
 def test_an_unresolvable_directory_is_refused(tmp_path: Path) -> None:
     """A directory whose real path cannot be read is not trusted."""
-    assert not _ancestors_are_trusted(typ.cast("Path", _Unresolvable())), (
+    assert not ancestors_are_trusted(typ.cast("Path", _Unresolvable())), (
         "an unresolvable directory was trusted"
     )
 
@@ -184,7 +184,7 @@ def test_an_unreadable_ancestor_is_refused(
 
     monkeypatch.setattr(Path, "stat", refuse)
 
-    assert not _ancestors_are_trusted(tmp_path), "an unreadable ancestor was trusted"
+    assert not ancestors_are_trusted(tmp_path), "an unreadable ancestor was trusted"
 
 
 def test_private_helpers_reject_missing_or_regular_entries(
@@ -207,7 +207,7 @@ def test_an_untrusted_owner_ancestor_is_refused(
     """An ancestor owned by another account cannot anchor the registry."""
     monkeypatch.setattr("rust_cleanup.private_directory.os.geteuid", lambda: 987654321)
 
-    assert not _ancestors_are_trusted(tmp_path), (
+    assert not ancestors_are_trusted(tmp_path), (
         "an ancestor owned by another account was trusted"
     )
 

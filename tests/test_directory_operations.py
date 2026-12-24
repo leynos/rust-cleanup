@@ -21,11 +21,10 @@ from rust_cleanup import (
     CleanupRun,
     cleanup_scan_roots,
     delete_directory,
-    find_target_dirs,
     is_cache_dir,
     should_skip_dir,
 )
-from rust_cleanup.discovery import inspect_activity
+from rust_cleanup.discovery import inspect_activity, scan_target_dirs
 from rust_cleanup.state import StateStore
 
 
@@ -275,63 +274,56 @@ class TestDeleteDirectory:
         assert not captured.err, "the sweep should leave rendering to its caller"
 
 
-class TestFindTargetDirs:
-    """Tests for find_target_dirs."""
+class TestScanTraversal:
+    """Where the walk goes, once a directory is accepted as build output.
 
-    def test_finds_target_with_cachedir_tag(self, tmp_path: Path) -> None:
-        """Verify that finds target with cachedir tag."""
-        target = tmp_path / TARGET_DIR
-        target.mkdir()
-        (target / CACHEDIR_TAG).touch()
+    Which directories count as build output is the evidence rule, and
+    :mod:`test_cargo_discovery` pins it in both directions. Repeating that rule
+    here would state one contract twice, so these cases cover only traversal:
+    how many targets a root yields, which directories are skipped, and where
+    the walk stops.
+    """
 
-        results = find_target_dirs(tmp_path)
-        assert len(results) == 1, "find_target_dirs should find one tagged target"
-        assert results[0] == target, "find_target_dirs should return tagged target path"
-
-    def test_ignores_target_without_cachedir_tag(self, tmp_path: Path) -> None:
-        """Verify that ignores target without cachedir tag."""
-        target = tmp_path / TARGET_DIR
-        target.mkdir()
-
-        results = find_target_dirs(tmp_path)
-        assert len(results) == 0, "find_target_dirs should ignore untagged target"
-
-    def test_finds_multiple_targets(self, tmp_path: Path) -> None:
-        """Verify that finds multiple targets."""
+    def test_finds_every_target_below_the_root(self, tmp_path: Path) -> None:
+        """A root with several projects yields one target per project."""
+        expected = []
         for i in range(3):
             project = tmp_path / f"project{i}"
             project.mkdir()
             target = project / TARGET_DIR
             target.mkdir()
             (target / CACHEDIR_TAG).touch()
+            expected.append(target)
 
-        results = find_target_dirs(tmp_path)
-        assert len(results) == 3, "find_target_dirs should find all tagged targets"
+        scan = scan_target_dirs(tmp_path)
+        assert scan.complete, "the scan reported an inspection failure"
+        assert set(scan.targets) == set(expected), "not all tagged targets were found"
 
-    def test_skips_node_modules(self, tmp_path: Path) -> None:
-        """Verify that skips node modules."""
-        node_modules = tmp_path / "node_modules"
-        node_modules.mkdir()
-        target = node_modules / TARGET_DIR
+    @pytest.mark.parametrize("skipped_dirname", ["node_modules", ".git"])
+    def test_skips_excluded_directories(
+        self, tmp_path: Path, skipped_dirname: str
+    ) -> None:
+        """Dependency and metadata directories are never traversed.
+
+        Parameters
+        ----------
+        tmp_path : Path
+            Root directory searched for targets.
+        skipped_dirname : str
+            Excluded directory that carries a marked target below it.
+        """
+        skipped = tmp_path / skipped_dirname
+        skipped.mkdir()
+        target = skipped / TARGET_DIR
         target.mkdir()
         (target / CACHEDIR_TAG).touch()
 
-        results = find_target_dirs(tmp_path)
-        assert len(results) == 0, "find_target_dirs should skip node_modules"
-
-    def test_skips_git_directory(self, tmp_path: Path) -> None:
-        """Verify that skips git directory."""
-        git_dir = tmp_path / ".git"
-        git_dir.mkdir()
-        target = git_dir / TARGET_DIR
-        target.mkdir()
-        (target / CACHEDIR_TAG).touch()
-
-        results = find_target_dirs(tmp_path)
-        assert len(results) == 0, "find_target_dirs should skip .git directory"
+        scan = scan_target_dirs(tmp_path)
+        assert scan.complete, "the scan reported an inspection failure"
+        assert not scan.targets, f"{skipped_dirname} was traversed for targets"
 
     def test_does_not_traverse_into_target(self, tmp_path: Path) -> None:
-        """Verify that does not traverse into target."""
+        """Verify that an accepted target ends the search below it."""
         outer_target = tmp_path / TARGET_DIR
         outer_target.mkdir()
         (outer_target / CACHEDIR_TAG).touch()
@@ -339,8 +331,8 @@ class TestFindTargetDirs:
         inner_target.mkdir()
         (inner_target / CACHEDIR_TAG).touch()
 
-        results = find_target_dirs(tmp_path)
-        assert len(results) == 1, (
-            "find_target_dirs should not traverse nested target dirs"
+        scan = scan_target_dirs(tmp_path)
+        assert scan.complete, "the scan reported an inspection failure"
+        assert scan.targets == (outer_target,), (
+            "the scan traversed into an accepted target"
         )
-        assert results[0] == outer_target, "find_target_dirs should return outer target"

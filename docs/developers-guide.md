@@ -48,7 +48,9 @@ Vulture checks the top-level test tree. Its configured name exceptions cover
 pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
 restore fixture (`_restore_package_logging`), the autouse fixture
 `_isolated_cargo_environment`, the shared XDG fixture and its per-module
-wrappers (`isolate_xdg`, `_isolate_xdg`), Python's `__call__` and
+wrappers (`isolate_xdg`, `_isolate_xdg`), the autouse fixture that keeps the
+lease launcher's exec out of the test process
+(`_never_replace_the_test_process`), Python's `__call__` and
 `DatagramSender.send` protocols, and `RunOptions` fields consumed through
 keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
 `active_build_detector`, `usage_getter`, `identity_getter`, `events`,
@@ -104,7 +106,7 @@ a specific failure, and changes should be reconciled with the aggregate gate
 before being considered complete.
 
 `make lint` checks tracked and untracked Python sources discovered by Git,
-including sources under hidden action directories. It runs Ruff 0.16.8,
+including sources under hidden action directories. It runs Ruff 0.17.8,
 Interrogate for 100% docstring coverage, Pylint, the DF12 Python lint plugin,
 Ambrleaks on `tests/`, the strict Skylos gate and Vulture on test helpers, the
 shared Nose duplication gate, and workflow/action validation. Pylint's base
@@ -123,7 +125,7 @@ repositories when ty 0.0.56 landed. Bump the pin deliberately — update the
 version and fix any new diagnostics in the same pull request.
 
 Ruff and `ty` run from isolated tools on Python 3.14; their versions are pinned
-to Ruff 0.16.8 and `ty` 0.0.56. `make check-fmt` and `make fmt` also check or
+to Ruff 0.17.8 and `ty` 0.0.56. `make check-fmt` and `make fmt` also check or
 apply Markdown table formatting with mdtablefix 0.6.1.
 
 `make lint-actions` validates YAML under `.github/` with yamllint 1.38.0,
@@ -169,14 +171,17 @@ Tests script the ports instead of patching module attributes.
   `RUST_CLEANUP_LEASE_FDS` entries without registry validation; the launcher
   uses that list for the marker collision check, so a descriptor the caller
   listed is refused as a marker even when the registry cannot confirm it.
-  `lease_revalidation.py` owns the pre-execution working-directory, output, and
-  environment checks and the `Refusal` value; `lease_refusal.py` is the
-  launcher-only refusal marker: the `RefusalClass` values, the bounded
-  `refusal=<class>` line, the `--refusal-fd` argument check, and the lease-file
-  collision check. `lease_workload.py` starts the workload and maps a start
-  failure to its shell-style status. `atomic_publish.py` owns the
-  temporary-write and exclusive-link helpers shared by the marker and sidecar
-  writers.
+  `lease_arguments.py` parses the command line. For `--unleased-on-refusal`,
+  `lease_unleased.py` starts the workload, `lease_lock_targets.py` names the
+  trees, `lease_unleased_locks.py` decides which locks may be skipped, and
+  `lease_journal.py` records the run. `lease_revalidation.py` owns the
+  pre-execution working-directory, output, and environment checks and the
+  `Refusal` value; `lease_refusal.py` is the launcher-only refusal marker: the
+  `RefusalClass` values, the bounded `refusal=<class>` line, the `--refusal-fd`
+  argument check, and the lease-file collision check. `lease_workload.py` execs
+  the workload and maps a start failure to its shell-style status.
+  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
+  shared by the marker and sidecar writers.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
@@ -187,7 +192,8 @@ Tests script the ports instead of patching module attributes.
   walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
   `.fingerprint`, `deps`, or `incremental`), and returns the observation;
   `checker_for(store)` composes it with a provenance store. Discovery applies
-  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`.
+  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`, and
+  never surveys a target the base rule accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -201,6 +207,15 @@ Tests script the ports instead of patching module attributes.
   `provenance_store.py` is the atomic, owner-only store. `decline_reason` and
   `DeclineReasonChecker` re-apply the fallback at deletion time, so a
   fallback-admitted candidate is re-checked on the same grounds.
+  `DiscoveryScan.base_accepted`, narrowed by
+  `sweep_discovery.veto_exempt_targets`, names the only paths checked by the
+  base rule alone; `decline_reason` given a fallback stays strict for all
+  others. `Enrolment.enrol_targets(targets, base_accepted=frozenset())` in
+  `sweep_enrolment.py` chooses the admission rule per target: the base rule
+  alone for a path in `base_accepted`, and the fallback with its vetoes for
+  every other path, including all of them when the argument is omitted. It
+  applies the chosen rule before and after reading the directory's identity,
+  and writes nothing on a dry run.
 - `trust_output.py` implements `--trust-output`, including its own confirmation
   and failure lines. `render.py` owns the sweep's human rendering: the omission
   lines, the empty-scan summary, and the per-filesystem detail.
@@ -258,6 +273,43 @@ users' guide spells out which series answers which question. When a dashboard
 claim depends on a series, check that the mapping and the record still produce
 it rather than assuming the name.
 
+## Discovery queries must expose failure
+
+`discovery.scan_target_dirs` is the only public query over the tree, and it
+returns a `DiscoveryScan` rather than a list. The scan separates a decided
+omission from a failed inspection: `omissions` records the candidates that were
+deliberately declined, while `failures` counts the scan's own traversal and
+candidate inspections that could not be read. `complete` is true only when
+`failures` is zero. Deliberately skipped directories and directories below an
+accepted target are not walked, so `complete` covers the candidates the walk
+examines. Optional fallback evidence that cannot be inspected is declined as a
+`fallback-unreadable` omission, not counted as a failure, so a complete scan
+can still carry such an omission; a caller that needs to know about one inspects
+`scan.omissions`.
+
+Keep that distinction when adding discovery code:
+
+- Return the failure count, or a value that carries it, from any new query. Do
+  not add a convenience wrapper that returns a bare target list; a list looks
+  complete even when the scan that produced it was not, and the caller least
+  likely to look for a failure count is the one about to delete what the list
+  contains. This is why `find_target_dirs` was removed rather than repaired, as
+  issue 57 decided.[^1]
+- A caller that only lists paths reads `scan.targets`. A caller that deletes
+  reads `scan.complete` first.
+- Do not fold an omission into `failures`. Declining a candidate is a
+  decision, and counting it as a failure would make every scan with a lookalike
+  directory refuse to run. That includes the fallback's `fallback-unreadable`
+  decline: the candidate is dropped, while the scan can still be complete.
+
+The destructive path already follows this rule. `sweep_discovery.scan_roots`
+aggregates per-root scans, `sweep_telemetry.scan_every_root` reports the
+outcome and failure count on the discovery telemetry event, and
+`sweep_telemetry.abandon_sweep` returns an unresolved outcome for an incomplete
+scan before anything is deleted or persisted. Keep the abandonment test in
+`tests/test_observability_sweep.py` and the CLI refusal test in
+`tests/test_cli_rendering.py` passing whenever this boundary changes.
+
 ## Build-tree leases
 
 The lease protocol is documented in
@@ -274,25 +326,44 @@ Keep the following boundaries when changing it:
   another legitimate holder may use it. `lease_marker` publishes the version
   marker atomically and reads it without blocking.
 - `lease_launcher` takes leases before starting the workload and passes the
-  descriptors on. Do not move acquisition into each `RUSTC_WRAPPER` invocation;
-  that would lose the outer lifetime. `lease_handoff` accepts an inherited
-  descriptor only when it names a regular file above the standard streams.
+  descriptors on. It execs rather than supervising, so nothing may depend on
+  code running after the workload starts, and any descriptor the workload must
+  not have is made non-inheritable first. Do not move acquisition into each
+  `RUSTC_WRAPPER` invocation; that would lose the outer lifetime.
+  `lease_handoff` accepts an inherited descriptor only when it names a regular
+  file above the standard streams.
 - A refusal is reported by class through `lease_refusal`, never inferred from
   an integer status or from standard error. The five classes map one-to-one to
   the refusal sites in `lease_launcher`, and the marker descriptor is never
-  added to the workload's `pass_fds`, so a workload status cannot write one. A
-  marker descriptor that names the same file as any lease — one inherited
-  through `RUST_CLEANUP_LEASE_FDS` (validated or merely listed) or one acquired
-  here — is refused before the workload starts because writing into a registry
-  lock file would corrupt it.
+  inherited by the workload, so a workload status cannot write one. A marker
+  descriptor that names the same file as any lease — one inherited through
+  `RUST_CLEANUP_LEASE_FDS` (validated or merely listed) or one acquired here —
+  is refused before the workload starts because writing into a registry lock
+  file would corrupt it.
+- Every refusal site goes through `lease_launcher._refuse`, so that
+  `--unleased-on-refusal` covers it; `busy` alone reports directly, because a
+  held tree is never started unleased. A new refusal class must decide which it
+  is.
+- An unleased start skips a lock only when no cleaner could be holding it. Add
+  an errno to the skipping sets in `lease_unleased_locks.py` only with an
+  argument that the cleaner's own open or `flock` must fail the same way
+  ([ADR 002](adr-002-process-lifetime-build-tree-leases.md#the-lock-rule)).
 - The planner's lease query is read-only: it reads the kernel lock table and
-  creates no registry state. Only the reclaimer's exclusive acquisition
-  authorizes deletion, and it must be held through the removal.
+  creates no registry state. A listed lock is held, but an unlisted one may
+  have been skipped by a read that resumed after other processes changed the
+  table, so treat the answer as a forecast. Do not probe the lock file with a
+  transient `flock` to confirm it: an exclusive probe makes a `--no-wait`
+  launcher refuse, and a shared probe cannot see shared holders. Only the
+  reclaimer's exclusive acquisition authorizes deletion, and it must be held
+  through the removal.
 
 Lease contracts use real registries and child processes rather than mocked
 `flock` calls: shared holders, a blocked builder, an inherited descriptor that
-outlives its launcher, and both race orders. Keep barrier timeouts bounded and
-the registry in an isolated temporary directory. The vulture exception
+outlives the workload that started it, and both race orders. In-process calls
+to the launcher run the workload in a child (`tests/isolation_support.py`),
+because a real exec would replace pytest; `tests/test_lease_exec.py` covers the
+exec itself with real launcher processes. Keep barrier timeouts bounded and the
+registry in an isolated temporary directory. The vulture exception
 `_isolated_cargo_environment` names the autouse fixture that keeps host Cargo
 configuration out of those cases.
 
@@ -399,3 +470,7 @@ the Python targets and from the duplication gate. A `uv` that reports only
 online by the helper: warm the cache once with `uv tool run` on that source.
 The helper was verified here with uv 0.13.7, which names the offline reason for
 a cold cache; an older uv needs that warm-up before the first `make` run.
+
+[^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
+
+[issue-57]: https://github.com/leynos/rust-cleanup/issues/57

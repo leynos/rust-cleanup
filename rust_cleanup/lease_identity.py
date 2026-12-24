@@ -85,7 +85,7 @@ def _resolve_once(path: Path) -> Path:
         If an existing component cannot be resolved.
     RuntimeError
         If resolution fails with a loop on platforms that report it there.
-    """  # ruff: ignore[docstring-extraneous-exception] - Path.resolve raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - Path.resolve raises it.
     existing, missing = _split_existing_prefix(path)
     current = existing.resolve(strict=True)
     for name in reversed(missing):
@@ -112,7 +112,7 @@ def _split_existing_prefix(path: Path) -> tuple[Path, list[str]]:
     ------
     OSError
         If a component cannot be inspected for a reason other than absence.
-    """  # ruff: ignore[docstring-extraneous-exception] - os.lstat raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - os.lstat raises it.
     missing: list[str] = []
     current = path
     while True:
@@ -208,7 +208,7 @@ def is_reclaim_root(path: Path) -> bool:
     ------
     LeaseIdentityError
         If a marker exists but cannot be inspected.
-    """  # ruff: ignore[docstring-extraneous-exception] - _is_regular_marker raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - _is_regular_marker raises it.
     return (
         path.name == TARGET_DIR_NAME
         or is_regular_file(path / CARGO_INFO)
@@ -238,7 +238,7 @@ def reclaim_unit(path: Path) -> Path:
     ------
     LeaseIdentityError
         If ``path`` or a marker cannot be resolved.
-    """  # ruff: ignore[docstring-extraneous-exception] - its helpers raise it.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     current = canonical_path(path)
     unit = current
     for ancestor in current.parents:
@@ -270,7 +270,7 @@ def lease_units(paths: cabc.Iterable[Path]) -> tuple[Path, ...]:
     ------
     LeaseIdentityError
         If a path or a marker cannot be resolved.
-    """  # ruff: ignore[docstring-extraneous-exception] - canonical_path raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - canonical_path raises it.
     units: set[Path] = set()
     for path in paths:
         current = canonical_path(path)

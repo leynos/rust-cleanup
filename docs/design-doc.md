@@ -154,11 +154,24 @@ considered directory, classification applies this order:[^discovery]
 
 This is a structural heuristic, not a parser for Cargo's internal metadata or a
 cache-tag signature validator. Source markers take precedence over cache
-markers. The walk excludes `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
-`.pytest_cache`, `.cargo`, and `.rustup`; it does not traverse directory
-links. A linked destination can be inspected to classify an omission, without
-walking it for deletion. The selected scan root itself is never a deletion
-candidate.
+markers. A directory accepted by step 3 or 4 is not surveyed further: the
+fallback's recursive vetoes do not apply to it. The walk excludes `.git`,
+`.svn`, `.hg`, `node_modules`, `__pycache__`, `.pytest_cache`, `.cargo`, and
+`.rustup`; it does not traverse directory links. A linked destination can be
+inspected to classify an omission, without walking it for deletion. The
+selected scan root itself is never a deletion candidate.
+
+`scan_target_dirs` is the only public query over the tree, and it returns a
+`DiscoveryScan` that carries the target list, the declined candidates, and the
+count of the scan's own inspections that failed. `complete` means that count is
+zero for the directories the walk examines; deliberately skipped directories
+and directories below an accepted target are not walked. Optional fallback
+evidence that cannot be inspected is recorded as a `fallback-unreadable`
+omission rather than a failure, so a complete scan can carry one. There is
+deliberately no query that returns a bare target list, because such a list
+would look complete even when the scan was not. The
+[developers' guide](developers-guide.md#discovery-queries-must-expose-failure)
+records the rule for new discovery code.
 
 ### 4.1. Conservative evidence for partially cleaned output
 
@@ -172,6 +185,10 @@ Git must own the enclosing repository, ignore the candidate, and track no file
 at any depth beneath it. The working tree's own view is used, so a linked
 worktree reports its own root. A candidate outside any repository is declined
 rather than guessed.
+
+The vetoes below apply only to a directory the fallback admits. A target the
+base rule accepts may hold a manifest, a link, repository metadata, or any
+number of entries, as ordinary Cargo output does, and is not walked for them.
 
 The tree must hold no veto: no `Cargo.toml` or `Cargo.lock`, no repository
 metadata, no symbolic link, no cross-device entry, and no unlistable directory.
@@ -200,11 +217,18 @@ walk that gathers it lives in `fallback_survey.py`, and the Git query in
 `git_evidence.py`. Because the verdict is a value, discovery and the
 pre-deletion re-check ask the same rule of the same tree. A fallback-admitted
 candidate is therefore re-checked on the same evidence immediately before
-deletion. A directory that becomes a checkout or gains a link is always
-preserved. A directory that loses a family is preserved only when the evidence
-that remains no longer satisfies the admission rule: two families that drop to
-one leave one live family, which with a matched record still meets the minimum,
-so such a candidate is not preserved for that reason alone.
+deletion.
+
+`DiscoveryScan.base_accepted` records which targets the base rule accepted. The
+sweep re-checks those, and enrols them, by the base rule alone. Every other
+path gets the fallback and its vetoes, including a fallback-admitted directory
+that has since gained a cache marker and would pass the base rule. A path the
+record does not name is therefore treated strictly. A directory that becomes a
+checkout or gains a link is always preserved. A directory that loses a family
+is preserved only when the evidence that remains no longer satisfies the
+admission rule: two families that drop to one leave one live family, which with
+a matched record still meets the minimum, so such a candidate is not preserved
+for that reason alone.
 
 The fallback declines genuine output that contains a manifest or a link, needs
 Git, and records provenance only on ext4. Those boundaries are deliberate and
@@ -275,7 +299,8 @@ order:
 2. Probe existing profile `.cargo-lock` files; proceed only with a definite
    free result.
 3. Read activity again; preserve unknown, changed, or insufficiently old output.
-4. Reapply Cargo-evidence and source-tree classification.
+4. Reapply Cargo-evidence and source-tree classification, with the fallback
+   and its vetoes for a candidate the base rule did not accept at discovery.
 5. Reject a link or a path that no longer resolves within an effective root.
 
 The first failing check supplies the protection reason. Reordering the checks
@@ -1115,15 +1140,17 @@ use them. Units are acquired in bytewise order.
 ### 12.2. Build-side shared leases
 
 `rust-cleanup-lease -- COMMAND...` resolves the units, takes shared leases, and
-passes the descriptors into the workload. The lease covers admission waits,
-compilation, and supervised tools because it is taken before the workload
-starts. Descriptors are inheritable: `flock` releases the lease when the last
-process holding one exits, so a killed launcher does not release protection
-while a supervised child still runs. Their numbers are published in
-`RUST_CLEANUP_LEASE_FDS` so a supervisor that closes descriptors by default can
-pass them on explicitly. A workload whose identity, registry, or lock
-capability cannot be established is refused before it starts, as is one whose
-Cargo arguments contain `--config`.
+execs the workload with the descriptors inherited, so signals, terminal
+handling, and the exit status are the workload's own
+([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-22-exec)).
+The lease covers admission waits, compilation, and supervised tools because it
+is taken before the workload starts. Descriptors are inheritable: `flock`
+releases the lease when the last process holding one exits, so killing the
+workload does not release protection while a process it started still runs.
+Their numbers are published in `RUST_CLEANUP_LEASE_FDS` so a supervisor that
+closes descriptors by default can pass them on explicitly. A workload whose
+identity, registry, or lock capability cannot be established is refused before
+it starts, as is one whose Cargo arguments contain `--config`.
 
 A refusal exits 2, and a workload can exit 2 too, so the launcher offers an
 opt-in marker for callers that must tell them apart. `--refusal-fd` names a
@@ -1143,19 +1170,31 @@ stalls. An unavailable descriptor is reported on standard error while the
 refusal status still applies. Omitting the option leaves the previous behaviour
 unchanged.
 
+`--unleased-on-refusal` is the opt-in exception to refusing: the launcher
+records the refusal in the named journal and execs the workload, after waiting
+for and holding every lock file it can still reach for the workload's trees. It
+skips a lock only when no cleaner could be holding it, and otherwise waits or
+refuses. A held tree is never started unleased
+([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-22-unleased-start-on-refusal)).
+
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
 ### 12.3. Cleanup-side exclusive leases
 
 Planning inspects the kernel lock table without writing registry state and
-records `lease-held` or `lease-unknown`. Reclamation acquires the exclusive
-lease without waiting, records either reason when it cannot, and otherwise
-holds the lease until the removal returns. Under the lease it revalidates the
-recorded device and inode, then the fresh build detector, Cargo lock, activity
-snapshot, Cargo evidence, and scope. The existing checks remain for unmanaged
-callers. Pressure and critical modes change which unleased trees are eligible,
-never whether a leased tree may be removed.
+records `lease-held` or `lease-unknown`. The table is read in pieces that can
+shift past a held lock when others are taken or dropped meanwhile, so it is
+read several times with different read sizes and merged; the result is a
+forecast that makes a miss unlikely but not impossible
+([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-17)).
+Deletion never relies on it. Reclamation acquires the exclusive lease without
+waiting, records either reason when it cannot, and otherwise holds the lease
+until the removal returns. Under the lease it revalidates the recorded device
+and inode, then the fresh build detector, Cargo lock, activity snapshot, Cargo
+evidence, and scope. The existing checks remain for unmanaged callers. Pressure
+and critical modes change which unleased trees are eligible, never whether a
+leased tree may be removed.
 
 ### 12.4. Receipts and telemetry
 
@@ -1189,7 +1228,7 @@ The suite exercises real registries and child processes: an equally old leased
 tree survives while an unleased control is reclaimed; the held build then
 completes against its own artefacts and becomes reclaimable after its lease
 ends; a builder arriving after planning is still protected; a builder cannot
-acquire the tree during deletion; two shared holders coexist; a killed launcher
+acquire the tree during deletion; two shared holders coexist; a killed workload
 does not release a surviving child's lease; split target/build roots, aliases,
 nested candidates, unreadable lock capabilities, replaced paths, dry runs, and
 pressure modes preserve the expected trees; and receipts identify each

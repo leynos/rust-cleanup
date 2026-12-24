@@ -7,6 +7,7 @@ tree" precondition and the redirection race have one definition.
 """
 
 import contextlib
+import fcntl
 import os
 import typing as typ
 from pathlib import Path
@@ -52,7 +53,7 @@ def hold_exclusive(registry: LeaseRegistry, target: Path) -> Lease:
 
 
 @contextlib.contextmanager
-def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Iterator[Lease]:
+def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Generator[Lease]:
     """Hold one exclusive lease on ``target`` for the duration of the block.
 
     Parameters
@@ -72,6 +73,22 @@ def exclusive_tree(registry: LeaseRegistry, target: Path) -> cabc.Iterator[Lease
         yield lease
     finally:
         lease.release()
+
+
+def launcher_registry(tmp_path: Path) -> LeaseRegistry:
+    """Return the registry a launcher derives from the isolated state home.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Test directory whose ``state`` child is the launcher's state home.
+
+    Returns
+    -------
+    LeaseRegistry
+        The registry at the launcher's default location.
+    """
+    return LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
 
 
 def incompatible_registry(tmp_path: Path) -> LeaseRegistry:
@@ -181,3 +198,27 @@ def _is_waiter(line: str, pid: int, identity: str) -> bool:
     if "->" not in fields:
         return False
     return str(pid) in fields and identity in fields
+
+
+def exclusive_is_refused(lock: Path) -> bool:
+    """Try the cleaner's lock from an independent descriptor, then drop it.
+
+    Parameters
+    ----------
+    lock : pathlib.Path
+        Lock file, created if nothing has yet.
+
+    Returns
+    -------
+    bool
+        Whether another holder stands in the way.
+    """
+    descriptor = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    else:
+        return False
+    finally:
+        os.close(descriptor)

@@ -104,9 +104,9 @@ class GrantedLeases:
         self.acquired: list[GrantedLease] = []
 
     @contextlib.contextmanager
-    def inspection_pass(  # ruff: ignore[no-self-use] - implements the lease protocol.
+    def inspection_pass(  # ruff: ignore[unused-self] - implements the lease protocol.
         self,
-    ) -> cabc.Iterator[None]:
+    ) -> cabc.Generator[None]:
         """Scope a planning pass; this fake keeps no cache.
 
         Yields
@@ -116,7 +116,7 @@ class GrantedLeases:
         """
         yield
 
-    def inspect(  # ruff: ignore[no-self-use] - implements the lease protocol.
+    def inspect(  # ruff: ignore[unused-self] - implements the lease protocol.
         self, path: Path
     ) -> LeaseStatus:
         """Report every candidate's lease as free.
@@ -155,9 +155,9 @@ class RefusingLeases:
         self.status = status
 
     @contextlib.contextmanager
-    def inspection_pass(  # ruff: ignore[no-self-use] - implements the lease protocol.
+    def inspection_pass(  # ruff: ignore[unused-self] - implements the lease protocol.
         self,
-    ) -> cabc.Iterator[None]:
+    ) -> cabc.Generator[None]:
         """Scope a planning pass; this fake keeps no cache.
 
         Yields

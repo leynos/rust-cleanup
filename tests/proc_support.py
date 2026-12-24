@@ -89,7 +89,7 @@ def custom_target(root: Path, name: str) -> Path:
 class UnheldLocks:
     """A lock probe that reports every candidate's Cargo lock as free."""
 
-    def holds_lock(  # ruff: ignore[no-self-use] - implements the LockProbe protocol.
+    def holds_lock(  # ruff: ignore[unused-self] - implements the LockProbe protocol.
         self, candidate: Path
     ) -> bool:
         """Report no held lock for every candidate.

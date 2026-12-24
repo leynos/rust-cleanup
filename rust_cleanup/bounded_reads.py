@@ -77,7 +77,7 @@ def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]
     OSError
         If the directory cannot be listed. Callers treat that as an incomplete
         scan rather than as an empty directory.
-    """  # ruff: ignore[docstring-extraneous-exception] - scandir raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - scandir raises it.
     with os.scandir(directory) as entries:
         collected: list[Entry] = []
         for entry in entries:
@@ -94,7 +94,7 @@ def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]
 
 
 @contextlib.contextmanager
-def opened_regular(path: Path) -> cabc.Iterator[int | None]:
+def opened_regular(path: Path) -> cabc.Generator[int | None]:
     """Open ``path`` as a bounded, no-follow regular-file descriptor.
 
     A link, an absent entry, a special file, or an unreadable file all yield
@@ -205,7 +205,7 @@ def regular_files(
     ------
     OSError
         If the directory exists but cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - scan_entries raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - scan_entries raises it.
     try:
         entries = scan_entries(directory, limit=limit)
     except FileNotFoundError, NotADirectoryError:
@@ -240,7 +240,7 @@ def child_directories(directory: Path, limit: int | None = None) -> tuple[Path, 
     ------
     OSError
         If ``directory`` exists but cannot be listed.
-    """  # ruff: ignore[docstring-extraneous-exception] - scan_entries raises it.
+    """  # ruff: ignore[extraneous-docstring-exception] - scan_entries raises it.
     try:
         entries = scan_entries(directory, limit=limit)
     except FileNotFoundError, NotADirectoryError:
