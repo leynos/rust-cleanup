@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` and `EP-M2` complete)
+Status: COMPLETE
 
 Branch: `roadmap-1-2-1`, based on `roadmap-1-1-2`.
 
@@ -72,6 +72,8 @@ Counted against `roadmap-1-1-2`, excluding this file.
   harness, output-first removal, and the review findings on `EP-M1`: a
   directory per case, process groups stopped and reaped, `build.target`
   detected, and every shared matrix key read by a test.
+- [x] (2026-12-24) `EP-M3` design drift check, CI workflow, design §11.6, ADR
+  001 A3, roadmap, and developers' guide.
 - [ ] `EP-M2` conditional-lock, clean, `--target`, and build-directory cases.
 - [ ] `EP-M3` matrix, certified set, CI job, and documentation.
 
@@ -181,11 +183,19 @@ Approved by the desk under delegated authority, 2026-12-24.
   names differ is. No command was found that needs `.cargo-build-lock`; it is
   required because Cargo takes it.
 
+- D9. The window A3 leaves is wider than one check and one unlink in the
+  per-unit layout: per-member identity checks are required only for shared
+  legacy directories, so outputs written into a group's own directories after
+  the group's check can be removed until the check before the fingerprint. A3
+  says so.
+
 ## Outcomes & retrospective
 
-`EP-M1` and `EP-M2` are complete: 363 witness cases pass and 2 are skipped by
-design. The matrix, the certified set, and the removal hazard are shown with
-real Cargo. `EP-M3` records them in CI and the documents.
+All three milestones are complete. Five Cargo versions have certified rows,
+1.94.1 is shown unsupported, and 363 witness cases pass with 2 skipped by
+design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
+has not run: it starts with the pull request. Test and harness code is about
+900 net lines, at the limit.
 
 ## Context and orientation
 

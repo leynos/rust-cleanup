@@ -875,12 +875,8 @@ releases leases" all mean these profile guards. The
 [contract cases](design/combined-sweep-cases.json) call their result
 `guard_result`.
 
-A local Cargo 1.99.1 experiment produced `.cargo-lock`, `.cargo-build-lock`, and
-`.cargo-artifact-lock`. An offline build waited on an exclusive `.cargo-lock`
-and completed after release. That establishes one command/version observation,
-not a general protocol. Roadmap phase 1 must certify supported Cargo commands,
-versions, and lock sets before destructive partial cleanup. Unknown protocols
-preserve the profile; permission to delete must not be inferred from a filename.
+Unknown protocols preserve the profile; permission to delete must not be
+inferred from a filename.
 
 A certified-protocol row names a Cargo version range, the writer command
 classes witnessed, the layouts written, and every lock name that population may
@@ -896,17 +892,49 @@ or a lock name that no admitted row lists, gives `unsupported`. Consequently,
 once a row for Cargo 1.96.0 or later is admitted, a profile last written only
 by Cargo 1.94.1, which creates only `.cargo-lock`, is preserved by partial
 cleanup. Writers outside every admitted population fall to the fresh process
-inspection required above. Roadmap 1.2.1 records the matrix in this subsection;
-no row is certified at acceptance, so the guard cannot return `acquired` until
-it lands. Adding or narrowing a row does not amend ADR 001; changing this rule
-does.
+inspection required above. Adding or narrowing a row does not amend ADR 001;
+changing this rule does.
 
-Measurements with Cargo 1.100.1 and 1.98.0-nightly found that `check` and
-`clippy` never create `.cargo-artifact-lock`, while `build`, `test`, and `doc`
-do. Holding `.cargo-lock` or `.cargo-build-lock` blocked both `check` and
-`build`; holding `.cargo-artifact-lock` blocked only `build`. The intended set
-therefore requires the first two and takes the third when present
+Roadmap 1.2.1 witnessed the following with real Cargo on Linux. The data is in
+[the lock matrix](design/cargo-lock-matrix.json), and `make cargo-witness`
+reproduces it.
+
+| Cargo   | Lock files after a build | Default layout | Certified row |
+| ------- | ------------------------ | -------------- | ------------- |
+| 1.94.1  | `.cargo-lock` only       | legacy         | no            |
+| 1.96.0  | all three                | legacy         | yes           |
+| 1.97.1  | all three                | legacy         | yes           |
+| 1.98.1  | all three                | legacy         | yes           |
+| 1.99.1  | all three                | legacy         | yes           |
+| 1.100.1 | all three                | per-unit       | yes           |
+
+The certified set requires `.cargo-lock` and `.cargo-build-lock` and takes
+`.cargo-artifact-lock` when present
 ([ADR 001, A1](adr-001-combined-target-and-artefact-cleanup.md#a1-required-and-conditional-guard-locks)).
+
+A version with no row is not certified. The guard reads lock names, not
+versions. A profile whose names differ from the set, such as one written only
+by 1.94.1, is unsupported and its groups are preserved. A version with no row
+that writes the same three names, including 1.95, a later release, or a
+nightly, passes the guard, and only process inspection covers it. A 1.98.0
+nightly was observed to behave like the rows for `check` and `clippy`; it is
+not certified.
+
+On every certified row:
+
+- Holding the two required locks blocked `check`, `check --tests`, `clippy`,
+  `build`, `test`, `test --no-run`, `doc`, and `clean -p`, with and without
+  `--target`, and nothing in the profile changed while they waited. On 1.100.1
+  the same held for `run` and `build --release`.
+- Either required lock alone blocked every command. No command was found that
+  needs `.cargo-build-lock`; it is required anyway because Cargo takes it.
+- `.cargo-artifact-lock` alone blocked commands that produce artefacts, not
+  `check` or `clippy`. It did not appear while a writer waited for the required
+  locks, so it stays conditional.
+- No form of `cargo clean` without `-p` waited for any lock
+  ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+- With a separate `build.build-dir`, neither directory's profile has the
+  required set. Such setups get no partial cleanup for now.
 
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,

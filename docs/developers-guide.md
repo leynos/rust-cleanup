@@ -256,6 +256,29 @@ the code, and `tests/test_combined_design.py` when the proposed policy file or
 design §11 does, so change them together. `tests/test_combined_properties.py`
 holds the rules over generated inputs.
 
+### Witnessing Cargo's profile locks
+
+`CERTIFIED_LOCKS` rests on real Cargo. `docs/design/cargo-lock-matrix.json`
+records what each pinned version did, and `tests/test_cargo_witness*.py`
+reproduce it against a crate with no dependencies. They are skipped unless
+`RUST_CLEANUP_CARGO_WITNESS` is set.
+
+- `make cargo-witness-toolchains` installs, with rustup, the minimal profile and
+  clippy for every version the matrix names under `observed`. It prints that
+  list before installing. It does not remove anything.
+- `make cargo-witness` runs the cases and installs nothing. A missing toolchain
+  skips its cases; with `RUST_CLEANUP_CARGO_WITNESS=required` it fails them.
+  `CARGO_WITNESS_SELECT` limits the run, for example to one version.
+
+Crates are written below `build/cargo-witness/`; a failing case leaves its
+crate there. A `build.target` in a Cargo configuration file moves the profile
+directory, so the harness fails and names the setting; unset it for the run.
+
+The `cargo-witness` workflow runs each version on changes to the matrix, the
+set, or the witnesses, and weekly. The weekly run also holds current stable to
+the newest row. To certify a version, add it to `observed` and
+`certified_rows`, run the witnesses, and update design §11.6 in the same change.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in

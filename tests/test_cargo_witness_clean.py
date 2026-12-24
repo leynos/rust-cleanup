@@ -1,10 +1,10 @@
 """Witness late lock files, removers that take no lock, and build directories.
 
-The second half demonstrates the rule of ADR 001 amendment A3 with a harness:
-it is not the cleaner's guard, which roadmap 3.1.1 builds.
+The handle harness shows ADR 001 amendment A3; it is not the guard of 3.1.1.
 """
 
 import contextlib
+import functools
 import os
 import shutil
 import typing as typ
@@ -119,20 +119,10 @@ def _held_unit(
         )
         descriptors.append(unit_handle)
         with held([profile / name for name in sorted(ALL)]):
-            locks = {name: (profile / name).stat().st_ino for name in ALL}
-
+            want = {(name, (profile / name).stat().st_ino) for name in ALL}
             # A held lock is current while its name still leads to its inode.
-            yield (
-                (
-                    lambda: (
-                        locks.items()
-                        <= {
-                            entry.name: entry.inode() for entry in os.scandir(root)
-                        }.items()
-                    )
-                ),
-                unit_handle,
-            )
+            now = functools.partial(os.scandir, root)
+            yield lambda: want <= {(e.name, e.inode()) for e in now()}, unit_handle
     finally:
         for descriptor in descriptors:
             os.close(descriptor)

@@ -1,0 +1,96 @@
+name: cargo-witness
+
+# Real Cargo, pinned: which profile locks exclude which commands. The default
+# test run skips these cases, so this workflow is where CI runs them.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/cargo-witness.yml
+      - Makefile
+      - docs/design/cargo-lock-matrix.json
+      - rust_cleanup/artefact_vocabulary.py
+      - tests/cargo_witness_*.py
+      - tests/test_cargo_witness*.py
+  schedule:
+    - cron: '23 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.matrix.outputs.list }}
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
+        with:
+          persist-credentials: false
+      - id: matrix
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PYTHON'
+          import json
+          matrix = json.load(open("docs/design/cargo-lock-matrix.json"))
+          print("list=" + json.dumps([seen["cargo"] for seen in matrix["observed"]]))
+          PYTHON
+
+  witness:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cargo: ${{ fromJSON(needs.versions.outputs.list) }}
+    env:
+      CARGO_VERSION: ${{ matrix.cargo }}
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.rustup/toolchains/${{ matrix.cargo }}-*
+            ~/.rustup/update-hashes/${{ matrix.cargo }}-*
+          key: cargo-witness-${{ runner.os }}-${{ matrix.cargo }}
+      - run: make cargo-witness-toolchains CARGO_WITNESS_TOOLCHAINS="$CARGO_VERSION"
+      - run: make cargo-witness CARGO_WITNESS_SELECT="$CARGO_VERSION"
+        env:
+          RUST_CLEANUP_CARGO_WITNESS: required
+
+  # Current stable must behave as the newest certified row does. This reports
+  # drift; it certifies nothing.
+  drift:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - run: make cargo-witness-toolchains CARGO_WITNESS_TOOLCHAINS=stable
+      - run: make cargo-witness CARGO_WITNESS_SELECT=stable
+        env:
+          RUST_CLEANUP_CARGO_WITNESS: required
+          RUST_CLEANUP_CARGO_WITNESS_EXTRA: stable
+      - if: failure()
+        run: |
+          cat <<'ADVICE'
+          ::error::Current stable Cargo may differ from the newest certified row; see below.
+          Do not edit the matrix to make this job pass. Reproduce it with
+          RUST_CLEANUP_CARGO_WITNESS_EXTRA=stable make cargo-witness
+          then add a row, or change the certified set and design section 11.6,
+          in a reviewed pull request. Until then the release is not certified.
+          ADVICE

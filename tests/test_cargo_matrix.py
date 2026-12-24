@@ -1,9 +1,7 @@
-"""Drift checks for the recorded Cargo lock matrix.
-
-These run without any pinned toolchain; the witnesses themselves are opt-in.
-"""
+"""Drift checks for the Cargo lock matrix; they need no pinned toolchain."""
 
 import json
+import re
 from pathlib import Path
 
 from rust_cleanup import artefact_vocabulary as vocabulary
@@ -20,6 +18,21 @@ def test_matrix_names_the_certified_set() -> None:
 
     assert set(recorded["required"]) == locks.required, "required locks differ"
     assert set(recorded["conditional"]) == locks.conditional, "conditional differ"
+
+
+def test_design_states_the_versions_and_the_set() -> None:
+    """Design §11.6 lists every observed version, its row, and each lock."""
+    design = (ROOT / "docs/design-doc.md").read_text("utf-8")
+    section = design.split("### 11.6.")[1].split("### 11.7.")[0]
+    listed = dict(re.findall(r"(?m)^\| (\d[\d.]+) .*\| (yes|no) +\|$", section))
+    rows = MATRIX["certified_rows"]
+    locks = vocabulary.CERTIFIED_LOCKS
+
+    assert listed == {
+        seen["cargo"]: "yes" if seen["cargo"] in rows else "no"
+        for seen in MATRIX["observed"]
+    }, "version table differs"
+    assert all(f"`{n}`" in section for n in locks.required | locks.conditional), "set"
 
 
 def test_only_observed_versions_with_the_required_locks_have_rows() -> None:

@@ -261,7 +261,7 @@ withholds partial cleanup from all of its retained targets for that plan.
 
 ## Amendments
 
-Both are dated 2026-12-24.
+All are dated 2026-12-24.
 
 ### A1: required and conditional guard locks
 
@@ -303,6 +303,46 @@ only the group's own `.fingerprint/<name-hash>` directory and its files count.
 This keeps more than cargo-sweep, which reads access times alone, and is a
 deliberate difference from it. Mounts with disabled access times stay
 preserved, because modification times show writes but not reuse.
+
+### A3: removers that take no lock
+
+This amendment supersedes wording under
+[Profile mutation guard](#profile-mutation-guard) above, which is left as
+accepted: that holding the cumulative set is what protects a profile being
+cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
+
+> The lock set excludes the admitted writers. It does not exclude a remover
+> that takes no lock: a full `cargo clean`, `rm -rf target`, or any other tool.
+> Such a remover is not a writer for the admission rule, and protection must not
+> depend on knowing which one ran. It can remove the lock files, after which a
+> build creates new ones that the cleaner does not hold, even in a profile
+> directory that survived and that the cleaner has open. Partial cleanup
+> therefore:
+>
+> - removes relative to directory handles, with the group's own directories
+>   opened by handle too;
+> - checks that every held lock is still the file at its name before each group,
+>   and again before that group's fingerprint is removed;
+> - for members in shared legacy directories, checks each member's identity
+>   immediately before its unlink.
+>
+> A failed check ends work in that profile. If nothing of the group has been
+> removed, the group is preserved with `revalidation-changed`. Once something
+> has been removed, it is recorded `failed`, with the removed members listed.
+> Roadmap 3.1.1 decides whether failed records gain a reason.
+>
+> Outputs are removed before the fingerprint, so that a group stopped partway is
+> one Cargo builds again.
+
+A window remains. A build that replaces the locks after a check can lose files
+until the next one: in the per-unit layout, outputs it writes into the group's
+own directories before the check that precedes the fingerprint; in the legacy
+layout, a member replaced between its identity check and its unlink.
+
+Real-Cargo witnesses in `tests/test_cargo_witness_clean.py` show that `clean`
+waits for no lock, that the held-lock check catches both a full and an
+interrupted clean, and, in both layouts, that Cargo rebuilds a unit whose
+outputs were removed while its fingerprint remained.
 
 ### Note: the guard field in the case file
 

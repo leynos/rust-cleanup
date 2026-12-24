@@ -73,7 +73,7 @@ This step answers whether the proposed guard and age evidence work on the
 supported environment. It informs which layouts can enter the first preview and
 which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
 
-- [ ] 1.2.1. Build a real-Cargo compatibility corpus and certify the profile
+- [x] 1.2.1. Build a real-Cargo compatibility corpus and certify the profile
   mutation-guard protocol for the supported command/version matrix.
   - Requires 1.1.2.
   - See
@@ -85,6 +85,7 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     conditional locks hold: test a conditional lock file that appears while the
     required ones are held (if it is not excluded, that lock becomes required),
     other commands and versions, `--target`, and a separate `build.build-dir`.
+    A full `cargo clean` takes no lock; ADR 001 amendment A3 covers it.
 - [ ] 1.2.2. Establish a pinned upstream comparison corpus and workload
       baseline.
   - Requires 1.1.2.
@@ -254,6 +255,9 @@ cleanup. See design-doc.md §11.6.
   - Success: only acquired leases authorize mutation. Busy, unsupported, and
     unknown results preserve groups; failed multi-lock acquisition releases
     earlier locks, and cancellation leaves no lock held or replacement created.
+    Meet ADR 001 amendment A3: act relative to directory handles, check held
+    locks and shared members before removing, and decide whether a failed
+    record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.
