@@ -259,5 +259,12 @@ whole reclaim unit, which may span several targets, a deliberate narrowing of
 R5's per-target veto. One planned whole-target operation in a shared unit
 withholds partial cleanup from all of its retained targets for that plan.
 
+## Addendum: 2026-12-24
+
+The existing command has moved from argparse to Cyclopts under
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md). "Default operation" above
+calls that move separate code work; it is complete. That move did not add the
+three artefact switches, which belong to the artefact work.
+
 [^upstream]: [cargo-sweep source at revision 94a7cf0](https://github.com/holmgr/cargo-sweep/tree/94a7cf012d40d314896c0fa6986132b0a1e931ba),
              version 0.8.0; [README maintenance notice](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/README.md).
