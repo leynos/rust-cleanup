@@ -1110,6 +1110,14 @@ A baseline of today's whole-target sweep, on a generated workload, is in
 [cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
 observations of one machine, not limits.
 
+Partial cleanup preserves build script run units (section 11.6). On 2026-12-24
+ten real targets on one machine, read without building or changing anything,
+had a median of 0.03% of their bytes under run units, from 0 to 2.1%. Their
+files recorded Rust 1.98.0-nightly to 1.102.0-nightly, including 1.100.1; all
+ten used the per-unit layout and one also held the legacy layout. Eight had
+build scripts that compile native code. This is one machine's sample, not a
+general figure.
+
 Reading metadata must not open fingerprint contents merely to calculate age.
 That can refresh the evidence the cleaner is trying to measure. Empty,
 unreadable, non-regular, or future-dated evidence receives an explicit result;

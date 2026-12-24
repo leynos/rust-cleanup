@@ -205,6 +205,12 @@ Desk decisions, 2026-12-24.
 
 ## Outcomes & retrospective
 
+Both milestones are complete. The corpus reproduces cargo-sweep's selections;
+the mount job reproduces the access-time record on ext4, XFS, btrfs, bind
+mounts, and a subvolume. The finding that matters: on `noatime`, a group that is
+only read looks unused to both rules. The share under build script run units was
+small in the sample (median 0.03%, at most 2.1%).
+
 Not started.
 
 ## Context and orientation
