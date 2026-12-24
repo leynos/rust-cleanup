@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-16).
+Accepted (2026-12-16). Amended 2026-12-24; see [Amendments](#amendments).
 
 Whole-target and fingerprint-group cleanup run in one sweep, with whole-day
 artefact age. The first release recognizes a conservative set of Cargo profile
@@ -259,12 +259,70 @@ whole reclaim unit, which may span several targets, a deliberate narrowing of
 R5's per-target veto. One planned whole-target operation in a shared unit
 withholds partial cleanup from all of its retained targets for that plan.
 
-## Addendum: 2026-12-24
+## Amendments
 
-The existing command has moved from argparse to Cyclopts under
-[ADR 005](adr-005-cyclopts-cleaner-command-line.md). "Default operation" above
-calls that move separate code work; it is complete. That move did not add the
-three artefact switches, which belong to the artefact work.
+Both are dated 2026-12-24.
+
+### A1: required and conditional guard locks
+
+This amendment supersedes wording under
+[Profile mutation guard](#profile-mutation-guard) above, which is left as
+accepted: the guard returns `acquired` only when every lock of the cumulative
+set exists and is held. It now reads:
+
+> The guard holds one cumulative exclusion set. Each lock in it is either
+> required or conditional. A lock may be conditional only when real-Cargo
+> evidence shows that holding the required locks keeps every admitted writer
+> out, including one that creates that lock while the guard holds them. The
+> guard returns `acquired` only when every required lock exists and every lock
+> of the set that exists is held. A missing required lock, or a lock name that
+> no admitted row lists, gives `unsupported`. A profile with a visibly
+> insufficient set contributes no groups to a batch.
+
+The intended sets are `.cargo-lock` and `.cargo-build-lock` as required, and
+`.cargo-artifact-lock` as conditional, because `check` and `clippy` never
+create it. Roadmap 1.2.1 must still show the case of a conditional lock created
+while the required ones are held; if it cannot, that lock becomes required.
+
+### A2: age from last use
+
+This amendment supersedes wording under
+[Access-time evidence](#access-time-evidence) above, which is left as accepted:
+the per-unit age rule reads the newest access time among a unit's fingerprint
+children. It now reads:
+
+> A group was last used at the newest of the access and modification times of
+> its fingerprint directory's immediate children and the modification times of
+> its own directories: the fingerprint directory and, in the per-unit layout,
+> the unit, `out`, and `run` directories. A group with no fingerprint child is
+> unknown and preserved.
+
+In the legacy layout a group's outputs sit in directories that other groups
+share, so those directory times say nothing about one group and are not read:
+only the group's own `.fingerprint/<name-hash>` directory and its files count.
+This keeps more than cargo-sweep, which reads access times alone, and is a
+deliberate difference from it. Mounts with disabled access times stay
+preserved, because modification times show writes but not reuse.
+
+### Note: the guard field in the case file
+
+Dated 2026-12-24. Roadmap 1.1.2 renamed the contract file's `lease_state` field
+to `guard_result`, and its outcome
+`release-lease-and-report-partial-work-without-rollback` to
+`release-guard-and-report-partial-work-without-rollback`, so that "lease" means
+only the build-tree lease.
+
+This note supersedes wording under
+[Profile mutation guard](#profile-mutation-guard) above, which is left as
+accepted: the `lease_state` field, and that roadmap 1.1.2 decides whether to
+rename it.
+
+### Note: the move to Cyclopts
+
+Dated 2026-12-24. The existing command has moved from argparse to Cyclopts under
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md). [Default operation](#default-operation)
+above calls that move separate code work; it is complete. That move did not add
+the three artefact switches, which belong to the artefact work.
 
 [^upstream]: [cargo-sweep source at revision 94a7cf0](https://github.com/holmgr/cargo-sweep/tree/94a7cf012d40d314896c0fa6986132b0a1e931ba),
              version 0.8.0; [README maintenance notice](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/README.md).
