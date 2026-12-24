@@ -35,7 +35,7 @@ from rust_cleanup.fallback import (
     veto_reason,
 )
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
-from rust_cleanup.holding import holding_state
+from rust_cleanup.holding import is_readable_holding
 from rust_cleanup.provenance import revalidate
 
 if typ.TYPE_CHECKING:
@@ -208,7 +208,7 @@ def _child_directories(
             return None
         if survey.unreadable:
             return None
-        if entry.is_dir and holding_state(child) is None:
+        if entry.is_dir and not is_readable_holding(child):
             below.append(child)
     return below
 

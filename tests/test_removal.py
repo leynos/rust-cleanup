@@ -19,7 +19,7 @@ from removal_support import (
 )
 
 from rust_cleanup import CleanupError
-from rust_cleanup.holding import HELD, HOLDING_PREFIX, holding_state
+from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding
 from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
@@ -60,12 +60,17 @@ def test_a_removal_killed_at_any_step_leaves_no_partial_entry(
         stop_at(target, monkeypatch, Fault(Killed(), frozenset({step})))
 
         assert_whole_or_absent(target, before)
-        states = [holding_state(holding) for holding in held(target)]
-        assert None not in states, f"step {step}: a leftover is not recognized"
+        states = [is_holding(holding) for holding in held(target)]
+        for holding in held(target):
+            # A stop while making or removing one leaves no content behind.
+            unmarked = {path.name for path in holding.iterdir()} - {MARKER_NAME}
+            assert is_holding(holding) or not unmarked, (
+                f"step {step}: held content is not recognized"
+            )
         visible = [name for name in TOP_LEVEL if (target / name).exists()]
         identified = [name for name in IDENTITY_FILES if (target / name).exists()]
         if identified and not visible:
-            assert HELD in states, f"step {step}: nothing marks the unfinished end"
+            assert any(states), f"step {step}: nothing marks the unfinished end"
         if target.exists():
             delete_directory(target)
             assert not target.exists(), f"step {step}: it cannot be finished"
@@ -203,6 +208,35 @@ def test_a_users_directory_with_the_reserved_name_is_not_recognized(
     mine.mkdir()
     (mine / "notes").write_text("keep", encoding="utf-8")
 
-    assert holding_state(mine) is None, (
+    assert not is_holding(mine), (
         "The reserved name alone does not mark a directory as ours"
     )
+
+
+@pytest.mark.parametrize("name", ["doc", "empty"])
+def test_an_entry_that_cannot_move_is_never_removed_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Empty or not, it stays and the failure names it."""
+    target = make_target(tmp_path)
+    (target / "empty").mkdir()
+    real = os.rename
+
+    def refuse(source: Path, destination: Path) -> None:
+        """Refuse to move the named entry.
+
+        Raises
+        ------
+        OSError
+            For that entry.
+        """
+        if source.name == name:
+            raise OSError(errno.EBUSY, "busy")
+        real(source, destination)
+
+    monkeypatch.setattr(os, "rename", refuse)
+
+    with pytest.raises(CleanupError, match=f"cannot move {name}"):
+        delete_directory(target)
+
+    assert (target / name).is_dir(), "no entry is deleted in place"

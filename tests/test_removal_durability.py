@@ -9,12 +9,20 @@ import errno
 import os
 import re
 import shutil
-import stat
 from pathlib import Path
 
 import pytest
 from conftest import RecordingSink
-from removal_support import Fault, Killed, contents, held, make_target, stop_at
+from removal_support import (
+    Fault,
+    Killed,
+    contents,
+    held,
+    make_target,
+    opened,
+    record_order,
+    stop_at,
+)
 from sweep_support import inert_sweep
 
 from rust_cleanup import CleanupError
@@ -22,7 +30,7 @@ from rust_cleanup.holding import HOLDING_PREFIX
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.removal import delete_directory
 
-ROUTES = ("unmovable-entry", "earlier-holding", "leftover-pass")
+ROUTES = ("unmovable-entry", "earlier-holding", "leftover-pass", "freeing-route")
 
 
 def _stop_after_two_moves(target: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -46,6 +54,9 @@ def _arrange(route: str, target: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         )
     else:
         _stop_after_two_moves(target, monkeypatch)
+    if route == "freeing-route":
+        full = OSError(errno.ENOSPC, "full")
+        Fault(full, frozenset({1}), steps=("mkdir",)).install(monkeypatch)
 
 
 def _take(route: str, target: Path, root: Path) -> None:
@@ -66,59 +77,6 @@ def _take(route: str, target: Path, root: Path) -> None:
             raise
 
 
-def _record_order(
-    target: Path, monkeypatch: pytest.MonkeyPatch
-) -> list[tuple[str, Path]]:
-    """Log the directory syncs, unlinks and recursive removals inside ``target``.
-
-    A sweep also writes its own state elsewhere, which differs between
-    machines, so nothing outside the target is logged.
-
-    Returns
-    -------
-    list[tuple[str, Path]]
-        ``(step, path)`` in the order they happen.
-    """
-    log: list[tuple[str, Path]] = []
-    fsync, unlink, rmtree = os.fsync, os.unlink, shutil.rmtree
-
-    def note(step: str, path: Path) -> None:
-        """Log one step when it is inside the target."""
-        if path.is_relative_to(target):
-            log.append((step, path))
-
-    def opened(descriptor: int) -> Path:
-        """Name what a descriptor is open on.
-
-        Returns
-        -------
-        Path
-            Its path.
-        """
-        return Path(f"/proc/self/fd/{descriptor}").readlink()
-
-    def sync(descriptor: int) -> None:
-        """Log a directory sync."""
-        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            note("sync", opened(descriptor))
-        fsync(descriptor)
-
-    def remove(path: str, *, dir_fd: int | None = None) -> None:
-        """Log an unlink."""
-        note("delete", Path(path) if dir_fd is None else opened(dir_fd) / path)
-        unlink(path, dir_fd=dir_fd)
-
-    def remove_tree(path: Path) -> None:
-        """Log a recursive removal."""
-        note("delete", path)
-        rmtree(path)
-
-    monkeypatch.setattr(os, "fsync", sync)
-    monkeypatch.setattr(os, "unlink", remove)
-    monkeypatch.setattr(shutil, "rmtree", remove_tree)
-    return log
-
-
 @pytest.mark.parametrize("route", ROUTES)
 def test_both_directories_are_synced_before_anything_held_is_deleted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, route: str
@@ -126,10 +84,11 @@ def test_both_directories_are_synced_before_anything_held_is_deleted(
     """A deletion must not outlive the renames that made it safe."""
     target = make_target(tmp_path)
     _arrange(route, target, monkeypatch)
-    log = _record_order(target, monkeypatch)
+    log = record_order(target, monkeypatch)
 
     _take(route, target, tmp_path)
 
+    log = [entry for entry in log if entry[0] != "move"]
     steps = [step for step, _ in log]
     assert steps[:3] == ["sync", "sync", "delete"], f"wrong order: {log}"
     assert log[0][1] == target, f"the parent holds the old names: {log}"
@@ -155,7 +114,7 @@ def test_a_failed_sync_keeps_everything_held(
         OSError
             For such a directory.
         """
-        path = Path(f"/proc/self/fd/{descriptor}").readlink()
+        path = opened(descriptor)
         if path.is_dir() and path.is_relative_to(target):
             raise OSError(errno.EIO, "io")
         real(descriptor)
@@ -233,7 +192,7 @@ def test_another_error_at_the_marker_sync_ends_the_removal(
     assert contents(target) == before, "nothing was moved or freed"
 
 
-@pytest.mark.parametrize("call", range(1, 5))
+@pytest.mark.parametrize("call", range(1, 4))
 def test_a_failed_sync_while_freeing_space_removes_no_bulk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, call: int
 ) -> None:
@@ -333,3 +292,73 @@ def test_a_leftover_that_cannot_be_deleted_is_counted_in_telemetry(
     )
     assert finish["failed"] == 1, "the leftover failure is counted"
     assert finish["outcome"] == "failed", "and the record says it failed"
+
+
+@pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT, errno.EACCES])
+def test_a_directory_that_cannot_be_opened_to_sync_is_a_failed_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    """It guards moves like the sync itself, so nothing is freed on its number."""
+    target = make_target(tmp_path)
+    holding = _stop_after_two_moves(target, monkeypatch)
+    before = contents(target)
+    real = os.open
+
+    def refuse_directories(path: Path, flags: int, mode: int = 0o777) -> int:
+        """Refuse to open any directory to sync it.
+
+        Returns
+        -------
+        int
+            The descriptor of anything else.
+
+        Raises
+        ------
+        OSError
+            For a directory.
+        """
+        if flags & os.O_DIRECTORY and Path(path).is_relative_to(target):
+            raise OSError(code, "no")
+        return real(path, flags, mode)
+
+    monkeypatch.setattr(os, "open", refuse_directories)
+
+    with pytest.raises(CleanupError, match="cannot sync"):
+        delete_directory(target)
+
+    assert before <= contents(target), "nothing held or visible may go"
+    assert holding in held(target), "the earlier holding stays"
+
+
+def test_a_full_disk_finishes_every_earlier_holding_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deleting what an earlier removal held is safe and frees the most."""
+    target = make_target(tmp_path)
+    holding = _stop_after_two_moves(target, monkeypatch)
+    full = OSError(errno.ENOSPC, "full")
+    Fault(full, frozenset(range(1, 1000)), steps=("mkdir",)).install(monkeypatch)
+
+    with pytest.raises(CleanupError, match="space was freed"):
+        delete_directory(target)
+
+    assert not holding.exists(), "the earlier holding is finished"
+
+
+def test_freeing_space_never_looks_below_a_reserved_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A directory with our prefix may hold moves nobody has synced."""
+    target = make_target(tmp_path)
+    reserved = target / f"{HOLDING_PREFIX}unmarked"
+    for name in ("debug/.fingerprint/a/lib", "debug/deps/a.rlib"):
+        (reserved / name).parent.mkdir(parents=True, exist_ok=True)
+        (reserved / name).touch()
+    before = contents(reserved)
+    full = OSError(errno.ENOSPC, "full")
+    Fault(full, frozenset(range(1, 1000)), steps=("mkdir",)).install(monkeypatch)
+
+    with pytest.raises(CleanupError, match="space was freed"):
+        delete_directory(target)
+
+    assert contents(reserved) == before, "nothing below the reserved name may go"

@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
-from rust_cleanup.holding import holding_state
+from rust_cleanup.holding import is_readable_holding
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -64,7 +64,9 @@ def inspect_activity(directory: Path) -> ActivityInspection:
     try:
         for root, dirs, files in os.walk(directory, onerror=collect_error):
             # Held content is no longer in use, however new its marker is.
-            dirs[:] = [name for name in dirs if holding_state(Path(root, name)) is None]
+            dirs[:] = [
+                name for name in dirs if not is_readable_holding(Path(root, name))
+            ]
             for filename in files:
                 if filename == CACHEDIR_TAG:
                     continue

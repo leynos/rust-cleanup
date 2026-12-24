@@ -131,6 +131,16 @@ the spelling gate. Spelling uses `typos-config-builder` with scope `all`.
 `make nixie` validates the Mermaid diagrams in Markdown; it is separate from
 `make all`, so run it whenever a diagram changes.
 
+`tests/test_removal_cargo.py` builds real crates and stops their removal. It is
+opt-in: set `RUST_CLEANUP_CARGO_ACCEPTANCE=1` and give `RUST_CLEANUP_CARGO` a
+comma-separated list of Cargo toolchains (default `stable`), all of which must
+be installed, for example:
+
+```bash
+RUST_CLEANUP_CARGO_ACCEPTANCE=1 RUST_CLEANUP_CARGO=1.99.1,1.100.1 \
+  pytest tests/test_removal_cargo.py
+```
+
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
 the Python dependencies.
 
@@ -145,6 +155,18 @@ Tests script the ports instead of patching module attributes.
   `delete_directory` (`removal.py`), which the package exports, deletes without
   the checks below, the mount check among them, and is only for callers that
   have made them.
+- Stopped-removal boundary. `removal.py` (`delete_directory`, `finish_target`)
+  composes `durability.py` (marker, moves, directory syncs, `discard`) and
+  `freeing.py` (`free_rebuildable_space`, the full-disk policy). `holding.py`
+  recognizes holding directories: `is_holding` raises when an entry with the
+  prefix cannot be read, `is_readable_holding` treats that as not ours, and
+  `walk_outside_holdings` is the discovery walk. `leftovers.py`
+  (`finish_leftovers`, given a `LeftoverRequest`) finishes what a removal left;
+  `sweep_leftovers` calls it for a sweep and emits its telemetry. Invariant:
+  every reader that treats a target as build output must skip a directory that
+  is recognized as holding. The readers are `discovery.py`, `activity.py`,
+  `cargo_layout.py`, `cargo_locks.py`, `fallback_survey.py`, `removal.py` and
+  `freeing.py`.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the

@@ -1,19 +1,24 @@
 """A later sweep finishes a stopped removal and reads past what it holds."""
 
+import errno
+import os
 import typing as typ
+from pathlib import Path
 
+import pytest
 from removal_support import Fault, Killed, held, make_target, stop_at
 from sweep_support import inert_sweep
 
 from rust_cleanup.activity import inspect_activity
 from rust_cleanup.cargo_layout import classify
-from rust_cleanup.holding import DEBRIS, HOLDING_PREFIX, holding_state
+from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
-
-    import pytest
+from rust_cleanup.leftovers import (
+    LeftoverRequest,
+    finish_leftovers,
+    may_take_emptied_target,
+)
+from rust_cleanup.removal import delete_directory
 
 RECENT = 9999.0
 
@@ -21,6 +26,13 @@ RECENT = 9999.0
 def _stopped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str, call: int
 ) -> Path:
+    """Leave a target as a removal killed at ``call`` of ``step`` would.
+
+    Returns
+    -------
+    Path
+        The target.
+    """
     target = make_target(tmp_path)
     stop_at(target, monkeypatch, Fault(Killed(), frozenset({call}), steps=(step,)))
     return target
@@ -120,26 +132,99 @@ def test_held_content_is_neither_evidence_nor_activity(
     assert newest == identity, "the marker must not count as recent use"
 
 
-def test_debris_must_have_a_generated_name(tmp_path: Path) -> None:
-    """An empty directory with only the prefix is somebody else's."""
-    mine = tmp_path / f"{HOLDING_PREFIX}mine"
-    ours = tmp_path / f"{HOLDING_PREFIX}0123456789abcdef"
-    mine.mkdir()
-    ours.mkdir()
+@pytest.mark.parametrize("marker", [None, b"", b"rust-cleanup hold"])
+def test_an_empty_or_half_marked_directory_is_left_to_the_next_removal(
+    tmp_path: Path, marker: bytes | None
+) -> None:
+    """Only a complete marker makes it ours; a name alone deletes nothing."""
+    target = make_target(tmp_path)
+    unfinished = target / f"{HOLDING_PREFIX}0123456789abcdef"
+    unfinished.mkdir()
+    if marker is not None:
+        (unfinished / MARKER_NAME).write_bytes(marker)
 
-    assert holding_state(mine) is None, "a name we would never make"
-    assert holding_state(ours) == DEBRIS, "an empty directory we could have made"
+    outcome = inert_sweep(tmp_path, tmp_path, activity_getter=lambda _path: RECENT)
+
+    assert unfinished.is_dir(), "the leftover pass leaves it"
+    assert not outcome.leftovers.removed, "it is not reported as a stopped removal"
+    assert delete_directory(target) is True, "it moves like any other entry"
+    assert not target.exists(), "and goes with the target"
 
 
-def test_debris_says_nothing_about_its_parent(tmp_path: Path) -> None:
-    """Nothing was moved behind an incomplete marker."""
-    target = tmp_path / "project" / "target"
-    (target / f"{HOLDING_PREFIX}0123456789abcdef").mkdir(parents=True)
-    (target / "CACHEDIR.TAG").touch()
+def test_an_unfinished_directory_ages_like_other_output(tmp_path: Path) -> None:
+    """Its marker is counted as activity once, and grows no newer."""
+    target = make_target(tmp_path)
+    unfinished = target / f"{HOLDING_PREFIX}0123456789abcdef"
+    unfinished.mkdir()
+    (unfinished / MARKER_NAME).touch()
+    stamp = (unfinished / MARKER_NAME).stat().st_mtime
+    for path in target.rglob("*"):
+        os.utime(path, (1, 1))
+    os.utime(unfinished / MARKER_NAME, (stamp, stamp))
 
-    inert_sweep(tmp_path, tmp_path, activity_getter=lambda _path: RECENT)
+    assert inspect_activity(target).newest_mtime == stamp, "seen as it was written"
 
-    assert (target / "CACHEDIR.TAG").is_file(), "the ordinary rules decide"
+
+def test_an_unreadable_marker_is_a_failure_of_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A holding directory that cannot be read is not called replaced."""
+    target = _stopped(tmp_path, monkeypatch, "rename", 3)
+    (holding,) = held(target)
+    real = Path.open
+
+    def refuse(path: Path, *args: str) -> typ.IO[bytes]:
+        """Refuse to read a marker.
+
+        Returns
+        -------
+        typing.IO[bytes]
+            Any other file.
+
+        Raises
+        ------
+        PermissionError
+            For a marker.
+        """
+        if path.name == MARKER_NAME:
+            raise PermissionError(errno.EACCES, "unreadable")
+        return typ.cast("typ.IO[bytes]", real(path, *args))
+
+    monkeypatch.setattr(Path, "open", refuse)
+
+    report = finish_leftovers(_request(tmp_path, holding))
+
+    (failure,) = report.failures
+    assert "unreadable" in failure.message, "the reason is reported"
+    assert holding.is_dir(), "nothing is deleted"
+
+
+def _request(root: Path, holding: Path) -> LeftoverRequest:
+    """Ask for one holding directory with every safeguard open.
+
+    Returns
+    -------
+    LeftoverRequest
+        The request.
+    """
+    return LeftoverRequest(
+        holdings=(holding,),
+        roots=(root,),
+        dry_run=False,
+        lease_guard=LeaseRegistry(),
+        path_identity=lambda path: (path.stat().st_dev, path.stat().st_ino),
+        mount_check=lambda _path: None,
+        receipts=None,
+        sweep_id="test",
+    )
+
+
+def test_a_scan_root_is_never_taken_with_its_leftover() -> None:
+    """Only a target below a root may be removed once it is emptied."""
+    root = Path("/work")
+
+    assert may_take_emptied_target(root / "target", (root,)), "below the root"
+    assert not may_take_emptied_target(root, (root,)), "the root itself stays"
 
 
 def test_a_mount_anywhere_in_the_target_keeps_its_leftover(

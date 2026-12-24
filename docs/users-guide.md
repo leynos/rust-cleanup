@@ -610,19 +610,27 @@ in use by a leased build waits for a later sweep), and keeps anything with a
 mount inside. Each one is reported as `Finished a stopped removal`; a dry run
 reports `Would finish a stopped removal`. A directory of your own is left alone
 even if its name starts the same way, because a holding directory is recognized
-by the marker file inside it.
+only by the complete marker file inside it.
 
-If an entry cannot be moved, what was already held is deleted, the rest stays,
-and the failure names the entry. If syncing the moves to disk fails, the
-removal stops and fails, and held content stays for a later sweep.
+A stop while the last directories are being removed can leave an empty target
+directory. A stop while a holding directory is being made or removed can leave
+it empty or with part of a marker. It holds nothing, Cargo ignores it, and no
+sweep deletes it for its name; it goes with the target when the target is next
+removed.
+
+If an entry cannot be moved, empty or not, what was already held is deleted,
+the entry and the rest stay, and the failure names it. If syncing the moves to
+disk fails, the removal stops and fails, and held content stays for a later
+sweep.
 
 On a full disk or exhausted quota the holding directory may be impossible to
-create. The cleaner then frees only what Cargo rebuilds: unit fingerprints
-first, then incremental directories and, in the legacy layout, `deps`. It tries
-to hold the target once more, and if there is still no room it reports a failed
-removal, saying that space was freed but the target remains. Build script output
-(`OUT_DIR`) is never deleted while Cargo can see it. The cleaner never falls
-back to deleting a target in place.
+create. The cleaner then deletes what earlier stopped removals still hold, and
+beyond that only what Cargo rebuilds: unit fingerprints first, then incremental
+directories and, in the legacy layout, `deps`. It tries to hold the target once
+more, and if there is still no room it reports a failed removal, saying that
+space was freed but the target remains. Build script output (`OUT_DIR`) is
+never deleted while Cargo can see it. The cleaner never falls back to deleting
+a target in place.
 
 A build that takes no lease and is already running can still be broken by a
 removal.

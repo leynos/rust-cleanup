@@ -33,7 +33,7 @@ from rust_cleanup.filesystem import (
     usage_percent,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
-from rust_cleanup.leftovers import finish_leftovers
+from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
     EventEmitter,
@@ -259,7 +259,7 @@ class _CleanupSweep:
         unidentified = len(unresolved)
         try:
             # Before planning, so usage is read with that space already freed.
-            self.leftovers = finish_leftovers(scan.leftovers, self.reclaimer)
+            self.leftovers = sweep_leftovers(self.reclaimer, scan.leftovers)
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )

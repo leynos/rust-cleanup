@@ -3,8 +3,11 @@
 import contextlib
 import dataclasses
 import os
+import shutil
+import stat
 import typing as typ
 from os import open as _real_open
+from pathlib import Path
 
 from rust_cleanup import CleanupError
 from rust_cleanup.holding import HOLDING_PREFIX
@@ -12,7 +15,6 @@ from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     import pytest
 
@@ -171,3 +173,64 @@ def stop_at(target: Path, monkeypatch: pytest.MonkeyPatch, fault: Fault) -> None
     if fault.calls < max(fault.at):
         message = f"the stop was never reached: {fault.calls} calls"
         raise AssertionError(message)
+
+
+def opened(descriptor: int) -> Path:
+    """Name what a descriptor is open on.
+
+    Returns
+    -------
+    Path
+        Its path.
+    """
+    return Path(f"/proc/self/fd/{descriptor}").readlink()
+
+
+def record_order(
+    target: Path, monkeypatch: pytest.MonkeyPatch
+) -> list[tuple[str, Path]]:
+    """Log the moves, directory syncs, unlinks and removals inside ``target``.
+
+    A sweep also writes its own state elsewhere, which differs between
+    machines, so nothing outside the target is logged. A move is logged with
+    its destination.
+
+    Returns
+    -------
+    list[tuple[str, Path]]
+        ``(step, path)`` in the order they happen.
+    """
+    log: list[tuple[str, Path]] = []
+    rename, fsync, unlink, rmtree = os.rename, os.fsync, os.unlink, shutil.rmtree
+
+    def note(step: str, path: Path) -> None:
+        """Log one step when it is inside the target."""
+        if path.is_relative_to(target):
+            log.append((step, path))
+
+    def move(source: Path, destination: Path) -> None:
+        """Log a rename."""
+        rename(source, destination)
+        note("move", Path(destination))
+
+    def sync(descriptor: int) -> None:
+        """Log a directory sync."""
+        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            note("sync", opened(descriptor))
+        fsync(descriptor)
+
+    def remove(path: str, *, dir_fd: int | None = None) -> None:
+        """Log an unlink."""
+        note("delete", Path(path) if dir_fd is None else opened(dir_fd) / path)
+        unlink(path, dir_fd=dir_fd)
+
+    def remove_tree(path: Path) -> None:
+        """Log a recursive removal."""
+        note("delete", path)
+        rmtree(path)
+
+    monkeypatch.setattr(os, "rename", move)
+    monkeypatch.setattr(os, "fsync", sync)
+    monkeypatch.setattr(os, "unlink", remove)
+    monkeypatch.setattr(shutil, "rmtree", remove_tree)
+    return log

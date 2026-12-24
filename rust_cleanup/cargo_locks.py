@@ -23,7 +23,7 @@ import typing as typ
 from pathlib import Path
 
 from rust_cleanup.cargo_layout import PROFILE_ARTEFACTS
-from rust_cleanup.holding import holding_state
+from rust_cleanup.holding import is_readable_holding
 
 LOCK_NAME = ".cargo-lock"
 
@@ -90,7 +90,7 @@ def _plain_directories(directory: Path) -> list[Path]:
             Path(entry.path)
             for entry in entries
             if entry.is_dir(follow_symlinks=False)
-            and holding_state(Path(entry.path)) is None
+            and not is_readable_holding(Path(entry.path))
         ]
 
 

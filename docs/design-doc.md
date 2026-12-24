@@ -319,34 +319,40 @@ detector already reports ownership as uncertain.
 
 The removal itself renames every top-level entry except `CACHEDIR.TAG` and
 `.rustc_info.json` into a marked holding directory inside the target, entries
-that holds profiles last, deletes the held content and only then the two files.
+that hold profiles last, deletes the held content and only then the two files.
 Before deleting anything held, on every route including a later sweep, it
-synchronizes the target and then the holding directory; if either fails, the
-content stays held and the failure is reported. Otherwise a power loss could
-keep the deletions and lose the renames. Tests check this ordering; they cannot
-simulate a lost rename. `shutil.rmtree` alone could stop with a build script's
-saved output present and its generated files gone, which Cargo never repairs.
-Discovery, activity, evidence and lock probes skip a recognized holding
-directory, and a later sweep finishes it under the target's lease and mount
-check, without a pressure or age rule. A full disk or quota (`ENOSPC`,
-`EDQUOT`) frees only what Cargo rebuilds: the target and any holding directory
-are synchronized, unit fingerprints are removed and their directories
-synchronized, then incremental directories and the legacy layout's `deps` go,
-and holding is tried once more. With still no room the removal fails, saying
-space was freed and the target remains; `OUT_DIR` is never deleted while
-visible. A failed sync of a directory, which guards moves, stops the removal
-whatever its error number. Every other error stops it too; there is no deletion
-in place.
+synchronizes the target and then the holding directory; if either cannot be
+opened or synchronized, the content stays held and the failure is reported.
+Otherwise a power loss could keep the deletions and lose the renames. Tests
+check this ordering; they cannot simulate a lost rename. `shutil.rmtree` alone
+could stop with a build script's saved output present and its generated files
+gone, which Cargo never repairs. Discovery, activity, evidence and lock probes
+skip a recognized holding directory, and a later sweep finishes it under the
+target's lease and mount check, without a pressure or age rule.
 
-A leftover whose marker is complete also takes its emptied target, and the
-holding directory is removed after the identity files. An incomplete marker was
-never moved behind, so the ordinary rules decide about that parent. A
+A full disk or quota (`ENOSPC`, `EDQUOT`) first finishes every recognized
+holding directory, which deletes the most with the least risk. It then removes
+unit fingerprints and synchronizes their directories, then incremental
+directories and the legacy layout's `deps`, never looking below a name with the
+holding prefix, and tries holding once more. With still no room the removal
+fails, saying space was freed and the target remains; `OUT_DIR` is never
+deleted while visible. A failed sync of a directory, which guards moves, stops
+the removal whatever its error number. Every other error stops it too, and no
+entry is ever deleted in place, not even an empty one that cannot be moved.
+
+A holding directory is ours only with its complete marker; nothing else is
+deleted for its name. A leftover also takes its emptied target, unless that is
+a scan root, and the holding directory is removed after the identity files. A
 leftover's mount check covers the whole target.
 
-The marker's own sync is the exception: nothing has moved, and a full disk may
-first show there, so `ENOSPC` or `EDQUOT` takes the freeing route and any other
-error ends the removal. A kill between the last directory removals can leave an
-empty target directory, which is accepted.
+The marker's own sync is the exception to the sync rule: nothing has moved, and
+a full disk may first show there, so `ENOSPC` or `EDQUOT` takes the freeing
+route and any other error ends the removal. A kill between the last directory
+removals can leave an empty target directory, which is accepted. A kill while a
+holding directory is being made or removed can likewise leave it empty or half
+marked. It holds nothing, Cargo ignores it, and it is left alone: the next
+removal of the target moves it like any other entry. Where the identity files
+had already gone, it stays in the empty target.
 
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active

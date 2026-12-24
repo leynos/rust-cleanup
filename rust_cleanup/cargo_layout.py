@@ -24,7 +24,7 @@ import os
 import stat
 import typing as typ
 
-from rust_cleanup.holding import holding_state
+from rust_cleanup.holding import is_readable_holding
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -164,7 +164,7 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
         If a directory that would provide the evidence cannot be read.
     """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
     profiles = [
-        target / name for name in entries if holding_state(target / name) is None
+        target / name for name in entries if not is_readable_holding(target / name)
     ]
     return any(
         _is_plain_directory(profile)
