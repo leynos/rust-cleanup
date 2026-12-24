@@ -66,7 +66,10 @@ class HeldUnit:
 
 @contextlib.contextmanager
 def held_unit(
-    profile: Path, unit: Path, locks: cabc.Iterable[str]
+    profile: Path,
+    unit: Path,
+    locks: cabc.Iterable[str],
+    acquired: cabc.Callable[[], None] = lambda: None,
 ) -> cabc.Generator[HeldUnit]:
     """Open a profile and a unit of it by handle, holding the profile's locks.
 
@@ -81,13 +84,29 @@ def held_unit(
     try:
         flags = os.O_DIRECTORY | os.O_NOFOLLOW
         descriptors.append(os.open(unit.relative_to(profile), flags, dir_fd=root))
-        with held([profile / name for name in names]):
-            want = {(name, (profile / name).stat().st_ino) for name in names}
-            # A held lock is current while its name still leads to its inode.
-            now = functools.partial(os.scandir, root)
-            yield HeldUnit(
-                lambda: want <= {(e.name, e.inode()) for e in now()}, descriptors[1]
-            )
+        with held([profile / name for name in names]) as locked:
+            acquired()
+            # What is held is the descriptor's file, whatever its name now says.
+            want = {
+                name: (found.st_dev, found.st_ino)
+                for name, found in zip(names, locked, strict=True)
+            }
+
+            def current() -> bool:
+                """Report whether every held lock is still the file at its name.
+
+                Returns
+                -------
+                bool
+                    ``False`` when a name is gone or leads elsewhere.
+                """
+                try:
+                    named = {name: identity(name, root) for name in want}
+                except FileNotFoundError:
+                    return False
+                return want == {n: (i.device, i.inode) for n, i in named.items()}
+
+            yield HeldUnit(current, descriptors[1])
     finally:
         for descriptor in descriptors:
             os.close(descriptor)
@@ -110,6 +129,22 @@ def _unchanged(
     if not ctime:
         now = dataclasses.replace(now, ctime_ns=recorded.ctime_ns)
     return now == recorded
+
+
+def _link_groups(members: dict[str, Identity], last: cabc.Set[str]) -> list[list[str]]:
+    """Group the members by inode, those in ``last`` after the others.
+
+    Returns
+    -------
+    list[list[str]]
+        The groups in removal order; none when one spans both sides of ``last``.
+    """
+    groups: dict[tuple[int, int], list[str]] = {}
+    for name in sorted(members, key=last.__contains__):
+        recorded = members[name]
+        groups.setdefault((recorded.device, recorded.inode), []).append(name)
+    spans = any(0 < len(last.intersection(g)) < len(g) for g in groups.values())
+    return [] if spans else list(groups.values())
 
 
 def remove_members(
@@ -136,13 +171,10 @@ def remove_members(
         return removed
     step("locks-checked", "")
     last = {n for n in members if fingerprint and n.startswith(f"{fingerprint}/")}
-    groups: dict[tuple[int, int], list[str]] = {}
-    for name in sorted(members, key=last.__contains__):
-        recorded = members[name]
-        groups.setdefault((recorded.device, recorded.inode), []).append(name)
-    if any(0 < len(last.intersection(names)) < len(names) for names in groups.values()):
-        return removed
-    for names in groups.values():
+    for names in _link_groups(members, last):
+        # Again before the first of the fingerprint: it decides what is rebuilt.
+        if names[0] in last and not unit.locks_current():
+            break
         if not all(_unchanged(unit, name, members[name]) for name in names):
             break
         for name in names:

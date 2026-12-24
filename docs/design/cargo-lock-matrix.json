@@ -71,6 +71,31 @@
         "build-script",
         "doc-lib"
       ],
+      "kinds_built": {
+        "build": [
+          "lib",
+          "bin",
+          "test-lib",
+          "test-bin",
+          "test-integration-test",
+          "test-bench",
+          "example",
+          "build-script",
+          "run-build-script"
+        ],
+        "check": [
+          "lib",
+          "bin",
+          "test-lib",
+          "test-bin",
+          "test-integration-test",
+          "test-bench",
+          "example",
+          "build-script",
+          "run-build-script"
+        ],
+        "doc": ["doc-lib", "lib", "build-script", "run-build-script"]
+      },
       "preserved_kinds": {
         "run-build-script": "a lost OUT_DIR file is never written again"
       },

@@ -168,3 +168,53 @@ def test_a_link_between_an_output_and_the_fingerprint_preserves_the_unit(
     removed = harness.remove_members(unit, members, fingerprint="fingerprint")
 
     assert not removed, "a unit with a shared link was touched"
+
+
+def test_a_lock_replaced_during_acquisition_is_seen(profile: Path) -> None:
+    """The name must lead to the descriptor held, not to what is there later."""
+
+    def replace() -> None:
+        """Put another file at a lock's name once the locks are held."""
+        (profile / "other").touch()
+        (profile / "other").replace(profile / LOCKS[0])
+
+    with harness.held_unit(profile, profile / "unit", LOCKS, replace) as unit:
+        removed = harness.remove_members(unit, harness.manifest(unit.directory))
+
+    assert not removed, "removed under a lock that is not at its name"
+
+
+def test_locks_lost_after_the_outputs_keep_the_fingerprint(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """The locks are checked again before the first fingerprint file goes."""
+    (profile / "unit/fingerprint").mkdir()
+    (profile / "unit/fingerprint/lib").touch()
+
+    def clean(stage: str, name: str) -> None:
+        """Remove the locks as the last output is about to go."""
+        if name == "output":
+            (profile / LOCKS[0]).unlink()
+
+    removed = harness.remove_members(
+        unit, harness.manifest(unit.directory), clean, fingerprint="fingerprint"
+    )
+
+    assert removed == ["output"], "the fingerprint went under lost locks"
+
+
+def test_an_outside_link_made_inside_the_window_is_not_seen(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """After the group check, later names are not held to their change time."""
+    os.link(profile / "unit/output", profile / "unit/twin")
+    members = harness.manifest(unit.directory)
+
+    def uplift(stage: str, name: str) -> None:
+        """Link the inode outside the unit, after the group was checked."""
+        if stage == "member-checked" and name == next(iter(members)):
+            os.link(profile / "unit" / name, profile / "uplifted")
+
+    removed = harness.remove_members(unit, members, uplift)
+
+    assert sorted(removed) == ["output", "twin"], "the window closed; update A3"

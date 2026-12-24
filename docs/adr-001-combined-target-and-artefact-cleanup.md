@@ -321,8 +321,9 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 >
 > - removes relative to directory handles, with the group's own directories
 >   opened by handle too;
-> - checks that every held lock is still the file at its name before each group,
->   and again before that group's fingerprint is removed;
+> - checks that every held lock is still the file at its name, comparing device
+>   and inode with those of the descriptor held, before each group and again
+>   before that group's fingerprint is removed;
 > - in both layouts, checks each member's identity (device, inode, size,
 >   modification time, and change time, as the manifest records them)
 >   immediately before its unlink;
@@ -343,8 +344,8 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > witnesses show, for its kind, that with any one of its removed files missing
 > the next build either restores it or succeeds without it. A kind with no such
 > witness is preserved, with its own reason. Outputs are removed before the
-> fingerprint, so that an eligible unit stopped partway is one a later build
-> recovers.
+> fingerprint, and in an order witnessed to leave, after each removal, a unit
+> that a later build recovers.
 >
 > The guarantee is this, and no more: a build that takes no lock may lose an
 > output and fail, but a later ordinary build recovers without a manual clean.
@@ -365,8 +366,17 @@ rewrite in that time that restores size and modification time is not seen on
 the second and later names. The change time read after our own unlink is never
 recorded, which would accept such a rewrite as the new truth. A name outside
 the unit, such as an uplifted output, that another process adds or removes
-still moves the change time and preserves the unit. Legacy build script units
-hold such a pair (`build-script-build` and its hashed name).
+moves the change time. Before the group check that preserves the unit; inside
+the window it is not seen, and the group's remaining names are removed. Legacy
+build script units hold such a pair (`build-script-build` and its hashed name).
+A group is therefore removed whole when nothing intrudes, and may not be when
+something does.
+
+**Witnessed order.** Members are removed in path order, outputs before
+fingerprint files, a link group together at the place of its first name. On
+every certified row, for every eligible unit, an ordinary build recovered after
+each removal in that order, and after its emptied directories were removed. Any
+other order is unwitnessed.
 
 **Witnessed kinds.** On Linux, on every certified row, a unit of each of these
 kinds recovered from the loss of any one of its files: `lib` (including

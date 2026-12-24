@@ -4,11 +4,17 @@ A kind is eligible for partial removal only if, with any one of its files
 missing, the next command restores it or succeeds without it.
 """
 
+import contextlib
+import typing as typ
+
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 import removal_harness as harness
 from cargo_witness_profile import lock_names
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
 COMMANDS = pytest.mark.parametrize(
@@ -27,7 +33,10 @@ def _workspace(row: dict, crate: support.Crate, command: tuple[str, ...]) -> lis
     removal.write_workspace(crate.path)
     crate.cargo(*command)
     found = removal.units(crate.profile())
-    assert found, support.advice(row["cargo"])
+    # Every claimed kind must be here before a loop over them can prove anything.
+    built = support.EVERY_ROW["partial_removal"]["kinds_built"][command[0]]
+    missing = set(built) - {unit.kind for unit in found}
+    assert not missing, f"{command[0]} built no {missing}"
     return found
 
 
@@ -75,10 +84,6 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
     recorded = support.EVERY_ROW["partial_removal"]
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, removal.BUILD)
-        assert {unit.kind for unit in found} == {
-            *recorded["eligible_kinds"],
-            *recorded["preserved_kinds"],
-        } - {"doc-lib"}, "a kind was not built"
         saved = removal.save(crate)
         for unit in found:
             fingerprint = unit.fingerprint
@@ -124,6 +129,63 @@ def test_the_protocol_removes_every_eligible_unit_completely(
     # The legacy build script unit holds a hard-linked pair: keep it covered.
     if row["layout"] == "legacy" and command == removal.BUILD:
         assert linked, "no unit held a link group"
+
+
+class _StoppedError(Exception):
+    """Raised to stop the protocol before its next unlink."""
+
+
+def _remove_first(profile: Path, names: list[str], count: int, inside: str) -> None:
+    """Run the protocol over a unit, stopping after ``count`` removals."""
+    checked: list[str] = []
+
+    def stop(stage: str, name: str) -> None:
+        """Stop before the unlink that would be one too many.
+
+        Raises
+        ------
+        _StoppedError
+            Once ``count`` members have gone.
+        """
+        if stage == "member-checked":
+            checked.append(name)
+            if len(checked) > count:
+                raise _StoppedError
+
+    with harness.held_unit(profile, profile, lock_names(profile)) as held:
+        members = {n: harness.identity(n, held.directory) for n in names}
+        with contextlib.suppress(_StoppedError):
+            harness.remove_members(held, members, stop, fingerprint=inside)
+
+    assert sum(not (profile / n).exists() for n in names) == count, "not that prefix"
+
+
+@COMMANDS
+@support.ROWS
+def test_every_prefix_the_protocol_leaves_is_recovered(
+    row: dict, command: tuple[str, ...]
+) -> None:
+    """Stopped after any removal, in its own order, an ordinary build recovers."""
+    with support.probe_crate(support.require(row["cargo"])) as crate:
+        found = _workspace(row, crate, command)
+        profile = crate.profile()
+        saved = removal.save(crate)
+        for unit in _eligible(row, found):
+            names = [str(path.relative_to(profile)) for path in unit.members]
+            inside = str(unit.fingerprint.relative_to(profile))
+            for count in range(1, len(names) + 1):
+                removal.restore(crate, saved)
+                _remove_first(profile, names, count, inside)
+
+                assert removal.builds(crate, command), f"{unit.kind} after {count}"
+
+            # The last step of a complete removal: its directories, once empty.
+            removal.restore(crate, saved)
+            _remove_first(profile, names, len(names), inside)
+            for directory in sorted({p.parent for p in unit.members}, reverse=True):
+                if not any(directory.iterdir()):
+                    directory.rmdir()
+            assert removal.builds(crate, command), f"{unit.kind} without directories"
 
 
 @support.ROWS

@@ -1008,8 +1008,8 @@ on the default. This changes no build-tree lease state, registry format,
 build-tree lease identity, or launcher behaviour.
 
 Partial removal takes only units of a kind that real-Cargo witnesses show to
-recover: with any one removed file missing, the next build restores it or
-succeeds without it
+recover: with any one removed file missing, or with any leading part of the
+removal order done, the next build succeeds
 ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
 Every other unit is preserved, with its own reason. Build script run units are
 preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
@@ -1017,7 +1017,9 @@ Units holding split debug information are preserved too, being unwitnessed. A
 member's identity includes its change time. Members of one unit that share an
 inode form a link group, checked in full before its first unlink; its later
 names are then checked without the change time, which leaves a window from the
-group check to the last unlink.
+group check to the last unlink. Held locks are compared by the device and inode
+of the descriptor held, before each group and again before the first of its
+fingerprint files.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial

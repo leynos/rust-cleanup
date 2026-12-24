@@ -83,6 +83,10 @@ Counted against `roadmap-1-1-2`, excluding this file.
   table witnesses.
 - [x] (2026-12-24) Link groups: the protocol no longer stops on its own
   unlink, witnessed over every eligible unit on every certified row.
+- [x] (2026-12-24) Second assessment: every prefix of the removal order
+  witnessed, locks compared with the held descriptors and rechecked before the
+  fingerprint, claimed kinds required of the fixture, the outside-link window
+  stated, and the protocol's invariants tested over generated cases.
 
 ## Surprises & discoveries
 
@@ -214,6 +218,9 @@ Approved by the desk under delegated authority, 2026-12-24.
   1,500 for the assessment repairs, and 1,650 for the link groups.
 - D12. (2026-12-24, desk) Keep change time, and remove members that share an
   inode as a link group (ADR 001 A3).
+- D13. (2026-12-24, desk) The test limit is 1,950 net lines, for the evidence
+  the second assessment asked for: removal prefixes, lock identity, required
+  kinds, the outside-link window, and a property test of the protocol.
 - The diff against `roadmap-1-1-2` also holds `main`'s mount protection (#81),
   brought in by the merge commit. The tolerances are measured without it, and
   it leaves the diff when #82 lands.
