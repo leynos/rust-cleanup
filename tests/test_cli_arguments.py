@@ -5,8 +5,9 @@ it: which spellings are accepted, what each one means, and which mistakes end
 as a usage error with status 2 and a message on standard error. They run
 ``rust_cleanup.cli.main`` with the sweep, the lock, and the configuration
 loader replaced by recorders, so the parser is the only thing under test. They
-were written against the argparse parser and must keep passing unchanged for
-any parser that replaces it.
+were written against the argparse parser and must keep passing for any parser
+that replaces it; a case marked DELIBERATE CHANGE records where Cyclopts
+differs on purpose.
 """
 
 import contextlib
@@ -81,17 +82,13 @@ def test_a_path_after_the_separator_is_never_an_option(
     assert seen.roots is None, "a sweep ran for a missing path"
 
 
-def test_a_lone_dash_is_not_a_path(invoke: cabc.Callable[..., Observed]) -> None:
-    """DELIBERATE CHANGE: a single ``-`` is a usage error, not a missing path.
-
-    argparse took it as a positional and the run then failed with status 1
-    because no such directory exists; Cyclopts rejects it as an option. Both
-    fail before anything runs.
-    """
+def test_a_lone_dash_is_a_path(invoke: cabc.Callable[..., Observed]) -> None:
+    """A single ``-`` names a directory, so without one the run fails."""
     seen = invoke("-")
 
-    assert seen.status == USAGE_ERROR, seen.stderr
-    assert seen.roots is None, "a sweep ran for a lone dash"
+    assert seen.status == 1, "a lone dash was not read as a path"
+    assert "Path does not exist" in seen.stderr, "the missing path was not reported"
+    assert seen.roots is None, "a sweep ran for a missing path"
 
 
 @pytest.mark.parametrize(
@@ -345,6 +342,25 @@ def test_trust_output_refuses_a_sweep_path_beside_it(
     assert seen.status == USAGE_ERROR, seen.stderr
     assert "--trust-output" in seen.stderr, "the message did not name the option"
     assert seen.roots is None, "a sweep ran beside enrolment"
+
+
+@pytest.mark.parametrize("text", ["none", "null"])
+def test_a_value_spelled_like_nothing_is_taken_literally(text: str) -> None:
+    """A directory or value named ``none`` or ``null`` is not an absent one."""
+    parsed = parse_arguments([
+        "--trust-output",
+        text,
+        "--normal-stale-after",
+        text,
+        "--config",
+        text,
+        text,
+    ])
+
+    assert parsed.trust_output == (text,), "the trusted path was dropped"
+    assert parsed.overrides.normal_stale_after == text, "the value was dropped"
+    assert parsed.config == Path(text), "the configuration path was dropped"
+    assert parsed.paths == (Path(text),), "the scan path was dropped"
 
 
 @settings(max_examples=200, deadline=None)

@@ -14,32 +14,36 @@
   Parameters:
     --dry-run, -n: Report without deleting [default: False]
     --verbose, -v: Print per-target detail [default: False]
-    --config: TOML configuration path
-    --trust-output: Record PATH as verified Cargo output and exit without 
+    --config PATH: TOML configuration path
+    --trust-output PATH: Record PATH as verified Cargo output and exit without 
   sweeping; repeat the flag 
     for several paths. The record still requires revalidation before any deletion
-    --normal-stale-after: Normal-mode inactivity cutoff, for example 2h
-    --pressure-enter-percent: Used-capacity percentage that enters pressure mode
-    --pressure-exit-percent: Used-capacity percentage that recovers from pressure 
+    --normal-stale-after DURATION: Normal-mode inactivity cutoff, for example 2h
+    --pressure-enter-percent INT: Used-capacity percentage that enters pressure 
   mode
-    --pressure-stale-after: Pressure-mode inactivity cutoff, for example 10m
-    --critical-enter-percent: Used-capacity percentage that enters critical mode
-    --critical-exit-percent: Used-capacity percentage that recovers from critical 
+    --pressure-exit-percent INT: Used-capacity percentage that recovers from 
+  pressure mode
+    --pressure-stale-after DURATION: Pressure-mode inactivity cutoff, for example 
+  10m
+    --critical-enter-percent INT: Used-capacity percentage that enters critical 
   mode
-    --critical-stale-after: Critical-mode inactivity cutoff, for example 2m
+    --critical-exit-percent INT: Used-capacity percentage that recovers from 
+  critical mode
+    --critical-stale-after DURATION: Critical-mode inactivity cutoff, for example 
+  2m
   
-  
-  '''
-# ---
-# name: test_usage_errors_are_stable[dash]
-  '''
-  rust-cleanup: error: Unknown option: -. Did you mean -v?
   
   '''
 # ---
 # name: test_usage_errors_are_stable[long]
   '''
   rust-cleanup: error: Unknown option: --bogus. Did you mean --verbose?
+  
+  '''
+# ---
+# name: test_usage_errors_are_stable[short]
+  '''
+  rust-cleanup: error: Unknown option: -x.
   
   '''
 # ---

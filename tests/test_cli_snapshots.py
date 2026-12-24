@@ -39,14 +39,14 @@ def test_help_text_is_stable(
     assert seen.stdout == snapshot, "the help text changed"
 
 
-@pytest.mark.parametrize("argv", [("--bogus", "root"), ("-",)], ids=["long", "dash"])
+@pytest.mark.parametrize("argv", [("--bogus", "root"), ("-x",)], ids=["long", "short"])
 def test_usage_errors_are_stable(
     invoke: cabc.Callable[..., Observed],
     snapshot: SnapshotAssertion,
     monkeypatch: pytest.MonkeyPatch,
     argv: tuple[str, ...],
 ) -> None:
-    """An unknown long option and a lone dash print one stable message."""
+    """An unknown long or short option prints one stable message."""
     _fix_terminal_width(monkeypatch)
     seen = invoke(*argv)
 

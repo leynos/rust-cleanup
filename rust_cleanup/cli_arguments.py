@@ -8,12 +8,13 @@ sweep) stays in :mod:`rust_cleanup.cli`, which imports this module only when it
 runs a command, so importing the package for its library API or for the lease
 launcher does not pay for Cyclopts.
 
-The grammar is the one argparse offered, deliberately: the same option names
-and short forms, positional paths, ``--`` ending the options, ``--name=value``,
-bundled short flags, and a repeated option keeping its last value. Cyclopts'
-own additions that would change that grammar are switched off: there is no
-``--version`` flag, no ``--no-<flag>`` negation, and no environment-variable
-configuration. Configuration files are read by
+The grammar follows the one argparse offered, apart from the deliberate changes
+ADR 005 lists: the same option names and short forms, positional paths, ``--``
+ending the options, ``--name=value``, bundled short flags, a repeated scalar
+option keeping its last value, and repeated ``--trust-output`` keeping every
+path. Cyclopts' own additions that would add to that grammar are switched off:
+there is no ``--version`` flag, no ``--no-<flag>`` negation, and no
+environment-variable configuration. Configuration files are read by
 :mod:`rust_cleanup.config_loading`, not by Cyclopts.
 """
 
@@ -96,7 +97,9 @@ class RunOptions:
             name=("--verbose", "-v"), negative=(), help="Print per-target detail"
         ),
     ] = False
-    config: typ.Annotated[Path | None, Parameter(help="TOML configuration path")] = None
+    config: typ.Annotated[
+        Path | None, Parameter(help="TOML configuration path", metavar="PATH")
+    ] = None
     trust_output: typ.Annotated[
         list[str] | None,
         Parameter(
@@ -105,6 +108,7 @@ class RunOptions:
                 "sweeping; repeat the flag for several paths. The record still "
                 "requires revalidation before any deletion"
             ),
+            metavar="PATH",
             negative=(),
             show_default=False,
         ),
@@ -139,7 +143,9 @@ class PolicyOverrides:
 
     normal_stale_after: typ.Annotated[
         str | None,
-        Parameter(help="Normal-mode inactivity cutoff, for example 2h"),
+        Parameter(
+            help="Normal-mode inactivity cutoff, for example 2h", metavar="DURATION"
+        ),
     ] = None
     pressure_enter_percent: typ.Annotated[
         _Percent,
@@ -151,7 +157,9 @@ class PolicyOverrides:
     ] = None
     pressure_stale_after: typ.Annotated[
         str | None,
-        Parameter(help="Pressure-mode inactivity cutoff, for example 10m"),
+        Parameter(
+            help="Pressure-mode inactivity cutoff, for example 10m", metavar="DURATION"
+        ),
     ] = None
     critical_enter_percent: typ.Annotated[
         _Percent,
@@ -163,7 +171,9 @@ class PolicyOverrides:
     ] = None
     critical_stale_after: typ.Annotated[
         str | None,
-        Parameter(help="Critical-mode inactivity cutoff, for example 2m"),
+        Parameter(
+            help="Critical-mode inactivity cutoff, for example 2m", metavar="DURATION"
+        ),
     ] = None
 
 
@@ -205,8 +215,8 @@ _app = App(
     exit_on_error=False,
     print_error=False,
     result_action="return_value",
-    # argparse kept the last of a repeated option, so scripts that append
-    # overrides to a base command line keep working.
+    # argparse kept the last of a repeated scalar option, so scripts that append
+    # overrides to a base command line keep working. A list option collects.
     default_parameter=Parameter(allow_repeating=True),
 )
 
