@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval)
+Status: IN PROGRESS (approved with changes, 2026-12-24)
 
 Branch: `roadmap-1-2-1`, based on `roadmap-1-1-2`.
 
@@ -44,6 +44,7 @@ Counted against `roadmap-1-1-2`, excluding this file.
 - Data, configuration, and workflow files: more than 250 net lines.
 - Other documentation: more than 120 net lines.
 - A witness that contradicts ADR 001 beyond what D1 covers: stop and report.
+- The additions approved with the plan do not raise any limit.
 - A new runtime or test dependency: stop and report.
 
 ## Risks
@@ -63,7 +64,8 @@ Counted against `roadmap-1-1-2`, excluding this file.
 ## Progress
 
 - [x] (2026-12-24) Reconnaissance and first draft.
-- [ ] Plan approved.
+- [x] (2026-12-24) Plan approved with changes; 1.1.2 assessment repairs
+  merged in.
 - [ ] `EP-M1` harness, toolchain handling, and blocking witnesses.
 - [ ] `EP-M2` conditional-lock, clean, `--target`, and build-directory cases.
 - [ ] `EP-M3` matrix, certified set, CI job, and documentation.
@@ -93,22 +95,32 @@ Measured before drafting, on Linux with a one-package crate:
 
 ## Decision log
 
-Proposals until approved.
+Approved by the desk under delegated authority, 2026-12-24.
 
-- D1. **Full `cargo clean`.** ADR 001 admits a set only if it excludes every
-  writer of every admitted row, and roadmap 1.2.1 asks for `clean` to block. It
-  does not. Deleting alongside a clean is harmless in itself. The hazard is
-  what follows: clean removes the lock files, a new build creates new ones, and
-  a cleaner still holding the old, unlinked files no longer excludes it.
-  Proposed: (a) record full `clean` as a remover that no lock excludes, not a
-  writer under the rule; (b) require of roadmap 3.1.1 that every removal is
-  made relative to the profile directory handle opened when the locks were
-  taken, and that each held lock is still the file at its name before a group
-  starts. A recreated profile is then a different directory and is never
-  touched. This task demonstrates (b) with a harness. It needs an ADR 001
-  amendment (A3) and a roadmap wording change. Rejected: certifying nothing,
-  which ends partial cleanup; relying on process inspection alone, which has a
-  window. **Needs approval, probably the user's.**
+- D1. **A remover that takes no lock**: a full `cargo clean`, `rm -rf target`,
+  or any other tool. The protection must not depend on knowing which one ran.
+  ADR 001 admits a set only if it excludes every writer of every admitted row,
+  and roadmap 1.2.1 asks for `clean` to block. It does not. Deleting alongside
+  a remover is harmless in itself. The hazard is what follows: the lock files
+  go, a new build creates new ones, and a cleaner still holding the old,
+  unlinked files no longer excludes it. The profile directory handle alone is
+  not enough, because an interrupted remover can take the lock files and leave
+  the directory, so a new build works in the directory the cleaner holds open.
+  Amendment A3 to ADR 001 records such a remover as outside the writer rule and
+  requires of roadmap 3.1.1:
+  - removal relative to directory handles, with the group's own directories
+    opened by handle too;
+  - a check that every held lock is still the file at its name before each
+    group, and again before that group's fingerprint is removed;
+  - for members in shared legacy directories, a check of each member's identity
+    immediately before its unlink.
+
+  A failed check keeps what remains of the group, with
+  `revalidation-changed`, and ends work in that profile. A window remains
+  between a check and the unlink that follows it: a member replaced inside it
+  is removed. This task demonstrates the rule with a harness. Rejected:
+  certifying nothing, which ends partial cleanup; relying on process inspection
+  alone, which has a wider window.
 - D2. **Versions.** Certify rows for the latest patch of every stable minor
   from 1.96 to the current stable, so the range has no gaps:
 
@@ -122,7 +134,10 @@ Proposals until approved.
 | 1.100.1 | row              | current stable; first default per-unit layout     |
 
   1.95 is not witnessed and gets no row. If 1.97.1 lacks a lock, it gets no row
-  either. Nightlies are never certified. **Needs approval.**
+  either. No nightly is certified. The runtime recognizes lock names, not
+  versions, so a nightly that writes the same three names will pass the guard;
+  the matrix and design §11.6 say so plainly. The measured 1.98.0 nightly is
+  kept as an observation, marked not certified.
 
 - D3. **Where the result lives.** `docs/design/cargo-lock-matrix.json` records
   the rows; `CERTIFIED_LOCKS`, a `LockSet` in
@@ -162,7 +177,8 @@ command succeeds after release.
 - INV-EXCLUDE: for every row and writer command, holding the required set
   excludes it. Commands: `check`, `check --tests`, `clippy`, `build`, `test`,
   `test --no-run`, `doc`, `clean -p`; each plain and with `--target` set to the
-  host triple (no extra standard library needed).
+  host triple (no extra standard library needed). The current stable also runs
+  `run` and `build --release`.
 - INV-SINGLE: which single lock blocks which command is recorded, not assumed.
 - INV-LATE: starting from a `check`-only profile (no `.cargo-artifact-lock`),
   with the required locks held, `build`, `test`, and `doc` change nothing. The
@@ -170,10 +186,15 @@ command succeeds after release.
   it while waiting. Repeated 20 times for the current stable, since it is a
   race.
 - INV-BUILDDIR: with `build.build-dir`, neither directory's profile presents
-  the required set, so both are `unsupported`; recorded by lock names.
-- INV-CLEAN: full `clean` is not blocked (recorded). Then, with locks held by
-  handle: clean, rebuild, and remove a unit relative to the old profile handle;
-  every file of the new build survives.
+  the required set, so both are `unsupported`; recorded by lock names. Design
+  §11.6 says such setups get no partial cleanup for now.
+- INV-CLEAN: full `clean` is not blocked (recorded), and whether
+  `clean --release`, `clean --profile`, and `clean --doc` wait is measured and
+  recorded. With locks held: clean, rebuild, and remove a unit relative to the
+  old handles; every file of the new build survives. Interrupted clean: the
+  lock files are removed and recreated while the profile directory survives;
+  the check of the held locks fails before anything is removed, and every file
+  of the new build survives.
 - INV-LAYOUT: each row's observed layout matches the matrix.
 - INV-RECORD: the matrix, `CERTIFIED_LOCKS`, and design §11.6 agree.
 
@@ -182,8 +203,9 @@ unrelated file locked it does not wait; a candidate set lacking
 `.cargo-build-lock` must fail INV-EXCLUDE for a command that only needs it, or
 the matrix must say no such command was found.
 
-Not proved: other operating systems, other filesystems, `cargo run`,
-`cargo fix`, custom profiles, and third-party tools that write targets. These
+Not proved: other operating systems, other filesystems, `cargo fix`, custom
+profiles, `cargo run` outside the current stable, and third-party tools that
+write targets. These
 are listed in the matrix as unwitnessed.
 
 ## Plan of work
@@ -217,8 +239,9 @@ D4 and report it.
   so a download happens only on a cache miss, `required` mode. Runs on pull
   requests that touch the matrix, the vocabulary, or the witnesses, and weekly.
   The weekly run adds current `stable` and fails if it differs from the newest
-  row, without certifying it.
-- Design §11.6 table, ADR 001 A3 if approved, roadmap 1.2.1 and 3.1.1, and the
+  row, without certifying it; the failure message says what to do. Actions are
+  pinned by commit, permissions are read-only, and every job has a timeout.
+- Design §11.6 table, ADR 001 A3, roadmap 1.2.1 and 3.1.1, and the
   developers' guide.
 
 ## Milestones and plateaus
@@ -266,3 +289,7 @@ The reconnaissance scripts are kept outside the repository.
 ## Revision note
 
 - 2026-12-24: first draft.
+- 2026-12-24: approved. A3 covers any remover that takes no lock and requires
+  repeated lock and member checks; `run` and a release build join the current
+  stable's witnesses; the nightly gap and the separate build directory are
+  stated in design §11.6; CI requirements added.
