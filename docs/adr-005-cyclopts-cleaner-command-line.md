@@ -68,7 +68,9 @@ arguments mean and imports the parser module only when `main` runs, so
   `--version` and no `--no-<flag>` negation. A repeated scalar option keeps its
   last value, and repeated `--trust-output` keeps every path, both as before.
   Percentages keep Python's `int` strictness through a converter, because
-  Cyclopts' default would round `1.5` and accept `0x10`.
+  Cyclopts' default would round `1.5` and accept `0x10`. The converter sees
+  every occurrence of a percentage option, so an earlier bad value is refused
+  even when a later one is good; Cyclopts would otherwise drop it unread.
 - Usage errors are reported on standard error as `rust-cleanup: error: ...` and
   exit 2; help goes to standard output and exits 0. Both end as `SystemExit`,
   as before.

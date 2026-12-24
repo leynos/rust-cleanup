@@ -11,10 +11,11 @@ launcher does not pay for Cyclopts.
 The grammar follows the one argparse offered, apart from the deliberate changes
 ADR 005 lists: the same option names and short forms, positional paths, ``--``
 ending the options, ``--name=value``, bundled short flags, a repeated scalar
-option keeping its last value, and repeated ``--trust-output`` keeping every
-path. Cyclopts' own additions that would add to that grammar are switched off:
-there is no ``--version`` flag, no ``--no-<flag>`` negation, and no
-environment-variable configuration. Configuration files are read by
+option keeping its last value (with every occurrence still checked), and
+repeated ``--trust-output`` keeping every path. Cyclopts' own additions that
+would add to that grammar are switched off: there is no ``--version`` flag, no
+``--no-<flag>`` negation, and no environment-variable configuration.
+Configuration files are read by
 :mod:`rust_cleanup.config_loading`, not by Cyclopts.
 """
 
@@ -35,37 +36,56 @@ if typ.TYPE_CHECKING:
 
 
 def _decimal_percent(_target: object, tokens: cabc.Sequence[Token]) -> int:
-    """Convert a percentage exactly as Python's ``int`` does.
+    """Convert a percentage option, checking every occurrence of it.
 
-    Cyclopts' own integer coercion also accepts ``1.5`` (rounding it) and
-    ``0x10``. A percentage that silently changes value is worse than one that is
-    refused, so this keeps the strictness the command line always had.
+    Each occurrence must be a decimal integer exactly as Python's ``int`` reads
+    one, and the last one wins. Cyclopts' own integer coercion also accepts
+    ``1.5`` (rounding it) and ``0x10``, and a percentage that silently changes
+    value is worse than one that is refused.
 
     Parameters
     ----------
     _target : object
         The annotated type; unused because the target is always ``int``.
     tokens : collections.abc.Sequence[cyclopts.Token]
-        The option's value tokens.
+        The value of every occurrence of the option, in order.
 
     Returns
     -------
     int
-        The parsed percentage. Text that is not a decimal integer raises
-        :class:`ValueError`, which Cyclopts reports as a usage error naming the
-        option.
+        The last percentage given.
+
+    Raises
+    ------
+    cyclopts.CoercionError
+        If any occurrence is not a decimal integer. It carries that token, so
+        the usage error names the option and shows the refused text.
 
     Examples
     --------
     >>> class _Token:
-    ...     value = "7_0"
-    >>> _decimal_percent(int, [_Token()])
+    ...     def __init__(self, value):
+    ...         self.value = value
+    >>> _decimal_percent(int, [_Token("60"), _Token("7_0")])
     70
     """
-    return int(tokens[-1].value)
+    values: list[int] = []
+    for token in tokens:
+        try:
+            values.append(int(token.value))
+        except ValueError as error:
+            raise cyclopts.CoercionError(msg=str(error), token=token) from error
+    return values[-1]
 
 
-type _Percent = typ.Annotated[int | None, Parameter(converter=_decimal_percent)]
+# Cyclopts drops all but the last occurrence of a scalar option before it
+# converts, so an earlier bad value would never be seen. ``n_tokens=-1`` makes
+# it keep every occurrence while each one still takes a single word. That also
+# appends ``...`` to the help's type name, so the name is given explicitly.
+type _Percent = typ.Annotated[
+    int | None,
+    Parameter(converter=_decimal_percent, n_tokens=-1, metavar="INT"),
+]
 
 
 @Parameter(name="*")
