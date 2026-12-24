@@ -66,31 +66,51 @@ def _take(route: str, target: Path, root: Path) -> None:
             raise
 
 
-def _record_order(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """Log every directory sync, unlink and recursive removal.
+def _record_order(
+    target: Path, monkeypatch: pytest.MonkeyPatch
+) -> list[tuple[str, Path]]:
+    """Log the directory syncs, unlinks and recursive removals inside ``target``.
+
+    A sweep also writes its own state elsewhere, which differs between
+    machines, so nothing outside the target is logged.
 
     Returns
     -------
-    list[tuple[str, str]]
+    list[tuple[str, Path]]
         ``(step, path)`` in the order they happen.
     """
-    log: list[tuple[str, str]] = []
+    log: list[tuple[str, Path]] = []
     fsync, unlink, rmtree = os.fsync, os.unlink, shutil.rmtree
+
+    def note(step: str, path: Path) -> None:
+        """Log one step when it is inside the target."""
+        if path.is_relative_to(target):
+            log.append((step, path))
+
+    def opened(descriptor: int) -> Path:
+        """Name what a descriptor is open on.
+
+        Returns
+        -------
+        Path
+            Its path.
+        """
+        return Path(f"/proc/self/fd/{descriptor}").readlink()
 
     def sync(descriptor: int) -> None:
         """Log a directory sync."""
         if stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            log.append(("sync", str(Path(f"/proc/self/fd/{descriptor}").readlink())))
+            note("sync", opened(descriptor))
         fsync(descriptor)
 
     def remove(path: str, *, dir_fd: int | None = None) -> None:
         """Log an unlink."""
-        log.append(("delete", str(path)))
+        note("delete", Path(path) if dir_fd is None else opened(dir_fd) / path)
         unlink(path, dir_fd=dir_fd)
 
     def remove_tree(path: Path) -> None:
         """Log a recursive removal."""
-        log.append(("delete", str(path)))
+        note("delete", path)
         rmtree(path)
 
     monkeypatch.setattr(os, "fsync", sync)
@@ -106,14 +126,16 @@ def test_both_directories_are_synced_before_anything_held_is_deleted(
     """A deletion must not outlive the renames that made it safe."""
     target = make_target(tmp_path)
     _arrange(route, target, monkeypatch)
-    log = _record_order(monkeypatch)
+    log = _record_order(target, monkeypatch)
 
     _take(route, target, tmp_path)
 
-    first = next(index for index, (step, _) in enumerate(log) if step == "delete")
-    synced = [path for step, path in log[:first] if step == "sync"]
-    assert synced[0] == str(target), "the parent holds the old names"
-    assert Path(synced[1]).parent == target, "the holding directory has the new ones"
+    steps = [step for step, _ in log]
+    assert steps[:3] == ["sync", "sync", "delete"], f"wrong order: {log}"
+    assert log[0][1] == target, f"the parent holds the old names: {log}"
+    holding = log[1][1]
+    assert holding.name.startswith(HOLDING_PREFIX), f"then the new ones: {log}"
+    assert log[2][1].is_relative_to(holding), f"only held content goes: {log}"
 
 
 @pytest.mark.parametrize("route", ROUTES)
