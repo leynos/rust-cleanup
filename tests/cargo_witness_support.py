@@ -7,18 +7,21 @@ probe crate has no dependencies.
 
 import contextlib
 import dataclasses
-import fcntl
 import functools
 import json
+import operator
 import os
 import selectors
 import shutil
+import signal
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs resolved toolchain binaries without a shell.
+import tempfile
 import time
 import typing as typ
 from pathlib import Path
 
 import pytest
+from cargo_witness_profile import held, is_locked, lock_names, snapshot
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -34,8 +37,6 @@ EVERY_ROW = MATRIX["every_row"]
 # A command that has neither exited nor started waiting by then has hung.
 DEADLINE_SECONDS = 120.0
 _WAITING = b"Blocking waiting for file lock"
-
-type Snapshot = dict[str, tuple[int, int, int]]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -62,16 +63,33 @@ class Witness:
 
 
 def rows() -> list[dict[str, typ.Any]]:
-    """Return the matrix rows, and the extra toolchain's when one is named.
+    """Return the certified rows, and the extra toolchain's when one is named.
 
     Returns
     -------
     list[dict[str, typ.Any]]
         The extra toolchain is held to the newest row.
     """
+    certified = MATRIX["certified_rows"]
+    listed = [seen for seen in MATRIX["observed"] if seen["cargo"] in certified]
     extra = os.environ.get(EXTRA_VARIABLE)
-    listed = list(MATRIX["rows"])
     return listed + ([listed[-1] | {"cargo": extra}] if extra else [])
+
+
+def uncertified() -> list[dict[str, typ.Any]]:
+    """Return the observed versions that have no certified row.
+
+    Returns
+    -------
+    list[dict[str, typ.Any]]
+        Their observations.
+    """
+    certified = MATRIX["certified_rows"]
+    return [seen for seen in MATRIX["observed"] if seen["cargo"] not in certified]
+
+
+# One case per certified row, named by its version.
+ROWS = pytest.mark.parametrize("row", rows(), ids=operator.itemgetter("cargo"))
 
 
 def advice(version: str) -> str:
@@ -124,29 +142,27 @@ def installed(name: str) -> Toolchain | None:
     rustup = shutil.which("rustup")
     if rustup is None:
         return None
-    environment = os.environ | {"RUSTUP_AUTO_INSTALL": "0"}
-    paths = []
-    for tool in ("cargo", "rustc"):
-        found = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed rustup query, no shell.
-            [rustup, "which", "--toolchain", name, tool],
-            capture_output=True,
-            check=False,
-            env=environment,
-            text=True,
-            timeout=DEADLINE_SECONDS,
-        )
-        if found.returncode:
-            return None
-        paths.append(Path(found.stdout.strip()))
+    found = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed rustup query, no shell.
+        [rustup, "which", "--toolchain", name, "cargo"],
+        capture_output=True,
+        check=False,
+        env=os.environ | {"RUSTUP_AUTO_INSTALL": "0"},
+        text=True,
+        timeout=DEADLINE_SECONDS,
+    )
+    if found.returncode:
+        return None
+    cargo = Path(found.stdout.strip())
+    rustc = cargo.with_name("rustc")
     version = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - resolved rustc, no shell.
-        [str(paths[1]), "-vV"],
+        [str(rustc), "-vV"],
         capture_output=True,
         check=True,
         text=True,
         timeout=DEADLINE_SECONDS,
     ).stdout
     host = next(line for line in version.splitlines() if line.startswith("host: "))
-    return Toolchain(name, paths[0], paths[1], host.removeprefix("host: "))
+    return Toolchain(name, cargo, rustc, host.removeprefix("host: "))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -159,17 +175,15 @@ class Crate:
 
     @classmethod
     def create(
-        cls, name: str, toolchain: Toolchain, build_dir: str = "target"
+        cls, path: Path, toolchain: Toolchain, build_dir: str = "target"
     ) -> Crate:
-        """Write a fresh crate below the witness directory.
+        """Write a crate into an empty directory.
 
         Returns
         -------
         Crate
             A crate with a library, a binary, and one test.
         """
-        path = WORK / name
-        shutil.rmtree(path, ignore_errors=True)
         (path / "src").mkdir(parents=True)
         (path / "Cargo.toml").write_text(
             '[package]\nname = "probe"\nversion = "0.0.0"\nedition = "2021"\n'
@@ -204,7 +218,9 @@ class Crate:
         """Start one offline Cargo command with a minimal environment.
 
         The target and build directories are always given, so that a user's
-        Cargo configuration cannot move them.
+        Cargo configuration cannot move them. ``build.target`` cannot be
+        overridden that way; :meth:`cargo` detects it. Cargo leads its own
+        session, so that it and its compilers can be stopped together.
 
         Returns
         -------
@@ -228,6 +244,7 @@ class Crate:
             env=environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
+            start_new_session=True,
         )
 
     def cargo(self, *arguments: str) -> None:
@@ -236,80 +253,52 @@ class Crate:
         Raises
         ------
         RuntimeError
-            If the command fails or waits for a profile lock.
+            If the command fails, waits for a profile lock, or writes elsewhere
+            because a configuration file sets ``build.target``.
         """
         process = self.start(arguments)
-        output = process.communicate(timeout=DEADLINE_SECONDS)[0]
+        try:
+            output = process.communicate(timeout=DEADLINE_SECONDS)[0]
+        finally:
+            _stop(process)
         if process.returncode or _waits_for_a_profile(output):
             msg = f"cargo {' '.join(arguments)}: {output.decode(errors='replace')}"
             raise RuntimeError(msg)
+        # A configured target adds ``target/<triple>/<profile>``, while host
+        # lock files still appear in ``target/debug``.
+        elsewhere = next((self.path / "target").glob("*/*/.cargo*lock"), None)
+        if "--target" not in arguments and elsewhere:
+            msg = (
+                f"Cargo wrote {elsewhere.parent}: a Cargo configuration file sets"
+                " build.target; unset it to run the witnesses"
+            )
+            raise RuntimeError(msg)
 
 
-def lock_names(profile: Path) -> set[str]:
-    """Name the Cargo lock files of a profile.
-
-    Returns
-    -------
-    set[str]
-        Names like ``.cargo-lock``; empty when the directory is absent.
-    """
-    return {path.name for path in profile.glob(".cargo*lock")}
-
-
-def snapshot(directory: Path) -> Snapshot:
-    """Record every entry below ``directory`` except the lock files.
-
-    Returns
-    -------
-    Snapshot
-        Relative path to inode, size, and modification time.
-    """
-    entries = {}
-    for path in directory.rglob("*"):
-        if path.parent == directory and path.name in lock_names(directory):
-            continue
-        status = path.lstat()
-        entries[str(path.relative_to(directory))] = (
-            status.st_ino,
-            status.st_size,
-            status.st_mtime_ns,
-        )
-    return entries
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    """Kill and reap an unfinished Cargo and the compilers it started."""
+    if process.returncode is None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
 
 
 @contextlib.contextmanager
-def held(paths: cabc.Iterable[Path]) -> cabc.Generator[None]:
-    """Hold an exclusive lock on each existing file.
+def probe_crate(
+    toolchain: Toolchain, build_dir: str = "target"
+) -> cabc.Generator[Crate]:
+    """Lend a crate in a directory of its own, removed when the case passes.
 
     Yields
     ------
-    None
-        While the locks are held.
+    Crate
+        A fresh crate; a failing case leaves it behind to be read.
     """
-    descriptors = []
-    try:
-        for path in paths:
-            descriptors.append(os.open(path, os.O_RDWR | os.O_NOFOLLOW))
-            fcntl.flock(descriptors[-1], fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
-    finally:
-        for descriptor in descriptors:
-            os.close(descriptor)
-
-
-def is_locked(path: Path) -> bool:
-    """Report whether another descriptor holds a lock on ``path``.
-
-    Returns
-    -------
-    bool
-        ``True`` when an exclusive lock cannot be taken.
-    """
-    try:
-        with held([path]):
-            return False
-    except BlockingIOError:
-        return True
+    WORK.mkdir(parents=True, exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix=f"{toolchain.name}-", dir=WORK))
+    # A failing case keeps its crate: deliberately no ``finally``.
+    yield Crate.create(path, toolchain, build_dir)  # ruff: ignore[fallible-context-manager]
+    shutil.rmtree(path)
 
 
 def _waits_for_a_profile(output: bytes) -> bool:
@@ -386,9 +375,12 @@ def witness(
                 for name in lock_names(profile) - {path.name for path in locks}
             }
         except BaseException:
-            process.kill()
+            _stop(process)
             raise
-    output += process.communicate(timeout=DEADLINE_SECONDS)[0]
+    try:
+        output += process.communicate(timeout=DEADLINE_SECONDS)[0]
+    finally:
+        _stop(process)
     return Witness(
         waited,
         during != before,

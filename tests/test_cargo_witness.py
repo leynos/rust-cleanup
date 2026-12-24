@@ -4,14 +4,19 @@ Each case runs a real, pinned Cargo against a tiny crate. Set
 ``RUST_CLEANUP_CARGO_WITNESS`` to run them; see the developers' guide.
 """
 
+import contextlib
 import operator
 import typing as typ
 
 import cargo_witness_support as support
 import pytest
+from cargo_witness_profile import lock_names
 
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.artefact_vocabulary import CERTIFIED_LOCKS as LOCKS
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(300)]
 NAMES = sorted(LOCKS.required | LOCKS.conditional)
@@ -46,55 +51,57 @@ def _cases(*variants: object) -> list[object]:
     ]
 
 
+@contextlib.contextmanager
 def _primed(
     version: str, command: str, *, triple: bool = False
-) -> tuple[support.Crate, list[str], typ.Any]:
-    """Build a crate whose profile exists, then change its source.
+) -> cabc.Generator[tuple[support.Crate, list[str], typ.Any]]:
+    """Lend a crate whose profile exists and whose source has since changed.
 
-    Returns
-    -------
+    Yields
+    ------
     tuple[support.Crate, list[str], typ.Any]
         The crate, the command's arguments, and the profile it writes.
     """
     toolchain = support.require(version)
-    crate = support.Crate.create(f"{version}/exclusion", toolchain)
     release = ["--release"] if "--release" in command else []
     target = ["--target", toolchain.host] if triple else []
-    crate.cargo("build", *release, *target)
-    crate.edit()
-    profile = crate.profile("release" if release else "debug", triple=triple)
-    return crate, command.split() + target, profile
+    with support.probe_crate(toolchain) as crate:
+        crate.cargo("build", *release, *target)
+        crate.edit()
+        profile = crate.profile("release" if release else "debug", triple=triple)
+        yield crate, command.split() + target, profile
 
 
-@pytest.mark.parametrize("row", support.rows(), ids=operator.itemgetter("cargo"))
+@support.ROWS
 def test_layout_and_lock_names(row: dict) -> None:
     """A check creates the required locks only; a build adds the conditional."""
     version = row["cargo"]
-    crate = support.Crate.create(f"{version}/layout", support.require(version))
-    profile = crate.profile()
-    crate.cargo("check")
-    after_check = support.lock_names(profile)
-    crate.cargo("build")
-    layout = "legacy" if (profile / ".fingerprint").is_dir() else "per-unit"
+    with support.probe_crate(support.require(version)) as crate:
+        profile = crate.profile()
+        crate.cargo("check")
+        after_check = lock_names(profile)
+        crate.cargo("build")
+        layout = "legacy" if (profile / ".fingerprint").is_dir() else "per-unit"
 
-    assert after_check == set(support.EVERY_ROW["locks_after_check"]), support.advice(
-        version
-    )
-    assert support.lock_names(profile) == set(support.EVERY_ROW["locks_after_build"]), (
-        support.advice(version)
-    )
-    assert layout == row["layout"], support.advice(version)
+        assert after_check == set(support.EVERY_ROW["locks_after_check"]), (
+            support.advice(version)
+        )
+        assert lock_names(profile) == set(support.EVERY_ROW["locks_after_build"]), (
+            support.advice(version)
+        )
+        assert layout == row["layout"], support.advice(version)
 
 
-def test_an_older_cargo_is_unsupported() -> None:
-    """Cargo without the build lock can never satisfy the certified set."""
-    negative = support.MATRIX["negative"]
-    toolchain = support.require(negative["cargo"])
-    crate = support.Crate.create(f"{negative['cargo']}/negative", toolchain)
-    crate.cargo("build")
-    present = support.lock_names(crate.profile())
+@pytest.mark.parametrize(
+    "seen", support.uncertified(), ids=operator.itemgetter("cargo")
+)
+def test_a_cargo_without_the_build_lock_is_unsupported(seen: dict) -> None:
+    """Such a profile can never satisfy the certified set."""
+    with support.probe_crate(support.require(seen["cargo"])) as crate:
+        crate.cargo("build")
+        present = lock_names(crate.profile())
 
-    assert present == set(negative["locks"]), "lock names differ"
+    assert present == set(seen["locks"]), "lock names differ"
     assert (
         vocabulary.lock_file_shortfall(frozenset(present), LOCKS)
         is vocabulary.PreservationReason.GUARD_LOCK_MISSING
@@ -109,11 +116,10 @@ def test_required_locks_exclude_the_command(
     if triple and command in row.get("also", []):
         pytest.skip("the row's own commands are witnessed without --target")
     version = row["cargo"]
-    crate, arguments, profile = _primed(version, command, triple=triple)
-
-    seen = support.witness(
-        crate, arguments, profile, [profile / name for name in LOCKS.required]
-    )
+    with _primed(version, command, triple=triple) as (crate, arguments, profile):
+        seen = support.witness(
+            crate, arguments, profile, [profile / name for name in LOCKS.required]
+        )
 
     assert seen.waited, f"{support.advice(version)} {seen.output}"
     assert not seen.changed_while_held, support.advice(version)
@@ -124,10 +130,9 @@ def test_required_locks_exclude_the_command(
 def test_single_lock(row: dict, command: str, lock: str) -> None:
     """Which lock alone blocks which command is as recorded."""
     version = row["cargo"]
-    crate, arguments, profile = _primed(version, command)
     blocks = support.EVERY_ROW["single_lock_blocks"][lock]
-
-    seen = support.witness(crate, arguments, profile, [profile / lock])
+    with _primed(version, command) as (crate, arguments, profile):
+        seen = support.witness(crate, arguments, profile, [profile / lock])
 
     expected = blocks == "every command" or command in blocks
     assert seen.waited is expected, f"{support.advice(version)} {seen.output}"
@@ -139,13 +144,12 @@ def test_without_a_profile_lock_the_command_writes(
     row: dict, command: str, held: str
 ) -> None:
     """The control: the same command changes the profile and never waits."""
-    crate, arguments, profile = _primed(row["cargo"], command)
-    unrelated = profile / "unrelated"
-    unrelated.touch()
-
-    seen = support.witness(
-        crate, arguments, profile, [unrelated] if held == "unrelated" else []
-    )
+    with _primed(row["cargo"], command) as (crate, arguments, profile):
+        unrelated = profile / "unrelated"
+        unrelated.touch()
+        seen = support.witness(
+            crate, arguments, profile, [unrelated] if held == "unrelated" else []
+        )
 
     assert (seen.waited, seen.returncode) == (False, 0), seen.output
     assert seen.changed, "the command had nothing to write"

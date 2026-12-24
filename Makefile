@@ -165,9 +165,10 @@ nixie: ## Validate Mermaid diagrams
 
 # The pinned toolchains come from the matrix, so there is one list of them.
 CARGO_MATRIX = docs/design/cargo-lock-matrix.json
-CARGO_WITNESS_TOOLCHAINS = $(shell python3 -c 'import json; m = json.load(open("$(CARGO_MATRIX)")); print(*[r["cargo"] for r in [m["negative"], *m["rows"]]])')
+CARGO_WITNESS_TOOLCHAINS = $(shell python3 -c 'import json; m = json.load(open("$(CARGO_MATRIX)")); print(*[seen["cargo"] for seen in m["observed"]])')
 
 cargo-witness-toolchains: ## Install the toolchains the Cargo lock witnesses pin
+	@echo "Installing with rustup (minimal profile and clippy): $(CARGO_WITNESS_TOOLCHAINS)"
 	rustup toolchain install --profile minimal --component clippy $(CARGO_WITNESS_TOOLCHAINS)
 
 cargo-witness: build $(VENV_TOOLS) ## Witness Cargo's profile locks; installs nothing

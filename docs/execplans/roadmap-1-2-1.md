@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` complete; stopped for review before `EP-M2`)
+Status: IN PROGRESS (`EP-M1` and `EP-M2` complete)
 
 Branch: `roadmap-1-2-1`, based on `roadmap-1-1-2`.
 
@@ -40,7 +40,7 @@ Counted against `roadmap-1-1-2`, excluding this file.
 
 - Files: more than 14.
 - Production code: more than 40 net lines (only the certified set).
-- Test and harness code: more than 700 net lines.
+- Test and harness code: more than 900 net lines (raised from 700; D6).
 - Data, configuration, and workflow files: more than 250 net lines.
 - Other documentation: more than 120 net lines.
 - A witness that contradicts ADR 001 beyond what D1 covers: stop and report.
@@ -68,6 +68,10 @@ Counted against `roadmap-1-1-2`, excluding this file.
   merged in.
 - [x] (2026-12-24) `EP-M1` harness, toolchain handling, and blocking witnesses.
 - [x] (2026-12-24) Merged the reviewed 1.1.2 branch and `main`.
+- [x] (2026-12-24) `EP-M2` late lock, removers, build directory, handle
+  harness, output-first removal, and the review findings on `EP-M1`: a
+  directory per case, process groups stopped and reaped, `build.target`
+  detected, and every shared matrix key read by a test.
 - [ ] `EP-M2` conditional-lock, clean, `--target`, and build-directory cases.
 - [ ] `EP-M3` matrix, certified set, CI job, and documentation.
 
@@ -163,12 +167,25 @@ Approved by the desk under delegated authority, 2026-12-24.
 - D5. Witness output goes to `build/cargo-witness/`, which is ignored and
   removed by `make clean`, not `target/cargo-witness/`.
 
+- D6. The test and harness limit is 900 net lines; no witness or control is
+  dropped. Desk decision, 2026-12-24.
+- D7. A check that fails partway through a group: with nothing removed yet, the
+  group is `preserved` with `revalidation-changed`; once something has been
+  removed, it is `failed` with the removed members listed. Roadmap 3.1.1
+  decides whether failed records gain a reason. Outputs are removed before the
+  fingerprint; a witness shows Cargo builds such a unit again. Desk decision,
+  2026-12-24.
+- D8. The matrix keeps observations, certified rows, and the rule for other
+  versions apart. The guard reads lock names, so a version with no row that
+  writes the same names is not preserved by the guard; only a profile whose
+  names differ is. No command was found that needs `.cargo-build-lock`; it is
+  required because Cargo takes it.
+
 ## Outcomes & retrospective
 
-`EP-M1` is complete. Test and harness code is 550 net lines. `EP-M2` is written
-and passed with `EP-M1` (352 of 353 cases; the failure was one missing matrix
-entry) but takes the total to about 765 lines, and `EP-M3`'s drift test to
-about 840, against a tolerance of 700. It is held until the limit is raised.
+`EP-M1` and `EP-M2` are complete: 363 witness cases pass and 2 are skipped by
+design. The matrix, the certified set, and the removal hazard are shown with
+real Cargo. `EP-M3` records them in CI and the documents.
 
 ## Context and orientation
 

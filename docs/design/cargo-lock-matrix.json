@@ -6,21 +6,24 @@
   },
   "platform": "Linux",
   "runtime_note": "The runtime recognizes lock names, not versions, so a nightly that writes the same three names will pass the guard.",
-  "negative": {"cargo": "1.94.1", "layout": "legacy", "locks": [".cargo-lock"]},
-  "rows": [
+  "build_lock_note": "No command was found that needs .cargo-build-lock in the default layout. It is required anyway, because Cargo takes it.",
+  "observed": [
+    {"cargo": "1.94.1", "layout": "legacy", "locks": [".cargo-lock"]},
     {"cargo": "1.96.0", "layout": "legacy"},
     {"cargo": "1.97.1", "layout": "legacy"},
     {"cargo": "1.98.1", "layout": "legacy"},
     {"cargo": "1.99.1", "layout": "legacy"},
-    {"cargo": "1.100.1", "layout": "per-unit", "also": ["run", "build --release"]}
+    {
+      "cargo": "1.100.1",
+      "layout": "per-unit",
+      "also": ["run", "build --release"]
+    }
   ],
+  "certified_rows": ["1.96.0", "1.97.1", "1.98.1", "1.99.1", "1.100.1"],
+  "uncertified_note": "A version outside certified_rows is not certified. The runtime cannot tell versions apart: it preserves a profile only when its lock names differ from the certified set.",
   "every_row": {
     "locks_after_check": [".cargo-lock", ".cargo-build-lock"],
-    "locks_after_build": [
-      ".cargo-lock",
-      ".cargo-build-lock",
-      ".cargo-artifact-lock"
-    ],
+    "locks_after_build": [".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"],
     "commands": [
       "check",
       "check --tests",
@@ -61,7 +64,7 @@
       "build_profile": [".cargo-build-lock"]
     }
   },
-  "observed_not_certified": [
+  "observed_elsewhere": [
     {
       "cargo": "1.98.0-nightly",
       "certified": false,
