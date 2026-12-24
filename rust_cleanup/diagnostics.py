@@ -56,8 +56,8 @@ class ProtectedTarget:
     reason : str
         One of ``active-build``, ``cargo-lock``, ``unknown-activity``,
         ``revalidation-changed``, ``recent-activity``, ``evidence-lost``,
-        ``usage-unavailable``, ``lease-held``, ``lease-unknown``, or
-        ``path-replaced``.
+        ``usage-unavailable``, ``lease-held``, ``lease-unknown``,
+        ``path-replaced``, ``mount-point``, or ``mount-unknown``.
     """
 
     path: Path
@@ -259,6 +259,8 @@ PROTECT_USAGE_UNAVAILABLE = "usage-unavailable"
 PROTECT_LEASE_HELD = "lease-held"
 PROTECT_LEASE_UNKNOWN = "lease-unknown"
 PROTECT_PATH_REPLACED = "path-replaced"
+PROTECT_MOUNT_POINT = "mount-point"
+PROTECT_MOUNT_UNKNOWN = "mount-unknown"
 PROTECT_PATH_UNIDENTIFIED = "path-unidentified"
 
 # Decisions a cleanup pass can produce. They live beside the protection reasons

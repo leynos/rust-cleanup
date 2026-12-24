@@ -25,6 +25,7 @@ from rust_cleanup.reclaim import (
     BuildStatus,
     EvidenceChecker,
     FileIdentityGetter,
+    MountCheck,
     ScopeResolver,
     ScopeStatus,
     TargetCandidate,
@@ -60,6 +61,9 @@ class DeletionChecks:
         Classifies the live path against the effective roots.
     roots : tuple[pathlib.Path, ...]
         Canonical effective scan roots the candidate must still lie inside.
+    mount_check : MountCheck
+        Reads the mount table again for anything mounted at or below the
+        candidate.
     """
 
     detector_factory: cabc.Callable[[], ActiveBuildDetector]
@@ -69,6 +73,7 @@ class DeletionChecks:
     evidence: EvidenceChecker
     scope_resolver: ScopeResolver
     roots: tuple[Path, ...]
+    mount_check: MountCheck
 
     def protection_reason(
         self, plan: FilesystemPlan, candidate: TargetCandidate
@@ -77,10 +82,12 @@ class DeletionChecks:
 
         The checks run in a fixed order, and each one names a distinct fact:
         a replaced path, a live build, a held Cargo lock, changed or recent
-        activity, evidence that has gone, and a path that has left the planned
-        scope. Iterating over the checks rather than nesting them keeps that
-        order in one place and lets every check be read on its own. The lease
-        is not one of these checks; the reclaimer holds it before calling and
+        activity, evidence that has gone, a path that has left the planned
+        scope, and a mount at or below it. The mount table is read last, so
+        as little time as possible passes between that read and the removal.
+        Iterating over the checks rather than nesting them keeps that order in
+        one place and lets every check be read on its own. The lease is not
+        one of these checks; the reclaimer holds it before calling and
         releases it after the removal.
 
         Returns
@@ -96,6 +103,7 @@ class DeletionChecks:
             self._activity_reason,
             self._evidence_reason,
             self._scope_reason,
+            self._mount_reason,
         ):
             reason = check(plan, candidate)
             if reason is not None:
@@ -215,3 +223,18 @@ class DeletionChecks:
         if status is not ScopeStatus.IN_SCOPE:
             return PROTECT_EVIDENCE_LOST
         return None
+
+    def _mount_reason(
+        self, _plan: FilesystemPlan, candidate: TargetCandidate
+    ) -> str | None:
+        """Name a mount that deleting the candidate would descend into.
+
+        Discovery asked the same question, but a mount can appear after it.
+
+        Returns
+        -------
+        str | None
+            ``PROTECT_MOUNT_POINT`` or ``PROTECT_MOUNT_UNKNOWN``, or ``None``
+            when the table shows nothing at or below the candidate.
+        """
+        return self.mount_check(candidate.path)

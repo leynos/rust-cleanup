@@ -136,21 +136,51 @@ A directory accepted this way is build output on that evidence alone. It is not
 searched for other content, so a manifest written by `cargo package` or a
 trybuild fixture, a symbolic link, a nested repository, or a very large number
 of files beneath it does not keep it. Deletion removes a symbolic link without
-following it, but it does descend into a filesystem mounted inside the
-directory, so do not mount anything inside a build output directory.
+following it. Something mounted inside the directory does keep it; see
+[mounted directories](#mounted-directories).
 
 Discovery omits symbolic links, source trees, unmarked candidates without
-evidence, and lookalikes. Verbose output shows their fixed reasons: `symlink`,
-`source-tree`, `unmarked-no-evidence`, and `lookalike`. A run that finds no
-target but declined candidates says how many on standard output, and
-`--verbose` lists them. The count covers only candidates that discovery
-considered and declined; it does not show whether discovery missed disposable
-output. A custom output directory without `.rustc_info.json` is never
-considered, so it appears in no count.
+evidence, lookalikes, and mounted directories. Verbose output shows their fixed
+reasons: `symlink`, `source-tree`, `unmarked-no-evidence`, `lookalike`,
+`mount-point`, and `mount-unknown`. A run that finds no target but declined
+candidates says how many on standard output, and `--verbose` lists them. The
+count covers only candidates that discovery considered and declined; it does
+not show whether discovery missed disposable output. A custom output directory
+without `.rustc_info.json` is never considered, so it appears in no count.
 
 The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
 package cache or installed Rust toolchains.
+
+### Mounted directories
+
+Deleting a directory also deletes the contents of anything mounted inside it,
+including a bind mount from the same filesystem. A directory with a mount point
+at or below it is therefore kept, whether or not it would otherwise be
+accepted. This includes a filesystem mounted on the output directory itself,
+such as a `tmpfs` used as `target`: the cleaner does not empty it.
+
+The cleaner reads the mount table, `/proc/self/mountinfo`, during discovery and
+again as the last check before deletion. It reports one of two reasons:
+
+| Reason          | Meaning                                                     |
+| --------------- | ----------------------------------------------------------- |
+| `mount-point`   | Something is mounted at or below the directory.             |
+| `mount-unknown` | The mount table could not be read or understood completely. |
+
+A directory kept at discovery is not searched, so nothing inside it is offered
+for deletion on its own. On a system without `/proc/self/mountinfo` every
+target is reported as `mount-unknown` and nothing is deleted; build-process
+inspection, which also needs `/proc`, already preserves every target there.
+
+The check has two limits:
+
+- It is not a lock. A filesystem mounted after the last read, including while
+  the directory is being removed, is not seen and its contents can be deleted.
+  Do not add mounts inside build output while a cleanup is running.
+- It sees the mounts visible to the cleaner's own process. A mount made in
+  another mount namespace, such as inside a container, that does not propagate
+  to the cleaner is not listed; the cleaner cannot reach its contents either.
 
 ### Partially cleaned output
 
@@ -327,9 +357,9 @@ nothing, including a provenance record.
 
 The cleaner inspects Linux build processes and probes existing Cargo profile
 locks. Immediately before a real deletion it checks build ownership, the lock,
-activity, Cargo evidence, and root containment again. An uncertain process
-snapshot can preserve every target. Output named by Cargo environment variables
-or `--target-dir` is included in ownership detection.
+activity, Cargo evidence, root containment, and the mount table again. An
+uncertain process snapshot can preserve every target. Output named by Cargo
+environment variables or `--target-dir` is included in ownership detection.
 
 | Protection reason      | Meaning                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------- |
@@ -340,6 +370,8 @@ or `--target-dir` is included in ownership detection.
 | `recent-activity`      | Activity is at or newer than the selected cutoff.                                     |
 | `evidence-lost`        | Cargo evidence disappeared, or the path became linked, unresolvable, or out of scope. |
 | `usage-unavailable`    | Initial filesystem usage could not be measured.                                       |
+| `mount-point`          | Something was mounted at or below the output after discovery.                         |
+| `mount-unknown`        | The mount table could not be read or understood completely.                           |
 
 A missing lock does not prove that output is idle. These checks reduce races;
 they cannot prevent a build starting or a directory changing after the last

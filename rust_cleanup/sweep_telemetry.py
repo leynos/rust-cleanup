@@ -32,6 +32,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.diagnostics import FilesystemDiagnostics
     from rust_cleanup.observability import EventPort
     from rust_cleanup.receipts import ReceiptPort
+    from rust_cleanup.reclaim import MountCheck
     from rust_cleanup.state import StateStore
     from rust_cleanup.sweep_discovery import UnresolvedTarget
 
@@ -253,6 +254,8 @@ def scan_every_root(
     roots: cabc.Sequence[Path],
     trace: SweepTrace,
     fallback_check: discovery.FallbackChecker | None = None,
+    *,
+    mount_check: MountCheck,
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, recording how complete the result is.
 
@@ -265,6 +268,8 @@ def scan_every_root(
     fallback_check : discovery.FallbackChecker | None, default=None
         Independent-evidence fallback for base-declined candidates, or ``None``
         to apply the base rule alone.
+    mount_check : MountCheck
+        Answers whether anything is mounted at or below an accepted directory.
 
     Returns
     -------
@@ -272,7 +277,9 @@ def scan_every_root(
         The discovered targets and how many inspections failed.
     """
     span = trace.span()
-    combined = sweep_discovery.scan_roots(roots, fallback_check)
+    combined = sweep_discovery.scan_roots(
+        roots, fallback_check, mount_check=mount_check
+    )
     trace.events.emit(
         "discovery",
         "finish",
