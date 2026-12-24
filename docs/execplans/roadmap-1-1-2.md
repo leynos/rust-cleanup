@@ -49,7 +49,7 @@ Counted against `origin/main` at `32d8518` with `git diff --numstat`, excluding
 this file.
 
 - Files: more than 11.
-- Production code: more than 400 net lines (raised from 300; see D10).
+- Production code: more than 420 net lines (raised from 300; see D10 and D15).
 - Test code: more than 400 net lines.
 - Declarative data (JSON and TOML): more than 180 net lines.
 - Other documentation: more than 80 net lines.
@@ -80,6 +80,8 @@ build no checker for later tasks.
 - [x] (2026-12-24) `EP-M1` and `EP-M2`: contracts, cases, tests, ADR
   amendments, design, roadmap, and developer documentation. Committed together,
   because the amendments changed both at once.
+- [x] (2026-12-24) Closed the gaps from assessment
+  `rust-cleanup-1-1-2-execplan-1` (D15, D16).
 
 ## Surprises & discoveries
 
@@ -190,6 +192,18 @@ These are proposals until the plan is approved.
 - D14. Documentation is about 90 net lines against 80, because ADR 001's
   amendments (39) were added after the limit was set. Raised here rather than
   cutting text.
+- D15. `GroupCounts.from_dispositions` refuses two records for one group,
+  identified by target, profile, layout, and hash, so D3 is enforced where the
+  counters are derived. The production limit is 420 net lines for this check.
+  Approved by the desk under delegated authority, 2026-12-24.
+- D16. The tests are split: `tests/test_combined_contracts.py` holds the cases
+  and drift checks, `tests/test_combined_properties.py` the generated-input
+  rules. Case keys are now required per section, with the optional ones listed
+  per case; reason codes are compared in both directions against the two lists
+  in design §11 that define them; preview reasons are a named list. A preview
+  case for `guard-lock-unlisted` was missing and is added. The stronger tests
+  take test code to 549 net lines against 400, and the files to 13 against 11.
+  Both come from the assessed gaps; neither limit is otherwise changed.
 
 ## Comparison with an interim script
 
@@ -219,11 +233,11 @@ for space freed by the script, wrong removals, or rebuild cost.
 ## Outcomes & retrospective
 
 The contracts, cases, amendments, and documentation are in place, and nothing
-the command does has changed. Production code is 400 net lines, tests 377, data
-134, and documentation about 90 (D14). All gates pass. No failing test run was
-recorded before the module existed; a seeded `>` for `>=` fault fails three age
-cases and the boundary property. Lock certification (1.2.1) and the behaviour
-of last-use times on common filesystems (1.2.2) remain open.
+the command does has changed. Production code is 412 net lines, tests 549
+(D16), data 145, and documentation about 105 (D14). No failing test run was
+recorded before the module existed; the seeded faults under the verification
+plan are the evidence that the tests can fail. Lock certification (1.2.1) and
+the behaviour of last-use times on common filesystems (1.2.2) remain open.
 
 ## Context and orientation
 
@@ -294,9 +308,11 @@ and never carry a mount path.
 
 ## Verification plan
 
-The test file is `tests/test_combined_contracts.py`. Parameterized tests cover
-the finite cases; Hypothesis covers the two claims over ranges. No model check
-or proof is warranted: there is no protocol or concurrency here yet.
+The test files are `tests/test_combined_contracts.py` (cases and drift) and
+`tests/test_combined_properties.py` (rules over generated inputs).
+Parameterized tests cover the finite cases; Hypothesis covers the age boundary,
+last use, containment, and the counters. No model check or proof is warranted:
+there is no protocol or concurrency here yet.
 
 - INV-LIMIT: a limit is a positive whole number of days, 2 by default, and does
   not depend on mode or mode TTL. `limit_cases` replace all five `ttl_cases`:
@@ -334,6 +350,19 @@ Non-vacuity: before the module exists the tests fail to import. Each invariant
 has a rejected input (a sub-day case, a nested group, a preserved group without
 a reason, an unknown JSON token). Temporarily changing `>=` to `>` in the age
 function must fail `at-cutoff`; record that run and revert.
+
+Each seeded change below was made alone, both test files were run (62 tests),
+and the file was restored (2026-12-24).
+
+| Seeded change                        | Failing test                                                 |
+| ------------------------------------ | ------------------------------------------------------------ |
+| Age rounded to whole seconds         | `test_eligibility_boundary_and_monotonicity`                 |
+| Fifth directory time ignored         | `test_last_use_is_the_latest_of_all_the_evidence`            |
+| String-prefix containment            | `test_plan_never_holds_a_group_under_a_whole_target`         |
+| Duplicate-group check removed        | `test_counts_refuse_two_records_for_one_group` (both states) |
+| `expected_hash` removed from a case  | `test_case_file_has_exactly_the_known_sections_and_keys`     |
+| `batch-hold-time` removed from enum  | `test_design_defines_the_same_preservation_reasons`          |
+| Only `lease-unknown` preview removed | `test_preview_cases_cover_every_preview_reason`              |
 
 The `name_cases` and `pressure_cases` stand unchanged; 2.1.2 and 4.1.1 check
 their behaviour. Here they are only checked for shape.
@@ -394,7 +423,7 @@ Commit each milestone; `EP-M1` ends with `[skip ci]`, `EP-M2` does not.
 
 ## Validation and acceptance
 
-`make test` passes with `tests/test_combined_contracts.py`, and
+`make test` passes with both new test files, and
 `git diff origin/main --stat -- rust_cleanup` shows one new file. Running the
 command behaves as before. Changing a reason code, a case key, or the default
 in only one place makes a test fail.

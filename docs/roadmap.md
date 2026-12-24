@@ -81,10 +81,10 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
   - Success: offline build, check, test, and clean witnesses document the
     relevant lock sets and demonstrate blocking while held and progress after
     release. Include legacy locks and the additional locks observed with Cargo
-    1.99.1; unknown sets remain unsupported. Show that ADR 001's required and conditional
-    locks hold: test a conditional lock file that appears while the required
-    ones are held (if it is not excluded, that lock becomes required), other
-    commands and versions, `--target`, and a separate `build.build-dir`.
+    1.99.1; unknown sets remain unsupported. Show that ADR 001's required and
+    conditional locks hold: test a conditional lock file that appears while the
+    required ones are held (if it is not excluded, that lock becomes required),
+    other commands and versions, `--target`, and a separate `build.build-dir`.
 - [ ] 1.2.2. Establish a pinned upstream comparison corpus and workload
       baseline.
   - Requires 1.1.2.
@@ -100,6 +100,9 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     where users may run it. Confirm that the cleaner's own dry run and
     pruning do not refresh the times it judges by, and label the last-use
     rule's difference from cargo-sweep.
+    Answer whether a unit just written can have only old access times, and what
+    the access-time rule and the last-use rule of ADR 001 (A2) each decide
+    then.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 

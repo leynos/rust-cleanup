@@ -2,7 +2,8 @@
 
 The types in :mod:`rust_cleanup.artefact_contracts` are the one representation
 of the names, defaults, and bounds. These tests fail when the worked cases, the
-proposed policy file, or design section 11 disagree with them.
+proposed policy file, or design section 11 disagree with them. Rules over
+generated inputs are in ``test_combined_properties.py``.
 """
 
 import collections
@@ -13,8 +14,6 @@ import typing as typ
 from pathlib import Path, PurePosixPath
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
@@ -22,7 +21,6 @@ from rust_cleanup.activity import ActivityInspection
 from rust_cleanup.artefact_contracts import SECONDS_PER_DAY as DAY
 from rust_cleanup.config import ConfigError
 from rust_cleanup.config_loading import load_config
-from rust_cleanup.pressure import FilesystemIdentity
 
 DOCS = Path(__file__).parents[1] / "docs"
 CASES = json.loads((DOCS / "design/combined-sweep-cases.json").read_text("utf-8"))
@@ -30,22 +28,41 @@ POLICY_TEXT = (DOCS / "design/artefact-policy-proposal.toml").read_text("utf-8")
 DESIGN = (DOCS / "design-doc.md").read_text("utf-8")
 NOW = CASES["time_model"]["now_seconds"]
 
-SECTION_KEYS = {
-    "limit_cases": {"name", "mode", "mode_ttl_seconds", "command_line", "file"}
-    | {"expected_days"},
-    "age_cases": {"name", "stale_after_days", "fingerprint_times_seconds"}
-    | {"directory_mtimes_seconds", "expected"},
-    "lock_cases": {"name", "required", "conditional", "present", "expected"},
-    "preview_cases": {"name", "eligible_groups", "unit_state", "lock_shortfall"}
-    | {"lock_shortfall_groups", "expected_planned", "expected_preserved"},
-    "name_cases": {"name", "expected_hash"},
-    "plan_cases": {"name", "whole_selected", "target_guard", "partial_supported"}
-    | {"old_groups", "expected_whole_operations", "expected_group_operations"},
-    "pressure_cases": {"name", "exit_percent", "usage_readings", "group_result"}
-    | {"expected_next_action"},
-    "concurrency_cases": {"name", "guard_result", "active_targets", "expected"}
-    | {"idle_reclaimable_targets", "old_groups_in_shared_target"}
-    | {"cleaner_invocations"},
+# Keys every case of a section must have.
+REQUIRED_KEYS = {
+    "limit_cases": "name mode mode_ttl_seconds command_line file expected_days",
+    "age_cases": "name stale_after_days fingerprint_times_seconds "
+    "directory_mtimes_seconds expected",
+    "lock_cases": "name required conditional present expected",
+    "preview_cases": "name eligible_groups unit_state lock_shortfall "
+    "lock_shortfall_groups expected_planned expected_preserved",
+    "name_cases": "name expected_hash",
+    "plan_cases": "name whole_selected target_guard partial_supported old_groups "
+    "expected_whole_operations expected_group_operations",
+    "pressure_cases": "name exit_percent usage_readings expected_next_action",
+    "concurrency_cases": "name expected",
+}
+# The only keys a case may omit, by the named case that must still carry them.
+OPTIONAL_KEYS = {
+    "pressure_cases": {"partial-failure-reread": "group_result"},
+    "concurrency_cases": {
+        "independent-target-progress": "active_targets idle_reclaimable_targets",
+        "shared-target-active": "active_targets old_groups_in_shared_target",
+        "build-starts-after-planning": "guard_result",
+        "unknown-lock-protocol": "guard_result",
+        "guard-state-unreadable": "guard_result",
+        "same-invocation-lock": "cleaner_invocations",
+        "cancelled-batch": "guard_result",
+    },
+}
+# Every reason a preview must be shown to report.
+PREVIEW_REASONS = {
+    "lease-held",
+    "lease-unknown",
+    "whole-target-in-unit",
+    "batch-group-cap",
+    "guard-lock-missing",
+    "guard-lock-unlisted",
 }
 
 
@@ -77,14 +94,17 @@ def _group(target: str, last_used: float | None = 0.0) -> contracts.ArtefactGrou
     )
 
 
-def test_case_file_has_only_known_sections_and_keys() -> None:
+def test_case_file_has_exactly_the_known_sections_and_keys() -> None:
     """A renamed, added, or dropped section or key is a failure."""
     assert CASES["schema_version"] == 2, "unexpected schema version"
     top = {"schema_version", "status", "time_model"}
-    assert set(CASES) == set(SECTION_KEYS) | top, "unknown or missing section"
-    for section, keys in SECTION_KEYS.items():
-        assert CASES[section], section
-        assert all(set(case) <= keys for case in CASES[section]), section
+    assert set(CASES) == set(REQUIRED_KEYS) | top, "unknown or missing section"
+    for section, required in REQUIRED_KEYS.items():
+        optional = OPTIONAL_KEYS.get(section, {})
+        assert set(optional) <= {case["name"] for case in CASES[section]}, section
+        for case in CASES[section]:
+            keys = set(required.split()) | set(optional.get(case["name"], "").split())
+            assert set(case) == keys, f"{section}: {case['name']}"
     assert CASES["time_model"]["day_seconds"] == DAY, "day length differs"
 
 
@@ -123,49 +143,6 @@ def test_age_cases(case: dict) -> None:
     assert verdict == case["expected"], "age rule differs from the case"
 
 
-@given(
-    days=st.integers(1, 1000),
-    # Seconds either side of the limit, so the boundary itself is generated.
-    delta=st.one_of(st.integers(-2, 2), st.integers(-(10**8), 10**8)),
-    newer=st.integers(0, 10**6),
-)
-def test_eligibility_boundary_and_monotonicity(
-    days: int, delta: int, newer: int
-) -> None:
-    """Age equal to the limit is eligible, and a newer use never helps."""
-    policy = contracts.ArtefactPolicy(stale_after_days=days)
-    now = 10**9
-    age = days * DAY + delta
-    eligible = contracts.is_artefact_eligible(now - age, now, policy)
-
-    assert eligible is (delta >= 0), "eligibility differs at the boundary"
-    if not eligible:
-        later = contracts.is_artefact_eligible(now - age + newer, now, policy)
-        assert not later, "a newer use made the group eligible"
-
-
-TIMES = st.integers(0, 10**9)
-
-
-@given(
-    fingerprints=st.lists(st.tuples(TIMES, TIMES), min_size=1, max_size=4),
-    directories=st.lists(TIMES, max_size=4),
-    extra=TIMES,
-)
-def test_more_evidence_never_dates_a_group_earlier(
-    fingerprints: list[tuple[int, int]], directories: list[int], extra: int
-) -> None:
-    """Every access and modification time can only move last use later."""
-    pairs, mtimes = tuple(fingerprints), tuple(directories)
-    last_used = contracts.group_last_used(pairs, mtimes)
-    times = [t for pair in fingerprints for t in pair] + directories
-
-    assert last_used == max(times), "not the latest of the evidence"
-    assert last_used is not None, "evidence gave no time"
-    later = contracts.group_last_used(pairs, (*mtimes, extra))
-    assert (later or 0) >= last_used, "earlier"
-
-
 @pytest.mark.parametrize("case", _cases("lock_cases"))
 def test_lock_cases(case: dict) -> None:
     """A missing required or unlisted lock is the only visible shortfall."""
@@ -187,36 +164,6 @@ def test_lock_set_rejects_meaningless_sets(
     """A lock set needs a required name, and a name has one role."""
     with pytest.raises(ValueError, match="lock"):
         vocabulary.LockSet(frozenset(required), frozenset(conditional))
-
-
-PATHS = st.lists(st.sampled_from("abc"), min_size=1, max_size=3).map(
-    lambda parts: "/" + "/".join(parts)
-)
-
-
-@given(whole=st.lists(PATHS, max_size=3), retained=st.lists(PATHS, max_size=3))
-def test_plan_never_holds_a_group_under_a_whole_target(
-    whole: list[str], retained: list[str]
-) -> None:
-    """Construction fails exactly when a group's target is inside a whole one."""
-    nested = any(
-        group == target or group.startswith(f"{target}/")
-        for group in retained
-        for target in whole
-    )
-
-    def build() -> contracts.OperationPlan:
-        return contracts.OperationPlan(
-            FilesystemIdentity(Path("/"), 1),
-            whole=tuple(contracts.WholeTargetOperation(Path(p)) for p in whole),
-            groups=tuple(_group(p) for p in retained),
-        )
-
-    if nested:
-        with pytest.raises(ValueError, match="whole-target"):
-            build()
-    else:
-        assert len(build().groups) == len(retained), "disjoint groups were lost"
 
 
 @pytest.mark.parametrize("case", _cases("plan_cases"))
@@ -241,50 +188,6 @@ def test_legacy_activity_supplies_no_partial_candidates() -> None:
             groups=(_group("/t"),),
             unavailable=inventory.unavailable,
         )
-
-
-@st.composite
-def _dispositions(draw: st.DrawFn) -> contracts.GroupDisposition:
-    """Generate one valid disposition of any state.
-
-    Returns
-    -------
-    contracts.GroupDisposition
-        A disposition whose reason and members suit its state.
-    """
-    state = draw(st.sampled_from(vocabulary.GroupState))
-    attempted = state in {vocabulary.GroupState.COMPLETED, vocabulary.GroupState.FAILED}
-    members = draw(st.integers(0, 3)) if attempted else 0
-    return contracts.GroupDisposition(
-        _group(draw(PATHS)),
-        state,
-        reason=vocabulary.PreservationReason.GUARD_BUSY
-        if state is vocabulary.GroupState.PRESERVED
-        else None,
-        completed_members=tuple(PurePosixPath(str(n)) for n in range(members)),
-    )
-
-
-@given(st.lists(_dispositions(), max_size=8))
-def test_counts_are_derived_from_dispositions(
-    records: list[contracts.GroupDisposition],
-) -> None:
-    """Each group counts once, and only completed groups count as completed."""
-    counts = contracts.GroupCounts.from_dispositions(records)
-    states = collections.Counter(record.state.value for record in records)
-    touched = {
-        record.group.target
-        for record in records
-        if record.state.value in {"planned", "completed"} or record.completed_members
-    }
-
-    actual = (counts.planned, counts.completed, counts.failed, counts.preserved)
-    expected = tuple(states[s] for s in ("planned", "completed", "failed", "preserved"))
-    members = sum(len(record.completed_members) for record in records)
-
-    assert actual == expected, "group counts differ"
-    assert counts.completed_member_paths == members, "member paths differ"
-    assert counts.affected_retained_targets == len(touched), "targets differ"
 
 
 @pytest.mark.parametrize(
@@ -328,6 +231,17 @@ def test_preview_cases_respect_reasons_and_bounds(case: dict) -> None:
     assert all(vocabulary.PreservationReason(reason) for reason in expected), "code"
 
 
+def test_preview_cases_cover_every_preview_reason() -> None:
+    """Dropping the only case for a reason is a failure."""
+    shown = {
+        reason
+        for case in CASES["preview_cases"]
+        for reason in case["expected_preserved"]
+    }
+
+    assert shown == PREVIEW_REASONS, "preview reasons differ"
+
+
 def test_concurrency_cases_cover_every_guard_result() -> None:
     """The case file names each guard result and no other."""
     named = {
@@ -357,21 +271,54 @@ def test_policy_file_shows_the_contract_defaults(tmp_path: Path) -> None:
         load_config(config)
 
 
-def test_design_states_the_vocabularies_and_bounds() -> None:
-    """Design section 11 names every fixed token and both batch bounds."""
-    section = " ".join(DESIGN.split("\n## 11.")[1].split("\n## 12.")[0].split())
-    enums = (
-        vocabulary.GuardResult,
-        vocabulary.AtimeClass,
-        vocabulary.PreservationReason,
-    )
+def _codes(text: str) -> set[str]:
+    """Return the backticked words of ``text``.
 
-    missing = [
-        token.value
-        for enum in enums
-        for token in enum
-        if f"`{token.value}`" not in section
-    ]
-    assert not missing, "design section 11 lacks tokens"
+    Returns
+    -------
+    set[str]
+        The codes the passage names.
+    """
+    return set(re.findall(r"`([^`]+)`", text))
+
+
+def _passage(start: str, end: str) -> str:
+    """Return the design section 11 text between two markers, on one line.
+
+    Returns
+    -------
+    str
+        The passage after ``start`` and before ``end``.
+    """
+    section = DESIGN.split("\n## 11.")[1].split("\n## 12.")[0]
+    flat = " ".join(section.split())
+    return flat.split(start, 1)[1].split(end, 1)[0]
+
+
+def test_design_defines_the_same_guard_results_and_atime_classes() -> None:
+    """The defining passages and the enums name the same tokens."""
+    results = _passage("Introduce an explicit", "profile guard result")
+    classes = _passage("The result is:", "Human-readable output")
+    listed = set(re.findall(r"- `([a-z]+)` (?:when|otherwise|\()", classes))
+
+    assert _codes(results) == {result.value for result in vocabulary.GuardResult}, (
+        "guard results differ"
+    )
+    assert listed == {item.value for item in vocabulary.AtimeClass}, "atime classes"
+
+
+def test_design_defines_the_same_preservation_reasons() -> None:
+    """A code in either the design's lists or the enum alone is a failure."""
+    atime = _passage("The reason codes are", "`nodiratime`")
+    others = _passage("the reasons are:", "Retain the current exit-status")
+    enum = {reason.value for reason in vocabulary.PreservationReason}
+
+    assert _codes(atime) | _codes(others) == enum, "preservation reasons differ"
+
+
+def test_design_states_the_batch_bounds() -> None:
+    """Design section 11 states both batch bounds."""
+    section = " ".join(DESIGN.split("\n## 11.")[1].split("\n## 12.")[0].split())
+
     assert f"{contracts.BATCH_MAX_GROUPS} groups" in section, "group bound"
     assert f"{contracts.BATCH_MAX_HOLD_SECONDS:g} seconds" in section, "time bound"

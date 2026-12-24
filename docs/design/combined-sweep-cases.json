@@ -232,6 +232,17 @@
         "batch-group-cap": 2,
         "guard-lock-missing": 3
       }
+    },
+    {
+      "name": "unlisted-lock-profile-uses-no-slot",
+      "eligible_groups": 2,
+      "unit_state": "free",
+      "lock_shortfall": "guard-lock-unlisted",
+      "lock_shortfall_groups": 2,
+      "expected_planned": 2,
+      "expected_preserved": {
+        "guard-lock-unlisted": 2
+      }
     }
   ],
   "name_cases": [
