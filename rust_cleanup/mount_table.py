@@ -38,6 +38,9 @@ _ROOT = re.compile(rb"/.*|[A-Za-z0-9_]+:\[[0-9]+\]")
 _OPTIONS = re.compile(rb"r[ow](,[a-z0-9_]+)*")
 # A bare ``ro`` or ``rw`` is not a tag: it is the real options, pushed along.
 _OPTIONAL = re.compile(rb"(?!r[ow]\Z)[a-z][a-z0-9_-]*(:[^/]*)?")
+# The kernel writes ``ro`` or ``rw`` first here too. What follows belongs to the
+# file system, so nothing more is assumed about it.
+_SUPER_OPTIONS = re.compile(rb"r[ow](,.*)?")
 _ESCAPE = re.compile(rb"\\([0-3][0-7]{2})")
 _STRAY_BACKSLASH = re.compile(rb"\\(?![0-3][0-7]{2})")
 # The kernel marks a removed directory with this suffix. No real path holds two
@@ -119,7 +122,8 @@ def _mount_point(line: bytes) -> bytes | None:
         separator = fields.index(_SEPARATOR, _FIXED_FIELDS)
     except ValueError:
         return None
-    if len(fields) - separator - 1 < _TRAILING_FIELDS:
+    trailing = fields[separator + 1 :]
+    if len(trailing) < _TRAILING_FIELDS:
         return None
     mount_id, parent_id, device, root, point, options = fields[:_FIXED_FIELDS]
     expected = (
@@ -128,6 +132,7 @@ def _mount_point(line: bytes) -> bytes | None:
         (_DEVICE, device),
         (_ROOT, root),
         (_OPTIONS, options),
+        (_SUPER_OPTIONS, trailing[_TRAILING_FIELDS - 1]),
     )
     if not all(pattern.fullmatch(field) for pattern, field in expected):
         return None

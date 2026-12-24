@@ -197,21 +197,34 @@ def test_a_mount_found_before_deletion_is_receipted(
     assert '"mount-point"' in receipts, f"no receipt for the mount: {receipts!r}"
 
 
-@pytest.mark.parametrize("tail", ["", " rw,foo", " rw foo"])
+@pytest.mark.parametrize(
+    "damaged_as",
+    [
+        ("project name", "rw"),
+        ("project rw,foo", "rw"),
+        ("project rw foo", "rw"),
+        ("project", "invalid"),
+    ],
+)
 @pytest.mark.parametrize("when", ["discovery", "deletion"])
-def test_a_path_written_with_a_bare_space_is_not_guessed_at(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, when: str, tail: str
+def test_a_damaged_mount_line_is_not_guessed_at(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    when: str,
+    damaged_as: tuple[str, str],
 ) -> None:
-    """The line would otherwise read as a mount well above the target."""
-    parent = f"project{tail}" if tail else "project name"
+    """A bare space would otherwise read as a mount well above the target."""
+    parent, super_options = damaged_as
     target = _target(tmp_path / "root" / parent)
     table = tmp_path / "mountinfo"
     _use_table(monkeypatch, table)
-    bare = f"36 35 8:1 / {target / 'data'} rw - ext4 /dev/sda1 rw\n".encode()
+    point = target / "data"
+    damaged = f"36 35 8:1 / {point} rw - ext4 /dev/sda1 {super_options}\n".encode()
 
     def damage() -> None:
-        """Add the unescaped line to the table."""
-        table.write_bytes(table.read_bytes() + bare)
+        """Add the damaged line to the table."""
+        table.write_bytes(table.read_bytes() + damaged)
 
     class DamagesBeforeDeletion:
         """Add the line once the target has been planned."""

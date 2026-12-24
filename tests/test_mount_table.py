@@ -178,6 +178,9 @@ def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
         b"36 35 8:1 / /srv/project rw rw,relatime - ext4 /dev/sda1 rw",
         b"36 35 8:1 srv /mnt rw - ext4 /dev/sda1 rw",
         b"36 35 8:1 net:[x] /mnt rw - nsfs nsfs rw",
+        b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 invalid",
+        b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 ",
+        b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rwx,errors=continue",
     ],
 )
 def test_one_bad_line_refuses_the_whole_table(line: bytes) -> None:
