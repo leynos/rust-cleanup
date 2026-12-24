@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "toolchains": ["1.99.1", "1.100.1"],
-  "note": "Fingerprint files whose time was renewed after a build backdated five days. output-* files, written by the per-unit layout only, are left out.",
+  "note": "Fingerprint files whose time was renewed after a build backdated five days. A file Cargo creates anew has a new atime on any mount. output-* files, written by the per-unit layout only, are left out.",
   "classes": {
     "strict": {
       "read": {
@@ -191,7 +191,7 @@
         "ours_keeps": true
       },
       "edit": {
-        "atime": [],
+        "atime": ["dep-bin-probe", "dep-lib-probe"],
         "mtime": [
           "bin-probe",
           "bin-probe.json",
@@ -201,11 +201,11 @@
           "lib-probe",
           "lib-probe.json"
         ],
-        "upstream_keeps": false,
+        "upstream_keeps": true,
         "ours_keeps": true
       },
       "lost-output": {
-        "atime": [],
+        "atime": ["dep-bin-probe", "dep-lib-probe"],
         "mtime": [
           "bin-probe",
           "bin-probe.json",
@@ -215,7 +215,7 @@
           "lib-probe",
           "lib-probe.json"
         ],
-        "upstream_keeps": false,
+        "upstream_keeps": true,
         "ours_keeps": true
       },
       "cp-a": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
