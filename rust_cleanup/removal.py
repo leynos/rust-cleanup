@@ -100,10 +100,13 @@ def _remove(directory: Path) -> bool | str:
 
 
 def discard(holding: Path) -> None:
-    """Delete a holding directory, its marker last.
+    """Sync the renames into a holding directory, then delete it, marker last.
 
-    A deletion stopped partway therefore leaves a directory that is still
-    recognized. Debris holds at most the marker, so nothing is recursed into.
+    Without the sync a power loss could keep the deletions and lose the
+    renames, leaving a half-deleted entry under its old name. The process that
+    moved the entries may have died before syncing them. A deletion stopped
+    partway leaves a directory that is still recognized. Debris holds at most
+    the marker, so nothing is recursed into.
 
     Parameters
     ----------
@@ -113,10 +116,18 @@ def discard(holding: Path) -> None:
     Raises
     ------
     OSError
-        If an entry cannot be removed.
+        If the moves cannot be synced, which deletes nothing, or if an entry
+        cannot be removed.
     shutil.Error
         If a held tree cannot be removed.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
+    try:
+        for directory in (holding.parent, holding):
+            _sync(directory)
+    except OSError as error:
+        # The number is kept, so that a full disk is still seen as one.
+        msg = f"cannot sync the moves: {error.strerror}"
+        raise OSError(error.errno, msg) from error
     for entry in list(holding.iterdir()):
         if entry.name == MARKER_NAME:
             continue
@@ -175,12 +186,21 @@ def _hold(target: Path) -> Path:
 
 
 def _write_marker(holding: Path) -> None:
-    """Write and sync the marker before anything is moved in."""
+    """Write and sync the marker before anything is moved in.
+
+    Raises
+    ------
+    OSError
+        If it cannot be written whole and synced.
+    """
     descriptor = os.open(
         holding / MARKER_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
     )
     try:
-        os.write(descriptor, marker_text(holding))
+        text = marker_text(holding)
+        # A short marker would never be recognized with content behind it.
+        if os.write(descriptor, text) != len(text):
+            raise OSError(errno.ENOSPC, "the marker was written short")
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
@@ -215,20 +235,13 @@ def _move(entry: Path, holding: Path) -> None:
 
 
 def _finish(target: Path, holding: Path) -> None:
-    """Make the moves durable, delete what is held, then remove the target.
+    """Delete what is held, then remove the target.
 
     Raises
     ------
     CleanupError
-        If the moves cannot be synced, which leaves the content held, or if
-        something new appeared in the target, which keeps it identified.
+        If something new appeared in the target, which keeps it identified.
     """
-    try:
-        for directory in (target, holding):
-            _sync(directory)
-    except OSError as error:
-        msg = f"failed to delete {target}: cannot sync the moves: {error}"
-        raise CleanupError(msg) from error
     discard(holding)
     if {path.name for path in target.iterdir()} - IDENTITY_FILES:
         msg = f"failed to delete {target}: new output appeared during removal"

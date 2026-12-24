@@ -1,11 +1,14 @@
 """Build a two-profile target and stop its removal at a chosen step."""
 
+import contextlib
 import dataclasses
 import os
 import typing as typ
 from os import open as _real_open
 
+from rust_cleanup import CleanupError
 from rust_cleanup.holding import HOLDING_PREFIX
+from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -147,3 +150,11 @@ class Fault:
             return real(*args, **kwargs)
 
         return call
+
+
+def stop_at(target: Path, monkeypatch: pytest.MonkeyPatch, fault: Fault) -> None:
+    """Remove ``target`` until ``fault`` stops it, if it gets that far."""
+    with monkeypatch.context() as patch:
+        fault.install(patch)
+        with contextlib.suppress(Killed, CleanupError):
+            delete_directory(target)

@@ -319,17 +319,21 @@ detector already reports ownership as uncertain.
 
 The removal itself renames every top-level entry except `CACHEDIR.TAG` and
 `.rustc_info.json` into a marked holding directory inside the target, entries
-that hold profiles last, synchronizes the target and holding directories once,
-deletes the held content and only then the two files. `shutil.rmtree` alone
-could stop with a build script's saved output present and its generated files
-gone, which Cargo never repairs. Discovery, activity, evidence and lock probes
-skip a recognized holding directory, and a later sweep finishes it under the
-target's lease and mount check, without a pressure or age rule. A full disk or
-quota (`ENOSPC`, `EDQUOT`) removes unit fingerprints first and, if a holding
-directory still cannot be made, deletes in place. Fingerprint removal is not
-the normal route, because a build script would run again over a half-deleted
-`OUT_DIR`, and one that skips work when a directory exists could keep failing.
-Every other error stops the removal with no fallback.
+that holds profiles last, deletes the held content and only then the two files.
+Before deleting anything held, on every route including a later sweep, it
+synchronizes the target and then the holding directory; if either fails, the
+content stays held and the failure is reported. Otherwise a power loss could
+keep the deletions and lose the renames. Tests check this ordering; they cannot
+simulate a lost rename. `shutil.rmtree` alone could stop with a build script's
+saved output present and its generated files gone, which Cargo never repairs.
+Discovery, activity, evidence and lock probes skip a recognized holding
+directory, and a later sweep finishes it under the target's lease and mount
+check, without a pressure or age rule. A full disk or quota (`ENOSPC`,
+`EDQUOT`) removes unit fingerprints first and, if a holding directory still
+cannot be made, deletes in place. Fingerprint removal is not the normal route,
+because a build script would run again over a half-deleted `OUT_DIR`, and one
+that skips work when a directory exists could keep failing. Every other error
+stops the removal with no fallback.
 
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active

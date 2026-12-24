@@ -38,9 +38,9 @@ def test_a_leftover_goes_although_the_target_is_in_use(
 
     outcome = inert_sweep(tmp_path, tmp_path, activity_getter=lambda _path: RECENT)
 
-    assert not held(target), "Held content goes under no pressure or age rule"
+    assert not held(target), "recent use must not delay held content"
     assert outcome.leftovers.removed == (holding,), (
-        "Held content goes under no pressure or age rule"
+        "the sweep reports the directory it finished"
     )
     assert (target / "release").is_dir(), "the rest is in use and stays"
 
@@ -66,7 +66,7 @@ def test_a_leased_target_keeps_its_leftover(
     """A build's lease makes the leftover wait."""
     target = _stopped(tmp_path, monkeypatch, "rename", 3)
     _status, lease = LeaseRegistry().acquire_shared(target)
-    assert lease is not None, "A build's lease makes the leftover wait"
+    assert lease is not None, "the arrangement needs a held lease"
     try:
         outcome = inert_sweep(
             tmp_path,
@@ -77,8 +77,8 @@ def test_a_leased_target_keeps_its_leftover(
     finally:
         lease.release()
 
-    assert held(target), "A build's lease makes the leftover wait"
-    assert not outcome.leftovers.removed, "A build's lease makes the leftover wait"
+    assert held(target), "held content waits for the build"
+    assert not outcome.leftovers.removed, "nothing is reported as finished"
 
 
 def test_a_target_left_with_only_its_identity_is_removed(
@@ -103,12 +103,8 @@ def test_a_users_directory_is_left_alone(tmp_path: Path) -> None:
 
     outcome = inert_sweep(tmp_path, tmp_path)
 
-    assert (mine / "notes").is_file(), (
-        "The reserved name alone does not mark a directory as ours"
-    )
-    assert not outcome.leftovers.removed, (
-        "The reserved name alone does not mark a directory as ours"
-    )
+    assert (mine / "notes").is_file(), "the user's file survives"
+    assert not outcome.leftovers.removed, "it is not reported as a stopped removal"
 
 
 def test_held_content_is_neither_evidence_nor_activity(

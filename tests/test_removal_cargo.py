@@ -2,11 +2,10 @@
 
 Opt in with ``RUST_CLEANUP_CARGO_ACCEPTANCE=1``. ``RUST_CLEANUP_CARGO`` may
 name toolchains, such as ``1.99.1,1.100.1``, to cover both layouts. The fixture
-crate and :func:`stop_at` are plain functions, so a wider Cargo witness harness
-can import them.
+crate here and ``removal_support.stop_at`` are plain functions, so a wider Cargo
+witness harness can import them.
 """
 
-import contextlib
 import errno
 import os
 import shutil
@@ -14,7 +13,7 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs real Carg
 import typing as typ
 
 import pytest
-from removal_support import Fault, Killed
+from removal_support import Fault, Killed, stop_at
 
 from rust_cleanup import CleanupError
 from rust_cleanup.removal import delete_directory
@@ -97,14 +96,6 @@ def host_triple(toolchain: str) -> str:
     return next(
         line.split()[1] for line in text.splitlines() if line.startswith("host:")
     )
-
-
-def stop_at(target: Path, monkeypatch: pytest.MonkeyPatch, fault: Fault) -> None:
-    """Remove ``target`` until ``fault`` stops it, if it gets that far."""
-    with monkeypatch.context() as patch:
-        fault.install(patch)
-        with contextlib.suppress(Killed, CleanupError):
-            delete_directory(target)
 
 
 @pytest.mark.parametrize("toolchain", TOOLCHAINS)

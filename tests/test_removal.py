@@ -30,10 +30,8 @@ def test_an_uninterrupted_removal_leaves_nothing(tmp_path: Path) -> None:
     """The end state is that of a plain recursive removal."""
     target = make_target(tmp_path)
 
-    assert delete_directory(target) is True, (
-        "The end state is that of a plain recursive removal"
-    )
-    assert not target.exists(), "The end state is that of a plain recursive removal"
+    assert delete_directory(target) is True, "the normal route reports a plain removal"
+    assert not target.exists(), "no target directory remains"
 
 
 @pytest.mark.parametrize("step", range(1, 60))
@@ -68,11 +66,9 @@ def test_a_full_disk_still_removes_the_target_and_says_how(
     Fault(error, frozenset(range(1, 1000)), steps=(step,)).install(monkeypatch)
 
     assert delete_directory(target) == DECISION_DELETED_IN_PLACE, (
-        "A full disk or quota at any holding step still frees the target"
+        "the fallback is reported as in place"
     )
-    assert not target.exists(), (
-        "A full disk or quota at any holding step still frees the target"
-    )
+    assert not target.exists(), "the space is freed despite the error"
 
 
 def test_fingerprints_go_first_when_the_disk_is_full(
@@ -98,10 +94,10 @@ def test_fingerprints_go_first_when_the_disk_is_full(
 
     assert seen, "the fallback removes in place"
     assert not {name for name in seen[-1] if "fingerprint" in name}, (
-        "Without a fingerprint a build script is run again"
+        "no unit fingerprint may remain"
     )
     assert "debug/build/a-1/out/gen.rs" in seen[-1], (
-        "Without a fingerprint a build script is run again"
+        "the generated source is still there to be half-deleted"
     )
 
 
@@ -114,12 +110,8 @@ def test_the_retry_after_fingerprints_is_used_when_it_works(
         monkeypatch
     )
 
-    assert delete_directory(target) is True, (
-        "Only the holding directory is tried again before deleting in place"
-    )
-    assert not target.exists(), (
-        "Only the holding directory is tried again before deleting in place"
-    )
+    assert delete_directory(target) is True, "a retry that works is an ordinary removal"
+    assert not target.exists(), "the retry removes the target"
 
 
 @pytest.mark.parametrize("code", [errno.EROFS, errno.EACCES, errno.EPERM])
@@ -134,9 +126,7 @@ def test_a_refused_holding_directory_deletes_nothing(
     with pytest.raises(CleanupError):
         delete_directory(target)
 
-    assert contents(target) == before, (
-        "A read-only or forbidding target is left exactly as it was"
-    )
+    assert contents(target) == before, "not one file may be lost"
 
 
 def test_an_entry_that_cannot_move_is_named_and_the_held_ones_go(
@@ -152,17 +142,15 @@ def test_an_entry_that_cannot_move_is_named_and_the_held_ones_go(
         delete_directory(target)
 
     assert not held(target), "what was held is deleted"
-    assert not (target / "debug").exists(), (
-        "What moved was approved and whole, so it does not wait"
-    )
+    assert not (target / "debug").exists(), "the moved host profile is deleted"
     assert (target / "release/deps/liba.rlib").is_file(), (
-        "What moved was approved and whole, so it does not wait"
+        "the entry that failed to move is intact"
     )
     assert (target / "x86_64-unknown-linux-gnu").is_dir(), (
-        "What moved was approved and whole, so it does not wait"
+        "entries after it are not attempted"
     )
     assert all((target / name).is_file() for name in IDENTITY_FILES), (
-        "What moved was approved and whole, so it does not wait"
+        "the target stays identified"
     )
 
 
@@ -181,7 +169,7 @@ def test_a_failed_sync_leaves_the_content_held(
 
     (holding,) = held(target)
     assert "release/deps/liba.rlib" in contents(holding), (
-        "Nothing is deleted before the moves are durable"
+        "moved files are still in the holding directory"
     )
 
 
@@ -202,11 +190,9 @@ def test_output_that_appears_during_removal_keeps_the_target(
     with pytest.raises(CleanupError, match="appeared"):
         delete_directory(target)
 
-    assert (target / "debug").is_dir(), (
-        "A build that starts meanwhile keeps its identified target"
-    )
+    assert (target / "debug").is_dir(), "the new profile is left to its build"
     assert all((target / name).is_file() for name in IDENTITY_FILES), (
-        "A build that starts meanwhile keeps its identified target"
+        "the new output stays recognizable"
     )
 
 

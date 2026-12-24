@@ -68,7 +68,23 @@ def finish_leftovers(
                 decision=decision,
                 path=holding,
             )
-    return LeftoverReport(tuple(removed), tuple(failures))
+    finished = LeftoverReport(tuple(removed), tuple(failures))
+    _emit(finished, reclaimer)
+    return finished
+
+
+def _emit(finished: LeftoverReport, reclaimer: Reclaimer) -> None:
+    """Count finished removals as the deletion pass counts its own."""
+    if reclaimer.dry_run or not (finished.removed or finished.failures):
+        return
+    reclaimer.events.emit(
+        "deletion",
+        "finish",
+        outcome="failed" if finished.failures else "completed",
+        deleted=len(finished.removed),
+        failed=len(finished.failures),
+        correlation=reclaimer.correlation,
+    )
 
 
 def _finish_one(holding: Path, reclaimer: Reclaimer) -> str:
