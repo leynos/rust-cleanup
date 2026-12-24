@@ -613,8 +613,8 @@ even if its name starts the same way, because a holding directory is recognized
 by the marker file inside it.
 
 If an entry cannot be moved, what was already held is deleted, the rest stays,
-and the failure names the entry. If a disk sync fails, the removal stops and
-fails, and held content stays for a later sweep.
+and the failure names the entry. If syncing the moves to disk fails, the
+removal stops and fails, and held content stays for a later sweep.
 
 On a full disk or exhausted quota the holding directory may be impossible to
 create. The cleaner then frees only what Cargo rebuilds: unit fingerprints

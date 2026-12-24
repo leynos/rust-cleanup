@@ -180,11 +180,11 @@ def test_a_failed_sync_keeps_everything_held(
 
 
 @pytest.mark.parametrize("code", [errno.EIO, errno.ENOSPC, errno.EDQUOT])
-@pytest.mark.parametrize("call", [1, 2, 3], ids=["marker", "target", "holding"])
-def test_a_failed_sync_stops_the_removal_whatever_its_number(
+@pytest.mark.parametrize("call", [2, 3], ids=["target", "holding"])
+def test_a_failed_sync_of_the_moves_stops_the_removal_whatever_its_number(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, call: int
 ) -> None:
-    """A failed sync is never read as a lack of room."""
+    """A failed sync guarding moves is never read as a lack of room."""
     target = make_target(tmp_path)
     before = contents(target)
     Fault(OSError(code, "no"), frozenset({call}), steps=("fsync",)).install(monkeypatch)
@@ -194,6 +194,43 @@ def test_a_failed_sync_stops_the_removal_whatever_its_number(
 
     now = {re.sub(rf"^{HOLDING_PREFIX}\w+/", "", name) for name in contents(target)}
     assert before <= now, "moved files are held and none is deleted"
+
+
+@pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT])
+def test_a_full_disk_at_the_marker_sync_frees_space(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    """Delayed allocation may first report a full disk there, before any move."""
+    target = make_target(tmp_path)
+    Fault(OSError(code, "full"), frozenset({1}), steps=("fsync",)).install(monkeypatch)
+    freed: list[str] = []
+    real = shutil.rmtree
+
+    def remove_tree(path: Path) -> None:
+        """Note what is freed."""
+        freed.append(path.name)
+        real(path)
+
+    monkeypatch.setattr(shutil, "rmtree", remove_tree)
+
+    assert delete_directory(target) is True, "the retry had room"
+    assert "incremental" in freed, "space was freed before trying again"
+
+
+def test_another_error_at_the_marker_sync_ends_the_removal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a lack of room is worth freeing space for."""
+    target = make_target(tmp_path)
+    before = contents(target)
+    Fault(OSError(errno.EIO, "io"), frozenset({1}), steps=("fsync",)).install(
+        monkeypatch
+    )
+
+    with pytest.raises(CleanupError, match="sync the marker"):
+        delete_directory(target)
+
+    assert contents(target) == before, "nothing was moved or freed"
 
 
 @pytest.mark.parametrize("call", range(1, 5))

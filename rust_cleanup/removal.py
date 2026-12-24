@@ -219,10 +219,10 @@ def _write_marker(holding: Path) -> None:
     Raises
     ------
     CleanupError
-        If it cannot be written whole or synced.
+        If a write makes no progress.
     OSError
-        With the reason a write or the creation failed.
-    """  # ruff: ignore[extraneous-docstring-exception] - os calls raise it.
+        With the reason the creation, a write or the sync failed.
+    """
     descriptor = os.open(
         holding / MARKER_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
     )
@@ -235,7 +235,13 @@ def _write_marker(holding: Path) -> None:
                 msg = f"failed to delete {holding.parent}: cannot write the marker"
                 raise CleanupError(msg)
             rest = rest[written:]
-        _flush(descriptor, holding)
+        # Nothing has moved yet, and delayed allocation may report a full disk
+        # only here, so the number is kept for the full-disk route.
+        try:
+            os.fsync(descriptor)
+        except OSError as error:
+            msg = f"cannot sync the marker: {error.strerror}"
+            raise OSError(error.errno, msg) from error
     finally:
         os.close(descriptor)
 
@@ -268,27 +274,23 @@ def _move(entry: Path, holding: Path) -> None:
             raise CleanupError(msg) from error
 
 
-def _flush(descriptor: int, path: Path) -> None:
-    """Sync one descriptor.
+def _sync(directory: Path) -> None:
+    """Flush a directory's entries, so that the moves in or out of it last.
 
     Raises
     ------
     CleanupError
-        If it fails, whatever the number: a failed sync is never taken for a
-        full disk that another route could work around.
-    """
+        If it fails, whatever the number: a failed sync of moves is never taken
+        for a full disk that another route could work around.
+    OSError
+        If the directory cannot be opened.
+    """  # ruff: ignore[extraneous-docstring-exception] - os.open raises it.
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(descriptor)
     except OSError as error:
-        msg = f"failed to delete {path}: cannot sync: {error}"
+        msg = f"failed to delete {directory}: cannot sync: {error}"
         raise CleanupError(msg) from error
-
-
-def _sync(directory: Path) -> None:
-    """Flush one directory's entries to disk."""
-    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        _flush(descriptor, directory)
     finally:
         os.close(descriptor)
 

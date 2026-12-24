@@ -334,13 +334,19 @@ are synchronized, unit fingerprints are removed and their directories
 synchronized, then incremental directories and the legacy layout's `deps` go,
 and holding is tried once more. With still no room the removal fails, saying
 space was freed and the target remains; `OUT_DIR` is never deleted while
-visible. A failed sync stops the removal whatever its error number. Every other
-error stops it too; there is no deletion in place.
+visible. A failed sync of a directory, which guards moves, stops the removal
+whatever its error number. Every other error stops it too; there is no deletion
+in place.
 
 A leftover whose marker is complete also takes its emptied target, and the
 holding directory is removed after the identity files. An incomplete marker was
 never moved behind, so the ordinary rules decide about that parent. A
 leftover's mount check covers the whole target.
+
+The marker's own sync is the exception: nothing has moved, and a full disk may
+first show there, so `ENOSPC` or `EDQUOT` takes the freeing route and any other
+error ends the removal. A kill between the last directory removals can leave an
+empty target directory, which is accepted.
 
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
