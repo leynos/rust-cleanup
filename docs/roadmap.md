@@ -256,8 +256,8 @@ cleanup. See design-doc.md §11.6.
     unknown results preserve groups; failed multi-lock acquisition releases
     earlier locks, and cancellation leaves no lock held or replacement created.
     Meet ADR 001 amendment A3: act relative to directory handles, check held
-    locks and shared members before removing, and decide whether a failed
-    record carries a reason.
+    locks and each manifest member before removing it, and decide whether a
+    failed record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.

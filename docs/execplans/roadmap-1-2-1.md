@@ -131,15 +131,15 @@ Approved by the desk under delegated authority, 2026-12-24.
     opened by handle too;
   - a check that every held lock is still the file at its name before each
     group, and again before that group's fingerprint is removed;
-  - for members in shared legacy directories, a check of each member's identity
-    immediately before its unlink.
+  - in both layouts, a check of each manifest member's identity immediately
+    before its unlink; only manifest members are removed, and directories only
+    when empty.
 
   A failed check keeps what remains of the group, with `revalidation-changed`,
-  and ends work in that profile. A window remains between a check and the
-  unlink that follows it: a member replaced inside it is removed. This task
-  demonstrates the rule with a harness. Rejected: certifying nothing, which
-  ends partial cleanup; relying on process inspection alone, which has a wider
-  window.
+  and ends work in that profile. A window remains between a member's check and
+  its unlink: a member replaced inside it is removed. This task demonstrates
+  the rule with a harness. Rejected: certifying nothing, which ends partial
+  cleanup; relying on process inspection alone, which has a wider window.
 - D2. **Versions.** Certify rows for the latest patch of every stable minor
   from 1.96 to the current stable, so the range has no gaps:
 
@@ -183,11 +183,11 @@ Approved by the desk under delegated authority, 2026-12-24.
   names differ is. No command was found that needs `.cargo-build-lock`; it is
   required because Cargo takes it.
 
-- D9. The window A3 leaves is wider than one check and one unlink in the
-  per-unit layout: per-member identity checks are required only for shared
-  legacy directories, so outputs written into a group's own directories after
-  the group's check can be removed until the check before the fingerprint. A3
-  says so.
+- D9. A3 requires the per-member identity check in both layouts, not only for
+  shared legacy directories, which would have left per-unit outputs exposed
+  from the group's lock check until the fingerprint's. The manifest already
+  records each member's device, inode, size, and modification time, so the cost
+  is one `lstat` per member. Desk decision, 2026-12-24.
 
 ## Outcomes & retrospective
 

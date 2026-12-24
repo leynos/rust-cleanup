@@ -323,8 +323,11 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 >   opened by handle too;
 > - checks that every held lock is still the file at its name before each group,
 >   and again before that group's fingerprint is removed;
-> - for members in shared legacy directories, checks each member's identity
->   immediately before its unlink.
+> - in both layouts, checks each member's identity (device, inode, size, and
+>   modification time, as the manifest records them) immediately before its
+>   unlink;
+> - removes only the members the manifest lists, so a file that a new build adds
+>   is never touched, and removes a directory only when it is empty.
 >
 > A failed check ends work in that profile. If nothing of the group has been
 > removed, the group is preserved with `revalidation-changed`. Once something
@@ -334,15 +337,15 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > Outputs are removed before the fingerprint, so that a group stopped partway is
 > one Cargo builds again.
 
-A window remains. A build that replaces the locks after a check can lose files
-until the next one: in the per-unit layout, outputs it writes into the group's
-own directories before the check that precedes the fingerprint; in the legacy
-layout, a member replaced between its identity check and its unlink.
+A window remains, the same in both layouts: a member replaced or rewritten
+between its identity check and its unlink is removed.
 
 Real-Cargo witnesses in `tests/test_cargo_witness_clean.py` show that `clean`
 waits for no lock, that the held-lock check catches both a full and an
 interrupted clean, and, in both layouts, that Cargo rebuilds a unit whose
-outputs were removed while its fingerprint remained.
+outputs were removed while its fingerprint remained. Their harness empties a
+unit by handle to show the hazard; it is not the guard, which roadmap 3.1.1
+implements and tests.
 
 ### Note: the guard field in the case file
 
