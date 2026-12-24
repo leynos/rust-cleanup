@@ -326,6 +326,11 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > - in both layouts, checks each member's identity (device, inode, size,
 >   modification time, and change time, as the manifest records them)
 >   immediately before its unlink;
+> - treats members of one unit that share a device and inode as a link group:
+>   every name is checked in full before the group's first unlink, and later
+>   names are checked again without the change time, which that unlink has
+>   moved. Groups form among outputs only; a unit with a link between an output
+>   and a fingerprint file is preserved;
 > - removes only the members the manifest lists, so a file that a new build adds
 >   is never touched, and removes a directory only when it is empty.
 >
@@ -354,6 +359,14 @@ because a writer cannot set it back after rewriting a file and restoring its
 size and modification time. It also makes a new hard link look like a change,
 which only preserves more. A rewrite within the same filesystem timestamp tick
 as the recorded change time is not detected.
+
+**The window for a link group** runs from the group check to its last unlink: a
+rewrite in that time that restores size and modification time is not seen on
+the second and later names. The change time read after our own unlink is never
+recorded, which would accept such a rewrite as the new truth. A name outside
+the unit, such as an uplifted output, that another process adds or removes
+still moves the change time and preserves the unit. Legacy build script units
+hold such a pair (`build-script-build` and its hashed name).
 
 **Witnessed kinds.** On Linux, on every certified row, a unit of each of these
 kinds recovered from the loss of any one of its files: `lib` (including

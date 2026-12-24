@@ -81,8 +81,16 @@ Counted against `roadmap-1-1-2`, excluding this file.
   time in the identity, per-member checks and interleavings in the harness,
   removal witnesses, tighter clean, late-lock, build-directory, and design
   table witnesses.
+- [x] (2026-12-24) Link groups: the protocol no longer stops on its own
+  unlink, witnessed over every eligible unit on every certified row.
 
 ## Surprises & discoveries
+
+- (our own finding) With change time in the identity, unlinking one name of a
+  hard-linked pair made the other look changed. On the legacy layout the build
+  script unit holds such a pair, so an eligible kind would always have been
+  recorded `failed`. The removal witnesses deleted files directly, never
+  through the protocol's checks, and so missed it.
 
 - (assessment) A build script run unit that loses a file under `out/` is never
   rerun: every later build fails. The earlier rebuild witness covered only
@@ -203,7 +211,9 @@ Approved by the desk under delegated authority, 2026-12-24.
   kind is eligible only with a recovery witness; see ADR 001 A3 for the
   alternatives.
 - D11. (2026-12-24, desk) The test and harness limit is 1,250 net lines, up to
-  1,500 for the assessment repairs.
+  1,500 for the assessment repairs, and 1,650 for the link groups.
+- D12. (2026-12-24, desk) Keep change time, and remove members that share an
+  inode as a link group (ADR 001 A3).
 - The diff against `roadmap-1-1-2` also holds `main`'s mount protection (#81),
   brought in by the merge commit. The tolerances are measured without it, and
   it leaves the diff when #82 lands.
@@ -211,10 +221,10 @@ Approved by the desk under delegated authority, 2026-12-24.
 ## Outcomes & retrospective
 
 All three milestones are complete. Five Cargo versions have certified rows,
-1.94.1 is shown unsupported, and 363 witness cases pass with 2 skipped by
+1.94.1 is shown unsupported, and 398 witness cases pass with 2 skipped by
 design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
-has not run: it starts with the pull request. Test and harness code is about
-900 net lines, at the limit.
+runs on the pull request. Test and harness code is about 1,610 net lines,
+within D11.
 
 ## Context and orientation
 
