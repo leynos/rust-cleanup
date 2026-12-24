@@ -1,0 +1,345 @@
+# 1.2.2 Record the upstream comparison corpus and workload baseline
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: DRAFT (awaiting approval)
+
+Branch: `roadmap-1-2-2`, stacked on `roadmap-1-2-1`.
+
+Roadmap item: `1.2.2` in `docs/roadmap.md`.
+
+## Purpose / big picture
+
+`rust-cleanup` will later remove old build units from a Cargo target that stays
+in use. A *unit* (or *group*) is the set of files for one compiled item, named
+by a 16-digit hexadecimal *hash*; Cargo records it in a *fingerprint* directory.
+The established tool cargo-sweep chooses units by *access time* (`atime`, when a
+file was last read). Our design also counts *modification time* (`mtime`).
+Before any code chooses units, this task records, as data a test can check:
+
+1. what cargo-sweep 0.8.0 selects from known trees, and every way our rule
+   differs;
+2. what access times really do on common Linux filesystems and mount options;
+3. what today's sweep costs on a tree like many parallel agents produce, so
+   later work can be compared with it.
+
+The command's behaviour does not change. A maintainer can run one command and
+see the corpus and the access-time records reproduced or refuted.
+
+### The question about just-written units
+
+Can a unit that was just written have only old access times? **Yes.** A probe on
+an XFS `relatime` mount (2026-12-24) backdated a file five days, rewrote it in
+place without reading it, and found its `atime` still five days old and its
+`mtime` current. Cargo rewrites fingerprint files in place. Then:
+
+- the *access-time rule* (cargo-sweep: newest `atime` among the fingerprint
+  directory's files) calls the unit old and selects it;
+- the *last-use rule* (ADR 001 amendment A2: newest `atime` or `mtime` of those
+  files and of the unit's own directories) calls it recent and keeps it.
+
+The probe shows the filesystem permits it. It does not show how often Cargo
+produces it, because Cargo reads some files before rewriting them, which
+refreshes `atime` under `relatime`. `EP-M2` measures that: see INV-WRITTEN.
+
+## Constraints
+
+- No inventory, selection, or deletion code in `rust_cleanup/`, and no change to
+  the command. If a production change is needed, stop.
+- Nothing privileged runs on a developer's machine. Mount cases need their own
+  variable, `RUST_CLEANUP_MOUNT_WITNESS=1`, require root or passwordless `sudo`
+  on a GitHub-hosted runner (`RUNNER_ENVIRONMENT=github-hosted`), and otherwise
+  skip, saying why. With the variable set on such a runner and no root, they
+  fail.
+- No user namespaces, and nothing that asks the user to mount anything.
+- cargo-sweep is the pinned build in `build/cargo-sweep/`, never one on `PATH`.
+  It is only run with `--dry-run`, only on trees below `build/`, and with
+  `CARGO_TARGET_DIR` set to that tree, because it asks `cargo metadata` where
+  the target is and a user's configuration could point it elsewhere.
+- Measurements that delete (the baseline sweeps for real) run only on a tree the
+  harness created below `build/`, with private XDG directories.
+- Timing and memory are recorded as observations. No test or gate asserts them.
+- Python 3.14, standard library only; no file over 400 lines. The text is
+  public: no host names, user names, or private paths, including in recorded
+  machine descriptions.
+
+## Tolerances (exception triggers)
+
+Measured as net lines (`git diff --numstat`) against the milestone's start,
+excluding this file. *Test and harness* is Python under `tests/`; *data* is
+JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
+*documentation* is other Markdown.
+
+| Category         | `EP-M1` | `EP-M2` |
+| ---------------- | ------- | ------- |
+| Production code  | 0       | 0       |
+| Test and harness | 600     | 900     |
+| Data             | 350     | 300     |
+| Configuration    | 100     | 150     |
+| Documentation    | 90      | 140     |
+| Files            | 9       | 11      |
+
+Each limit includes about a quarter for review fixes. They are deliberately
+generous against the first estimate: 1.1.2 raised production from 300 to 420
+lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from 700
+to 900 and ended at 897. Also stop and report when:
+
+- a new runtime or Python test dependency is needed;
+- cargo-sweep's selection differs from ours in a way no label explains;
+- a witness contradicts ADR 001 or design §11 (record it; do not adjust the
+  rule);
+- a gate still fails after three attempts.
+
+## Risks
+
+- Risk: hosted runners refuse a loop device or a filesystem. Severity: high.
+  Likelihood: low. Mitigation: the first `EP-M2` commit is a workflow that only
+  makes and mounts the images; if it fails, stop.
+- Risk: `relatime` behaviour after backdating differs from natural ageing,
+  because `utime` also sets the change time, which cannot be backdated.
+  Severity: medium. Likelihood: certain. Mitigation: ages of five days, past the
+  kernel's one-day refresh, behave alike; say so beside the records.
+- Risk: cargo-sweep reaches outside the throwaway tree. Severity: high.
+  Likelihood: low. Mitigation: `--dry-run`, explicit target, and the harness
+  refuses any reported path outside the tree.
+- Risk: recorded times depend on the machine. Severity: low. Mitigation: they
+  are observations with machine, kernel, tree shape, and repeat count.
+- Risk: the classifier written for the tests and the one roadmap 2.1.2 writes
+  drift. Severity: medium. Mitigation: 2.1.2 must run the same records.
+
+## Progress
+
+- [x] (2026-12-24) Reconnaissance and first draft.
+- [ ] Plan approved.
+- [ ] `EP-M1` corpus, pinned cargo-sweep, and rule comparison.
+- [ ] `EP-M2` access-time records, mount job, and baseline.
+
+## Surprises & discoveries
+
+- The design pins cargo-sweep "0.8.0 at commit `94a7cf0`". The crate published
+  as 0.8.0 was built from commit `82f42d3`, three commits earlier. The
+  difference is one log message and the wording of the final report; selection
+  is identical. See D2.
+- cargo-sweep keeps a unit whose age is *less than* the limit, so a unit exactly
+  at the limit is selected, as in our rule.
+- cargo-sweep selects every hashed entry whose hash is not kept, including
+  outputs with no fingerprint at all. Our design preserves those.
+- Roadmap 2.1.2's success criterion already requires that a fallback-admitted
+  sweep leave access times unchanged or report them unavailable. It does not
+  name `O_NOATIME`, which design §11.7 does.
+
+## Decision log
+
+Desk decisions, 2026-12-24, unless marked proposed.
+
+- D1. Mount cases run in a hosted CI job that makes loop-mounted ext4, XFS, and
+  btrfs images with `strictatime`, `relatime`, and `noatime`, a bind mount of
+  each class, and a btrfs subvolume. Unprivileged machines record only the mount
+  they have.
+- D2. cargo-sweep 0.8.0 comes from crates.io with SHA-256
+  `cec716511a84b252eddd058bdbed93c54780ec63a430c1c7461877d558bf51ab`, installed
+  with `--locked` into `build/cargo-sweep/`. The harness verifies the checksum
+  of the downloaded crate before building it. Proposed: the design names the
+  published crate and its build commit, `82f42d3`, beside `94a7cf0`.
+- D3. The selection is recorded once as data; the default suite needs no
+  cargo-sweep.
+- D4. Timing and memory are observations. The default tree takes about a minute
+  and is removed afterwards; a larger size is opt-in.
+- D5. Only today's whole-target sweep is measured, in a format later tasks
+  append to.
+- D6. Proposed: name `O_NOATIME` in roadmap 2.1.2, the task that extracts groups
+  and already carries the behaviour; it is the first to read payload files for
+  the fallback inspection before partial cleanup is enabled (3.1.2).
+- D7. Proposed: the second mount guard (`github-hosted`) in addition to root, so
+  that a developer with passwordless `sudo` who sets the variable still mounts
+  nothing.
+
+## Outcomes & retrospective
+
+Not started.
+
+## Context and orientation
+
+- `rust_cleanup/artefact_contracts.py` has `group_last_used` and
+  `is_artefact_eligible`, the production age rule. Nothing groups files by hash
+  yet; roadmap 2.1.2 will.
+- `tests/cargo_witness_support.py` (from 1.2.1) resolves pinned toolchains,
+  creates probe crates, and runs Cargo in its own process group.
+- `rust_cleanup/mount_table.py` parses `/proc/self/mountinfo` for mount points,
+  not for a file's access-time class.
+- `rust_cleanup/fallback_survey.py`, through `bounded_reads.py`, reads
+  fingerprint records without `O_NOATIME`.
+- `docs/design/combined-sweep-cases.json` holds worked cases of our rules; the
+  corpus adds upstream's answer.
+
+## Conformance basis
+
+Roadmap 1.2.2; design §§11.2 and 11.7; ADR 001 with A1 to A3; as on
+`roadmap-1-2-1` at `151b7f7`.
+
+| Roadmap clause                                       | Milestone | Evidence      |
+| ---------------------------------------------------- | --------- | ------------- |
+| Known upstream eligible sets from recorded names     | `EP-M1`   | INV-CORPUS    |
+| Orphan, empty, unknown differences labelled          | `EP-M1`   | INV-LABEL     |
+| Last-use difference from cargo-sweep labelled        | `EP-M1`   | INV-LABEL     |
+| Detection and selection on filesystems and modes     | `EP-M2`   | INV-ATIME     |
+| Mount-ID lookup on btrfs subvolumes and bind mounts  | `EP-M2`   | INV-MOUNT     |
+| Just-written unit with old access times              | `EP-M2`   | INV-WRITTEN   |
+| Dry run and pruning do not refresh the times         | `EP-M2`   | INV-QUIET     |
+| Walks, process snapshots, memory, latency            | `EP-M2`   | INV-BASELINE  |
+
+## Verification plan
+
+Axioms: the kernel's documented `strictatime`, `relatime`, and `noatime`
+behaviour; cargo-sweep's published crate is what its users run; `stat` does not
+change access time.
+
+- INV-CORPUS: `docs/design/upstream-corpus.json` lists trees as names, kinds,
+  and ages, and the set cargo-sweep selected. The default suite rebuilds each
+  tree and checks that the file is internally consistent. An opt-in witness
+  runs the pinned cargo-sweep on the same trees and must reproduce the sets.
+  Trees cover both layouts, custom and target-triple profiles, fingerprint
+  names that real Cargo 1.99.1 and 1.100.1 wrote, the exact limit, a future
+  time, and several fingerprints for one hash. Non-vacuity: changing one
+  recorded age fails the witness.
+- INV-LABEL: for every tree, a test applies the production age rule and a
+  test-local reading of design §11.2's grouping. Every unit where the answer
+  differs from upstream's carries a label (`orphan`, `empty-fingerprint`,
+  `unknown-name`, `per-unit-layout`, `newer-mtime`, `preserved-container`);
+  every label is used; an unlabelled difference fails. Seeded faults: removing a
+  label, and changing `>=` in the age rule.
+- INV-ATIME: for each filesystem and option, the records state whether a read,
+  a no-op `build`, `check`, `test`, and `doc`, and a rebuild refresh each
+  fingerprint file's `atime` and `mtime`. Run on 1.99.1 (legacy) and 1.100.1
+  (per-unit). Each row is asserted as booleans, not times.
+- INV-MOUNT: a test implementation of design §11.7 (mount ID from `fdinfo`,
+  `mountinfo` entry, `statvfs` cross-check) names the class on each mount, bind
+  mount, and subvolume, including a `noatime` bind of a `relatime` filesystem.
+  Crafted tables in the default suite cover the unmatched and disagreeing
+  answers. Non-vacuity: a classifier that reads the superblock options instead
+  of the per-mount ones must fail the bind case.
+- INV-WRITTEN: after backdating a built unit five days, each of these is run and
+  recorded with both rules' decisions: no-op build, rebuild after a source edit,
+  rebuild after deleting an output, and a copy with `cp -a` (which preserves old
+  times). The record says, per mount class, whether any child's `atime` is new.
+  The probe case (rewrite without read) is the positive control that the two
+  rules can disagree.
+- INV-QUIET: snapshot every fingerprint file's `atime`, run
+  `rust-cleanup --dry-run`, and compare. Include a target admitted by the
+  partial-output fallback, which is expected to renew access times today; record
+  it as the fact 2.1.2 has to change. There is no pruning code yet, so "pruning"
+  is the handle harness removing one unit, after which the others' times must be
+  unchanged.
+- INV-BASELINE: a child process runs today's sweep on the generated tree under
+  an audit hook that counts directory scans (planning walks, and `/proc` scans
+  as process snapshots) and records the time of the first removal; peak memory
+  is the child's maximum resident size. The record is checked for shape only.
+
+Not proved: other operating systems; network and overlay filesystems; how often
+real agent workloads meet the just-written case; latency of an inventory that
+does not exist yet.
+
+## Plan of work
+
+Each behaviour is written test-first: the drift test fails for want of data or
+harness before either is added.
+
+### `EP-M1` corpus and rules (no privilege)
+
+- `tests/upstream_corpus_support.py`: build a tree from corpus data with
+  `os.utime`; the grouping rule of §11.2.
+- `tests/test_upstream_corpus.py` (default suite): INV-LABEL and consistency.
+- `tests/test_upstream_sweep_witness.py` (opt-in,
+  `RUST_CLEANUP_SWEEP_WITNESS`): run the pinned binary and compare.
+- `docs/design/upstream-corpus.json`.
+- `make cargo-sweep-pinned`: download the crate, verify the checksum, install it
+  with `--locked --root build/cargo-sweep`; it prints what it will install.
+  `make sweep-witness` runs the witness and installs nothing.
+- A job in the `cargo-witness` workflow; design §11.2; developers' guide.
+
+### `EP-M2` access times and baseline
+
+- `tests/atime_support.py` (classifier, both rules, snapshots),
+  `tests/test_atime_evidence.py` (opt-in local run on the existing mount, and
+  the default-suite checks of crafted tables and record shape).
+- `tests/mount_images.py` (create, mount, unmount in `finally`; both guards) and
+  `tests/test_mount_witness.py`.
+- `tests/workload_baseline.py`: generate, measure, remove; `--large`.
+- `docs/design/access-time-evidence.json`, `docs/design/cleanup-baseline.json`.
+- `.github/workflows/mount-witness.yml`: installs `xfsprogs` and `btrfs-progs`,
+  runs as the runner user with `sudo` only for `mkfs`, `mount`, and `umount`;
+  read-only permissions, pinned actions, a timeout.
+- `make mount-witness`, `make baseline`; design §11.7; roadmap (tick 1.2.2, D6);
+  developers' guide.
+
+## Milestones and plateaus
+
+One push each; checkpoints carry `[skip ci]`.
+
+`EP-M1` ends with the corpus reproducible and every difference labelled, gates
+green. Compatibility decision: none. Recovery: revert the commit. Left: all
+access-time and baseline clauses.
+
+`EP-M2` ends with the records, the mount job green on the pull request, and the
+baseline recorded. The roadmap item is ticked only here.
+
+## Concrete steps
+
+```bash
+make cargo-sweep-pinned
+RUST_CLEANUP_SWEEP_WITNESS=required make sweep-witness
+RUST_CLEANUP_CARGO_WITNESS=required make atime-witness
+make baseline
+make check-fmt
+make lint
+make typecheck
+make audit
+make test PYTEST_XDIST_WORKERS=4
+make markdownlint
+make nixie
+```
+
+Run one at a time through the gate-slot wrapper, never under `nohup` (it makes
+the children ignore `SIGHUP`, which one existing lease test depends on).
+
+## Validation and acceptance
+
+```gherkin
+Feature: The upstream comparison is recorded
+  Scenario: A difference from cargo-sweep has no label
+    Given a corpus tree with an orphan output
+    When its "orphan" label is removed
+    Then the default test run fails, naming the unit
+
+  Scenario: A developer sets the mount variable on their own machine
+    Given RUST_CLEANUP_MOUNT_WITNESS=1 outside a GitHub-hosted runner
+    When the mount witnesses run
+    Then every case is skipped with the reason and nothing is mounted
+```
+
+`make test` passes without cargo-sweep, extra toolchains, or privilege. The
+opt-in runs reproduce the recorded data. The hosted mount job passes on the pull
+request, and its log names each filesystem and option it mounted.
+
+## Idempotence and recovery
+
+All trees and images are created below `build/` and removed; a stale mount after
+an interrupted CI job dies with the runner. Re-running a measurement appends a
+record and never rewrites earlier ones.
+
+## Artefacts and notes
+
+The probe and the inspected crate are in the repository's scratch sidecar.
+
+## Interfaces and dependencies
+
+No production interface changes. Test-time tools: the pinned cargo-sweep and
+toolchains; in the mount job, `xfsprogs` and `btrfs-progs`. No Python
+dependency is added.
+
+## Revision note
+
+- 2026-12-24: first draft.
