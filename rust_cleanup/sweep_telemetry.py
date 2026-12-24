@@ -16,7 +16,11 @@ import logging
 import typing as typ
 
 from rust_cleanup import discovery, sweep_discovery
-from rust_cleanup.diagnostics import CleanupOutcome
+from rust_cleanup.diagnostics import (
+    PROTECT_MOUNT_POINT,
+    PROTECT_MOUNT_UNKNOWN,
+    CleanupOutcome,
+)
 from rust_cleanup.receipts import (
     DECISION_DELETION_FAILED,
     DECISION_TARGET_UNRESOLVED,
@@ -37,6 +41,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.sweep_discovery import UnresolvedTarget
 
 _LOGGER = logging.getLogger(__name__)
+_MOUNT_REASONS = frozenset({PROTECT_MOUNT_POINT, PROTECT_MOUNT_UNKNOWN})
 
 
 def log_warning(message: str) -> None:
@@ -248,6 +253,39 @@ def record_unresolved_receipts(
             decision=DECISION_TARGET_UNRESOLVED,
             path=target.path,
         )
+
+
+def record_mount_receipts(
+    receipts: ReceiptPort | None,
+    omissions: cabc.Iterable[discovery.Omission],
+    *,
+    sweep_id: str,
+) -> None:
+    """Record one receipt for each target discovery kept because of a mount.
+
+    Discovery had already accepted these as Cargo output, so they are protected
+    targets; what it declined for any other reason was never accepted. They
+    reach no filesystem plan, so their mode is ``unknown``.
+
+    Parameters
+    ----------
+    receipts : ReceiptPort | None
+        Receipt sink, or ``None`` when the run cannot anchor one.
+    omissions : collections.abc.Iterable[discovery.Omission]
+        Everything discovery declined.
+    sweep_id : str
+        Bounded per-invocation token tying the entries to one sweep.
+    """
+    if receipts is None:
+        return
+    for omission in omissions:
+        if omission.reason in _MOUNT_REASONS:
+            receipts.record(
+                sweep_id=sweep_id,
+                mode="unknown",
+                decision=omission.reason,
+                path=omission.path,
+            )
 
 
 def scan_every_root(

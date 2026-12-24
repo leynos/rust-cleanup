@@ -908,11 +908,14 @@ continue to apply; they are the only protection for unmanaged writers.
 
 Each sweep writes bounded local receipts naming the sweep, candidate path,
 selected mode, and decision. Targets preserved before planning are recorded
-with decision `target-unresolved` and mode `unknown`. Candidates that a real
-run never attempted because the recovery watermark stopped the pass are
-recorded with decision `recovery-watermark`; candidates left after usage became
-unreadable use `usage-unavailable`. A dry run records every eligible candidate
-as `would-delete`, and a completed real run records each removal as `deleted`:
+with decision `target-unresolved` and mode `unknown`. Targets that discovery
+keeps because of a mount are recorded with `mount-point` or `mount-unknown` and
+mode `unknown`, even when the scan is incomplete and the sweep stops.
+Candidates that a real run never attempted because the recovery watermark
+stopped the pass are recorded with decision `recovery-watermark`; candidates
+left after usage became unreadable use `usage-unavailable`. A dry run records
+every eligible candidate as `would-delete`, and a completed real run records
+each removal as `deleted`:
 
 ```json
 {"decision": "lease-held", "mode": "pressure", "path": "/work/crate/target", "sweep": "run_abc123", "version": 1}

@@ -1218,16 +1218,19 @@ leased tree may be removed.
 Every protected or deleted candidate is offered a bounded local receipt under
 `$XDG_STATE_HOME/rust-cleanup/receipts`, naming the sweep, candidate path,
 selected mode, and decision. Targets preserved before planning are recorded
-with decision `target-unresolved` and mode `unknown`. Candidates the deletion
-pass never attempted are still recorded: `recovery-watermark` when the exit
-threshold stopped it, and `usage-unavailable` when usage could no longer be
-measured. Each sweep file is size-capped, and only the newest files are
-retained; a sweep that reaches its byte cap writes one truncation marker, so
-later decisions in that sweep are omitted rather than overflowing the file.
-Exported telemetry keeps aggregate counters including `protected_lease_held`,
-`protected_lease_unknown`, and `protected_path_replaced`; it never carries a
-path. An unresolved pressure warning names how many candidates were protected,
-distinguishing protected space from a reclaim that freed too little.
+with decision `target-unresolved` and mode `unknown`; those discovery keeps
+because of a mount carry `mount-point` or `mount-unknown` and the same mode,
+also when an incomplete scan ends the sweep. Other omissions get no receipt;
+the report names them. Candidates the deletion pass never attempted are still
+recorded: `recovery-watermark` when the exit threshold stopped it, and
+`usage-unavailable` when usage could no longer be measured. Each sweep file is
+size-capped, and only the newest files are retained; a sweep that reaches its
+byte cap writes one truncation marker, so later decisions in that sweep are
+omitted rather than overflowing the file. Exported telemetry keeps aggregate
+counters including `protected_lease_held`, `protected_lease_unknown`, and
+`protected_path_replaced`; it never carries a path. An unresolved pressure
+warning names how many candidates were protected, distinguishing protected
+space from a reclaim that freed too little.
 
 ### 12.5. Guarantee boundary and verification
 

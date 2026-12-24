@@ -54,6 +54,7 @@ from rust_cleanup.sweep_telemetry import (
     close_receipts,
     load_state,
     log_warning,
+    record_mount_receipts,
     record_receipts,
     record_unresolved_receipts,
     save_state,
@@ -243,7 +244,9 @@ class _CleanupSweep:
             self.fallback_checker,
             mount_check=self.mount_check,
         )
+        record_mount_receipts(self.receipts, scan.omissions, sweep_id=self.correlation)
         if not scan.complete:
+            close_receipts(self.receipts, owned=self._owns_receipts)
             return abandon_sweep(self.roots, scan, self.trace, span)
         exempt = sweep_discovery.veto_exempt_targets(scan)
         self._build_ports(self.run, exempt)

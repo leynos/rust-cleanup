@@ -5,15 +5,18 @@ judge a target, discovery and the check just before deletion, consult the mount
 table. The tables here are scripted; nothing is mounted.
 """
 
+import dataclasses
 import os
 import typing as typ
 
 import pytest
 from mount_support import write_table
+from receipts_support import decode_receipts
 from sweep_support import inert_sweep
 
-from rust_cleanup import mount_probe
+from rust_cleanup import mount_probe, sweep_discovery
 from rust_cleanup.active_build import BuildStatus
+from rust_cleanup.receipts import LocalReceipts
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -173,6 +176,94 @@ def test_the_table_is_read_again_before_deletion(
     assert outcome.protection_reasons == {reason: 1}, (
         f"unexpected reasons: {outcome.protection_reasons!r}"
     )
+
+
+class _Recorder:
+    """Keep every decision offered to the receipt port, unfiltered."""
+
+    def __init__(self) -> None:
+        """Start with nothing recorded."""
+        self.offered: list[tuple[str, str, Path]] = []
+
+    def record(self, *, sweep_id: str, mode: str, decision: str, path: Path) -> None:
+        """Keep one decision."""
+        assert sweep_id, "the receipt names no sweep"
+        self.offered.append((decision, mode, path))
+
+
+def _fail_an_inspection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every scan report one failed inspection, so the sweep stops."""
+    scan_roots = sweep_discovery.scan_roots
+    monkeypatch.setattr(
+        sweep_discovery,
+        "scan_roots",
+        lambda *args, **options: dataclasses.replace(
+            scan_roots(*args, **options), failures=1
+        ),
+    )
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["real", "dry-run"])
+@pytest.mark.parametrize("complete", [True, False], ids=["complete", "abandoned"])
+def test_a_mount_found_by_discovery_is_receipted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool, complete: bool
+) -> None:
+    """A target kept before planning is on record, even in an abandoned sweep.
+
+    A directory that was never an accepted target gets no receipt.
+    """
+    root = tmp_path / "root"
+    reasons = {
+        _target(root / "seen"): "mount-point",
+        _target(root / "unsure"): "mount-unknown",
+    }
+    (root / "other" / "target").mkdir(parents=True)
+    if not complete:
+        _fail_an_inspection(monkeypatch)
+    receipts = _Recorder()
+
+    outcome = inert_sweep(
+        root,
+        tmp_path,
+        dry_run=dry_run,
+        mount_check=reasons.__getitem__,
+        receipts=receipts,
+    )
+
+    assert outcome.discovery_failed is not complete, "the scan was not as arranged"
+    assert len(outcome.omissions) == 3, f"unexpected omissions: {outcome.omissions!r}"
+    assert sorted(receipts.offered) == sorted(
+        (reason, "unknown", target) for target, reason in reasons.items()
+    ), "unexpected receipts"
+
+
+@pytest.mark.parametrize("complete", [True, False], ids=["complete", "abandoned"])
+def test_the_receipt_file_is_written_and_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, complete: bool
+) -> None:
+    """The sweep's own receipt reaches the disk and leaves no open descriptor."""
+    target = _target(tmp_path / "root")
+    if not complete:
+        _fail_an_inspection(monkeypatch)
+    closed: list[LocalReceipts] = []
+    close = LocalReceipts.close
+
+    def observed(receipts: LocalReceipts) -> None:
+        """Note the sink, then close it."""
+        closed.append(receipts)
+        close(receipts)
+
+    monkeypatch.setattr(LocalReceipts, "close", observed)
+
+    inert_sweep(
+        tmp_path / "root", tmp_path, mount_check=lambda _directory: "mount-point"
+    )
+
+    records = decode_receipts(tmp_path / "receipts")
+    assert [(r["decision"], r["path"]) for r in records] == [
+        ("mount-point", str(target))
+    ], f"unexpected receipts: {records!r}"
+    assert len(closed) == 1, "the sweep left its receipt file open"
 
 
 def test_a_mount_found_before_deletion_is_receipted(
