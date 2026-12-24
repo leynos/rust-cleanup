@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (with the changes recorded in the decision log)
+Status: BLOCKED (implemented; the production-code tolerance needs a decision)
 
 Branch: `roadmap-1-1-2`
 
@@ -76,8 +76,10 @@ build no checker for later tasks.
 
 - [x] (2026-12-24) Orientation and first draft.
 - [x] (2026-12-24) Plan approved with changes; batch bounds measured.
-- [ ] `EP-M1` contract module, cases, policy file, and tests.
-- [ ] `EP-M2` design, roadmap, and developer documentation.
+- [ ] `EP-M1` contract module, cases, policy file, and tests: written and
+  gated, not committed (see the tolerance entry below).
+- [ ] `EP-M2` design, roadmap, and developer documentation: written, to be
+  committed after `EP-M1`.
 
 ## Surprises & discoveries
 
@@ -115,6 +117,20 @@ build no checker for later tasks.
   switches explicitly and keep "not given" distinct from false.
 - Observation: `[tool.mutmut]` copies only listed paths. Impact: the new test
   reads `docs/design`, so that path joins `also_copy` in `pyproject.toml`.
+
+- Observation: the production-code tolerance of 300 net lines is exceeded: the
+  module is 378 lines. The repository's lint requires `Raises` and `Returns`
+  sections even on short functions, and the approved changes added reasons and
+  records. Tests (350), data (113), documentation (47), and files (10) are
+  within their limits. Impact: implementation stopped before commit; raising
+  the limit to 400 is recommended.
+- Observation: the dead-code gate reported `GroupCounts.from_dispositions`, and
+  the duplication gate matched the module's import block with four others.
+  Impact: one documented exception each, as the first risk expected.
+- Observation: a seeded fault (`>` for `>=` in the age rule) failed three age
+  cases but not the property test, whose generator rarely hit equality. Impact:
+  the generator now draws ages within two seconds of the limit. The tests were
+  written before the module, but no failing run without it was recorded.
 
 ## Decision log
 
