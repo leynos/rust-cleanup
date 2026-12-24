@@ -197,12 +197,14 @@ def test_a_mount_found_before_deletion_is_receipted(
     assert '"mount-point"' in receipts, f"no receipt for the mount: {receipts!r}"
 
 
+@pytest.mark.parametrize("tail", ["", " rw,foo", " rw foo"])
 @pytest.mark.parametrize("when", ["discovery", "deletion"])
 def test_a_path_written_with_a_bare_space_is_not_guessed_at(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, when: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, when: str, tail: str
 ) -> None:
     """The line would otherwise read as a mount well above the target."""
-    target = _target(tmp_path / "root" / "project name")
+    parent = f"project{tail}" if tail else "project name"
+    target = _target(tmp_path / "root" / parent)
     table = tmp_path / "mountinfo"
     _use_table(monkeypatch, table)
     bare = f"36 35 8:1 / {target / 'data'} rw - ext4 /dev/sda1 rw\n".encode()

@@ -108,6 +108,29 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
         b"36 35 8:1 / /mnt ro - ext4 /dev/sda1 ro",
         b"36 35 8:1 / /mnt rw,nosuid shared:1 later_tag:7 - ext4 /dev/sda1 rw",
         rb"36 35 8:1 / /mnt rw - 9p C:\134 rw,path=C:\Program Files\x",
+        (
+            b"22 21 0:19 / /sys/fs/cgroup/systemd rw,nosuid,nodev,noexec,relatime"
+            b" shared:5 - cgroup cgroup rw,name=systemd,release_agent=/usr/lib/agent"
+        ),
+        b"30 23 0:26 /../.. /sys/fs/cgroup rw - cgroup2 cgroup2 rw,nsdelegate",
+        (
+            b"32 16 0:28 / /proc/sys/fs/binfmt_misc rw,relatime shared:11 - autofs"
+            b" systemd-1 rw,fd=22,pgrp=1,timeout=0,minproto=5,maxproto=5,direct"
+        ),
+        (
+            b"44 41 0:36 / /run/user/1000/gvfs rw,nosuid,nodev,relatime shared:9"
+            b" - fuse.gvfsd-fuse gvfsd-fuse rw,user_id=1000,group_id=1000"
+        ),
+        (
+            b"51 25 0:40 /@home /home rw,noatime,nodiratime shared:2 master:3"
+            b" propagate_from:1 unbindable - btrfs /dev/sda2"
+            b" rw,space_cache=v2,subvolid=256,subvol=/@home"
+        ),
+        (
+            b"60 25 0:52 / /var/lib/engine/merged rw,nosymfollow,idmapped - overlay"
+            b" overlay rw,lowerdir=/l/a:/l/b,upperdir=/u,workdir=/w"
+        ),
+        b"61 25 0:53 / /mnt rw,a_later_word later-tag later_tag:x:y - tmpfs tmpfs rw",
     ],
     ids=[
         "empty-source",
@@ -115,10 +138,17 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
         "read-only",
         "unknown-optional-tag",
         "spaces-in-super-options",
+        "cgroup",
+        "cgroup2-namespace",
+        "autofs",
+        "fuse",
+        "btrfs-subvolume",
+        "overlay",
+        "later-words-and-tags",
     ],
 )
 def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
-    """Lines the kernel writes must not make the whole table unusable."""
+    """A false refusal would keep every target, so real shapes must parse."""
     assert parse_mount_points(line + b"\n") is not None, f"refused {line!r}"
 
 
@@ -136,6 +166,16 @@ def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
         # An unescaped space moves the rest of the path into the options field.
         b"36 35 8:1 / /srv/project name/target/data rw - ext4 /dev/sda1 rw",
         b"36 35 8:1 / /srv/project rwx/data rw - ext4 /dev/sda1 rw",
+        # The tail of the path can also begin like a real options field.
+        b"36 35 8:1 / /srv/project rw,foo/target/data rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rw,Foo rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rw, rw - ext4 /dev/sda1 rw",
+        # Or it can look like an optional field, followed by the real options.
+        b"36 35 8:1 / /srv/project rw foo/target/data rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rw tag:a/b rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rw rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rw ro - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /srv/project rw rw,relatime - ext4 /dev/sda1 rw",
         b"36 35 8:1 srv /mnt rw - ext4 /dev/sda1 rw",
         b"36 35 8:1 net:[x] /mnt rw - nsfs nsfs rw",
     ],

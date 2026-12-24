@@ -11,6 +11,12 @@ the target would descend into.
 A line reads, with any number of optional fields before the single ``-``::
 
     36 35 98:0 /root /mount/point rw,noatime master:1 - ext3 /dev/root rw
+
+One kind of damage cannot be told apart. A mount point holding an unescaped
+space splits into extra fields, and the line is refused only when what follows
+the space does not look like mount options and optional tags. A line cut about
+so that the remainder does look like them reads as a mount higher up. The
+kernel escapes spaces, so an intact table never holds such a line.
 """
 
 import re
@@ -25,9 +31,13 @@ _NUMBER = re.compile(rb"[0-9]+")
 _DEVICE = re.compile(rb"[0-9]+:[0-9]+")
 # A path, or a name such as ``net:[4026531840]`` for a namespace file.
 _ROOT = re.compile(rb"/.*|[A-Za-z0-9_]+:\[[0-9]+\]")
-# The kernel writes these first. Checking them catches a mount point holding an
-# unescaped space, whose tail would otherwise be read as the options.
-_OPTIONS = re.compile(rb"r[ow](,.*)?")
+# The options and optional fields follow the mount point, so checking them
+# catches one holding an unescaped space, whose tail would be read as them. The
+# kernel writes ``ro`` or ``rw`` and then plain words; its optional fields are
+# ``tag`` or ``tag:value``. Words and tags it may add later are accepted.
+_OPTIONS = re.compile(rb"r[ow](,[a-z0-9_]+)*")
+# A bare ``ro`` or ``rw`` is not a tag: it is the real options, pushed along.
+_OPTIONAL = re.compile(rb"(?!r[ow]\Z)[a-z][a-z0-9_-]*(:[^/]*)?")
 _ESCAPE = re.compile(rb"\\([0-3][0-7]{2})")
 _STRAY_BACKSLASH = re.compile(rb"\\(?![0-3][0-7]{2})")
 # The kernel marks a removed directory with this suffix. No real path holds two
@@ -120,6 +130,8 @@ def _mount_point(line: bytes) -> bytes | None:
         (_OPTIONS, options),
     )
     if not all(pattern.fullmatch(field) for pattern, field in expected):
+        return None
+    if not all(map(_OPTIONAL.fullmatch, fields[_FIXED_FIELDS:separator])):
         return None
     return _decode(point)
 
