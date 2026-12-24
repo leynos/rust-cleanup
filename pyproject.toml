@@ -322,7 +322,7 @@ strict = true
 send = "UdpSender.send in rust_cleanup/statsd_transport.py implements the DatagramSender protocol, which StatsdEventSink calls through its declared protocol type; Skylos cannot follow an attribute call on a protocol value. Exercised by tests/test_metrics_sink.py through a real loopback socket. Scope: docs/developers-guide.md#static-analysis-exceptions."
 _address = "private helper of UdpSender.send in rust_cleanup/statsd_transport.py, reached only through the DatagramSender protocol call Skylos cannot follow. Scope: docs/developers-guide.md#static-analysis-exceptions."
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
-from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_contracts.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"

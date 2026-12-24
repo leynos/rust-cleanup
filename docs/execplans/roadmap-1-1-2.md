@@ -254,10 +254,11 @@ for space freed by the script, wrong removals, or rebuild cost.
 The contracts, cases, amendments, and documentation are in place, and nothing
 the command does has changed. After D17, production code is 427 net lines,
 tests 712, documentation about 120, and the files 15, all but production over
-the limits above (D14, D16, D17); data is unchanged. No failing test run was
-recorded before the module existed; the seeded faults under the verification
-plan are the evidence that the tests can fail. Lock certification (1.2.1) and
-the behaviour of last-use times on common filesystems (1.2.2) remain open.
+the limits above (D14, D16, D17); data is unchanged. The desk accepted these
+overruns on 2026-12-24. No failing test run was recorded before the module
+existed; the seeded faults under the verification plan are the evidence that
+the tests can fail. Lock certification (1.2.1) and the behaviour of last-use
+times on common filesystems (1.2.2) remain open.
 
 ## Context and orientation
 

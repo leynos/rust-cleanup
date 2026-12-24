@@ -435,7 +435,10 @@ under `.github/`.
   `leynos/shared-actions` default moves past 3.8.1, remove the pin and, in the
   same change, remove or rewrite that test, which otherwise fails because it
   requires an explicit version. mutmut works in a generated copy of the tree
-  under `mutants/`, which Git ignores.
+  under `mutants/`, which Git ignores. That copy holds only `source_paths`, the
+  tests, and what `also_copy` in `pyproject.toml` lists, so a test that reads
+  another file needs it added there; `docs/design/` and `docs/design-doc.md`
+  are listed for the combined-cleanup contract tests.
 
 - `.github/actions/build-wheels` wraps `cibuildwheel` with `uvx` and uploads
   architecture-specific wheel artefacts.
