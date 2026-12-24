@@ -29,11 +29,10 @@ from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.sweep_discovery import within_roots
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
     from pathlib import Path
 
+    from rust_cleanup import reclaim
     from rust_cleanup.receipts import ReceiptPort
-    from rust_cleanup.reclaim import FileIdentityGetter, LeaseGuard, MountCheck
     from rust_cleanup.reclamation import Reclaimer
 
 
@@ -43,7 +42,7 @@ class LeftoverRequest:
 
     Attributes
     ----------
-    holdings : collections.abc.Iterable[pathlib.Path]
+    holdings : tuple[pathlib.Path, ...]
         Holding directories found inside the scan roots.
     roots : tuple[pathlib.Path, ...]
         Canonical effective scan roots.
@@ -61,12 +60,12 @@ class LeftoverRequest:
         Token tying the receipts to their sweep.
     """
 
-    holdings: cabc.Iterable[Path]
+    holdings: tuple[Path, ...]
     roots: tuple[Path, ...]
     dry_run: bool
-    lease_guard: LeaseGuard
-    path_identity: FileIdentityGetter
-    mount_check: MountCheck
+    lease_guard: reclaim.LeaseGuard
+    path_identity: reclaim.FileIdentityGetter
+    mount_check: reclaim.MountCheck
     receipts: ReceiptPort | None
     sweep_id: str
 
@@ -97,16 +96,14 @@ def may_take_emptied_target(target: Path, roots: tuple[Path, ...]) -> bool:
     return target not in roots
 
 
-def sweep_leftovers(
-    reclaimer: Reclaimer, holdings: cabc.Iterable[Path]
-) -> LeftoverReport:
+def sweep_leftovers(reclaimer: Reclaimer, holdings: tuple[Path, ...]) -> LeftoverReport:
     """Finish the leftovers a sweep found, and count them in its telemetry.
 
     Parameters
     ----------
     reclaimer : Reclaimer
         Supplies the sweep's ports.
-    holdings : collections.abc.Iterable[pathlib.Path]
+    holdings : tuple[pathlib.Path, ...]
         Holding directories discovery found.
 
     Returns

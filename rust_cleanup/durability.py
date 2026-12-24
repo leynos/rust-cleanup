@@ -5,6 +5,7 @@ half-deleted entry under its old name. The marker goes last, so whatever is
 still held stays recognized.
 """
 
+import contextlib
 import os
 import shutil
 import typing as typ
@@ -70,10 +71,8 @@ def move_into(entry: Path, holding: Path) -> None:
     OSError
         If it cannot be moved.
     """  # ruff: ignore[extraneous-docstring-exception] - the rename raises it.
-    try:
+    with contextlib.suppress(FileNotFoundError):
         entry.rename(holding / entry.name)
-    except FileNotFoundError:
-        return
 
 
 def sync_directory(directory: Path) -> None:

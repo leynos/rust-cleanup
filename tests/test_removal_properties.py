@@ -75,7 +75,7 @@ _ENTRIES = st.dictionaries(
 
 def _build(target: Path, layout: dict[str, list[str]]) -> None:
     """Create the identity files and each entry, empty or not."""
-    target.mkdir()
+    target.mkdir(mode=0o700)
     for name in ("CACHEDIR.TAG", ".rustc_info.json"):
         (target / name).touch()
     for entry, files in layout.items():
@@ -89,14 +89,15 @@ def _assert_synced_before_deleting(target: Path, log: list[tuple[str, Path]]) ->
     """Fail on a held deletion that follows a move not yet synced."""
     synced: set[Path] = set()
     for step, path in log:
-        if step == "move":
-            synced -= {target, path.parent}
-        elif step == "sync":
-            synced.add(path)
-        else:
-            holding = target / path.relative_to(target).parts[0]
-            if holding.name.startswith(HOLDING_PREFIX) and path != holding:
-                assert {target, holding} <= synced, f"deleted early: {log}"
+        match step:
+            case "move":
+                synced -= {target, path.parent}
+            case "sync":
+                synced.add(path)
+            case _:
+                holding = target / path.relative_to(target).parts[0]
+                if holding.name.startswith(HOLDING_PREFIX) and path != holding:
+                    assert {target, holding} <= synced, f"deleted early: {log}"
 
 
 def _assert_whole(target: Path, before: set[str], layout: dict[str, list[str]]) -> None:

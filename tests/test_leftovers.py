@@ -11,6 +11,7 @@ from sweep_support import inert_sweep
 
 from rust_cleanup.activity import inspect_activity
 from rust_cleanup.cargo_layout import classify
+from rust_cleanup.filesystem import path_identity
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.leftovers import (
@@ -19,6 +20,9 @@ from rust_cleanup.leftovers import (
     may_take_emptied_target,
 )
 from rust_cleanup.removal import delete_directory
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 RECENT = 9999.0
 
@@ -171,7 +175,7 @@ def test_an_unreadable_marker_is_a_failure_of_its_own(
     """A holding directory that cannot be read is not called replaced."""
     target = _stopped(tmp_path, monkeypatch, "rename", 3)
     (holding,) = held(target)
-    real = Path.open
+    real = typ.cast("cabc.Callable[..., typ.IO[bytes]]", Path.open)
 
     def refuse(path: Path, *args: str) -> typ.IO[bytes]:
         """Refuse to read a marker.
@@ -188,13 +192,13 @@ def test_an_unreadable_marker_is_a_failure_of_its_own(
         """
         if path.name == MARKER_NAME:
             raise PermissionError(errno.EACCES, "unreadable")
-        return typ.cast("typ.IO[bytes]", real(path, *args))
+        return real(path, *args)
 
     monkeypatch.setattr(Path, "open", refuse)
 
-    report = finish_leftovers(_request(tmp_path, holding))
+    finished = finish_leftovers(_request(tmp_path, holding))
 
-    (failure,) = report.failures
+    (failure,) = finished.failures
     assert "unreadable" in failure.message, "the reason is reported"
     assert holding.is_dir(), "nothing is deleted"
 
@@ -212,7 +216,7 @@ def _request(root: Path, holding: Path) -> LeftoverRequest:
         roots=(root,),
         dry_run=False,
         lease_guard=LeaseRegistry(),
-        path_identity=lambda path: (path.stat().st_dev, path.stat().st_ino),
+        path_identity=path_identity,
         mount_check=lambda _path: None,
         receipts=None,
         sweep_id="test",

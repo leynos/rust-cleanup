@@ -35,22 +35,28 @@ def _arrange(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return target
 
 
-def _snapshot(root: Path) -> dict[str, tuple[int, int, bytes]]:
-    """Record every mode, modification time and content below ``root``.
+def _state(path: Path) -> tuple[int, int, bytes]:
+    """Record one path's mode, modification time and content.
 
     Returns
     -------
-    dict[str, tuple[int, int, bytes]]
-        One entry for each path.
+    tuple[int, int, bytes]
+        The three of them.
     """
-    return {
-        path.relative_to(root).as_posix(): (
-            path.lstat().st_mode,
-            path.lstat().st_mtime_ns,
-            path.read_bytes() if path.is_file() else b"",
-        )
-        for path in root.rglob("*")
-    }
+    status = path.lstat()
+    content = path.read_bytes() if path.is_file() else b""
+    return status.st_mode, status.st_mtime_ns, content
+
+
+def _snapshot(root: Path) -> list[tuple[str, int, int, bytes]]:
+    """List every path below ``root`` with its state.
+
+    Returns
+    -------
+    list[tuple[str, int, int, bytes]]
+        One row for each path, in name order.
+    """
+    return sorted((str(path), *_state(path)) for path in root.rglob("*"))
 
 
 def _ask_each(target: Path) -> None:
