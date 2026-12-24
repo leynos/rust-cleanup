@@ -79,10 +79,10 @@ def inspect_activity(directory: Path) -> ActivityInspection:
 
 
 def partial_inventory(target: Path, inspection: ActivityInspection) -> TargetInventory:
-    """Translate a whole-target inspection into an inventory without candidates.
+    """Translate a whole-target inspection into an inventory without groups.
 
-    An activity adapter walks no groups, so its inventory preserves every
-    partial candidate.
+    An activity adapter walks no groups, so the inventory lists none, names no
+    preserved entry, and reports its partial evidence as unavailable.
 
     Parameters
     ----------

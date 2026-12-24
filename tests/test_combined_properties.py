@@ -101,7 +101,7 @@ def _group(
         profile=PurePosixPath(profile),
         hash=digit * 16,
         layout=layout,
-        last_used=0.0,
+        use=contracts.UseEvidence(((0.0, 0.0),)),
     )
 
 
@@ -113,11 +113,13 @@ def test_eligibility_boundary_and_monotonicity(
     """Age equal to the limit is eligible, and a newer use never helps."""
     policy = contracts.ArtefactPolicy(stale_after_days=days)
     last_used = NOW - (days * DAY + delta)
-    eligible = contracts.is_artefact_eligible(last_used, NOW, policy)
+    use = contracts.UseEvidence(((last_used, last_used),))
+    eligible = contracts.is_artefact_eligible(use, NOW, policy)
 
     assert eligible is (delta >= 0), "eligibility differs at the boundary"
     if delta < 0:
-        later = contracts.is_artefact_eligible(last_used + newer, NOW, policy)
+        touched = dataclasses.replace(use, own_directory_mtimes=(last_used + newer,))
+        later = contracts.is_artefact_eligible(touched, NOW, policy)
         assert later is False, "a newer use made the group eligible"
 
 
@@ -134,13 +136,13 @@ def test_last_use_is_the_latest_of_all_the_evidence(
 ) -> None:
     """One more directory time or fingerprint child counts in full."""
     pairs, mtimes = tuple(fingerprints), tuple(directories)
-    last_used = contracts.group_last_used(pairs, mtimes)
+    last_used = contracts.UseEvidence(pairs, mtimes).last_used
     times = [t for pair in fingerprints for t in pair] + directories
 
     assert last_used == max(times), "not the latest of the evidence"
-    with_directory = contracts.group_last_used(pairs, (*mtimes, extra[0]))
+    with_directory = contracts.UseEvidence(pairs, (*mtimes, extra[0])).last_used
     assert with_directory == max(*times, extra[0]), "directory time ignored"
-    with_child = contracts.group_last_used((*pairs, extra), mtimes)
+    with_child = contracts.UseEvidence((*pairs, extra), mtimes).last_used
     assert with_child == max(*times, *extra), "fingerprint child ignored"
 
 
