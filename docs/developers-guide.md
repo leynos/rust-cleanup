@@ -270,6 +270,12 @@ reproduce it against a crate with no dependencies. They are skipped unless
   skips its cases; with `RUST_CLEANUP_CARGO_WITNESS=required` it fails them.
   `CARGO_WITNESS_SELECT` limits the run, for example to one version.
 
+`tests/test_cargo_witness_removal.py` deletes each file of each unit kind alone
+and runs the command again; the matrix's `partial_removal` records which kinds
+are eligible. `tests/test_removal_interleavings.py` steps the harness in
+`tests/removal_harness.py` through the schedules of ADR 001 A3, in the default
+suite.
+
 Crates are written below `build/cargo-witness/`; a failing case leaves its
 crate there. A `build.target` in a Cargo configuration file moves the profile
 directory, so the harness fails and names the setting; unset it for the run.

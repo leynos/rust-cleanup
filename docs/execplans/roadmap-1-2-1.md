@@ -74,10 +74,21 @@ Counted against `roadmap-1-1-2`, excluding this file.
   detected, and every shared matrix key read by a test.
 - [x] (2026-12-24) `EP-M3` design drift check, CI workflow, design §11.6, ADR
   001 A3, roadmap, and developers' guide.
-- [ ] `EP-M2` conditional-lock, clean, `--target`, and build-directory cases.
-- [ ] `EP-M3` matrix, certified set, CI job, and documentation.
+- [x] (2026-12-24) `EP-M2` conditional-lock, clean, `--target`, and
+  build-directory cases.
+- [x] (2026-12-24) `EP-M3` matrix, certified set, CI job, and documentation.
+- [x] (2026-12-24) Assessment repairs: A3 restated with eligible kinds, change
+  time in the identity, per-member checks and interleavings in the harness,
+  removal witnesses, tighter clean, late-lock, build-directory, and design
+  table witnesses.
 
 ## Surprises & discoveries
+
+- (assessment) A build script run unit that loses a file under `out/` is never
+  rerun: every later build fails. The earlier rebuild witness covered only
+  `.rlib`, `.rmeta`, and `.d`, so it missed this.
+- (assessment) A profile moved to a separate build directory keeps its lock
+  files, so lock names cannot show the move.
 
 Measured before drafting, on Linux with a one-package crate:
 
@@ -104,9 +115,9 @@ Measured before drafting, on Linux with a one-package crate:
 - A `target/` directory at the repository root breaks the package build: two
   top-level packages are discovered. See D5.
 - (`EP-M2`, measured, not yet committed) `clean`, `clean --release`,
-  `clean --profile dev`, and `clean --doc` waited for no lock; the artefact
-  lock did not appear while a late writer waited; the handle harness kept every
-  file of the new build, and lost files without the lock check.
+  `clean --profile dev`, and `clean --doc` waited for no tested lock; the
+  artefact lock did not appear while a late writer waited; the handle harness
+  kept every file of the new build, and lost files without the lock check.
 - With a separate `build.build-dir`, the build directory's profile holds the
   units and only `.cargo-build-lock` (1.96.0 to 1.100.1); the target profile
   holds `.cargo-lock` and `.cargo-artifact-lock` and no units.
@@ -188,6 +199,14 @@ Approved by the desk under delegated authority, 2026-12-24.
   from the group's lock check until the fingerprint's. The manifest already
   records each member's device, inode, size, and modification time, so the cost
   is one `lstat` per member. Desk decision, 2026-12-24.
+- D10. (2026-12-24, desk) Partial cleanup preserves build script run units. A
+  kind is eligible only with a recovery witness; see ADR 001 A3 for the
+  alternatives.
+- D11. (2026-12-24, desk) The test and harness limit is 1,250 net lines, up to
+  1,500 for the assessment repairs.
+- The diff against `roadmap-1-1-2` also holds `main`'s mount protection (#81),
+  brought in by the merge commit. The tolerances are measured without it, and
+  it leaves the diff when #82 lands.
 
 ## Outcomes & retrospective
 

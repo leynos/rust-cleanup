@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from rust_cleanup import artefact_vocabulary as vocabulary
 
 ROOT = Path(__file__).parents[1]
@@ -20,19 +22,65 @@ def test_matrix_names_the_certified_set() -> None:
     assert set(recorded["conditional"]) == locks.conditional, "conditional differ"
 
 
+def _design_section() -> str:
+    """Return design §11.6.
+
+    Returns
+    -------
+    str
+        The section's text.
+    """
+    design = (ROOT / "docs/design-doc.md").read_text("utf-8")
+    return design.split("### 11.6.")[1].split("### 11.7.")[0]
+
+
+def _table_differences(section: str) -> list[str]:
+    """Compare every cell of the version table with the matrix.
+
+    Returns
+    -------
+    list[str]
+        The versions whose row differs, is missing, or is extra.
+    """
+    table = re.findall(r"(?m)^\| (\d[\d.]+) +\|(.+)\|(.+)\|(.+)\|$", section)
+    listed = {}
+    for version, locks, layout, certified in table:
+        names = set(re.findall(r"`([^`]+)`", locks))
+        if locks.strip() == "all three":
+            names = set(EVERY_ROW["locks_after_build"])
+        listed[version] = (names, layout.strip(), certified.strip())
+    recorded = {
+        seen["cargo"]: (
+            set(seen.get("locks", EVERY_ROW["locks_after_build"])),
+            seen["layout"],
+            "yes" if seen["cargo"] in MATRIX["certified_rows"] else "no",
+        )
+        for seen in MATRIX["observed"]
+    }
+    return sorted(v for v in {*listed, *recorded} if listed.get(v) != recorded.get(v))
+
+
 def test_design_states_the_versions_and_the_set() -> None:
     """Design §11.6 lists every observed version, its row, and each lock."""
-    design = (ROOT / "docs/design-doc.md").read_text("utf-8")
-    section = design.split("### 11.6.")[1].split("### 11.7.")[0]
-    listed = dict(re.findall(r"(?m)^\| (\d[\d.]+) .*\| (yes|no) +\|$", section))
-    rows = MATRIX["certified_rows"]
+    section = _design_section()
     locks = vocabulary.CERTIFIED_LOCKS
 
-    assert listed == {
-        seen["cargo"]: "yes" if seen["cargo"] in rows else "no"
-        for seen in MATRIX["observed"]
-    }, "version table differs"
+    assert not _table_differences(section), "version table differs"
     assert all(f"`{n}`" in section for n in locks.required | locks.conditional), "set"
+
+
+@pytest.mark.parametrize(
+    ("cell", "wrong"),
+    [("all three", "`.cargo-lock` only"), ("per-unit", "legacy"), ("yes", "no")],
+)
+def test_a_wrong_table_cell_is_found(cell: str, wrong: str) -> None:
+    """Each column is compared, so a seeded wrong cell is reported."""
+    row = next(
+        line for line in _design_section().splitlines() if line.startswith("| 1.100.1")
+    )
+    seeded = _design_section().replace(row, row.replace(cell, wrong))
+
+    assert _table_differences(seeded) == ["1.100.1"], seeded
 
 
 def test_only_observed_versions_with_the_required_locks_have_rows() -> None:

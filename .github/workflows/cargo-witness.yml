@@ -11,6 +11,8 @@ on:
       - docs/design/cargo-lock-matrix.json
       - rust_cleanup/artefact_vocabulary.py
       - tests/cargo_witness_*.py
+      - tests/cargo_removal_support.py
+      - tests/removal_harness.py
       - tests/test_cargo_witness*.py
   schedule:
     - cron: '23 5 * * 2'
