@@ -91,3 +91,32 @@ def image(filesystem: str, option: str) -> cabc.Generator[Path]:
     with _mounted(*arguments, point=directory / "mnt") as point:
         yield point
     shutil.rmtree(directory)
+
+
+@contextlib.contextmanager
+def bind(source: Path, option: str) -> cabc.Generator[Path]:
+    """Lend a bind mount of ``source`` with its own access-time option.
+
+    Yields
+    ------
+    Path
+        The bind mount point, beside the source's.
+    """
+    point = source.with_name(f"bind-{option}")
+    with _mounted("--bind", str(source), point=point):
+        _run("sudo", "-n", "mount", "-o", f"remount,bind,{option}", str(point))
+        yield point
+    point.rmdir()
+
+
+def subvolume(mount: Path) -> Path:
+    """Create a btrfs subvolume, which has a device number of its own.
+
+    Returns
+    -------
+    Path
+        The subvolume's directory.
+    """
+    path = mount / "subvolume"
+    _run("btrfs", "subvolume", "create", str(path))
+    return path

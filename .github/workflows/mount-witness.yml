@@ -10,6 +10,9 @@ on:
       - Makefile
       - tests/mount_images.py
       - tests/test_mount_witness.py
+      - tests/atime_support.py
+      - tests/cargo_witness_*.py
+      - docs/design/access-time-evidence.json
   workflow_dispatch:
 
 permissions:
@@ -28,6 +31,8 @@ jobs:
           python-version: '3.14'
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: sudo apt-get update && sudo apt-get install -y xfsprogs btrfs-progs
+      - run: make cargo-witness-toolchains CARGO_WITNESS_TOOLCHAINS="1.99.1 1.100.1"
       - run: make mount-witness
         env:
           RUST_CLEANUP_MOUNT_WITNESS: required
+          RUST_CLEANUP_CARGO_WITNESS: required
