@@ -1,15 +1,17 @@
-"""Drift checks for the combined-cleanup contracts.
+"""Worked cases for the combined-cleanup contracts.
 
 The types in :mod:`rust_cleanup.artefact_contracts` are the one representation
-of the names, defaults, and bounds. These tests fail when the worked cases, the
-proposed policy file, or design section 11 disagree with them. Rules over
-generated inputs are in ``test_combined_properties.py``.
+of the names, defaults, and bounds. These tests fail when the worked cases
+disagree with them. The policy file and design section 11 are checked in
+``test_combined_design.py``, and rules over generated inputs are in
+``test_combined_properties.py``.
 """
 
 import collections
+import dataclasses
 import json
+import operator
 import re
-import tomllib
 import typing as typ
 from pathlib import Path, PurePosixPath
 
@@ -17,16 +19,23 @@ import pytest
 
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
-from rust_cleanup.activity import ActivityInspection
+from rust_cleanup.activity import ActivityInspection, partial_inventory
 from rust_cleanup.artefact_contracts import SECONDS_PER_DAY as DAY
 from rust_cleanup.config import ConfigError
-from rust_cleanup.config_loading import load_config
+from rust_cleanup.pressure import FilesystemIdentity
+from rust_cleanup.reclaim import TargetCandidate, is_eligible
 
 DOCS = Path(__file__).parents[1] / "docs"
 CASES = json.loads((DOCS / "design/combined-sweep-cases.json").read_text("utf-8"))
-POLICY_TEXT = (DOCS / "design/artefact-policy-proposal.toml").read_text("utf-8")
-DESIGN = (DOCS / "design-doc.md").read_text("utf-8")
 NOW = CASES["time_model"]["now_seconds"]
+
+FILESYSTEM = FilesystemIdentity(Path("/"), 1)
+# How the case file words each strategy's age boundary.
+TIME_RULES = {
+    "whole_target_eligible_when": "mtime_age > ttl",
+    "artefact_eligible_when": "last_use_age >= limit",
+}
+COMPARISONS = {">": operator.gt, ">=": operator.ge}
 
 # Keys every case of a section must have.
 REQUIRED_KEYS = {
@@ -101,25 +110,67 @@ def test_case_file_has_exactly_the_known_sections_and_keys() -> None:
     assert set(CASES) == set(REQUIRED_KEYS) | top, "unknown or missing section"
     for section, required in REQUIRED_KEYS.items():
         optional = OPTIONAL_KEYS.get(section, {})
+        assert CASES[section], f"{section}: no cases"
         assert set(optional) <= {case["name"] for case in CASES[section]}, section
         for case in CASES[section]:
             keys = set(required.split()) | set(optional.get(case["name"], "").split())
             assert set(case) == keys, f"{section}: {case['name']}"
-    assert CASES["time_model"]["day_seconds"] == DAY, "day length differs"
+    time_model = dict(CASES["time_model"])
+    assert time_model.pop("now_seconds") > 0, "captured time"
+    assert time_model.pop("day_seconds") == DAY, "day length differs"
+    assert time_model == TIME_RULES, "time model keys or comparisons differ"
+
+
+@pytest.mark.parametrize("past_limit", [-1, 0, 1], ids=["under", "at", "over"])
+def test_time_model_comparisons_are_the_ones_the_code_makes(past_limit: int) -> None:
+    """Each worded comparison agrees with its strategy around the boundary."""
+    holds = {
+        key: COMPARISONS[rule.split()[1]]
+        for key, rule in CASES["time_model"].items()
+        if key in TIME_RULES
+    }
+    policy = contracts.DEFAULT_ARTEFACT_POLICY
+    limit = policy.stale_after_days * DAY
+    ttl = CASES["limit_cases"][0]["mode_ttl_seconds"]
+    candidate = TargetCandidate(Path("/t"), FILESYSTEM, NOW - (ttl + past_limit))
+
+    artefact = contracts.is_artefact_eligible(NOW - (limit + past_limit), NOW, policy)
+    whole = is_eligible(candidate, NOW - ttl)
+
+    expected = holds["artefact_eligible_when"](limit + past_limit, limit)
+    assert artefact is expected, "artefact comparison differs"
+    expected = holds["whole_target_eligible_when"](ttl + past_limit, ttl)
+    assert whole is expected, "whole-target comparison differs"
 
 
 @pytest.mark.parametrize("case", _cases("limit_cases"))
-def test_limit_cases_follow_precedence_and_whole_days(case: dict) -> None:
-    """Command line beats file beats default, and only whole days are accepted."""
+def test_policy_decides_the_default_and_which_limits_exist(case: dict) -> None:
+    """The policy supplies the unset limit and refuses a count of no days."""
+    given = [text for text in (case["command_line"], case["file"]) if text]
+    days = case["expected_days"]
+
+    if days is not None:
+        policy = contracts.ArtefactPolicy(stale_after_days=days)
+        assert policy.stale_after_days == days, "days"
+        if not given:
+            assert policy == contracts.DEFAULT_ARTEFACT_POLICY, "default differs"
+        return
+    # Units are the parser's to refuse; only a count of days reaches the policy.
+    for text in given:
+        if text.endswith("d"):
+            with pytest.raises(ConfigError, match="whole days"):
+                contracts.ArtefactPolicy(stale_after_days=int(text[:-1]))
+
+
+@pytest.mark.parametrize("case", _cases("limit_cases"))
+def test_limit_case_data_is_consistent_about_precedence(case: dict) -> None:
+    """Check the data only: nothing resolves precedence until roadmap 2.2.1."""
     default = f"{contracts.DEFAULT_ARTEFACT_POLICY.stale_after_days}d"
     text = case["command_line"] or case["file"] or default
     match = re.fullmatch(r"([1-9][0-9]*)d", text)
 
     expected = int(match[1]) if match else None
     assert case["expected_days"] == expected, "precedence or unit rule differs"
-    if match:
-        policy = contracts.ArtefactPolicy(stale_after_days=case["expected_days"])
-        assert policy.stale_after_days == case["expected_days"], "days"
 
 
 @pytest.mark.parametrize("days", [0, -1, 1.5, True])
@@ -167,26 +218,61 @@ def test_lock_set_rejects_meaningless_sets(
 
 
 @pytest.mark.parametrize("case", _cases("plan_cases"))
-def test_selected_whole_targets_expect_no_groups(case: dict) -> None:
-    """A selected parent, even one invalidated later, has no group operations."""
+def test_plan_cases_describe_plans_that_can_be_built(case: dict) -> None:
+    """The expected counts make a plan, which takes no group below a whole one."""
+    whole = contracts.WholeTargetOperation(Path("/t"))
+
+    plan = contracts.OperationPlan(
+        FILESYSTEM,
+        whole=(whole,) * case["expected_whole_operations"],
+        groups=(_group("/t"),) * case["expected_group_operations"],
+    )
+
+    if plan.whole:
+        with pytest.raises(ValueError, match="whole-target"):
+            dataclasses.replace(plan, groups=(_group("/t/below"),))
+
+
+@pytest.mark.parametrize("case", _cases("plan_cases"))
+def test_plan_case_data_gives_a_selected_target_no_groups(case: dict) -> None:
+    """Check the data only where no plan can: an invalidated whole operation.
+
+    Such a case expects no operation at all, so the contract has nothing to
+    refuse; not falling back to groups is the planner's rule.
+    """
     if case["whole_selected"]:
         assert case["expected_group_operations"] == 0, "descendant planned"
 
 
-def test_legacy_activity_supplies_no_partial_candidates() -> None:
-    """An injected activity adapter alone cannot authorize group pruning."""
-    activity = ActivityInspection(1.0, uncertain=False)
-    inventory = contracts.TargetInventory.from_activity(Path("/t"), activity)
+@pytest.mark.parametrize(
+    ("inspection", "carried"),
+    [
+        (ActivityInspection(1.0, uncertain=False), 1.0),
+        (ActivityInspection(float("-inf"), uncertain=False), float("-inf")),
+        (ActivityInspection(None, uncertain=True), None),
+        (ActivityInspection(1.0, uncertain=True), None),
+    ],
+    ids=["established", "empty", "uncertain", "uncertain-with-a-value"],
+)
+def test_partial_inventory_supplies_no_partial_candidates(
+    inspection: ActivityInspection, carried: float | None
+) -> None:
+    """An activity adapter alone cannot authorize group pruning."""
+    inventory = partial_inventory(Path("/t"), inspection)
 
     reason = vocabulary.PreservationReason.INVENTORY_UNAVAILABLE
-    assert (inventory.activity, inventory.groups) == (activity, ()), "candidates"
+    assert (inventory.newest_mtime, inventory.groups) == (carried, ()), "candidates"
     assert inventory.unavailable is reason, "missing reason for no evidence"
+
+
+def test_inventory_without_evidence_takes_no_groups() -> None:
+    """Unavailable partial evidence and candidates contradict each other."""
     with pytest.raises(ValueError, match="unavailable"):
         contracts.TargetInventory(
             Path("/t"),
-            activity,
+            1.0,
             groups=(_group("/t"),),
-            unavailable=inventory.unavailable,
+            unavailable=vocabulary.PreservationReason.INVENTORY_UNAVAILABLE,
         )
 
 
@@ -212,8 +298,12 @@ def test_disposition_rejects_contradictions(
 
 
 @pytest.mark.parametrize("case", _cases("preview_cases"))
-def test_preview_cases_respect_reasons_and_bounds(case: dict) -> None:
-    """Ineligible profiles use no slot; unit vetoes and the cap preserve."""
+def test_preview_case_data_is_consistent_with_the_bounds(case: dict) -> None:
+    """Check the data only: nothing renders a preview until roadmap 2.1.
+
+    In the data, ineligible profiles use no slot, and unit states and the group
+    cap preserve.
+    """
     expected: collections.Counter[str] = collections.Counter()
     if case["lock_shortfall"]:
         expected[case["lock_shortfall"]] = case["lock_shortfall_groups"]
@@ -252,73 +342,3 @@ def test_concurrency_cases_cover_every_guard_result() -> None:
 
     results = {result.value for result in vocabulary.GuardResult}
     assert named == results, "guard results differ"
-
-
-def test_policy_file_shows_the_contract_defaults(tmp_path: Path) -> None:
-    """The proposed settings match the types and are still not accepted."""
-    policy = contracts.DEFAULT_ARTEFACT_POLICY
-    table = tomllib.loads(POLICY_TEXT)["cleanup"]["artefacts"]
-    default_line = f'# stale_after = "{policy.stale_after_days}d"'
-    snippet = DESIGN.split("### 11.3.")[1].split("```toml\n")[1].split("```")[0]
-
-    assert table == {"enabled": policy.enabled}, "policy file differs"
-    assert default_line in POLICY_TEXT, "policy file shows another default"
-    assert default_line in snippet, "design shows another default"
-    assert tomllib.loads(snippet)["cleanup"]["artefacts"] == table, "snippet"
-    config = tmp_path / "config.toml"
-    config.write_text(POLICY_TEXT, "utf-8")
-    with pytest.raises(ConfigError):
-        load_config(config)
-
-
-def _codes(text: str) -> set[str]:
-    """Return the backticked words of ``text``.
-
-    Returns
-    -------
-    set[str]
-        The codes the passage names.
-    """
-    return set(re.findall(r"`([^`]+)`", text))
-
-
-def _passage(start: str, end: str) -> str:
-    """Return the design section 11 text between two markers, on one line.
-
-    Returns
-    -------
-    str
-        The passage after ``start`` and before ``end``.
-    """
-    section = DESIGN.split("\n## 11.")[1].split("\n## 12.")[0]
-    flat = " ".join(section.split())
-    return flat.split(start, 1)[1].split(end, 1)[0]
-
-
-def test_design_defines_the_same_guard_results_and_atime_classes() -> None:
-    """The defining passages and the enums name the same tokens."""
-    results = _passage("Introduce an explicit", "profile guard result")
-    classes = _passage("The result is:", "Human-readable output")
-    listed = set(re.findall(r"- `([a-z]+)` (?:when|otherwise|\()", classes))
-
-    assert _codes(results) == {result.value for result in vocabulary.GuardResult}, (
-        "guard results differ"
-    )
-    assert listed == {item.value for item in vocabulary.AtimeClass}, "atime classes"
-
-
-def test_design_defines_the_same_preservation_reasons() -> None:
-    """A code in either the design's lists or the enum alone is a failure."""
-    atime = _passage("The reason codes are", "`nodiratime`")
-    others = _passage("the reasons are:", "Retain the current exit-status")
-    enum = {reason.value for reason in vocabulary.PreservationReason}
-
-    assert _codes(atime) | _codes(others) == enum, "preservation reasons differ"
-
-
-def test_design_states_the_batch_bounds() -> None:
-    """Design section 11 states both batch bounds."""
-    section = " ".join(DESIGN.split("\n## 11.")[1].split("\n## 12.")[0].split())
-
-    assert f"{contracts.BATCH_MAX_GROUPS} groups" in section, "group bound"
-    assert f"{contracts.BATCH_MAX_HOLD_SECONDS:g} seconds" in section, "time bound"

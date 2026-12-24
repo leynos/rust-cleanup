@@ -236,9 +236,12 @@ Tests script the ports instead of patching module attributes.
 `rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
 tokens and lock-set rule. The command uses neither yet.
-`tests/test_combined_contracts.py` fails when the contract cases, the proposed
-policy file, or design §11 disagree with it, so change them together.
-`tests/test_combined_properties.py` holds the rules over generated inputs.
+`activity.partial_inventory` translates a whole-target inspection into an
+inventory without groups, so the contracts do not depend on the adapter.
+`tests/test_combined_contracts.py` fails when the contract cases disagree with
+the code, and `tests/test_combined_design.py` when the proposed policy file or
+design §11 does, so change them together. `tests/test_combined_properties.py`
+holds the rules over generated inputs.
 
 ## Metrics export
 

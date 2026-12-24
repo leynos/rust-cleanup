@@ -138,12 +138,11 @@ The mount-ID lookup was checked on XFS, ext4, tmpfs, overlay, and 9p mounts,
 including bind mounts. No btrfs mount was available, so btrfs is unverified;
 roadmap 1.2.2 tests it.
 
-A group's age is measured from its last use, as [amendment A2](#amendments)
-states. The evidence that access times record reuse comes from a probe run on
-2026-12-16 with Cargo 1.100.1 on a strict-atime filesystem: a no-op build, an
-incremental build, and a no-op check each refreshed the newest fingerprint
-child access time of every unit they reused, and a control unit that no command
-consulted stayed backdated.
+The per-unit age rule reads the newest access time among a unit's fingerprint
+children. It rests on a probe run on 2026-12-16 with Cargo 1.100.1 on a
+strict-atime filesystem: a no-op build, an incremental build, and a no-op check
+each refreshed the newest fingerprint child access time of every unit they
+reused, and a control unit that no command consulted stayed backdated.
 [Design §11.7](design-doc.md#117-access-time-and-resource-limits) and
 [§11.2](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary)
 carry the detail.
@@ -154,19 +153,18 @@ The profile guard is the per-group Cargo lock set that partial cleanup must
 acquire without waiting; roadmap 3.1.1 calls it a "profile mutation lease". It
 is distinct from the build-tree lease of ADR 002. The "lease" wording of
 roadmaps 4.2.1 and 4.2.2 and the contract file's `lease_state` field likewise
-mean the profile guard, and roadmap 1.1.2 decides whether to rename that field;
-[the note of 2026-12-24](#note-the-guard-field-in-the-case-file)
-records it.
+mean the profile guard, and roadmap 1.1.2 decides whether to rename that field.
 
-The guard holds one cumulative exclusion set of required and conditional locks,
-as [amendment A1](#amendments) states. Admitting a certified Cargo row can
-enlarge the set but never shrink it. Roadmap 1.2.1 records the certified matrix
-in
+The guard holds one cumulative exclusion set. Admitting a certified Cargo row
+can enlarge the set but never shrink it, and the guard returns `acquired` only
+when every lock in the set exists and is held; a missing or unlisted lock gives
+`unsupported` and preserves the profile. Roadmap 1.2.1 records the certified
+matrix in
 [design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol).
-No row is certified, so partial cleanup cannot mutate until that task lands,
-and the proposal's requirement to record the matrix before acceptance is
-retired. Adding or narrowing a row does not amend this ADR; changing the rule
-does.
+No row is certified at acceptance, so partial cleanup cannot mutate until that
+task lands, and the proposal's requirement to record the matrix before
+acceptance is retired. Adding or narrowing a row does not amend this ADR;
+changing the rule does.
 
 ### Composition with build-tree leases
 
@@ -267,7 +265,10 @@ Both are dated 2026-12-24.
 
 ### A1: required and conditional guard locks
 
-The accepted rule needed every lock of the cumulative set. It now reads:
+This amendment supersedes wording under
+[Profile mutation guard](#profile-mutation-guard) above, which is left as
+accepted: the guard returns `acquired` only when every lock of the cumulative
+set exists and is held. It now reads:
 
 > The guard holds one cumulative exclusion set. Each lock in it is either
 > required or conditional. A lock may be conditional only when real-Cargo
@@ -285,7 +286,10 @@ while the required ones are held; if it cannot, that lock becomes required.
 
 ### A2: age from last use
 
-The accepted rule read access times only. It now reads:
+This amendment supersedes wording under
+[Access-time evidence](#access-time-evidence) above, which is left as accepted:
+the per-unit age rule reads the newest access time among a unit's fingerprint
+children. It now reads:
 
 > A group was last used at the newest of the access and modification times of
 > its fingerprint directory's immediate children and the modification times of
@@ -307,6 +311,11 @@ to `guard_result`, and its outcome
 `release-lease-and-report-partial-work-without-rollback` to
 `release-guard-and-report-partial-work-without-rollback`, so that "lease" means
 only the build-tree lease.
+
+This note supersedes wording under
+[Profile mutation guard](#profile-mutation-guard) above, which is left as
+accepted: the `lease_state` field, and that roadmap 1.1.2 decides whether to
+rename it.
 
 [^upstream]: [cargo-sweep source at revision 94a7cf0](https://github.com/holmgr/cargo-sweep/tree/94a7cf012d40d314896c0fa6986132b0a1e931ba),
              version 0.8.0; [README maintenance notice](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/README.md).

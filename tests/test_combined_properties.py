@@ -28,6 +28,60 @@ PATHS = st.lists(st.sampled_from(["a", "ab", "b"]), max_size=3).map(
 )
 
 
+# Names Cargo could give a lock, and names that only resemble one.
+CARGO_LOCKS = st.text("abc-", max_size=5).map(lambda part: f".cargo{part}lock")
+OTHER_NAMES = st.sampled_from([
+    ".cargo-config",
+    ".cargo-lock.bak",
+    "Cargo.lock",
+    "build-lock",
+    "lock",
+])
+
+
+@st.composite
+def _profiles(
+    draw: st.DrawFn,
+) -> tuple[vocabulary.LockSet, frozenset[str], frozenset[str], frozenset[str]]:
+    """Generate a lock set and the files a profile might hold beside it.
+
+    Returns
+    -------
+    tuple
+        The set, the required names left out, the unlisted Cargo lock names
+        present, and other names present.
+    """
+    names = draw(st.lists(CARGO_LOCKS, min_size=1, max_size=6, unique=True))
+    split = draw(st.integers(1, len(names)))
+    end = draw(st.integers(split, len(names)))
+    required = frozenset(names[:split])
+    locks = vocabulary.LockSet(required, frozenset(names[split:end]))
+    absent = frozenset(draw(st.sets(st.sampled_from(sorted(required)))))
+    others = frozenset(draw(st.sets(OTHER_NAMES)))
+    return locks, absent, frozenset(names[end:]), others
+
+
+@given(_profiles())
+def test_lock_shortfall_over_generated_profiles(
+    profile: tuple[vocabulary.LockSet, frozenset[str], frozenset[str], frozenset[str]],
+) -> None:
+    """Missing outranks unlisted; only Cargo lock names can be unlisted."""
+    locks, absent, unlisted, others = profile
+    present = (locks.required - absent) | unlisted | others
+
+    expected = None
+    if unlisted:
+        expected = vocabulary.PreservationReason.GUARD_LOCK_UNLISTED
+    if absent:
+        expected = vocabulary.PreservationReason.GUARD_LOCK_MISSING
+
+    without = vocabulary.lock_file_shortfall(present, locks)
+    held = present | locks.conditional
+    with_conditional = vocabulary.lock_file_shortfall(held, locks)
+    assert without == expected, "lock rule differs"
+    assert with_conditional == expected, "a conditional lock changed the result"
+
+
 def _group(
     target: str,
     *,

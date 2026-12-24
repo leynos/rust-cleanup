@@ -19,7 +19,6 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path, PurePosixPath
 
-    from rust_cleanup.activity import ActivityInspection
     from rust_cleanup.pressure import FilesystemIdentity
 
 SECONDS_PER_DAY = 86_400
@@ -91,10 +90,14 @@ class PreservedEntry:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class TargetInventory:
-    """One target's whole activity and whatever partial evidence it supplied."""
+    """One target's whole activity and whatever partial evidence it supplied.
+
+    ``newest_mtime`` is ``None`` when activity could not be established and
+    negative infinity for an empty target.
+    """
 
     target: Path
-    activity: ActivityInspection
+    newest_mtime: float | None
     groups: tuple[ArtefactGroup, ...] = ()
     preserved: tuple[PreservedEntry, ...] = ()
     unavailable: PreservationReason | None = None
@@ -110,21 +113,6 @@ class TargetInventory:
         if self.unavailable is not None and self.groups:
             msg = "unavailable partial evidence cannot supply groups"
             raise ValueError(msg)
-
-    @classmethod
-    def from_activity(
-        cls, target: Path, activity: ActivityInspection
-    ) -> TargetInventory:
-        """Wrap a legacy activity adapter's result, which supplies no groups.
-
-        Returns
-        -------
-        TargetInventory
-            An inventory that preserves every partial candidate.
-        """
-        return cls(
-            target, activity, unavailable=PreservationReason.INVENTORY_UNAVAILABLE
-        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

@@ -34,8 +34,8 @@ output changes.
   new types and three pure functions (last use, eligibility, lock files).
 - Existing interfaces keep their meaning: `CleanupOutcome`, its two-value
   unpacking, `ActivityGetter`, `parse_duration`, and `CleanupConfig`.
-- ADR 001 gains only amendments A1 and A2 and the sentences they change. Rename
-  no heading in design §11.
+- ADR 001 gains only its status line and an Amendments section; the accepted
+  body wording stays (D17). Rename no heading in design §11.
 - Do not edit the users' guide; nothing is implemented for users.
 - Python 3.14, standard library only; no file over 400 lines.
 - Settled and not reopened: ages are whole days, default 2; scan roots alone
@@ -49,7 +49,8 @@ Counted against `origin/main` at `32d8518` with `git diff --numstat`, excluding
 this file.
 
 - Files: more than 11.
-- Production code: more than 420 net lines (raised from 300; see D10 and D15).
+- Production code: more than 440 net lines (raised from 300; see D10, D15, and
+  D17).
 - Test code: more than 400 net lines.
 - Declarative data (JSON and TOML): more than 180 net lines.
 - Other documentation: more than 80 net lines.
@@ -82,6 +83,8 @@ build no checker for later tasks.
   because the amendments changed both at once.
 - [x] (2026-12-24) Closed the gaps from assessment
   `rust-cleanup-1-1-2-execplan-1` (D15, D16).
+- [x] (2026-12-24) One repair round for assessment
+  `rust-cleanup-1-1-2-execplan-2` and the pre-merge checks (D17).
 
 ## Surprises & discoveries
 
@@ -204,6 +207,22 @@ These are proposals until the plan is approved.
   case for `guard-lock-unlisted` was missing and is added. The stronger tests
   take test code to 549 net lines against 400, and the files to 13 against 11.
   Both come from the assessed gaps; neither limit is otherwise changed.
+  Accepted by the desk, 2026-12-24.
+- D17. Repair round, decided by the desk under delegated authority,
+  2026-12-24. ADR 001's accepted body wording is restored, and A1, A2, and the
+  note each name the section they supersede. The contracts no longer import
+  `activity.py`: `TargetInventory.newest_mtime` replaces the inspection field,
+  and `activity.partial_inventory` replaces the class method, carrying no value
+  from an uncertain inspection. This edits an existing production module, which
+  the tolerance reserves for a decision; the production limit is 440 net lines.
+  Case sections must be non-empty, the time model's keys and comparisons are
+  checked against both strategies at the boundary, and tests that only compare
+  case data with itself are named so. The policy and design drift checks move to
+  `tests/test_combined_design.py`, keeping each file under 400 lines.
+- D18. `FilesystemIdentity` stays in the contracts: it comes from the pure
+  domain module `pressure.py`, which other domain modules already use.
+- D19. `Member` keeps `device` and `inode`: they are the identity evidence that
+  revalidation needs before removing anything.
 
 ## Comparison with an interim script
 
@@ -233,8 +252,9 @@ for space freed by the script, wrong removals, or rebuild cost.
 ## Outcomes & retrospective
 
 The contracts, cases, amendments, and documentation are in place, and nothing
-the command does has changed. Production code is 412 net lines, tests 549
-(D16), data 145, and documentation about 105 (D14). No failing test run was
+the command does has changed. After D17, production code is 427 net lines,
+tests 712, documentation about 120, and the files 15, all but production over
+the limits above (D14, D16, D17); data is unchanged. No failing test run was
 recorded before the module existed; the seeded faults under the verification
 plan are the evidence that the tests can fail. Lock certification (1.2.1) and
 the behaviour of last-use times on common filesystems (1.2.2) remain open.
@@ -253,7 +273,8 @@ the behaviour of last-use times on common filesystems (1.2.2) remain open.
 - `rust_cleanup/activity.py` defines `ActivityInspection`, the existing
   whole-target activity result. `rust_cleanup/pressure.py` defines
   `FilesystemIdentity` and `Mode`. `rust_cleanup/config.py` holds policies in
-  seconds. All are imported, none edited.
+  seconds. `activity.py` gains `partial_inventory` (D17); the others are
+  imported, not edited.
 
 ## Conformance basis
 
@@ -265,7 +286,7 @@ Inspected at `32d8518`: ADR 001 (accepted 2026-12-16), design §11, roadmap
 | Whole-day limits   | `ArtefactPolicy`; `limit_cases`; TOML file                             | INV-LIMIT |
 | Age equality       | `group_last_used`, `is_artefact_eligible`; `age_cases`                 | INV-AGE   |
 | Invalidated parent | `OperationPlan` refuses a group under a whole target                   | INV-PLAN  |
-| Legacy adapters    | `TargetInventory.from_activity` yields no groups                       | INV-LEG   |
+| Legacy adapters    | `activity.partial_inventory` yields no groups                          | INV-LEG   |
 | Separate counters  | `GroupDisposition` records and derived `GroupCounts`                   | INV-COUNT |
 | Guard and reasons  | `GuardResult`, `AtimeClass`, `PreservationReason`; `concurrency_cases` | INV-VOCAB |
 | Lock sets          | `LockSet`, `lock_file_shortfall`; `lock_cases`                         | INV-LOCK  |
@@ -273,15 +294,17 @@ Inspected at `32d8518`: ADR 001 (accepted 2026-12-16), design §11, roadmap
 
 ### The contracts
 
-All are frozen dataclasses or string enums in
-`rust_cleanup/artefact_contracts.py`.
+All are frozen dataclasses or string enums. The records are in
+`rust_cleanup/artefact_contracts.py`; `GuardResult`, `LockSet`, `AtimeClass`,
+`PreservationReason`, and the group layouts and states are in
+`rust_cleanup/artefact_vocabulary.py` (D10).
 
 | Contract                                | Content                                                                                                                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtefactPolicy`                        | `enabled` (true), `stale_after_days` (2, positive integer)                                                                                              |
 | `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), `last_used`, output members, fingerprint members, manifest                               |
 | `Member`                                | relative path, device, inode, logical size, modification time in nanoseconds; a manifest is a sorted tuple of members including directory descendants   |
-| `TargetInventory`, `PreservedEntry`     | target, `ActivityInspection`, groups, preserved entries and profiles (relative path and reason), and why partial evidence is unavailable                |
+| `TargetInventory`, `PreservedEntry`     | target, newest modification time or unknown, groups, preserved entries and profiles (relative path and reason), and why partial evidence is unavailable |
 | `WholeTargetOperation`, `OperationPlan` | one filesystem's whole-target operations in existing order, then groups in unit-batched order                                                           |
 | `GuardResult`                           | `acquired`, `busy`, `unsupported`, `unknown`                                                                                                            |
 | `LockSet`                               | required and conditional lock names; disjoint, required not empty. No certified set is defined here; roadmap 1.2.1 records it                           |
@@ -308,17 +331,19 @@ and never carry a mount path.
 
 ## Verification plan
 
-The test files are `tests/test_combined_contracts.py` (cases and drift) and
+The test files are `tests/test_combined_contracts.py` (worked cases),
+`tests/test_combined_design.py` (drift of the policy file and design), and
 `tests/test_combined_properties.py` (rules over generated inputs).
 Parameterized tests cover the finite cases; Hypothesis covers the age boundary,
-last use, containment, and the counters. No model check or proof is warranted:
-there is no protocol or concurrency here yet.
+last use, lock files, containment, and the counters. No model check or proof is
+warranted: there is no protocol or concurrency here yet.
 
 - INV-LIMIT: a limit is a positive whole number of days, 2 by default, and does
   not depend on mode or mode TTL. `limit_cases` replace all five `ttl_cases`:
   the default in each mode, a customized mode TTL, command line over file, and
-  rejection of zero and of `48h`. The test checks the policy type and default;
-  the precedence rows are vectors that roadmap 2.2.1 must satisfy.
+  rejection of zero and of `48h`. The policy test checks the default and which
+  counts of days exist. A separate test only checks the precedence and unit
+  rows for consistency; they are vectors that roadmap 2.2.1 must satisfy.
 - INV-AGE: last use follows A2; age is `max(0, now - last_used)`, and a group
   is eligible exactly when age is at least the limit; no fingerprint child
   means unknown. `age_cases` give access and modification times, including a
@@ -329,22 +354,30 @@ there is no protocol or concurrency here yet.
   name is absent, `guard-lock-unlisted` when a `.cargo*lock` name outside the
   set is present, and nothing otherwise; an absent conditional lock is nothing.
   It never reports the guard as acquired. `lock_cases` state their own lock
-  set, so none is presented as certified.
+  set, so none is presented as certified. Hypothesis checks over generated
+  profiles that a missing lock outranks an unlisted one, that only
+  `.cargo*lock` names can be unlisted, and that a conditional lock changes
+  nothing.
 - INV-PLAN: an `OperationPlan` cannot hold a group whose target equals or lies
   inside a whole-target operation. Hypothesis generates both nested and
-  disjoint paths; every `plan_cases` row with a selected whole target expects
-  no group.
+  disjoint paths. Each `plan_cases` row's expected counts must make a plan, and
+  one with a whole operation refuses a group below it. An invalidated whole
+  operation expects no operation, so only the case data is checked there: not
+  falling back to groups is the planner's rule.
 - INV-LEG: an inventory built from a legacy activity result has no groups and
-  says `inventory-unavailable`; groups and an unavailable reason cannot coexist.
+  says `inventory-unavailable`; an uncertain result carries no modification
+  time; groups and an unavailable reason cannot coexist.
 - INV-COUNT: each group has one disposition; preserved states require a reason
   and others forbid it; a failed group never counts as completed. Counts equal
   an independent tally over generated dispositions.
 - INV-VOCAB: the JSON file has exactly the known sections and keys; every token
-  in it is an enum member; every guard result and every preview reason appears
-  in a case; `preview_cases` (lease held, lease unknown, whole-target veto,
-  cap, missing required lock) respect the module's bounds. The TOML file
-  parses, its commented default equals the module's default, its artefact table
-  matches the snippet in design §11.3, and `load_config` still rejects it.
+  in it is an enum member; every section has a case; every guard result and
+  every preview reason appears in one; the time model's two comparisons match
+  the code at the boundary. `preview_cases` (lease held, lease unknown,
+  whole-target veto, cap, lock shortfalls) are only checked as data against the
+  module's bounds until roadmap 2.1 renders previews. The TOML file parses, its
+  commented default equals the module's default, its artefact table matches the
+  snippet in design §11.3, and `load_config` still rejects it.
 
 Non-vacuity: before the module exists the tests fail to import. Each invariant
 has a rejected input (a sub-day case, a nested group, a preserved group without
@@ -363,6 +396,31 @@ and the file was restored (2026-12-24).
 | `expected_hash` removed from a case  | `test_case_file_has_exactly_the_known_sections_and_keys`     |
 | `batch-hold-time` removed from enum  | `test_design_defines_the_same_preservation_reasons`          |
 | Only `lease-unknown` preview removed | `test_preview_cases_cover_every_preview_reason`              |
+
+For D17, each change below was made alone, the three test files were run (86
+tests), and the file was restored (2026-12-24).
+
+| Seeded change                               | Failing test                                              |
+| ------------------------------------------- | --------------------------------------------------------- |
+| `name_cases` emptied                        | `test_case_file_has_exactly_the_known_sections_and_keys`  |
+| A time-model key removed                    | the same, and `test_time_model_comparisons_*`             |
+| Either worded comparison changed            | the same two, at the boundary                             |
+| `is_artefact_eligible` uses `>`             | `test_time_model_comparisons_*[at]`, among others         |
+| `is_eligible` uses `<=`                     | `test_time_model_comparisons_*[at]`                       |
+| Nested group accepted by a plan             | `test_plan_cases_describe_plans_that_can_be_built`        |
+| Whole-target case expects a group           | the same, and `test_plan_case_data_*`                     |
+| Invalidated case expects groups             | `test_plan_case_data_*`                                   |
+| Preview case plans 511                      | `test_preview_case_data_is_consistent_with_the_bounds`    |
+| Default becomes 3 days                      | `test_policy_decides_*` and `test_limit_case_data_*`      |
+| Policy accepts zero days                    | `test_policy_decides_*[zero-rejected]`                    |
+| Case ignores the command line               | `test_limit_case_data_*[command-line-over-file]`          |
+| Uncertain value carried over                | `test_partial_inventory_*[uncertain-with-a-value]`        |
+| Unavailable reason dropped                  | `test_partial_inventory_*`                                |
+| Groups accepted without evidence            | `test_inventory_without_evidence_takes_no_groups`         |
+| Unlisted outranks missing                   | `test_lock_shortfall_over_generated_profiles`             |
+| `.cargo` prefix or `lock` suffix unrequired | `test_lock_shortfall_over_generated_profiles`             |
+| Conditional lock counted as unlisted        | the same, and `test_lock_cases[conditional-lock-present]` |
+| Design states another group bound           | `test_design_states_the_batch_bounds`                     |
 
 The `name_cases` and `pressure_cases` stand unchanged; 2.1.2 and 4.1.1 check
 their behaviour. Here they are only checked for shape.
@@ -423,10 +481,11 @@ Commit each milestone; `EP-M1` ends with `[skip ci]`, `EP-M2` does not.
 
 ## Validation and acceptance
 
-`make test` passes with both new test files, and
-`git diff origin/main --stat -- rust_cleanup` shows one new file. Running the
-command behaves as before. Changing a reason code, a case key, or the default
-in only one place makes a test fail.
+`make test` passes with the three new test files, and
+`git diff origin/main --stat -- rust_cleanup` shows two new modules (D10) and
+the addition to `activity.py` (D17). Running the command behaves as before.
+Changing a reason code, a case key, or the default in only one place makes a
+test fail.
 
 ## Idempotence and recovery
 
@@ -438,8 +497,11 @@ None yet.
 
 ## Interfaces and dependencies
 
-`rust_cleanup/artefact_contracts.py` imports only `dataclasses`, `enum`,
-`pathlib`, `rust_cleanup.activity`, and `rust_cleanup.pressure`. It exports the
+`rust_cleanup/artefact_contracts.py` imports only `collections`, `dataclasses`,
+`typing`, `rust_cleanup.artefact_vocabulary`, and `rust_cleanup.config`, plus
+`collections.abc`, `pathlib`, and `rust_cleanup.pressure` for type checking.
+`artefact_vocabulary.py` imports only `dataclasses` and `enum`. `activity.py`
+imports both and adds `partial_inventory`. Together the modules export the
 types above plus:
 
 ```python
