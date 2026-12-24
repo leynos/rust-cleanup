@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "certified_locks": {
+    "required": [".cargo-lock", ".cargo-build-lock"],
+    "conditional": [".cargo-artifact-lock"]
+  },
+  "platform": "Linux",
+  "runtime_note": "The runtime recognizes lock names, not versions, so a nightly that writes the same three names will pass the guard.",
+  "negative": {"cargo": "1.94.1", "layout": "legacy", "locks": [".cargo-lock"]},
+  "rows": [
+    {"cargo": "1.96.0", "layout": "legacy"},
+    {"cargo": "1.97.1", "layout": "legacy"},
+    {"cargo": "1.98.1", "layout": "legacy"},
+    {"cargo": "1.99.1", "layout": "legacy"},
+    {"cargo": "1.100.1", "layout": "per-unit", "also": ["run", "build --release"]}
+  ],
+  "every_row": {
+    "locks_after_check": [".cargo-lock", ".cargo-build-lock"],
+    "locks_after_build": [
+      ".cargo-lock",
+      ".cargo-build-lock",
+      ".cargo-artifact-lock"
+    ],
+    "commands": [
+      "check",
+      "check --tests",
+      "clippy",
+      "build",
+      "test",
+      "test --no-run",
+      "doc",
+      "clean -p probe"
+    ],
+    "single_lock_blocks": {
+      ".cargo-lock": "every command",
+      ".cargo-build-lock": "every command",
+      ".cargo-artifact-lock": [
+        "build",
+        "test",
+        "test --no-run",
+        "doc",
+        "clean -p probe",
+        "run",
+        "build --release"
+      ]
+    },
+    "only_build_lock_blocks": [],
+    "removers_that_wait": {
+      "clean": false,
+      "clean --release": false,
+      "clean --profile dev": false,
+      "clean --doc": false
+    },
+    "late_conditional_lock": {
+      "commands": ["build", "test", "doc"],
+      "appears_while_waiting": false,
+      "held_while_waiting": false
+    },
+    "separate_build_dir": {
+      "target_profile": [".cargo-lock", ".cargo-artifact-lock"],
+      "build_profile": [".cargo-build-lock"]
+    }
+  },
+  "observed_not_certified": [
+    {
+      "cargo": "1.98.0-nightly",
+      "certified": false,
+      "observation": "check and clippy never create .cargo-artifact-lock"
+    }
+  ],
+  "unwitnessed": [
+    "other operating systems and filesystems",
+    "cargo fix",
+    "custom profiles",
+    "cargo run other than on the newest row",
+    "third-party tools that write targets"
+  ]
+}

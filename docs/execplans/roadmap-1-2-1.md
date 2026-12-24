@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved with changes, 2026-12-24)
+Status: BLOCKED (test-code tolerance, before committing `EP-M2`)
 
 Branch: `roadmap-1-2-1`, based on `roadmap-1-1-2`.
 
@@ -28,7 +28,7 @@ behaviour does not change.
 - Never download a toolchain or a crate while tests run.
 - Probe crates have no dependencies and a few lines of source.
 - Cargo shares the default Cargo home and its package cache. Build output stays
-  inside the worktree, under `target/cargo-witness/`.
+  inside the worktree, under `build/cargo-witness/` (D5).
 - Gates and witness runs go through the gate-slot wrapper, so at most two run
   at once on a machine; witness cases run serially.
 - Python 3.14, standard library only; no file over 400 lines.
@@ -66,7 +66,7 @@ Counted against `roadmap-1-1-2`, excluding this file.
 - [x] (2026-12-24) Reconnaissance and first draft.
 - [x] (2026-12-24) Plan approved with changes; 1.1.2 assessment repairs
   merged in.
-- [ ] `EP-M1` harness, toolchain handling, and blocking witnesses.
+- [x] (2026-12-24) `EP-M1` harness, toolchain handling, and blocking witnesses.
 - [ ] `EP-M2` conditional-lock, clean, `--target`, and build-directory cases.
 - [ ] `EP-M3` matrix, certified set, CI job, and documentation.
 
@@ -89,6 +89,17 @@ Measured before drafting, on Linux with a one-package crate:
 - **Full `cargo clean` did not wait for any of the three locks** and removed the
   target while all were held (1.94.0, 1.96.0, 1.98.1, 1.99.1, 1.100.1).
   `cargo clean -p` did wait (1.96.0, 1.100.1).
+- (`EP-M1`) On 1.96.0, 1.97.1, 1.98.1, 1.99.1, and 1.100.1, `.cargo-lock` or
+  `.cargo-build-lock` alone blocked every command, so no command was found that
+  only `.cargo-build-lock` blocks. `.cargo-artifact-lock` alone blocked `build`,
+  `test`, `doc`, `clean -p`, `run`, and `build --release`, not `check` or
+  `clippy`.
+- A `target/` directory at the repository root breaks the package build: two
+  top-level packages are discovered. See D5.
+- (`EP-M2`, measured, not yet committed) `clean`, `clean --release`,
+  `clean --profile dev`, and `clean --doc` waited for no lock; the artefact
+  lock did not appear while a late writer waited; the handle harness kept every
+  file of the new build, and lost files without the lock check.
 - With a separate `build.build-dir`, the build directory's profile holds the
   units and only `.cargo-build-lock` (1.96.0 to 1.100.1); the target profile
   holds `.cargo-lock` and `.cargo-artifact-lock` and no units.
@@ -115,12 +126,12 @@ Approved by the desk under delegated authority, 2026-12-24.
   - for members in shared legacy directories, a check of each member's identity
     immediately before its unlink.
 
-  A failed check keeps what remains of the group, with
-  `revalidation-changed`, and ends work in that profile. A window remains
-  between a check and the unlink that follows it: a member replaced inside it
-  is removed. This task demonstrates the rule with a harness. Rejected:
-  certifying nothing, which ends partial cleanup; relying on process inspection
-  alone, which has a wider window.
+  A failed check keeps what remains of the group, with `revalidation-changed`,
+  and ends work in that profile. A window remains between a check and the
+  unlink that follows it: a member replaced inside it is removed. This task
+  demonstrates the rule with a harness. Rejected: certifying nothing, which
+  ends partial cleanup; relying on process inspection alone, which has a wider
+  window.
 - D2. **Versions.** Certify rows for the latest patch of every stable minor
   from 1.96 to the current stable, so the range has no gaps:
 
@@ -147,9 +158,15 @@ Approved by the desk under delegated authority, 2026-12-24.
   late-creation cases pass for every row. Otherwise it becomes required, as A1
   already provides; no further amendment is needed.
 
+- D5. Witness output goes to `build/cargo-witness/`, which is ignored and
+  removed by `make clean`, not `target/cargo-witness/`.
+
 ## Outcomes & retrospective
 
-Not started.
+`EP-M1` is complete. Test and harness code is 550 net lines. `EP-M2` is written
+and passed with `EP-M1` (352 of 353 cases; the failure was one missing matrix
+entry) but takes the total to about 765 lines, and `EP-M3`'s drift test to
+about 840, against a tolerance of 700. It is held until the limit is raised.
 
 ## Context and orientation
 
@@ -205,8 +222,7 @@ the matrix must say no such command was found.
 
 Not proved: other operating systems, other filesystems, `cargo fix`, custom
 profiles, `cargo run` outside the current stable, and third-party tools that
-write targets. These
-are listed in the matrix as unwitnessed.
+write targets. These are listed in the matrix as unwitnessed.
 
 ## Plan of work
 
@@ -216,7 +232,7 @@ are listed in the matrix as unwitnessed.
   `rustup which --toolchain <v> cargo` and `rustc`, with
   `RUSTUP_AUTO_INSTALL=0`; run those binaries directly with `--offline` and a
   cleared environment (`CARGO_TARGET_DIR`, `CARGO_BUILD_BUILD_DIR`, `RUSTFLAGS`,
-  `RUSTC_WRAPPER`); create crates under `target/cargo-witness/`.
+  `RUSTC_WRAPPER`); create crates under `build/cargo-witness/`.
 - `tests/test_cargo_witness.py`, marked `cargo_witness`.
 - Opt-in: without `RUST_CLEANUP_CARGO_WITNESS` every case is skipped with that
   reason. With `1`, a missing toolchain skips its cases, naming it and the
@@ -275,7 +291,7 @@ reason; changing the set in one place fails a test.
 
 ## Idempotence and recovery
 
-Witness crates are recreated on each run and removed with `target/`.
+Witness crates are recreated on each run and removed with `build/`.
 
 ## Artefacts and notes
 

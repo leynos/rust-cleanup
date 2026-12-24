@@ -58,7 +58,7 @@ PYLINT_TARGETS ?= $(PYTHON_TARGETS)
 PYLINT = $(UV_ENV) $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint
 
 
-.PHONY: help all audit clean build lint lint-python fmt check-fmt \
+.PHONY: help all audit cargo-witness cargo-witness-toolchains clean build lint lint-python fmt check-fmt \
         check-python-sources \
         markdownlint nixie spelling test typecheck dead-code duplication install-nose lint-actions validate $(TOOLS) $(VENV_TOOLS)
 
@@ -162,6 +162,16 @@ spelling: ## Enforce en-GB-oxendict spelling
 nixie: ## Validate Mermaid diagrams
 	$(call ensure_tool,$(NIXIE))
 	$(NIXIE) --no-sandbox
+
+# The pinned toolchains come from the matrix, so there is one list of them.
+CARGO_MATRIX = docs/design/cargo-lock-matrix.json
+CARGO_WITNESS_TOOLCHAINS = $(shell python3 -c 'import json; m = json.load(open("$(CARGO_MATRIX)")); print(*[r["cargo"] for r in [m["negative"], *m["rows"]]])')
+
+cargo-witness-toolchains: ## Install the toolchains the Cargo lock witnesses pin
+	rustup toolchain install --profile minimal --component clippy $(CARGO_WITNESS_TOOLCHAINS)
+
+cargo-witness: build $(VENV_TOOLS) ## Witness Cargo's profile locks; installs nothing
+	RUST_CLEANUP_CARGO_WITNESS=$${RUST_CLEANUP_CARGO_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v -m cargo_witness tests/test_cargo_witness*.py
 
 test: build $(VENV_TOOLS) ## Run tests
 	$(UV_ENV) $(ACT_TEST_ENV) $(UV_GATE) run -- pytest -v -n $(PYTEST_XDIST_WORKERS)

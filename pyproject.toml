@@ -369,6 +369,7 @@ timeout = 30
 testpaths = ["tests"]
 markers = [
     "systemd_user: requires explicit RUST_CLEANUP_HOST_ACCEPTANCE=1 and a running systemd user manager",
+    "cargo_witness: requires explicit RUST_CLEANUP_CARGO_WITNESS and pinned toolchains",
 ]
 
 [tool.uv]
