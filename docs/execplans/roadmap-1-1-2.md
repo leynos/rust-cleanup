@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (revised; awaiting approval, including two ADR amendments)
+Status: APPROVED (with the changes recorded in the decision log)
 
 Branch: `roadmap-1-1-2`
 
@@ -31,11 +31,10 @@ output changes.
 
 - No deletion code, traversal, lock acquisition, planner, command-line option,
   or configuration loading. The only behaviour added is validation inside the
-  new types and three pure functions (last use, eligibility, lock files).
+  new types and two pure functions (eligibility and lock files).
 - Existing interfaces keep their meaning: `CleanupOutcome`, its two-value
   unpacking, `ActivityGetter`, `parse_duration`, and `CleanupConfig`.
-- Edit ADR 001 only to make amendments A1 and A2, and only once they are
-  approved. Rename no heading in design §11.
+- Do not edit ADR 001 or rename a heading in design §11.
 - Do not edit the users' guide; nothing is implemented for users.
 - Python 3.14, standard library only; no file over 400 lines.
 - Settled and not reopened: ages are whole days, default 2; scan roots alone
@@ -48,11 +47,11 @@ output changes.
 Counted against `origin/main` at `32d8518` with `git diff --numstat`, excluding
 this file.
 
-- Files: more than 12.
+- Files: more than 11.
 - Production code: more than 300 net lines.
 - Test code: more than 400 net lines.
 - Declarative data (JSON and TOML): more than 180 net lines.
-- Other documentation: more than 130 net lines, including the amendments.
+- Other documentation: more than 80 net lines.
 - A new dependency, a change to an existing public interface, or a need to edit
   an existing production module: stop and report.
 - A gate still failing after three attempts: stop and report.
@@ -76,7 +75,7 @@ build no checker for later tasks.
 ## Progress
 
 - [x] (2026-12-24) Orientation and first draft.
-- [ ] Plan approved.
+- [x] (2026-12-24) Plan approved with changes; batch bounds measured.
 - [ ] `EP-M1` contract module, cases, policy file, and tests.
 - [ ] `EP-M2` design, roadmap, and developer documentation.
 
@@ -94,10 +93,15 @@ build no checker for later tasks.
   `doc` do. Holding `.cargo-lock` or `.cargo-build-lock` blocked both `check`
   and `build`; holding `.cargo-artifact-lock` blocked only `build`. Evidence:
   the lock measurements posted on issue #80. A later survey still found 53 of
-  266 profiles without the file. Impact: amendment A1.
-- Observation: the design's age rule can call a just-rewritten group old. It
-  reads access times only, and rewriting a file in place moves its modification
-  time, not its access time. Impact: amendment A2.
+  266 profiles without the file. Impact: D6.
+- Observation: the age rule reads access times only, so a unit rewritten in
+  place could look old. Whether that happens with real Cargo is not known.
+  Impact: roadmap 1.2.2 gains the question (D8).
+- Observation: on a synthetic tree of units with five fingerprint files and two
+  outputs, taking and releasing three locks and removing one unit ran at about
+  2,100 units a second (about 10,000 in 5 seconds). Adding the existing process
+  inspection for each unit gave 389 units in 5 seconds. Member revalidation was
+  only a `stat` of each file. Impact: D4.
 - Observation: issue #80 asks that a dry run report a profile it cannot handle
   with a reason, while design §11.8 lists only lease, whole-target veto, and
   cap as preview preservation. Impact: D3 gives preview a reason for it; D5
@@ -125,70 +129,55 @@ These are proposals until the plan is approved.
 - D3. A preview and a real run share one record. Each group has exactly one
   disposition (`planned`, `completed`, `failed`, or `preserved` with a reason),
   and all counters are derived from those records, so they cannot disagree.
-- D4. Batch bounds: 64 groups and 5 seconds, fixed constants, not settings. The
-  group count is also the most a unit can reclaim per run. The users' guide
-  example runs every five minutes, so 64 clears several hundred old groups per
-  unit within an hour, while a waiting build is delayed by seconds. Rejected:
-  32 and 1 second (about half that throughput for little gain in latency) and
-  configurable bounds. **Needs your approval.**
-- D5. A profile whose lock files are visibly insufficient when the plan is made
-  contributes no groups to the batch sequence; its groups are preserved with
-  `guard-lock-missing` or `guard-lock-unlisted`. This only removes candidates,
-  and the guard still decides at mutation time. I read ADR 001's slot rule as
-  applying to groups taken from the sequence of *eligible* groups; A1 states
-  this so it need not be inferred. A1 removes the most common cause, not all of
-  them. **Needs your approval.**
-- D6. Issue #80's lock question is settled by amendment A1, with its evidence
-  gate in roadmap 1.2.1. Rejected: keeping every lock required, which preserves
-  every profile that has only seen `check`-style commands. **Needs user
-  approval**, because it amends an accepted ADR.
+- D4. Batch bounds: 512 groups and 5 seconds, fixed constants, not settings.
+  The time limit is what protects a waiting build; the count makes the cap
+  known when planning. 512 is near the 389 units measured with process
+  inspection per group, so either limit can apply first, and it lets a unit
+  with several hundred old groups clear in one or two runs. Rejected: 64, which
+  would take weeks on a daily schedule, and configurable bounds.
+- D5. A profile that is visibly missing a required lock contributes no groups
+  to the batch sequence; its groups are preserved with `guard-lock-missing`,
+  and an unlisted lock name likewise gives `guard-lock-unlisted`. Such groups
+  are never eligible, so they use no slot and ADR 001 is not amended. The guard
+  still decides at mutation time.
+- D6. Certifying lock sets stays with roadmap 1.2.1, which receives a measured
+  result and a proposed ADR 001 amendment to confirm or reject (below). The
+  contracts here assume neither answer: `LockSet` can express both.
 - D7. Rename `lease_state` to `guard_result`, and the outcome to
   `release-guard-and-report-partial-work-without-rollback`, because ADR 001
   keeps "lease" for the build-tree lease. "Partial work" means groups and
   members already removed in the run; cancellation never abandons an attempt.
   The case is renamed `cancelled-batch` to say so.
-- D8. Adopt the interim script's age evidence (amendment A2). It only keeps
-  more than the design does, and it closes the rewritten-group gap. The cost is
-  a labelled difference from cargo-sweep in roadmap 1.2.2's comparison.
-  Rejected: access time alone. The age limit stays whole days, default 2, and
-  mounts with disabled access times stay preserved, because modification times
-  show writes but not reuse. **Needs user approval.**
+- D8. Keep ADR 001's age rule, the newest access time of the fingerprint
+  children. The field is `newest_use`, so a later change of source needs no
+  rename. Rejected for now: also counting modification times, which only keeps
+  more; roadmap 1.2.2 decides it on evidence.
+- D9. Everything ADR 001 preserves has a reason code, and an inventory lists
+  preserved entries and profiles with theirs, so nothing skipped looks clean.
+  An empty fingerprint directory is `fingerprint-unknown`.
 
-## Proposed amendments to ADR 001
+## Proposed amendment for roadmap 1.2.1
 
-Neither is made until approved. Both are added to the ADR under a dated
-"Amendments" heading, with the affected sentences updated to match.
+This task does not amend ADR 001. It records, in design §11.6 and in 1.2.1's
+success criterion, the following proposal to confirm or reject:
 
-**A1, profile guard lock set.** The ADR requires every lock of one cumulative
-set. Proposed replacement:
+> The exclusion set has required locks, which every admitted writer takes
+> (`.cargo-lock` and `.cargo-build-lock`), and conditional locks
+> (`.cargo-artifact-lock`), taken when present. A conditional lock may be
+> absent only because the required ones already exclude every admitted writer.
+> An unlisted lock name still gives `unsupported`.
 
-> The guard holds one cumulative exclusion set. Each lock in it is either
-> required or taken if present. A lock may be taken if present only when
-> real-Cargo evidence shows that holding the required locks keeps every
-> admitted writer out, including one that creates that lock while the guard
-> holds them. The guard returns `acquired` only when every required lock exists
-> and every lock of the set that exists is held. A missing required lock, or a
-> lock name that no admitted row lists, gives `unsupported`. A profile with a
-> visibly insufficient set contributes no groups to a batch.
+The measured result behind it: with Cargo 1.100.1 and 1.98.0-nightly, `check`
+and `clippy` never create `.cargo-artifact-lock`, while `build`, `test`, and
+`doc` do; holding `.cargo-lock` or `.cargo-build-lock` blocked both `check` and
+`build`, and holding `.cargo-artifact-lock` blocked only `build`. 1.2.1 must
+also test a conditional lock file that appears while the required ones are
+held, other commands and versions, `--target`, and a separate
+`build.build-dir`. Until then ADR 001's cumulative rule stands.
 
-The intended sets are `.cargo-lock` and `.cargo-build-lock` as required, and
-`.cargo-artifact-lock` if present. Roadmap 1.2.1 must still show the case of a
-third file created while the guard holds the other two, plus other commands and
-versions, `--target`, and a separate `build.build-dir`. If it cannot,
-`.cargo-artifact-lock` stays required.
+## Comparison with an interim script
 
-**A2, age evidence.** The ADR dates a group by the newest access time among its
-fingerprint children. Proposed replacement:
-
-> A group was last used at the newest of the access and modification times of
-> its fingerprint directory's immediate children and the modification times of
-> its directories: the fingerprint directory and, in the per-unit layout, the
-> unit, `out`, and `run` directories. A group with no fingerprint child is
-> unknown and preserved.
-
-## Comparison with the interim script
-
-Issue #80 describes a small script that fills the gap meanwhile. Its second
+Issue #80 describes an interim script that fills the gap meanwhile. Its second
 version (v2, not part of this repository) is the baseline here. The first
 version also removed units with unknown entries or an empty fingerprint
 directory; any totals from that version describe it, not v2. No figures exist
@@ -198,13 +187,13 @@ for space freed by the script, wrong removals, or rebuild cost.
 | --------------------------- | -------------------------------------- | ------------------------------------- | ----------------------------------------------- |
 | Age limit                   | 1 day                                  | whole days, default 2; 1 allowed      | settled decision                                |
 | Age boundary                | strictly older                         | age equal to the limit is eligible    | existing design, matches cargo-sweep            |
-| Age evidence                | file atime and mtime, directory mtimes | the same (A2)                         | keeps more; covers rewritten groups             |
-| No or empty fingerprint     | keep                                   | keep                                  | agreed                                          |
-| Unknown entry in a unit     | keep                                   | keep                                  | agreed                                          |
+| Age evidence                | file atime and mtime, directory mtimes | newest fingerprint atime              | ADR 001; 1.2.2 tests whether mtime is needed    |
+| No or empty fingerprint     | keep                                   | keep, `fingerprint-unknown`           | agreed                                          |
+| Unknown entry in a unit     | keep                                   | keep, with a reason                   | agreed                                          |
 | Mixed old and new layout    | skips the profile                      | groups each layout                    | grammar separates them                          |
 | Custom profile under triple | missed (`debug`, `release` only)       | any profile name                      | ADR 001 scope                                   |
 | Discovery                   | one fixed checkout layout              | configured scan roots                 | settled decision                                |
-| Required locks              | two, third if present                  | the same (A1)                         | measured behaviour                              |
+| Required locks              | two, third if present                  | ADR 001 set; two-plus-one proposed    | 1.2.1 has to certify it                         |
 | Lock holding                | once per profile                       | per group, inside a build-tree lease  | waiting builds are not held for a whole profile |
 | Process and mount checks    | none                                   | process inspection, atime class       | unlisted writers; disabled atime hides reuse    |
 | Revalidation                | none                                   | manifest rechecked before removal     | changes between plan and removal                |
@@ -239,12 +228,12 @@ Inspected at `32d8518`: ADR 001 (accepted 2026-12-16), design §11, roadmap
 | Requirement        | Representation                                                         | Evidence  |
 | ------------------ | ---------------------------------------------------------------------- | --------- |
 | Whole-day limits   | `ArtefactPolicy`; `limit_cases`; TOML file                             | INV-LIMIT |
-| Age equality       | `group_last_used`, `is_artefact_eligible`; `age_cases`                 | INV-AGE   |
+| Age equality       | `is_artefact_eligible` over `newest_use`; `age_cases`                  | INV-AGE   |
 | Invalidated parent | `OperationPlan` refuses a group under a whole target                   | INV-PLAN  |
 | Legacy adapters    | `TargetInventory.from_activity` yields no groups                       | INV-LEG   |
 | Separate counters  | `GroupDisposition` records and derived `GroupCounts`                   | INV-COUNT |
 | Guard and reasons  | `GuardResult`, `AtimeClass`, `PreservationReason`; `concurrency_cases` | INV-VOCAB |
-| Lock rule (A1)     | `LockSet`, `lock_file_shortfall`; `lock_cases`                         | INV-LOCK  |
+| Lock sets          | `LockSet`, `lock_file_shortfall`; `lock_cases`                         | INV-LOCK  |
 | Bounds and preview | `BATCH_MAX_GROUPS`, `BATCH_MAX_HOLD_SECONDS`; `preview_cases`          | INV-VOCAB |
 
 ### The contracts
@@ -255,12 +244,12 @@ All are frozen dataclasses or string enums in
 | Contract                                | Content                                                                                                                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtefactPolicy`                        | `enabled` (true), `stale_after_days` (2, positive integer)                                                                                              |
-| `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), last use, output members, fingerprint members, manifest                                  |
+| `ArtefactGroup`                         | target, relative profile, hash, layout (`legacy`, `per-unit`), `newest_use`, output members, fingerprint members, manifest                              |
 | `Member`                                | relative path, device, inode, logical size, modification time in nanoseconds; a manifest is a sorted tuple of members including directory descendants   |
-| `TargetInventory`                       | target, `ActivityInspection`, groups, preserved profiles with reasons, and the reason partial evidence is unavailable                                   |
+| `TargetInventory`, `PreservedEntry`     | target, `ActivityInspection`, groups, preserved entries and profiles (relative path and reason), and why partial evidence is unavailable                |
 | `WholeTargetOperation`, `OperationPlan` | one filesystem's whole-target operations in existing order, then groups in unit-batched order                                                           |
 | `GuardResult`                           | `acquired`, `busy`, `unsupported`, `unknown`                                                                                                            |
-| `LockSet`                               | required lock names and names taken if present; disjoint, required not empty. No certified set is defined here; roadmap 1.2.1 records it                |
+| `LockSet`                               | required and conditional lock names; disjoint, required not empty. No certified set is defined here; roadmap 1.2.1 records it                           |
 | `AtimeClass`                            | `disabled`, `coalesced`, `strict`, `unavailable`                                                                                                        |
 | `PreservationReason`                    | the fixed codes listed below                                                                                                                            |
 | `GroupDisposition`, `GroupCounts`       | state, reason, completed member paths, estimated logical bytes; counts of `planned`, `completed`, `failed`, `preserved`, member paths, retained targets |
@@ -274,7 +263,10 @@ The preservation reason codes are:
 - access time: `atime-disabled`, `atime-mount-unmatched`,
   `atime-sources-disagree`, `atime-unreadable`, `atime-evidence-read-refused`;
 - evidence: `fingerprint-unknown`, `revalidation-changed`,
-  `inventory-unavailable`.
+  `inventory-unavailable`;
+- preserved by ADR 001: `orphan-entry`, `unrecognized-name`,
+  `ambiguous-build-entry`, `unrecognized-unit-entry`, `unsupported-layout`,
+  `nested-target-root`, `member-link`, `member-other-device`.
 
 They are for human and library output. Structured events keep bounded counters
 and never carry a mount path.
@@ -290,17 +282,16 @@ or proof is warranted: there is no protocol or concurrency here yet.
   the default in each mode, a customized mode TTL, command line over file, and
   rejection of zero and of `48h`. The test checks the policy type and default;
   the precedence rows are vectors that roadmap 2.2.1 must satisfy.
-- INV-AGE: last use follows A2; age is `max(0, now - last use)`, and a group is
-  eligible exactly when age is at least the limit; no fingerprint child means
-  unknown. All sub-day `age_cases` are rewritten in days with access and
-  modification times; cases are added for a recent modification with an old
-  access, and a recent `out` directory. `explicit-seven-days` keeps its result.
-  Hypothesis checks that adding any timestamp never makes a group more
-  eligible, and compares the boundary with integer arithmetic.
+- INV-AGE: age is `max(0, now - newest_use)`, and a group is eligible exactly
+  when age is at least the limit; no value means unknown. All sub-day
+  `age_cases` are rewritten in days; `explicit-seven-days` keeps its result.
+  Hypothesis compares the function with integer arithmetic around the boundary
+  and checks that a newer use never makes a group more eligible.
 - INV-LOCK: `lock_file_shortfall` reports `guard-lock-missing` when a required
   name is absent, `guard-lock-unlisted` when a `.cargo*lock` name outside the
-  set is present, and nothing otherwise. It never reports the guard as acquired.
-  `lock_cases` cover two locks, three, one missing, and an unlisted name.
+  set is present, and nothing otherwise; an absent conditional lock is nothing.
+  It never reports the guard as acquired. `lock_cases` state their own lock
+  set, so none is presented as certified.
 - INV-PLAN: an `OperationPlan` cannot hold a group whose target equals or lies
   inside a whole-target operation. Hypothesis generates both nested and
   disjoint paths; every `plan_cases` row with a selected whole target expects
@@ -313,9 +304,9 @@ or proof is warranted: there is no protocol or concurrency here yet.
 - INV-VOCAB: the JSON file has exactly the known sections and keys; every token
   in it is an enum member; every guard result and every preview reason appears
   in a case; `preview_cases` (lease held, lease unknown, whole-target veto,
-  cap, missing lock) respect the module's bounds. The TOML file parses, its
-  commented default equals the module's default, its artefact table matches the
-  snippet in design §11.3, and `load_config` still rejects it.
+  cap, missing required lock) respect the module's bounds. The TOML file
+  parses, its commented default equals the module's default, its artefact table
+  matches the snippet in design §11.3, and `load_config` still rejects it.
 
 Non-vacuity: before the module exists the tests fail to import. Each invariant
 has a rejected input (a sub-day case, a nested group, a preserved group without
@@ -338,13 +329,13 @@ Write `tests/test_combined_contracts.py` first and see it fail. Add
 
 ### `EP-M2` documentation
 
-- ADR 001: add the approved amendments and update the matching sentences.
-- Design §11: point §11.4 at the module; apply A2 to §§11.2, 11.3, 11.5, and
-  11.6; apply A1 and the bounds to §11.6; state the reason codes (§11.7) and
-  the record shape (§11.8); add D5's sentence to §11.5; replace the old names
-  in §11.6; replace §11.9's stale-case paragraph.
-- Roadmap: tick 1.1.2; extend 1.2.1's success criterion with the untested lock
-  cases listed under A1.
+- Design §11: point §11.4 at the module; state the bounds and the measured
+  lock result with the proposed amendment (§11.6), the reason codes (§11.7),
+  and the record shape (§11.8); add D5's sentence to §11.5; replace the old
+  names in §11.6; replace §11.9's stale-case paragraph.
+- Roadmap: tick 1.1.2; extend 1.2.1's success criterion as in D6, and 1.2.2's
+  with: is there a case where a unit just written has only old access times,
+  compared with also counting modification times?
 - `docs/developers-guide.md` and `docs/repository-layout.md`: name the module
   and say it is not yet used by the command.
 
@@ -353,7 +344,7 @@ Write `tests/test_combined_contracts.py` first and see it fail. Add
 - `EP-M1`: the module, data, and tests agree; all code gates pass. Design prose
   still uses old names, which the case file no longer does. Recovery: revert
   the commit. Compatibility decision: none; the case file has no consumer.
-- `EP-M2`: ADR 001 amended and documents agree with the data; Markdown gates
+- `EP-M2`: documents agree with the data; Markdown gates
   pass; roadmap ticked. Compatibility decision: none.
 
 Left for later: 1.2.1 certifies lock sets; 1.2.2 the upstream corpus and atime
@@ -370,11 +361,12 @@ make check-fmt
 make lint
 make typecheck
 make audit
-make test
+make test PYTEST_XDIST_WORKERS=4
 make markdownlint
 make nixie
 ```
 
+Each runs through the shared gate-slot wrapper, which limits concurrent gates.
 Expected: all pass. The new test fails before `EP-M1` with a missing module.
 Commit each milestone; `EP-M1` ends with `[skip ci]`, `EP-M2` does not.
 
@@ -400,12 +392,8 @@ None yet.
 types above plus:
 
 ```python
-def group_last_used(
-    fingerprint_times: tuple[tuple[float, float], ...],
-    directory_mtimes: tuple[float, ...],
-) -> float | None: ...
 def is_artefact_eligible(
-    last_used: float | None, now: float, policy: ArtefactPolicy
+    newest_use: float | None, now: float, policy: ArtefactPolicy
 ) -> bool | None: ...
 def lock_file_shortfall(
     present: frozenset[str], locks: LockSet
@@ -421,3 +409,6 @@ def lock_file_shortfall(
   script, `LockSet`, and `lock_cases`, after new lock measurements. D6 now
   settles the lock question instead of handing it on; roadmap 1.2.1 keeps the
   untested cases.
+- 2026-12-24: approved with changes. Bounds are 512 groups and 5 seconds after
+  measurement; the age rule stays ADR 001's and the age amendment is dropped;
+  the lock amendment is a proposal for 1.2.1; more preservation reasons.
