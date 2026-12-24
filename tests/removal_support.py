@@ -24,6 +24,10 @@ _FILES = (
     "debug/build/pkg/2/fingerprint/run",
     "doc/index.html",
     "release/deps/liba.rlib",
+    "debug/incremental/a-1/session.bin",
+    "debug/build/deps/1/out/gen.rs",
+    "x86_64-unknown-linux-gnu/debug/incremental/a-1/session.bin",
+    "x86_64-unknown-linux-gnu/debug/deps/liba.rlib",
     "x86_64-unknown-linux-gnu/debug/.fingerprint/a-1/lib-a",
     *IDENTITY_FILES,
 )
@@ -153,8 +157,17 @@ class Fault:
 
 
 def stop_at(target: Path, monkeypatch: pytest.MonkeyPatch, fault: Fault) -> None:
-    """Remove ``target`` until ``fault`` stops it, if it gets that far."""
+    """Remove ``target`` until ``fault`` stops it.
+
+    Raises
+    ------
+    AssertionError
+        If the removal never reached the requested stop.
+    """
     with monkeypatch.context() as patch:
         fault.install(patch)
         with contextlib.suppress(Killed, CleanupError):
             delete_directory(target)
+    if fault.calls < max(fault.at):
+        message = f"the stop was never reached: {fault.calls} calls"
+        raise AssertionError(message)

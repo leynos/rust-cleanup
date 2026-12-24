@@ -329,11 +329,18 @@ saved output present and its generated files gone, which Cargo never repairs.
 Discovery, activity, evidence and lock probes skip a recognized holding
 directory, and a later sweep finishes it under the target's lease and mount
 check, without a pressure or age rule. A full disk or quota (`ENOSPC`,
-`EDQUOT`) removes unit fingerprints first and, if a holding directory still
-cannot be made, deletes in place. Fingerprint removal is not the normal route,
-because a build script would run again over a half-deleted `OUT_DIR`, and one
-that skips work when a directory exists could keep failing. Every other error
-stops the removal with no fallback.
+`EDQUOT`) frees only what Cargo rebuilds: the target and any holding directory
+are synchronized, unit fingerprints are removed and their directories
+synchronized, then incremental directories and the legacy layout's `deps` go,
+and holding is tried once more. With still no room the removal fails, saying
+space was freed and the target remains; `OUT_DIR` is never deleted while
+visible. A failed sync stops the removal whatever its error number. Every other
+error stops it too; there is no deletion in place.
+
+A leftover whose marker is complete also takes its emptied target, and the
+holding directory is removed after the identity files. An incomplete marker was
+never moved behind, so the ordinary rules decide about that parent. A
+leftover's mount check covers the whole target.
 
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active

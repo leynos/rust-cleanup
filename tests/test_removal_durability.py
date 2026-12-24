@@ -7,6 +7,7 @@ nothing.
 
 import errno
 import os
+import re
 import shutil
 import stat
 from pathlib import Path
@@ -17,7 +18,7 @@ from removal_support import Fault, Killed, contents, held, make_target, stop_at
 from sweep_support import inert_sweep
 
 from rust_cleanup import CleanupError
-from rust_cleanup.diagnostics import DECISION_DELETED_IN_PLACE
+from rust_cleanup.holding import HOLDING_PREFIX
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.removal import delete_directory
 
@@ -156,53 +157,87 @@ def test_a_failed_sync_keeps_everything_held(
     assert {"lib-a", "out/gen.rs"} <= survivors, "what was moved is still there"
 
 
-def test_a_failed_sync_on_a_full_disk_does_not_delete_in_place(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("code", [errno.EIO, errno.ENOSPC, errno.EDQUOT])
+@pytest.mark.parametrize("call", [1, 2, 3], ids=["marker", "target", "holding"])
+def test_a_failed_sync_stops_the_removal_whatever_its_number(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, call: int
 ) -> None:
-    """Only a lack of room justifies giving up on the holding directory."""
+    """A failed sync is never read as a lack of room."""
     target = make_target(tmp_path)
     before = contents(target)
-    Fault(OSError(errno.ENOSPC, "full"), frozenset({1}), steps=("mkdir",)).install(
-        monkeypatch
-    )
-    real = os.fsync
-
-    def fail_on_directories(descriptor: int) -> None:
-        """Fail every directory sync.
-
-        Raises
-        ------
-        OSError
-            For a directory.
-        """
-        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            raise OSError(errno.EIO, "io")
-        real(descriptor)
-
-    monkeypatch.setattr(os, "fsync", fail_on_directories)
+    Fault(OSError(code, "no"), frozenset({call}), steps=("fsync",)).install(monkeypatch)
 
     with pytest.raises(CleanupError, match="sync"):
         delete_directory(target)
 
-    survivors = {name for name in contents(target) if name.endswith("gen.rs")}
-    assert survivors, "held content survives a failed sync"
-    assert len(contents(target)) < len(before) + 2, "only fingerprints and a marker"
+    now = {re.sub(rf"^{HOLDING_PREFIX}\w+/", "", name) for name in contents(target)}
+    assert before <= now, "moved files are held and none is deleted"
 
 
-def test_a_short_marker_write_counts_as_a_full_disk(
+@pytest.mark.parametrize("call", range(1, 5))
+def test_a_failed_sync_while_freeing_space_removes_no_bulk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, call: int
+) -> None:
+    """Fingerprints must be gone durably before anything that relies on it."""
+    target = make_target(tmp_path)
+    Fault(OSError(errno.ENOSPC, "full"), frozenset({1}), steps=("mkdir",)).install(
+        monkeypatch
+    )
+    Fault(OSError(errno.ENOSPC, "no"), frozenset({call}), steps=("fsync",)).install(
+        monkeypatch
+    )
+
+    with pytest.raises(CleanupError, match="sync"):
+        delete_directory(target)
+
+    assert "release/deps/liba.rlib" in contents(target), "the bulk is untouched"
+
+
+def test_a_marker_written_in_pieces_is_completed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A truncated marker would leave moved content unrecognized for ever."""
+    """A short write is continued, not mistaken for a full disk."""
     target = make_target(tmp_path)
     write = os.write
-    monkeypatch.setattr(os, "write", lambda fd, data: write(fd, data[:-1]))
-    moved: list[str] = []
-    monkeypatch.setattr(os, "rename", lambda source, _to: moved.append(str(source)))
+    monkeypatch.setattr(os, "write", lambda fd, data: write(fd, data[:5]))
 
-    result = delete_directory(target)
+    assert delete_directory(target) is True, "the removal is an ordinary one"
 
-    assert result == DECISION_DELETED_IN_PLACE, "a short write means no room"
-    assert not moved, "nothing may move behind a marker that is incomplete"
+
+@pytest.mark.parametrize(
+    "outcome", [0, errno.EIO], ids=["writes-nothing", "input-output-error"]
+)
+def test_a_marker_that_cannot_be_written_fails_and_moves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: int
+) -> None:
+    """The real reason is reported and no space is freed on a guess."""
+    target = make_target(tmp_path)
+    before = contents(target)
+
+    def write(_descriptor: int, _data: bytes) -> int:
+        """Write nothing, with or without saying why.
+
+        Returns
+        -------
+        int
+            Zero.
+
+        Raises
+        ------
+        OSError
+            When a number was asked for.
+        """
+        if outcome:
+            raise OSError(outcome, os.strerror(outcome))
+        return 0
+
+    monkeypatch.setattr(os, "write", write)
+
+    with pytest.raises(CleanupError) as raised:
+        delete_directory(target)
+
+    assert "No space" not in str(raised.value), "no full disk is invented"
+    assert contents(target) == before, "nothing moved or was freed"
 
 
 def test_a_leftover_that_cannot_be_deleted_is_counted_in_telemetry(

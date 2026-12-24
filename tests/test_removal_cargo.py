@@ -37,10 +37,13 @@ _SOURCES = {
     ),
     "build.rs": (
         'fn main() { let out = std::env::var("OUT_DIR").unwrap();\n'
-        'std::fs::write(format!("{out}/gen.rs"), "pub const N: u8 = 1;").unwrap();\n'
+        # Like a script that skips generation when its directory is there.
+        'let dir = std::path::Path::new(&out).join("gen");\n'
+        "if !dir.exists() { std::fs::create_dir(&dir).unwrap();\n"
+        'std::fs::write(dir.join("gen.rs"), "pub const N: u8 = 1;").unwrap(); }\n'
         'println!("cargo:rerun-if-changed=build.rs"); }\n'
     ),
-    "src/lib.rs": 'include!(concat!(env!("OUT_DIR"), "/gen.rs"));\n',
+    "src/lib.rs": 'include!(concat!(env!("OUT_DIR"), "/gen/gen.rs"));\n',
 }
 
 
@@ -166,40 +169,51 @@ def test_cargo_builds_when_the_triple_cannot_move_and_the_host_has_gone(
     build(crate, toolchain, "--target", triple)
 
 
+def _lose_half(directory: Path) -> None:
+    """Delete every other file below ``directory``, as a stop partway would."""
+    files = sorted(path for path in directory.rglob("*") if path.is_file())
+    for path in files[::2]:
+        path.unlink()
+
+
 @pytest.mark.parametrize("toolchain", TOOLCHAINS)
-def test_cargo_builds_after_a_full_disk_removal_stopped_in_place(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, toolchain: str
+@pytest.mark.parametrize("stop", ["fingerprints", "bulk", "no-room"])
+def test_cargo_builds_after_a_removal_without_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, toolchain: str, stop: str
 ) -> None:
-    """Fingerprints go first, so a half-deleted unit is rebuilt."""
+    """A stop while freeing space, or giving up, leaves a buildable target."""
     crate = make_crate(tmp_path / "crate")
     build(crate, toolchain)
-    full = OSError(errno.ENOSPC, "full")
     target = crate / "target"
-    records = list(target.rglob("gen.rs"))
-    assert records, "the build script generated its source"
+    real_rmtree = shutil.rmtree
+    reached: list[Path] = []
+
+    def remove_tree(path: Path) -> None:
+        """Stop partway through the first tree of the chosen step.
+
+        Raises
+        ------
+        Killed
+            At the chosen step.
+        """
+        kind = "fingerprints" if "fingerprint" in path.name else "bulk"
+        if kind == stop:
+            _lose_half(path)
+            reached.append(path)
+            raise Killed
+        real_rmtree(path)
+
     with monkeypatch.context() as patch:
-        patch.setattr(
-            "rust_cleanup.removal._hold", lambda _target: (_ for _ in ()).throw(full)
-        )
-        real_rmtree = shutil.rmtree
-
-        def stop_in_place(path: Path) -> None:
-            """Lose the generated source, then stop.
-
-            Raises
-            ------
-            Killed
-                When the target is removed.
-            """
-            if path == target:
-                records[0].unlink()
-                raise Killed
-            real_rmtree(path)
-
-        patch.setattr(shutil, "rmtree", stop_in_place)
-        with pytest.raises(Killed):
+        Fault(
+            OSError(errno.ENOSPC, "full"), frozenset({1, 2}), steps=("mkdir",)
+        ).install(patch)
+        patch.setattr(shutil, "rmtree", remove_tree)
+        with pytest.raises((Killed, CleanupError)):
             delete_directory(target)
 
+    assert bool(reached) == (stop != "no-room"), "the requested stop happened"
+    assert target.is_dir(), "the target remains"
+    (crate / "src/lib.rs").touch()
     build(crate, toolchain)
 
 

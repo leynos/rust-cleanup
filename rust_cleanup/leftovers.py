@@ -21,7 +21,8 @@ from rust_cleanup.diagnostics import (
     DeletionFailure,
     LeftoverReport,
 )
-from rust_cleanup.holding import holding_state
+from rust_cleanup.errors import CleanupError
+from rust_cleanup.holding import HELD, holding_state
 from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.sweep_discovery import within_roots
 
@@ -56,7 +57,7 @@ def finish_leftovers(
             continue
         try:
             decision = _finish_one(holding, reclaimer)
-        except (OSError, shutil.Error) as error:
+        except (OSError, shutil.Error, CleanupError) as error:
             decision = DECISION_LEFTOVER_FAILED
             failures.append(DeletionFailure(holding, str(error)))
         if decision in {DECISION_LEFTOVER_DELETED, DECISION_LEFTOVER_WOULD_DELETE}:
@@ -104,16 +105,19 @@ def _finish_one(holding: Path, reclaimer: Reclaimer) -> str:
         busy = status is LeaseStatus.BUSY
         return PROTECT_LEASE_HELD if busy else PROTECT_LEASE_UNKNOWN
     try:
-        unchanged = identity is not None and holding_state(holding) is not None
+        state = holding_state(holding)
+        unchanged = identity is not None and state is not None
         if not unchanged or reclaimer.path_identity(holding) != identity:
             return PROTECT_PATH_REPLACED
-        mounted = reclaimer.mount_check(holding)
+        mounted = reclaimer.mount_check(target)
         if mounted is not None:
             return mounted
-        removal.discard(holding)
-        left = {path.name for path in target.iterdir()}
-        if left <= removal.IDENTITY_FILES and target not in reclaimer.roots:
-            removal.remove_identity(target)
+        # Nothing was moved behind an incomplete marker, so debris says
+        # nothing about the target around it.
+        if state == HELD and target not in reclaimer.roots:
+            removal.finish_target(target, holding)
+        else:
+            removal.discard(holding)
         return DECISION_LEFTOVER_DELETED
     finally:
         lease.release()

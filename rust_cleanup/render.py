@@ -75,12 +75,6 @@ def render_deletion_failures(filesystem: FilesystemDiagnostics) -> None:
     filesystem : FilesystemDiagnostics
         Per-filesystem record whose deletion failures are rendered on stderr.
     """
-    for path in filesystem.in_place_paths:
-        print(
-            f"rust-cleanup: disk full; deleted {path} in place, "
-            "without holding it first",
-            file=sys.stderr,
-        )
     for failure in filesystem.deletion_failures:
         print(f"Error deleting {failure.path}: {failure.message}", file=sys.stderr)
 

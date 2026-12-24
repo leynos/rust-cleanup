@@ -1,25 +1,25 @@
 """Whole-target removal stays recoverable wherever it stops."""
 
-import contextlib
 import errno
 import os
-import shutil
 import typing as typ
+from unittest import mock
 
 import pytest
 from removal_support import (
     IDENTITY_FILES,
+    TOP_LEVEL,
     Fault,
     Killed,
     assert_whole_or_absent,
     contents,
     held,
     make_target,
+    stop_at,
 )
 
 from rust_cleanup import CleanupError
-from rust_cleanup.diagnostics import DECISION_DELETED_IN_PLACE
-from rust_cleanup.holding import HOLDING_PREFIX, holding_state
+from rust_cleanup.holding import HELD, HOLDING_PREFIX, holding_state
 from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
@@ -34,83 +34,80 @@ def test_an_uninterrupted_removal_leaves_nothing(tmp_path: Path) -> None:
     assert not target.exists(), "no target directory remains"
 
 
-@pytest.mark.parametrize("step", range(1, 60))
-def test_a_removal_killed_at_any_step_leaves_no_partial_entry(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: int
-) -> None:
-    """Each visible entry is whole and what is left is recognized."""
-    target = make_target(tmp_path)
-    before = contents(target)
-    fault = Fault(Killed(), frozenset({step}))
+def _steps_of_a_removal(root: Path, monkeypatch: pytest.MonkeyPatch) -> int:
+    """Count the mutations an uninterrupted removal makes.
+
+    Returns
+    -------
+    int
+        The count.
+    """
+    target = make_target(root)
+    fault = Fault(Killed())
     with monkeypatch.context() as patch:
         fault.install(patch)
-        with contextlib.suppress(Killed):
-            delete_directory(target)
-
-    assert_whole_or_absent(target, before)
-    for holding in held(target):
-        assert holding_state(holding) is not None, "leftover is not recognized"
-    if target.exists():
         delete_directory(target)
-        assert not target.exists(), "a later removal must finish the job"
+    return fault.calls
+
+
+def test_a_removal_killed_at_any_step_leaves_no_partial_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each visible entry is whole and what is left is recognized."""
+    for step in range(1, _steps_of_a_removal(tmp_path / "count", monkeypatch) + 1):
+        target = make_target(tmp_path / str(step))
+        before = contents(target)
+        stop_at(target, monkeypatch, Fault(Killed(), frozenset({step})))
+
+        assert_whole_or_absent(target, before)
+        states = [holding_state(holding) for holding in held(target)]
+        assert None not in states, f"step {step}: a leftover is not recognized"
+        visible = [name for name in TOP_LEVEL if (target / name).exists()]
+        identified = [name for name in IDENTITY_FILES if (target / name).exists()]
+        if identified and not visible:
+            assert HELD in states, f"step {step}: nothing marks the unfinished end"
+        if target.exists():
+            delete_directory(target)
+            assert not target.exists(), f"step {step}: it cannot be finished"
+
+
+def _no_room(monkeypatch: pytest.MonkeyPatch, step: str, code: int) -> None:
+    """Refuse every ``step`` for lack of room."""
+    error = OSError(code, os.strerror(code))
+    Fault(error, frozenset(range(1, 1000)), steps=(step,)).install(monkeypatch)
 
 
 @pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT])
 @pytest.mark.parametrize("step", ["mkdir", "open", "rename"])
-def test_a_full_disk_still_removes_the_target_and_says_how(
+def test_without_room_only_rebuildable_bulk_goes_and_it_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str, code: int
 ) -> None:
-    """A full disk or quota at any holding step still frees the target."""
+    """A full disk or quota never leads to deleting build script output."""
     target = make_target(tmp_path)
-    error = OSError(code, os.strerror(code))
-    Fault(error, frozenset(range(1, 1000)), steps=(step,)).install(monkeypatch)
+    _no_room(monkeypatch, step, code)
 
-    assert delete_directory(target) == DECISION_DELETED_IN_PLACE, (
-        "the fallback is reported as in place"
-    )
-    assert not target.exists(), "the space is freed despite the error"
+    with pytest.raises(CleanupError, match="space was freed but the target remains"):
+        delete_directory(target)
+
+    left = contents(target)
+    bulk = {"fingerprint", "incremental"}
+    assert not {name for name in left if any(word in name for word in bulk)}, left
+    assert "release/deps/liba.rlib" not in left, "legacy dependencies are bulk"
+    assert "debug/build/a-1/out/gen.rs" in left, "OUT_DIR stays whole"
+    assert "debug/build/deps/1/out/gen.rs" in left, "a package may be named deps"
+    assert set(IDENTITY_FILES) <= left, "the target stays identified"
 
 
-def test_fingerprints_go_first_when_the_disk_is_full(
+def test_the_retry_after_freeing_space_is_used_when_it_works(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Without a fingerprint a build script is run again."""
-    target = make_target(tmp_path)
-    Fault(OSError(errno.ENOSPC, "full"), frozenset({1, 2}), steps=("mkdir",)).install(
-        monkeypatch
-    )
-    seen: list[set[str]] = []
-    real = shutil.rmtree
-
-    def record(path: Path) -> None:
-        """Note what the target held when it was removed in place."""
-        if path == target:
-            seen.append(contents(target))
-        real(path)
-
-    monkeypatch.setattr(shutil, "rmtree", record)
-
-    delete_directory(target)
-
-    assert seen, "the fallback removes in place"
-    assert not {name for name in seen[-1] if "fingerprint" in name}, (
-        "no unit fingerprint may remain"
-    )
-    assert "debug/build/a-1/out/gen.rs" in seen[-1], (
-        "the generated source is still there to be half-deleted"
-    )
-
-
-def test_the_retry_after_fingerprints_is_used_when_it_works(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Only the holding directory is tried again before deleting in place."""
+    """Freeing the bulk can make room to hold the rest."""
     target = make_target(tmp_path)
     Fault(OSError(errno.ENOSPC, "full"), frozenset({2}), steps=("rename",)).install(
         monkeypatch
     )
 
-    assert delete_directory(target) is True, "a retry that works is an ordinary removal"
+    assert delete_directory(target) is True, "a retry that works is a removal"
     assert not target.exists(), "the retry removes the target"
 
 
@@ -121,11 +118,13 @@ def test_a_refused_holding_directory_deletes_nothing(
     """A read-only or forbidding target is left exactly as it was."""
     target = make_target(tmp_path)
     before = contents(target)
-    Fault(OSError(code, "no"), frozenset({1}), steps=("mkdir",)).install(monkeypatch)
+    refusal = mock.Mock(side_effect=OSError(code, "no"))
+    monkeypatch.setattr(os, "mkdir", refusal)
 
-    with pytest.raises(CleanupError):
+    with pytest.raises(CleanupError) as raised:
         delete_directory(target)
 
+    assert f"[Errno {code}]" in str(raised.value), "the real reason is reported"
     assert contents(target) == before, "not one file may be lost"
 
 

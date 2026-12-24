@@ -8,6 +8,7 @@ skips what is recognized here.
 """
 
 import os
+import re
 import stat
 import typing as typ
 from pathlib import Path
@@ -21,6 +22,10 @@ MARKER_NAME = ".rust-cleanup-holding"
 # A complete marker, and what a crash can leave before anything was moved in.
 HELD = "held"
 DEBRIS = "debris"
+
+# Debris carries no marker to identify it, so only the exact names made here
+# are taken for ours.
+_GENERATED = re.compile(re.escape(HOLDING_PREFIX) + "[0-9a-f]{16}")
 
 
 def marker_text(holding: Path) -> bytes:
@@ -83,8 +88,9 @@ def _marker_state(path: Path) -> str | None:
         If the directory or the marker cannot be read.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise it.
     names = [entry.name for entry in path.iterdir()]
+    generated = _GENERATED.fullmatch(path.name) is not None
     if not names:
-        return DEBRIS
+        return DEBRIS if generated else None
     marker = path / MARKER_NAME
     if not stat.S_ISREG(marker.lstat().st_mode):
         return None
@@ -93,7 +99,7 @@ def _marker_state(path: Path) -> str | None:
         found = stream.read(len(expected) + 1)
     if found == expected:
         return HELD
-    unfinished = names == [MARKER_NAME] and expected.startswith(found)
+    unfinished = generated and names == [MARKER_NAME] and expected.startswith(found)
     return DEBRIS if unfinished else None
 
 

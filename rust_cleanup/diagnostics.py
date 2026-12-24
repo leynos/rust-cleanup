@@ -126,8 +126,6 @@ class FilesystemDiagnostics:
         Candidate paths a dry run would have deleted.
     deleted_paths : list[pathlib.Path]
         Candidate paths this run actually deleted, in deletion order.
-    in_place_paths : list[pathlib.Path]
-        Those deleted in place because the disk was full.
     deletion_failures : list[DeletionFailure]
         Deletion failures with their bounded reasons.
     unprocessed : list[UnprocessedTarget]
@@ -156,7 +154,6 @@ class FilesystemDiagnostics:
     protected_targets: list[Path] = dataclasses.field(default_factory=list)
     planned_deletions: list[Path] = dataclasses.field(default_factory=list)
     deleted_paths: list[Path] = dataclasses.field(default_factory=list)
-    in_place_paths: list[Path] = dataclasses.field(default_factory=list)
     deletion_failures: list[DeletionFailure] = dataclasses.field(default_factory=list)
     unprocessed: list[UnprocessedTarget] = dataclasses.field(default_factory=list)
     protection_reasons: collections.Counter[str] = dataclasses.field(
@@ -291,12 +288,10 @@ PROTECT_PATH_UNIDENTIFIED = "path-unidentified"
 DECISION_DELETED = "deleted"
 DECISION_WOULD_DELETE = "would-delete"
 DECISION_DELETION_FAILED = "deletion-failed"
-DECISION_DELETED_IN_PLACE = "deleted-in-place"
 DECISION_LEFTOVER_DELETED = "leftover-deleted"
 DECISION_LEFTOVER_WOULD_DELETE = "leftover-would-delete"
 DECISION_LEFTOVER_FAILED = "leftover-deletion-failed"
 REMOVAL_DECISIONS = frozenset({
-    DECISION_DELETED_IN_PLACE,
     DECISION_LEFTOVER_DELETED,
     DECISION_LEFTOVER_WOULD_DELETE,
     DECISION_LEFTOVER_FAILED,

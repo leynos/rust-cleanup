@@ -40,7 +40,6 @@ import typing as typ
 from rust_cleanup.deletion_checks import DeletionChecks
 from rust_cleanup.diagnostics import (
     DECISION_DELETED,
-    DECISION_DELETED_IN_PLACE,
     DECISION_DELETION_FAILED,
     DECISION_RECOVERY_WATERMARK,
     PROTECT_LEASE_HELD,
@@ -262,7 +261,7 @@ class Reclaimer:
             self._record(plan, candidate.path, reason)
             return
         try:
-            removed = self.delete_directory(candidate.path)
+            self.delete_directory(candidate.path)
         except CleanupError as error:
             plan.diagnostics.failed += 1
             plan.diagnostics.deletion_failures.append(
@@ -275,11 +274,7 @@ class Reclaimer:
             return
         plan.diagnostics.deleted += 1
         plan.diagnostics.deleted_paths.append(candidate.path)
-        if removed == DECISION_DELETED_IN_PLACE:
-            plan.diagnostics.in_place_paths.append(candidate.path)
-            self._record(plan, candidate.path, DECISION_DELETED_IN_PLACE)
-        else:
-            self._record(plan, candidate.path, DECISION_DELETED)
+        self._record(plan, candidate.path, DECISION_DELETED)
         refresh_usage(plan, self.usage_getter, warn=self.warn)
 
     def _protection_reason(

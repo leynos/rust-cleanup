@@ -5,6 +5,8 @@ the files it generated gone; Cargo then never runs the script again. Each entry
 of the target is therefore renamed into a holding directory first, which hides
 it from Cargo whole, and only held content is deleted. The files that identify
 the target as Cargo output go last, so a stopped removal is still recognized.
+Nothing Cargo could still be reading as whole build script output is ever
+deleted, even when the disk is too full to hold it.
 """
 
 import errno
@@ -14,7 +16,6 @@ import shutil
 import typing as typ
 
 from rust_cleanup.cargo_layout import CACHEDIR_TAG, CARGO_INFO, is_profile_tree
-from rust_cleanup.diagnostics import DECISION_DELETED_IN_PLACE
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.holding import (
     HOLDING_PREFIX,
@@ -41,8 +42,14 @@ _FINGERPRINTS = tuple(
     for pattern in ("*/.fingerprint", "*/build/*/*/fingerprint")
 )
 
+# What Cargo rebuilds once its fingerprint is gone and that holds no build
+# script output: incremental state, and the legacy layout's ``deps``.
+_BULK = tuple(
+    triple + pattern for triple in ("", "*/") for pattern in ("*/incremental", "*/deps")
+)
 
-def delete_directory(directory: Path) -> bool | str:
+
+def delete_directory(directory: Path) -> bool:
     """Remove a target directory or raise :class:`CleanupError`.
 
     Parameters
@@ -52,9 +59,8 @@ def delete_directory(directory: Path) -> bool | str:
 
     Returns
     -------
-    bool | str
-        ``True`` when it was removed through a holding directory, or
-        ``DECISION_DELETED_IN_PLACE`` when a full disk forced deletion in place.
+    bool
+        ``True`` when the directory was removed.
 
     Raises
     ------
@@ -70,43 +76,17 @@ def delete_directory(directory: Path) -> bool | str:
     rust_cleanup.errors.CleanupError: failed to delete /nonexistent/target: ...
     """
     try:
-        return _remove(directory)
+        if not finish_target(directory, _hold_or_free(directory)):
+            msg = f"failed to delete {directory}: new output appeared during removal"
+            raise CleanupError(msg)
     except (OSError, shutil.Error) as error:
         msg = f"failed to delete {directory}: {error}"
         raise CleanupError(msg) from error
-
-
-def _remove(directory: Path) -> bool | str:
-    """Hold and delete, taking the full-disk route when holding has no room.
-
-    Returns
-    -------
-    bool | str
-        As :func:`delete_directory`.
-
-    Raises
-    ------
-    OSError
-        If a step fails for any reason but a full disk.
-    """
-    try:
-        holding = _hold(directory)
-    except OSError as error:
-        if error.errno not in _FULL:
-            raise
-        return _delete_on_full_disk(directory)
-    _finish(directory, holding)
     return True
 
 
 def discard(holding: Path) -> None:
-    """Sync the renames into a holding directory, then delete it, marker last.
-
-    Without the sync a power loss could keep the deletions and lose the
-    renames, leaving a half-deleted entry under its old name. The process that
-    moved the entries may have died before syncing them. A deletion stopped
-    partway leaves a directory that is still recognized. Debris holds at most
-    the marker, so nothing is recursed into.
+    """Delete a holding directory, its marker last.
 
     Parameters
     ----------
@@ -115,19 +95,66 @@ def discard(holding: Path) -> None:
 
     Raises
     ------
+    CleanupError
+        If the moves cannot be synced, which deletes nothing.
     OSError
-        If the moves cannot be synced, which deletes nothing, or if an entry
-        cannot be removed.
+        If an entry cannot be removed.
     shutil.Error
         If a held tree cannot be removed.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
-    try:
-        for directory in (holding.parent, holding):
-            _sync(directory)
-    except OSError as error:
-        # The number is kept, so that a full disk is still seen as one.
-        msg = f"cannot sync the moves: {error.strerror}"
-        raise OSError(error.errno, msg) from error
+    _empty(holding)
+    _remove_emptied(holding, (MARKER_NAME,))
+
+
+def finish_target(target: Path, holding: Path) -> bool:
+    """Delete what is held, then the target if nothing new appeared in it.
+
+    The marked holding directory outlasts the identity files, so that a stop
+    at any point leaves something a later sweep recognizes.
+
+    Parameters
+    ----------
+    target : pathlib.Path
+        Target that was moved into ``holding``.
+    holding : pathlib.Path
+        Its holding directory, with a complete marker.
+
+    Returns
+    -------
+    bool
+        Whether the target was removed. New output keeps it and its identity
+        files; the holding directory goes either way.
+
+    Raises
+    ------
+    CleanupError
+        If the moves cannot be synced, which deletes nothing.
+    OSError
+        If an entry cannot be removed.
+    shutil.Error
+        If a held tree cannot be removed.
+    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
+    _empty(holding)
+    names = {path.name for path in target.iterdir()}
+    is_finished = not names - IDENTITY_FILES - {holding.name}
+    if is_finished:
+        for name in IDENTITY_FILES:
+            (target / name).unlink(missing_ok=True)
+    _remove_emptied(holding, (MARKER_NAME,))
+    if is_finished:
+        target.rmdir()
+    return is_finished
+
+
+def _empty(holding: Path) -> None:
+    """Sync the renames, then delete everything held but the marker.
+
+    Without the sync a power loss could keep the deletions and lose the
+    renames, leaving a half-deleted entry under its old name. The process that
+    moved the entries may have died before syncing them.
+    """
+    for directory in (holding.parent, holding):
+        _sync(directory)
     for entry in list(holding.iterdir()):
         if entry.name == MARKER_NAME:
             continue
@@ -135,7 +162,6 @@ def discard(holding: Path) -> None:
             shutil.rmtree(entry)
         else:
             entry.unlink()
-    _remove_emptied(holding, (MARKER_NAME,))
 
 
 def _remove_emptied(directory: Path, names: cabc.Iterable[str]) -> None:
@@ -160,6 +186,8 @@ def _hold(target: Path) -> Path:
     ------
     OSError
         If the target cannot be listed or the holding directory made.
+    CleanupError
+        If the marker or an entry ends the removal.
     """
     if target.is_symlink():
         msg = "the target is a symbolic link"
@@ -172,7 +200,7 @@ def _hold(target: Path) -> Path:
     holding.mkdir(mode=0o700)
     try:
         _write_marker(holding)
-    except OSError:
+    except OSError, CleanupError:
         (holding / MARKER_NAME).unlink(missing_ok=True)
         holding.rmdir()
         raise
@@ -186,22 +214,28 @@ def _hold(target: Path) -> Path:
 
 
 def _write_marker(holding: Path) -> None:
-    """Write and sync the marker before anything is moved in.
+    """Write the whole marker and sync it before anything is moved in.
 
     Raises
     ------
+    CleanupError
+        If it cannot be written whole or synced.
     OSError
-        If it cannot be written whole and synced.
-    """
+        With the reason a write or the creation failed.
+    """  # ruff: ignore[extraneous-docstring-exception] - os calls raise it.
     descriptor = os.open(
         holding / MARKER_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
     )
     try:
-        text = marker_text(holding)
-        # A short marker would never be recognized with content behind it.
-        if os.write(descriptor, text) != len(text):
-            raise OSError(errno.ENOSPC, "the marker was written short")
-        os.fsync(descriptor)
+        rest = memoryview(marker_text(holding))
+        while rest:
+            # A short marker would never be recognized with content behind it.
+            written = os.write(descriptor, rest)
+            if written <= 0:
+                msg = f"failed to delete {holding.parent}: cannot write the marker"
+                raise CleanupError(msg)
+            rest = rest[written:]
+        _flush(descriptor, holding)
     finally:
         os.close(descriptor)
 
@@ -234,76 +268,114 @@ def _move(entry: Path, holding: Path) -> None:
             raise CleanupError(msg) from error
 
 
-def _finish(target: Path, holding: Path) -> None:
-    """Delete what is held, then remove the target.
+def _flush(descriptor: int, path: Path) -> None:
+    """Sync one descriptor.
 
     Raises
     ------
     CleanupError
-        If something new appeared in the target, which keeps it identified.
+        If it fails, whatever the number: a failed sync is never taken for a
+        full disk that another route could work around.
     """
-    discard(holding)
-    if {path.name for path in target.iterdir()} - IDENTITY_FILES:
-        msg = f"failed to delete {target}: new output appeared during removal"
-        raise CleanupError(msg)
-    remove_identity(target)
-
-
-def remove_identity(target: Path) -> None:
-    """Remove a target that holds nothing but its identity files.
-
-    Parameters
-    ----------
-    target : pathlib.Path
-        The emptied target.
-
-    Raises
-    ------
-    OSError
-        If a file or the directory cannot be removed.
-    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise it.
-    _remove_emptied(target, IDENTITY_FILES)
+    try:
+        os.fsync(descriptor)
+    except OSError as error:
+        msg = f"failed to delete {path}: cannot sync: {error}"
+        raise CleanupError(msg) from error
 
 
 def _sync(directory: Path) -> None:
     """Flush one directory's entries to disk."""
     descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        os.fsync(descriptor)
+        _flush(descriptor, directory)
     finally:
         os.close(descriptor)
 
 
-def _delete_on_full_disk(target: Path) -> bool | str:
-    """Drop the fingerprints, retry the holding directory, else delete in place.
-
-    A build script whose fingerprint is gone is run again on both layouts, so
-    what is left stays buildable. That is not the normal route: the script
-    would run over a half-deleted ``OUT_DIR``, and one that skips work when a
-    directory exists could keep failing.
+def _hold_or_free(target: Path) -> Path:
+    """Hold the target's entries, freeing rebuildable space if there is no room.
 
     Returns
     -------
-    bool | str
-        As :func:`delete_directory`.
+    pathlib.Path
+        The holding directory.
 
     Raises
     ------
+    CleanupError
+        If there is still no room once that space is freed.
     OSError
-        If the fallback fails too.
+        If a step fails for any reason but a full disk.
     """
-    canonical = target.resolve(strict=True)
-    for pattern in _FINGERPRINTS:
-        for found in list(canonical.glob(pattern)):
-            # A wildcard follows links; a resolved path that differs used one.
-            if found.resolve() == found:
-                shutil.rmtree(found)
     try:
-        holding = _hold(target)
+        return _hold(target)
     except OSError as error:
         if error.errno not in _FULL:
             raise
-        shutil.rmtree(target)
-        return DECISION_DELETED_IN_PLACE
-    _finish(target, holding)
-    return True
+    _free_space(target)
+    try:
+        return _hold(target)
+    except OSError as error:
+        if error.errno not in _FULL:
+            raise
+        msg = (
+            f"failed to delete {target}: space was freed but the target remains, "
+            f"with no room to hold it: {error}"
+        )
+        raise CleanupError(msg) from error
+
+
+def _free_space(target: Path) -> None:
+    """Delete fingerprints, then what Cargo rebuilds without them.
+
+    A build script whose fingerprint is gone is run again on both layouts, and
+    ``OUT_DIR`` is never touched, so a stop anywhere here leaves a target that
+    builds. The fingerprints' removal is synced before anything relies on it.
+
+    Raises
+    ------
+    CleanupError
+        If a sync fails.
+    OSError
+        If something cannot be listed or removed.
+    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
+    canonical = target.resolve(strict=True)
+    _sync(canonical)
+    for entry in canonical.iterdir():
+        if holding_state(entry) is not None:
+            _sync(entry)
+    for parent in _remove_matching(canonical, _FINGERPRINTS):
+        _sync(parent)
+    _remove_matching(canonical, _BULK)
+
+
+def _is_own_directory(path: Path) -> bool:
+    """Return whether ``path`` is a directory reached without any link.
+
+    Returns
+    -------
+    bool
+        Whether it is one.
+    """
+    return path.is_dir() and path.resolve() == path
+
+
+def _remove_matching(root: Path, patterns: tuple[str, ...]) -> set[Path]:
+    """Remove the directories that match, without following links.
+
+    Returns
+    -------
+    set[pathlib.Path]
+        The directories they were in.
+    """
+    parents: set[Path] = set()
+    for pattern in patterns:
+        for found in list(root.glob(pattern)):
+            # ``build/<name>`` is a package's own directory, whatever its name.
+            is_package = found.parent.name == "build"
+            # A wildcard follows links; a resolved path that differs used one.
+            if not is_package and _is_own_directory(found):
+                shutil.rmtree(found)
+                parents.add(found.parent)
+    return parents

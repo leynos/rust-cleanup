@@ -54,7 +54,7 @@ class DirectoryDeleter(typ.Protocol):
     and leaves to the next run.
     """
 
-    def __call__(self, directory: Path, /) -> bool | str:
+    def __call__(self, directory: Path, /) -> bool:
         """Delete ``directory`` and report that it was removed.
 
         Parameters
@@ -64,9 +64,8 @@ class DirectoryDeleter(typ.Protocol):
 
         Returns
         -------
-        bool | str
-            ``True`` when the directory was removed, or the receipt decision
-            that names how, when that was not the usual way.
+        bool
+            ``True`` when the directory was removed.
 
         Raises
         ------

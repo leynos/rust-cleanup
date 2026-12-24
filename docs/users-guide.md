@@ -613,11 +613,16 @@ even if its name starts the same way, because a holding directory is recognized
 by the marker file inside it.
 
 If an entry cannot be moved, what was already held is deleted, the rest stays,
-and the failure names the entry. On a full disk or exhausted quota the holding
-directory may be impossible to create. Cargo's unit fingerprints are then
-removed first, so that build scripts run again, and if holding still fails the
-target is deleted in place. That is reported on standard error and recorded as
-`deleted-in-place` in the receipt.
+and the failure names the entry. If a disk sync fails, the removal stops and
+fails, and held content stays for a later sweep.
+
+On a full disk or exhausted quota the holding directory may be impossible to
+create. The cleaner then frees only what Cargo rebuilds: unit fingerprints
+first, then incremental directories and, in the legacy layout, `deps`. It tries
+to hold the target once more, and if there is still no room it reports a failed
+removal, saying that space was freed but the target remains. Build script output
+(`OUT_DIR`) is never deleted while Cargo can see it. The cleaner never falls
+back to deleting a target in place.
 
 A build that takes no lease and is already running can still be broken by a
 removal.
