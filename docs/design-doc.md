@@ -302,6 +302,20 @@ order:
 4. Reapply Cargo-evidence and source-tree classification, with the fallback
    and its vetoes for a candidate the base rule did not accept at discovery.
 5. Reject a link or a path that no longer resolves within an effective root.
+6. Read the mount table again; preserve output with anything mounted at or below
+   it, and preserve it when the table cannot be read or parsed.
+
+Mounts are judged from `/proc/self/mountinfo` rather than by walking the tree
+or comparing device numbers, which would miss a bind mount from the same
+filesystem. Discovery applies the same check to every directory either
+acceptance rule admits, and does not descend into one it keeps for this reason.
+The mount check runs last so that as little time as possible separates the last
+read from the removal. The table is read several times with different read
+sizes and the results combined, because kernels before Linux 5.8 could skip an
+entry between two `read` calls. A last line that was cut off, an unrecognized
+line, or an empty table refuses the whole table. A system without the table
+keeps every target, which changes nothing there: without `/proc` the process
+detector already reports ownership as uncertain.
 
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
@@ -429,6 +443,8 @@ and add trace-context propagation the one-shot timer model does not use.
 | Invalid explicit root     | Exit 1 before the sweep.                                    | No other root is cleaned.                                      |
 | Invalid configuration     | Exit 2 before deletion.                                     | A missing config file is permitted.                            |
 | Incomplete discovery      | Abandon the sweep without deletion or state saving.         | Metadata reads and lock acquisition may already have occurred. |
+| Mount inside a target     | Keep the target; report `mount-point`.                      | A mount made after the last read is not seen.                  |
+| Unreadable mount table    | Keep every target it concerns; report `mount-unknown`.      | Without `/proc/self/mountinfo` nothing is deleted.             |
 | Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                          |
 | Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.   |
 | Usage reread unavailable  | Stop that plan and report unresolved recovery.              | Earlier deletions remain completed.                            |
@@ -436,15 +452,18 @@ and add trace-context propagation the one-shot timer model does not use.
 | State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                     |
 | Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                        |
 
-There is a time-of-check/time-of-use interval between the last guard and
-`shutil.rmtree`. A build can start, a path can change, or a mount can change
-inside that interval. Timestamp equality can also miss modifications whose
-recorded timestamps remain unchanged. For a managed tree, the exclusive lease
-in section 12 excludes participating builders for the whole deletion, and the
-recorded device and inode catch a replaced path; a non-participating writer or
-a replacement after the final identity check remains outside the guarantee.
-Advisory probes do not make deletion an atomic transaction with Cargo. The
-current design makes no hostile-mutation or race-freedom claim.[^reclamation]
+There is a time-of-check/time-of-use interval between the last guard and the
+end of `shutil.rmtree`. A build can start, a path can change, or a mount can
+change inside that interval. In particular, a filesystem mounted inside a
+target after the last mount-table read, including during the removal itself, is
+descended into and its contents deleted. Timestamp equality can also miss
+modifications whose recorded timestamps remain unchanged. For a managed tree,
+the exclusive lease in section 12 excludes participating builders for the whole
+deletion, and the recorded device and inode catch a replaced path; a
+non-participating writer or a replacement after the final identity check
+remains outside the guarantee. Advisory probes do not make deletion an atomic
+transaction with Cargo. The current design makes no hostile-mutation or
+race-freedom claim.[^reclamation]
 
 Permission restrictions can make process inspection uncertain and consequently
 preserve all candidates. Disk capacity can remain exhausted because every
@@ -459,17 +478,18 @@ suite happens to pass. The existing property tests use Hypothesis-generated
 inputs and shrinking to expose smaller failing cases; they are not formal
 proofs.[^verification]
 
-| Invariant                                                                             | Mechanism and existing evidence                                                                                                                | Unchecked boundary                                        |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; generated lists of repeated, nested, and disjoint paths in `test_scan_roots.py`.                                | Arbitrary mount mutation during selection.                |
-| An incomplete scan cannot drive deletion or state saving.                             | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                                | Every possible real permission and I/O failure schedule.  |
-| A failing guard preserves the candidate and names the first reason.                   | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                     | Mutation after the last check.                            |
-| Pressure transitions return a known mode and a positive cutoff.                       | Generated utilization sequences in `test_config_and_pressure.py`; finite cases cover default hysteresis boundaries.                            | Exhaustive arbitrary custom-threshold sequences.          |
-| Distinct generated filesystem identities retain their modes after saving and loading. | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                   | Power-loss durability on every filesystem implementation. |
-| Dry runs delete no targets and save no state.                                         | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                                | Absence of lock-file side effects is not an invariant.    |
-| Structured events contain only accepted fields and bounded values.                    | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                            | Privacy of human-readable diagnostics.                    |
-| Fallback admission requires Git ownership, no veto, and two evidence units.           | Pure rule over a surveyed observation; a parameter table plus a generated property sampling the rule's input space in `test_fallback_rule.py`. | A real tree's veto set is sampled, not proved.            |
-| A provenance record never authorizes a replaced directory.                            | ext4 generation identity; generated revalidation cases in `test_provenance_properties.py` and real replacement cases in `test_provenance.py`.  | Filesystems without a generation-bearing handle.          |
+| Invariant                                                                             | Mechanism and existing evidence                                                                                                                   | Unchecked boundary                                        |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; generated lists of repeated, nested, and disjoint paths in `test_scan_roots.py`.                                   | Arbitrary mount mutation during selection.                |
+| An incomplete scan cannot drive deletion or state saving.                             | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                                   | Every possible real permission and I/O failure schedule.  |
+| A failing guard preserves the candidate and names the first reason.                   | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                        | Mutation after the last check.                            |
+| Pressure transitions return a known mode and a positive cutoff.                       | Generated utilization sequences in `test_config_and_pressure.py`; finite cases cover default hysteresis boundaries.                               | Exhaustive arbitrary custom-threshold sequences.          |
+| Distinct generated filesystem identities retain their modes after saving and loading. | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                      | Power-loss durability on every filesystem implementation. |
+| Dry runs delete no targets and save no state.                                         | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                                   | Absence of lock-file side effects is not an invariant.    |
+| Structured events contain only accepted fields and bounded values.                    | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                               | Privacy of human-readable diagnostics.                    |
+| Fallback admission requires Git ownership, no veto, and two evidence units.           | Pure rule over a surveyed observation; a parameter table plus a generated property sampling the rule's input space in `test_fallback_rule.py`.    | A real tree's veto set is sampled, not proved.            |
+| A provenance record never authorizes a replaced directory.                            | ext4 generation identity; generated revalidation cases in `test_provenance_properties.py` and real replacement cases in `test_provenance.py`.     | Filesystems without a generation-bearing handle.          |
+| A target with a visible mount at or below it is never offered or deleted.             | Mount table check at discovery and before deletion; parser properties in `test_mount_table.py` and scripted tables in `test_mount_protection.py`. | Mounts made after the last read.                          |
 
 The highest-risk combination surface crosses root origin, filesystem identity,
 previous mode, current usage, build ownership, lock availability, changed
@@ -1231,16 +1251,19 @@ leased tree may be removed.
 Every protected or deleted candidate is offered a bounded local receipt under
 `$XDG_STATE_HOME/rust-cleanup/receipts`, naming the sweep, candidate path,
 selected mode, and decision. Targets preserved before planning are recorded
-with decision `target-unresolved` and mode `unknown`. Candidates the deletion
-pass never attempted are still recorded: `recovery-watermark` when the exit
-threshold stopped it, and `usage-unavailable` when usage could no longer be
-measured. Each sweep file is size-capped, and only the newest files are
-retained; a sweep that reaches its byte cap writes one truncation marker, so
-later decisions in that sweep are omitted rather than overflowing the file.
-Exported telemetry keeps aggregate counters including `protected_lease_held`,
-`protected_lease_unknown`, and `protected_path_replaced`; it never carries a
-path. An unresolved pressure warning names how many candidates were protected,
-distinguishing protected space from a reclaim that freed too little.
+with decision `target-unresolved` and mode `unknown`; those discovery keeps
+because of a mount carry `mount-point` or `mount-unknown` and the same mode,
+also when an incomplete scan ends the sweep. Other omissions get no receipt;
+the report names them. Candidates the deletion pass never attempted are still
+recorded: `recovery-watermark` when the exit threshold stopped it, and
+`usage-unavailable` when usage could no longer be measured. Each sweep file is
+size-capped, and only the newest files are retained; a sweep that reaches its
+byte cap writes one truncation marker, so later decisions in that sweep are
+omitted rather than overflowing the file. Exported telemetry keeps aggregate
+counters including `protected_lease_held`, `protected_lease_unknown`, and
+`protected_path_replaced`; it never carries a path. An unresolved pressure
+warning names how many candidates were protected, distinguishing protected
+space from a reclaim that freed too little.
 
 ### 12.5. Guarantee boundary and verification
 

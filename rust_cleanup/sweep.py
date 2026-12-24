@@ -34,6 +34,7 @@ from rust_cleanup.filesystem import (
     usage_percent,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
     EventEmitter,
     emit_diagnostics,
@@ -53,6 +54,7 @@ from rust_cleanup.sweep_telemetry import (
     close_receipts,
     load_state,
     log_warning,
+    record_mount_receipts,
     record_receipts,
     record_unresolved_receipts,
     save_state,
@@ -130,6 +132,7 @@ class _CleanupSweep:
         # record can substitute for exactly one missing artefact family. The
         # store is adopted once the state store is known, so defer wiring.
         self.fallback_checker: FallbackChecker | None = run.fallback
+        self.mount_check = run.mount_check or mount_reason
 
     def _adopt_run_ports(self, run: CleanupRun) -> None:
         """Adopt the clock, telemetry, and state ports ``run`` injects."""
@@ -209,6 +212,7 @@ class _CleanupSweep:
             correlation=self.correlation,
             monotonic=self.monotonic,
             warn=self.warn,
+            mount_check=self.mount_check,
             receipts=self.receipts,
             sweep_id=self.correlation,
         )
@@ -234,8 +238,15 @@ class _CleanupSweep:
         # here so a constructor cannot fail with process or state reads.
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
-        scan = scan_every_root(self.roots, self.trace, self.fallback_checker)
+        scan = scan_every_root(
+            self.roots,
+            self.trace,
+            self.fallback_checker,
+            mount_check=self.mount_check,
+        )
+        record_mount_receipts(self.receipts, scan.omissions, sweep_id=self.correlation)
         if not scan.complete:
+            close_receipts(self.receipts, owned=self._owns_receipts)
             return abandon_sweep(self.roots, scan, self.trace, span)
         exempt = sweep_discovery.veto_exempt_targets(scan)
         self._build_ports(self.run, exempt)
