@@ -24,6 +24,8 @@ import os
 import stat
 import typing as typ
 
+from rust_cleanup.holding import is_holding
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -161,7 +163,7 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
     OSError
         If a directory that would provide the evidence cannot be read.
     """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
-    profiles = [target / name for name in entries]
+    profiles = [target / name for name in entries if not is_holding(target / name)]
     return any(
         _is_plain_directory(profile)
         and (
@@ -169,6 +171,36 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
         )
         for profile in profiles
     )
+
+
+def is_profile_tree(path: Path) -> bool | None:
+    """Report whether ``path`` is a profile, or a triple holding profiles.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Entry of a target.
+
+    Returns
+    -------
+    bool | None
+        Whether it holds Cargo profile output, or ``None`` when the entry
+        cannot be inspected or listed.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> is_profile_tree(Path("/nonexistent"))
+    False
+    """
+    try:
+        if not stat.S_ISDIR(path.lstat().st_mode):
+            return False
+        return _holds_profile_artefact(path) or _holds_nested_profile_artefact(path)
+    except FileNotFoundError, NotADirectoryError:
+        return False
+    except OSError:
+        return None
 
 
 def holds_rustc_info(directory: Path) -> bool | None:

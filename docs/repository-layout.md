@@ -24,8 +24,12 @@ runs.
 - `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
   build output.
 - `sweep.py`, `reclaim.py`, `reclamation.py`, `deletion_checks.py`, and
-  `filesystem.py` coordinate and revalidate deletion through injectable
-  filesystem interfaces. `evidence.py` adapts discovery's acceptance rule to
+  `filesystem.py` coordinate and revalidate deletion. `filesystem.py` also
+  declares the two deletion ports, `DirectoryDeleter` and `LeftoverDeleter`.
+  `removal.py` implements both so that stopping partway is recoverable, using
+  `durability.py` (marker, moves and syncs), `freeing.py` (the full-disk route)
+  and `holding.py` (recognition); `leftovers.py` finishes stopped removals
+  through the second port. `evidence.py` adapts discovery's acceptance rule to
   the reclaimer's evidence port, and `run.py` carries the injected run options.
 - `lease_identity.py`, `cargo_settings.py`, `cargo_env.py`,
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,

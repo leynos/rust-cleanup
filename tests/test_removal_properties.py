@@ -1,133 +1,256 @@
-"""ADR 001 A3's removal invariants over generated link groups and intruders.
+"""Recognition and recovery hold for generated markers, layouts and stops."""
 
-Each case is up to six files in one unit, linked into groups, some in the
-fingerprint directory, with at most one intruder acting at one step of the
-removal. The fixed schedules are in ``test_removal_interleavings.py``.
-"""
-
-import os
 import tempfile
 from pathlib import Path
 
-import removal_harness as harness
-from hypothesis import HealthCheck, given, settings
+import pytest
+from hypothesis import given, settings
 from hypothesis import strategies as st
+from removal_support import (
+    Fault,
+    Killed,
+    contents,
+    held,
+    leftover_request,
+    record_order,
+    stop_at,
+)
+from test_freeing import LAYOUTS, NAMES, TRIPLES
 
-LOCK = ".cargo-lock"
-# (which file holds its content, whether it is a fingerprint file), per member.
-MEMBERS = st.lists(st.tuples(st.integers(0, 5), st.booleans()), min_size=1, max_size=6)
-INTRUDERS = st.none() | st.tuples(
-    st.integers(0, 6),  # the step callback at which to act
-    st.integers(0, 5),  # the member to act on
-    st.sampled_from(["rewrite", "replace", "link"]),
+from rust_cleanup.freeing import free_rebuildable_space
+from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding, marker_text
+from rust_cleanup.leftovers import finish_leftovers
+from rust_cleanup.removal import delete_directory
+
+_SUFFIXES = st.text("0123456789abcdefgxyz-_.", max_size=20)
+_PREFIXES = st.sampled_from([HOLDING_PREFIX, ".rust-cleanup-", "removing-", ""])
+
+
+@st.composite
+def _markers(draw: st.DrawFn) -> tuple[str, bytes]:
+    """Draw a directory name and marker bytes, often nearly right.
+
+    Returns
+    -------
+    tuple[str, bytes]
+        The name and what its marker holds.
+    """
+    name = draw(_PREFIXES) + draw(_SUFFIXES) + "d"
+    right = marker_text(Path(name))
+    content = draw(
+        st.one_of(
+            st.just(right),
+            st.integers(0, len(right) - 1).map(lambda cut: right[:cut]),
+            st.binary(max_size=8).map(lambda more: right + more),
+            st.binary(max_size=80),
+        )
+    )
+    return name, content
+
+
+# Each example does real file work, so wall-clock deadlines would only flake.
+@given(drawn=_markers())
+@settings(deadline=None, max_examples=60)
+def test_only_a_complete_marker_under_the_prefix_is_ours(
+    drawn: tuple[str, bytes],
+) -> None:
+    """Any other bytes or name is somebody else's."""
+    name, content = drawn
+    with tempfile.TemporaryDirectory() as temporary:
+        holding = Path(temporary) / name
+        holding.mkdir()
+        (holding / MARKER_NAME).write_bytes(content)
+
+        ours = name.startswith(HOLDING_PREFIX) and content == marker_text(holding)
+
+        assert is_holding(holding) is ours, f"{name!r} with {content!r}"
+
+
+_ENTRIES = st.dictionaries(
+    st.sampled_from([
+        "debug",
+        "release",
+        "doc",
+        "package",
+        "notes",
+        "tmp",
+        MARKER_NAME,
+    ]),
+    st.lists(
+        st.sampled_from([".fingerprint/a", "deps/a", "out/b", "c"]),
+        max_size=3,
+        unique=True,
+    ),
+    max_size=5,
 )
 
 
-def _build(unit: Path, members: list[tuple[int, bool]]) -> list[str]:
-    """Write the unit: members with the same number share an inode.
+def _build(target: Path, layout: dict[str, list[str]]) -> None:
+    """Create the identity files and each entry, empty or not."""
+    target.mkdir(mode=0o700)
+    for name in ("CACHEDIR.TAG", ".rustc_info.json"):
+        (target / name).touch()
+    for entry, files in layout.items():
+        if entry == MARKER_NAME and not files:
+            (target / entry).write_text("theirs", encoding="utf-8")
+            continue
+        (target / entry).mkdir()
+        for file in files:
+            (target / entry / file).parent.mkdir(parents=True, exist_ok=True)
+            (target / entry / file).touch()
+
+
+def _drawn_stop(
+    root: Path,
+    layout: dict[str, list[str]],
+    data: st.DataObject,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, Fault]:
+    """Build a target and draw a step of its removal to stop at.
 
     Returns
     -------
-    list[str]
-        Their names, relative to the unit.
+    tuple[pathlib.Path, Fault]
+        The target and the stop.
     """
-    (unit / "fp").mkdir(parents=True)
-    first: dict[int, Path] = {}
-    names = []
-    for index, (content, fingerprint) in enumerate(members):
-        name = f"fp/m{index}" if fingerprint else f"m{index}"
-        if content in first:
-            (unit / name).hardlink_to(first[content])
-        else:
-            (unit / name).write_text("built", "utf-8")
-            first[content] = unit / name
-        names.append(name)
-    return names
+    count = Fault(Killed())
+    _build(root / "count", layout)
+    with monkeypatch.context() as patch:
+        count.install(patch)
+        delete_directory(root / "count")
+    target = root / "target"
+    _build(target, layout)
+    step = data.draw(st.integers(1, count.calls), label="stop")
+    return target, Fault(Killed(), frozenset({step}))
 
 
-def _intrude(unit: Path, name: str, action: str) -> None:
-    """Change a member as a build that takes no lock might."""
-    path = unit / name
-    before = path.stat()
-    # Change times move in ticks: wait for the next, so the change can be seen.
-    clock = unit.parent / "clock"
-    clock.touch()
-    while clock.stat().st_ctime_ns <= before.st_ctime_ns:
-        clock.touch()
-    match action:
-        case "link":
-            (unit.parent / "outside").hardlink_to(path)
-        case "replace":
-            (unit.parent / "new").write_text("newer", "utf-8")
-            (unit.parent / "new").replace(path)
-        case _:
-            path.write_text("other", "utf-8")
-            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+def _assert_synced_before_deleting(target: Path, log: list[tuple[str, Path]]) -> None:
+    """Fail on a held deletion that follows a move not yet synced."""
+    synced: set[Path] = set()
+    for step, path in log:
+        match step:
+            case "move":
+                synced -= {target, path.parent}
+            case "sync":
+                synced.add(path)
+            case _:
+                holding = target / path.relative_to(target).parts[0]
+                if holding.name.startswith(HOLDING_PREFIX) and path != holding:
+                    assert {target, holding} <= synced, f"deleted early: {log}"
 
 
-def _run(
-    profile: Path,
-    members: list[tuple[int, bool]],
-    intruder: tuple[int, int, str] | None,
-    listed: list[int],
-) -> tuple[list[str], list[str], list[str], list[tuple[int, str]]]:
-    """Remove a generated unit, letting the intruder act at its step.
-
-    Returns
-    -------
-    tuple[list[str], list[str], list[str], list[tuple[int, str]]]
-        The names, those removed, the step callbacks' names, and the step and
-        member at which the intruder acted, if it did.
-    """
-    (profile / LOCK).touch()
-    unit = profile / "unit"
-    names = _build(unit, members)
-    steps: list[str] = []
-    acted: list[tuple[int, str]] = []
-
-    def step(_: str, name: str) -> None:
-        """Act once, at the chosen step, on a member that is still there."""
-        if intruder and len(steps) == intruder[0]:
-            target = names[intruder[1] % len(names)]
-            if (unit / target).exists():
-                _intrude(unit, target, intruder[2])
-                acted.append((len(steps), target))
-        steps.append(name)
-
-    with harness.held_unit(profile, unit, [LOCK]) as held:
-        found = harness.manifest(held.directory)
-        # A manifest may list its members in any order.
-        manifest = {names[i]: found[names[i]] for i in listed if i < len(names)}
-        removed = harness.remove_members(held, manifest, step, fingerprint="fp")
-    return names, removed, steps, acted
+def _assert_whole(target: Path, before: set[str], layout: dict[str, list[str]]) -> None:
+    """Fail when a visible entry has lost a file."""
+    now = contents(target)
+    for entry in layout:
+        if (target / entry).exists():
+            wanted = {path for path in before if path.startswith(f"{entry}/")}
+            assert wanted <= now, f"{entry} is visible but partial"
 
 
-@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(members=MEMBERS, intruder=INTRUDERS, listed=st.permutations(range(6)))
-def test_removal_keeps_its_invariants(
-    members: list[tuple[int, bool]],
-    intruder: tuple[int, int, str] | None,
-    listed: list[int],
+@given(layout=_ENTRIES, data=st.data())
+@settings(deadline=None, max_examples=25)
+def test_a_removal_stopped_anywhere_can_be_finished(
+    layout: dict[str, list[str]], data: st.DataObject
 ) -> None:
-    """Changed files survive; outputs go first; shared fingerprints are refused."""
-    with tempfile.TemporaryDirectory() as directory:
-        names, removed, steps, acted = _run(Path(directory), members, intruder, listed)
+    """Entries are whole or absent, and nothing held goes before both syncs."""
+    with tempfile.TemporaryDirectory() as temporary, pytest.MonkeyPatch.context() as mp:
+        target, stop = _drawn_stop(Path(temporary).resolve(), layout, data, mp)
+        before = contents(target)
+        log = record_order(target, mp)
 
-    groups: dict[int, set[str]] = {}
-    for name, (content, _) in zip(names, members, strict=True):
-        groups.setdefault(content, set()).add(name)
-    if any(len(g) > 1 and any("fp/" in n for n in g) for g in groups.values()):
-        assert not removed, "a unit with a shared fingerprint file was touched"
-        return
-    in_fingerprint = [name.startswith("fp/") for name in removed]
-    assert in_fingerprint == sorted(in_fingerprint), f"order: {removed}"
-    if not acted:
-        # Only here: inside a group's window a change is not seen (A3).
-        assert sorted(removed) == sorted(names), "stopped with no intruder"
-        return
-    at, target = acted[0]
-    group = next(g for g in groups.values() if target in g)
-    # A group is checked in full just before its first member's step.
-    checked = [i for i, name in enumerate(steps) if name in group]
-    if not checked or at < checked[0]:
-        assert not group & set(removed), f"removed {group} changed before check"
+        stop_at(target, mp, stop)
+
+        if target.exists():
+            _assert_whole(target, before, layout)
+            for holding in held(target):
+                unmarked = {path.name for path in holding.iterdir()} - {MARKER_NAME}
+                assert is_holding(holding) or not unmarked, "unrecognized content"
+            delete_directory(target)
+        assert not target.exists(), "a later run finishes"
+        _assert_synced_before_deleting(target, log)
+
+
+_GENERATED_PATHS = st.lists(
+    st.lists(st.sampled_from([*NAMES, "out", "gen"]), min_size=1, max_size=4).map(
+        "/".join
+    ),
+    min_size=1,
+    max_size=4,
+)
+
+
+@given(
+    triple=st.sampled_from(TRIPLES),
+    profile=st.sampled_from(["debug", "release", "out"]),
+    layout=st.sampled_from(sorted(LAYOUTS)),
+    paths=_GENERATED_PATHS,
+)
+@settings(deadline=None, max_examples=40)
+def test_making_room_leaves_any_generated_output_whole(
+    triple: str, profile: str, layout: str, paths: list[str]
+) -> None:
+    """Whatever a build script calls its directories, they stay."""
+    fingerprint, out = LAYOUTS[layout]
+    below = f"{triple}{profile}/"
+    with tempfile.TemporaryDirectory() as temporary:
+        target = Path(temporary).resolve()
+        (target / below / fingerprint).parent.mkdir(parents=True)
+        (target / below / fingerprint).touch()
+        for path in paths:
+            (target / below / out / path).mkdir(parents=True, exist_ok=True)
+            (target / below / out / path / "generated.rs").touch()
+        generated = contents(target / below / out)
+
+        free_rebuildable_space(target)
+
+        assert contents(target / below / out) == generated, "OUT_DIR lost files"
+        assert not (target / below / fingerprint).exists(), "the fingerprint goes"
+
+
+@given(
+    layout=_ENTRIES,
+    data=st.data(),
+    arrangement=st.sampled_from(["below-the-root", "the-root", "mounted"]),
+    half=st.sampled_from([None, b"", b"rust-cleanup hold"]),
+)
+@settings(deadline=None, max_examples=40)
+def test_the_leftover_sweep_takes_only_what_is_recognized(
+    layout: dict[str, list[str]],
+    data: st.DataObject,
+    arrangement: str,
+    half: bytes | None,
+) -> None:
+    """Wherever the removal stopped, the next sweep stays within its bounds."""
+    with tempfile.TemporaryDirectory() as temporary, pytest.MonkeyPatch.context() as mp:
+        root = Path(temporary).resolve()
+        mp.setenv("XDG_RUNTIME_DIR", temporary)
+        target, stop = _drawn_stop(root, layout, data, mp)
+        before = contents(target)
+        stop_at(target, mp, stop)
+        if not target.exists():
+            return
+        unmarked = target / f"{HOLDING_PREFIX}unfinished"
+        unmarked.mkdir()
+        if half is not None:
+            (unmarked / MARKER_NAME).write_bytes(half)
+        recognized = [path for path in held(target) if is_holding(path)]
+        kept = contents(target)
+
+        for holding in held(target):
+            finish_leftovers(
+                leftover_request(
+                    target if arrangement == "the-root" else root,
+                    holding,
+                    lambda _path: "mount-point" if arrangement == "mounted" else None,
+                )
+            )
+
+        assert unmarked.is_dir(), "a name alone deletes nothing"
+        if arrangement == "mounted":
+            assert contents(target) == kept, "a mount inside keeps everything"
+            return
+        assert not any(path.exists() for path in recognized), "leftovers are finished"
+        assert arrangement != "the-root" or target.is_dir(), "a scan root stays"
+        if target.exists():
+            _assert_whole(target, before, layout)

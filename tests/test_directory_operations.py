@@ -20,11 +20,11 @@ from rust_cleanup import (
     CleanupError,
     CleanupRun,
     cleanup_scan_roots,
-    delete_directory,
     is_cache_dir,
     should_skip_dir,
 )
 from rust_cleanup.discovery import inspect_activity, scan_target_dirs
+from rust_cleanup.removal import delete_directory
 from rust_cleanup.state import StateStore
 
 
@@ -221,12 +221,12 @@ class TestDeleteDirectory:
     ) -> None:
         """Verify that raises without logging on rmtree error."""
         target = tmp_path / "to_delete"
-        target.mkdir()
+        (target / "debug").mkdir(parents=True)
         error_message = "permission denied"
 
         with (
             mock.patch(
-                "rust_cleanup.filesystem.shutil.rmtree",
+                "rust_cleanup.removal.shutil.rmtree",
                 side_effect=OSError(error_message),
             ),
             pytest.raises(CleanupError, match="failed to delete"),
@@ -244,11 +244,12 @@ class TestDeleteDirectory:
         """Verify that a failed deletion is returned rather than printed."""
         target = tmp_path / TARGET_DIR
         target.mkdir()
+        (target / "debug").mkdir()
         (target / CACHEDIR_TAG).touch()
         error_message = "permission denied"
 
         with mock.patch(
-            "rust_cleanup.filesystem.shutil.rmtree", side_effect=OSError(error_message)
+            "rust_cleanup.removal.shutil.rmtree", side_effect=OSError(error_message)
         ):
             outcome = cleanup_scan_roots(
                 (tmp_path,),

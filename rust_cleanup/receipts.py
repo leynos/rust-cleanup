@@ -6,11 +6,9 @@ know which candidate was decided, in which mode, and why, so each sweep also
 writes a private local receipt beside its persisted state. A receipt line
 names the sweep, the candidate path, the selected mode, and one bounded
 decision token. It never carries command lines, environment contents, or raw
-exception text.
-
-Receipts are bounded in both directions: one file per sweep is capped at a
-fixed number of bytes, and only a fixed number of sweep files is retained.
-Writing a receipt can fail without endangering cleanup, so a failure warns
+exception text. Receipts are bounded in both directions: one file per sweep is
+capped at a fixed number of bytes, and only a fixed number of sweep files is
+retained. Writing one can fail without endangering cleanup, so a failure warns
 once and disables receipts for that sweep rather than raising.
 """
 
@@ -41,6 +39,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_REVALIDATION_CHANGED,
     PROTECT_UNKNOWN_ACTIVITY,
     PROTECT_USAGE_UNAVAILABLE,
+    REMOVAL_DECISIONS,
 )
 from rust_cleanup.private_directory import prepare_private_directory
 
@@ -55,6 +54,7 @@ DEFAULT_KEEP_FILES = 32
 _MAX_RECEIPT_FILES = 100
 
 DECISIONS = frozenset({
+    *REMOVAL_DECISIONS,
     DECISION_DELETED,
     DECISION_WOULD_DELETE,
     DECISION_DELETION_FAILED,

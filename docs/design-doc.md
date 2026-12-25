@@ -317,6 +317,54 @@ line, or an empty table refuses the whole table. A system without the table
 keeps every target, which changes nothing there: without `/proc` the process
 detector already reports ownership as uncertain.
 
+The removal itself renames every top-level entry except `CACHEDIR.TAG` and
+`.rustc_info.json` into a marked holding directory inside the target, entries
+that hold profiles last, deletes the held content and only then the two files.
+Before deleting anything held, on every route including a later sweep, it
+synchronizes the target and then the holding directory; if either cannot be
+opened or synchronized, the content stays held and the failure is reported.
+Otherwise a power loss could keep the deletions and lose the renames. Tests
+check this ordering; they cannot simulate a lost rename. `shutil.rmtree` alone
+could stop with a build script's saved output present and its generated files
+gone, which Cargo never repairs. Discovery, activity, evidence and lock probes
+skip a recognized holding directory, and a later sweep finishes it under the
+target's lease and mount check, without a pressure or age rule.
+
+A full disk or quota (`ENOSPC`, `EDQUOT`) is reported with a warning that names
+the target, then first finishes every recognized holding directory, which
+deletes the most with the least risk. It then removes unit fingerprints and
+synchronizes their directories, then incremental directories and the legacy
+layout's `deps`, never looking below a name with the holding prefix, and tries
+holding once more. With still no room the removal fails, saying space was freed
+and the target remains; `OUT_DIR` is never deleted while visible. A failed sync
+of a directory, which guards moves, stops the removal whatever its error
+number. Every other error stops it too, and on that path no entry is deleted in
+place, not even an empty one that cannot be moved. The full-disk route is the
+one exception, and it deletes only rebuildable output.
+
+A holding directory is recognized only with its complete marker; nothing else
+is deleted for its name. One that cannot be read is an error to every reader:
+the discovery scan is incomplete, activity is uncertain, and it is neither
+evidence nor lock. A target entry with the marker's own name is held under
+another, so it never replaces the marker. A leftover also takes its emptied
+target, unless that is a scan root, and the holding directory is removed after
+the identity files. A leftover's mount check covers the whole target.
+
+The marker is synchronized, then the holding directory that names it, then the
+target that names the holding directory, before the first move, so that a power
+loss cannot keep a move and lose the marker. These three syncs are the
+exception to the sync rule: nothing has moved, and a full disk may first show
+there, so `ENOSPC` or `EDQUOT` takes the freeing route and any other error ends
+the removal. A kill between the last directory removals can leave an empty
+target directory, which is accepted. A kill while a holding directory is being
+made or removed can likewise leave it empty or half marked. One left while
+being made holds nothing, because nothing moves before the three syncs above.
+Cargo ignores it, and it is left alone: the next removal of the target moves it
+like any other entry. The holding directory is synchronized again after its
+content is deleted and before its marker is, so a power loss while it is being
+removed cannot keep the marker's removal and bring held content back. Where the
+identity files had already gone, it stays in the empty target.
+
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
 build outranks a changed timestamp.[^reclamation] The evidence and scope
@@ -451,7 +499,7 @@ and add trace-context propagation the one-shot timer model does not use.
 | Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                          |
 | Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.   |
 | Usage reread unavailable  | Stop that plan and report unresolved recovery.              | Earlier deletions remain completed.                            |
-| Deletion failure          | Record failure and continue eligible work.                  | A recursive removal can have partially removed a tree.         |
+| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.        |
 | State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                     |
 | Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                        |
 
@@ -1366,7 +1414,7 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
              and [usage readings](../rust_cleanup/usage.py).
 [^state]: [State format and replacement protocol](../rust_cleanup/state.py).
 [^reclamation]: [Ordered reclamation guards](../rust_cleanup/reclamation.py), [activity revalidation](../rust_cleanup/reclaim.py),
-                and [recursive removal](../rust_cleanup/filesystem.py).
+                and [recoverable removal](../rust_cleanup/removal.py).
 [^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration validation](../rust_cleanup/config_loading.py),
         and [invocation lock](../rust_cleanup/locking.py).
 [^xdg]: [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/),

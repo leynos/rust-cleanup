@@ -28,18 +28,19 @@ incomplete.
 """
 
 import dataclasses
-import os
 import typing as typ
-from pathlib import Path
 
 from rust_cleanup import cargo_layout, fallback
 from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.fallback import FallbackChecker, fallback_check
+from rust_cleanup.holding import walk_outside_holdings
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.omissions import TARGET_DIR, Omission, linked_candidates
 
 if typ.TYPE_CHECKING:
+    from pathlib import Path
+
     from rust_cleanup.reclaim import MountCheck
 
 SKIP_DIRS = frozenset({
@@ -90,12 +91,15 @@ class DiscoveryScan:
     base_accepted : frozenset[pathlib.Path]
         The targets the base rule accepted on its own evidence. Every other
         target was admitted by the fallback and stays subject to its vetoes.
+    leftovers : tuple[pathlib.Path, ...]
+        Holding directories of stopped removals, which the walk does not enter.
     """
 
     targets: tuple[Path, ...]
     failures: int = 0
     omissions: tuple[Omission, ...] = ()
     base_accepted: frozenset[Path] = frozenset()
+    leftovers: tuple[Path, ...] = ()
 
     @property
     def complete(self) -> bool:
@@ -345,6 +349,7 @@ def scan_target_dirs(
     targets: list[Path] = []
     omissions: list[Omission] = []
     base_accepted: set[Path] = set()
+    leftovers: list[Path] = []
     failures = 0
 
     def collect_error(_error: OSError) -> None:
@@ -358,8 +363,9 @@ def scan_target_dirs(
         nonlocal failures
         failures += 1
 
-    for root, dirs, files in os.walk(root_path, onerror=collect_error):
-        here = Path(root)
+    for here, dirs, files in walk_outside_holdings(
+        root_path, collect_error, leftovers.append
+    ):
         if here != root_path and _is_candidate(here.name, files):
             try:
                 reason, by_base, is_output = _judge(
@@ -380,5 +386,9 @@ def scan_target_dirs(
         failures += linked_failures
         dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
     return DiscoveryScan(
-        tuple(targets), failures, tuple(omissions), frozenset(base_accepted)
+        tuple(targets),
+        failures,
+        tuple(omissions),
+        frozenset(base_accepted),
+        tuple(leftovers),
     )
