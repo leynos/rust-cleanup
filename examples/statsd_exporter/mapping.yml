@@ -150,3 +150,8 @@ mappings:
     help: "Candidates preserved because their path was replaced."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.uncertain_inspections"
+    name: "rust_cleanup_${1}_uncertain_inspections_total"
+    help: "Build inspections before a deletion that could not be completed."
+    honor_labels: true
+    labels: *labels

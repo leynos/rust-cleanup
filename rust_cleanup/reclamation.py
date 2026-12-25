@@ -199,6 +199,7 @@ class Reclaimer:
             outcome="failed" if plan.usage_failed else "completed",
             deleted=plan.diagnostics.deleted,
             failed=plan.diagnostics.failed,
+            uncertain_inspections=plan.diagnostics.uncertain_inspections,
             duration_ms=span.close(),
             correlation=self.correlation,
         )

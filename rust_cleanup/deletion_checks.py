@@ -136,13 +136,14 @@ class DeletionChecks:
         return None
 
     def _build_reason(
-        self, _plan: FilesystemPlan, candidate: TargetCandidate
+        self, plan: FilesystemPlan, candidate: TargetCandidate
     ) -> str | None:
         """Name a build the fresh detector sees, which discovery may have missed.
 
         An uncertain inspection shares this reason with an active build:
-        ownership cannot be ruled out either way, and the sweep records the
-        inspection outcome in telemetry.
+        ownership cannot be ruled out either way. It is counted on the plan's
+        diagnostics, which the ``deletion`` event reports, so that telemetry
+        can tell it from a build.
 
         Returns
         -------
@@ -150,9 +151,10 @@ class DeletionChecks:
             ``PROTECT_ACTIVE_BUILD`` unless the detector observed the target
             free, otherwise ``None``.
         """
-        if self.detector_factory().detect(candidate.path) is not BuildStatus.FREE:
-            return PROTECT_ACTIVE_BUILD
-        return None
+        status = self.detector_factory().detect(candidate.path)
+        if status is BuildStatus.UNCERTAIN:
+            plan.diagnostics.uncertain_inspections += 1
+        return None if status is BuildStatus.FREE else PROTECT_ACTIVE_BUILD
 
     def _lock_reason(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
