@@ -82,11 +82,11 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 720     | 2,500   |
+| Test and harness | 720     | 2,600   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
-| Files            | 9       | 22      |
+| Files            | 9       | 25      |
 
 Each limit includes about a quarter for review fixes. They are deliberately
 generous against the first estimate: 1.1.2 raised production from 300 to 420
@@ -357,6 +357,14 @@ Desk decisions, 2026-12-24.
   child that was still being spawned. The full test run failed once that way.
 - D35. (2026-12-25, desk) The `EP-M2` test limit is 2,500 net lines, up from
   D31's 2,400, to make room for the two points D33 records.
+- D36. (2026-12-25, desk) Review of the harness's architecture. The share
+  report and the record's reading and appending are their own modules, the
+  environment is passed in, and the interrupt handling is a context manager
+  apart from the runner's deadline. The `EP-M2` limits are 2,600 test lines and
+  25 files. The measured child still patches `render.render_outcome` and adds
+  an audit hook, in a process that measures once and exits, because an explicit
+  sink means changing production code, which this plan excludes. Roadmap work
+  that adds an outcome observer to the command line should replace the patch.
 
 ## Outcomes & retrospective
 
@@ -500,6 +508,8 @@ harness before either is added.
   `tests/test_mount_witness.py`.
 - `tests/workload_baseline.py`: generate, measure, remove; `--large`. Its
   child refuses any tree the parent did not generate and mark.
+- `tests/baseline_share.py`: the run-unit share report.
+  `tests/baseline_record.py`: reading and appending to the record.
 - `tests/mount_entry.py`: the `mountinfo` entry of a directory, by mount ID.
 - `tests/sweep_events.py`: what the child sees of its own sweep;
   `tests/test_baseline_counts.py` checks it and the record's shape.
