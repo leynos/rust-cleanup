@@ -410,6 +410,12 @@ default suite, with a test-local grouping that roadmap 2.1.2 replaces.
 
 The `sweep-witness` workflow runs on changes to the corpus or its tests.
 
+These test helpers follow the [scripting standards](scripting-standards.md).
+Their command lines use Cyclopts. Each runs its commands through cuprum with a
+catalogue of its own, and `tests/checked_run.py` turns a non-zero exit or an
+expired deadline into a failure. Tests stand in for git and for the measured
+child with cmd-mox; the witnesses run the real tools.
+
 ### Access times and the baseline
 
 - `make atime-witness` runs the scenarios of

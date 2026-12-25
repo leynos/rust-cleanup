@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 2,100   |
+| Test and harness | 600     | 2,300   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -301,6 +301,18 @@ Desk decisions, 2026-12-24.
   unrecorded run.
 - D27. (2026-12-25, desk) The `EP-M2` test limit is 2,100 net lines: closing
   the fifth assessment, with the per-pass snapshot count, came to 2,053.
+- D28. (2026-12-25, desk) The test helpers follow the repository's scripting
+  standards, as review asked: Cyclopts command lines, commands through a cuprum
+  catalogue in each file, and cmd-mox where a test stands in for git or the
+  measured child. cuprum 0.1.0 and cmd-mox 0.2.0 are development dependencies,
+  which this decision approves. cuprum 0.1.0 neither raises on a non-zero exit
+  nor takes a deadline, so `tests/checked_run.py` does both; cargo's output is
+  now echoed through a pipe, not inherited. The `EP-M2` test limit is 2,300 net
+  lines (2,126 used), and the milestone touches 22 files against a limit of 18.
+  On a five-target run the listing counts did not change. The child's peak
+  resident memory rose by about 2.5 MiB, from 31 MiB, because it now imports
+  cuprum and asyncio: compare that figure only between records made on the same
+  side of this change.
 
 ## Outcomes & retrospective
 
@@ -518,8 +530,8 @@ The probe and the inspected crate are in the repository's scratch sidecar.
 ## Interfaces and dependencies
 
 No production interface changes. Test-time tools: the pinned cargo-sweep and
-toolchains; in the mount job, `xfsprogs` and `btrfs-progs`. No Python
-dependency is added.
+toolchains; in the mount job, `xfsprogs` and `btrfs-progs`. No runtime
+dependency is added; cuprum and cmd-mox are development dependencies (D28).
 
 ## Revision note
 

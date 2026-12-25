@@ -12,7 +12,6 @@ generated for it: see :func:`admit`.
 build script run units, which partial cleanup preserves.
 """
 
-import argparse
 import collections
 import datetime as dt
 import json
@@ -22,15 +21,17 @@ import platform
 import resource
 import secrets
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs this script as the measured child.
 import sys
 import tempfile
 import time
 import typing as typ
 from pathlib import Path
 
+import cyclopts
 import mount_entry
 import sweep_events
+from checked_run import run_checked
+from cuprum import ExecutionContext, Program, ProgramCatalogue, ProjectSettings, sh
 
 from rust_cleanup import cli, render
 from rust_cleanup.config_loading import default_config_path, load_config
@@ -52,6 +53,13 @@ SIZES = {"default": (100, 250), "large": (2000, 500)}
 REPEATS = 3
 _PRIVATE = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
 MARKER = ".baseline-token"
+GIT = Program("git")
+# The measured child is this script under this interpreter.
+PYTHON = Program(sys.executable)
+CATALOGUE = ProgramCatalogue(
+    projects=[ProjectSettings("workload-baseline", (GIT, PYTHON), (), ())]
+)
+app = cyclopts.App(help=__doc__)
 
 
 def generate(tree: Path, targets: int, files: int) -> None:
@@ -274,15 +282,11 @@ def _sweep_once(size: str) -> dict:
         private = environment(work / "xdg")
         check_roots(load_config(default_config_path(private)), tree)
         generate(tree, targets, files)
-        child = [sys.executable, __file__, "--child", str(tree)]
-        output = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - this script, on the generated tree.
-            [*child, "--token", mark(tree)],
-            capture_output=True,
-            check=True,
-            env=private,
-            text=True,
-            timeout=3600,
-        ).stdout
+        words = (__file__, "--child", str(tree), "--token", mark(tree))
+        child = sh.make(PYTHON, catalogue=CATALOGUE)(*words)
+        # ``private`` holds all of this environment, so the child gets just it.
+        context = ExecutionContext(env=private)
+        output = run_checked(child, timeout=3600, context=context)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return json.loads(output.strip().splitlines()[-1])
@@ -325,11 +329,9 @@ def measured_revision() -> str:
     ValueError
         If the sweep or the harness differs from it, so no commit names them.
     """
-    git = [shutil.which("git") or "git", "-C", str(ROOT)]
+    git = sh.make(GIT, catalogue=CATALOGUE)
     changed, head = (
-        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed git queries.
-            [*git, *words], capture_output=True, check=True, text=True
-        ).stdout.strip()
+        run_checked(git("-C", str(ROOT), *words)).strip()
         for words in (
             ("status", "--porcelain", "--", "rust_cleanup", "tests"),
             ("rev-parse", "HEAD"),
@@ -341,26 +343,39 @@ def measured_revision() -> str:
     return head
 
 
-def main() -> None:
-    """Run the workload, the measured child, or the share report."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--large", action="store_true")
-    parser.add_argument("--share", type=Path)
-    parser.add_argument("--child", type=Path)
-    parser.add_argument("--token", default="")
-    options = parser.parse_args()
-    if options.child:
-        _measure(options.child, options.token)
-    elif options.share:
-        sys.stdout.write(f"{build_script_share(options.share):.3f}\n")
+@app.default
+def main(
+    *,
+    large: bool = False,
+    share: Path | None = None,
+    child: Path | None = None,
+    token: str = "",
+) -> None:
+    """Run the workload, the measured child, or the share report.
+
+    Parameters
+    ----------
+    large
+        Measure the large workload instead of the default one.
+    share
+        Only report the share of this target under build script run units.
+    child
+        Sweep this generated tree as the measured child.
+    token
+        The token in the child's tree.
+    """
+    if child:
+        _measure(child, token)
+    elif share:
+        sys.stdout.write(f"{build_script_share(share):.3f}\n")
     else:
         record = json.loads(RECORD.read_text("utf-8"))
         revision = measured_revision()
-        observed = run("large" if options.large else "default")
+        observed = run("large" if large else "default")
         record["records"].append({"revision": revision} | observed)
         RECORD.write_text(json.dumps(record, indent=2) + "\n", "utf-8")
         sys.stdout.write(json.dumps(record["records"][-1], indent=2) + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    app()

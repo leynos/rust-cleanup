@@ -11,6 +11,7 @@ on:
       - docs/design/upstream-corpus.json
       - rust_cleanup/artefact_contracts.py
       - tests/upstream_corpus_support.py
+      - tests/checked_run.py
       - tests/test_upstream_corpus.py
   workflow_dispatch:
 

@@ -9,12 +9,13 @@ mounted root to the runner user.
 import contextlib
 import os
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs mkfs, mount and umount without a shell.
 import tempfile
 import typing as typ
 from pathlib import Path
 
 import pytest
+from checked_run import run_checked
+from cuprum import Program, ProgramCatalogue, ProjectSettings, sh
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -26,22 +27,16 @@ FILESYSTEMS = ("ext4", "xfs", "btrfs")
 OPTIONS = ("strictatime", "relatime", "noatime")
 # Sparse, and above the smallest size mkfs.xfs accepts.
 _IMAGE_BYTES = 512 * 1024 * 1024
+_PROGRAMS = ("sudo", "btrfs", *(f"mkfs.{name}" for name in FILESYSTEMS))
+CATALOGUE = ProgramCatalogue(
+    projects=[ProjectSettings("mount-witness", tuple(map(Program, _PROGRAMS)), (), ())]
+)
 
 
-def _run(*command: str) -> None:
-    """Run one fixed command and fail with its output.
-
-    Raises
-    ------
-    RuntimeError
-        If the command fails.
-    """
-    done = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed commands, no shell.
-        list(command), capture_output=True, check=False, text=True, timeout=120
-    )
-    if done.returncode:
-        msg = f"{command}: {done.stdout}{done.stderr}"
-        raise RuntimeError(msg)
+def _run(program: str, *arguments: str) -> None:
+    """Run one fixed command, which fails with its output."""
+    command = sh.make(Program(program), catalogue=CATALOGUE)
+    run_checked(command(*arguments), timeout=120)
 
 
 def require() -> None:

@@ -13,11 +13,14 @@ import json
 import os
 import re
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs cargo and the pinned cargo-sweep without a shell.
 import sys
 import tarfile
 import urllib.request
 from pathlib import Path, PurePosixPath
+
+import cyclopts
+from checked_run import run_checked
+from cuprum import ExecutionContext, Program, ProgramCatalogue, ProjectSettings, sh
 
 from rust_cleanup import artefact_contracts as contracts
 
@@ -27,6 +30,12 @@ PINNED = CORPUS["cargo_sweep"]
 BUILD = ROOT / "build"
 BINARY = BUILD / "cargo-sweep/bin/cargo-sweep"
 _STAMP = BUILD / "cargo-sweep/sha256"
+CARGO = Program("cargo")
+SWEEP = Program(str(BINARY))
+CATALOGUE = ProgramCatalogue(
+    projects=[ProjectSettings("upstream-corpus", (CARGO, SWEEP), (), ())]
+)
+app = cyclopts.App(help="Install the pinned cargo-sweep below build/.")
 _HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
 _UNIT = re.compile(r"[0-9a-fA-F]{16}")
 _WOULD_REMOVE = re.compile(r'Would remove: "(.+)"$', re.MULTILINE)
@@ -182,15 +191,10 @@ def upstream_select(project: Path, cargo: str) -> set[str]:
         "CARGO_NET_OFFLINE": "true",
     }
     days = str(CORPUS["stale_after_days"])
-    output = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the pinned binary, fixed arguments.
-        [str(BINARY), "sweep", "--time", days, "--dry-run", "-v", str(project)],
-        capture_output=True,
-        check=True,
-        cwd=project,
-        env=environment,
-        text=True,
-        timeout=120,
-    ).stdout
+    sweep = sh.make(SWEEP, catalogue=CATALOGUE)
+    words = ("sweep", "--time", days, "--dry-run", "-v", str(project))
+    context = ExecutionContext(cwd=project, env=environment)
+    output = run_checked(sweep(*words), timeout=120, context=context)
     examined = f'cleaning: "{target}" with remove_older_than'
     if "[ERROR]" in output or examined not in output:
         raise RuntimeError(output)
@@ -214,6 +218,7 @@ def installed() -> bool:
     )
 
 
+@app.default
 def install() -> None:
     """Download, verify, and build the pinned cargo-sweep below ``build/``.
 
@@ -245,18 +250,15 @@ def install() -> None:
         (source / "crate").write_bytes(crate)
         with tarfile.open(source / "crate") as archive:
             archive.extractall(source, filter="data")
-        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed cargo arguments.
-            [
-                shutil.which("cargo") or "cargo",
-                "install",
-                "--locked",
-                "--force",
-                f"--path={source / name}",
-                f"--root={BUILD / 'cargo-sweep'}",
-                f"--target-dir={target}",
-            ],
-            check=True,
+        build = sh.make(CARGO, catalogue=CATALOGUE)(
+            "install",
+            "--locked",
+            "--force",
+            f"--path={source / name}",
+            f"--root={BUILD / 'cargo-sweep'}",
+            f"--target-dir={target}",
         )
+        run_checked(build, echo=True)
         _STAMP.write_text(PINNED["sha256"])
     finally:
         shutil.rmtree(source, ignore_errors=True)
@@ -264,4 +266,4 @@ def install() -> None:
 
 
 if __name__ == "__main__":
-    install()
+    app()
