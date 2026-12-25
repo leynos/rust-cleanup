@@ -6,6 +6,7 @@ reference: every path resolved on its own, and containment decided through
 """
 
 import atexit
+import errno
 import functools
 import os
 import shutil
@@ -225,21 +226,62 @@ def test_a_repeated_argument_is_resolved_once_in_a_snapshot(
     table.mkdir()
     _process_table(table, [build, build])
     resolved: list[str] = []
-    real = Path.resolve
+    real = os.path.realpath
 
-    def noting(path: Path, *, strict: bool = False) -> Path:
+    def noting(path: str | Path, *, strict: bool = False) -> str:
         """Note the path and resolve it.
 
         Returns
         -------
-        pathlib.Path
+        str
             The resolved path.
         """
-        resolved.append(str(path))
+        resolved.append(os.fspath(path))
         return real(path, strict=strict)
 
-    monkeypatch.setattr(Path, "resolve", noting)
+    monkeypatch.setattr(os.path, "realpath", noting)
 
     ProcActiveBuildDetector.snapshot(table)
 
     assert resolved.count(named) == 1, "the same argument was resolved again"
+
+
+def test_a_path_that_failed_to_resolve_is_tried_again_for_each_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One build's failed lookup must not hide a target from the next build."""
+    target = tmp_path / "worktrees" / "one" / "target"
+    target.mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(target)
+    build = _Build(str(tmp_path), [str(link)], "/gone")
+    table = tmp_path / "proc"
+    table.mkdir()
+    _process_table(table, [build, build])
+    real = os.lstat
+    # Resolving once may look the link up twice: strictly, then leniently.
+    failures = [errno.EIO, errno.EIO]
+
+    def failing(path: str | Path, *, dir_fd: int | None = None) -> os.stat_result:
+        """Fail the first lookups of the link.
+
+        Returns
+        -------
+        os.stat_result
+            What the real call returns.
+
+        Raises
+        ------
+        OSError
+            While there are failures left.
+        """
+        if os.fspath(path) == str(link) and failures:
+            raise OSError(failures.pop(), "a passing failure")
+        return real(path, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "lstat", failing)
+
+    snapshot = ProcActiveBuildDetector.snapshot(table)
+
+    assert snapshot.detect(target) is BuildStatus.ACTIVE, "a failure was shared"
+    assert not failures, "the lookups did not fail"

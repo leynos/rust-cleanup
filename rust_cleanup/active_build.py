@@ -20,10 +20,10 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
-import functools
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.path_resolution import shared_resolver
 from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
     ProcessLocation,
@@ -31,7 +31,6 @@ from rust_cleanup.proc_inspection import (
     is_build_process,
     read_process_command,
     read_process_location,
-    resolve_argument,
 )
 from rust_cleanup.reclaim import ActiveBuildDetector, BuildStatus
 
@@ -126,7 +125,7 @@ class ProcActiveBuildDetector:
             return
         # Builds name the same paths over and over. Each is resolved once for
         # this snapshot, and never remembered for the next.
-        resolve = functools.cache(resolve_argument)
+        resolve = shared_resolver()
         for process in processes:
             self._record_process(process, resolve)
 

@@ -27,6 +27,7 @@ from pathlib import Path
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.path_containment import any_overlaps, any_within
+from rust_cleanup.path_resolution import resolve_argument
 from rust_cleanup.proc_exit import Liveness, judge_process
 
 if typ.TYPE_CHECKING:
@@ -277,17 +278,6 @@ def _named_outputs(arguments: list[str], environment: bytes) -> list[str]:
     """
     named = _target_dir_argument(_cargo_arguments(arguments))
     return [*_environment_target_dirs(environment), *named]
-
-
-def resolve_argument(argument: str) -> Path:
-    """Resolve one absolute command-line argument.
-
-    Returns
-    -------
-    pathlib.Path
-        Its canonical path.
-    """
-    return Path(argument).resolve()
 
 
 def _command_paths(
