@@ -42,8 +42,8 @@ planning = sys.argv[4]
 uncertain = [planning == "uncertain"]
 scan = active_build.ProcActiveBuildDetector._scan
 
-def scripted(self, root):
-    scan(self, root)
+def scripted(self, *args):
+    scan(self, *args)
     self._uncertain = uncertain[0]
 
 def detect(self, target):

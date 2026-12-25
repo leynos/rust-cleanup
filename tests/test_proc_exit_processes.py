@@ -14,6 +14,7 @@ import typing as typ
 from pathlib import Path
 
 from conftest import make_target
+from proc_exit_support import skip_unless_refused
 
 from rust_cleanup.active_build import BuildStatus, ProcActiveBuildDetector
 
@@ -193,3 +194,22 @@ def test_a_child_of_an_exited_cargo_is_found_in_its_own_right(tmp_path: Path) ->
             os.kill(rustc, signal.SIGKILL)
 
     assert detector.detect(target) is BuildStatus.ACTIVE, "the orphan was missed"
+
+
+def test_a_live_build_that_is_not_dumpable_stays_uncertain(tmp_path: Path) -> None:
+    """Its ``environ`` is refused as an exiting one's is, but it has memory."""
+    target = make_target(tmp_path, "crate", 1)
+    # PR_SET_DUMPABLE is option 4.
+    program = f"import ctypes\nctypes.CDLL(None).prctl(4, 0)\n{_SAY}{_SLEEP}"
+    pauses: list[float] = []
+
+    with _started(program, "cargo", target.parent) as (process, _line):
+        environ = f"/proc/{process.pid}/environ"
+        skip_unless_refused(Path(environ))
+        table = tmp_path / "proc"
+        table.mkdir()
+        (table / str(process.pid)).symlink_to(f"/proc/{process.pid}")
+        detector = ProcActiveBuildDetector.snapshot(table, sleep=pauses.append)
+
+    assert detector.detect(target) is BuildStatus.UNCERTAIN, "taken for exited"
+    assert not pauses, f"the snapshot waited for a live process: {pauses}"

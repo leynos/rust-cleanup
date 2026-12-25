@@ -87,7 +87,8 @@ class Tally:
         taken = active_build.ProcActiveBuildDetector.snapshot
 
         def snapshot(
-            proc_root: Path = Path("/proc"),
+            *args: object,
+            **kwargs: object,
         ) -> active_build.ProcActiveBuildDetector:
             """Take one snapshot and note whether it was complete.
 
@@ -96,7 +97,7 @@ class Tally:
             rust_cleanup.active_build.ProcActiveBuildDetector
                 The detector, unchanged.
             """
-            detector = taken(proc_root)
+            detector = typ.cast("typ.Any", taken)(*args, **kwargs)
             stage = "deletion" if self.deleting else "planning"
             self.uncertain_snapshots[stage] += detector.uncertain
             return detector

@@ -26,12 +26,16 @@ from pathlib import Path
 
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
+from rust_cleanup.exec_or_exit import EmptyCommandLine, classify_empty_command_line
 from rust_cleanup.path_containment import any_overlaps, any_within
 from rust_cleanup.path_resolution import resolve_argument
 from rust_cleanup.proc_exit import Liveness, judge_process
+from rust_cleanup.proc_reader import KERNEL
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+
+    from rust_cleanup.proc_reader import ProcReader
 
 # Cargo documents both spellings as the environment form of ``build.target-dir``.
 # A process may set either or both, so every one that is set names an output.
@@ -135,7 +139,7 @@ def is_build_process(command: str) -> bool:
     return name in _BUILD_COMMANDS or name.startswith(_BUILD_PREFIXES)
 
 
-def read_process_command(process: Path) -> str | None:
+def read_process_command(process: Path, reader: ProcReader = KERNEL) -> str | None:
     """Read a live process's command, ignoring process-exit races.
 
     The kernel cuts ``comm`` at 15 bytes, which can split a character. Build
@@ -146,6 +150,8 @@ def read_process_command(process: Path) -> str | None:
     ----------
     process : pathlib.Path
         Process entry whose ``comm`` file is read.
+    reader : ProcReader
+        Reads of ``/proc``.
 
     Returns
     -------
@@ -158,7 +164,7 @@ def read_process_command(process: Path) -> str | None:
         If the process cannot be inspected safely.
     """
     try:
-        return (process / "comm").read_bytes().decode(errors="replace").strip()
+        return reader.read_path(process / "comm").decode(errors="replace").strip()
     except FileNotFoundError:
         return None
     except OSError as error:
@@ -232,40 +238,46 @@ def _resolve_output(value: str, cwd: Path) -> Path:
     return output.resolve() if output.is_absolute() else (cwd / output).resolve()
 
 
-def _read_environment(process: Path, command_line: bytes) -> bytes | None:
-    """Read one process's environment, tolerating the ``execve`` window.
+def _read_environment(
+    process: Path, command_line: bytes, reader: ProcReader
+) -> bytes | None:
+    """Read one process's environment, telling ``execve`` from an exit.
 
-    ``execve`` clears a process's argument and environment areas in one
-    operation. A process caught being replaced therefore reports an empty
-    command line and an environment that cannot be read, which is a race rather
-    than a process whose output cannot be established: it names no output, and
-    its working directory still protects the build it is becoming. Treating
-    that as uncertainty would protect every candidate on the host, and build
-    processes are replaced often enough for a sweep to then clean nothing.
-
-    An environment that cannot be read while the command line is intact is a
-    different fact - the process is there and what it names is unknown - so it
-    stays uncertain.
+    An environment that cannot be read while the command line is intact means
+    the process is there and what it names is unknown, so it stays uncertain.
+    An empty command line is classified by :mod:`rust_cleanup.exec_or_exit`.
 
     Returns
     -------
     bytes | None
         The environment block, an empty block when the process was caught
-        mid-replacement, or ``None`` when the process exited.
+        mid-replacement, or ``None`` when the process exited or every thread of
+        it has ended.
 
     Raises
     ------
     ProcInspectionError
-        If the command line is intact but the environment cannot be read.
+        If the command line is intact but the environment cannot be read, or
+        the empty command line is neither ``execve`` nor a finished exit.
     """
     try:
-        return (process / "environ").read_bytes()
+        environment = reader.read_path(process / "environ")
     except FileNotFoundError:
         return None
     except OSError as error:
         if command_line:
             raise ProcInspectionError from error
-        return b""
+        environment = b""
+    if command_line:
+        return environment
+    match classify_empty_command_line(process, reader):
+        case EmptyCommandLine.HAS_MEMORY:
+            return environment
+        case EmptyCommandLine.ENDED:
+            return None
+        case unexplained:
+            msg = f"empty command line: {unexplained.value}"
+            raise ProcInspectionError(msg)
 
 
 def _named_outputs(arguments: list[str], environment: bytes) -> list[str]:
@@ -311,7 +323,9 @@ def _resolved_outputs(
 
 
 def read_process_location(
-    process: Path, resolve: cabc.Callable[[str], Path] = resolve_argument
+    process: Path,
+    resolve: cabc.Callable[[str], Path] = resolve_argument,
+    reader: ProcReader = KERNEL,
 ) -> ProcessLocation | None:
     """Read one build process's cwd, command paths, and named outputs.
 
@@ -324,15 +338,17 @@ def read_process_location(
     ended (:mod:`rust_cleanup.proc_exit`). Any other unreadable entry
     leaves the process uninspectable too, except that an unreadable
     environment beside an empty command line is the ``execve`` window and
-    contributes no output.
+    contributes no output, provided the process still has its memory.
 
     Parameters
     ----------
     process : pathlib.Path
         Process entry whose ``cwd``, ``cmdline``, and ``environ`` are read.
     resolve : collections.abc.Callable[[str], pathlib.Path]
-        Resolver of absolute arguments, which one snapshot shares between its
-        processes.
+        Resolver of absolute arguments. The detector shares one within each
+        pass over the processes, and makes a new one for each retry round.
+    reader : ProcReader
+        Reads of ``/proc``.
 
     Returns
     -------
@@ -346,24 +362,24 @@ def read_process_location(
         If the process cannot be inspected safely.
     """
     try:
-        raw_command_line = (process / "cmdline").read_bytes()
+        raw_command_line = reader.read_path(process / "cmdline")
     except FileNotFoundError:
         # The process exited between the caller's listing and this read.
         return None
     except OSError as error:
         raise ProcInspectionError from error
     try:
-        cwd = (process / "cwd").resolve(strict=True)
+        cwd = reader.resolve_path(process / "cwd")
     except _RESOLUTION_FAILURES as error:
         # A live process can still be running after its working directory is
         # removed. That leaves a named output unresolvable, so the detector
         # treats the process as uncertain rather than dropping it. An exited
         # one, not yet reaped, is gone.
-        if judge_process(process) is Liveness.ENDED:
+        if judge_process(process, reader) is Liveness.ENDED:
             return None
         raise ProcInspectionError from error
     command_line = raw_command_line.split(b"\0")
-    environment = _read_environment(process, raw_command_line)
+    environment = _read_environment(process, raw_command_line, reader)
     if environment is None:
         return None
     arguments = [

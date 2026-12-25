@@ -1,6 +1,6 @@
 """Resolution of the absolute paths that build processes name.
 
-Builds name the same paths over and over, so one snapshot of the process table
+Builds name the same paths over and over, so one pass over the process table
 resolves each of them once.
 """
 
@@ -34,7 +34,7 @@ def shared_resolver() -> cabc.Callable[[str], Path]:
     Returns
     -------
     collections.abc.Callable[[str], pathlib.Path]
-        A resolver for one snapshot, and no longer.
+        A resolver for one pass over the processes, and no longer.
     """
 
     @functools.cache

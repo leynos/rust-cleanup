@@ -722,6 +722,12 @@ reason = "Three modules share a dataclasses/typing import block and a TYPE_CHECK
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/artefact_contracts.py", "rust_cleanup/artefact_vocabulary.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/diagnostics.py", "tests/test_sweep_enrolment.py"]
 reason = "A module's collections, dataclasses and typing import block with its TYPE_CHECKING imports matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/exit_retry.py", "rust_cleanup/proc_exit.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/proc_inspection.py", "tests/test_proc_exit.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 
