@@ -32,12 +32,45 @@ def _config(pe: int, px: int, ce: int, cx: int) -> CleanupConfig:
     )
 
 
-def initial_thresholds(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
-    """Claim that both entry watermarks are inclusive.
+def initial_is_critical_at_watermark(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
+    """Claim that the critical entry watermark is inclusive.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: ce <= usage <= 100.0
+    post: __return__ is Mode.CRITICAL
+
+    Returns
+    -------
+    Mode
+        The initial mode.
+    """
+    return initial_mode(usage, _config(pe, px, ce, cx))
+
+
+def initial_is_not_critical_below(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
+    """Claim that nothing below the critical watermark starts critical.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: 0.0 <= usage < ce
+    post: __return__ is not Mode.CRITICAL
+
+    Returns
+    -------
+    Mode
+        The initial mode.
+    """
+    return initial_mode(usage, _config(pe, px, ce, cx))
+
+
+def initial_normal_threshold(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that the pressure entry watermark is inclusive.
 
     pre: 0 <= px < pe <= cx < ce <= 100
     pre: 0.0 <= usage <= 100.0
-    post: (__return__ is Mode.CRITICAL) == (usage >= ce)
     post: (__return__ is Mode.NORMAL) == (usage < pe)
 
     Returns
@@ -48,6 +81,11 @@ def initial_thresholds(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode
     return initial_mode(usage, _config(pe, px, ce, cx))
 
 
+# Entry into critical is claimed in two halves that meet at its watermark and
+# cover every usage: ``ce`` and above (`*_at_watermark`, `entry_from_*`) and
+# below it (`*_not_critical_below`, `below_entry_*`). From critical mode the
+# halves meet at ``cx`` instead (`critical_is_held`, `critical_is_dropped`).
+# Unsplit, these claims were not confirmed.
 def entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that normal mode enters critical at its watermark.
 
@@ -78,21 +116,6 @@ def entry_from_pressure(usage: float, pe: int, px: int, ce: int, cx: int) -> Mod
     return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
 
 
-def entry_from_critical(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
-    """Claim that critical mode enters critical at its watermark.
-
-    pre: 0 <= px < pe <= cx < ce <= 100
-    pre: ce <= usage <= 100.0
-    post: __return__ is Mode.CRITICAL
-
-    Returns
-    -------
-    Mode
-        The next mode.
-    """
-    return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
-
-
 def critical_is_held(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that critical mode is not left early.
 
@@ -108,26 +131,83 @@ def critical_is_held(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
 
 
-def pressure_is_left(
-    usage: float, pe: int, px: int, ce: int, cx: int
-) -> tuple[Mode, Mode]:
-    """Claim that only the pressure exit watermark leads back to normal.
+def below_entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that normal mode stays out of critical below its watermark.
 
     pre: 0 <= px < pe <= cx < ce <= 100
-    pre: 0.0 <= usage <= 100.0
-    post: (__return__[0] is Mode.NORMAL) == (usage < px)
-    post: (__return__[1] is Mode.NORMAL) == (usage < px)
+    pre: 0.0 <= usage < ce
+    post: __return__ is not Mode.CRITICAL
 
     Returns
     -------
-    tuple[Mode, Mode]
-        The next mode from pressure and from critical.
+    Mode
+        The next mode.
     """
-    config = _config(pe, px, ce, cx)
-    return (
-        transition_mode(Mode.PRESSURE, usage, config),
-        transition_mode(Mode.CRITICAL, usage, config),
-    )
+    return transition_mode(Mode.NORMAL, usage, _config(pe, px, ce, cx))
+
+
+def below_entry_from_pressure(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that pressure mode stays out of critical below its watermark.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: 0.0 <= usage < ce
+    post: __return__ is not Mode.CRITICAL
+
+    Returns
+    -------
+    Mode
+        The next mode.
+    """
+    return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
+
+
+def critical_is_dropped(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that critical mode is left below its exit watermark.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: 0.0 <= usage < cx
+    post: __return__ is not Mode.CRITICAL
+
+    Returns
+    -------
+    Mode
+        The next mode.
+    """
+    return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
+
+
+def normal_again_from_pressure(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
+    """Claim that pressure mode is normal again only below ``px``.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: 0.0 <= usage <= 100.0
+    post: (__return__ is Mode.NORMAL) == (usage < px)
+
+    Returns
+    -------
+    Mode
+        The next mode.
+    """
+    return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
+
+
+def normal_again_from_critical(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
+    """Claim that critical mode is normal again only below ``px``.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: 0.0 <= usage <= 100.0
+    post: (__return__ is Mode.NORMAL) == (usage < px)
+
+    Returns
+    -------
+    Mode
+        The next mode.
+    """
+    return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
 
 
 def cutoff_follows_mode(mode: Mode, a: int, b: int, c: int) -> int:
