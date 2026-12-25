@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 900     |
+| Test and harness | 600     | 1,000   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -210,8 +210,12 @@ Desk decisions, 2026-12-24.
   are asserted from the record; the baseline record's shape check, which the
   verification plan promised, now exists; the refusal is tested through the
   measurement itself; and the two "times unchanged" witnesses skip on a mount
-  where no read moves a time. `EP-M2` test code is 931 net lines against a
-  limit of 900, pending a decision.
+  where no read moves a time. That skip has not been exercised: no `noatime`
+  mount was available to the run.
+- D15. (2026-12-25, desk) The `EP-M2` test limit is 1,000 net lines, not 900.
+  Reasons: the reading above added 49 lines, to 931, and each addition closes a
+  real gap (a claim in a test name or in the verification plan that nothing
+  checked); the remainder is room for one assessment round.
 
 ## Outcomes & retrospective
 
