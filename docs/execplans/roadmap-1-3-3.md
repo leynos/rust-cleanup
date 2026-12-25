@@ -85,7 +85,11 @@ to about 600, with a quarter spare.
 - [x] (2026-12-25) `EP-M2` ordering, eligibility and isolation properties. All
   five planted faults were caught in five runs out of five without `@example`;
   the unfaulted copies passed.
-- [ ] `EP-M3` scan-root properties.
+- [x] (2026-12-25) `EP-M3` scan-root properties. Each of the four planted
+  faults was caught in five runs out of five without `@example` by at least one
+  of the two properties. The order property does not catch a containment check
+  that looks only at the parent; the absorption property does. The absorption
+  property does not catch sorting or text-prefix containment.
 - [ ] `EP-M4` documentation, roadmap checkbox, full gates.
 
 ## Surprises & discoveries
