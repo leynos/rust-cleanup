@@ -341,6 +341,10 @@ Desk decisions, 2026-12-24.
   ended. The recorded baselines were measured under CPython 3.15.2, the newest
   the checkout's environment took, while CI runs 3.14; the final gates and
   witnesses of this round ran under 3.14.10.
+- D32. (2026-12-25, desk) `run_checked` returns within its deadline plus four
+  seconds: two cancellations of two seconds each, then the run is left behind.
+  It drives an event loop of its own, because `asyncio.run` awaits whatever is
+  left as it closes; it therefore ends the child itself on an interrupt.
 
 ## Outcomes & retrospective
 

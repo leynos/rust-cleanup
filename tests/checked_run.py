@@ -14,6 +14,8 @@ if typ.TYPE_CHECKING:
 
 # Longer than cuprum takes to terminate, and then kill, a cancelled child.
 _LET_GO_AFTER = 2.0
+# What the two cancellations may take beyond a deadline.
+ALLOWANCE = 2 * _LET_GO_AFTER
 
 
 async def _within(
@@ -49,12 +51,36 @@ async def _within(
 
 
 async def _stop(task: asyncio.Task[CommandResult]) -> None:
-    """Cancel a command's run, and again if it is still reading its pipes."""
-    task.cancel()
-    done, _ = await asyncio.wait({task}, timeout=_LET_GO_AFTER)
-    if not done:
+    """Cancel a command's run, again if it is still reading, then give it up."""
+    for _ in range(2):
         task.cancel()
-        await asyncio.wait({task})
+        done, _ = await asyncio.wait({task}, timeout=_LET_GO_AFTER)
+        if done:
+            return
+
+
+def _run_loop(
+    waiting: cabc.Coroutine[typ.Any, typ.Any, CommandResult],
+) -> CommandResult:
+    """Run ``waiting`` in a loop of its own, which closes without waiting.
+
+    ``asyncio.run`` cancels and awaits whatever is left as it closes, so a run
+    that would not end could hold it for ever.
+
+    Returns
+    -------
+    CommandResult
+        What ``waiting`` gave.
+    """
+    loop = asyncio.new_event_loop()
+    main = loop.create_task(waiting)
+    try:
+        return loop.run_until_complete(main)
+    finally:
+        if not main.done():  # interrupted: end the child before leaving
+            main.cancel()
+            loop.run_until_complete(asyncio.wait({main}, timeout=ALLOWANCE))
+        loop.close()
 
 
 def run_checked(
@@ -71,6 +97,10 @@ def run_checked(
     if a descendant still holds its output. The descendant is not signalled and
     may outlive the call.
 
+    The call returns within ``timeout`` plus :data:`ALLOWANCE` (4) seconds, give
+    or take the scheduling of this process. A run still unfinished then is left
+    behind, not awaited.
+
     Returns
     -------
     str
@@ -82,7 +112,7 @@ def run_checked(
         If the command exits with another status than zero.
     """
     running = command.run(capture=not echo, echo=echo, context=context)
-    result = asyncio.run(_within(running, timeout))
+    result = _run_loop(_within(running, timeout))
     if not result.ok:
         said = f"{result.stdout or ''}{result.stderr or ''}"
         msg = f"{command.argv_with_program}: exit {result.exit_code}\n{said}"

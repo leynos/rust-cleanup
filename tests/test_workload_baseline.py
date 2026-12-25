@@ -12,7 +12,6 @@ import time
 import typing as typ
 
 import checked_run
-import mount_entry
 import pytest
 import test_baseline_counts as counts
 import workload_baseline as baseline
@@ -59,12 +58,6 @@ def _child(tree: Path, token: str, message: str) -> None:
     """Call the script's child entry point and require a refusal."""
     with pytest.raises(ValueError, match=message):
         baseline.app(["--child", str(tree), "--token", token])
-
-
-def _refused_run(message: str) -> None:
-    """Require that a measurement stops with ``message``."""
-    with pytest.raises(ValueError, match=message):
-        baseline.run("default")
 
 
 def _refused_revision(error: type[Exception], message: str) -> None:
@@ -226,12 +219,23 @@ def _shell(script: str) -> SafeCmd:
     return shell("-c", script)
 
 
-def test_a_command_past_its_deadline_is_stopped(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("first", "limit", "stopped"),
+    [("", 2, TimeoutError), ("kill -INT $PPID; ", None, KeyboardInterrupt)],
+    ids=["deadline", "interrupt"],
+)
+def test_a_command_that_is_stopped_leaves_no_child(
+    first: str,
+    limit: float | None,
+    stopped: type[BaseException],
+    tmp_path: Path,
+) -> None:
     """The child starts, and is gone when the call returns."""
     noted = tmp_path / "pid"
+    script = f"echo $$ > {noted}; {first}exec sleep 60"
 
-    with pytest.raises(TimeoutError):
-        checked_run.run_checked(_shell(f"echo $$ > {noted}; exec sleep 60"), timeout=2)
+    with pytest.raises(stopped):
+        checked_run.run_checked(_shell(script), timeout=limit)
 
     child = int(noted.read_text())  # which only a started child wrote
     with pytest.raises(ProcessLookupError):
@@ -256,6 +260,14 @@ def _end_descendant(noted: Path) -> None:
         os.kill(int(noted.read_text()), signal.SIGKILL)
 
 
+# The call may take its deadline and the allowance. The margin is for starting a
+# shell and being scheduled on a busy host, which takes well under a second even
+# at a load of twice the processors; a call that waits for the descendant takes
+# its 20 seconds, so the margin cannot hide that.
+_DEADLINE = 0.5
+_PROMPT = _DEADLINE + checked_run.ALLOWANCE + 3
+
+
 @pytest.mark.parametrize("child", ["exec sleep 20", "exit 0"], ids=["runs", "gone"])
 def test_a_descendant_holding_a_pipe_does_not_hold_the_deadline(
     child: str, tmp_path: Path
@@ -266,10 +278,33 @@ def test_a_descendant_holding_a_pipe_does_not_hold_the_deadline(
 
     try:
         with pytest.raises(TimeoutError):
-            checked_run.run_checked(_holding_a_pipe(noted, child), timeout=0.5)
-        assert time.monotonic() - started < 10, "it waited for the descendant"
+            checked_run.run_checked(_holding_a_pipe(noted, child), timeout=_DEADLINE)
+        assert time.monotonic() - started < _PROMPT, "it waited for the descendant"
     finally:
         _end_descendant(noted)
+
+
+class _Stubborn:
+    """A command whose run swallows every cancellation for twenty seconds."""
+
+    argv_with_program = ("stubborn",)
+
+    async def run(self, **_: object) -> None:
+        """Sleep on, however often told to stop."""
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.sleep(end - time.monotonic())
+
+
+def test_a_run_that_will_not_be_cancelled_is_left_behind() -> None:
+    """Neither the cancellations nor closing the loop may wait for it."""
+    started = time.monotonic()
+
+    with pytest.raises(TimeoutError):
+        checked_run.run_checked(typ.cast("SafeCmd", _Stubborn()), timeout=_DEADLINE)
+
+    assert time.monotonic() - started < _PROMPT, "it was waited for"
 
 
 def test_an_outer_cancellation_is_not_hidden(tmp_path: Path) -> None:
@@ -292,48 +327,9 @@ def test_an_outer_cancellation_is_not_hidden(tmp_path: Path) -> None:
     try:
         with pytest.raises(asyncio.CancelledError):
             asyncio.run(interrupted())
-        assert time.monotonic() - started < 10, "it waited for the descendant"
+        assert time.monotonic() - started < _PROMPT, "it waited for the descendant"
     finally:
         _end_descendant(noted)
-
-
-def test_the_filesystem_is_found_by_mount_id(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A device number that no entry lists, as on a subvolume, is no matter."""
-    descriptor = os.open(tmp_path, os.O_DIRECTORY)
-    try:
-        wanted = mount_entry.mount_id(descriptor)
-    finally:
-        os.close(descriptor)
-    table = tmp_path / "mountinfo"
-    table.write_text(
-        f"{wanted + 1} 1 0:998 / /other rw - ext4 /dev/sda rw\n"
-        f"{wanted} 1 0:999 / /mnt rw shared:1 - btrfs /dev/loop0 rw\n",
-        "utf-8",
-    )
-    monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
-
-    context = baseline.context(tmp_path)
-
-    assert context["filesystem"] == "btrfs", "wrong entry"
-    assert set(context) == counts.CONTEXT_FIELDS, "the record's context is not this"
-
-
-def test_an_unmatched_mount_stops_the_run_before_any_sweep(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A failure to say what the run is on must cost nothing."""
-    table = tmp_path / "mountinfo"
-    table.write_text("", "utf-8")
-    monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
-    monkeypatch.setattr(baseline, "WORK", tmp_path / "work")
-    swept: list[str] = []
-    monkeypatch.setattr(baseline, "_sweep_once", swept.append)
-
-    _refused_run("no single mountinfo entry")
-
-    assert not swept, "a sweep ran first"
 
 
 def _config(directory: Path, root: str) -> Path:
@@ -361,7 +357,7 @@ def test_the_baseline_refuses_a_configuration_naming_another_root(
     generated: list[object] = []
     monkeypatch.setattr(baseline, "generate", lambda *made: generated.append(made))
 
-    _refused_run("also names")
+    counts.refused_run("also names")
 
     assert not generated, "work began before the configuration was checked"
 

@@ -1,11 +1,13 @@
 """What the measured child counts, and the record it writes."""
 
 import json
+import os
 import re
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the measured child with a driver.
 import sys
 import typing as typ
 
+import mount_entry
 import pytest
 import workload_baseline as baseline
 
@@ -252,3 +254,48 @@ def test_a_link_is_not_a_file_of_a_run_unit(linked: str, tmp_path: Path) -> None
     share = baseline.build_script_share(tmp_path)
 
     assert share == pytest.approx(0.5 if linked == "output" else 0.0), "share"
+
+
+def refused_run(message: str) -> None:
+    """Require that a measurement stops with ``message``."""
+    with pytest.raises(ValueError, match=message):
+        baseline.run("default")
+
+
+def test_the_filesystem_is_found_by_mount_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A device number that no entry lists, as on a subvolume, is no matter."""
+    descriptor = os.open(tmp_path, os.O_DIRECTORY)
+    try:
+        wanted = mount_entry.mount_id(descriptor)
+    finally:
+        os.close(descriptor)
+    table = tmp_path / "mountinfo"
+    table.write_text(
+        f"{wanted + 1} 1 0:998 / /other rw - ext4 /dev/sda rw\n"
+        f"{wanted} 1 0:999 / /mnt rw shared:1 - btrfs /dev/loop0 rw\n",
+        "utf-8",
+    )
+    monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
+
+    context = baseline.context(tmp_path)
+
+    assert context["filesystem"] == "btrfs", "wrong entry"
+    assert set(context) == CONTEXT_FIELDS, "the record's context is not this"
+
+
+def test_an_unmatched_mount_stops_the_run_before_any_sweep(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure to say what the run is on must cost nothing."""
+    table = tmp_path / "mountinfo"
+    table.write_text("", "utf-8")
+    monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
+    monkeypatch.setattr(baseline, "WORK", tmp_path / "work")
+    swept: list[str] = []
+    monkeypatch.setattr(baseline, "_sweep_once", swept.append)
+
+    refused_run("no single mountinfo entry")
+
+    assert not swept, "a sweep ran first"
