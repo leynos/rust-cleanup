@@ -27,6 +27,8 @@ import time
 import typing as typ
 from pathlib import Path
 
+import baseline_record
+import baseline_share
 import cyclopts
 import mount_entry
 import sweep_events
@@ -95,16 +97,16 @@ def check_roots(config: CleanupConfig, tree: Path) -> None:
         raise ValueError(msg)
 
 
-def environment(private: Path) -> dict[str, str]:
+def environment(private: Path, base: cabc.Mapping[str, str]) -> dict[str, str]:
     """Give the measured sweep configuration and state of its own.
 
     Returns
     -------
     dict[str, str]
-        This environment with private XDG directories.
+        ``base`` with private XDG directories.
     """
     private.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return os.environ | dict.fromkeys(_PRIVATE, str(private))
+    return dict(base) | dict.fromkeys(_PRIVATE, str(private))
 
 
 def mark(tree: Path) -> str:
@@ -152,45 +154,6 @@ def admit(tree: Path, token: str, environment: cabc.Mapping[str, str]) -> None:
     check_roots(load_config(default_config_path(environment)), tree)
 
 
-def build_script_share(target: Path) -> float:
-    """Report the share of a target's bytes under build script run units.
-
-    Returns
-    -------
-    float
-        Between 0 and 1, in either layout.
-    """
-    target = target.resolve()
-    units: set[Path] = set()
-    for marker in target.rglob("run-build-script-*"):
-        if not marker.is_file(follow_symlinks=False):
-            continue
-        run = marker.parent
-        if run.name == "fingerprint":
-            units.add(run.parent)  # per-unit: the fingerprint is inside
-        else:
-            # Legacy: the fingerprint directory is named for its ``build``
-            # sibling, and both are the unit's.
-            units |= {run, run.parent.parent / "build" / run.name}
-
-    # A unit root that is a link, or lies past one, would count files elsewhere.
-    units = {unit for unit in units if unit.resolve() == unit}
-
-    def size(directory: Path) -> int:
-        """Add up the regular files below a directory.
-
-        Returns
-        -------
-        int
-            Bytes, not following links.
-        """
-        found = directory.rglob("*")
-        return sum(p.lstat().st_size for p in found if p.is_file(follow_symlinks=False))
-
-    total = size(target)
-    return sum(size(unit) for unit in units) / total if total else 0.0
-
-
 def outcome_counts(outcome: CleanupOutcome) -> dict[str, int]:
     """Count what became of each target, by reason.
 
@@ -209,15 +172,22 @@ def outcome_counts(outcome: CleanupOutcome) -> dict[str, int]:
     return {name: count for name, count in sorted(counts.items()) if count}
 
 
-def _measure(tree: Path, token: str) -> None:
+def _measure(tree: Path, token: str, environ: cabc.Mapping[str, str]) -> None:
     """Sweep ``tree`` in this process and print what an audit hook saw.
+
+    ``environ`` must be this process's own, which the sweep reads; it is what
+    :func:`admit` checks.
+
+    The patch of ``render.render_outcome`` and the audit hook are never undone:
+    ``--child`` runs this once, in a process that then exits. ``cli.main`` takes
+    no observer of its outcome, and adding one is production work.
 
     Raises
     ------
     RuntimeError
         If a listing or a removal could not be placed.
     """
-    admit(tree, token, os.environ)
+    admit(tree, token, environ)
     tally = sweep_events.Tally(tree)
     tally.watch_deletion_pass()
     tally.watch_snapshots()
@@ -287,7 +257,7 @@ def _sweep_once(size: str) -> dict:
     work = Path(tempfile.mkdtemp(dir=WORK.resolve()))
     tree = work / "tree"
     try:
-        private = environment(work / "xdg")
+        private = environment(work / "xdg", os.environ)
         check_roots(load_config(default_config_path(private)), tree)
         generate(tree, targets, files)
         words = (__file__, "--child", str(tree), "--token", mark(tree))
@@ -351,6 +321,16 @@ def measured_revision() -> str:
     return head
 
 
+def _record_baseline(size: str) -> None:
+    """Measure one workload, and append it to the record."""
+    # Read first: an unreadable record must not cost a sweep.
+    record = baseline_record.read(RECORD)
+    revision = measured_revision()
+    entry = {"revision": revision} | run(size)
+    baseline_record.append(RECORD, record, entry)
+    sys.stdout.write(json.dumps(entry, indent=2) + "\n")
+
+
 @app.default
 def main(
     *,
@@ -373,16 +353,11 @@ def main(
         The token in the child's tree.
     """
     if child:
-        _measure(child, token)
+        _measure(child, token, os.environ)
     elif share:
-        sys.stdout.write(f"{build_script_share(share):.3f}\n")
+        baseline_share.print_share(share)
     else:
-        record = json.loads(RECORD.read_text("utf-8"))
-        revision = measured_revision()
-        observed = run("large" if large else "default")
-        record["records"].append({"revision": revision} | observed)
-        RECORD.write_text(json.dumps(record, indent=2) + "\n", "utf-8")
-        sys.stdout.write(json.dumps(record["records"][-1], indent=2) + "\n")
+        _record_baseline("large" if large else "default")
 
 
 if __name__ == "__main__":

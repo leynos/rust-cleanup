@@ -47,7 +47,7 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Harness:
     monkeypatch.setattr(baseline, "WORK", work)
     tree = work / "run" / "tree"
     baseline.generate(tree, 1, 1)
-    for name, value in baseline.environment(work / "run" / "xdg").items():
+    for name, value in baseline.environment(work / "run" / "xdg", os.environ).items():
         monkeypatch.setenv(name, value)
     swept: list[object] = []
     monkeypatch.setattr(baseline.cli, "main", swept.append)
@@ -288,23 +288,33 @@ class _Stubborn:
     """A command whose run swallows every cancellation for twenty seconds."""
 
     argv_with_program = ("stubborn",)
+    started = finished = False
+    cancelled = 0
 
     async def run(self, **_: object) -> None:
         """Sleep on, however often told to stop."""
+        self.started = True
         end = time.monotonic() + 20
         while time.monotonic() < end:
-            with contextlib.suppress(asyncio.CancelledError):
+            try:
                 await asyncio.sleep(end - time.monotonic())
+            except asyncio.CancelledError:
+                self.cancelled += 1
+        self.finished = True
 
 
 def test_a_run_that_will_not_be_cancelled_is_left_behind() -> None:
     """Neither the cancellations nor closing the loop may wait for it."""
+    stubborn = _Stubborn()
     started = time.monotonic()
 
     with pytest.raises(TimeoutError):
-        checked_run.run_checked(typ.cast("SafeCmd", _Stubborn()), timeout=_DEADLINE)
+        checked_run.run_checked(typ.cast("SafeCmd", stubborn), timeout=_DEADLINE)
 
     assert time.monotonic() - started < _PROMPT, "it was waited for"
+    assert stubborn.started, "the run never began"
+    assert stubborn.cancelled == 2, "not cancelled twice"
+    assert not stubborn.finished, "it had ended when the call returned"
 
 
 def test_an_outer_cancellation_is_not_hidden(tmp_path: Path) -> None:
@@ -352,7 +362,7 @@ def test_the_baseline_refuses_a_configuration_naming_another_root(
     """The measurement deletes, so only the generated tree may be named."""
     home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
     monkeypatch.setattr(
-        baseline, "environment", lambda _: {"XDG_CONFIG_HOME": str(home)}
+        baseline, "environment", lambda *_: {"XDG_CONFIG_HOME": str(home)}
     )
     generated: list[object] = []
     monkeypatch.setattr(baseline, "generate", lambda *made: generated.append(made))
@@ -370,7 +380,7 @@ def test_the_baseline_does_not_read_the_users_configuration(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
     in_force = load_config(default_config_path(os.environ)).scan.roots
 
-    private = baseline.environment(tmp_path / "private")
+    private = baseline.environment(tmp_path / "private", os.environ)
 
     config = load_config(default_config_path(private))
     baseline.check_roots(config, tmp_path / "tree")

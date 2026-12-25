@@ -1,5 +1,6 @@
 """What the measured child counts, and the record it writes."""
 
+import contextlib
 import json
 import os
 import re
@@ -7,6 +8,7 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the measu
 import sys
 import typing as typ
 
+import baseline_share
 import mount_entry
 import pytest
 import workload_baseline as baseline
@@ -74,7 +76,7 @@ deletion_checks.DeletionChecks.protection = protection
 active_build.ProcActiveBuildDetector._scan = scripted
 active_build.ProcActiveBuildDetector.detect = detect
 baseline.WORK = tree.parents[1]
-baseline._measure(tree, token)
+baseline._measure(tree, token, os.environ)
 """
 
 
@@ -101,7 +103,7 @@ def _measured(work: Path, extra: int, planning: str = "") -> dict[str, typ.Any]:
         capture_output=True,
         check=True,
         cwd=baseline.ROOT / "tests",
-        env=baseline.environment(work / "xdg"),
+        env=baseline.environment(work / "xdg", os.environ),
         text=True,
         timeout=60,
     )
@@ -233,7 +235,7 @@ def test_the_share_under_build_script_run_units(
     (fingerprint / "run-build-script-build-script-build").write_bytes(b"x" * 10)
     (tmp_path / "debug/other").write_bytes(b"x" * 60)
 
-    assert baseline.build_script_share(tmp_path) == pytest.approx(0.4), "share"
+    assert baseline_share.build_script_share(tmp_path) == pytest.approx(0.4), "share"
 
 
 @pytest.mark.parametrize("linked", ["output", "marker"])
@@ -251,7 +253,7 @@ def test_a_link_is_not_a_file_of_a_run_unit(linked: str, tmp_path: Path) -> None
         marker.write_bytes(b"x" * 100)
         (unit / "output").symlink_to(elsewhere)
 
-    share = baseline.build_script_share(tmp_path)
+    share = baseline_share.build_script_share(tmp_path)
 
     assert share == pytest.approx(0.5 if linked == "output" else 0.0), "share"
 
@@ -323,4 +325,23 @@ def test_nothing_is_counted_through_a_linked_directory(
     if linked not in fingerprint:
         (target / "debug" / fingerprint).mkdir(parents=True)
         (target / "debug" / fingerprint / "run-build-script-x").write_bytes(b"x" * 10)
-    assert baseline.build_script_share(target) == pytest.approx(expected), "share"
+    assert baseline_share.build_script_share(target) == pytest.approx(expected), "share"
+
+
+def test_a_measurement_is_appended_to_the_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The record keeps what it held, and gains the run under its revision."""
+    record = tmp_path / "record.json"
+    record.write_text('{"note": "kept", "records": [{"revision": "old"}]}', "utf-8")
+    monkeypatch.setattr(baseline, "RECORD", record)
+    monkeypatch.setattr(baseline, "measured_revision", lambda: "new")
+    monkeypatch.setattr(baseline, "run", lambda size: {"size": size})
+
+    with contextlib.suppress(SystemExit):  # how the command line ends
+        baseline.app([])
+
+    added = {"revision": "new", "size": "default"}
+    kept = {"note": "kept", "records": [{"revision": "old"}, added]}
+    assert record.read_text("utf-8") == json.dumps(kept, indent=2) + "\n", "record"
+    assert capsys.readouterr().out == json.dumps(added, indent=2) + "\n", "printed"

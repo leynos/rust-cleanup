@@ -5,6 +5,7 @@ are here.
 """
 
 import asyncio
+import contextlib
 import signal
 import threading
 import typing as typ
@@ -60,18 +61,20 @@ async def _stop(task: asyncio.Task[CommandResult]) -> None:
             return
 
 
-def _run_loop(
-    waiting: cabc.Coroutine[typ.Any, typ.Any, CommandResult],
-) -> CommandResult:
-    """Run ``waiting`` in a loop of its own, which closes without waiting.
+@contextlib.contextmanager
+def _interrupt_cancels(
+    loop: asyncio.AbstractEventLoop, main: asyncio.Task[CommandResult]
+) -> cabc.Generator[None]:
+    """Make an interrupt cancel ``main`` while ``loop`` runs it.
 
-    ``asyncio.run`` awaits whatever is left as it closes. As it does, an
-    interrupt cancels the run, so it cannot land inside a child's spawning.
+    A ``KeyboardInterrupt`` raised wherever the loop happens to be can land
+    inside the spawning of a child, which nothing would then end. A handler
+    other than Python's own, and a thread other than the main one, are left be.
 
-    Returns
-    -------
-    CommandResult
-        What ``waiting`` gave.
+    Yields
+    ------
+    None
+        While the handler is in place.
 
     Raises
     ------
@@ -80,22 +83,47 @@ def _run_loop(
     asyncio.CancelledError
         If the run was cancelled otherwise.
     """
-    loop = asyncio.new_event_loop()
-    main = loop.create_task(waiting)
-    usual = signal.getsignal(signal.SIGINT) is signal.default_int_handler
-    if usual and threading.current_thread() is threading.main_thread():
+    ours = (
+        signal.getsignal(signal.SIGINT) is signal.default_int_handler
+        and threading.current_thread() is threading.main_thread()
+    )
+    if ours:
         loop.add_signal_handler(signal.SIGINT, main.cancel)
     try:
-        return loop.run_until_complete(main)
+        yield
     except asyncio.CancelledError:
         if main.cancelling():  # which only the interrupt has asked for
             raise KeyboardInterrupt from None
         raise
     finally:
-        if not main.done():  # something else broke out of the loop
-            main.cancel()
-            loop.run_until_complete(asyncio.wait({main}, timeout=ALLOWANCE))
-        loop.close()  # which puts the usual SIGINT handler back
+        if ours:
+            loop.remove_signal_handler(signal.SIGINT)  # restores Python's own
+
+
+def _run_loop(
+    waiting: cabc.Coroutine[typ.Any, typ.Any, CommandResult],
+) -> CommandResult:
+    """Run ``waiting`` in a loop of its own, which closes without waiting.
+
+    ``asyncio.run`` awaits whatever is left as it closes.
+
+    Returns
+    -------
+    CommandResult
+        What ``waiting`` gave.
+    """
+    loop = asyncio.new_event_loop()
+    main = loop.create_task(waiting)
+    try:
+        with _interrupt_cancels(loop, main):
+            try:
+                return loop.run_until_complete(main)
+            finally:
+                if not main.done():  # something else broke out of the loop
+                    main.cancel()
+                    loop.run_until_complete(asyncio.wait({main}, timeout=ALLOWANCE))
+    finally:
+        loop.close()
 
 
 def run_checked(

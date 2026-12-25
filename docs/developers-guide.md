@@ -448,7 +448,9 @@ child with cmd-mox; the witnesses run the real tools.
   directories. It records the commit it measured, so it refuses to run while
   `rust_cleanup/` or `tests/` differ from `HEAD`. `BASELINE_LARGE=1` takes a
   larger size. `python tests/workload_baseline.py --share DIR` reads a target
-  and reports the share under build script run units.
+  and reports the share under build script run units. That report is in
+  `tests/baseline_share.py`, and the record is read and appended to in
+  `tests/baseline_record.py`.
 
 ## Metrics export
 

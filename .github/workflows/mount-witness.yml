@@ -15,6 +15,7 @@ on:
       - tests/mount_entry.py
       - tests/sweep_events.py
       - tests/workload_baseline.py
+      - tests/baseline_*.py
       - tests/cargo_witness_*.py
       - docs/design/access-time-evidence.json
   workflow_dispatch:
