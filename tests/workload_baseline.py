@@ -160,6 +160,7 @@ def build_script_share(target: Path) -> float:
     float
         Between 0 and 1, in either layout.
     """
+    target = target.resolve()
     units: set[Path] = set()
     for marker in target.rglob("run-build-script-*"):
         if not marker.is_file(follow_symlinks=False):
@@ -171,6 +172,9 @@ def build_script_share(target: Path) -> float:
             # Legacy: the fingerprint directory is named for its ``build``
             # sibling, and both are the unit's.
             units |= {run, run.parent.parent / "build" / run.name}
+
+    # A unit root that is a link, or lies past one, would count files elsewhere.
+    units = {unit for unit in units if unit.resolve() == unit}
 
     def size(directory: Path) -> int:
         """Add up the regular files below a directory.

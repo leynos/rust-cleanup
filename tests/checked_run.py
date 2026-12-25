@@ -5,6 +5,8 @@ are here.
 """
 
 import asyncio
+import signal
+import threading
 import typing as typ
 
 if typ.TYPE_CHECKING:
@@ -23,9 +25,8 @@ async def _within(
 ) -> CommandResult:
     """Await a command's run, and stop waiting for it past ``limit`` seconds.
 
-    A cancelled cuprum 0.1.0 run ends its child and then reads both pipes to
-    their end, which a descendant holding one can put off without limit. A
-    second cancellation stops that reading.
+    A cancelled cuprum 0.1.0 run reads both pipes to their end, which a
+    descendant can put off without limit; a second cancellation stops that.
 
     Returns
     -------
@@ -64,23 +65,37 @@ def _run_loop(
 ) -> CommandResult:
     """Run ``waiting`` in a loop of its own, which closes without waiting.
 
-    ``asyncio.run`` cancels and awaits whatever is left as it closes, so a run
-    that would not end could hold it for ever.
+    ``asyncio.run`` awaits whatever is left as it closes. As it does, an
+    interrupt cancels the run, so it cannot land inside a child's spawning.
 
     Returns
     -------
     CommandResult
         What ``waiting`` gave.
+
+    Raises
+    ------
+    KeyboardInterrupt
+        Once the run an interrupt cancelled has ended.
+    asyncio.CancelledError
+        If the run was cancelled otherwise.
     """
     loop = asyncio.new_event_loop()
     main = loop.create_task(waiting)
+    usual = signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    if usual and threading.current_thread() is threading.main_thread():
+        loop.add_signal_handler(signal.SIGINT, main.cancel)
     try:
         return loop.run_until_complete(main)
+    except asyncio.CancelledError:
+        if main.cancelling():  # which only the interrupt has asked for
+            raise KeyboardInterrupt from None
+        raise
     finally:
-        if not main.done():  # interrupted: end the child before leaving
+        if not main.done():  # something else broke out of the loop
             main.cancel()
             loop.run_until_complete(asyncio.wait({main}, timeout=ALLOWANCE))
-        loop.close()
+        loop.close()  # which puts the usual SIGINT handler back
 
 
 def run_checked(
@@ -94,12 +109,9 @@ def run_checked(
 
     Output is captured, or with ``echo`` streamed to this process instead. Past
     ``timeout`` the child is terminated, then killed, and the call returns even
-    if a descendant still holds its output. The descendant is not signalled and
-    may outlive the call.
-
-    The call returns within ``timeout`` plus :data:`ALLOWANCE` (4) seconds, give
-    or take the scheduling of this process. A run still unfinished then is left
-    behind, not awaited.
+    if a descendant, not signalled, still holds its output: within ``timeout``
+    plus :data:`ALLOWANCE` (4) seconds, scheduling apart. A run still
+    unfinished then is left behind.
 
     Returns
     -------

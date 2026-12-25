@@ -325,15 +325,16 @@ Desk decisions, 2026-12-24.
 - D30. (2026-12-25, desk) Formal review of 436af03. A dry run does refresh
   some access times of a fallback-admitted target, so that part of the dry-run
   criterion is split into roadmap 1.2.3, which needs the `O_NOATIME` read of
-  2.1.2; the design says the same. `checked_run` now returns at its deadline
-  when a descendant holds a pipe, by cancelling cuprum's run a second time; the
-  descendant is not signalled. The share under run units now counts a legacy
-  unit's fingerprint directory, and follows no link to a marker or a file. The
-  share the design quotes came from a one-off script whose sample was not kept,
-  and it omitted legacy fingerprint bytes. On the targets holding that layout
-  today, not the lost sample, counting them moves a share by at most 0.019
-  percentage points, below the precision quoted, so the figure stands without
-  being measured again. The script counted no link.
+  2.1.2; the design says the same. `checked_run` now returns within its
+  deadline plus four seconds when a descendant holds a pipe, by cancelling
+  cuprum's run a second time (D32); the descendant is not signalled. The share
+  under run units now counts a legacy unit's fingerprint directory, and follows
+  no link to a marker or a file. The share the design quotes came from a
+  one-off script whose sample was not kept, and it omitted legacy fingerprint
+  bytes. On the targets holding that layout today, not the lost sample,
+  counting them moves a share by at most 0.019 percentage points, below the
+  precision quoted, so the figure stands without being measured again. The
+  script counted no link.
 - D31. (2026-12-25, desk) The test limits are 720 net lines for `EP-M1`, whose
   installer tests, witness fixture and cause checks the review added, and 2,400
   for `EP-M2`; files stay at 22. Each difference label is now checked against
@@ -345,6 +346,15 @@ Desk decisions, 2026-12-24.
   seconds: two cancellations of two seconds each, then the run is left behind.
   It drives an event loop of its own, because `asyncio.run` awaits whatever is
   left as it closes; it therefore ends the child itself on an interrupt.
+- D33. (2026-12-25, desk) The share counts nothing through a linked directory:
+  a unit root that is a link, or lies past one, is left out. The one-off script
+  behind the quoted share listed files with `find`, which follows no link, so
+  neither that figure nor the 0.019-point bound changes. A corpus cause is now
+  looked for in the difference's own profile. A linked target is measured as
+  the directory it names.
+- D34. (2026-12-25, desk) While `run_checked` runs, an interrupt cancels the
+  run instead of raising where the loop happens to be, which could leave a
+  child that was still being spawned. The full test run failed once that way.
 
 ## Outcomes & retrospective
 

@@ -299,3 +299,28 @@ def test_an_unmatched_mount_stops_the_run_before_any_sweep(
     refused_run("no single mountinfo entry")
 
     assert not swept, "a sweep ran first"
+
+
+@pytest.mark.parametrize(
+    ("fingerprint", "linked", "expected"),
+    [
+        (".fingerprint/a-0123456789abcdef", "build/a-0123456789abcdef", 0.25),
+        (".fingerprint/a-0123456789abcdef", "build", 0.25),
+        ("build/a/0123456789abcdef/fingerprint", "build/a/0123456789abcdef", 0.0),
+    ],
+)
+def test_nothing_is_counted_through_a_linked_directory(
+    fingerprint: str, linked: str, expected: float, tmp_path: Path
+) -> None:
+    """A unit root that is a link, or lies past one, leads out of the target."""
+    target, outside = tmp_path / "outside/../target", tmp_path / "outside"
+    for held in ("a-0123456789abcdef", "fingerprint"):
+        (outside / held).mkdir(parents=True)
+        (outside / held / "run-build-script-x").write_bytes(b"x" * 1000)
+    (target / "debug" / linked).parent.mkdir(parents=True)
+    (target / "debug" / linked).symlink_to(outside)
+    (target / "debug/other").write_bytes(b"x" * 30)
+    if linked not in fingerprint:
+        (target / "debug" / fingerprint).mkdir(parents=True)
+        (target / "debug" / fingerprint / "run-build-script-x").write_bytes(b"x" * 10)
+    assert baseline.build_script_share(target) == pytest.approx(expected), "share"

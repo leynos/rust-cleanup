@@ -52,11 +52,13 @@ def _shows(tree: dict, path: str, label: str) -> bool:
         ``False`` too for a label with no check.
     """
     found = re.search(r"-([0-9a-f]{16})(?![0-9a-f])", path)
-    # The fingerprint directory of the entry's hash, and what is in it.
-    printed = re.compile(rf"\.fingerprint/[^/]*-{found[1] if found else ''}(/|$)")
+    # The fingerprint directory of the entry's hash in its own profile.
+    profile = re.split(r"/(?:\.fingerprint|build|deps|native)/|/[^/]*$", path)[0]
+    printed = re.compile(
+        rf"^{re.escape(profile)}/\.fingerprint/[^/]*-{found[1] if found else ''}(/|$)"
+    )
     ages = [age for name, age in tree["files"].items() if printed.search(name)]
     empty = any(map(printed.search, tree.get("empty_directories", ())))
-    stale = support.CORPUS["stale_after_days"]
     match label:
         case "orphan":
             return not ages and not empty
@@ -64,7 +66,8 @@ def _shows(tree: dict, path: str, label: str) -> bool:
             return empty and not ages
         case "newer-mtime":
             old_then_written = [a for a in ages if isinstance(a, list)]
-            return any(read > stale >= wrote for read, wrote in old_then_written)
+            limit = support.CORPUS["stale_after_days"]
+            return any(read > limit >= wrote for read, wrote in old_then_written)
         case "nested-target-root":
             inside = PurePosixPath(path).parents[:-1]
             return any(f"{p}/.rustc_info.json" in tree["files"] for p in inside)
@@ -96,6 +99,18 @@ def test_a_cause_is_not_shown_by_a_tree_without_it(label: str) -> None:
     files = {unit: 5, "debug/.fingerprint/p-0123456789abcdef/lib-p": 5}
 
     assert not _shows({"files": files}, unit, label), "shown without its cause"
+
+
+def test_a_cause_is_looked_for_in_its_own_profile() -> None:
+    """Another profile's fingerprint of the same hash shows nothing here."""
+    other = "release/.fingerprint/p-0123456789abcdef"
+    here, there = (f"{p}/deps/libp-0123456789abcdef.rlib" for p in ("debug", "release"))
+    written = {"files": {f"{other}/lib-p": [5, 1]}}
+    emptied = {"files": {}, "empty_directories": [other]}
+    for tree, label in ((written, "newer-mtime"), (emptied, "empty-fingerprint")):
+        assert _shows(tree, there, label), f"{label}: not shown in its profile"
+        assert not _shows(tree, here, label), f"{label}: shown across profiles"
+    assert _shows(written, here, "orphan"), "another profile's fingerprint counted"
 
 
 def test_every_label_is_used() -> None:
