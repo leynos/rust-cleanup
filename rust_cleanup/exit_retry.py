@@ -7,12 +7,20 @@ milliseconds, longer under load, the process is neither readable nor
 established as ended, and one such process makes a snapshot uncertain, which
 keeps every target.
 
-So a process with no ``cwd`` link that could not be inspected is set aside
-until the rest of the table has been read, and then inspected again from the
-beginning: one that has execed in the meantime is read as what it now is. One
-still unsettled is retried after each of :data:`PAUSES`, which the whole
-snapshot shares. What never settles, such as a main thread that left its
-workers running, stays uncertain.
+The same exit shows earlier too. ``do_exit()`` runs ``exit_mm()`` before it
+takes the files and the directory away. Without memory nothing says a task is
+dumpable, so ``/proc`` gives its ``environ`` to root and refuses the user, and
+an inspection that read the command line a moment before fails. The command
+line then reads empty, which the inspection accepts beside a refused
+environment.
+
+So a process that could not be inspected, and has no ``cwd`` link or no memory,
+is set aside until the rest of the table has been read, and then inspected again
+from the beginning: one that has execed in the meantime is read as what it now
+is. One still unsettled is retried after each of :data:`PAUSES`, which the whole
+snapshot shares. What never settles, such as a main thread that left its workers
+running, stays uncertain. A live process that is merely not dumpable also
+refuses its ``environ``, but it has memory, so it is uncertain at once.
 """
 
 import contextlib
@@ -31,6 +39,53 @@ if typ.TYPE_CHECKING:
 PAUSES = (0.0, 0.002, 0.004, 0.008, 0.016)
 
 
+@contextlib.contextmanager
+def _held(process: Path, reader: ProcReader) -> cabc.Generator[int]:
+    """Open a process directory and close it again.
+
+    Yields
+    ------
+    int
+        The descriptor.
+    """
+    descriptor = reader.open_directory(process, None)
+    try:
+        yield descriptor
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
+
+
+def caught_exiting(process: Path, reader: ProcReader = KERNEL) -> bool:
+    """Return whether a failed inspection of ``process`` is worth repeating.
+
+    Returns
+    -------
+    bool
+        Whether it shows that it has begun to exit, by either sign.
+    """
+    return lacks_cwd_link(process, reader) or lacks_memory(process, reader)
+
+
+def lacks_memory(process: Path, reader: ProcReader = KERNEL) -> bool:
+    """Return whether ``process`` has no address space.
+
+    Returns
+    -------
+    bool
+        ``True`` only when the command line reads empty and every field of
+        ``statm`` reads zero.
+    """
+    try:
+        with _held(process, reader) as descriptor:
+            if reader.read_file(descriptor, "cmdline"):
+                return False
+            pages = reader.read_file(descriptor, "statm").split()
+    except OSError:
+        return False
+    return set(pages) == {b"0"}
+
+
 def lacks_cwd_link(process: Path, reader: ProcReader = KERNEL) -> bool:
     """Return whether the main thread of ``process`` has no working directory.
 
@@ -40,18 +95,13 @@ def lacks_cwd_link(process: Path, reader: ProcReader = KERNEL) -> bool:
         ``True`` only when reading the link fails with ``ENOENT``.
     """
     try:
-        descriptor = reader.open_directory(process, None)
+        with _held(process, reader) as descriptor:
+            try:
+                reader.read_link(descriptor, "cwd")
+            except FileNotFoundError:
+                return True
     except OSError:
         return False
-    try:
-        reader.read_link(descriptor, "cwd")
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    finally:
-        with contextlib.suppress(OSError):
-            os.close(descriptor)
     return False
 
 

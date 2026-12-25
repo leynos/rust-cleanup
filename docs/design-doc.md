@@ -423,18 +423,27 @@ not offer: two unlisted threads calling `execve` in turn within one judgement
 is accepted. A pid that no longer exists is also gone. Everything else,
 including a descriptor that cannot be opened, stays uncertain.
 
+The same exit shows earlier. `exit_mm()` runs before the files and directory
+are given up, and a task without memory has its `environ` owned by root, so an
+inspection that read the command line a moment before is refused it. The
+command line then reads empty, and a second look accepts that: it records the
+working directory and no arguments. A process is taken for this only when its
+command line is empty and every field of `statm` is zero. A refused `environ`
+alone never counts: a live process of the user that is not dumpable refuses it
+too, keeps its memory, and stays uncertain without a pause.
+
 A process caught in the middle of exiting is neither: its `cwd` link is already
 gone, while a thread not yet marked as exiting reads as running, or the thread
 count is not yet covered. It lasts milliseconds, longer under load, and would
-make the whole snapshot uncertain. Such a process, one with no `cwd` link that
-could not be inspected, is set aside until the rest of the table has been read
-and then inspected again from the beginning, so one that has called `execve` is
-read as what it now is. One still unsettled is retried after pauses of 2, 4, 8
-and 16 ms, shared by every such process in the snapshot. What never settles,
-such as a main thread that left its workers running, stays uncertain, and adds
-the 30 ms of pauses, about 40 ms in all as measured, to each snapshot it is in.
-A deleted working directory still has a link, so it is not retried, and no
-pause follows once the snapshot is uncertain for another reason.
+make the whole snapshot uncertain. A process that could not be inspected, and
+has no `cwd` link or no memory, is set aside until the rest of the table has
+been read and then inspected again from the beginning, so one that has called
+`execve` is read as what it now is. One still unsettled is retried after pauses
+of 2, 4, 8 and 16 ms, shared by every such process in the snapshot. What never
+settles, such as a main thread that left its workers running, stays uncertain,
+and adds the 30 ms of pauses, about 40 ms in all as measured, to each snapshot
+it is in. A deleted working directory still has a link, so it is not retried,
+and no pause follows once the snapshot is uncertain for another reason.
 
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe

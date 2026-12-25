@@ -5,6 +5,7 @@ milliseconds nothing can say that it has. Each case changes the process table
 while the snapshot waits.
 """
 
+import errno
 import os
 import shutil
 import typing as typ
@@ -156,4 +157,122 @@ def test_only_a_missing_link_counts_as_missing(
     reader = KERNEL._replace(read_link=read_link)
 
     assert exit_retry.lacks_cwd_link(process, reader) is absent, "misread"
+    assert len(list(Path("/proc/self/fd").iterdir())) == held, "left open"
+
+
+def _building(table: Path, statm: bytes = b"900 80 40 1 0 60 0\n") -> Path:
+    """Write a live build working under ``table / "work"``.
+
+    Returns
+    -------
+    pathlib.Path
+        The process entry.
+    """
+    work = table / "work" / "target"
+    work.mkdir(parents=True)
+    process = table / "proc" / support.PID
+    process.mkdir(parents=True)
+    entries = {
+        "comm": b"cargo\n",
+        "cmdline": b"cargo\0build\0",
+        "environ": b"",
+        "statm": statm,
+    }
+    for name, content in entries.items():
+        (process / name).write_bytes(content)
+    (process / "cwd").symlink_to(work.parent)
+    return process
+
+
+def _refuse_environ(
+    monkeypatch: pytest.MonkeyPatch,
+    first: cabc.Callable[[], object] = lambda: None,
+) -> None:
+    """Refuse every read of an ``environ``, doing ``first`` before each."""
+    read_bytes = Path.read_bytes
+
+    def refusing(path: Path) -> bytes:
+        """Read, or refuse an environment.
+
+        Returns
+        -------
+        bytes
+            The content.
+
+        Raises
+        ------
+        PermissionError
+            For an ``environ``.
+        """
+        if path.name != "environ":
+            return read_bytes(path)
+        first()
+        raise PermissionError(errno.EACCES, "refused")
+
+    monkeypatch.setattr(Path, "read_bytes", refusing)
+
+
+def test_a_build_that_has_lost_its_memory_is_read_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``do_exit()`` drops the memory before the directory and the files."""
+    process = _building(tmp_path)
+
+    def exit_mm() -> None:
+        """Leave what a process without memory shows."""
+        (process / "cmdline").write_bytes(b"")
+        (process / "statm").write_bytes(b"0 0 0 0 0 0 0\n")
+
+    _refuse_environ(monkeypatch, exit_mm)
+
+    detector, pauses = _snapshot(process.parent)
+
+    assert not detector.uncertain, "an exit under way kept every target"
+    assert pauses == [0.0], f"not settled at the first fresh look: {pauses}"
+    target = tmp_path / "work" / "target"
+    assert detector.detect(target) is BuildStatus.ACTIVE, "its directory was lost"
+
+
+def test_a_live_build_that_refuses_its_environment_stays_uncertain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process that is not dumpable still has its memory: no wait for it."""
+    process = _building(tmp_path)
+    _refuse_environ(monkeypatch)
+
+    detector, pauses = _snapshot(process.parent)
+
+    assert detector.uncertain, "a refused environment was taken for an exit"
+    assert not pauses, f"the snapshot waited: {pauses}"
+
+
+@pytest.mark.parametrize(
+    ("command_line", "statm", "lacking"),
+    [
+        (b"", b"0 0 0 0 0 0 0\n", True),
+        (b"cargo\0", b"0 0 0 0 0 0 0\n", False),
+        (b"", b"900 80 40 1 0 60 0\n", False),
+        (b"", b"", False),
+        (b"", None, False),
+        (None, b"0 0 0 0 0 0 0\n", False),
+    ],
+    ids=["gone", "has-arguments", "has-pages", "empty", "no-statm", "no-cmdline"],
+)
+def test_memory_is_lacking_only_on_both_signs(
+    tmp_path: Path,
+    command_line: bytes | None,
+    statm: bytes | None,
+    *,
+    lacking: bool,
+) -> None:
+    """An empty command line and no pages; anything less is not evidence."""
+    process = _building(tmp_path)
+    for name, content in (("cmdline", command_line), ("statm", statm)):
+        if content is None:
+            (process / name).unlink()
+        else:
+            (process / name).write_bytes(content)
+    held = len(list(Path("/proc/self/fd").iterdir()))
+
+    assert exit_retry.lacks_memory(process) is lacking, "misread"
     assert len(list(Path("/proc/self/fd").iterdir())) == held, "left open"

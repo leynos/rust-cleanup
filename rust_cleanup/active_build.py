@@ -25,7 +25,7 @@ import time
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.exit_retry import lacks_cwd_link, settle
+from rust_cleanup.exit_retry import caught_exiting, settle
 from rust_cleanup.path_resolution import shared_resolver
 from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
@@ -164,7 +164,7 @@ class ProcActiveBuildDetector:
             # entry is looked up again.
             if look_up_entry(process) is Presence.GONE:
                 return False
-            if lacks_cwd_link(process):
+            if caught_exiting(process):
                 return True
             self._uncertain = True
             return False
