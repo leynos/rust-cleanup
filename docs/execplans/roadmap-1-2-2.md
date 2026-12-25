@@ -290,7 +290,10 @@ Desk decisions, 2026-12-24.
   and 101 snapshots, and removed 100, 0 and 99 of 100 targets; the second kept
   all 100 as `active-build` after its only snapshot, the planning one. A run
   that removes nothing is now accepted only when that snapshot is recorded as
-  uncertain.
+  uncertain. After #93 landed, which changes how process inspection resolves
+  paths, the baseline was run again on 50ec964, which includes it, and
+  appended: 100, 99 and 98 removed, no uncertain planning snapshot, 0, 1 and 2
+  in the deletion pass.
 - D26. (2026-12-25, desk) Known remainder, left for production work: in one case
   observed by the desk, 1 of 1,825 snapshots was uncertain because a
   multi-threaded linker caught mid-exit had lost its working directory and was
