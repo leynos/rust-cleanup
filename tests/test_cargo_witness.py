@@ -10,7 +10,7 @@ import typing as typ
 
 import cargo_witness_support as support
 import pytest
-from cargo_witness_profile import lock_names
+from cargo_witness_profile import layout_of, lock_names
 
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.artefact_vocabulary import CERTIFIED_LOCKS as LOCKS
@@ -81,9 +81,7 @@ def test_layout_and_lock_names(row: dict) -> None:
         crate.cargo("check")
         after_check = lock_names(profile)
         crate.cargo("build")
-        per_unit = any(profile.glob("build/*/*/fingerprint"))
-        layout = "legacy" if (profile / ".fingerprint").is_dir() else None
-        layout = layout or ("per-unit" if per_unit else "unknown")
+        layout = layout_of(profile)
 
         assert after_check == set(support.EVERY_ROW["locks_after_check"]), (
             support.advice(version)
@@ -102,8 +100,10 @@ def test_a_cargo_without_the_build_lock_is_unsupported(seen: dict) -> None:
     with support.probe_crate(support.require(seen["cargo"])) as crate:
         crate.cargo("build")
         present = lock_names(crate.profile())
+        layout = layout_of(crate.profile())
 
     assert present == set(seen["locks"]), "lock names differ"
+    assert layout == seen["layout"], "layout differs"
     assert (
         vocabulary.lock_file_shortfall(frozenset(present), LOCKS)
         is vocabulary.PreservationReason.GUARD_LOCK_MISSING

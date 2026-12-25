@@ -24,6 +24,19 @@ def lock_names(profile: Path) -> set[str]:
     return {path.name for path in profile.glob(".cargo*lock")}
 
 
+def layout_of(profile: Path) -> str:
+    """Name a built profile's layout.
+
+    Returns
+    -------
+    str
+        ``legacy``, ``per-unit``, or ``unknown``.
+    """
+    if (profile / ".fingerprint").is_dir():
+        return "legacy"
+    return "per-unit" if any(profile.glob("build/*/*/fingerprint")) else "unknown"
+
+
 def snapshot(directory: Path) -> Snapshot:
     """Record every entry below ``directory`` except the lock files.
 

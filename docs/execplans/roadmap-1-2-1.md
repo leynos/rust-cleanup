@@ -224,14 +224,14 @@ Approved by the desk under delegated authority, 2026-12-24.
 - D14. (2026-12-25, desk) The test limit is 2,050 net lines, for the third
   assessment: the profile as it was under each blocking single lock, and member
   parents opened by handle with its directed test.
-- D15. (2026-12-25, desk) Accepted deviation. Counted against `main`, which is
-  the base since roadmap 1.1.2 merged, excluding this file: 19 files (limit
-  14); 9 net lines of production code (limit 40); 2,203 of test and harness
-  code (limit 2,250); 241 of data, configuration and workflow files (limit
+- D15. (2026-12-25, desk) Accepted deviation. Counted against `main` at
+  `d0b47ac`, which holds roadmap 1.1.2 and #87, excluding this file: 19 files
+  (limit 14); 9 net lines of production code (limit 40); 2,258 of test and
+  harness code (see D17); 241 of data, configuration and workflow files (limit
   250); and 223 of other documentation (limit 120). The files and documentation
   overruns come from what review asked for after approval: ADR 001 amendment A3
   and its design and roadmap text, and test modules split by what they witness.
-  Mount protection is already in `main` and is not in these figures.
+  Code already in `main` is not in these figures.
 - D16. (2026-12-25, desk) The test limit is 2,100 net lines, for the fourth
   assessment: two directed tests, one component-wise helper, and `identity()`
   and the lock opens going through handles.
@@ -249,7 +249,7 @@ Approved by the desk under delegated authority, 2026-12-24.
 All three milestones are complete. Five Cargo versions have certified rows,
 1.94.1 is shown unsupported, and 413 witness cases pass with 2 skipped by
 design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
-runs on the pull request. Test and harness code is 2,203 net lines, within D17.
+runs on the pull request. Test and harness code is 2,258 net lines (D17).
 
 ## Context and orientation
 

@@ -80,8 +80,8 @@ class GroupState(enum.StrEnum):
 class LockSet:
     """Lock names of a profile guard.
 
-    Required locks must exist; conditional locks are taken when present. No
-    certified set is defined here: roadmap task 1.2.1 records it.
+    Required locks must exist; conditional locks are taken when present.
+    ``CERTIFIED_LOCKS`` is the certified set.
     """
 
     required: frozenset[str]

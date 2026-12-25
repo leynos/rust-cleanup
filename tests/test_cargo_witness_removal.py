@@ -36,8 +36,8 @@ def _workspace(row: dict, crate: support.Crate, command: tuple[str, ...]) -> lis
     found = removal.units(crate.profile())
     # Every claimed kind must be here before a loop over them can prove anything.
     built = support.EVERY_ROW["partial_removal"]["kinds_built"][command[0]]
-    missing = set(built) - {unit.kind for unit in found}
-    assert not missing, f"{command[0]} built no {missing}"
+    kinds = {unit.kind for unit in found}
+    assert kinds == set(built), f"{command[0]} built {kinds}"
     return found
 
 
