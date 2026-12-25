@@ -26,8 +26,8 @@ The answer is a :class:`Liveness`, so that a process seen running and one that
 could not be read are never the same value. Only :attr:`Liveness.ENDED` means
 gone. ``proc_inspection.read_process_location`` asks :func:`judge_process` about
 a build whose working directory cannot be resolved, and
-``active_build.ProcActiveBuildDetector`` asks :func:`judge_entry` whether a
-process whose inspection failed is still there. Every read of ``/proc`` goes
+``active_build.ProcActiveBuildDetector`` asks :func:`look_up_entry` whether
+a process whose inspection failed is still there. Every read of ``/proc`` goes
 through a :class:`ProcReader`, which a test replaces to change a process
 between one read and the next.
 """
@@ -45,6 +45,7 @@ if typ.TYPE_CHECKING:
 
 PF_EXITING = 0x00000004
 _KILL_MASK = 1 << (signal.SIGKILL - 1)
+_PENDING_MASKS = (b"SigPnd:", b"ShdPnd:")
 _DEAD_STATES = frozenset({"Z", "X"})
 # Fields of ``stat`` counted from the state, which follows the command name.
 _STATE, _FLAGS, _THREADS = 0, 6, 17
@@ -69,6 +70,24 @@ class Liveness(enum.Enum):
 
     ENDED = "ended"
     RUNNING = "running"
+    UNKNOWN = "unknown"
+
+
+class Presence(enum.Enum):
+    """Whether a process still has an entry, whatever its threads are doing.
+
+    Attributes
+    ----------
+    GONE
+        The lookup reported that there is no such entry.
+    PRESENT
+        There is an entry. Its process may be running or may have exited.
+    UNKNOWN
+        The lookup failed in another way.
+    """
+
+    GONE = "gone"
+    PRESENT = "present"
     UNKNOWN = "unknown"
 
 
@@ -175,12 +194,21 @@ def _kill_is_pending(reader: ProcReader, task: int) -> bool:
     -------
     bool
         Whether either pending mask holds it.
+
+    Raises
+    ------
+    ValueError
+        If ``status`` does not hold both masks.
     """
-    return any(
-        int(line.split()[1], 16) & _KILL_MASK
+    masks = [
+        int(line.split()[1], 16)
         for line in reader.read_file(task, "status").splitlines()
-        if line.startswith((b"SigPnd:", b"ShdPnd:"))
-    )
+        if line.startswith(_PENDING_MASKS)
+    ]
+    if len(masks) != len(_PENDING_MASKS):
+        msg = "a pending signal mask is missing"
+        raise ValueError(msg)
+    return any(mask & _KILL_MASK for mask in masks)
 
 
 def _has_ended_thread(reader: ProcReader, task: int) -> bool | None:
@@ -290,10 +318,8 @@ def _judge_threads(
     return Liveness.UNKNOWN
 
 
-def judge_entry(process: Path, reader: ProcReader = KERNEL) -> Liveness:
+def look_up_entry(process: Path, reader: ProcReader = KERNEL) -> Presence:
     """Say whether the process entry itself is still there.
-
-    Nothing about its threads is judged.
 
     Parameters
     ----------
@@ -304,17 +330,16 @@ def judge_entry(process: Path, reader: ProcReader = KERNEL) -> Liveness:
 
     Returns
     -------
-    Liveness
-        ``ENDED`` only when looking it up reports that there is no such entry,
-        and otherwise ``UNKNOWN``.
+    Presence
+        ``GONE`` only when the lookup reports that there is no such entry.
     """
     try:
         reader.look_up(process)
     except _REAPED:
-        return Liveness.ENDED
+        return Presence.GONE
     except OSError:
-        return Liveness.UNKNOWN
-    return Liveness.UNKNOWN
+        return Presence.UNKNOWN
+    return Presence.PRESENT
 
 
 def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
@@ -361,6 +386,7 @@ def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
                 return Liveness.RUNNING
             return _judge_threads(reader, entry, hold)
     except _REAPED:
-        return judge_entry(process, reader)
+        gone = look_up_entry(process, reader) is Presence.GONE
+        return Liveness.ENDED if gone else Liveness.UNKNOWN
     except OSError, ValueError, IndexError:
         return Liveness.UNKNOWN

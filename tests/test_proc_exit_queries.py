@@ -17,9 +17,10 @@ from rust_cleanup import active_build, proc_inspection
 from rust_cleanup.proc_exit import (
     KERNEL,
     Liveness,
+    Presence,
     ProcReader,
-    judge_entry,
     judge_process,
+    look_up_entry,
 )
 
 if typ.TYPE_CHECKING:
@@ -75,6 +76,32 @@ def _refusing(name: str, code: int, field: str) -> ProcReader:
     return KERNEL._replace(**{field: typ.cast("typ.Any", refuse)})
 
 
+def _status_without(field: bytes) -> ProcReader:
+    """Return a reader whose ``status`` files lack the line of ``field``.
+
+    Returns
+    -------
+    ProcReader
+        The reader, the same as the kernel's for every other file.
+    """
+
+    def read(directory: int, name: str) -> bytes:
+        """Read a file, leaving the one line out of ``status``.
+
+        Returns
+        -------
+        bytes
+            The content.
+        """
+        content = KERNEL.read_file(directory, name)
+        if name != "status":
+            return content
+        kept = content.splitlines(keepends=True)
+        return b"".join(line for line in kept if not line.startswith(field))
+
+    return KERNEL._replace(read_file=read)
+
+
 def _open_descriptors() -> int:
     """Return how many descriptors this process holds.
 
@@ -98,6 +125,8 @@ def _open_descriptors() -> int:
         KERNEL._replace(list_directory=_fails(errno.EIO)),
         KERNEL._replace(read_file=lambda _directory, _name: b"nonsense"),
         KERNEL._replace(read_file=lambda _directory, _name: b"1 (a) Z"),
+        _status_without(b"SigPnd:"),
+        _status_without(b"ShdPnd:"),
         KERNEL._replace(read_file=_fails(errno.ESRCH), look_up=_fails(errno.EACCES)),
     ],
     ids=[
@@ -110,6 +139,8 @@ def _open_descriptors() -> int:
         "list-tasks",
         "malformed",
         "cut-short",
+        "no-private-mask",
+        "no-shared-mask",
         "look-up",
     ],
 )
@@ -154,9 +185,9 @@ def test_an_answer_leaves_nothing_open_or_changed(
     before, held = contents(), _open_descriptors()
 
     judged = judge_process(process)
-    entry = judge_entry(process)
+    entry = look_up_entry(process)
 
-    assert (judged, entry) == (expected, Liveness.UNKNOWN), "misjudged"
+    assert (judged, entry) == (expected, Presence.PRESENT), "misjudged"
     assert contents() == before, "a query changed the process table"
     assert _open_descriptors() == held, "a descriptor was left open"
 
@@ -164,35 +195,37 @@ def test_an_answer_leaves_nothing_open_or_changed(
 @pytest.mark.parametrize(
     ("failure", "expected"),
     [
-        (None, Liveness.UNKNOWN),
-        (errno.ENOENT, Liveness.ENDED),
-        (errno.EACCES, Liveness.UNKNOWN),
+        (None, Presence.PRESENT),
+        (errno.ENOENT, Presence.GONE),
+        (errno.ESRCH, Presence.GONE),
+        (errno.EACCES, Presence.UNKNOWN),
     ],
-    ids=["present", "missing", "refused"],
+    ids=["present", "missing", "reaped", "refused"],
 )
-def test_only_an_absent_entry_has_ended(
-    tmp_path: Path, failure: int | None, expected: Liveness
+def test_a_refused_lookup_is_neither_present_nor_gone(
+    tmp_path: Path, failure: int | None, expected: Presence
 ) -> None:
-    """A refused lookup says nothing about whether the process has gone."""
+    """It says nothing about whether the process still has an entry."""
     process = support.write_exited(tmp_path)
     reader = KERNEL if failure is None else KERNEL._replace(look_up=_fails(failure))
 
-    assert judge_entry(process, reader) is expected, "the lookup was misjudged"
+    assert look_up_entry(process, reader) is expected, "the lookup was misjudged"
 
 
+@pytest.mark.parametrize("presence", list(Presence), ids=lambda value: value.value)
 @pytest.mark.parametrize("liveness", list(Liveness), ids=lambda value: value.value)
 def test_only_an_exit_is_gone_where_a_process_is_inspected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, liveness: Liveness
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    liveness: Liveness,
+    presence: Presence,
 ) -> None:
-    """Running and unknown alike leave the snapshot uncertain."""
+    """Every other answer leaves the snapshot uncertain."""
     support.write_exited(tmp_path)
-    for module, name in (
-        (proc_inspection, "judge_process"),
-        (active_build, "judge_entry"),
-    ):
-        monkeypatch.setattr(module, name, lambda _process: liveness)
+    monkeypatch.setattr(proc_inspection, "judge_process", lambda _process: liveness)
+    monkeypatch.setattr(active_build, "look_up_entry", lambda _process: presence)
 
-    gone = liveness is Liveness.ENDED
+    gone = liveness is Liveness.ENDED or presence is Presence.GONE
     assert support.uncertain_snapshot(tmp_path) is not gone, "misread"
 
 
