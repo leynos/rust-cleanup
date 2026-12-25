@@ -72,6 +72,7 @@ def scan_roots(
     targets: list[Path] = []
     omissions: list[discovery.Omission] = []
     base_accepted: set[Path] = set()
+    leftovers: list[Path] = []
     failures = 0
     for root in roots:
         scan = discovery.scan_target_dirs(root, fallback_check, mount_check=mount_check)
@@ -79,8 +80,13 @@ def scan_roots(
         omissions.extend(scan.omissions)
         failures += scan.failures
         base_accepted |= scan.base_accepted
+        leftovers.extend(scan.leftovers)
     return discovery.DiscoveryScan(
-        tuple(targets), failures, tuple(omissions), frozenset(base_accepted)
+        tuple(targets),
+        failures,
+        tuple(omissions),
+        frozenset(base_accepted),
+        tuple(leftovers),
     )
 
 

@@ -19,8 +19,8 @@ from rust_cleanup.discovery import (
     should_skip_dir,
 )
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.filesystem import delete_directory
 from rust_cleanup.locking import advisory_lock
+from rust_cleanup.removal import delete_directory
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.sweep import cleanup_scan_roots
 

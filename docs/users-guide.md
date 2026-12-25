@@ -418,7 +418,10 @@ Status 0 does not guarantee a deletion occurred or that every attempted removal
 succeeded. Review the diagnostic `failed` count and warnings. Initial usage
 failure can preserve all candidates while returning 0. A failed usage reread
 after a deletion leaves recovery unresolved and can return 3. Deletions
-completed before an error are not rolled back.
+completed before an error are not rolled back. A stopped removal that a sweep
+cannot finish is one such failure: it leaves the status unchanged, is reported
+on standard error as `Error deleting <path>: <message>`, and is counted in the
+`failed` field of the `deletion` event.
 
 ## State, locking, and scheduling
 
@@ -592,10 +595,64 @@ service as well:
 systemctl --user stop rust-cleanup.service
 ```
 
-Cancellation cannot restore deleted output and can interrupt a recursive
-removal partway through. A later dry run or timer activation observes the host
-again rather than replaying the earlier plan. The timer under `tests/fixtures/`
-remains an acceptance-test fixture; use the examples above for installation.
+Cancellation cannot restore deleted output. A later dry run or timer activation
+observes the host again rather than replaying the earlier plan. The timer under
+`tests/fixtures/` remains an acceptance-test fixture; use the examples above
+for installation.
+
+## Stopped removals
+
+A removal renames each top-level entry of a target into a holding directory
+inside it, named `.rust-cleanup-removing-<random>`, and then deletes that.
+Cargo therefore sees each entry whole or not at all, and a removal stopped by a
+signal, a restart or an error leaves a target that the next `cargo build`
+completes. No manual step is needed.
+
+The next sweep deletes what is still held. It does so without regard to disk
+pressure or age, because no build can use held content, even when the rest of
+the target is in use again. It still looks only inside the configured scan
+roots, with the usual exclusions, takes the target's exclusive lease (a target
+in use by a leased build waits for a later sweep), and keeps anything with a
+mount inside. Each one is reported as `Finished a stopped removal`; a dry run
+reports `Would finish a stopped removal`. One that cannot be finished is
+reported on standard error as `Error deleting <path>: <message>`, naming the
+holding directory, and is tried again by the next sweep. Outside a dry run,
+finished ones are counted in `rust_cleanup_deletion_holdings_total` and failed
+ones in `rust_cleanup_deletion_failed_total`;
+`rust_cleanup_deletion_deleted_total` rises only when the target goes too. A
+dry run asks about the lease without taking it, and leaves out a leftover whose
+target is leased or cannot be asked about. A holding directory given as a scan
+root is left as it is, neither scanned nor finished, because its target lies
+outside that root. A user-created directory is left alone even if its name
+starts the same way, because a holding directory is recognized only by the
+complete marker file inside it. If a directory with that prefix or its marker
+cannot be read, the scan is incomplete: the sweep deletes nothing and reports
+the failed discovery until the directory can be read.
+
+A stop while the last directories are being removed can leave an empty target
+directory. A stop while a holding directory is being made or removed can leave
+it empty or with part of a marker. Nothing is moved into one until its marker,
+the marker's name and the directory's own name are on disk, so a directory left
+while being made holds nothing. Cargo ignores it, and no sweep deletes it for
+its name; it goes with the target when the target is next removed. The marker
+is removed only after the deletions beside it are on disk.
+
+If an entry cannot be moved, empty or not, what was already held is deleted,
+the entry and the rest stay, and the failure names it. If syncing the moves to
+disk fails, the removal stops and fails, and held content stays for a later
+sweep.
+
+On a full disk or exhausted quota the holding directory may be impossible to
+create. The cleaner then warns, naming the target, deletes what earlier stopped
+removals still hold, and beyond that only what Cargo rebuilds: unit
+fingerprints first, then incremental directories and, in the legacy layout,
+`deps`. It tries to hold the target once more, and if there is still no room it
+reports a failed removal, saying that space was freed but the target remains.
+Build script output (`OUT_DIR`) is never deleted while Cargo can see it. The
+cleaner never falls back to deleting a whole target in place.
+
+A build that takes no lease and is already running can still be broken by a
+removal.
 
 [^deployment-role]: The role is maintained outside this repository and is not
                     publicly available. The examples record its unit shape: a
@@ -649,12 +706,16 @@ The real-sweep series is filtered to `dry_run="false"` and the `completed` and
 separately on invocation activity ceasing and on the filtered real-sweep series
 ceasing to increase, both over an interval longer than the configured schedule.
 
-Use `rust_cleanup_deletion_deleted_total` for space actually freed. It is
-emitted only on the real reclamation path. The filesystem-decision `deleted`
-counter is not safe for that question: a dry run puts its planned deletions in
-the same field, and the finish record does not carry `dry_run`, so a
-reclamation query against it can report space as freed when nothing was
-deleted. That ambiguity is recorded in
+Use `rust_cleanup_deletion_deleted_total` for space actually freed. Finishing a
+stopped removal frees space too, and shows in
+`rust_cleanup_deletion_holdings_total`. Both
+`rust_cleanup_deletion_deleted_total` and
+`rust_cleanup_deletion_holdings_total` are emitted only outside a dry run, by
+reclamation and by the pass that finishes stopped removals. The
+filesystem-decision `deleted` counter is not safe for that question: a dry run
+puts its planned deletions in the same field, and the finish record does not
+carry `dry_run`, so a reclamation query against it can report space as freed
+when nothing was deleted. That ambiguity is recorded in
 [ADR 003](adr-003-statsd-metrics-export.md#known-risks-and-limitations).
 
 A run of unresolved-pressure results while the deletion counters stay near
@@ -960,6 +1021,12 @@ The runtime is importable. The stable surface is the export list of the
 `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
 invocation lock; pass a path to `advisory_lock` when overlap matters.
 
+`CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
+target, and `delete_leftover(holding, *, take_target)` finishes a
+[stopped removal](#stopped-removals), returning whether the target was removed
+too. If a caller sets `delete_directory` and not `delete_leftover`, stopped
+removals are left alone.
+
 Discovery is a query in its own right, and it is reached through
 `rust_cleanup.discovery.scan_target_dirs`. That function always returns a
 `DiscoveryScan`, whose `targets` are the discovered build-output directories,
@@ -1025,7 +1092,7 @@ inactivity cutoff.
 | Malformed-state warning                    | Inspect the state file and permissions. Moving it aside discards hysteresis history and derives fresh modes next time. |
 | State-save error after cleanup             | Correct directory permissions or storage failure; already removed targets cannot be restored by retrying.              |
 | Initial usage unavailable                  | Investigate the filesystem or mount; all its candidates are preserved until usage can be measured.                     |
-| Deletion failure                           | Inspect the reported target and error; recursive removal can have partially removed its contents.                      |
+| Deletion failure                           | Inspect the reported target and error; see [stopped removals](#stopped-removals).                                      |
 
 For implementation constraints and the remaining concurrency interval, read
 [Failure modes and limits](design-doc.md#8-failure-modes-and-limits).

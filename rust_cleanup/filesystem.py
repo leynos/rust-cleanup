@@ -1,10 +1,14 @@
-"""Filesystem adapters for capacity measurement, mount identity, and deletion.
+"""Filesystem measurement and identity adapters, and the deletion ports.
 
-These adapters are the only place where cleanup policy meets the operating
-system's view of storage: how full a filesystem is, which mounted filesystem
-backs a path, and removing a target tree. Keeping them out of
+These adapters answer how full a filesystem is, which mounted filesystem backs
+a path, and what a path's identity is. Keeping them out of
 :mod:`rust_cleanup.pressure` leaves that module a pure policy table, and lets
 the sweep inject fakes in tests without touching a real mount.
+
+Deletion itself is not here: this module only declares the ports a sweep deletes
+through. :mod:`rust_cleanup.removal` implements them, using
+:mod:`rust_cleanup.durability` for the moves, syncs and discards, and
+:mod:`rust_cleanup.freeing` when a full disk leaves no room to move anything.
 
 The measurement adapters report an unmeasurable or unidentifiable path by
 raising :class:`OSError`. Callers treat that as "unknown", which preserves
@@ -19,7 +23,6 @@ import shutil
 import stat
 import typing as typ
 
-from rust_cleanup.errors import CleanupError
 from rust_cleanup.pressure import FilesystemIdentity
 from rust_cleanup.reclaim import FileIdentity
 
@@ -45,6 +48,32 @@ class ResolvedTarget:
     path: Path
     filesystem: FilesystemIdentity
     identity: FileIdentity | None = None
+
+
+class LeftoverDeleter(typ.Protocol):
+    """Delete what one stopped removal left held.
+
+    The sweep calls it only under the target's exclusive lease, after its
+    identity and mount checks. A failure is raised as
+    :class:`~rust_cleanup.errors.CleanupError` only.
+    """
+
+    def __call__(self, holding: Path, /, *, take_target: bool) -> bool:
+        """Delete the holding directory ``holding``.
+
+        Parameters
+        ----------
+        holding : Path
+            Holding directory with a complete marker.
+        take_target : bool
+            Whether an emptied target goes too; never true for a scan root.
+
+        Returns
+        -------
+        bool
+            Whether the target was removed.
+        """
+        ...
 
 
 class DirectoryDeleter(typ.Protocol):
@@ -281,29 +310,3 @@ def resolve_target(target: Path, identity_getter: IdentityGetter) -> TargetResol
         # the target is preserved rather than planned under a stale policy.
         return TargetResolution(None, UNRESOLVED_INSPECTION)
     return TargetResolution(ResolvedTarget(canonical, filesystem, identity), None)
-
-
-def delete_directory(directory: Path) -> bool:
-    """Delete a directory tree or raise :class:`CleanupError` on failure.
-
-    Parameters
-    ----------
-    directory : Path
-        Target directory to remove.
-
-    Returns
-    -------
-    bool
-        ``True`` when the directory was removed.
-
-    Raises
-    ------
-    CleanupError
-        If the directory cannot be removed.
-    """
-    try:
-        shutil.rmtree(directory)
-    except (OSError, shutil.Error) as error:
-        msg = f"failed to delete {directory}: {error}"
-        raise CleanupError(msg) from error
-    return True

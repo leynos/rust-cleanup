@@ -66,6 +66,7 @@ COUNTER_FIELDS = frozenset({
     "eligible",
     "deleted",
     "failed",
+    "holdings",
     "filesystems",
     "unknown_activity",
     "unidentified",

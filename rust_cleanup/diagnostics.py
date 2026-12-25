@@ -163,6 +163,25 @@ class FilesystemDiagnostics:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class LeftoverReport:
+    """Holding directories a sweep finished, apart from its own removals.
+
+    Attributes
+    ----------
+    removed : tuple[pathlib.Path, ...]
+        Directories deleted, or that a dry run would delete.
+    failures : tuple[DeletionFailure, ...]
+        Directories that could not be deleted.
+    targets : tuple[pathlib.Path, ...]
+        Target directories removed with their last holding directory.
+    """
+
+    removed: tuple[Path, ...] = ()
+    failures: tuple[DeletionFailure, ...] = ()
+    targets: tuple[Path, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class CleanupOutcome:
     """Aggregate result returned by one complete cleanup sweep.
 
@@ -180,6 +199,8 @@ class CleanupOutcome:
         Whether an incomplete directory scan ended the sweep before it acted.
     roots : tuple[pathlib.Path, ...]
         Effective scan roots this sweep walked.
+    leftovers : LeftoverReport
+        What became of the holding directories of stopped removals.
     omitted : int
         Candidates discovery declined, with reasons in ``omissions``.
     omissions : tuple[Omission, ...]
@@ -193,6 +214,7 @@ class CleanupOutcome:
     discovery_failed: bool = False
     roots: tuple[Path, ...] = ()
     omissions: tuple[Omission, ...] = ()
+    leftovers: LeftoverReport = dataclasses.field(default_factory=LeftoverReport)
 
     @property
     def omitted(self) -> int:
@@ -269,6 +291,14 @@ PROTECT_PATH_UNIDENTIFIED = "path-unidentified"
 DECISION_DELETED = "deleted"
 DECISION_WOULD_DELETE = "would-delete"
 DECISION_DELETION_FAILED = "deletion-failed"
+DECISION_LEFTOVER_DELETED = "leftover-deleted"
+DECISION_LEFTOVER_WOULD_DELETE = "leftover-would-delete"
+DECISION_LEFTOVER_FAILED = "leftover-deletion-failed"
+REMOVAL_DECISIONS = frozenset({
+    DECISION_LEFTOVER_DELETED,
+    DECISION_LEFTOVER_WOULD_DELETE,
+    DECISION_LEFTOVER_FAILED,
+})
 DECISION_TARGET_UNRESOLVED = "target-unresolved"
 DECISION_RECOVERY_WATERMARK = "recovery-watermark"
 

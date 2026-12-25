@@ -7,7 +7,7 @@ the moment of deletion.
 Re-reading activity and removing a directory are operating-system operations,
 so both arrive as injected ports rather than as imports: the sweep wires
 :func:`rust_cleanup.discovery.newest_mtime` and
-:func:`rust_cleanup.filesystem.delete_directory` for real runs, and tests wire
+:func:`rust_cleanup.removal.delete_directory` for real runs, and tests wire
 fakes without patching module attributes.
 """
 

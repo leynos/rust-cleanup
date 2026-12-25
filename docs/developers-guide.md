@@ -139,6 +139,16 @@ the spelling gate. Spelling uses `typos-config-builder` with scope `all`.
 `make nixie` validates the Mermaid diagrams in Markdown; it is separate from
 `make all`, so run it whenever a diagram changes.
 
+`tests/test_removal_cargo.py` builds real crates and stops their removal. It is
+opt-in: set `RUST_CLEANUP_CARGO_ACCEPTANCE=1` and give `RUST_CLEANUP_CARGO` a
+comma-separated list of Cargo toolchains (default `stable`), all of which must
+be installed, for example:
+
+```bash
+RUST_CLEANUP_CARGO_ACCEPTANCE=1 RUST_CLEANUP_CARGO=1.99.1,1.100.1 \
+  pytest tests/test_removal_cargo.py
+```
+
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
 the Python dependencies.
 
@@ -200,11 +210,27 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
-- `UsageGetter`, `IdentityGetter`, and `DirectoryDeleter` (`filesystem.py`)
-  measure used capacity, identify a backing mount, and remove one tree.
-  `delete_directory`, which the package exports, deletes without the checks
-  below, the mount check among them, and is only for callers that have made
-  them.
+- `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
+  (`filesystem.py`) measure used capacity, identify a backing mount, remove one
+  tree, and finish a stopped removal. `filesystem.py` implements the first two;
+  `removal.py` implements the deleters. A sweep given its own
+  `DirectoryDeleter` and no `LeftoverDeleter` leaves stopped removals alone.
+  `delete_directory` (`removal.py`), which the package exports, deletes without
+  the checks below, the mount check among them, and is only for callers that
+  have made them.
+- Stopped-removal boundary. `removal.py` (`delete_directory`, `finish_target`)
+  composes `durability.py` (marker, moves, directory syncs, `discard`) and
+  `freeing.py` (`free_rebuildable_space`, the full-disk policy). `holding.py`
+  recognizes holding directories: `is_holding` raises when an entry with the
+  prefix cannot be read, `entered_directories` reports such a one and keeps a
+  walk out of it, and `walk_outside_holdings` is the discovery walk.
+  `leftovers.py` (`finish_leftovers`, given a `LeftoverRequest`) finishes what
+  a removal left; `sweep_leftovers` calls it for a sweep and emits its
+  telemetry. Invariant: every reader that treats a target as build output must
+  skip a directory that is recognized as holding, and must not take one it
+  cannot read for output. The readers are `discovery.py`, `activity.py`,
+  `cargo_layout.py`, `cargo_locks.py`, `fallback_survey.py`, `removal.py` and
+  `freeing.py`.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the

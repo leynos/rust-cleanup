@@ -39,6 +39,12 @@ groups or individual artefacts; that work is proposed in the
 [technical design](design-doc.md#11-proposed-combined-target-and-artefact-cleanup)
 and is not available in this release.
 
+A removal now
+[first renames entries into a holding directory](users-guide.md#stopped-removals)
+inside the target. If it stops partway,
+[a later sweep finishes it](users-guide.md#stopped-removals). A target with
+something [mounted inside it is kept](users-guide.md#mounted-directories).
+
 ## Process-lifetime build-tree leases
 
 The same unreleased `0.1.0` version also adds the `rust-cleanup-lease` console
