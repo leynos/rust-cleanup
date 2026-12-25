@@ -233,9 +233,12 @@ Desk decisions, 2026-12-24.
   only an admitted target gets. The default baseline workload falls from 400 to
   100 targets, because removal is now durable and one run of 400 took about an
   hour on a loaded XFS disk, and three repeats are recorded. The test-code
-  limit for `EP-M2` is 1,200; it stands at 1,200. `EP-M2` now touches 14 files
-  against 12, pending a decision: the pruning witness and the removal witness
-  share one helper, which the duplication gate requires.
+  limit for `EP-M2` is 1,200; it stands at 1,200. The `noatime` record was
+  derived by hand, as the machine that wrote it has no such mount.
+- D17. (2026-12-25, desk) Plan amendment: `EP-M2` may touch fourteen files. The
+  pruning witness and the removal witness share `remove_whole`, which is better
+  than recording a duplication exception; that adds
+  `tests/cargo_removal_support.py` and `tests/test_cargo_witness_removal.py`.
 
 ## Outcomes & retrospective
 
