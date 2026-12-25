@@ -4,6 +4,7 @@ Every build start takes a lease, so publication that syncs each time makes
 each build wait for the disk.
 """
 
+import errno
 import os
 import stat
 import threading
@@ -89,10 +90,30 @@ def _assert_complete(directory: Path, unit: Path) -> None:
     assert not list(directory.glob(".*.tmp")), "a temporary was left"
 
 
-def _unreadable(sidecar: Path, _content: bytes) -> None:
-    """Leave a sidecar that cannot be opened."""
-    sidecar.write_bytes(_content)
-    sidecar.chmod(0)
+def _published(directory: Path) -> tuple[Path, Path]:
+    """Publish the sidecar of a new unit.
+
+    Returns
+    -------
+    tuple[pathlib.Path, pathlib.Path]
+        The unit and its sidecar.
+    """
+    unit = make_unit(directory, "build-tree")
+    assert lease_sidecar.publish_unit(directory, unit), "not published"
+    return unit, directory / f"{lease_sidecar.digest(unit)}.unit"
+
+
+def _assert_written_again(
+    monkeypatch: pytest.MonkeyPatch, directory: Path, unit: Path
+) -> None:
+    """Publish ``unit``, and assert that its sidecar was written and synced."""
+    calls = _counted(monkeypatch)
+
+    published = lease_sidecar.publish_unit(directory, unit)
+
+    assert published, "publication reported no sidecar"
+    assert "fsync" in calls, "what was there was relied on"
+    _assert_complete(directory, unit)
 
 
 def _linked(sidecar: Path, content: bytes) -> None:
@@ -111,7 +132,6 @@ def _linked(sidecar: Path, content: bytes) -> None:
         pytest.param(lambda sidecar, c: sidecar.write_bytes(c + b"x"), id="long"),
         pytest.param(lambda sidecar, c: sidecar.write_bytes(c[::-1]), id="other"),
         pytest.param(_linked, id="symlink"),
-        pytest.param(_unreadable, id="unreadable"),
         pytest.param(lambda sidecar, _c: os.mkfifo(sidecar), id="fifo"),
     ],
 )
@@ -125,21 +145,46 @@ def test_a_damaged_sidecar_is_written_again(
     content = os.fsencode(str(unit)) + b"\n"
     sidecar = tmp_path / f"{lease_sidecar.digest(unit)}.unit"
     damage(sidecar, content)
-    calls = _counted(monkeypatch)
 
-    published = lease_sidecar.publish_unit(tmp_path, unit)
+    _assert_written_again(monkeypatch, tmp_path, unit)
 
-    assert published, "publication reported no sidecar"
-    assert "fsync" in calls, "the repair was not synced"
-    _assert_complete(tmp_path, unit)
+
+def test_a_sidecar_that_cannot_be_read_is_written_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The open is refused here, as a mode of zero does not refuse root."""
+    unit, sidecar = _published(tmp_path)
+    real = os.open
+
+    def refusing(
+        path: str | Path, flags: int, mode: int = 0o777, *, dir_fd: int | None = None
+    ) -> int:
+        """Refuse to open the sidecar, and open anything else.
+
+        Returns
+        -------
+        int
+            The descriptor.
+
+        Raises
+        ------
+        PermissionError
+            For the sidecar.
+        """
+        if path == sidecar:
+            raise PermissionError(errno.EACCES, "refused", str(path))
+        return real(path, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "open", refusing)
+
+    _assert_written_again(monkeypatch, tmp_path, unit)
 
 
 def test_a_sidecar_of_another_owner_is_written_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Right bytes in a file that is not ours are not relied on."""
-    unit = make_unit(tmp_path, "build-tree")
-    assert lease_sidecar.publish_unit(tmp_path, unit), "not published"
+    unit, _ = _published(tmp_path)
     owner = os.geteuid()
     monkeypatch.setattr(os, "geteuid", lambda: owner + 1)
     calls = _counted(monkeypatch)
@@ -193,9 +238,7 @@ def test_a_short_read_of_a_longer_file_is_not_believed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The first part of a file being right says nothing about the rest."""
-    unit = make_unit(tmp_path, "build-tree")
-    assert lease_sidecar.publish_unit(tmp_path, unit), "not published"
-    sidecar = tmp_path / f"{lease_sidecar.digest(unit)}.unit"
+    unit, sidecar = _published(tmp_path)
     whole = sidecar.stat().st_size
     with sidecar.open("ab") as longer:
         longer.write(b"trailing")

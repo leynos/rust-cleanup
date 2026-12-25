@@ -18,6 +18,7 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup.path_resolution import shared_resolver
 from rust_cleanup.reclaim import BuildStatus
 
 if typ.TYPE_CHECKING:
@@ -220,7 +221,9 @@ def test_a_repeated_argument_is_resolved_once_in_a_snapshot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Builds name the same directories over and over."""
-    named = str(tmp_path / "shared")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    named = str(shared)
     build = _Build(str(tmp_path), [named, named], "/gone")
     table = tmp_path / "proc"
     table.mkdir()
@@ -244,6 +247,21 @@ def test_a_repeated_argument_is_resolved_once_in_a_snapshot(
     ProcActiveBuildDetector.snapshot(table)
 
     assert resolved.count(named) == 1, "the same argument was resolved again"
+
+
+def test_a_path_with_a_missing_part_is_looked_up_again(tmp_path: Path) -> None:
+    """The missing part may be there, as a link, by the next build."""
+    target = tmp_path / "worktrees" / "one" / "target"
+    target.mkdir(parents=True)
+    link = tmp_path / "link"
+    resolve = shared_resolver()
+
+    before = resolve(f"{link}/x")
+    link.symlink_to(target)
+    after = resolve(f"{link}/x")
+
+    assert before == link / "x", "a missing path was not answered as named"
+    assert after == target / "x", "an incomplete answer was shared"
 
 
 def test_a_path_that_failed_to_resolve_is_tried_again_for_each_build(

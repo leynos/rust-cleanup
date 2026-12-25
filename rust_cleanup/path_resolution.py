@@ -5,7 +5,6 @@ resolves each of them once.
 """
 
 import functools
-import os
 import typing as typ
 from pathlib import Path
 
@@ -25,11 +24,12 @@ def resolve_argument(argument: str) -> Path:
 
 
 def shared_resolver() -> cabc.Callable[[str], Path]:
-    """Return a resolver that remembers what it resolved without a failure.
+    """Return a resolver that remembers the paths it resolved in full.
 
-    :meth:`pathlib.Path.resolve` passes over a failed lookup and returns the
-    path as far as it got. That answer is given but not remembered, so the next
-    process naming the path has it looked up again.
+    :meth:`pathlib.Path.resolve` passes over a failed lookup or a missing part
+    and returns the path as far as it got. That answer is given but not
+    remembered: the next process naming the path has it looked up again, when
+    the lookup may succeed or the missing part may be there.
 
     Returns
     -------
@@ -38,27 +38,27 @@ def shared_resolver() -> cabc.Callable[[str], Path]:
     """
 
     @functools.cache
-    def resolve_fully(argument: str) -> Path:
-        """Resolve a path, raising for any failure but a missing part.
+    def in_full(argument: str) -> Path | None:
+        """Resolve a path whose every part is there.
 
         Returns
         -------
-        pathlib.Path
-            Its canonical path.
-        """
-        return Path(os.path.realpath(argument, strict=os.path.ALLOW_MISSING))
-
-    def resolve(argument: str) -> Path:
-        """Resolve a path, remembering it unless a lookup failed.
-
-        Returns
-        -------
-        pathlib.Path
-            Its canonical path.
+        pathlib.Path | None
+            Its canonical path, or ``None`` for a failure or a missing part.
         """
         try:
-            return resolve_fully(argument)
+            return Path(argument).resolve(strict=True)
         except OSError:
-            return resolve_argument(argument)
+            return None
+
+    def resolve(argument: str) -> Path:
+        """Resolve a path, from memory only if every part was there.
+
+        Returns
+        -------
+        pathlib.Path
+            Its canonical path.
+        """
+        return in_full(argument) or resolve_argument(argument)
 
     return resolve
