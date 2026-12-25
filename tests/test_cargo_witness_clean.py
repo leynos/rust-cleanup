@@ -8,6 +8,7 @@ import os
 import shutil
 import typing as typ
 
+import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 import removal_harness as harness
@@ -131,22 +132,23 @@ def test_a_kept_build_lock_passes_the_name_check(row: dict) -> None:
         assert not _uplifted_from_here(profile), "the signal did not change"
 
 
-def _unit(profile: Path) -> Path:
-    """Pick one unit of either layout.
+def _library(profile: Path) -> list[str]:
+    """Name the files of the crate's library unit: an edit rewrites its output.
 
     Returns
     -------
-    Path
-        Its directory of fingerprint or unit files.
+    list[str]
+        Paths relative to the profile.
     """
-    return min([*profile.glob(".fingerprint/probe-*"), *profile.glob("build/probe/*")])
+    unit = next(u for u in removal.units(profile) if u.kind == "lib")
+    return [str(path.relative_to(profile)) for path in unit.members]
 
 
 @contextlib.contextmanager
 def _held_probe_unit(
     row: dict,
 ) -> cabc.Generator[tuple[support.Crate, Path, harness.HeldUnit, dict]]:
-    """Build a crate and hold one unit of it, with its manifest.
+    """Build a crate and hold its library unit, with the unit's manifest.
 
     Yields
     ------
@@ -156,8 +158,10 @@ def _held_probe_unit(
     with support.probe_crate(support.require(row["cargo"])) as crate:
         crate.cargo("build")
         profile = crate.profile()
-        with harness.held_unit(profile, _unit(profile), ALL) as unit:
-            yield crate, profile, unit, harness.manifest(unit.directory)
+        with harness.held_unit(profile, profile, ALL) as unit:
+            names = _library(profile)
+            members = {n: harness.identity(n, unit.directory) for n in names}
+            yield crate, profile, unit, members
 
 
 def _assert_nothing_removed(
@@ -194,6 +198,7 @@ def test_full_clean_leaves_the_new_build_alone(row: dict) -> None:
 def test_interrupted_clean_is_caught_by_the_lock_check(row: dict) -> None:
     """The directory survives, so the handle still reaches the new build."""
     with _held_probe_unit(row) as (crate, profile, unit, members):
+        before = harness.contents(unit.directory, members)
         for name in ALL:
             (profile / name).unlink()
         shutil.rmtree(profile / "incremental", ignore_errors=True)
@@ -202,8 +207,10 @@ def test_interrupted_clean_is_caught_by_the_lock_check(row: dict) -> None:
         built = snapshot(profile)
 
         _assert_nothing_removed(unit, members, profile, built)
-        assert harness.manifest(unit.directory) != members, "no new file is here"
-        # Without any check the handle reaches the new build's files.
-        for name in harness.manifest(unit.directory):
+        after = harness.contents(unit.directory, _library(profile))
+        rewritten = harness.written(before, after)
+        assert rewritten, "the new build wrote nothing the handle reaches"
+        # Without any check the handle deletes the new build's files.
+        for name in rewritten:
             os.unlink(name, dir_fd=unit.directory)
-        assert snapshot(profile) != built, "the hazard did not arise"
+        assert not any((profile / n).exists() for n in rewritten), "no hazard"

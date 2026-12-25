@@ -65,6 +65,34 @@ def manifest(directory: int) -> dict[str, Identity]:
     }
 
 
+def contents(directory: int, names: cabc.Iterable[str]) -> dict[str, bytes]:
+    """Read files below a directory handle, following no link.
+
+    Returns
+    -------
+    dict[str, bytes]
+        The bytes of each name; empty when a component is not a real directory.
+    """
+    found = {}
+    with _places(directory, names) as places:
+        for name, (parent, final) in places.items():
+            handle = os.open(final, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent)
+            with os.fdopen(handle, "rb") as file:
+                found[name] = file.read()
+    return found
+
+
+def written(before: dict[str, bytes], after: dict[str, bytes]) -> set[str]:
+    """Name the files whose bytes are not what they were, new ones included.
+
+    Returns
+    -------
+    set[str]
+        The names a build wrote; a change of time or mode alone names nothing.
+    """
+    return {name for name, held in after.items() if before.get(name) != held}
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class HeldUnit:
     """A profile whose locks are held, and one unit opened by handle."""

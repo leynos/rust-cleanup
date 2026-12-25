@@ -296,3 +296,21 @@ def test_members_go_in_path_order_whatever_order_they_are_listed(
     # Path order, not string order: "b/x" comes before "b-c".
     order = "a z b/x b-c m n fp/1 fp/2"
     assert removed == order.split(), "not in path order with groups together"
+
+
+def test_only_changed_bytes_count_as_written(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """The clean witness's premise: new times or modes are not a new file."""
+    output = profile / "unit/output"
+    before = harness.contents(unit.directory, ["output"])
+    os.utime(output, ns=(0, 0))
+    output.chmod(0o700)
+    touched = harness.contents(unit.directory, ["output"])
+
+    output.write_text("other", "utf-8")
+    (profile / "unit/new").touch()
+    after = harness.contents(unit.directory, ["output", "new"])
+
+    assert not harness.written(before, touched), "times or mode counted"
+    assert harness.written(before, after) == {"output", "new"}, "a write missed"
