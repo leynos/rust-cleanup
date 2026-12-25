@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 1,500   |
+| Test and harness | 600     | 1,600   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -254,6 +254,8 @@ Desk decisions, 2026-12-24.
   baseline names its filesystem by mount ID, before it sweeps. The recorded
   baseline is not repeated: the refusal runs before the measurement starts, the
   marker is one file beside the targets, and the sweep's own code is unchanged.
+- D20. (2026-12-25, desk) The `EP-M2` test limit is 1,600 net lines: closing
+  the second assessment's gaps with their refusal tests came to 1,534.
 
 ## Outcomes & retrospective
 

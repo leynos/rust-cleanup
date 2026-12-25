@@ -16,7 +16,6 @@ from rust_cleanup.lease_identity import LeaseIdentityError
 
 ENV_PROGRAM = "env"
 ARGUMENT_SEPARATOR = "--"
-CHDIR_FLAGS = frozenset({"-C", "--chdir"})
 _ASSIGNMENT = re.compile(r"\A[^-=][^=]*=")
 
 
