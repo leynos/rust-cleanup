@@ -62,6 +62,8 @@ def _is_published(
         return (
             stat.S_ISREG(status.st_mode)
             and status.st_uid == os.geteuid()
+            # The size too: a read may stop short of the end.
+            and status.st_size == len(content)
             and os.read(descriptor, len(content) + 1) == content
         )
     except OSError:

@@ -37,7 +37,7 @@ so an unreadable filesystem is never reported as recovered.
 import dataclasses
 import typing as typ
 
-from rust_cleanup.deletion_checks import DeletionChecks
+from rust_cleanup.deletion_checks import DeletionChecks, Protection
 from rust_cleanup.diagnostics import (
     DECISION_DELETED,
     DECISION_DELETION_FAILED,
@@ -199,6 +199,7 @@ class Reclaimer:
             outcome="failed" if plan.usage_failed else "completed",
             deleted=plan.diagnostics.deleted,
             failed=plan.diagnostics.failed,
+            uncertain_inspections=plan.diagnostics.uncertain_inspections,
             duration_ms=span.close(),
             correlation=self.correlation,
         )
@@ -255,10 +256,11 @@ class Reclaimer:
 
     def _delete_leased(self, plan: FilesystemPlan, candidate: TargetCandidate) -> None:
         """Run the remaining checks and the deletion under the held lease."""
-        reason = self._protection_reason(plan, candidate)
-        if reason is not None:
-            record_protected(plan.diagnostics, candidate, reason)
-            self._record(plan, candidate.path, reason)
+        found = self._protection(plan, candidate)
+        if found is not None:
+            plan.diagnostics.uncertain_inspections += found.inspection_incomplete
+            record_protected(plan.diagnostics, candidate, found.reason)
+            self._record(plan, candidate.path, found.reason)
             return
         try:
             self.delete_directory(candidate.path)
@@ -277,10 +279,10 @@ class Reclaimer:
         self._record(plan, candidate.path, DECISION_DELETED)
         refresh_usage(plan, self.usage_getter, warn=self.warn)
 
-    def _protection_reason(
+    def _protection(
         self, plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Return the first failed check's fixed reason, or ``None``.
+    ) -> Protection | None:
+        """Return what the first failed check found, or ``None``.
 
         The ordered check contract lives in
         :class:`~rust_cleanup.deletion_checks.DeletionChecks`; this method
@@ -289,8 +291,8 @@ class Reclaimer:
 
         Returns
         -------
-        str | None
-            The preserve reason from the first failed check, or ``None`` when
+        Protection | None
+            The finding of the first failed check, or ``None`` when
             the candidate may be deleted.
         """
         checks = DeletionChecks(
@@ -303,7 +305,7 @@ class Reclaimer:
             roots=self.roots,
             mount_check=self.mount_check,
         )
-        return checks.protection_reason(plan, candidate)
+        return checks.protection(plan, candidate)
 
     def record_outcome(self, plan: FilesystemPlan) -> None:
         """Report the recovery outcome of one completed plan.

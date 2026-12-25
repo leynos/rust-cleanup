@@ -11,13 +11,16 @@ records why it survived.
 import fcntl
 import os
 import typing as typ
+from unittest import mock
 
-from conftest import make_target
+import pytest
+from conftest import RecordingSink, make_target
 from sweep_support import inert_sweep
 
 from rust_cleanup import TARGET_DIR, sweep_discovery
 from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.cargo_locks import LOCK_NAME
+from rust_cleanup.observability import EventEmitter
 from rust_cleanup.sweep_discovery import confine_targets
 
 if typ.TYPE_CHECKING:
@@ -244,6 +247,49 @@ def test_a_build_that_starts_after_planning_is_protected_by_the_fresh_detector(
         f"the active-build reason was not recorded: {outcome.protection_reasons!r}"
     )
     assert target.exists(), "the target of a late build was deleted"
+
+
+def _answering(status: BuildStatus) -> mock.Mock:
+    """Return a detector that gives ``status`` for any target.
+
+    Returns
+    -------
+    unittest.mock.Mock
+        The scripted detector.
+    """
+    return mock.Mock(detect=mock.Mock(return_value=status))
+
+
+@pytest.mark.parametrize(
+    ("recheck", "uncertain", "deleted"),
+    [
+        pytest.param(BuildStatus.UNCERTAIN, 1, 0, id="incomplete"),
+        pytest.param(BuildStatus.ACTIVE, 0, 0, id="build"),
+        pytest.param(BuildStatus.FREE, 0, 1, id="free"),
+    ],
+)
+def test_deletion_counts_the_inspections_it_could_not_complete(
+    tmp_path: Path, recheck: BuildStatus, uncertain: int, deleted: int
+) -> None:
+    """A target kept for an incomplete re-inspection is counted apart.
+
+    Planning's inspection finds the target free each time; only the one
+    repeated before deletion differs.
+    """
+    make_target(tmp_path, "project", 1)
+    sink = RecordingSink()
+    answers = iter((BuildStatus.FREE, recheck))
+
+    inert_sweep(
+        (tmp_path,),
+        tmp_path,
+        detector_factory=lambda: _answering(next(answers)),
+        events=EventEmitter(sink=sink),
+    )
+
+    finish = sink.for_operation("deletion")[-1]
+    assert finish["uncertain_inspections"] == uncertain, finish
+    assert finish["deleted"] == deleted, finish
 
 
 class _ProtectEverything:

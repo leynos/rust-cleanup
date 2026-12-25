@@ -5,8 +5,10 @@ reference: every path resolved on its own, and containment decided through
 ``Path.parents``.
 """
 
+import atexit
 import functools
 import os
+import shutil
 import tempfile
 import typing as typ
 from pathlib import Path
@@ -57,6 +59,8 @@ def _tree() -> Path:
         Its resolved root.
     """
     root = Path(tempfile.mkdtemp(prefix="path-matching-")).resolve()
+    # Collection needs the tree for the examples, before any fixture can run.
+    atexit.register(shutil.rmtree, root, ignore_errors=True)
     for name in _DIRECTORIES:
         (root / name).mkdir(parents=True)
     (root / "a" / "link").symlink_to("../worktrees/one")

@@ -187,3 +187,23 @@ def test_concurrent_first_publications_both_end_complete(
 
     assert results == [True, True], f"a publication failed: {results}"
     _assert_complete(tmp_path, unit)
+
+
+def test_a_short_read_of_a_longer_file_is_not_believed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first part of a file being right says nothing about the rest."""
+    unit = make_unit(tmp_path, "build-tree")
+    assert lease_sidecar.publish_unit(tmp_path, unit), "not published"
+    sidecar = tmp_path / f"{lease_sidecar.digest(unit)}.unit"
+    whole = sidecar.stat().st_size
+    with sidecar.open("ab") as longer:
+        longer.write(b"trailing")
+    real = os.read
+    monkeypatch.setattr(
+        os, "read", lambda descriptor, size: real(descriptor, min(size, whole))
+    )
+
+    lease_sidecar.publish_unit(tmp_path, unit)
+
+    _assert_complete(tmp_path, unit)
