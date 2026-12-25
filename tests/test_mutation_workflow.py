@@ -13,11 +13,14 @@ the scheduled baseline (https://github.com/leynos/rust-cleanup/issues/92).
 
 import ast
 import posixpath
+import tempfile
 import tomllib
 from pathlib import Path
 
 import pytest
 import yaml
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/mutation-testing.yml"
@@ -96,6 +99,23 @@ def _named_repository_paths(root: Path) -> dict[str, str]:
     return named
 
 
+def _names_found(root: Path, module: str, text: str) -> dict[str, str]:
+    """Scan a small repository whose one test module holds ``text``.
+
+    Returns
+    -------
+    dict[str, str]
+        What the scan found.
+    """
+    for directory in ("docs", "examples"):
+        (root / directory).mkdir()
+    (root / "examples/one.yml").touch()
+    reader = root / "tests" / module
+    reader.parent.mkdir(parents=True)
+    reader.write_text(f"PATH = {text!r}\n", encoding="utf-8")
+    return _named_repository_paths(root)
+
+
 @pytest.mark.parametrize(
     ("module", "text"),
     [
@@ -106,26 +126,83 @@ def _named_repository_paths(root: Path) -> dict[str, str]:
     ],
     ids=["plain", "nested-module", "leading-dot", "roundabout"],
 )
-def test_a_named_path_is_found_however_it_is_written(
+def test_a_named_path_is_found_in_other_spellings(
     tmp_path: Path, module: str, text: str
 ) -> None:
     """Neither the module's depth nor the spelling hides it."""
-    for directory in ("docs", "examples"):
-        (tmp_path / directory).mkdir()
-    (tmp_path / "examples/one.yml").touch()
-    reader = tmp_path / "tests" / module
-    reader.parent.mkdir(parents=True)
-    reader.write_text(f"PATH = {text!r}\n", encoding="utf-8")
+    assert _names_found(tmp_path, module, text) == {
+        "examples/one.yml": Path(module).name
+    }, "the path was missed"
 
-    assert _named_repository_paths(tmp_path) == {"examples/one.yml": reader.name}, (
-        "the path was missed"
-    )
+
+# What may stand between two parts of a path without changing what it names.
+_DETOURS = st.lists(st.sampled_from([".", "", "x/..", "x/./../y/.."]), max_size=3)
+
+
+# Each example writes files, whose speed is the disk's business.
+@settings(deadline=None, max_examples=50)
+@given(
+    detours=st.tuples(_DETOURS, _DETOURS, _DETOURS),
+    parents=st.lists(st.sampled_from(["one", "two"]), max_size=3),
+)
+def test_detours_and_depth_never_hide_a_named_path(
+    detours: tuple[list[str], list[str], list[str]], parents: list[str]
+) -> None:
+    """Any mix of ``.``, ``..`` that returns, and doubled or final slashes."""
+    before, between, after = detours
+    # A leading slash would name another place, so none is generated.
+    text = "/".join([".", *before, "docs", "..", *between, "examples", *after])
+    module = "/".join([*parents, "test_reader.py"])
+
+    with tempfile.TemporaryDirectory() as directory:
+        found = _names_found(Path(directory), module, text)
+
+    assert found == {"examples": "test_reader.py"}, f"{text!r} was missed"
+
+
+def _mutmut_settings() -> dict[str, list[str]]:
+    """Read what mutmut is told.
+
+    Returns
+    -------
+    dict[str, list[str]]
+        Its table in ``pyproject.toml``.
+    """
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    return project["tool"]["mutmut"]
+
+
+def _nested(entries: list[str]) -> list[str]:
+    """Return the entries that lie below the top of the repository.
+
+    mutmut 3.10.0 copies a file without making its directory, so such an entry
+    can stop the run before the baseline.
+
+    Returns
+    -------
+    list[str]
+        Those entries, as written.
+    """
+    return [entry for entry in entries if "/" in posixpath.normpath(entry)]
+
+
+def test_only_an_entry_below_the_top_counts_as_nested() -> None:
+    """A trailing slash or a leading dot does not make an entry nested."""
+    entries = ["Makefile", "docs/", "./examples/", "assets/one.yml", "docs/design/"]
+
+    assert _nested(entries) == ["assets/one.yml", "docs/design/"], "misjudged"
+
+
+def test_only_whole_top_level_entries_are_copied() -> None:
+    """So that mutmut never copies into a directory it has not made."""
+    nested = _nested(_mutmut_settings()["also_copy"])
+
+    assert not nested, f"copy the whole top-level directory instead: {nested}"
 
 
 def test_the_mutated_copy_holds_every_repository_path_the_tests_name() -> None:
     """A missing one fails the scheduled baseline, after the change has merged."""
-    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    mutmut = settings["tool"]["mutmut"]
+    mutmut = _mutmut_settings()
     copied = [
         Path(entry)
         for entry in (*mutmut["also_copy"], *mutmut["source_paths"], *ALWAYS_COPIED)
