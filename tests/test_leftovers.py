@@ -6,7 +6,14 @@ import typing as typ
 from pathlib import Path
 
 import pytest
-from removal_support import Fault, Killed, held, make_target, stop_at
+from removal_support import (
+    Fault,
+    Killed,
+    held,
+    make_target,
+    stop_after_two_moves,
+    stop_at,
+)
 from sweep_support import inert_sweep
 
 from rust_cleanup.activity import inspect_activity
@@ -246,3 +253,81 @@ def test_a_mount_anywhere_in_the_target_keeps_its_leftover(
 
     assert held(target), "a mount beside the holding directory keeps it"
     assert not outcome.leftovers.removed, "nothing is reported as finished"
+
+
+def test_a_sweep_says_that_it_freed_space_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The report goes where the sweep's other warnings go."""
+    target = make_target(tmp_path)
+    real = os.mkdir
+    refused: list[str] = []
+
+    def full_once(path: str, mode: int = 0o777) -> None:
+        """Refuse the first holding directory for lack of room.
+
+        Raises
+        ------
+        OSError
+            That once.
+        """
+        if HOLDING_PREFIX in str(path) and not refused:
+            refused.append(str(path))
+            raise OSError(errno.ENOSPC, "full")
+        real(path, mode)
+
+    monkeypatch.setattr(os, "mkdir", full_once)
+    warnings: list[str] = []
+
+    inert_sweep(tmp_path, tmp_path, warn=warnings.append)
+
+    assert not target.exists(), "the retry had room"
+    assert [str(target) in warning for warning in warnings] == [True], warnings
+
+
+def _stopped_unreadable(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Stop a removal, then forbid reading its marker.
+
+    The marker stays unreadable; removing the directory needs no read of it.
+
+    Returns
+    -------
+    Path
+        The target.
+    """
+    target = make_target(root)
+    (stop_after_two_moves(target, monkeypatch) / MARKER_NAME).chmod(0)
+    return target
+
+
+def test_a_sweep_reports_an_unreadable_marker_and_deletes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Discovery cannot tell what is held, so the scan is incomplete."""
+    unreadable = _stopped_unreadable(tmp_path, monkeypatch)
+    before = set(unreadable.rglob("*"))
+
+    outcome = inert_sweep(tmp_path, tmp_path)
+
+    assert outcome.discovery_failed, "the sweep says it could not read the tree"
+    assert set(unreadable.rglob("*")) == before, "nothing is deleted"
+
+
+def test_an_unreadable_marker_leaves_activity_uncertain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Held content is never taken for recent or stale output."""
+    unreadable = _stopped_unreadable(tmp_path, monkeypatch)
+
+    assert inspect_activity(unreadable).uncertain, "activity is unknown"
+
+
+def test_what_an_unreadable_marker_hides_is_not_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Evidence that cannot be established is an error, not an answer."""
+    unreadable = _stopped_unreadable(tmp_path, monkeypatch)
+    (unreadable / "CACHEDIR.TAG").unlink()
+
+    with pytest.raises(PermissionError):
+        classify(unreadable)

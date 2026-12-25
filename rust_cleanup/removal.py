@@ -10,6 +10,7 @@ deleted, even when the disk is too full to hold it.
 """
 
 import errno
+import logging
 import secrets
 import shutil
 import typing as typ
@@ -27,7 +28,10 @@ from rust_cleanup.freeing import free_rebuildable_space
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
+
+_LOGGER = logging.getLogger(__name__)
 
 IDENTITY_FILES = frozenset({CACHEDIR_TAG, CARGO_INFO})
 
@@ -36,13 +40,17 @@ IDENTITY_FILES = frozenset({CACHEDIR_TAG, CARGO_INFO})
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
 
-def delete_directory(directory: Path) -> bool:
+def delete_directory(
+    directory: Path, *, warn: cabc.Callable[[str], None] = _LOGGER.warning
+) -> bool:
     """Remove a target directory or raise :class:`CleanupError`.
 
     Parameters
     ----------
     directory : pathlib.Path
         Target directory to remove.
+    warn : collections.abc.Callable[[str], None]
+        Told, before it happens, that a full disk means deleting in place.
 
     Returns
     -------
@@ -63,7 +71,7 @@ def delete_directory(directory: Path) -> bool:
     rust_cleanup.errors.CleanupError: failed to delete /nonexistent/target: ...
     """
     try:
-        if not finish_target(directory, _hold_or_free(directory)):
+        if not finish_target(directory, _hold_or_free(directory, warn)):
             msg = f"failed to delete {directory}: new output appeared during removal"
             raise CleanupError(msg)
     except (OSError, shutil.Error) as error:
@@ -175,7 +183,7 @@ def _delete_held_and_fail(holding: Path, entry: Path, error: OSError) -> typ.NoR
     raise CleanupError(msg) from error
 
 
-def _hold_or_free(target: Path) -> Path:
+def _hold_or_free(target: Path, warn: cabc.Callable[[str], None]) -> Path:
     """Hold the target's entries, freeing rebuildable space if there is no room.
 
     Returns
@@ -195,6 +203,7 @@ def _hold_or_free(target: Path) -> Path:
     except OSError as error:
         if error.errno not in _FULL:
             raise
+    warn(f"Warning: no room to hold {target}; deleting rebuildable output in place")
     free_rebuildable_space(target)
     try:
         return _hold(target)

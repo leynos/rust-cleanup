@@ -74,37 +74,56 @@ def is_holding(path: Path) -> bool:
         return False
 
 
-def is_readable_holding(path: Path) -> bool:
-    """Return whether ``path`` can be read and shown to be a holding directory.
+def entered_directories(
+    here: Path,
+    names: list[str],
+    onerror: cabc.Callable[[OSError], None],
+    on_holding: cabc.Callable[[Path], None],
+) -> list[str]:
+    """Return the subdirectories of ``here`` a walk may enter.
 
-    For readers of build output: what cannot be read is treated as not ours, so
-    it stays ordinary content and meets the reader's own handling of errors.
+    A holding directory is set aside. One that cannot be read may hold anything,
+    so it is reported and not entered either.
 
     Parameters
     ----------
-    path : pathlib.Path
-        Entry to inspect.
+    here : pathlib.Path
+        Directory being walked.
+    names : list[str]
+        Its subdirectories.
+    onerror : collections.abc.Callable[[OSError], None]
+        Receives each failure to recognize one.
+    on_holding : collections.abc.Callable[[pathlib.Path], None]
+        Receives each holding directory.
 
     Returns
     -------
-    bool
-        ``False`` also when reading it failed.
+    list[str]
+        The names left to enter.
 
     Examples
     --------
-    >>> is_readable_holding(Path("debug"))
-    False
+    >>> entered_directories(Path("."), ["debug"], print, print)
+    ['debug']
     """
-    try:
-        return is_holding(path)
-    except OSError:
-        return False
+    entered: list[str] = []
+    for name in names:
+        try:
+            held = is_holding(here / name)
+        except OSError as error:
+            onerror(error)
+            continue
+        if held:
+            on_holding(here / name)
+        else:
+            entered.append(name)
+    return entered
 
 
 def walk_outside_holdings(
     root_path: Path,
     onerror: cabc.Callable[[OSError], None],
-    leftovers: list[Path],
+    on_holding: cabc.Callable[[Path], None],
 ) -> cabc.Iterator[tuple[Path, list[str], list[str]]]:
     """Walk the tree, setting holding directories aside instead of entering them.
 
@@ -114,8 +133,8 @@ def walk_outside_holdings(
         Directory walked.
     onerror : collections.abc.Callable[[OSError], None]
         Receives each traversal failure.
-    leftovers : list[pathlib.Path]
-        Holding directories met are appended here.
+    on_holding : collections.abc.Callable[[pathlib.Path], None]
+        Receives each holding directory met.
 
     Yields
     ------
@@ -125,12 +144,10 @@ def walk_outside_holdings(
 
     Examples
     --------
-    >>> list(walk_outside_holdings(Path("/nonexistent"), lambda error: None, []))
+    >>> list(walk_outside_holdings(Path("/nonexistent"), print, print))
     []
     """
     for root, dirs, files in os.walk(root_path, onerror=onerror):
         here = Path(root)
-        held = {name for name in dirs if is_readable_holding(here / name)}
-        leftovers.extend(here / name for name in held)
-        dirs[:] = [name for name in dirs if name not in held]
+        dirs[:] = entered_directories(here, dirs, onerror, on_holding)
         yield here, dirs, files

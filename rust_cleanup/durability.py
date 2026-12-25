@@ -71,8 +71,13 @@ def move_into(entry: Path, holding: Path) -> None:
     OSError
         If it cannot be moved.
     """  # ruff: ignore[extraneous-docstring-exception] - the rename raises it.
+    # An entry with the marker's name would replace it. It goes in under one
+    # that nothing listed before the holding directory existed can have.
+    name = entry.name
+    if name == MARKER_NAME:
+        name = f"{name}.{holding.name}"
     with contextlib.suppress(FileNotFoundError):
-        entry.rename(holding / entry.name)
+        entry.rename(holding / name)
 
 
 def sync_directory(directory: Path) -> None:

@@ -35,7 +35,7 @@ from rust_cleanup.fallback import (
     veto_reason,
 )
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
-from rust_cleanup.holding import is_readable_holding
+from rust_cleanup.holding import is_holding
 from rust_cleanup.provenance import revalidate
 
 if typ.TYPE_CHECKING:
@@ -143,10 +143,8 @@ def _entry_device(child: Path, device: int, survey: _Survey) -> bool:
 def _walk(root: Path, device: int, survey: _Survey) -> None:
     """Classify every directory below ``root`` with an explicit work stack.
 
-    A work stack, rather than recursive descent, keeps a deep chain of ordinary
-    directories from raising ``RecursionError``: a candidate can hold many
-    nested directories well below the entry budget and still exhaust the
-    interpreter stack. The veto and entry-budget checks are unchanged.
+    A work stack, rather than recursive descent, keeps many nested directories
+    below the entry budget from raising ``RecursionError``.
 
     Parameters
     ----------
@@ -208,8 +206,12 @@ def _child_directories(
             return None
         if survey.unreadable:
             return None
-        if entry.is_dir and not is_readable_holding(child):
-            below.append(child)
+        try:
+            if entry.is_dir and not is_holding(child):
+                below.append(child)
+        except OSError:
+            survey.unreadable = True
+            return None
     return below
 
 

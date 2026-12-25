@@ -3,14 +3,13 @@
 import typing as typ
 
 import pytest
-from removal_support import Fault, Killed, make_target, stop_at
+from removal_support import make_target, stop_after_two_moves
 
 from rust_cleanup.discovery import scan_target_dirs
 from rust_cleanup.holding import (
     HOLDING_PREFIX,
     MARKER_NAME,
     is_holding,
-    is_readable_holding,
     walk_outside_holdings,
 )
 
@@ -28,7 +27,7 @@ def _arrange(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         The target.
     """
     target = make_target(root)
-    stop_at(target, monkeypatch, Fault(Killed(), frozenset({3}), steps=("rename",)))
+    stop_after_two_moves(target, monkeypatch)
     half = target / f"{HOLDING_PREFIX}half"
     half.mkdir()
     (half / MARKER_NAME).write_bytes(b"rust")
@@ -60,17 +59,18 @@ def _snapshot(root: Path) -> list[tuple[str, int, int, bytes]]:
 
 
 def _ask_each(target: Path) -> None:
-    """Put both recognition questions to every entry."""
+    """Ask about every entry."""
     for entry in target.iterdir():
         is_holding(entry)
-        is_readable_holding(entry)
 
 
 @pytest.mark.parametrize(
     "read",
     [
         _ask_each,
-        lambda target: list(walk_outside_holdings(target, lambda _error: None, [])),
+        lambda target: list(
+            walk_outside_holdings(target, lambda _error: None, lambda _held: None)
+        ),
         lambda target: scan_target_dirs(target.parent),
     ],
     ids=["recognition", "walk", "discovery"],

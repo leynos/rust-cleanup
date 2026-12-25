@@ -363,7 +363,9 @@ def scan_target_dirs(
         nonlocal failures
         failures += 1
 
-    for here, dirs, files in walk_outside_holdings(root_path, collect_error, leftovers):
+    for here, dirs, files in walk_outside_holdings(
+        root_path, collect_error, leftovers.append
+    ):
         if here != root_path and _is_candidate(here.name, files):
             try:
                 reason, by_base, is_output = _judge(

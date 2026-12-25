@@ -330,20 +330,24 @@ gone, which Cargo never repairs. Discovery, activity, evidence and lock probes
 skip a recognized holding directory, and a later sweep finishes it under the
 target's lease and mount check, without a pressure or age rule.
 
-A full disk or quota (`ENOSPC`, `EDQUOT`) first finishes every recognized
-holding directory, which deletes the most with the least risk. It then removes
-unit fingerprints and synchronizes their directories, then incremental
-directories and the legacy layout's `deps`, never looking below a name with the
-holding prefix, and tries holding once more. With still no room the removal
-fails, saying space was freed and the target remains; `OUT_DIR` is never
-deleted while visible. A failed sync of a directory, which guards moves, stops
-the removal whatever its error number. Every other error stops it too, and no
-entry is ever deleted in place, not even an empty one that cannot be moved.
+A full disk or quota (`ENOSPC`, `EDQUOT`) is reported with a warning that names
+the target, then first finishes every recognized holding directory, which
+deletes the most with the least risk. It then removes unit fingerprints and
+synchronizes their directories, then incremental directories and the legacy
+layout's `deps`, never looking below a name with the holding prefix, and tries
+holding once more. With still no room the removal fails, saying space was freed
+and the target remains; `OUT_DIR` is never deleted while visible. A failed sync
+of a directory, which guards moves, stops the removal whatever its error
+number. Every other error stops it too, and no entry is ever deleted in place,
+not even an empty one that cannot be moved.
 
 A holding directory is ours only with its complete marker; nothing else is
-deleted for its name. A leftover also takes its emptied target, unless that is
-a scan root, and the holding directory is removed after the identity files. A
-leftover's mount check covers the whole target.
+deleted for its name. One that cannot be read is an error to every reader: the
+discovery scan is incomplete, activity is uncertain, and it is neither evidence
+nor lock. A target entry with the marker's own name is held under another, so
+it never replaces the marker. A leftover also takes its emptied target, unless
+that is a scan root, and the holding directory is removed after the identity
+files. A leftover's mount check covers the whole target.
 
 The marker's own sync is the exception to the sync rule: nothing has moved, and
 a full disk may first show there, so `ENOSPC` or `EDQUOT` takes the freeing

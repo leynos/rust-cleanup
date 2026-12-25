@@ -2,6 +2,7 @@
 
 import errno
 import os
+import shutil
 import typing as typ
 from unittest import mock
 
@@ -15,6 +16,7 @@ from removal_support import (
     contents,
     held,
     make_target,
+    record_order,
     stop_at,
 )
 
@@ -108,12 +110,19 @@ def test_the_retry_after_freeing_space_is_used_when_it_works(
 ) -> None:
     """Freeing the bulk can make room to hold the rest."""
     target = make_target(tmp_path)
+    log = record_order(target, monkeypatch)
     Fault(OSError(errno.ENOSPC, "full"), frozenset({2}), steps=("rename",)).install(
         monkeypatch
     )
+    warnings: list[str] = []
 
-    assert delete_directory(target) is True, "a retry that works is a removal"
+    removed = delete_directory(target, warn=warnings.append)
+
+    assert removed is True, "a retry that works is a removal"
     assert not target.exists(), "the retry removes the target"
+    assert ("delete", target / "debug/.fingerprint") in log, "space was freed first"
+    (warning,) = warnings
+    assert str(target) in warning, "the freeing in place is reported"
 
 
 @pytest.mark.parametrize("code", [errno.EROFS, errno.EACCES, errno.EPERM])
@@ -240,3 +249,46 @@ def test_an_entry_that_cannot_move_is_never_removed_in_place(
         delete_directory(target)
 
     assert (target / name).is_dir(), "no entry is deleted in place"
+
+
+def test_freeing_is_reported_although_it_then_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of the bulk may already be gone when the failure comes."""
+    target = make_target(tmp_path)
+    _no_room(monkeypatch, "mkdir", errno.ENOSPC)
+    monkeypatch.setattr(shutil, "rmtree", mock.Mock(side_effect=OSError("stuck")))
+    warnings: list[str] = []
+
+    with pytest.raises(CleanupError, match="stuck"):
+        delete_directory(target, warn=warnings.append)
+
+    assert len(warnings) == 1, "the freeing in place is reported"
+
+
+def test_an_uninterrupted_removal_reports_no_freeing(tmp_path: Path) -> None:
+    """Nothing is said when nothing was deleted in place."""
+    warnings: list[str] = []
+
+    delete_directory(make_target(tmp_path), warn=warnings.append)
+
+    assert not warnings, "there was room"
+
+
+@pytest.mark.parametrize("kind", ["file", "directory"])
+def test_an_entry_with_the_markers_name_does_not_replace_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """A stop after it has moved still leaves a recognized holding directory."""
+    target = make_target(tmp_path)
+    entry = target / MARKER_NAME
+    if kind == "directory":
+        entry.mkdir()
+        entry /= "theirs"
+    entry.write_text("theirs", encoding="utf-8")
+    stop_at(target, monkeypatch, Fault(Killed(), frozenset({3}), steps=("rename",)))
+
+    (holding,) = held(target)
+    assert is_holding(holding), "the marker is still ours"
+    assert delete_directory(target) is True, "and the target can be removed"
+    assert not target.exists(), "nothing is left"

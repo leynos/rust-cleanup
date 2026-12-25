@@ -613,7 +613,9 @@ in use by a leased build waits for a later sweep), and keeps anything with a
 mount inside. Each one is reported as `Finished a stopped removal`; a dry run
 reports `Would finish a stopped removal`. A directory of your own is left alone
 even if its name starts the same way, because a holding directory is recognized
-only by the complete marker file inside it.
+only by the complete marker file inside it. If a directory with that prefix or
+its marker cannot be read, the scan is incomplete: the sweep deletes nothing
+and reports the failed discovery until the directory can be read.
 
 A stop while the last directories are being removed can leave an empty target
 directory. A stop while a holding directory is being made or removed can leave
@@ -627,13 +629,13 @@ disk fails, the removal stops and fails, and held content stays for a later
 sweep.
 
 On a full disk or exhausted quota the holding directory may be impossible to
-create. The cleaner then deletes what earlier stopped removals still hold, and
-beyond that only what Cargo rebuilds: unit fingerprints first, then incremental
-directories and, in the legacy layout, `deps`. It tries to hold the target once
-more, and if there is still no room it reports a failed removal, saying that
-space was freed but the target remains. Build script output (`OUT_DIR`) is
-never deleted while Cargo can see it. The cleaner never falls back to deleting
-a target in place.
+create. The cleaner then warns, naming the target, deletes what earlier stopped
+removals still hold, and beyond that only what Cargo rebuilds: unit
+fingerprints first, then incremental directories and, in the legacy layout,
+`deps`. It tries to hold the target once more, and if there is still no room it
+reports a failed removal, saying that space was freed but the target remains.
+Build script output (`OUT_DIR`) is never deleted while Cargo can see it. The
+cleaner never falls back to deleting a target in place.
 
 A build that takes no lease and is already running can still be broken by a
 removal.

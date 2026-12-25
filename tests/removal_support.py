@@ -234,3 +234,16 @@ def record_order(
     monkeypatch.setattr(os, "unlink", remove)
     monkeypatch.setattr(shutil, "rmtree", remove_tree)
     return log
+
+
+def stop_after_two_moves(target: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Leave a holding directory as a killed removal would.
+
+    Returns
+    -------
+    Path
+        The holding directory.
+    """
+    stop_at(target, monkeypatch, Fault(Killed(), frozenset({3}), steps=("rename",)))
+    (holding,) = held(target)
+    return holding

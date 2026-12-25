@@ -219,12 +219,13 @@ Tests script the ports instead of patching module attributes.
   composes `durability.py` (marker, moves, directory syncs, `discard`) and
   `freeing.py` (`free_rebuildable_space`, the full-disk policy). `holding.py`
   recognizes holding directories: `is_holding` raises when an entry with the
-  prefix cannot be read, `is_readable_holding` treats that as not ours, and
-  `walk_outside_holdings` is the discovery walk. `leftovers.py`
-  (`finish_leftovers`, given a `LeftoverRequest`) finishes what a removal left;
-  `sweep_leftovers` calls it for a sweep and emits its telemetry. Invariant:
-  every reader that treats a target as build output must skip a directory that
-  is recognized as holding. The readers are `discovery.py`, `activity.py`,
+  prefix cannot be read, `entered_directories` reports such a one and keeps a
+  walk out of it, and `walk_outside_holdings` is the discovery walk.
+  `leftovers.py` (`finish_leftovers`, given a `LeftoverRequest`) finishes what
+  a removal left; `sweep_leftovers` calls it for a sweep and emits its
+  telemetry. Invariant: every reader that treats a target as build output must
+  skip a directory that is recognized as holding, and must not take one it
+  cannot read for output. The readers are `discovery.py`, `activity.py`,
   `cargo_layout.py`, `cargo_locks.py`, `fallback_survey.py`, `removal.py` and
   `freeing.py`.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)

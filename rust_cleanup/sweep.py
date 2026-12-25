@@ -10,6 +10,7 @@ This is the composition point for the library entry point: it wires missing
 adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
 """
 
+import functools
 import typing as typ
 
 from rust_cleanup import discovery, fallback_survey, sweep_discovery
@@ -127,7 +128,8 @@ class _CleanupSweep:
             run.activity_getter or discovery.newest_mtime
         )
         self.delete_directory: DirectoryDeleter = (
-            run.delete_directory or delete_directory
+            run.delete_directory
+            or functools.partial(delete_directory, warn=run.warn or log_warning)
         )
         # The default checker consults the provenance store, so a verified
         # record can substitute for exactly one missing artefact family. The

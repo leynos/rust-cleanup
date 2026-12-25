@@ -65,7 +65,15 @@ def test_only_a_complete_marker_under_the_prefix_is_ours(
 
 
 _ENTRIES = st.dictionaries(
-    st.sampled_from(["debug", "release", "doc", "package", "notes", "tmp"]),
+    st.sampled_from([
+        "debug",
+        "release",
+        "doc",
+        "package",
+        "notes",
+        "tmp",
+        MARKER_NAME,
+    ]),
     st.lists(
         st.sampled_from([".fingerprint/a", "deps/a", "out/b", "c"]),
         max_size=3,
@@ -81,6 +89,9 @@ def _build(target: Path, layout: dict[str, list[str]]) -> None:
     for name in ("CACHEDIR.TAG", ".rustc_info.json"):
         (target / name).touch()
     for entry, files in layout.items():
+        if entry == MARKER_NAME and not files:
+            (target / entry).write_text("theirs", encoding="utf-8")
+            continue
         (target / entry).mkdir()
         for file in files:
             (target / entry / file).parent.mkdir(parents=True, exist_ok=True)

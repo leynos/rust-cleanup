@@ -21,29 +21,22 @@ from removal_support import (
     make_target,
     opened,
     record_order,
+    stop_after_two_moves,
     stop_at,
 )
 from sweep_support import inert_sweep
 
 from rust_cleanup import CleanupError
-from rust_cleanup.holding import HOLDING_PREFIX
+from rust_cleanup.holding import (
+    HOLDING_PREFIX,
+    MARKER_NAME,
+    is_holding,
+    marker_text,
+)
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.removal import delete_directory
 
 ROUTES = ("unmovable-entry", "earlier-holding", "leftover-pass", "freeing-route")
-
-
-def _stop_after_two_moves(target: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Leave a holding directory as a killed removal would.
-
-    Returns
-    -------
-    Path
-        The holding directory.
-    """
-    stop_at(target, monkeypatch, Fault(Killed(), frozenset({3}), steps=("rename",)))
-    (holding,) = held(target)
-    return holding
 
 
 def _arrange(route: str, target: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -53,7 +46,7 @@ def _arrange(route: str, target: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             monkeypatch
         )
     else:
-        _stop_after_two_moves(target, monkeypatch)
+        stop_after_two_moves(target, monkeypatch)
     if route == "freeing-route":
         full = OSError(errno.ENOSPC, "full")
         Fault(full, frozenset({1}), steps=("mkdir",)).install(monkeypatch)
@@ -219,7 +212,11 @@ def test_a_marker_written_in_pieces_is_completed(
     write = os.write
     monkeypatch.setattr(os, "write", lambda fd, data: write(fd, data[:5]))
 
-    assert delete_directory(target) is True, "the removal is an ordinary one"
+    stop_at(target, monkeypatch, Fault(Killed(), frozenset({1}), steps=("rename",)))
+
+    (holding,) = held(target)
+    assert is_holding(holding), "a short write is continued"
+    assert (holding / MARKER_NAME).read_bytes() == marker_text(holding), "whole"
 
 
 @pytest.mark.parametrize(
@@ -263,7 +260,7 @@ def test_a_leftover_that_cannot_be_deleted_is_counted_in_telemetry(
 ) -> None:
     """Operators see leftover failures where they see other failed deletions."""
     target = make_target(tmp_path)
-    _stop_after_two_moves(target, monkeypatch)
+    stop_after_two_moves(target, monkeypatch)
 
     def refuse(_path: Path) -> None:
         """Keep the held tree.
@@ -300,7 +297,7 @@ def test_a_directory_that_cannot_be_opened_to_sync_is_a_failed_sync(
 ) -> None:
     """It guards moves like the sync itself, so nothing is freed on its number."""
     target = make_target(tmp_path)
-    holding = _stop_after_two_moves(target, monkeypatch)
+    holding = stop_after_two_moves(target, monkeypatch)
     before = contents(target)
     real = os.open
 
@@ -335,7 +332,7 @@ def test_a_full_disk_finishes_every_earlier_holding_first(
 ) -> None:
     """Deleting what an earlier removal held is safe and frees the most."""
     target = make_target(tmp_path)
-    holding = _stop_after_two_moves(target, monkeypatch)
+    holding = stop_after_two_moves(target, monkeypatch)
     full = OSError(errno.ENOSPC, "full")
     Fault(full, frozenset(range(1, 1000)), steps=("mkdir",)).install(monkeypatch)
 
