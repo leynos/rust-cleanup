@@ -11,6 +11,7 @@ from removal_support import (
     Killed,
     contents,
     held,
+    leftover_request,
     record_order,
     stop_at,
 )
@@ -18,6 +19,7 @@ from test_freeing import LAYOUTS, NAMES, TRIPLES
 
 from rust_cleanup.freeing import free_rebuildable_space
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding, marker_text
+from rust_cleanup.leftovers import finish_leftovers
 from rust_cleanup.removal import delete_directory
 
 _SUFFIXES = st.text("0123456789abcdefgxyz-_.", max_size=20)
@@ -98,6 +100,30 @@ def _build(target: Path, layout: dict[str, list[str]]) -> None:
             (target / entry / file).touch()
 
 
+def _drawn_stop(
+    root: Path,
+    layout: dict[str, list[str]],
+    data: st.DataObject,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, Fault]:
+    """Build a target and draw a step of its removal to stop at.
+
+    Returns
+    -------
+    tuple[pathlib.Path, Fault]
+        The target and the stop.
+    """
+    count = Fault(Killed())
+    _build(root / "count", layout)
+    with monkeypatch.context() as patch:
+        count.install(patch)
+        delete_directory(root / "count")
+    target = root / "target"
+    _build(target, layout)
+    step = data.draw(st.integers(1, count.calls), label="stop")
+    return target, Fault(Killed(), frozenset({step}))
+
+
 def _assert_synced_before_deleting(target: Path, log: list[tuple[str, Path]]) -> None:
     """Fail on a held deletion that follows a move not yet synced."""
     synced: set[Path] = set()
@@ -129,19 +155,11 @@ def test_a_removal_stopped_anywhere_can_be_finished(
 ) -> None:
     """Entries are whole or absent, and nothing held goes before both syncs."""
     with tempfile.TemporaryDirectory() as temporary, pytest.MonkeyPatch.context() as mp:
-        root = Path(temporary).resolve()
-        count = Fault(Killed())
-        _build(root / "count", layout)
-        with mp.context() as patch:
-            count.install(patch)
-            delete_directory(root / "count")
-        target = root / "target"
-        _build(target, layout)
+        target, stop = _drawn_stop(Path(temporary).resolve(), layout, data, mp)
         before = contents(target)
-        step = data.draw(st.integers(1, count.calls), label="stop")
         log = record_order(target, mp)
 
-        stop_at(target, mp, Fault(Killed(), frozenset({step})))
+        stop_at(target, mp, stop)
 
         if target.exists():
             _assert_whole(target, before, layout)
@@ -188,3 +206,51 @@ def test_making_room_leaves_any_generated_output_whole(
 
         assert contents(target / below / out) == generated, "OUT_DIR lost files"
         assert not (target / below / fingerprint).exists(), "the fingerprint goes"
+
+
+@given(
+    layout=_ENTRIES,
+    data=st.data(),
+    arrangement=st.sampled_from(["below-the-root", "the-root", "mounted"]),
+    half=st.sampled_from([None, b"", b"rust-cleanup hold"]),
+)
+@settings(deadline=None, max_examples=40)
+def test_the_leftover_sweep_takes_only_what_is_recognized(
+    layout: dict[str, list[str]],
+    data: st.DataObject,
+    arrangement: str,
+    half: bytes | None,
+) -> None:
+    """Wherever the removal stopped, the next sweep stays within its bounds."""
+    with tempfile.TemporaryDirectory() as temporary, pytest.MonkeyPatch.context() as mp:
+        root = Path(temporary).resolve()
+        mp.setenv("XDG_RUNTIME_DIR", temporary)
+        target, stop = _drawn_stop(root, layout, data, mp)
+        before = contents(target)
+        stop_at(target, mp, stop)
+        if not target.exists():
+            return
+        unmarked = target / f"{HOLDING_PREFIX}unfinished"
+        unmarked.mkdir()
+        if half is not None:
+            (unmarked / MARKER_NAME).write_bytes(half)
+        recognized = [path for path in held(target) if is_holding(path)]
+        kept = contents(target)
+
+        for holding in held(target):
+            finish_leftovers(
+                leftover_request(
+                    target if arrangement == "the-root" else root,
+                    holding,
+                    lambda _path: "mount-point" if arrangement == "mounted" else None,
+                )
+            )
+
+        assert unmarked.is_dir(), "a name alone deletes nothing"
+        if arrangement == "mounted":
+            assert contents(target) == kept, "a mount inside keeps everything"
+            return
+        assert not any(path.exists() for path in recognized), "leftovers are finished"
+        assert arrangement != "the-root" or target.is_dir(), "a scan root stays"
+        if target.exists():
+            _assert_whole(target, before, layout)

@@ -10,6 +10,7 @@ from removal_support import (
     Fault,
     Killed,
     held,
+    leftover_request,
     make_target,
     stop_after_two_moves,
     stop_at,
@@ -18,11 +19,9 @@ from sweep_support import inert_sweep
 
 from rust_cleanup.activity import inspect_activity
 from rust_cleanup.cargo_layout import classify
-from rust_cleanup.filesystem import path_identity
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.leftovers import (
-    LeftoverRequest,
     finish_leftovers,
     may_take_emptied_target,
 )
@@ -105,7 +104,7 @@ def test_a_target_left_with_only_its_identity_is_removed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nothing but the identity files is the end of the removal."""
-    target = _stopped(tmp_path, monkeypatch, "fsync", 2)
+    target = _stopped(tmp_path, monkeypatch, "fsync", 3)
     (target / "CACHEDIR.TAG").unlink()
 
     inert_sweep(tmp_path, tmp_path)
@@ -131,7 +130,7 @@ def test_held_content_is_neither_evidence_nor_activity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nothing that reads build output looks into a holding directory."""
-    target = _stopped(tmp_path, monkeypatch, "fsync", 2)
+    target = _stopped(tmp_path, monkeypatch, "fsync", 3)
     (target / "CACHEDIR.TAG").unlink()
 
     unmarked = classify(target)
@@ -203,31 +202,11 @@ def test_an_unreadable_marker_is_a_failure_of_its_own(
 
     monkeypatch.setattr(Path, "open", refuse)
 
-    finished = finish_leftovers(_request(tmp_path, holding))
+    finished = finish_leftovers(leftover_request(tmp_path, holding))
 
     (failure,) = finished.failures
     assert "unreadable" in failure.message, "the reason is reported"
     assert holding.is_dir(), "nothing is deleted"
-
-
-def _request(root: Path, holding: Path) -> LeftoverRequest:
-    """Ask for one holding directory with every safeguard open.
-
-    Returns
-    -------
-    LeftoverRequest
-        The request.
-    """
-    return LeftoverRequest(
-        holdings=(holding,),
-        roots=(root,),
-        dry_run=False,
-        lease_guard=LeaseRegistry(),
-        path_identity=path_identity,
-        mount_check=lambda _path: None,
-        receipts=None,
-        sweep_id="test",
-    )
 
 
 def test_a_scan_root_is_never_taken_with_its_leftover() -> None:

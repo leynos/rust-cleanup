@@ -39,6 +39,9 @@ IDENTITY_FILES = frozenset({CACHEDIR_TAG, CARGO_INFO})
 # although deleting would still work. Every other failure stops the removal.
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
+# Moving order by what :func:`~rust_cleanup.cargo_layout.is_profile_tree` says.
+_ORDER = {False: 0, True: 1, None: 2}
+
 
 def delete_directory(
     directory: Path, *, warn: cabc.Callable[[str], None] = _LOGGER.warning
@@ -124,7 +127,8 @@ def _hold(target: Path) -> Path:
     """Move every entry but the identity files into a new holding directory.
 
     Profiles go after everything else, so an unmarked target keeps its evidence
-    while anything bulky is still visible.
+    while anything bulky is still visible. An entry that cannot be inspected may
+    be a profile, so it goes last of all.
 
     Returns
     -------
@@ -143,7 +147,7 @@ def _hold(target: Path) -> Path:
         raise OSError(errno.ELOOP, msg)
     entries = sorted(
         (path for path in target.iterdir() if path.name not in IDENTITY_FILES),
-        key=lambda path: (is_profile_tree(path), path.name),
+        key=lambda path: (_ORDER[is_profile_tree(path)], path.name),
     )
     holding = target / f"{HOLDING_PREFIX}{secrets.token_hex(8)}"
     holding.mkdir(mode=0o700)

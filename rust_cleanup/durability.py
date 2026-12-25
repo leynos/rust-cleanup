@@ -19,7 +19,10 @@ if typ.TYPE_CHECKING:
 
 
 def write_marker(holding: Path) -> None:
-    """Write the whole marker and sync it before anything is moved in.
+    """Write the whole marker, and make it and its name durable.
+
+    Nothing has moved yet, so a failure keeps its number: a full disk may first
+    show at either sync, and then there is another route to take.
 
     Parameters
     ----------
@@ -31,7 +34,7 @@ def write_marker(holding: Path) -> None:
     CleanupError
         If a write makes no progress.
     OSError
-        With the reason the creation, a write or the sync failed.
+        With the reason the creation, a write or a sync failed.
     """
     descriptor = os.open(
         holding / MARKER_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
@@ -45,15 +48,35 @@ def write_marker(holding: Path) -> None:
                 msg = f"failed to delete {holding.parent}: cannot write the marker"
                 raise CleanupError(msg)
             rest = rest[written:]
-        # Nothing has moved yet, and delayed allocation may report a full disk
-        # only here, so the number is kept for the full-disk route.
-        try:
-            os.fsync(descriptor)
-        except OSError as error:
-            msg = f"cannot sync the marker: {error.strerror}"
-            raise OSError(error.errno, msg) from error
+        _sync_before_moves(descriptor, "the marker")
     finally:
         os.close(descriptor)
+    # A synced file can still be lost with its name: a power loss must not keep
+    # a move and lose the marker.
+    try:
+        directory = os.open(holding, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as error:
+        msg = f"cannot open the marker's directory to sync it: {error.strerror}"
+        raise OSError(error.errno, msg) from error
+    try:
+        _sync_before_moves(directory, "the marker's directory")
+    finally:
+        os.close(directory)
+
+
+def _sync_before_moves(descriptor: int, what: str) -> None:
+    """Sync what recognizes a holding directory, keeping the failure's number.
+
+    Raises
+    ------
+    OSError
+        If the sync fails.
+    """
+    try:
+        os.fsync(descriptor)
+    except OSError as error:
+        msg = f"cannot sync {what}: {error.strerror}"
+        raise OSError(error.errno, msg) from error
 
 
 def move_into(entry: Path, holding: Path) -> None:

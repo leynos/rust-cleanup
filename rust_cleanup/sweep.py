@@ -7,7 +7,8 @@ ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
 is sequencing and composition.
 
 This is the composition point for the library entry point: it wires missing
-adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
+adapters, deletes what the plan and any stopped removal allow, and prints
+nothing: the caller renders the diagnostics in `CleanupOutcome`.
 """
 
 import functools

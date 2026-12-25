@@ -619,9 +619,13 @@ and reports the failed discovery until the directory can be read.
 
 A stop while the last directories are being removed can leave an empty target
 directory. A stop while a holding directory is being made or removed can leave
-it empty or with part of a marker. It holds nothing, Cargo ignores it, and no
-sweep deletes it for its name; it goes with the target when the target is next
-removed.
+it empty or with part of a marker. Nothing is moved into one until its marker
+and the marker's name are on disk, so a directory left while being made holds
+nothing. Cargo ignores it, and no sweep deletes it for its name; it goes with
+the target when the target is next removed. A power loss while one is being
+removed can, on a filesystem that does not keep metadata changes in order,
+leave some of the content being deleted there without its marker; it is treated
+the same way.
 
 If an entry cannot be moved, empty or not, what was already held is deleted,
 the entry and the rest stay, and the failure names it. If syncing the moves to

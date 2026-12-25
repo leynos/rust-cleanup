@@ -173,8 +173,8 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
     )
 
 
-def is_profile_tree(path: Path) -> bool:
-    """Return whether ``path`` is a profile, or a triple holding profiles.
+def is_profile_tree(path: Path) -> bool | None:
+    """Report whether ``path`` is a profile, or a triple holding profiles.
 
     Parameters
     ----------
@@ -183,9 +183,9 @@ def is_profile_tree(path: Path) -> bool:
 
     Returns
     -------
-    bool
-        Whether it holds Cargo profile output. An entry that cannot be read is
-        taken for one, so a removal leaves it until last.
+    bool | None
+        Whether it holds Cargo profile output, or ``None`` when the entry
+        cannot be inspected or listed.
 
     Examples
     --------
@@ -193,12 +193,14 @@ def is_profile_tree(path: Path) -> bool:
     >>> is_profile_tree(Path("/nonexistent"))
     False
     """
-    if not _is_plain_directory(path):
-        return False
     try:
+        if not stat.S_ISDIR(path.lstat().st_mode):
+            return False
         return _holds_profile_artefact(path) or _holds_nested_profile_artefact(path)
+    except FileNotFoundError, NotADirectoryError:
+        return False
     except OSError:
-        return True
+        return None
 
 
 def holds_rustc_info(directory: Path) -> bool | None:

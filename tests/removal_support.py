@@ -10,13 +10,18 @@ from os import open as _real_open
 from pathlib import Path
 
 from rust_cleanup import CleanupError
+from rust_cleanup.filesystem import path_identity
 from rust_cleanup.holding import HOLDING_PREFIX
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.leftovers import LeftoverRequest
 from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     import pytest
+
+    from rust_cleanup.reclaim import MountCheck
 
 IDENTITY_FILES = ("CACHEDIR.TAG", ".rustc_info.json")
 TOP_LEVEL = ("debug", "doc", "release", "x86_64-unknown-linux-gnu")
@@ -247,3 +252,25 @@ def stop_after_two_moves(target: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     stop_at(target, monkeypatch, Fault(Killed(), frozenset({3}), steps=("rename",)))
     (holding,) = held(target)
     return holding
+
+
+def leftover_request(
+    root: Path, holding: Path, mount_check: MountCheck = lambda _path: None
+) -> LeftoverRequest:
+    """Ask for one holding directory with every other safeguard open.
+
+    Returns
+    -------
+    LeftoverRequest
+        The request.
+    """
+    return LeftoverRequest(
+        holdings=(holding,),
+        roots=(root,),
+        dry_run=False,
+        lease_guard=LeaseRegistry(),
+        path_identity=path_identity,
+        mount_check=mount_check,
+        receipts=None,
+        sweep_id="test",
+    )

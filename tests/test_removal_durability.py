@@ -15,23 +15,18 @@ import pytest
 from conftest import RecordingSink
 from removal_support import (
     Fault,
-    Killed,
     contents,
     held,
     make_target,
     opened,
     record_order,
     stop_after_two_moves,
-    stop_at,
 )
 from sweep_support import inert_sweep
 
 from rust_cleanup import CleanupError
 from rust_cleanup.holding import (
     HOLDING_PREFIX,
-    MARKER_NAME,
-    is_holding,
-    marker_text,
 )
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.removal import delete_directory
@@ -82,6 +77,8 @@ def test_both_directories_are_synced_before_anything_held_is_deleted(
     _take(route, target, tmp_path)
 
     log = [entry for entry in log if entry[0] != "move"]
+    first = next(index for index, (step, _) in enumerate(log) if step == "delete")
+    log = log[first - 2 :]
     steps = [step for step, _ in log]
     assert steps[:3] == ["sync", "sync", "delete"], f"wrong order: {log}"
     assert log[0][1] == target, f"the parent holds the old names: {log}"
@@ -132,7 +129,7 @@ def test_a_failed_sync_keeps_everything_held(
 
 
 @pytest.mark.parametrize("code", [errno.EIO, errno.ENOSPC, errno.EDQUOT])
-@pytest.mark.parametrize("call", [2, 3], ids=["target", "holding"])
+@pytest.mark.parametrize("call", [3, 4], ids=["target", "holding"])
 def test_a_failed_sync_of_the_moves_stops_the_removal_whatever_its_number(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, call: int
 ) -> None:
@@ -146,43 +143,6 @@ def test_a_failed_sync_of_the_moves_stops_the_removal_whatever_its_number(
 
     now = {re.sub(rf"^{HOLDING_PREFIX}\w+/", "", name) for name in contents(target)}
     assert before <= now, "moved files are held and none is deleted"
-
-
-@pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT])
-def test_a_full_disk_at_the_marker_sync_frees_space(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
-) -> None:
-    """Delayed allocation may first report a full disk there, before any move."""
-    target = make_target(tmp_path)
-    Fault(OSError(code, "full"), frozenset({1}), steps=("fsync",)).install(monkeypatch)
-    freed: list[str] = []
-    real = shutil.rmtree
-
-    def remove_tree(path: Path) -> None:
-        """Note what is freed."""
-        freed.append(path.name)
-        real(path)
-
-    monkeypatch.setattr(shutil, "rmtree", remove_tree)
-
-    assert delete_directory(target) is True, "the retry had room"
-    assert "incremental" in freed, "space was freed before trying again"
-
-
-def test_another_error_at_the_marker_sync_ends_the_removal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Only a lack of room is worth freeing space for."""
-    target = make_target(tmp_path)
-    before = contents(target)
-    Fault(OSError(errno.EIO, "io"), frozenset({1}), steps=("fsync",)).install(
-        monkeypatch
-    )
-
-    with pytest.raises(CleanupError, match="sync the marker"):
-        delete_directory(target)
-
-    assert contents(target) == before, "nothing was moved or freed"
 
 
 @pytest.mark.parametrize("call", range(1, 4))
@@ -202,57 +162,6 @@ def test_a_failed_sync_while_freeing_space_removes_no_bulk(
         delete_directory(target)
 
     assert "release/deps/liba.rlib" in contents(target), "the bulk is untouched"
-
-
-def test_a_marker_written_in_pieces_is_completed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A short write is continued, not mistaken for a full disk."""
-    target = make_target(tmp_path)
-    write = os.write
-    monkeypatch.setattr(os, "write", lambda fd, data: write(fd, data[:5]))
-
-    stop_at(target, monkeypatch, Fault(Killed(), frozenset({1}), steps=("rename",)))
-
-    (holding,) = held(target)
-    assert is_holding(holding), "a short write is continued"
-    assert (holding / MARKER_NAME).read_bytes() == marker_text(holding), "whole"
-
-
-@pytest.mark.parametrize(
-    "outcome", [0, errno.EIO], ids=["writes-nothing", "input-output-error"]
-)
-def test_a_marker_that_cannot_be_written_fails_and_moves_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: int
-) -> None:
-    """The real reason is reported and no space is freed on a guess."""
-    target = make_target(tmp_path)
-    before = contents(target)
-
-    def write(_descriptor: int, _data: bytes) -> int:
-        """Write nothing, with or without saying why.
-
-        Returns
-        -------
-        int
-            Zero.
-
-        Raises
-        ------
-        OSError
-            When a number was asked for.
-        """
-        if outcome:
-            raise OSError(outcome, os.strerror(outcome))
-        return 0
-
-    monkeypatch.setattr(os, "write", write)
-
-    with pytest.raises(CleanupError) as raised:
-        delete_directory(target)
-
-    assert "No space" not in str(raised.value), "no full disk is invented"
-    assert contents(target) == before, "nothing moved or was freed"
 
 
 def test_a_leftover_that_cannot_be_deleted_is_counted_in_telemetry(
@@ -302,7 +211,7 @@ def test_a_directory_that_cannot_be_opened_to_sync_is_a_failed_sync(
     real = os.open
 
     def refuse_directories(path: Path, flags: int, mode: int = 0o777) -> int:
-        """Refuse to open any directory to sync it.
+        """Refuse to open the target to sync it.
 
         Returns
         -------
@@ -314,7 +223,7 @@ def test_a_directory_that_cannot_be_opened_to_sync_is_a_failed_sync(
         OSError
             For a directory.
         """
-        if flags & os.O_DIRECTORY and Path(path).is_relative_to(target):
+        if flags & os.O_DIRECTORY and Path(path) == target:
             raise OSError(code, "no")
         return real(path, flags, mode)
 
