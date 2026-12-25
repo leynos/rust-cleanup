@@ -11,7 +11,7 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - initializes a throwaway repository.
 import time
 import typing as typ
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import atime_support as atime
 import cargo_removal_support as removal
@@ -22,7 +22,6 @@ from rust_cleanup import cli
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     type _Times = cabc.Mapping[typ.Any, tuple[int, int]]
 
@@ -215,11 +214,47 @@ def test_a_required_witness_does_not_skip(monkeypatch: pytest.MonkeyPatch) -> No
         _cannot_witness("no times move")
 
 
-def _require_moving_times() -> None:
+def _a_read_advances_atime(
+    directory: Path, read: cabc.Callable[[Path], object]
+) -> bool:
+    """Read an old file made for the purpose, on the mount under test.
+
+    Returns
+    -------
+    bool
+        Whether its access time moved.
+    """
+    probe = directory / f"atime-control-{os.getpid()}"
+    probe.write_bytes(b"x")
+    old = time.time() - 5 * 86400
+    os.utime(probe, (old, old))
+    read(probe)
+    advanced = probe.stat().st_atime > old + 86400
+    probe.unlink()
+    return advanced
+
+
+def test_the_control_fails_a_required_witness_where_nothing_moves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A mount classed as moving times is not believed until a read moves one."""
+    monkeypatch.setenv(support.MODE_VARIABLE, "required")
+    monkeypatch.setattr(atime, "classify", lambda _: ("coalesced", ""))
+    monkeypatch.setattr(support, "WORK", tmp_path)
+
+    with pytest.raises(pytest.fail.Exception, match="did not advance"):
+        _require_moving_times(lambda _: None)
+
+
+def _require_moving_times(
+    read: cabc.Callable[[Path], object] = Path.read_bytes,
+) -> None:
     """Skip where no read moves a time, so "unchanged" would show nothing."""
     found, _ = atime.classify(support.WORK)
     if found not in {"strict", "coalesced"}:
         _cannot_witness(f"access times cannot be shown to move on a {found} mount")
+    if not _a_read_advances_atime(support.WORK, read):
+        _cannot_witness("a read on this mount did not advance an access time")
 
 
 def _dry_run(root: Path, capsys: pytest.CaptureFixture[str]) -> str:

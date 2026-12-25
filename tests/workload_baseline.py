@@ -30,8 +30,9 @@ import typing as typ
 from pathlib import Path
 
 import mount_entry
+import sweep_events
 
-from rust_cleanup import cli, reclamation, render
+from rust_cleanup import cli, render
 from rust_cleanup.config_loading import default_config_path, load_config
 
 if typ.TYPE_CHECKING:
@@ -49,7 +50,6 @@ AGE_DAYS = 30
 # minutes for one default run.
 SIZES = {"default": (100, 250), "large": (2000, 500)}
 REPEATS = 3
-_REMOVALS = {"os.remove", "os.rmdir", "shutil.rmtree"}
 _PRIVATE = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
 MARKER = ".baseline-token"
 
@@ -193,48 +193,18 @@ def outcome_counts(outcome: CleanupOutcome) -> dict[str, int]:
     return {name: count for name, count in sorted(counts.items()) if count}
 
 
-def _watch_for_the_deletion_pass() -> list[bool]:
-    """Note when the sweep starts to carry its plan out: planning ends there.
-
-    Returns
-    -------
-    list[bool]
-        Empty until the pass begins.
-    """
-    begun: list[bool] = []
-    reclaimed = reclamation.Reclaimer.reclaim
-
-    def reclaim(
-        reclaimer: reclamation.Reclaimer, plan: reclamation.FilesystemPlan
-    ) -> None:
-        """Mark the boundary, then carry the plan out."""
-        begun.append(True)
-        reclaimed(reclaimer, plan)
-
-    reclamation.Reclaimer.reclaim = reclaim  # ty: ignore[invalid-assignment] - same signature.
-    return begun
-
-
 def _measure(tree: Path, token: str) -> None:
-    """Sweep ``tree`` in this process and print what an audit hook saw."""
+    """Sweep ``tree`` in this process and print what an audit hook saw.
+
+    Raises
+    ------
+    RuntimeError
+        If a listing or a removal could not be placed.
+    """
     admit(tree, token, os.environ)
-    seen = {"planning_scans": 0, "process_scans": 0, "uncertain_inspections": 0}
-    first: list[float] = []
-    deleting = _watch_for_the_deletion_pass()
-    started = time.monotonic()
-
-    def hook(event: str, arguments: tuple) -> None:
-        """Count directory scans and time the first removal."""
-        path = str(arguments[0]) if arguments else ""
-        removal = event in _REMOVALS and path.startswith(str(tree))
-        if event in {"os.scandir", "os.listdir"}:
-            kind = "process_scans" if path.startswith("/proc") else "planning_scans"
-            # The deletion pass re-checks each target before it removes it.
-            if kind == "process_scans" or not deleting:
-                seen[kind] += 1
-        elif removal and not first:
-            first.append(time.monotonic() - started)
-
+    tally = sweep_events.Tally(tree)
+    tally.watch_deletion_pass()
+    uncertain: list[int] = []
     outcomes: dict[str, int] = {}
     modes: list[str] = []
     rendered = render.render_outcome
@@ -243,20 +213,25 @@ def _measure(tree: Path, token: str) -> None:
         """Keep the sweep's own account, then print it as usual."""
         outcomes.update(outcome_counts(outcome))
         modes.extend(item.selected_mode.value for item in outcome.filesystems)
-        seen["uncertain_inspections"] += sum(
-            item.uncertain_inspections for item in outcome.filesystems
-        )
+        uncertain.extend(item.uncertain_inspections for item in outcome.filesystems)
         rendered(run, outcome, verbose=verbose)
 
     render.render_outcome = capture  # ty: ignore[invalid-assignment] - same signature.
-    sys.addaudithook(hook)
+    sys.addaudithook(tally.hook)
     status = cli.main([str(tree)])
-    seconds = time.monotonic() - started
-    result = seen | {
+    seconds = time.monotonic() - tally.started
+    if tally.unplaced:
+        msg = f"cannot place {len(tally.unplaced)} events: {tally.unplaced[0]}"
+        raise RuntimeError(msg)
+    first = tally.first_removal
+    result = {
+        "planning_scans": tally.planning_scans,
+        "process_scans": tally.process_scans,
+        "uncertain_inspections": sum(uncertain),
         "status": status,
         "outcomes": outcomes,
         "modes": modes,
-        "seconds_to_first_removal": round(first[0], 3) if first else None,
+        "seconds_to_first_removal": None if first is None else round(first, 3),
         "seconds_total": round(seconds, 3),
         "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
     }
@@ -335,6 +310,35 @@ def run(size: str) -> dict:
     }
 
 
+def measured_revision() -> str:
+    """Name the commit whose code a run measures.
+
+    Returns
+    -------
+    str
+        The full hash of ``HEAD``.
+
+    Raises
+    ------
+    ValueError
+        If the sweep or the harness differs from it, so no commit names them.
+    """
+    git = [shutil.which("git") or "git", "-C", str(ROOT)]
+    changed, head = (
+        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed git queries.
+            [*git, *words], capture_output=True, check=True, text=True
+        ).stdout.strip()
+        for words in (
+            ("status", "--porcelain", "--", "rust_cleanup", "tests"),
+            ("rev-parse", "HEAD"),
+        )
+    )
+    if changed:
+        msg = f"commit before measuring; these differ from HEAD:\n{changed}"
+        raise ValueError(msg)
+    return head
+
+
 def main() -> None:
     """Run the workload, the measured child, or the share report."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -349,7 +353,9 @@ def main() -> None:
         sys.stdout.write(f"{build_script_share(options.share):.3f}\n")
     else:
         record = json.loads(RECORD.read_text("utf-8"))
-        record["records"].append(run("large" if options.large else "default"))
+        revision = measured_revision()
+        observed = run("large" if options.large else "default")
+        record["records"].append({"revision": revision} | observed)
         RECORD.write_text(json.dumps(record, indent=2) + "\n", "utf-8")
         sys.stdout.write(json.dumps(record["records"][-1], indent=2) + "\n")
 

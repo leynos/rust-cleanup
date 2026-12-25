@@ -2,6 +2,7 @@
   "schema_version": 2,
   "records": [
     {
+      "revision": "afa67f3534e38d3d00fdb1b167af3ee12cac8366",
       "date": "2026-12-25",
       "size": "default",
       "targets": 100,

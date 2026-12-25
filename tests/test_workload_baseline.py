@@ -1,18 +1,17 @@
 """The baseline sweeps for real, so its child refuses every tree but its own.
 
-Also how the measurement names the filesystem it ran on, keeps to its own
-configuration, and records what it saw.
+Also how the measurement names the filesystem it ran on, and keeps to its own
+configuration.
 """
 
-import json
 import os
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the measured child with a driver.
 import sys
 import types
 import typing as typ
 
 import mount_entry
 import pytest
+import test_baseline_counts as counts
 import workload_baseline as baseline
 
 from rust_cleanup.config_loading import default_config_path, load_config
@@ -170,79 +169,31 @@ def test_the_child_admits_what_the_parent_hands_it(
     assert not admitted[0].exists(), "the parent left its tree behind"
 
 
-# Run the measured child with its pre-deletion re-check replaced: it makes the
-# given number of extra scans and keeps the target, so nothing is removed.
-_DRIVER = """
-import os, sys
-from pathlib import Path
-import workload_baseline as baseline
-from rust_cleanup import active_build, deletion_checks, reclaim
+@pytest.mark.parametrize("changed", ["", " M rust_cleanup/sweep.py"])
+def test_a_revision_is_named_only_for_committed_code(
+    changed: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A record must not credit a commit with code it does not hold."""
+    head = "a" * 40
 
-tree, token, extra = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+    def git(command: list[str], **_: object) -> types.SimpleNamespace:
+        """Answer as git would.
 
-def protection(self, plan, candidate):
-    for _ in range(extra):
-        os.listdir(candidate.path)
-    print("re-checked", file=sys.stderr)
-    return deletion_checks.Protection("active-build", inspection_incomplete=True)
+        Returns
+        -------
+        types.SimpleNamespace
+            The finished query.
+        """
+        answer = changed if "status" in command else f"{head}\n"
+        return types.SimpleNamespace(stdout=answer)
 
-deletion_checks.DeletionChecks.protection = protection
-# An uncertain reading of this host's processes would keep the target at
-# planning, and there would be no deletion pass to measure.
-active_build.ProcActiveBuildDetector.detect = lambda *_: reclaim.BuildStatus.FREE
-baseline.WORK = tree.parents[1]
-baseline._measure(tree, token)
-"""
+    monkeypatch.setattr(baseline.subprocess, "run", git)
 
-
-_RUN_FIELDS = {
-    "status",
-    "outcomes",
-    "modes",
-    "planning_scans",
-    "process_scans",
-    "uncertain_inspections",
-    "seconds_to_first_removal",
-    "seconds_total",
-    "peak_rss_kib",
-}
-_CONTEXT_FIELDS = {"kernel", "filesystem", "cpus", "memory_gib"}
-
-
-def _measured(work: Path, extra: int) -> dict[str, typ.Any]:
-    """Measure a one-target tree whose deletion pass scans ``extra`` times more.
-
-    Returns
-    -------
-    dict[str, typing.Any]
-        What the child reported.
-    """
-    tree = work / "tree"
-    baseline.generate(tree, 1, 1)
-    child = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - this interpreter, a fixed driver.
-        [sys.executable, "-c", _DRIVER, str(tree), baseline.mark(tree), str(extra)],
-        capture_output=True,
-        check=True,
-        cwd=baseline.ROOT / "tests",
-        env=baseline.environment(work / "xdg"),
-        text=True,
-        timeout=60,
-    )
-    assert "re-checked" in child.stderr, "the deletion pass never ran"
-    return json.loads(child.stdout.strip().splitlines()[-1])
-
-
-def test_planning_ends_when_the_deletion_pass_begins(tmp_path: Path) -> None:
-    """Scans made before the first removal, but after planning, are not counted."""
-    work = tmp_path.resolve() / "work"
-
-    plain = _measured(work / "plain", 0)
-    scanning = _measured(work / "scanning", 25)
-
-    assert plain["planning_scans"] > 0, "planning was not seen"
-    assert scanning["planning_scans"] == plain["planning_scans"], "counted as planning"
-    assert set(plain) == _RUN_FIELDS, "the record's shape is not what is measured"
-    assert plain["uncertain_inspections"] == 1, "the uncertain reading was lost"
+    if not changed:
+        assert baseline.measured_revision() == head, "another revision"
+        return
+    with pytest.raises(ValueError, match="commit before measuring"):
+        baseline.measured_revision()
 
 
 def test_the_filesystem_is_found_by_mount_id(
@@ -265,7 +216,7 @@ def test_the_filesystem_is_found_by_mount_id(
     context = baseline.context(tmp_path)
 
     assert context["filesystem"] == "btrfs", "wrong entry"
-    assert set(context) == _CONTEXT_FIELDS, "the record's context is not this"
+    assert set(context) == counts.CONTEXT_FIELDS, "the record's context is not this"
 
 
 def test_an_unmatched_mount_stops_the_run_before_any_sweep(
@@ -312,25 +263,6 @@ def test_the_baseline_refuses_a_configuration_naming_another_root(
     _refused_run("also names")
 
     assert not generated, "work began before the configuration was checked"
-
-
-def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
-    """A record must say what it ran on, and account for every target."""
-    records = json.loads(baseline.RECORD.read_text("utf-8"))["records"]
-    assert records, "nothing was recorded"
-    for record in records:
-        fields = "date size targets files_per_target context repeats runs"
-        assert set(record) == set(fields.split()), "fields"
-        assert set(record["context"]) == _CONTEXT_FIELDS, "context"
-        assert record["repeats"] == len(record["runs"]) > 1, "repeats"
-        for run in record["runs"]:
-            assert set(run) == _RUN_FIELDS, "run fields"
-            # 3 is pressure that the sweep could not resolve: the disk was full
-            # before the workload was written.
-            assert run["status"] in {0, 3}, "the sweep failed"
-            assert run["outcomes"].get("deleted"), "nothing was removed"
-            assert sum(run["outcomes"].values()) == record["targets"], "unaccounted"
-            assert not [k for k in run["outcomes"] if k.startswith("failed")], run
 
 
 def test_the_baseline_does_not_read_the_users_configuration(

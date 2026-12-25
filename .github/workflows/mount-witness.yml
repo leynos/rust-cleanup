@@ -12,6 +12,7 @@ on:
       - tests/test_mount_witness.py
       - tests/atime_support.py
       - tests/mount_entry.py
+      - tests/sweep_events.py
       - tests/workload_baseline.py
       - tests/cargo_witness_*.py
       - docs/design/access-time-evidence.json

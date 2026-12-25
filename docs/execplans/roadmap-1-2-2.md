@@ -414,6 +414,8 @@ harness before either is added.
 - `tests/workload_baseline.py`: generate, measure, remove; `--large`. Its
   child refuses any tree the parent did not generate and mark.
 - `tests/mount_entry.py`: the `mountinfo` entry of a directory, by mount ID.
+- `tests/sweep_events.py`: what the child sees of its own sweep;
+  `tests/test_baseline_counts.py` checks it and the record's shape.
 - `tests/test_workload_baseline.py`: every test of the measurement: the
   refusals, the mount lookup, the record's shape and the run-unit share.
 - `docs/design/access-time-evidence.json`, `docs/design/cleanup-baseline.json`.
