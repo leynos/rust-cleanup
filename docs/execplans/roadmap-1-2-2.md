@@ -256,6 +256,15 @@ Desk decisions, 2026-12-24.
   marker is one file beside the targets, and the sweep's own code is unchanged.
 - D20. (2026-12-25, desk) The `EP-M2` test limit is 1,600 net lines: closing
   the second assessment's gaps with their refusal tests came to 1,534.
+- D21. (2026-12-25, desk) Third assessment, both points taken. Planning scans
+  were counted until the first removal, so the deletion pass's re-checks were
+  counted as planning; counting now ends when that pass begins. The claim that
+  a preserving copy looks as old as its source is tested by comparing their
+  times. The default baseline was run again and its record replaced: planning
+  scans fell from 1018 to 1007 a run, and each run now records its uncertain
+  inspections, which equal its `active-build` count (1, 2 and 3 of 100), so no
+  preserved target showed a real build. Times also fell, from 129-789 to 12-48
+  seconds, on a much less loaded host; they are not comparable.
 
 ## Outcomes & retrospective
 
@@ -349,15 +358,16 @@ change access time.
   "pruning" is the handle harness removing one unit, after which the others'
   times must be unchanged.
 - INV-BASELINE: a child process runs today's sweep on the generated tree under
-  an audit hook that counts directory scans (planning walks, and `/proc` scans
-  as process snapshots) and records the time of the first removal; peak memory
-  is the child's maximum resident size. It keeps the sweep's own outcome, so
-  every target is counted under a reason. A record holds three repeats and what
-  they ran on: kernel series, filesystem type, CPU count, and memory rounded to
-  a power of two, nothing that identifies the machine. The default suite checks
-  the record's shape, that every target is accounted for, and that no deletion
-  failed. A test shows the harness refusing a configuration that names another
-  root.
+  an audit hook that counts directory scans (planning walks until the deletion
+  pass begins, and `/proc` scans as process snapshots) and records the time of
+  the first removal and the inspections that could not rule a build out; peak
+  memory is the child's maximum resident size. It keeps the sweep's own
+  outcome, so every target is counted under a reason. A record holds three
+  repeats and what they ran on: kernel series, filesystem type, CPU count, and
+  memory rounded to a power of two, nothing that identifies the machine. The
+  default suite checks the record's shape, that every target is accounted for,
+  and that no deletion failed. A test shows the harness refusing a
+  configuration that names another root.
 
 Not proved: other operating systems; network and overlay filesystems; how often
 real agent workloads meet the just-written case; latency of an inventory that

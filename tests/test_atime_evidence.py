@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - initializes a throwaway repository.
+import time
 import typing as typ
 from pathlib import PurePosixPath
 
@@ -84,8 +85,27 @@ def test_the_record_shows_what_design_11_7_states() -> None:
         assert [seen["rewrite"][k] for k in kept] == [False, True], name
         assert [seen["new-entry"][k] for k in kept] == [False, True], name
         assert [seen["cp-a"][k] for k in kept] == [False, False], name
+        assert [seen["cp-a"][k] for k in ("atime", "mtime")] == [[], []], name
     fresh = classes["disabled"]["edit"]["atime"]
     assert "debug/lib-probe/dep-lib-probe" in fresh, "a new file has no new atime"
+
+
+def test_a_copy_that_preserves_times_has_its_sources_times(tmp_path: Path) -> None:
+    """The record's ``cp-a`` scenario copies so; its copy is as old as this."""
+    source = tmp_path / "target"
+    unit = source / "debug/.fingerprint" / f"probe-{H}"
+    unit.mkdir(parents=True)
+    for name, age in (("lib-probe", 5), ("lib-probe.json", 7)):
+        (unit / name).write_text("x", "utf-8")
+        old = time.time() - age * 86400
+        os.utime(unit / name, (old, old + 60))
+    before = {p.relative_to(source): seen for p, seen in atime.times(source).items()}
+
+    copy = atime.SCENARIOS["cp-a"][1](typ.cast("support.Crate", None), source)
+
+    after = {p.relative_to(copy): seen for p, seen in atime.times(copy).items()}
+    assert len(before) == 2, "nothing was compared"
+    assert after == before, "the copy does not have its source's times"
 
 
 @pytest.mark.parametrize(

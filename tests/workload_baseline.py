@@ -31,7 +31,7 @@ from pathlib import Path
 
 import mount_entry
 
-from rust_cleanup import cli, render
+from rust_cleanup import cli, reclamation, render
 from rust_cleanup.config_loading import default_config_path, load_config
 
 if typ.TYPE_CHECKING:
@@ -193,11 +193,34 @@ def outcome_counts(outcome: CleanupOutcome) -> dict[str, int]:
     return {name: count for name, count in sorted(counts.items()) if count}
 
 
+def _watch_for_the_deletion_pass() -> list[bool]:
+    """Note when the sweep starts to carry its plan out: planning ends there.
+
+    Returns
+    -------
+    list[bool]
+        Empty until the pass begins.
+    """
+    begun: list[bool] = []
+    reclaimed = reclamation.Reclaimer.reclaim
+
+    def reclaim(
+        reclaimer: reclamation.Reclaimer, plan: reclamation.FilesystemPlan
+    ) -> None:
+        """Mark the boundary, then carry the plan out."""
+        begun.append(True)
+        reclaimed(reclaimer, plan)
+
+    reclamation.Reclaimer.reclaim = reclaim  # ty: ignore[invalid-assignment] - same signature.
+    return begun
+
+
 def _measure(tree: Path, token: str) -> None:
     """Sweep ``tree`` in this process and print what an audit hook saw."""
     admit(tree, token, os.environ)
-    seen = {"planning_scans": 0, "process_scans": 0}
+    seen = {"planning_scans": 0, "process_scans": 0, "uncertain_inspections": 0}
     first: list[float] = []
+    deleting = _watch_for_the_deletion_pass()
     started = time.monotonic()
 
     def hook(event: str, arguments: tuple) -> None:
@@ -206,8 +229,8 @@ def _measure(tree: Path, token: str) -> None:
         removal = event in _REMOVALS and path.startswith(str(tree))
         if event in {"os.scandir", "os.listdir"}:
             kind = "process_scans" if path.startswith("/proc") else "planning_scans"
-            # Scans made while removing are not planning.
-            if kind == "process_scans" or not first:
+            # The deletion pass re-checks each target before it removes it.
+            if kind == "process_scans" or not deleting:
                 seen[kind] += 1
         elif removal and not first:
             first.append(time.monotonic() - started)
@@ -220,20 +243,22 @@ def _measure(tree: Path, token: str) -> None:
         """Keep the sweep's own account, then print it as usual."""
         outcomes.update(outcome_counts(outcome))
         modes.extend(item.selected_mode.value for item in outcome.filesystems)
+        seen["uncertain_inspections"] += sum(
+            item.uncertain_inspections for item in outcome.filesystems
+        )
         rendered(run, outcome, verbose=verbose)
 
     render.render_outcome = capture  # ty: ignore[invalid-assignment] - same signature.
     sys.addaudithook(hook)
     status = cli.main([str(tree)])
     seconds = time.monotonic() - started
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     result = seen | {
         "status": status,
         "outcomes": outcomes,
         "modes": modes,
         "seconds_to_first_removal": round(first[0], 3) if first else None,
         "seconds_total": round(seconds, 3),
-        "peak_rss_kib": peak,
+        "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
     }
     sys.stdout.write("\n" + json.dumps(result) + "\n")
 

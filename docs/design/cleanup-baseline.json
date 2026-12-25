@@ -15,8 +15,41 @@
       "repeats": 3,
       "runs": [
         {
-          "planning_scans": 1018,
+          "planning_scans": 1007,
           "process_scans": 101,
+          "uncertain_inspections": 1,
+          "status": 3,
+          "outcomes": {
+            "active-build": 1,
+            "deleted": 99
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 5.957,
+          "seconds_total": 23.949,
+          "peak_rss_kib": 32256
+        },
+        {
+          "planning_scans": 1007,
+          "process_scans": 101,
+          "uncertain_inspections": 2,
+          "status": 3,
+          "outcomes": {
+            "active-build": 2,
+            "deleted": 98
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 3.638,
+          "seconds_total": 47.765,
+          "peak_rss_kib": 32768
+        },
+        {
+          "planning_scans": 1007,
+          "process_scans": 101,
+          "uncertain_inspections": 3,
           "status": 3,
           "outcomes": {
             "active-build": 3,
@@ -25,39 +58,9 @@
           "modes": [
             "pressure"
           ],
-          "seconds_to_first_removal": 29.533,
-          "seconds_total": 128.772,
-          "peak_rss_kib": 32712
-        },
-        {
-          "planning_scans": 1018,
-          "process_scans": 101,
-          "status": 3,
-          "outcomes": {
-            "active-build": 24,
-            "deleted": 76
-          },
-          "modes": [
-            "pressure"
-          ],
-          "seconds_to_first_removal": 4.582,
-          "seconds_total": 245.539,
-          "peak_rss_kib": 34924
-        },
-        {
-          "planning_scans": 1018,
-          "process_scans": 101,
-          "status": 3,
-          "outcomes": {
-            "active-build": 13,
-            "deleted": 87
-          },
-          "modes": [
-            "pressure"
-          ],
-          "seconds_to_first_removal": 27.244,
-          "seconds_total": 789.399,
-          "peak_rss_kib": 38948
+          "seconds_to_first_removal": 2.183,
+          "seconds_total": 11.943,
+          "peak_rss_kib": 31884
         }
       ]
     }

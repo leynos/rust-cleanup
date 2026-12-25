@@ -6,6 +6,7 @@ configuration, and records what it saw.
 
 import json
 import os
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the measured child with a driver.
 import sys
 import types
 import typing as typ
@@ -168,6 +169,65 @@ def test_the_child_admits_what_the_parent_hands_it(
     assert not admitted[0].exists(), "the parent left its tree behind"
 
 
+# Run the measured child with its pre-deletion re-check replaced: it makes the
+# given number of extra scans and keeps the target, so nothing is removed.
+_DRIVER = """
+import os, sys
+from pathlib import Path
+import workload_baseline as baseline
+from rust_cleanup import active_build, deletion_checks, reclaim
+
+tree, token, extra = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+
+def protection(self, plan, candidate):
+    for _ in range(extra):
+        os.listdir(candidate.path)
+    print("re-checked", file=sys.stderr)
+    return deletion_checks.Protection("active-build")
+
+deletion_checks.DeletionChecks.protection = protection
+# An uncertain reading of this host's processes would keep the target at
+# planning, and there would be no deletion pass to measure.
+active_build.ProcActiveBuildDetector.detect = lambda *_: reclaim.BuildStatus.FREE
+baseline.WORK = tree.parents[1]
+baseline._measure(tree, token)
+"""
+
+
+def _planning_scans(work: Path, extra: int) -> int:
+    """Measure a one-target tree whose deletion pass scans ``extra`` times more.
+
+    Returns
+    -------
+    int
+        The child's count of planning scans.
+    """
+    tree = work / "tree"
+    baseline.generate(tree, 1, 1)
+    child = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - this interpreter, a fixed driver.
+        [sys.executable, "-c", _DRIVER, str(tree), baseline.mark(tree), str(extra)],
+        capture_output=True,
+        check=True,
+        cwd=baseline.ROOT / "tests",
+        env=baseline.environment(work / "xdg"),
+        text=True,
+        timeout=60,
+    )
+    assert "re-checked" in child.stderr, "the deletion pass never ran"
+    return json.loads(child.stdout.strip().splitlines()[-1])["planning_scans"]
+
+
+def test_planning_ends_when_the_deletion_pass_begins(tmp_path: Path) -> None:
+    """Scans made before the first removal, but after planning, are not counted."""
+    work = tmp_path.resolve() / "work"
+
+    plain = _planning_scans(work / "plain", 0)
+    scanning = _planning_scans(work / "scanning", 25)
+
+    assert plain > 0, "planning was not seen"
+    assert scanning == plain, "the deletion pass was counted as planning"
+
+
 def test_the_filesystem_is_found_by_mount_id(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -238,7 +298,9 @@ def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
     """A record must say what it ran on, and account for every target."""
     records = json.loads(baseline.RECORD.read_text("utf-8"))["records"]
     run_fields = "status outcomes modes planning_scans process_scans"
-    run_fields += " seconds_to_first_removal seconds_total peak_rss_kib"
+    run_fields += (
+        " seconds_to_first_removal seconds_total peak_rss_kib uncertain_inspections"
+    )
 
     assert records, "nothing was recorded"
     for record in records:
