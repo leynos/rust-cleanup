@@ -82,11 +82,11 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 1,200   |
+| Test and harness | 600     | 1,500   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
-| Files            | 9       | 14      |
+| Files            | 9       | 16      |
 
 Each limit includes about a quarter for review fixes. They are deliberately
 generous against the first estimate: 1.1.2 raised production from 300 to 420
@@ -246,6 +246,14 @@ Desk decisions, 2026-12-24.
 - D18. (2026-12-25, desk) The recorded trees check the age rule only at chosen
   points, so `EP-M1` gains property tests beside them, within its test limit.
   It now touches nine files.
+- D19. (2026-12-25, desk) Second assessment, all three findings taken, and the
+  `EP-M2` limits rise to 1,500 lines of test code and sixteen files. The
+  baseline's child now refuses every tree but a marked one that its parent
+  generated, with private XDG directories and no other configured root. The
+  pruning witness removes a unit's directories as well as its files. The
+  baseline names its filesystem by mount ID, before it sweeps. The recorded
+  baseline is not repeated: the refusal runs before the measurement starts, the
+  marker is one file beside the targets, and the sweep's own code is unchanged.
 
 ## Outcomes & retrospective
 
@@ -384,7 +392,11 @@ harness before either is added.
   the default-suite checks of crafted tables and record shape).
 - `tests/mount_images.py` (create, mount, unmount in `finally`; both guards) and
   `tests/test_mount_witness.py`.
-- `tests/workload_baseline.py`: generate, measure, remove; `--large`.
+- `tests/workload_baseline.py`: generate, measure, remove; `--large`. Its
+  child refuses any tree the parent did not generate and mark.
+- `tests/mount_entry.py`: the `mountinfo` entry of a directory, by mount ID.
+- `tests/test_workload_baseline.py`: every test of the measurement: the
+  refusals, the mount lookup, the record's shape and the run-unit share.
 - `docs/design/access-time-evidence.json`, `docs/design/cleanup-baseline.json`.
 - `.github/workflows/mount-witness.yml`: installs `xfsprogs` and `btrfs-progs`,
   runs as the runner user with `sudo` only for `mount`, `umount`, and the

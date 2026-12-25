@@ -5,6 +5,9 @@ child process with private XDG directories, appends what it saw to
 ``docs/design/cleanup-baseline.json``, and removes the tree. Figures are
 observations of one machine, not limits.
 
+The child (``--child``) deletes, so it refuses every tree but one this script
+generated for it: see :func:`admit`.
+
 ``--share DIR`` only reads a target, and reports how much of it lies under
 build script run units, which partial cleanup preserves.
 """
@@ -17,6 +20,7 @@ import math
 import os
 import platform
 import resource
+import secrets
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs this script as the measured child.
 import sys
@@ -25,10 +29,14 @@ import time
 import typing as typ
 from pathlib import Path
 
+import mount_entry
+
 from rust_cleanup import cli, render
 from rust_cleanup.config_loading import default_config_path, load_config
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.diagnostics import CleanupOutcome
     from rust_cleanup.run import CleanupRun
@@ -42,6 +50,8 @@ AGE_DAYS = 30
 SIZES = {"default": (100, 250), "large": (2000, 500)}
 REPEATS = 3
 _REMOVALS = {"os.remove", "os.rmdir", "shutil.rmtree"}
+_PRIVATE = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
+MARKER = ".baseline-token"
 
 
 def generate(tree: Path, targets: int, files: int) -> None:
@@ -85,9 +95,53 @@ def environment(private: Path) -> dict[str, str]:
     dict[str, str]
         This environment with private XDG directories.
     """
-    names = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
     private.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return os.environ | dict.fromkeys(names, str(private))
+    return os.environ | dict.fromkeys(_PRIVATE, str(private))
+
+
+def mark(tree: Path) -> str:
+    """Write into a generated tree the token that lets the child sweep it.
+
+    Returns
+    -------
+    str
+        The token, which only the child is told.
+    """
+    token = secrets.token_hex(16)
+    with (tree / MARKER).open("x", encoding="utf-8") as stream:
+        stream.write(token)
+    return token
+
+
+def admit(tree: Path, token: str, environment: cabc.Mapping[str, str]) -> None:
+    """Refuse to sweep anything but a marked tree with private configuration.
+
+    Raises
+    ------
+    ValueError
+        If the tree is not ``<run>/tree`` below this script's work directory
+        with no symbolic link on the way, its marker does not hold ``token``,
+        an XDG directory is not the run's own, or the configuration names
+        another root.
+    """
+    if tree != tree.resolve() or (tree.name, tree.parents[1]) != (
+        "tree",
+        WORK.resolve(),
+    ):
+        msg = f"refusing to sweep: {tree} is not a tree the harness generated"
+        raise ValueError(msg)
+    marker = tree / MARKER
+    marked = marker.is_file() and not marker.is_symlink()
+    if not (token and marked and marker.read_text("utf-8") == token):
+        msg = f"refusing to sweep: {tree} has no marker with the given token"
+        raise ValueError(msg)
+    private = tree.parent / "xdg"
+    if private.is_symlink() or any(
+        environment.get(name) != str(private) for name in _PRIVATE
+    ):
+        msg = "refusing to sweep: the XDG directories are not the private ones"
+        raise ValueError(msg)
+    check_roots(load_config(default_config_path(environment)), tree)
 
 
 def build_script_share(target: Path) -> float:
@@ -139,8 +193,9 @@ def outcome_counts(outcome: CleanupOutcome) -> dict[str, int]:
     return {name: count for name, count in sorted(counts.items()) if count}
 
 
-def _measure(tree: Path) -> None:
+def _measure(tree: Path, token: str) -> None:
     """Sweep ``tree`` in this process and print what an audit hook saw."""
+    admit(tree, token, os.environ)
     seen = {"planning_scans": 0, "process_scans": 0}
     first: list[float] = []
     started = time.monotonic()
@@ -192,14 +247,10 @@ def context(directory: Path) -> dict[str, typ.Any]:
         Kernel series, filesystem type, CPU count, and memory rounded to a
         power of two.
     """
-    device = directory.stat().st_dev
-    number = f"{os.major(device)}:{os.minor(device)}"
-    table = Path("/proc/self/mountinfo").read_text("utf-8")
-    entry = next(line for line in table.splitlines() if line.split()[2] == number)
     gib = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
     return {
         "kernel": ".".join(platform.release().split(".")[:2]),
-        "filesystem": entry.split(" - ")[1].split()[0],
+        "filesystem": mount_entry.filesystem_type(directory),
         "cpus": os.cpu_count(),
         "memory_gib": 2 ** round(math.log2(gib)),
     }
@@ -215,14 +266,15 @@ def _sweep_once(size: str) -> dict:
     """
     targets, files = SIZES[size]
     WORK.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(dir=WORK))
+    work = Path(tempfile.mkdtemp(dir=WORK.resolve()))
     tree = work / "tree"
     try:
         private = environment(work / "xdg")
         check_roots(load_config(default_config_path(private)), tree)
         generate(tree, targets, files)
+        child = [sys.executable, __file__, "--child", str(tree)]
         output = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - this script, on the generated tree.
-            [sys.executable, __file__, "--child", str(tree)],
+            [*child, "--token", mark(tree)],
             capture_output=True,
             check=True,
             env=private,
@@ -243,13 +295,16 @@ def run(size: str) -> dict:
         The observation to append.
     """
     targets, files = SIZES[size]
+    # Before any sweep: failing to say what the run is on must cost nothing.
+    WORK.mkdir(parents=True, exist_ok=True)
+    seen = context(WORK)
     runs = [_sweep_once(size) for _ in range(REPEATS)]
     return {
         "date": dt.datetime.now(dt.UTC).date().isoformat(),
         "size": size,
         "targets": targets,
         "files_per_target": files,
-        "context": context(WORK),
+        "context": seen,
         "repeats": len(runs),
         "runs": runs,
     }
@@ -261,9 +316,10 @@ def main() -> None:
     parser.add_argument("--large", action="store_true")
     parser.add_argument("--share", type=Path)
     parser.add_argument("--child", type=Path)
+    parser.add_argument("--token", default="")
     options = parser.parse_args()
     if options.child:
-        _measure(options.child)
+        _measure(options.child, options.token)
     elif options.share:
         sys.stdout.write(f"{build_script_share(options.share):.3f}\n")
     else:

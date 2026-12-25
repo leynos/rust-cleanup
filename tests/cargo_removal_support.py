@@ -146,13 +146,38 @@ def units(profile: Path) -> list[Unit]:
     return found
 
 
+def own_directories(profile: Path, unit: Unit) -> list[Path]:
+    """List the directories only this unit uses, the deepest first.
+
+    A legacy unit owns each directory named for its hash under a shared one; a
+    per-unit one owns its hash directory. Shared directories stay.
+
+    Returns
+    -------
+    list[Path]
+        Those that are still directories.
+    """
+    if unit.fingerprint.name == "fingerprint":
+        roots = [unit.fingerprint.parent]
+    else:
+        unit_hash = unit.name.rsplit("-", 1)[1]
+        roots = [
+            entry
+            for container in (".fingerprint", "build", "deps", "native", ".")
+            for entry in (profile / container).glob(f"*-{unit_hash}*")
+        ]
+    found = {d for r in roots for d in (r, *r.rglob("*")) if d.is_dir()}
+    return sorted(found, key=lambda d: (-len(d.parts), d))
+
+
 def remove_whole(profile: Path, unit: Unit) -> tuple[set[str], bool]:
-    """Remove every file of one unit as the protocol does.
+    """Remove every file of one unit as the protocol does, then its directories.
 
     Returns
     -------
     tuple[set[str], bool]
-        What went, relative to the profile, and whether it held a link group.
+        The files and directories that went, relative to the profile, and whether
+        the unit held a link group.
 
     Raises
     ------
@@ -168,6 +193,10 @@ def remove_whole(profile: Path, unit: Unit) -> tuple[set[str], bool]:
     if sorted(removed) != sorted(names):
         msg = f"stopped in {unit.kind}: removed {removed} of {names}"
         raise RuntimeError(msg)
+    directories = own_directories(profile, unit)
+    for directory in directories:
+        directory.rmdir()
+    names += [str(directory.relative_to(profile)) for directory in directories]
     return set(names), len({m.inode for m in members.values()}) < len(members)
 
 

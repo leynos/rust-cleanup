@@ -14,6 +14,7 @@ import typing as typ
 from pathlib import Path
 
 import cargo_witness_support as support
+import mount_entry
 from cargo_witness_profile import layout_of
 
 from rust_cleanup import artefact_contracts as contracts
@@ -38,11 +39,10 @@ def classify_sources(mount_id: int, mountinfo: str, flags: int) -> tuple[str, st
     tuple[str, str]
         The class, and the reason code when partial candidates are preserved.
     """
-    entries = [line.split() for line in mountinfo.splitlines()]
-    matched = [f for f in entries if f and f[0] == str(mount_id)]
-    if len(matched) != 1:
+    matched = mount_entry.entry(mount_id, mountinfo)
+    if matched is None:
         return "unavailable", "atime-mount-unmatched"
-    options = matched[0][5].split(",")
+    options = matched[5].split(",")
     listed = "disabled" if "noatime" in options else None
     listed = listed or ("coalesced" if "relatime" in options else "strict")
     reported = "disabled" if flags & os.ST_NOATIME else None
@@ -76,12 +76,11 @@ def classify(directory: Path) -> tuple[str, str]:
     try:
         descriptor = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            info = Path(f"/proc/self/fdinfo/{descriptor}").read_text("utf-8")
+            mount_id = mount_entry.mount_id(descriptor)
             flags = os.fstatvfs(descriptor).f_flag
         finally:
             os.close(descriptor)
-        mount_id = int(info.split("mnt_id:")[1].split()[0])
-        mountinfo = Path("/proc/self/mountinfo").read_text("utf-8")
+        mountinfo = mount_entry.MOUNTINFO.read_text("utf-8")
     except OSError, IndexError, ValueError:
         return "unavailable", "atime-unreadable"
     return classify_sources(mount_id, mountinfo, flags)

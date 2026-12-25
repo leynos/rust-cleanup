@@ -1,0 +1,293 @@
+"""The baseline sweeps for real, so its child refuses every tree but its own.
+
+Also how the measurement names the filesystem it ran on, keeps to its own
+configuration, and records what it saw.
+"""
+
+import json
+import os
+import sys
+import types
+import typing as typ
+
+import mount_entry
+import pytest
+import workload_baseline as baseline
+
+from rust_cleanup.config_loading import default_config_path, load_config
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+
+class _Harness(typ.NamedTuple):
+    """A generated tree, its token, and the calls to the cleanup command."""
+
+    tree: Path
+    token: str
+    swept: list[object]
+
+
+@pytest.fixture
+def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Harness:
+    """Lay out what the parent hands its child, with the sweep replaced.
+
+    Returns
+    -------
+    _Harness
+        The tree the child would admit.
+    """
+    work = tmp_path.resolve() / "work"
+    monkeypatch.setattr(baseline, "WORK", work)
+    tree = work / "run" / "tree"
+    baseline.generate(tree, 1, 1)
+    for name, value in baseline.environment(work / "run" / "xdg").items():
+        monkeypatch.setenv(name, value)
+    swept: list[object] = []
+    monkeypatch.setattr(baseline.cli, "main", swept.append)
+    return _Harness(tree, baseline.mark(tree), swept)
+
+
+def _child(
+    monkeypatch: pytest.MonkeyPatch, tree: Path, token: str, message: str
+) -> None:
+    """Call the script's child entry point and require a refusal."""
+    words = ["workload_baseline.py", "--child", str(tree), "--token", token]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(ValueError, match=message):
+        baseline.main()
+
+
+def _refused_run(message: str) -> None:
+    """Require that a measurement stops with ``message``."""
+    with pytest.raises(ValueError, match=message):
+        baseline.run("default")
+
+
+def test_the_harness_tree_is_admitted(harness: _Harness) -> None:
+    """The refusals below are not refusals of everything."""
+    baseline.admit(harness.tree, harness.token, os.environ)
+
+
+def test_an_outside_tree_is_refused(
+    harness: _Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tree elsewhere is refused even with a marker of its own."""
+    outside = tmp_path.resolve() / "outside" / "run" / "tree"
+    baseline.generate(outside, 1, 1)
+
+    _child(monkeypatch, outside, baseline.mark(outside), "not a tree the harness")
+
+    assert not harness.swept, "the cleanup command was called"
+
+
+@pytest.mark.parametrize("marker", [None, "another"], ids=["missing", "wrong"])
+def test_a_tree_without_the_marker_is_refused(
+    marker: str | None, harness: _Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the token the parent wrote admits the tree."""
+    (harness.tree / baseline.MARKER).unlink()
+    if marker is not None:
+        (harness.tree / baseline.MARKER).write_text(marker, "utf-8")
+
+    _child(monkeypatch, harness.tree, harness.token, "marker")
+
+    assert not harness.swept, "the cleanup command was called"
+
+
+@pytest.mark.parametrize("linked", ["tree", "marker"])
+def test_a_symlink_is_refused(
+    linked: str, harness: _Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither the tree nor its marker may lead elsewhere."""
+    path = harness.tree if linked == "tree" else harness.tree / baseline.MARKER
+    moved = tmp_path.resolve() / "moved"
+    path.rename(moved)
+    path.symlink_to(moved)
+
+    _child(monkeypatch, harness.tree, harness.token, "not a tree|marker")
+
+    assert not harness.swept, "the cleanup command was called"
+
+
+@pytest.mark.parametrize(
+    "name", ["XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"]
+)
+def test_a_directory_that_is_not_private_is_refused(
+    name: str, harness: _Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The child must run on the parent's configuration and state."""
+    monkeypatch.setenv(name, str(tmp_path))
+
+    _child(monkeypatch, harness.tree, harness.token, "not the private")
+
+    assert not harness.swept, "the cleanup command was called"
+
+
+def test_a_private_configuration_naming_another_root_is_refused(
+    harness: _Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The configured roots are checked again in the child."""
+    config = harness.tree.parent / "xdg" / "rust-cleanup" / "config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text(f'[scan]\nroots = ["{tmp_path}"]\n', "utf-8")
+
+    _child(monkeypatch, harness.tree, harness.token, "also names")
+
+    assert not harness.swept, "the cleanup command was called"
+
+
+def test_the_child_admits_what_the_parent_hands_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The parent's words and environment pass the child's refusal."""
+    monkeypatch.setattr(baseline, "WORK", tmp_path / "work")
+    monkeypatch.setitem(baseline.SIZES, "tiny", (1, 1))
+    admitted: list[Path] = []
+
+    def child(
+        command: list[str], *, env: dict[str, str], **_: object
+    ) -> types.SimpleNamespace:
+        """Do what the child does before it sweeps, and no more.
+
+        Returns
+        -------
+        types.SimpleNamespace
+            A finished process that reports nothing.
+        """
+        tree, token = command[-3], command[-1]
+        baseline.admit(baseline.Path(tree), token, env)
+        admitted.append(baseline.Path(tree))
+        return types.SimpleNamespace(stdout="{}")
+
+    monkeypatch.setattr(baseline.subprocess, "run", child)
+
+    baseline._sweep_once("tiny")
+
+    assert admitted, "the parent never started its child"
+    assert not admitted[0].exists(), "the parent left its tree behind"
+
+
+def test_the_filesystem_is_found_by_mount_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A device number that no entry lists, as on a subvolume, is no matter."""
+    descriptor = os.open(tmp_path, os.O_DIRECTORY)
+    try:
+        wanted = mount_entry.mount_id(descriptor)
+    finally:
+        os.close(descriptor)
+    table = tmp_path / "mountinfo"
+    table.write_text(
+        f"{wanted + 1} 1 0:998 / /other rw - ext4 /dev/sda rw\n"
+        f"{wanted} 1 0:999 / /mnt rw shared:1 - btrfs /dev/loop0 rw\n",
+        "utf-8",
+    )
+    monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
+
+    assert baseline.context(tmp_path)["filesystem"] == "btrfs", "wrong entry"
+
+
+def test_an_unmatched_mount_stops_the_run_before_any_sweep(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure to say what the run is on must cost nothing."""
+    table = tmp_path / "mountinfo"
+    table.write_text("", "utf-8")
+    monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
+    monkeypatch.setattr(baseline, "WORK", tmp_path / "work")
+    swept: list[str] = []
+    monkeypatch.setattr(baseline, "_sweep_once", swept.append)
+
+    _refused_run("no single mountinfo entry")
+
+    assert not swept, "a sweep ran first"
+
+
+def _config(directory: Path, root: str) -> Path:
+    """Write a user's configuration that names a scan root.
+
+    Returns
+    -------
+    Path
+        The ``XDG_CONFIG_HOME`` that holds it.
+    """
+    (directory / "rust-cleanup").mkdir(parents=True)
+    path = directory / "rust-cleanup/config.toml"
+    path.write_text(f'[scan]\nroots = ["{root}"]\n', "utf-8")
+    return directory
+
+
+def test_the_baseline_refuses_a_configuration_naming_another_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The measurement deletes, so only the generated tree may be named."""
+    home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
+    monkeypatch.setattr(
+        baseline, "environment", lambda _: {"XDG_CONFIG_HOME": str(home)}
+    )
+    generated: list[object] = []
+    monkeypatch.setattr(baseline, "generate", lambda *made: generated.append(made))
+
+    _refused_run("also names")
+
+    assert not generated, "work began before the configuration was checked"
+
+
+def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
+    """A record must say what it ran on, and account for every target."""
+    records = json.loads(baseline.RECORD.read_text("utf-8"))["records"]
+    run_fields = "status outcomes modes planning_scans process_scans"
+    run_fields += " seconds_to_first_removal seconds_total peak_rss_kib"
+
+    assert records, "nothing was recorded"
+    for record in records:
+        fields = "date size targets files_per_target context repeats runs"
+        assert set(record) == set(fields.split()), "fields"
+        context = {"kernel", "filesystem", "cpus", "memory_gib"}
+        assert set(record["context"]) == context, "context"
+        assert record["repeats"] == len(record["runs"]) > 1, "repeats"
+        for run in record["runs"]:
+            assert set(run) == set(run_fields.split()), "run fields"
+            # 3 is pressure that the sweep could not resolve: the disk was full
+            # before the workload was written.
+            assert run["status"] in {0, 3}, "the sweep failed"
+            assert run["outcomes"].get("deleted"), "nothing was removed"
+            assert sum(run["outcomes"].values()) == record["targets"], "unaccounted"
+            assert not [k for k in run["outcomes"] if k.startswith("failed")], run
+
+
+def test_the_baseline_does_not_read_the_users_configuration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A user's own settings cannot widen what is measured."""
+    home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
+
+    private = baseline.environment(tmp_path / "private")
+
+    config = load_config(default_config_path(private))
+    baseline.check_roots(config, tmp_path / "tree")
+    assert config.scan.roots is None, "a configured root survived"
+
+
+@pytest.mark.parametrize(
+    "run_unit",
+    [
+        ("build/a-0123456789abcdef", ".fingerprint/a-0123456789abcdef"),
+        ("build/a/0123456789abcdef", "build/a/0123456789abcdef/fingerprint"),
+    ],
+    ids=["legacy", "per-unit"],
+)
+def test_the_share_under_build_script_run_units(
+    run_unit: tuple[str, str], tmp_path: Path
+) -> None:
+    """Bytes of run units count against the whole target, in either layout."""
+    unit, fingerprint = (tmp_path / "debug" / part for part in run_unit)
+    (unit / "out").mkdir(parents=True)
+    fingerprint.mkdir(parents=True, exist_ok=True)
+    (unit / "out/gen.rs").write_bytes(b"x" * 30)
+    (fingerprint / "run-build-script-build-script-build").touch()
+    (tmp_path / "debug/other").write_bytes(b"x" * 70)
+
+    assert baseline.build_script_share(tmp_path) == pytest.approx(0.3), "share"

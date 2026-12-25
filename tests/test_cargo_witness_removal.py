@@ -114,7 +114,7 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
 def test_the_protocol_removes_every_eligible_unit_completely(
     row: dict, command: tuple[str, ...]
 ) -> None:
-    """The checks do not stop on the unit's own removal, and Cargo recovers."""
+    """Every file and directory of the unit goes, and Cargo recovers."""
     linked = False
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, command)
@@ -158,26 +158,6 @@ def _remove_first(profile: Path, names: list[str], count: int, inside: str) -> N
     assert sum(not (profile / n).exists() for n in names) == count, "not that prefix"
 
 
-def _own_directories(profile: Path, unit: removal.Unit) -> list[Path]:
-    """List the directories only this unit uses, the deepest first.
-
-    A legacy unit owns the entry under a shared directory that holds a member;
-    a per-unit one owns its hash directory. Shared directories stay.
-
-    Returns
-    -------
-    list[Path]
-        Those that are still directories.
-    """
-    if unit.fingerprint.name == "fingerprint":
-        roots = {unit.fingerprint.parent}
-    else:
-        parts = [member.relative_to(profile).parts for member in unit.members]
-        roots = {profile / p[0] / p[1] for p in parts if len(p) > 2}
-    found = [d for r in roots for d in (r, *r.rglob("*")) if d.is_dir()]
-    return sorted(found, key=lambda d: (-len(d.parts), d))
-
-
 def _assert_recovered(
     crate: support.Crate, command: tuple[str, ...], unit: removal.Unit, after: str
 ) -> None:
@@ -213,7 +193,7 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
                 gone += 1
                 removal.restore(crate, saved)
                 _remove_first(profile, names, len(names), inside)
-                directories = _own_directories(profile, unit)
+                directories = removal.own_directories(profile, unit)
                 assert directories, f"{unit.kind} has no directory to remove"
                 emptied = len(directories)
                 for directory in directories[:gone]:

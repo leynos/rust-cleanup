@@ -11,6 +11,7 @@ import atime_support as atime
 import cargo_witness_support as support
 import mount_images
 import pytest
+import workload_baseline as baseline
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -53,3 +54,10 @@ def test_btrfs_subvolume(option: str) -> None:
         subvolume = mount_images.subvolume(point)
         assert subvolume.stat().st_dev != point.stat().st_dev, "same device"
         _witness(subvolume, option)
+
+
+def test_baseline_context_on_a_btrfs_subvolume() -> None:
+    """The baseline names the filesystem of a subvolume, by its mount ID."""
+    with mount_images.image("btrfs", "relatime") as point:
+        subvolume = mount_images.subvolume(point)
+        assert baseline.context(subvolume)["filesystem"] == "btrfs", "not named"

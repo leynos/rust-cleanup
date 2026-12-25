@@ -5,7 +5,6 @@ The default tests use crafted ``mountinfo`` tables. With
 checkout.
 """
 
-import json
 import os
 import re
 import shutil
@@ -17,10 +16,8 @@ import atime_support as atime
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
-import workload_baseline as baseline
 
 from rust_cleanup import cli
-from rust_cleanup.config_loading import default_config_path, load_config
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -136,96 +133,6 @@ def test_noatime_leaves_a_group_that_is_only_read_looking_unused() -> None:
         assert not seen["mtime"], f"{scenario}: a fingerprint was written"
         assert not seen["upstream_keeps"], scenario
         assert not seen["ours_keeps"], scenario
-
-
-def _config(directory: Path, root: str) -> Path:
-    """Write a user's configuration that names a scan root.
-
-    Returns
-    -------
-    Path
-        The ``XDG_CONFIG_HOME`` that holds it.
-    """
-    (directory / "rust-cleanup").mkdir(parents=True)
-    path = directory / "rust-cleanup/config.toml"
-    path.write_text(f'[scan]\nroots = ["{root}"]\n', "utf-8")
-    return directory
-
-
-def test_the_baseline_refuses_a_configuration_naming_another_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The measurement deletes, so only the generated tree may be named."""
-    home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
-    monkeypatch.setattr(
-        baseline, "environment", lambda _: {"XDG_CONFIG_HOME": str(home)}
-    )
-    generated: list[object] = []
-    monkeypatch.setattr(baseline, "generate", lambda *made: generated.append(made))
-
-    with pytest.raises(ValueError, match="also names"):
-        baseline.run("default")
-
-    assert not generated, "work began before the configuration was checked"
-
-
-def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
-    """A record must say what it ran on, and account for every target."""
-    records = json.loads(baseline.RECORD.read_text("utf-8"))["records"]
-    run_fields = "status outcomes modes planning_scans process_scans"
-    run_fields += " seconds_to_first_removal seconds_total peak_rss_kib"
-
-    assert records, "nothing was recorded"
-    for record in records:
-        fields = "date size targets files_per_target context repeats runs"
-        assert set(record) == set(fields.split()), "fields"
-        context = {"kernel", "filesystem", "cpus", "memory_gib"}
-        assert set(record["context"]) == context, "context"
-        assert record["repeats"] == len(record["runs"]) > 1, "repeats"
-        for run in record["runs"]:
-            assert set(run) == set(run_fields.split()), "run fields"
-            # 3 is pressure that the sweep could not resolve: the disk was full
-            # before the workload was written.
-            assert run["status"] in {0, 3}, "the sweep failed"
-            assert run["outcomes"].get("deleted"), "nothing was removed"
-            assert sum(run["outcomes"].values()) == record["targets"], "unaccounted"
-            assert not [k for k in run["outcomes"] if k.startswith("failed")], run
-
-
-def test_the_baseline_does_not_read_the_users_configuration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A user's own settings cannot widen what is measured."""
-    home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
-
-    private = baseline.environment(tmp_path / "private")
-
-    config = load_config(default_config_path(private))
-    baseline.check_roots(config, tmp_path / "tree")
-    assert config.scan.roots is None, "a configured root survived"
-
-
-@pytest.mark.parametrize(
-    "run_unit",
-    [
-        ("build/a-0123456789abcdef", ".fingerprint/a-0123456789abcdef"),
-        ("build/a/0123456789abcdef", "build/a/0123456789abcdef/fingerprint"),
-    ],
-    ids=["legacy", "per-unit"],
-)
-def test_the_share_under_build_script_run_units(
-    run_unit: tuple[str, str], tmp_path: Path
-) -> None:
-    """Bytes of run units count against the whole target, in either layout."""
-    unit, fingerprint = (tmp_path / "debug" / part for part in run_unit)
-    (unit / "out").mkdir(parents=True)
-    fingerprint.mkdir(parents=True, exist_ok=True)
-    (unit / "out/gen.rs").write_bytes(b"x" * 30)
-    (fingerprint / "run-build-script-build-script-build").touch()
-    (tmp_path / "debug/other").write_bytes(b"x" * 70)
-
-    assert baseline.build_script_share(tmp_path) == pytest.approx(0.3), "share"
 
 
 @pytest.mark.cargo_witness
@@ -348,11 +255,13 @@ def test_removing_one_unit_leaves_the_others_times(version: str) -> None:
 
         names, _ = removal.remove_whole(profile, unit)
         gone = {f"{profile.name}/{name}" for name in names}
+        assert not [n for n in names if (profile / n).exists()], "some of it stayed"
 
         after = _tree(profile.parent)
         expected = {k: v for k, v in before.items() if k not in gone}
         assert after.keys() == expected.keys(), "something else went or appeared"
-        # Unlinking moves the mtime of each directory that held a member.
-        parents = {str(PurePosixPath(path).parent) for path in gone}
+        # Removing an entry moves the mtime of the directory that held it, so
+        # exactly the surviving parents differ.
+        parents = {str(PurePosixPath(path).parent) for path in gone} - gone
         moved = {k for k, seen in after.items() if seen != expected[k]}
-        assert moved <= parents, f"renewed: {moved - parents}"
+        assert moved == parents, f"differs: {moved ^ parents}"

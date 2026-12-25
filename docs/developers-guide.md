@@ -393,9 +393,11 @@ The `sweep-witness` workflow runs on changes to the corpus or its tests.
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
 - `make baseline` generates targets below `build/baseline/`, sweeps them for
   real with private XDG directories, three times over, appends the observation
-  to `docs/design/cleanup-baseline.json`, and removes them. `BASELINE_LARGE=1`
-  takes a larger size. `python tests/workload_baseline.py --share DIR` reads a
-  target and reports the share under build script run units.
+  to `docs/design/cleanup-baseline.json`, and removes them. The child that
+  sweeps refuses any tree but one marked by its parent, with the run's own XDG
+  directories. `BASELINE_LARGE=1` takes a larger size.
+  `python tests/workload_baseline.py --share DIR` reads a target and reports
+  the share under build script run units.
 
 ## Metrics export
 
