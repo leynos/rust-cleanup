@@ -659,8 +659,13 @@ under `.github/`.
   requires an explicit version. mutmut works in a generated copy of the tree
   under `mutants/`, which Git ignores. That copy holds only `source_paths`, the
   tests, and what `also_copy` in `pyproject.toml` lists, so a test that reads
-  another file needs it added there; `docs/design/` and `docs/design-doc.md`
-  are listed for the combined-cleanup contract tests.
+  another file needs it added there. List only whole top-level entries, as
+  `docs/` and `examples/` are: mutmut 3.10.0 copies a nested file without
+  making its directory, and then fails. `tests/test_mutation_workflow.py`
+  rejects a nested entry, and fails when a test names a repository path the
+  copy leaves out. It reads string constants, so write such a path as one
+  (`ROOT / "docs"`), not assembled from characters or found by globbing the
+  root.
 
 - `.github/actions/build-wheels` wraps `cibuildwheel` with `uvx` and uploads
   architecture-specific wheel artefacts.
