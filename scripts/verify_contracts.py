@@ -20,7 +20,6 @@ Exit status: 0 when every required claim is confirmed and every control is
 rejected, 1 for a counterexample, 2 for anything unverified or broken.
 """
 
-import asyncio
 import dataclasses
 import os
 import sys
@@ -55,6 +54,7 @@ from scripts.contract_report import (
     describe,
     read_report,
 )
+from tests.checked_run import run_within
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESSES = ROOT / "tests" / "contracts"
@@ -148,9 +148,7 @@ def _crosshair(
     with scoped(allowlist=CATALOGUE.allowlist):
         command = sh.make(CROSSHAIR, catalogue=CATALOGUE)(*arguments)
         try:
-            result = asyncio.run(
-                asyncio.wait_for(command.run(context=context), remaining)
-            )
+            result = run_within(command, timeout=remaining, context=context)
         except TimeoutError as error:
             raise UnverifiedError(message) from error
     return result.exit_code, result.stdout or "", result.stderr or ""

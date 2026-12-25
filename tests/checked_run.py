@@ -1,4 +1,4 @@
-"""Run one catalogued command for a test helper, and fail when it fails.
+"""Run one catalogued command under a deadline, for tests and verification.
 
 cuprum 0.1.0 neither raises for a non-zero exit nor takes a deadline, so both
 are here.
@@ -126,6 +126,31 @@ def _run_loop(
         loop.close()
 
 
+def run_within(
+    command: SafeCmd,
+    *,
+    timeout: float | None = None,
+    context: ExecutionContext | None = None,
+    echo: bool = False,
+) -> CommandResult:
+    """Run ``command`` and give how it ended, whatever its exit status.
+
+    The deadline is the one :func:`run_checked` describes.
+
+    Returns
+    -------
+    CommandResult
+        The exit status and what the command printed.
+
+    Raises
+    ------
+    TimeoutError
+        If it was still running or being read at the deadline.
+    """
+    running = command.run(capture=not echo, echo=echo, context=context)
+    return _run_loop(_within(running, timeout))
+
+
 def run_checked(
     command: SafeCmd,
     *,
@@ -151,8 +176,7 @@ def run_checked(
     RuntimeError
         If the command exits with another status than zero.
     """
-    running = command.run(capture=not echo, echo=echo, context=context)
-    result = _run_loop(_within(running, timeout))
+    result = run_within(command, timeout=timeout, context=context, echo=echo)
     if not result.ok:
         said = f"{result.stdout or ''}{result.stderr or ''}"
         msg = f"{command.argv_with_program}: exit {result.exit_code}\n{said}"

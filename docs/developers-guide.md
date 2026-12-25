@@ -482,8 +482,9 @@ The `sweep-witness` workflow runs on changes to the corpus or its tests.
 These test helpers follow the [scripting standards](scripting-standards.md).
 Their command lines use Cyclopts. Each runs its commands through cuprum with a
 catalogue of its own, and `tests/checked_run.py` turns a non-zero exit or an
-expired deadline into a failure. Tests stand in for git and for the measured
-child with cmd-mox; the witnesses run the real tools.
+expired deadline into a failure. The contract runner takes its deadline from
+the same module. Tests stand in for git and for the measured child with
+cmd-mox; the witnesses run the real tools.
 
 ### Access times and the baseline
 
