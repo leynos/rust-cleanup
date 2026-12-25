@@ -8,6 +8,7 @@ of the user running the tests, and it is only ever pointed at temporary trees.
 """
 
 import os
+import re
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it runs the command under test.
 import sys
@@ -26,6 +27,9 @@ PROCESS_TIMEOUT = 60.0
 _REPORT = "print('cyclopts' in sys.modules)"
 USAGE_ERROR = 2
 _ATTEMPTS = 10
+# An incomplete inspection, whether the one that plans the sweep or one repeated
+# before a deletion.
+_INCOMPLETE = re.compile(r'"outcome": "uncertain"|"uncertain_inspections": [1-9]')
 
 # No host filesystem is this full, so a sweep stays in normal mode and its exit
 # status does not depend on how full the disk under the temporary tree is.
@@ -205,9 +209,10 @@ def test_a_dry_run_keeps_a_target_the_same_command_would_delete(
 ) -> None:
     """``--dry-run`` alone decides; the control shows the target was eligible.
 
-    A sweep keeps every target when it cannot inspect all of the host's
-    processes, which happens when others come and go. Such a run shows nothing
-    about the flag, so it is repeated; no other reason for keeping it is.
+    A sweep keeps a target when it cannot inspect all of the host's processes,
+    which happens when others come and go, both when it plans and again before
+    it deletes. Such a run shows nothing about the flag, so it is repeated; no
+    other reason for keeping the target is.
     """
     _age(tmp_path / "root")
     before = _tree(tmp_path / "root")
@@ -216,17 +221,22 @@ def test_a_dry_run_keeps_a_target_the_same_command_would_delete(
     for _ in range(_ATTEMPTS):
         done = run(*_NEVER_UNDER_PRESSURE, "--verbose", *flags, "root")
         assert done.returncode == 0, done.stderr
-        if '"outcome": "uncertain"' not in done.stderr:
+        if not _INCOMPLETE.search(done.stderr):
             break
     else:
         pytest.fail(f"the host's processes were never fully inspected: {done.stderr}")
 
+    said = f"{done.stdout}\n{done.stderr}"
     if dry_run:
-        assert "Would delete 1 of 1 target" in done.stdout, done.stdout
-        assert _tree(tmp_path / "root") == before, "a dry run deleted something"
+        assert "Would delete 1 of 1 target" in done.stdout, said
+        assert _tree(tmp_path / "root") == before, (
+            f"a dry run deleted something: {said}"
+        )
     else:
-        assert not (tmp_path / "root" / "target").exists(), done.stdout
-        assert (tmp_path / "root" / "Cargo.toml").exists(), "more than the target went"
+        assert not (tmp_path / "root" / "target").exists(), said
+        assert (tmp_path / "root" / "Cargo.toml").exists(), (
+            f"more than the target went: {said}"
+        )
 
 
 @pytest.mark.parametrize(

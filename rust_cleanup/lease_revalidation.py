@@ -11,8 +11,8 @@ import dataclasses
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_policy import lease_units_for
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -59,7 +59,7 @@ def outputs_changed(
         The refusal reason, or ``None`` when the start may proceed.
     """
     try:
-        current = build_lease_units(cwd, command, environment)
+        current = lease_units_for(cwd, command, environment)
     except LeaseIdentityError as error:
         return Refusal(str(error))
     if current == tuple(units):

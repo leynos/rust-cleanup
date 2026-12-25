@@ -30,7 +30,6 @@ import os
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
@@ -39,6 +38,7 @@ from rust_cleanup.lease_handoff import (
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_lock_targets import Workload
+from rust_cleanup.lease_policy import lease_units_for
 from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
@@ -277,7 +277,7 @@ def main(
         unleased_journal=None if args.print_units else args.unleased_on_refusal,
     )
     try:
-        units = build_lease_units(cwd, command, environment)
+        units = lease_units_for(cwd, command, environment)
     except LeaseIdentityError as error:
         return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
     if args.print_units:
