@@ -110,7 +110,7 @@ including sources under hidden action directories. It runs Ruff 0.17.8,
 Interrogate for 100% docstring coverage, Pylint, the DF12 Python lint plugin,
 Ambrleaks on `tests/`, the strict Skylos gate and Vulture on test helpers, the
 shared Nose duplication gate, and workflow/action validation. Pylint's base
-sweep runs on CPython 3.14, and the DF12 Python Lints v0.4.0, Ambrleaks,
+sweep runs on CPython 3.14, and the pinned DF12 Python Lints, Ambrleaks,
 Skylos, Vulture, and duplication tools run as isolated tools on Python 3.14.
 
 With default Git source discovery, `fmt`, `check-fmt`, `lint-python`, and

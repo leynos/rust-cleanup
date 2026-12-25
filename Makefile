@@ -42,7 +42,7 @@ TY_VERSION ?= 0.0.56
 LINT_PYTHON ?= 3.14
 RUFF = $(UV_ENV) $(UV_GATE) tool --python $(LINT_PYTHON) --from 'ruff==$(RUFF_VERSION)' -- ruff
 TY = $(UV_ENV) $(UV_GATE) tool --python $(LINT_PYTHON) --from 'ty==$(TY_VERSION)' -- ty
-# The helper accepts only a full commit; this is the v0.4.0 tag.
+# The helper accepts only a full commit; this one is later than the v0.4.0 tag.
 DF12_PYTHON_LINTS_REF ?= 53468d808fb322146f084bc282a83d934c62ebc5
 DF12_PYTHON_LINTS = git+https://github.com/leynos/df12-python-lints.git@$(DF12_PYTHON_LINTS_REF)
 DF12_PYLINT_MESSAGES = R9101,C9102,R9103,R9104,C9105,C9106,C9107,R9108,R9109,R9110,R9111,R9112,C9112
