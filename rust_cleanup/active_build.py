@@ -23,6 +23,7 @@ this module holds the snapshot and turns it into a protection decision.
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
     ProcessLocation,
     ProcInspectionError,
@@ -134,7 +135,11 @@ class ProcActiveBuildDetector:
                 return
             location = read_process_location(process)
         except ProcInspectionError:
-            self._uncertain = True
+            # A read that failed because the process has gone leaves nothing
+            # unknown about it. The failure cannot say which it was, so the
+            # entry is looked up again.
+            if look_up_entry(process) is not Presence.GONE:
+                self._uncertain = True
             return
         if location is not None:
             self._locations.append(location)
