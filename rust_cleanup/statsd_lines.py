@@ -22,6 +22,7 @@ emission site from splitting a metric family.
 
 import math
 import typing as typ
+from decimal import Decimal
 
 from rust_cleanup.observability import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
 
@@ -152,9 +153,8 @@ def _format_number(value: int | float) -> str:
     """
     if isinstance(value, int):
         return str(value)
-    text = repr(value)
-    if "e" in text or "E" in text:
-        text = f"{value:.6f}"
+    # abs() only changes -0.0, which passes the lower bound.
+    text = format(Decimal(repr(abs(value))), "f")
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
