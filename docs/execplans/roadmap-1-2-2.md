@@ -243,6 +243,9 @@ Desk decisions, 2026-12-24.
   pruning witness and the removal witness share `remove_whole`, which is better
   than recording a duplication exception; that adds
   `tests/cargo_removal_support.py` and `tests/test_cargo_witness_removal.py`.
+- D18. (2026-12-25, desk) The recorded trees check the age rule only at chosen
+  points, so `EP-M1` gains property tests beside them, within its test limit.
+  It now touches nine files.
 
 ## Outcomes & retrospective
 
@@ -361,6 +364,11 @@ harness before either is added.
   `os.utime`; the grouping rule of §11.2.
 - `tests/test_upstream_corpus.py` (default suite): INV-LABEL and consistency.
   The same module holds the opt-in witness (`RUST_CLEANUP_SWEEP_WITNESS`).
+- `tests/test_upstream_corpus_properties.py`: Hypothesis properties of the age
+  rule over generated units of both layouts. A unit is selected exactly when
+  its newest time is at least the limit, with the limit and one second to each
+  side always run; a newer file never adds a unit; a fresh own directory keeps
+  it. The expected answer comes from the generated ages, not from the selector.
 - `docs/design/upstream-corpus.json`.
 - `make cargo-sweep-pinned`: download the crate, verify the checksum, install it
   with `--locked --root build/cargo-sweep` and a target directory below
