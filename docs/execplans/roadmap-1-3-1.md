@@ -70,7 +70,8 @@ package name instead.
 
 - Files: more than 16, stop and escalate.
 - Production code under `rust_cleanup/`: any change, stop and escalate.
-- Runner code under `scripts/`: more than 450 net lines (raised from 300; D8).
+- Runner code under `scripts/`: more than 540 net lines (raised from 300; D8,
+  D10).
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 220 net lines.
 - Test code elsewhere under `tests/`: more than 350 net lines.
@@ -123,8 +124,8 @@ under review, so the runner and its tests carry about 30% contingency.
 
 - [x] (2026-12-25) Reconnaissance, CrossHair trials, property inventory, draft.
 - [x] (2026-12-25) Plan approved by the desk; `origin/main` `07d81e9` merged.
-- [ ] `EP-M1` pinned tooling and a runner that cannot pass vacuously: built and
-  gated; open on the `scripts/` tolerance (489 lines against 450).
+- [x] (2026-12-25) `EP-M1` pinned tooling and a runner that cannot pass
+  vacuously.
 - [ ] `EP-M2` qualified contracts for the six targets, with budgets.
 - [ ] `EP-M3` inventory document, guides, design section 9.1, roadmap checkbox.
 
@@ -263,6 +264,11 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
 - D8 update: the two modules came to 489 lines once they passed lint, over the
   450 just approved. Work stopped for a ruling. Date/Author: 2026-12-25,
   implementer.
+
+- D10. Decision: the `scripts/` limit is 540 net lines. Rationale: 450 rested
+  on an estimate made before lint added required docstrings and helpers, and
+  `EP-M2` adds manifest entries. If `EP-M2` would pass 540, stop and say what
+  could be removed. Date/Author: 2026-12-25, desk.
 
 ## Outcomes & retrospective
 
