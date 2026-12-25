@@ -1,0 +1,290 @@
+# 1.3.3 Strengthen the selection and pressure properties
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: DRAFT (awaiting approval)
+
+Branch: `roadmap-1-3-3`, created from `f68e5e9`. It is one layer of a stack of
+pull requests and is replayed later with `f68e5e9` as the excluded boundary, so
+its history stays linear and nothing is merged into it.
+
+## Purpose / big picture
+
+`rust-cleanup` deletes Cargo build directories ("targets"). Which ones it
+deletes depends on a few decisions: the retention mode of each filesystem
+(`normal`, `pressure` or `critical`), which targets are old enough for that
+mode, the order they are offered in, when deletion stops, and which directories
+("scan roots") are walked at all. Hypothesis, a Python library that generates
+inputs and shrinks a failing one to a small case, already samples some of
+these. After this task the ordinary test run (`make test`) also checks them
+against rules taken from the design document, over configurations and inputs
+the current properties never draw. The cleaner's behaviour does not change.
+
+## Constraints
+
+- Tests and documentation only. Nothing under `rust_cleanup/` changes.
+- If a property finds a real defect, keep the shrunk case as a named failing
+  test, stop work on that point, and report before changing production code.
+- Do not touch `tests/contracts/`, `scripts/`, workflows, or tool pins (task
+  1.3.1 and 1.3.2 own them), nor the configuration, state-decoding or telemetry
+  tests (task 1.3.4 owns them).
+- No new dependency. Modules stay at 400 lines or fewer, functions take at most
+  four arguments, and Ruff suppressions use `# ruff: ignore[...]`.
+- Keep the named example tests. A property is removed only when a new one
+  states everything it stated.
+- The repository is public: no host names, user names or home paths.
+
+## Tolerances (exception triggers)
+
+Count with `git diff --numstat f68e5e9..HEAD -- . ':(exclude)docs/execplans/'`.
+Net lines are additions minus deletions.
+
+- Files: more than 11, stop and escalate.
+- Production code, configuration or lock file: any change, stop and escalate.
+- Test code: more than 750 net lines.
+- Documentation: more than 60 net lines.
+- Attempts: three failed attempts at one gate, stop and escalate.
+- Run time: if the new properties add more than 20 seconds of CPU time to the
+  suite, or one example approaches the 30-second test timeout, reduce the
+  example count and record it; if that loses a required input class, escalate.
+
+The survey behind the test figure: the files concerned hold 263, 331 and 312
+lines, and the existing filesystem property in
+`tests/test_unresolved_pressure_state.py` takes about 100 lines with its
+oracle. Four or five properties, their strategies and in-memory adapters come
+to about 600, with a quarter spare.
+
+## Risks
+
+- Risk: an oracle repeats the production code and so shares its mistakes.
+  Severity: high. Likelihood: medium. Mitigation: state each rule over the
+  whole history or as a relation between two runs, as below, and plant faults.
+- Risk: a generator rarely draws the boundary that matters. Severity: high.
+  Likelihood: medium. Mitigation: draw usage from the thresholds and their
+  floating-point neighbours, draw activity times around the cutoff, pin each
+  witness with `@example`, and record class counts.
+- Risk: task 1.3.1 adds a test that every `@given` function has a row in its
+  inventory. That branch lies below this one in the stack. Severity: medium.
+  Likelihood: high. Mitigation: the rows to add are listed under
+  `Interfaces and dependencies`, to be applied when this branch is replayed.
+- Risk: documentation hunks conflict with tasks 1.3.1 and 1.3.4. Severity: low.
+  Likelihood: medium. Mitigation: keep them to the design section 9 table, one
+  developers' guide paragraph and the roadmap checkbox; leave section 9.1 to
+  1.3.1.
+
+## Progress
+
+- [x] (2026-12-25) Reconnaissance and draft plan.
+- [ ] Plan approved.
+- [ ] `EP-M1` pressure semantics properties.
+- [ ] `EP-M2` ordering, eligibility and isolation properties.
+- [ ] `EP-M3` scan-root properties.
+- [ ] `EP-M4` documentation, roadmap checkbox, full gates.
+
+## Surprises & discoveries
+
+None yet.
+
+## Decision log
+
+- D1 (2026-12-25): new properties go in new modules.
+  `tests/test_config_and_pressure.py` is shared with task 1.3.4 and the other
+  two files have under 100 lines of room. The one existing test removed is
+  `test_transition_mode_always_produces_a_valid_mode`, whose claims the new
+  history property includes.
+- D2 (2026-12-25): pressure and ordering properties drive the real `Planner`
+  and `Reclaimer` through in-memory adapters. They need no files, so they can
+  afford many examples. Isolation goes through `cleanup_scan_roots` with real
+  directories, because grouping by filesystem lives in the sweep.
+- D3 (2026-12-25): configurations are built with `load_config` from
+  command-line override values, so the production validator decides that each
+  one is valid. No TOML file is written.
+
+## Outcomes & retrospective
+
+Not yet complete.
+
+## Context and orientation
+
+`rust_cleanup/pressure.py` holds `initial_mode` (no saved mode),
+`transition_mode` (saved mode and new reading), `mode_cutoff` and
+`exit_watermark`. A configuration has, for `pressure` and `critical`, an entry
+percentage, an exit percentage (the "watermark" below which deletion stops) and
+a cutoff in seconds. `rust_cleanup/config_loading.py` accepts integer
+percentages with each exit below its own entry and the critical entry above the
+pressure entry. The critical exit may lie below the pressure exit.
+
+`rust_cleanup/planning.py` (`Planner.plan`) selects the mode, filters protected
+and recent targets and sorts the rest by `candidate_order`: activity time, then
+path text. `rust_cleanup/reclamation.py` (`Reclaimer.reclaim`) deletes in that
+order, reads usage again after each deletion, and stops when `is_recovered` (in
+`rust_cleanup/plans.py`) sees a reading strictly below the watermark.
+`rust_cleanup/sweep.py` groups targets by filesystem and calls both for each
+one. `rust_cleanup/roots.py` (`select_scan_roots`) makes the chosen roots
+canonical and drops repeats and roots inside other roots.
+
+The existing properties are inventoried in the plan for task 1.3.1. The ones
+this task extends draw usage under the default configuration and assert only
+that the mode exists; draw three fixed path shapes and assert the outermost set
+without its order; and draw distinct activity times on one filesystem.
+
+## Conformance basis
+
+- `docs/roadmap.md` task 1.3.3 and `docs/design-doc.md` sections 5, 6 and 9.1,
+  at `f68e5e9`.
+- `REQ-custom`: valid custom threshold configurations and observation
+  sequences check non-premature critical recovery and strict boundaries.
+- `REQ-order`: ties, unknown activity, input permutations and several
+  filesystems; assert deterministic ties, eligibility and isolation.
+- `REQ-roots`: deeper canonical trees, idempotence and first-declared survivor
+  order, without repeating the outermost-set property.
+
+Trace: `REQ-custom` to `EP-M1` (`INV-latch`, `INV-recover`); `REQ-order` to
+`EP-M2` (`INV-eligible`, `INV-permute`, `INV-isolate`); `REQ-roots` to `EP-M3`
+(`INV-roots`).
+
+## Verification plan
+
+### Invariants
+
+`CE`, `CX`, `PE` and `PX` are the critical and pressure entry and exit
+percentages; `u1..un` are successive readings from a filesystem with no saved
+mode. All properties use Hypothesis.
+
+- `INV-latch` (`tests/test_pressure_properties.py`). After reading `n`, the
+  mode is critical exactly when some reading `uk >= CE` has every later reading
+  `>= CX`. Otherwise it is pressure exactly when some `uk >= PE` has every
+  later reading `>= PX`. Otherwise it is normal. This reads the whole history
+  instead of folding a transition table. The cutoff and watermark for the mode
+  are the values configured for it. Does not cover: saving and loading state,
+  unmeasurable readings, or readings outside 0 to 100.
+- `INV-recover` (same module). Over a sequence of sweeps sharing one state
+  store, each with a first reading and a reading after each deletion: each
+  sweep's mode follows `INV-latch` over the first readings only, because the
+  selected mode, not a lower later one, is saved. In normal mode every eligible
+  target is deleted. Otherwise the sweep deletes up to and including the first
+  target after which a reading is strictly below that mode's exit percentage,
+  and reports recovery exactly when there is such a reading. So a critical
+  filesystem is never released at a reading equal to or above `CX`. Does not
+  cover: failed readings, failed deletions, dry runs, or changes to locks,
+  builds or activity between planning and deletion (task 1.3.5).
+- `INV-eligible` (`tests/test_planning_properties.py`). A target is planned
+  exactly when its activity is known and its age exceeds the selected cutoff;
+  an age equal to the cutoff is kept. The plan increases strictly in (activity,
+  path text), so ties are fixed by path, and each unknown activity is counted.
+  Does not cover: locks, leases, builds, measuring activity from a tree, or
+  fractional timestamps.
+- `INV-permute` (same module). Planning any permutation of the same targets
+  gives the same plan and the same counts. Does not cover: the order of
+  filesystems or of discovery across roots.
+- `INV-isolate` (`tests/test_sweep_isolation_properties.py`). For two or three
+  filesystems with their own readings and saved modes, each one's selected
+  mode, deletions and saved mode in the joint sweep equal those of a sweep over
+  its targets alone. Does not cover: real mount points, a filesystem that
+  cannot be identified or measured, or concurrent sweeps.
+- `INV-roots` (`tests/test_scan_root_properties.py`). Over real directory trees
+  up to four deep, with names that are prefixes of one another and symbolic
+  link aliases: selecting the selected roots again changes nothing and skips
+  nothing; survivors keep the order in which they were first declared; adding
+  repeats or descendants after the declarations changes no root; every
+  declaration is either a root or one skip, and each `nested` skip has a
+  survivor above it. It does not recompute the outermost set, which the
+  existing property asserts. Does not cover: missing or unreadable roots, link
+  loops, the built-in defaults, or trees changing during selection.
+
+### Axioms (trusted, not verified here)
+
+- Python's `Path.resolve`, `is_relative_to` and tuple ordering behave as
+  documented; the temporary filesystem supports symbolic links.
+- `StateStore.set_mode` followed by `mode_for` returns the mode; saving and
+  loading are covered by `tests/test_state.py`.
+- The in-memory adapters honour the port protocols in `reclaim.py`.
+
+### Non-vacuity and planted faults
+
+Each property records `hypothesis.event` labels for its classes (a tie, an
+unknown activity, an age at the cutoff, a mid-list recovery, `CX < PX`, two
+filesystems in different modes, a root nested three deep) and is run once with
+`--hypothesis-show-statistics`. A class that never appears fails the milestone.
+
+Faults are planted in a copy of the tree under the scratch directory, never in
+a tracked file, and the new tests run with that copy first on `PYTHONPATH`. The
+log shows the path `rust_cleanup` was imported from. An unfaulted copy must
+pass.
+
+| Property       | Planted fault (each on its own)                                                             |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `INV-latch`    | `>=` becomes `>` at critical exit; `<` becomes `<=` at pressure exit; critical hold removed |
+| `INV-recover`  | `is_recovered` uses `<=`; the lower mode is saved after recovery; wrong cutoff for a mode   |
+| `INV-eligible` | `is_eligible` uses `<=`; unknown activity treated as very old                               |
+| `INV-permute`  | the path tie-break removed                                                                  |
+| `INV-isolate`  | the first filesystem's reading reused for the others; the state key loses the mount point   |
+| `INV-roots`    | survivors sorted; containment by text prefix; only the parent checked; last repeat kept     |
+
+No formal proof or CrossHair run is planned: task 1.3.2 owns symbolic search.
+
+## Plan of work
+
+Each milestone is test-only, so there is no production change to drive it red.
+The red step is the planted fault: each property must fail against its faulted
+copy and pass against the real code.
+
+`EP-M1` adds `tests/pressure_strategies.py` (valid configurations, usage drawn
+at and beside each threshold) and `tests/planner_doubles.py` (build the real
+`Planner` and `Reclaimer` over in-memory adapters, reusing `InactiveBuilds`,
+`granted_leases` and `RecordingDeleter`), then
+`tests/test_pressure_properties.py`, and removes the subsumed test.
+
+`EP-M2` adds `tests/test_planning_properties.py` and
+`tests/test_sweep_isolation_properties.py`.
+
+`EP-M3` adds `tests/test_scan_root_properties.py`.
+
+`EP-M4` updates the three rows of the design section 9 table (mode transitions,
+selection, a new ordering and isolation row), documents the two shared test
+modules in `docs/developers-guide.md`, ticks 1.3.3 in `docs/roadmap.md`, and
+runs every gate.
+
+Each of `EP-M1` to `EP-M3` ends in one commit with its focused tests passing,
+planted faults recorded and gates run; recovery is to discard the uncommitted
+files.
+
+## Concrete steps
+
+Focused run, from the repository root:
+
+```bash
+UV_PYTHON=3.14 uv run pytest tests/test_pressure_properties.py --hypothesis-show-statistics
+```
+
+Gates, one after another in this order, each through the shared gate queue:
+`make fmt`, `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit`,
+and `test` with `PYTEST_XDIST_WORKERS=4`.
+
+## Validation and acceptance
+
+`make test` passes and includes the four new modules. For each row of the fault
+table the named property fails with a shrunk case. Every class label appears in
+the statistics. `git diff --name-only f68e5e9..HEAD -- rust_cleanup` is empty.
+
+## Idempotence and recovery
+
+The tests create only temporary directories. The fault copies live in scratch,
+can be rebuilt at any time, and expire with the scratch task.
+
+## Interfaces and dependencies
+
+No new interface or dependency. `tests/pressure_strategies.py` and
+`tests/planner_doubles.py` are test support that task 1.3.5 may reuse.
+
+Rows for the task 1.3.1 inventory, to add at replay time: remove
+`config_and_pressure: transition_mode_always_produces_a_valid_mode` and add one
+row for each `@given` function in the four new modules, taking the assertion
+and "Does not cover" text from the invariants above.
+
+## Revision note
+
+- 2026-12-25: first draft.
