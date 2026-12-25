@@ -17,13 +17,12 @@ import dataclasses
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.cargo_command import _global_words
 from rust_cleanup.cargo_env import (
     ARGUMENT_SEPARATOR,
-    CHDIR_FLAGS,
     ENV_PROGRAM,
     apply_env,
     merge_chdir,
-    option_value,
 )
 from rust_cleanup.cargo_supervision import hides_cargo
 from rust_cleanup.lease_identity import LeaseIdentityError
@@ -135,7 +134,7 @@ def _cargo_arguments(command: list[str]) -> tuple[str, ...]:
 
 
 def _cargo_chdir(arguments: cabc.Sequence[str]) -> str | None:
-    """Return Cargo's own directory change, refusing two different values.
+    """Return Cargo's own directory change, refusing two of them.
 
     Returns
     -------
@@ -145,54 +144,9 @@ def _cargo_chdir(arguments: cabc.Sequence[str]) -> str | None:
     Raises
     ------
     LeaseIdentityError
-        If two different directory changes are named.
+        If two directory changes are named.
     """  # ruff: ignore[extraneous-docstring-exception] - merge_chdir raises it.
     chdir: str | None = None
-    words = list(arguments)
-    for index, word in enumerate(words):
-        selected, attached = _attached_chdir(word)
-        if not selected:
-            continue
-        value = attached if attached is not None else option_value(words, index, word)
+    for value in _global_words(arguments).chdirs:
         chdir = merge_chdir(chdir, value)
     return chdir
-
-
-def _attached_chdir(word: str) -> tuple[bool, str | None]:
-    """Return whether ``word`` selects ``-C`` and any attached value.
-
-    A short cluster may end in ``C`` with its value in the next argument, as
-    in ``-vC /work``. An attached value may carry one leading ``=``, which
-    Cargo accepts and ignores.
-
-    Returns
-    -------
-    tuple[bool, str | None]
-        Whether ``word`` names ``-C``, and its attached value when present.
-    """
-    if word.startswith("--chdir="):
-        return True, word.removeprefix("--chdir=")
-    if word in CHDIR_FLAGS:
-        return True, None
-    return _cluster_chdir(word)
-
-
-def _cluster_chdir(word: str) -> tuple[bool, str | None]:
-    """Return the ``-C`` option embedded in a short option cluster.
-
-    Returns
-    -------
-    tuple[bool, str | None]
-        Whether the cluster names ``-C``, and its attached value when present.
-    """
-    if word == "-" or word.startswith("--"):
-        return False, None
-    if not word.startswith("-"):
-        return False, None
-    position = word[1:].find("C")
-    if position < 0:
-        return False, None
-    value = word[position + 2 :]
-    if not value:
-        return True, None
-    return True, value.removeprefix("=")

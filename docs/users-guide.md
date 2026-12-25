@@ -833,6 +833,14 @@ configuration, the launcher starts them with no lease and reports no refusal.
 Inside a workspace they are leased as any other command. `install` and every
 command not listed are unchanged.
 
+### How options before the subcommand are read
+
+Short options cluster as Cargo reads them: `v`, `q`, `V` and `h` take no value,
+and the first `C` or `Z` takes the rest of the word, or the next word if none
+is left. `-C` counts only before the subcommand, where Cargo accepts it. Any
+other short letter there is refused, since the launcher could not tell which
+word is the subcommand, nor whether it names an alias.
+
 ### How `--config` is read
 
 The launcher reads Cargo's `--config` as Cargo does. A value that names an
