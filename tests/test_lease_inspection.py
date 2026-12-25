@@ -16,7 +16,7 @@ from lease_support import make_unit
 from rust_cleanup.lease_inspection import inspect_lock, lock_table_identities
 from rust_cleanup.lease_marker import MARKER_CONTENT, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
-from rust_cleanup.lease_sidecar import digest, publish_unit
+from rust_cleanup.lease_sidecar import Publication, digest, publish_unit
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -125,7 +125,8 @@ def test_publication_below_a_missing_directory_reports_absent(
     tmp_path: Path,
 ) -> None:
     """A missing registry directory publishes no sidecar."""
-    assert not publish_unit(tmp_path / "missing", tmp_path / "unit"), (
+    outcome = publish_unit(tmp_path / "missing", tmp_path / "unit")
+    assert outcome is Publication.FAILED, (
         "a sidecar was published below a missing directory"
     )
 
@@ -150,7 +151,7 @@ def test_a_failed_sidecar_sync_reports_absent(
 
     monkeypatch.setattr("rust_cleanup.lease_sidecar.os.fsync", fail_sync)
 
-    assert not publish_unit(directory, unit), "a failed sync reported a sidecar"
+    assert publish_unit(directory, unit) is Publication.FAILED, "a failed sync passed"
 
 
 def test_a_failed_publication_reports_an_absent_sidecar(
@@ -164,7 +165,7 @@ def test_a_failed_publication_reports_an_absent_sidecar(
     directory.mkdir()
     unit = make_unit(tmp_path, "build-tree")
 
-    assert not publish_unit(directory, unit), "a failed publication reported a sidecar"
+    assert publish_unit(directory, unit) is Publication.FAILED, "it passed"
     assert not list(directory.glob("*.unit")), "a failed write published a sidecar"
 
 
@@ -199,7 +200,7 @@ def test_a_stale_pid_temporary_file_does_not_block_publication(
 
     published = publish_unit(directory, unit)
 
-    assert published, "publication reported no sidecar"
+    assert published is Publication.PUBLISHED, "publication reported no sidecar"
     assert sidecar.read_text(encoding="utf-8") == f"{unit}\n", (
         "the sidecar was not published past a stale temporary file"
     )

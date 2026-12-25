@@ -33,7 +33,6 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
-from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
@@ -50,6 +49,7 @@ from rust_cleanup.removal import delete_directory, delete_leftover
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
+from rust_cleanup.sweep_registry import sweep_registry
 from rust_cleanup.sweep_telemetry import (
     SweepTrace,
     abandon_sweep,
@@ -172,9 +172,9 @@ class _CleanupSweep:
             warn=self.warn,
             dry_run=run.dry_run,
         )
-        # The registry identity is shared with the launcher, which always
-        # derives it from the environment; receipts must not split it.
-        self.lease_guard = run.lease_guard or LeaseRegistry()
+        self.lease_guard = run.lease_guard or sweep_registry(
+            self.events, self.correlation, self.warn
+        )
         self._owns_receipts = run.receipts is None
         self.receipts = run.receipts or LocalReceipts(
             state_directory / RECEIPT_DIR_NAME, warn=self.warn

@@ -163,11 +163,12 @@ ADR keeps out of scope; it is recorded as a follow-up.
 Keep the current injected-clock spans and export their durations. Not every
 boundary carries a duration: `invocation`, `sweep`, `active_build_inspection`,
 `state_load`, `state_save`, `discovery`, `filesystem_decision`, and `deletion`
-do, while `lock`, `recovery_watermark`, and `unresolved_pressure` emit a finish
-record without `duration_ms`. All of those records still contribute their
-`_span_total` count. The usage read has no span of its own; it is measured
-inside planning and reported through `filesystem_decision` and
-`recovery_watermark`, so its timing is not separately observable.
+do, while `lock`, `recovery_watermark`, `unresolved_pressure`, and
+`sidecar_publication` emit a finish record without `duration_ms`. All of those
+records still contribute their `_span_total` count. The usage read has no span
+of its own; it is measured inside planning and reported through
+`filesystem_decision` and `recovery_watermark`, so its timing is not separately
+observable.
 
 A `rust_cleanup_<operation>_duration_seconds` histogram is the same information
 in the backend's shape. Adding an OpenTelemetry tracer would duplicate that

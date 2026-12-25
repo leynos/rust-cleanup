@@ -1335,6 +1335,21 @@ canonical path and a versioned marker file. Lock files are opened without
 following links and are never truncated, unlinked, or rotated while clients may
 use them. Units are acquired in bytewise order.
 
+The sidecar is for an operator. Publication reads it, to leave a right one
+alone, but no lock or deletion decision may depend on it. Publication is
+best-effort: something in the way, such as a directory, stops it. Every
+acquisition attempts it, including that of each build started under a lease (an
+opted-in unleased start may proceed without one), so one that is a regular file
+owned by the effective user, with exactly the expected bytes, is left without a
+write or a sync. Anything else is written again, synced, and renamed into
+place. A failure met by a sweep is reported as a `sidecar_publication` record
+and a warning naming the unit's digest and the failed step. The launcher
+reports nothing: it has no channel that could not disturb the build, and a
+later sweep that leases the unit meets a persisting failure again. A sidecar
+whose name has not reached the disk is harmless after a crash: its bytes were
+synced before it had that name, so it is whole or absent, the next lease on the
+unit writes an absent one, and until then a sweep locks and deletes as before.
+
 ### 12.2. Build-side shared leases
 
 `rust-cleanup-lease -- COMMAND...` resolves the units, takes shared leases, and
