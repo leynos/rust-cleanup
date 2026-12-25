@@ -21,9 +21,13 @@ import pytest
 from rust_cleanup import cli
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
+    type _Times = cabc.Mapping[typ.Any, tuple[int, int]]
+
 H = "0123456789abcdef"
+_LIBRARY = "debug/lib-probe/lib-probe"
 
 # A noatime bind of a filesystem mounted relatime: field 6 is per mount, the
 # trailing options belong to the superblock.
@@ -56,8 +60,10 @@ def test_the_record_covers_every_class_and_scenario() -> None:
     classes = atime.RECORD["classes"]
 
     assert sorted(classes) == ["coalesced", "disabled", "strict"], "classes"
+    assert atime.RECORD["toolchains"], "no toolchain: every witness would be skipped"
     for scenarios in classes.values():
         assert set(scenarios) == set(atime.SCENARIOS), "scenarios"
+        assert all(seen["files"] for seen in scenarios.values()), "no files"
 
 
 def test_the_record_shows_what_design_11_7_states() -> None:
@@ -79,11 +85,14 @@ def test_the_record_shows_what_design_11_7_states() -> None:
         assert sentence in prose, f"design §11.7 no longer says: {sentence}"
     assert classes["strict"] == classes["coalesced"], "strict and relatime differ"
     for scenario in ("build", "check", "test"):
-        assert classes["strict"][scenario]["atime"], scenario
+        assert _LIBRARY in classes["strict"][scenario]["atime"], scenario
         assert not classes["strict"][scenario]["mtime"], scenario
     for name, seen in classes.items():
         assert [seen["rewrite"][k] for k in kept] == [False, True], name
         assert [seen["new-entry"][k] for k in kept] == [False, True], name
+        for scenario, written in (("rewrite", [_LIBRARY]), ("new-entry", [])):
+            found = [seen[scenario]["atime"], seen[scenario]["mtime"]]
+            assert found == [[], written], f"{name}: {scenario} moved other files"
         assert [seen["cp-a"][k] for k in kept] == [False, False], name
         assert [seen["cp-a"][k] for k in ("atime", "mtime")] == [[], []], name
     fresh = classes["disabled"]["edit"]["atime"]
@@ -149,6 +158,7 @@ def test_noatime_leaves_a_group_that_is_only_read_looking_unused() -> None:
     assert "preserve partial candidates" in " ".join(bullet.split()), "design §11.7"
     for scenario in ("read", "build", "check", "test"):
         seen = atime.RECORD["classes"]["disabled"][scenario]
+        assert _LIBRARY in seen["files"], f"{scenario}: the library was not seen"
         assert not seen["atime"], f"{scenario}: atime moved on a noatime mount"
         assert not seen["mtime"], f"{scenario}: a fingerprint was written"
         assert not seen["upstream_keeps"], scenario
@@ -164,7 +174,7 @@ def test_the_checkout_mount_behaves_as_recorded(version: str) -> None:
     support.WORK.mkdir(parents=True, exist_ok=True)
     found, reason = atime.classify(support.WORK)
     if found == "unavailable":
-        pytest.skip(f"the mount cannot be classed: {reason}")
+        _cannot_witness(f"the mount cannot be classed: {reason}")
 
     atime.check_records(support.WORK / "atime", toolchain, found)
 
@@ -188,11 +198,28 @@ def test_admission_is_told_from_a_declined_directory(tmp_path: Path) -> None:
         _assert_admitted(f"  Not a target (no-evidence): {tmp_path}\n", tmp_path)
 
 
+def _cannot_witness(reason: str) -> None:
+    """Skip, or fail where the witnesses are required to run."""
+    if os.environ.get(support.MODE_VARIABLE) == "required":
+        pytest.fail(reason)
+    pytest.skip(reason)
+
+
+def test_a_required_witness_does_not_skip(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In required mode a mount that shows nothing is a failure."""
+    monkeypatch.setenv(support.MODE_VARIABLE, "required")
+    with pytest.raises(pytest.fail.Exception):
+        _cannot_witness("no times move")
+    monkeypatch.setenv(support.MODE_VARIABLE, "1")
+    with pytest.raises(pytest.skip.Exception):
+        _cannot_witness("no times move")
+
+
 def _require_moving_times() -> None:
     """Skip where no read moves a time, so "unchanged" would show nothing."""
     found, _ = atime.classify(support.WORK)
     if found not in {"strict", "coalesced"}:
-        pytest.skip(f"access times cannot be shown to move on a {found} mount")
+        _cannot_witness(f"access times cannot be shown to move on a {found} mount")
 
 
 def _dry_run(root: Path, capsys: pytest.CaptureFixture[str]) -> str:
@@ -235,10 +262,46 @@ def test_what_a_dry_run_does_to_access_times(
         printed = _dry_run(crate.path, capsys)
 
         _assert_admitted(printed, target.resolve())
-        after = atime.times(target)
-        assert after.keys() == before.keys(), "a dry run changed what is there"
-        renewed = {p.name for p, seen in after.items() if seen != before[p]}
-        assert bool(renewed) == fallback, renewed
+        _assert_dry_run_times(before, atime.times(target), fallback=fallback)
+
+
+def _assert_dry_run_times(before: _Times, after: _Times, *, fallback: bool) -> None:
+    """Compare fingerprint times, each an ``atime`` and ``mtime``, around a dry run.
+
+    No ``mtime`` may move. A marked target's ``atime`` stays; the fallback
+    reader must be seen to advance at least one.
+    """
+    assert before, "there was nothing to compare"
+    assert after.keys() == before.keys(), "a dry run changed what is there"
+    written = [p for p in before if after[p][1] != before[p][1]]
+    assert not written, f"a dry run wrote: {written}"
+    if fallback:
+        advanced = [p for p in before if after[p][0] > before[p][0]]
+        assert advanced, "no access time advanced"
+    else:
+        assert after == before, "an access time moved"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "fallback", "message"),
+    [
+        ({}, {}, False, "nothing to compare"),
+        ({}, {}, True, "nothing to compare"),
+        ({"f": (1, 1)}, {"f": (1, 2)}, True, "wrote"),
+        ({"f": (1, 1)}, {"f": (1, 1)}, True, "no access time advanced"),
+        ({"f": (2, 1)}, {"f": (1, 1)}, True, "no access time advanced"),
+        ({"f": (1, 1)}, {"f": (2, 1)}, False, "an access time moved"),
+    ],
+)
+def test_the_dry_run_comparison_refuses_a_weaker_fact(
+    before: _Times,
+    after: _Times,
+    fallback: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - a parameter of the case.
+    message: str,
+) -> None:
+    """An empty snapshot or an ``mtime`` alone shows nothing about reading."""
+    with pytest.raises(AssertionError, match=message):
+        _assert_dry_run_times(before, after, fallback=fallback)
 
 
 def _tree(target: Path) -> dict[str, tuple[int, ...]]:
@@ -275,10 +338,13 @@ def test_removing_one_unit_leaves_the_others_times(version: str) -> None:
 
         names, _ = removal.remove_whole(profile, unit)
         gone = {f"{profile.name}/{name}" for name in names}
+        assert gone, "nothing was removed"
+        assert gone <= before.keys(), "what went was not there before"
         assert not [n for n in names if (profile / n).exists()], "some of it stayed"
 
         after = _tree(profile.parent)
         expected = {k: v for k, v in before.items() if k not in gone}
+        assert any("lib-" in k for k in expected), "no other unit's file is left"
         assert after.keys() == expected.keys(), "something else went or appeared"
         # Removing an entry moves the mtime of the directory that held it, so
         # exactly the surviving parents differ.

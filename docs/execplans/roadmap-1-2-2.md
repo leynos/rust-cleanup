@@ -267,6 +267,11 @@ Desk decisions, 2026-12-24.
   seconds, on a much less loaded host; they are not comparable.
 - D22. (2026-12-25, desk) The `EP-M2` test limit is 1,750 net lines: the third
   assessment's tests came to 1,641.
+- D23. (2026-12-25, desk) Fourth assessment. Every test and witness this task
+  adds was read for three faults: comparing a collection that can be empty,
+  accepting a weaker fact than its name claims, and passing by a skip where the
+  run is required. Those found are fixed; a required witness now fails where it
+  would have skipped.
 
 ## Outcomes & retrospective
 

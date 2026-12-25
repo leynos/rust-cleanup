@@ -26,7 +26,10 @@ def test_our_selection_is_as_recorded(tree: dict, tmp_path: Path) -> None:
     """The production age rule over §11.2's groups gives the recorded set."""
     now = float(int(time.time()))  # whole seconds, so the limit is exact
     target = support.build_tree(tree, tmp_path, now)
+    written = [name for name in tree["files"] if (target / name).is_file()]
 
+    assert written == list(tree["files"]), "the tree was not written"
+    assert written, "an empty tree shows nothing"
     assert support.select(target, now) == set(tree["ours_selected"]), tree["why"]
 
 
@@ -51,6 +54,7 @@ def test_every_label_is_used() -> None:
         for label in tree["differences"].values()
     }
 
+    assert used, "no difference is recorded at all"
     assert used == set(support.CORPUS["labels"]), "unused or unknown label"
 
 

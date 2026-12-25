@@ -5,6 +5,7 @@ mount is classed as design §11.7 says, then Cargo runs on it and what it does
 to fingerprint times is compared with the record.
 """
 
+import os
 import typing as typ
 
 import atime_support as atime
@@ -25,8 +26,25 @@ def _witness(point: Path, option: str) -> None:
     """Class the mount and run the scenarios on it."""
     found, _ = atime.classify(point)
     assert found == CLASSES[option], f"{point.name}: classed {found}"
+    assert atime.RECORD["toolchains"], "no toolchain to run"
     for version in atime.RECORD["toolchains"]:
-        atime.check_records(point, support.require(version), found)
+        atime.check_records(point, _toolchain(version), found)
+
+
+def _toolchain(version: str) -> support.Toolchain:
+    """Resolve a toolchain; a required mount run must not skip for want of one.
+
+    Returns
+    -------
+    cargo_witness_support.Toolchain
+        The installed toolchain.
+    """
+    if os.environ.get(mount_images.MODE_VARIABLE) != "required":
+        return support.require(version)
+    found = support.installed(version)
+    if found is None:
+        pytest.fail(f"toolchain {version} is missing")
+    return found
 
 
 @OPTIONS
@@ -40,10 +58,13 @@ def test_image(filesystem: str, option: str) -> None:
 @OPTIONS
 def test_bind_mount_has_its_own_class(option: str) -> None:
     """A bind mount's options decide, not those of the filesystem under it."""
+    under = "strictatime" if option == "relatime" else "relatime"
     with (
-        mount_images.image("ext4", "relatime") as source,
+        mount_images.image("ext4", under) as source,
         mount_images.bind(source, option) as point,
     ):
+        found = atime.classify(source)[0]
+        assert found == CLASSES[under] != CLASSES[option], f"under it: {found}"
         _witness(point, option)
 
 
@@ -60,4 +81,5 @@ def test_baseline_context_on_a_btrfs_subvolume() -> None:
     """The baseline names the filesystem of a subvolume, by its mount ID."""
     with mount_images.image("btrfs", "relatime") as point:
         subvolume = mount_images.subvolume(point)
+        assert subvolume.stat().st_dev != point.stat().st_dev, "same device"
         assert baseline.context(subvolume)["filesystem"] == "btrfs", "not named"

@@ -167,7 +167,9 @@ def upstream_select(project: Path, cargo: str) -> set[str]:
     ValueError
         If the project, or anything reported, is outside the throwaway tree.
     RuntimeError
-        If cargo-sweep logs an error; it still exits successfully.
+        If cargo-sweep logs an error, which leaves it exiting successfully, or
+        does not say it examined the target: "nothing selected" would mean
+        nothing.
     """
     target = project.resolve() / "target"
     if not target.is_relative_to(BUILD.resolve()):
@@ -189,7 +191,8 @@ def upstream_select(project: Path, cargo: str) -> set[str]:
         text=True,
         timeout=120,
     ).stdout
-    if "[ERROR]" in output:
+    examined = f'cleaning: "{target}" with remove_older_than'
+    if "[ERROR]" in output or examined not in output:
         raise RuntimeError(output)
     reported = [Path(path) for path in _WOULD_REMOVE.findall(output)]
     if outside := [path for path in reported if not path.is_relative_to(target)]:

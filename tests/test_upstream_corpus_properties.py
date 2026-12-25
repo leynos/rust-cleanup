@@ -190,18 +190,16 @@ def test_a_newer_file_never_adds_a_unit(
 
 
 @settings(max_examples=40, deadline=None)
-@given(tree=units(OLD), data=st.data())
-def test_a_fresh_own_directory_keeps_the_unit(
-    tree: list[Unit], data: st.DataObject
-) -> None:
-    """In each layout, one recently changed own directory is enough."""
-    index = data.draw(st.integers(0, len(tree) - 1), label="unit")
-    unit = tree[index]
-    which = data.draw(st.integers(0, len(unit.directories) - 1), label="directory")
-    ages = list(unit.directories)
-    ages[which] = data.draw(st.integers(0, LIMIT - 1), label="age")
-    fresh = _replaced(tree, index, dataclasses.replace(unit, directories=tuple(ages)))
-    gone = _paths(unit, index)[2]
+@given(tree=units(OLD), age=st.integers(0, LIMIT - 1))
+@example(tree=_boundary(LIMIT), age=LIMIT - 1)
+def test_a_fresh_own_directory_keeps_the_unit(tree: list[Unit], age: int) -> None:
+    """In each layout, any one recently changed own directory is enough."""
+    before = _select(tree, NOW)
 
-    assert _select(tree, NOW) >= gone, "an old unit was not selected at first"
-    assert not _select(fresh, NOW) & gone, "the changed directory was not counted"
+    for index, unit in enumerate(tree):
+        gone = _paths(unit, index)[2]
+        assert before >= gone, "an old unit was not selected at first"
+        for which in range(len(unit.directories)):
+            ages = (*unit.directories[:which], age, *unit.directories[which + 1 :])
+            fresh = dataclasses.replace(unit, directories=ages)
+            assert not _select(_replaced(tree, index, fresh), NOW) & gone, which

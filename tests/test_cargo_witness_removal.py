@@ -53,6 +53,7 @@ def _eligible(row: dict, found: list) -> list:
     kept = [unit for unit in found if unit.kind not in recorded["preserved_kinds"]]
     unknown = [u.name for u in kept if u.kind not in recorded["eligible_kinds"]]
     assert not unknown, support.advice(row["cargo"])
+    assert kept, "no eligible unit: every loop over them would pass empty"
     return kept
 
 
@@ -120,8 +121,11 @@ def test_the_protocol_removes_every_eligible_unit_completely(
         found = _workspace(row, crate, command)
         profile = crate.profile()
         for unit in _eligible(row, found):
-            linked |= removal.remove_whole(profile, unit)[1]
+            names, held_links = removal.remove_whole(profile, unit)
+            linked |= held_links
 
+            assert names, unit.kind
+            assert not [n for n in names if (profile / n).exists()], unit.kind
             assert removal.builds(crate, command), unit.kind
 
     # The legacy build script unit holds a hard-linked pair: keep it covered.
