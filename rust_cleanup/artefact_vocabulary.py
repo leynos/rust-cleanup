@@ -6,6 +6,7 @@ The records and plans that carry them are in
 
 import dataclasses
 import enum
+import typing as typ
 
 
 class GroupLayout(enum.StrEnum):
@@ -79,8 +80,8 @@ class GroupState(enum.StrEnum):
 class LockSet:
     """Lock names of a profile guard.
 
-    Required locks must exist; conditional locks are taken when present. No
-    certified set is defined here: roadmap task 1.2.1 records it.
+    Required locks must exist; conditional locks are taken when present.
+    ``CERTIFIED_LOCKS`` is the certified set.
     """
 
     required: frozenset[str]
@@ -97,6 +98,14 @@ class LockSet:
         if not self.required or self.required & self.conditional:
             msg = "a lock set needs required names that are not also conditional"
             raise ValueError(msg)
+
+
+# The set witnessed with real Cargo; docs/design/cargo-lock-matrix.json names
+# the versions, and design §11.6 says what it does not cover.
+CERTIFIED_LOCKS: typ.Final = LockSet(
+    required=frozenset({".cargo-lock", ".cargo-build-lock"}),
+    conditional=frozenset({".cargo-artifact-lock"}),
+)
 
 
 def lock_file_shortfall(

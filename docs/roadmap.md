@@ -73,7 +73,7 @@ This step answers whether the proposed guard and age evidence work on the
 supported environment. It informs which layouts can enter the first preview and
 which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
 
-- [ ] 1.2.1. Build a real-Cargo compatibility corpus and certify the profile
+- [x] 1.2.1. Build a real-Cargo compatibility corpus and certify the profile
   mutation-guard protocol for the supported command/version matrix.
   - Requires 1.1.2.
   - See
@@ -85,6 +85,8 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     conditional locks hold: test a conditional lock file that appears while the
     required ones are held (if it is not excluded, that lock becomes required),
     other commands and versions, `--target`, and a separate `build.build-dir`.
+    A full `cargo clean` waited for none of the profile locks tested; ADR 001
+    amendment A3 covers it.
 - [ ] 1.2.2. Establish a pinned upstream comparison corpus and workload
       baseline.
   - Requires 1.1.2.
@@ -206,7 +208,12 @@ planner. See design-doc.md §11.4.
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback leaves every
     fingerprint access time unchanged, or reports that target's access-time
-    evidence as unavailable.
+    evidence as unavailable. The manifest records each member's device, inode,
+    size, modification time, and change time, records each unit's link groups,
+    and classifies each unit's kind:
+    kinds with no recovery witness, build script run units among them, are
+    marked preserved with their own reason
+    ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
 
 ### 2.2. Make artefact retention and disjoint plans inspectable
 
@@ -254,6 +261,15 @@ cleanup. See design-doc.md §11.6.
   - Success: only acquired leases authorize mutation. Busy, unsupported, and
     unknown results preserve groups; failed multi-lock acquisition releases
     earlier locks, and cancellation leaves no lock held or replacement created.
+    Meet ADR 001 amendment A3: act relative to directory handles, open each
+    member's parents component by component without following links, check each
+    held lock, by the device and inode of its descriptor, before each group and
+    again before its first fingerprint removal, and each manifest member before
+    removing it, keep A3's witnessed removal order, remove only units of an
+    eligible kind, remove link groups as A3 states, select no unit whose
+    manifest lists no output, preserve a unit whose fingerprint file shares an
+    inode, preserve a profile whose builds moved to a separate build directory,
+    and decide whether a failed record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.

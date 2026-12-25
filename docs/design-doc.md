@@ -925,12 +925,8 @@ releases leases" all mean these profile guards. The
 [contract cases](design/combined-sweep-cases.json) call their result
 `guard_result`.
 
-A local Cargo 1.99.1 experiment produced `.cargo-lock`, `.cargo-build-lock`, and
-`.cargo-artifact-lock`. An offline build waited on an exclusive `.cargo-lock`
-and completed after release. That establishes one command/version observation,
-not a general protocol. Roadmap phase 1 must certify supported Cargo commands,
-versions, and lock sets before destructive partial cleanup. Unknown protocols
-preserve the profile; permission to delete must not be inferred from a filename.
+Unknown protocols preserve the profile; permission to delete must not be
+inferred from a filename.
 
 A certified-protocol row names a Cargo version range, the writer command
 classes witnessed, the layouts written, and every lock name that population may
@@ -946,17 +942,60 @@ or a lock name that no admitted row lists, gives `unsupported`. Consequently,
 once a row for Cargo 1.96.0 or later is admitted, a profile last written only
 by Cargo 1.94.1, which creates only `.cargo-lock`, is preserved by partial
 cleanup. Writers outside every admitted population fall to the fresh process
-inspection required above. Roadmap 1.2.1 records the matrix in this subsection;
-no row is certified at acceptance, so the guard cannot return `acquired` until
-it lands. Adding or narrowing a row does not amend ADR 001; changing this rule
-does.
+inspection required above. Adding or narrowing a row does not amend ADR 001;
+changing this rule does.
 
-Measurements with Cargo 1.100.1 and 1.98.0-nightly found that `check` and
-`clippy` never create `.cargo-artifact-lock`, while `build`, `test`, and `doc`
-do. Holding `.cargo-lock` or `.cargo-build-lock` blocked both `check` and
-`build`; holding `.cargo-artifact-lock` blocked only `build`. The intended set
-therefore requires the first two and takes the third when present
+Roadmap 1.2.1 witnessed the following with real Cargo on Linux. The data is in
+[the lock matrix](design/cargo-lock-matrix.json), and `make cargo-witness`
+reproduces it.
+
+| Cargo   | Lock files after a build | Default layout | Certified row |
+| ------- | ------------------------ | -------------- | ------------- |
+| 1.94.1  | `.cargo-lock` only       | legacy         | no            |
+| 1.96.0  | all three                | legacy         | yes           |
+| 1.97.1  | all three                | legacy         | yes           |
+| 1.98.1  | all three                | legacy         | yes           |
+| 1.99.1  | all three                | legacy         | yes           |
+| 1.100.1 | all three                | per-unit       | yes           |
+
+The certified set requires `.cargo-lock` and `.cargo-build-lock` and takes
+`.cargo-artifact-lock` when present
 ([ADR 001, A1](adr-001-combined-target-and-artefact-cleanup.md#a1-required-and-conditional-guard-locks)).
+
+A version with no row is not certified. The guard reads lock names, not
+versions. A profile whose names differ from the set, such as one written only
+by 1.94.1, is unsupported and its groups are preserved. A version with no row
+that writes the same three names, including 1.95, a later release, or a
+nightly, passes the guard, and only process inspection covers it. A 1.98.0
+nightly was observed to behave like the rows for `check` and `clippy`; it is
+not certified.
+
+On every certified row:
+
+- Holding the two required locks blocked `check`, `check --tests`, `clippy`,
+  `build`, `test`, `test --no-run`, `doc`, and `clean -p`, with and without
+  `--target`, and the profile's contents (each entry's inode, size and
+  modification time, lock files aside) were the same when Cargo reported
+  waiting as before it started. On 1.100.1 the same held for `run` and
+  `build --release`. A file written and removed again in between would not
+  show; the certified set rests on Cargo waiting for the lock.
+- Either required lock alone blocked every command. No command was found that
+  needs `.cargo-build-lock`; it is required anyway because Cargo takes it.
+- `.cargo-artifact-lock` alone blocked commands that produce artefacts, not
+  `check` or `clippy`. It did not appear while a writer waited for the required
+  locks, so it stays conditional.
+- No form of `cargo clean` without `-p` waited for any of these locks in the
+  profile it was held in
+  ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+- With a separate `build.build-dir`, neither directory's profile has the
+  required set. Such setups get no partial cleanup for now.
+- A profile built the ordinary way and then moved to a separate build directory
+  keeps `.cargo-build-lock`, so its lock names still pass. Names cannot show
+  this. Roadmap 3.1.1 must preserve such a profile by another signal, and
+  preserve the profile when it cannot establish one. One candidate, witnessed
+  for a binary only: before the move, the uplifted binary is the same inode as
+  a unit file in the profile; after it, it is not. It says nothing for a
+  profile with no uplifted output.
 
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
@@ -1018,6 +1057,23 @@ hold time, overrun, and groups reclaimed per invocation under many-agent load;
 a measured shortfall is handled by a future amendment of ADR 001, not by a gate
 on the default. This changes no build-tree lease state, registry format,
 build-tree lease identity, or launcher behaviour.
+
+Partial removal takes only units of a kind that real-Cargo witnesses show to
+recover: with any one removed file missing, or with any leading part of the
+removal order done, the next build succeeds
+([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+Every other unit is preserved, with its own reason. Build script run units are
+preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
+Units holding split debug information are preserved too, being unwitnessed. A
+member's identity includes its change time. Members of one unit that share an
+inode form a link group, checked in full before its first unlink; its later
+names are then checked without the change time, which leaves a window from the
+group check to the last unlink. Groups form among outputs only: a unit in which
+any fingerprint file shares an inode with another member is preserved whole.
+Held locks are compared by the device and inode of the descriptor held, before
+each group and again before the first of its fingerprint files. A member's
+parent directories are opened one component at a time without following links,
+and the member is checked and unlinked by its final name there.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial

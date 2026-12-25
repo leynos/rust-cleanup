@@ -261,7 +261,7 @@ withholds partial cleanup from all of its retained targets for that plan.
 
 ## Amendments
 
-Both are dated 2026-12-24.
+All are dated 2026-12-24.
 
 ### A1: required and conditional guard locks
 
@@ -303,6 +303,128 @@ only the group's own `.fingerprint/<name-hash>` directory and its files count.
 This keeps more than cargo-sweep, which reads access times alone, and is a
 deliberate difference from it. Mounts with disabled access times stay
 preserved, because modification times show writes but not reuse.
+
+### A3: removers that take no lock
+
+This amendment supersedes wording under
+[Profile mutation guard](#profile-mutation-guard) above, which is left as
+accepted: that holding the cumulative set is what protects a profile being
+cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
+
+> The lock set excludes the admitted writers. It does not exclude a remover
+> that takes no lock: a full `cargo clean`, `rm -rf target`, or any other tool.
+> Such a remover is not a writer for the admission rule, and protection must not
+> depend on knowing which one ran. It can remove the lock files, after which a
+> build creates new ones that the cleaner does not hold, even in a profile
+> directory that survived and that the cleaner has open. Partial cleanup
+> therefore:
+>
+> - removes relative to directory handles, with the group's own directories
+>   opened by handle too: component by component, following no link, each
+>   member then checked and unlinked by its final name in its parent's handle;
+> - checks that every held lock is still the file at its name, comparing device
+>   and inode with those of the descriptor held, before each group and again
+>   before that group's fingerprint is removed;
+> - in both layouts, checks each member's identity (device, inode, size,
+>   modification time, and change time, as the manifest records them)
+>   immediately before its unlink;
+> - treats members of one unit that share a device and inode as a link group:
+>   every name is checked in full before the group's first unlink, and later
+>   names are checked again without the change time, which that unlink has
+>   moved. Groups form among outputs only: a unit in which any fingerprint file
+>   shares an inode with another member, output or fingerprint, is preserved
+>   whole;
+> - removes only the members the manifest lists, so a file that a new build adds
+>   is never touched, and removes a directory only when it is empty.
+>
+> A failed check ends work in that profile. If nothing of the group has been
+> removed, the group is preserved with `revalidation-changed`. Once something
+> has been removed, it is recorded `failed`, with the removed members listed.
+> Roadmap 3.1.1 decides whether failed records gain a reason.
+>
+> **Eligible kinds.** A unit is eligible for partial removal only if real-Cargo
+> witnesses show, for its kind, that with any one of its removed files missing
+> the next build either restores it or succeeds without it. A kind with no such
+> witness is preserved, with its own reason. Outputs are removed before the
+> fingerprint, and in an order witnessed to leave, after each removal, a unit
+> that a later build recovers.
+>
+> The guarantee is this, and no more: a build that takes no lock may lose an
+> output and fail, but a later ordinary build recovers without a manual clean.
+> It does not promise that no file such a build wrote is ever removed.
+
+**Why not a stronger promise.** No check can exclude a process that takes no
+lock. After the locks are removed, such a build can open a listed output
+without changing its metadata; the member check passes, the file is unlinked,
+and the build writes to an inode with no name. A member replaced between its
+check and its unlink is removed too. The change time is part of the identity
+because a writer cannot set it back after rewriting a file and restoring its
+size and modification time. It also makes a new hard link look like a change,
+which only preserves more. A rewrite within the same filesystem timestamp tick
+as the recorded change time is not detected.
+
+**The window for a link group** runs from the group check to its last unlink: a
+rewrite in that time that restores size and modification time is not seen on
+the second and later names. The change time read after the cleaner's own unlink
+is never recorded, which would accept such a rewrite as the new truth. A name
+outside the unit, such as an uplifted output, that another process adds or
+removes moves the change time. Before the group check that preserves the unit;
+inside the window it is not seen, and the group's remaining names are removed.
+Legacy build script units hold such a pair (`build-script-build` and its hashed
+name). A group is therefore removed whole when nothing intrudes, and may not be
+when something does.
+
+**Witnessed order.** Members are removed in path order (compared component by
+component), outputs before fingerprint files, a link group together at the
+place of its first name. On every certified row, for every eligible unit, an
+ordinary build recovered after each file removal in that order and after each
+directory removal, and nothing stayed missing beyond the files named below.
+Directories go after the files, deepest first, and only the unit's own: its
+fingerprint and build directories (legacy) or its hash directory (per-unit),
+with what is below them. Directories that units share, the per-unit
+`build/<package>/` among them, stay even when empty. Any other order is
+unwitnessed.
+
+**Witnessed kinds.** On Linux, on every certified row, a unit of each of these
+kinds recovered from the loss of any one of its files: `lib` (including
+`proc-macro`, `cdylib`, and `staticlib` targets), `bin`, `test-lib`, `test-bin`,
+`test-integration-test`, `test-bench`, `example`, `build-script` (the compiled
+script), and `doc-lib`. Some files are not restored, and the build passes
+without them: dep-info (`*.d`), the fingerprint's `*.json` and `output-*` files,
+`invoked.timestamp`, and a build script's `root-output` and `stderr`. Split
+debug information (`.dwo`, `.dwp`, unpacked `.o`) was not witnessed: a unit
+that holds any is preserved. So is every kind not listed.
+
+**Selection.** A unit whose manifest lists no output is not selected, so that a
+small fingerprint, left so by an interrupted removal or because the outputs lie
+elsewhere, stays until the target goes, which is harmless, where removing it
+would free almost nothing and make the next build redo the unit. In the legacy
+layout an example unit is one: its binary lies in `examples/`, which is
+preserved.
+
+**Build script run units are preserved whole, in both layouts.** With only a
+generated file under `out/` removed, Cargo never runs the script again: every
+later build failed with status 101 on 1.99.1 (legacy) and 1.100.1 (per-unit),
+also after the source changed, until the unit was cleaned by hand.
+
+Alternatives not taken:
+
+- *Remove the script's record file first* (`output`, or `run/stdout`). Cargo
+  then runs the script again. A new build that rewrites the record and loses a
+  generated file between that file's check and unlink is still broken for good.
+- *Remove the fingerprint first* for these units. It recovers, but reverses
+  outputs-before-fingerprint, which every other unit relies on.
+- *Move the whole run unit directory aside with one rename, then delete it*, so
+  that the record and `out/` go together. This is a candidate for a later task,
+  not part of this design; it would have to handle files that are not in the
+  manifest.
+
+Real-Cargo witnesses show that `clean` waits for none of the profile locks
+tested, that the held-lock check catches both a full and an interrupted clean,
+and which kinds recover (`tests/test_cargo_witness_clean.py` and
+`tests/test_cargo_witness_removal.py`). `tests/test_removal_interleavings.py`
+runs the schedules above one step at a time. The harness is not the guard,
+which roadmap 3.1.1 implements and tests.
 
 ### Note: the guard field in the case file
 
