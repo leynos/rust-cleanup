@@ -117,6 +117,23 @@ def test_a_build_with_a_removed_cwd_stays_uncertain(tmp_path: Path) -> None:
     assert detector.detect(target) is BuildStatus.UNCERTAIN, "taken for exited"
 
 
+def test_a_real_name_cut_inside_a_character_is_read(tmp_path: Path) -> None:
+    """The kernel keeps such a name as the bytes it was cut to."""
+    for name, status in (
+        (b"x" * 14 + b"\xc3", BuildStatus.FREE),
+        (b"cargo-abcdefgh\xc3", BuildStatus.ACTIVE),
+    ):
+        case = tmp_path / status.name
+        target = make_target(case, "crate", 1)
+        program = f"open('/proc/self/comm', 'wb').write({name!r})\n{_SAY}{_SLEEP}"
+
+        with _started(program, "python", target.parent) as (pid, _line):
+            assert Path(f"/proc/{pid}/comm").read_bytes() == name + b"\n", "renamed"
+            detector = _snapshot(case, pid)
+
+        assert detector.detect(target) is status, f"{name!r} was misjudged"
+
+
 def test_a_child_of_an_exited_cargo_is_found_in_its_own_right(tmp_path: Path) -> None:
     """A compiler outlives the Cargo that started it and still protects."""
     target = make_target(tmp_path, "crate", 1)

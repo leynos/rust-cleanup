@@ -161,6 +161,10 @@ def is_build_process(command: str) -> bool:
 def read_process_command(process: Path) -> str | None:
     """Read a live process's command, ignoring process-exit races.
 
+    The kernel cuts ``comm`` at 15 bytes, which can split a character. Build
+    names are ASCII, so bytes that do not decode are replaced rather than
+    treated as a failure.
+
     Parameters
     ----------
     process : pathlib.Path
@@ -177,10 +181,10 @@ def read_process_command(process: Path) -> str | None:
         If the process cannot be inspected safely.
     """
     try:
-        return (process / "comm").read_text(encoding="utf-8").strip()
+        return (process / "comm").read_bytes().decode(errors="replace").strip()
     except FileNotFoundError:
         return None
-    except (OSError, UnicodeError) as error:
+    except OSError as error:
         raise ProcInspectionError from error
 
 

@@ -1,7 +1,7 @@
 """Contracts for the ``/proc`` process snapshot behind active-build protection.
 
 The detector decides whether a target is protected by a running build, so these
-tests pin the cases that decide safety: an uninspectable or undecodable process
+tests pin the cases that decide safety: an uninspectable process
 table protects rather than aborts the sweep, recognition is limited to build
 executables, and protection is scoped to the worktree a build actually holds.
 
@@ -13,7 +13,7 @@ import typing as typ
 
 import pytest
 from conftest import make_target
-from proc_support import ProcessSpec, write_proc_process
+from proc_support import PROCESS_ID, ProcessSpec, write_proc_process
 
 from rust_cleanup.active_build import (
     BuildStatus,
@@ -63,22 +63,30 @@ def test_unreadable_process_entry_is_treated_as_uncertain(tmp_path: Path) -> Non
     _assert_uncertain(tmp_path, proc_root, "uninspectable process")
 
 
-def test_undecodable_process_name_is_treated_as_uncertain(tmp_path: Path) -> None:
-    """A process name that is not UTF-8 protects instead of ending the sweep.
+@pytest.mark.parametrize(
+    ("name", "status"),
+    [
+        pytest.param(b"x" * 14 + b"\xc3", BuildStatus.FREE, id="other"),
+        pytest.param(b"cargo-abcdefgh\xc3", BuildStatus.ACTIVE, id="build"),
+        pytest.param(b"rustc\xff", BuildStatus.FREE, id="not-the-name"),
+    ],
+)
+def test_a_name_cut_inside_a_character_is_read(
+    tmp_path: Path, name: bytes, status: BuildStatus
+) -> None:
+    """``comm`` is cut at 15 bytes, which can leave a name that is not UTF-8.
 
-    ``comm`` holds raw bytes, so a process whose name is not valid UTF-8 raises
-    ``UnicodeDecodeError`` — a ``ValueError``, not an ``OSError``. Uncaught, it
-    would escape the detector's ``ProcInspectionError`` handling and abort the
-    sweep rather than leaving protection conservative.
+    Build names are ASCII, so bytes that do not decode are never part of one,
+    and such a name is judged by the rest of it instead of leaving every target
+    uncertain for as long as its process lives.
     """
-    proc_root = tmp_path / "proc"
-    process = proc_root / "123"
-    process.mkdir(parents=True)
-    (process / "comm").write_bytes(b"cargo-\xff\xfe\n")
-    (process / "cwd").symlink_to(tmp_path, target_is_directory=True)
-    (process / "cmdline").write_bytes(b"cargo\x00")
+    target = make_target(tmp_path, "crate", 1)
+    write_proc_process(tmp_path / "proc", target.parent, ProcessSpec("cargo"))
+    (tmp_path / "proc" / PROCESS_ID / "comm").write_bytes(name + b"\n")
 
-    _assert_uncertain(tmp_path, proc_root, "an undecodable process name")
+    detector = ProcActiveBuildDetector.snapshot(tmp_path / "proc")
+
+    assert detector.detect(target) is status, f"{name!r} was misjudged"
 
 
 def test_a_live_process_with_a_deleted_cwd_is_uncertain(tmp_path: Path) -> None:

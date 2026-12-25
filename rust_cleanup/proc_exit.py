@@ -14,9 +14,13 @@ The kernel behaviour relied on:
   flags field of ``stat`` (proc(5)). It is not a promised userspace constant,
   so it is read only after that ``ENOENT``.
 
-A thread that is dead, exiting, or has ``SIGKILL`` pending never returns to
-user space, so it can create no more output. Anything less certain, including
-anything unreadable or malformed, is not an exit.
+A thread that is dead, exiting, or has ``SIGKILL`` pending runs no more user
+code, so it starts nothing new. A thread with ``SIGKILL`` pending may still be
+inside a system call, and an ``openat`` or ``rename`` already in the kernel can
+complete. That is accepted: the build has been killed, so what such a call
+leaves is abandoned output, and the lease, lock and activity checks before a
+deletion still apply. Anything less certain, including anything unreadable or
+malformed, is not an exit.
 """
 
 import signal
@@ -91,7 +95,7 @@ def _kill_is_pending(task: Path) -> bool:
 
 
 def _thread_has_ended(task: Path) -> bool:
-    """Return whether one thread can never run user code again.
+    """Return whether one thread will run no more user code.
 
     Returns
     -------

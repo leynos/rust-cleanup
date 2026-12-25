@@ -401,9 +401,13 @@ its working directory reads as absent. A busy build host nearly always has one,
 so counting it as uninspectable would protect every target in a large share of
 snapshots. It is instead treated as gone, when the `cwd` link itself is absent
 (a deleted directory still has a link) and every thread is dead, exiting
-(`PF_EXITING`) or has `SIGKILL` pending, so none can create output again. The
-process must keep its start time and gain no thread while this is read. A pid
-that no longer exists is also gone. Everything else stays uncertain.
+(`PF_EXITING`) or has `SIGKILL` pending, so none runs more user code or starts
+anything new. A call already in the kernel, such as an `openat` or a `rename`
+by a thread awaiting `SIGKILL`, may still complete. That is accepted: the build
+was killed, so what it leaves is abandoned, and the lease, lock and activity
+checks still apply before a deletion. The process must keep its start time and
+gain no thread while this is read. A pid that no longer exists is also gone.
+Everything else stays uncertain.
 
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
