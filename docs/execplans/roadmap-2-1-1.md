@@ -1,0 +1,432 @@
+# 2.1.1 Add the reusable target inventory
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: DRAFT
+
+Branch: `roadmap-2-1-1`, a layer of a stack: `roadmap-1-2-2`, then tasks 1.3.1
+to 1.3.4, then this task.
+
+Roadmap item: `2.1.1` in `docs/roadmap.md`.
+
+No code is written until the plan is approved and the layers named under "What
+this needs from 1.3.2 and 1.3.3" are in this branch.
+
+## Purpose / big picture
+
+`rust-cleanup` deletes whole Cargo build directories ("targets") that have not
+been written for long enough. To decide, it walks each target once and takes
+the newest file modification time (`mtime`), ignoring Cargo's cache marker
+`CACHEDIR.TAG`. Call that value the target's *activity*.
+
+A later task (2.1.2) will also remove old *groups* (the files of one compiled
+item) from targets that stay in use. It needs to see the files in each target,
+with their identities and access times (`atime`). Walking every target a second
+time would double the cost of planning on a host that is already short of space
+and busy.
+
+After this task, planning walks each target once through an *inventory*: a walk
+that yields the activity as before and can hand every entry it sees to a
+collector. Task 2.1.2 supplies the collector. No decision, report, or output of
+the command changes. A maintainer can see this by running `make test`, where
+new tests compare the new planning with a frozen copy of today's walk and count
+the directory listings.
+
+This is the first production change of the combined-cleanup feature.
+
+## Constraints
+
+- Every whole-target decision is unchanged: which targets are protected and why,
+  which are planned, their order, and the counts.
+- Planning lists each directory of an accepted target exactly as often as today:
+  once for activity.
+- The deletion pass reads activity again, as today. It compares the two values
+  for equality, so both reads must give the identical number for an unchanged
+  target.
+- A caller's injected `activity_getter` keeps working. No second walk of the
+  host is made behind it (design §11.4).
+- No file content is opened by the inventory, so it cannot renew an access time.
+- No new dependency, no new command-line option, no change to a persisted
+  format, and no change to reporting.
+- `rust_cleanup/sweep.py` is at the 400-line module limit and must not grow.
+- Branch history stays linear. Nothing is pushed by the implementer.
+- The repository is public: no host names, user names, or home paths.
+
+## Tolerances (exception triggers)
+
+The comparison base is the tip of the task 1.3.4 layer this branch is rebased
+onto. Limits are net lines (`git diff --numstat`, additions minus deletions),
+excluding this file.
+
+| Category      | Paths                            | Limit |
+| ------------- | -------------------------------- | ----- |
+| Production    | `rust_cleanup/`                  | 150   |
+| Test code     | `tests/`                         | 500   |
+| Documentation | `docs/`, `README.md`             | 60    |
+| Configuration | `Makefile`, `pyproject.toml`, CI | 0     |
+| Files         | all counted paths                | 11    |
+
+The estimate is about 70 net production lines and 350 test lines; the limits
+leave about a third for review. Earlier tasks in this repository overran test
+limits repeatedly (1.1.2, 1.2.1, and 1.2.2, the last from 1,800 to 2,600
+lines), mostly from checks that review asked for, so the test limit is the
+generous one. Also stop and report when:
+
+- any existing test needs a changed assertion;
+- the new and frozen walks disagree on any tree for a reason other than the
+  stated race (see `INV-projection`);
+- the listing count differs from the base on any tree;
+- the default baseline workload's peak resident memory or total time is worse
+  by more than a quarter in three repeats out of three, against the base
+  measured on the same machine in the same session;
+- a gate fails after three attempts.
+
+## Risks
+
+- Risk: the new walk differs on an unusual tree (symbolic links, holding
+  directories, unreadable or vanishing entries), and a target is deleted that
+  today would be kept. Severity: high. Likelihood: low. Mitigation: one
+  traversal, a differential property against the frozen old walk over generated
+  trees that contain each of those cases, and planted faults.
+- Risk: the planning and deletion reads differ by rounding or by which call
+  read the time, so every target is kept as "changed". Severity: medium.
+  Likelihood: low. Mitigation: `INV-revalidate`, a real deletion in the test.
+- Risk: the collector interface does not give 2.1.2 what it needs, and the walk
+  is reopened later. Severity: medium. Likelihood: medium. Mitigation:
+  `INV-reusable` rebuilds the pinned corpus selections from collected entries
+  alone.
+- Risk: layers below change `Planner`'s constructor users (task 1.3.3 adds
+  `tests/planner_doubles.py`), so a rebase conflicts. Severity: low.
+  Likelihood: high. Mitigation: the change is one keyword argument; fix it in
+  the rebase.
+
+## What this needs from 1.3.2 and 1.3.3
+
+None of these layers checks how activity is *measured* from a tree: the 1.3.3
+plan says so for its eligibility property. This task proves that itself. What
+it needs from below is a guard on the decisions made *from* the measured value,
+so that a slip in the planner's wiring shows.
+
+From 1.3.2 (contracts), only those on `rust_cleanup/reclaim.py::is_eligible`:
+
+- unknown activity is never eligible;
+- an age equal to the cutoff is kept;
+- the empty-target value, negative infinity, is eligible.
+
+The contracts on the pressure predicates are not needed: this task does not
+touch them.
+
+From 1.3.3 (properties), its milestone for ordering and isolation (its
+`EP-M2`), with the in-memory planner in `tests/planner_doubles.py`:
+
+- `INV-eligible`: a target is planned exactly when its activity is known and old
+  enough; ties are fixed by path; unknown activity is counted;
+- `INV-permute`: the order targets are found in does not change the plan;
+- `INV-isolate`: one filesystem's targets do not affect another's.
+
+Its pressure (`INV-latch`, `INV-recover`) and scan-root (`INV-roots`)
+properties are not needed. Nothing from 1.3.4 or 1.3.5 is needed. The roadmap
+orders 2.1.1 after 1.3.2 and 1.3.3 only.
+
+Note for ordering the layers: `INV-eligible` and `INV-permute` build candidates
+directly and do not pass through `Planner.snapshot`, which is the method this
+task changes. `INV-decisions` below covers that method.
+
+## Progress
+
+- [x] (2026-12-25) Plan drafted.
+- [ ] Plan approved.
+- [ ] Branch rebased onto the task 1.3.4 layer; base recorded.
+- [ ] `EP-M1` frozen walk, differential property, and listing count on the base.
+- [ ] `EP-M2` inventory walk and planner wiring.
+- [ ] `EP-M3` collector proof, measurement, documentation, roadmap checkbox.
+
+## Surprises & discoveries
+
+- (2026-12-25) `rust_cleanup/artefact_contracts.py` already defines
+  `TargetInventory`, and `rust_cleanup/activity.py::partial_inventory` already
+  turns an adapter's answer into one. Neither is used by the command yet.
+- (2026-12-25) A target admitted through the partial-output fallback is walked
+  twice today: once by `rust_cleanup/fallback_survey.py` to judge it, and once
+  for activity. A target recognized by its marker or layout is walked once,
+  because discovery does not descend into what it accepts.
+
+## Decision log
+
+Proposed, for approval.
+
+- P1. One traversal. The inventory walk lives in `rust_cleanup/activity.py`, and
+  `inspect_activity` becomes that walk with no collector, so planning and the
+  deletion pass cannot drift apart. The alternative, a second walk for the
+  inventory beside the old one, keeps the old code untouched but leaves two
+  definitions of activity.
+- P2. 2.1.1 collects nothing in production. The walk offers each entry to an
+  optional collector, and 2.1.2 supplies one, with its record types and memory
+  bounds. The alternative is to record entries now. That reads and holds data
+  nothing consumes, and it would fix a record shape before 2.1.2 has settled
+  what it needs (change time and link count are not in
+  `artefact_contracts.Member` today). With P2, the reuse claim is proved by test
+  (`INV-reusable`), not asserted.
+- P3. `Planner` takes `inventory_getter`, which returns a `TargetInventory`, in
+  place of `activity_getter`. `Reclaimer` keeps `activity_getter`: the deletion
+  pass wants one number and reads it afresh.
+- P4. The frozen copy of today's walk stays in `tests/` until 2.1.2 is merged,
+  as the reference for equivalence. It is test code, not a second production
+  path.
+- P5. The fallback survey is counted as part of admission (discovery), not as
+  the planning traversal, and is left as it is. Folding it into the inventory
+  would move an admission decision, with its own reads and safety rules, into
+  this behaviour-preserving change. `INV-listings` includes a fallback-admitted
+  target and requires its count to be what it is at the base. **For the
+  approver:** if "one planning traversal" is meant to cover the survey, that is
+  a separate task.
+
+## Outcomes & retrospective
+
+Not yet started.
+
+## Conformance basis
+
+- `docs/roadmap.md` task 2.1.1 and `docs/design-doc.md` sections 6, 11.4, and
+  11.7, at commit `f68e5e9`.
+- ADR 001, `docs/adr-001-combined-target-and-artefact-cleanup.md`, at the same
+  commit.
+- Prerequisites: 1.1.2 and 1.2.2 are complete; 1.3.2 and 1.3.3 are pending.
+
+| Requirement (roadmap success text)                 | Milestone | Evidence         |
+| -------------------------------------------------- | --------- | ---------------- |
+| `REQ-marker`: marker exclusion keeps its behaviour | `EP-M2`   | `INV-projection` |
+| `REQ-empty`: empty targets keep their behaviour    | `EP-M2`   | `INV-projection` |
+| `REQ-errors`: errors keep their behaviour          | `EP-M2`   | `INV-projection` |
+| `REQ-adapter`: injected adapters keep theirs       | `EP-M2`   | `INV-adapter`    |
+| `REQ-one-walk`: one planning traversal per target  | `EP-M2`   | `INV-listings`   |
+| `REQ-shared`: design §11.4, one inventory for both | `EP-M3`   | `INV-reusable`   |
+
+Design §11.4 also gives the inventory the supported profiles and group
+snapshots. Those arrive with 2.1.2, whose success criteria name them.
+
+## Context and orientation
+
+`rust_cleanup/activity.py::inspect_activity(directory)` is today's walk. It uses
+`os.walk`, which does not enter symbolic links to directories. It skips
+*holding directories* (a removal's temporary directory, recognized by
+`rust_cleanup/holding.py::entered_directories`). For every other file name,
+except `CACHEDIR.TAG` at any depth, it takes `stat().st_mtime`, which follows a
+symbolic link to a file: a link to a newer file elsewhere counts, and a
+dangling link makes the result unknown. Any listing or `stat` error makes the
+result unknown. Directory times are not counted. An empty target gives negative
+infinity.
+
+`rust_cleanup/planning.py::Planner.snapshot` calls `activity_getter` once per
+resolved target and builds a `TargetCandidate`. `rust_cleanup/sweep.py` chooses
+`run.activity_getter or discovery.newest_mtime` and gives it to both the
+planner and `rust_cleanup/reclamation.py::Reclaimer`, whose checks call
+`rust_cleanup/reclaim.py::revalidation_failure`. That keeps a target whose
+value differs from the planned one.
+
+Root discovery lists directories too, to recognize targets. This task does not
+change it.
+
+`tests/upstream_corpus_support.py` holds a test-only grouping of units for the
+pinned corpus `docs/design/upstream-corpus.json`. `tests/sweep_events.py`
+counts a sweep's directory listings through Python audit events, which cannot
+be removed once added, so counting runs in a child process.
+
+## Plan of work
+
+### `EP-M1` Freeze today's behaviour (tests only)
+
+Add `tests/legacy_activity.py`: the body of `inspect_activity` at the base,
+copied verbatim, with a comment naming the commit. Add
+`tests/activity_trees.py`, a Hypothesis strategy that writes trees holding:
+files with drawn times (ties and future times included), nested directories,
+`CACHEDIR.TAG` at several depths, links to files inside and outside the tree,
+dangling links, links to directories, a named pipe, holding directories with
+and without a valid marker, and an unreadable directory (skipped when the tests
+run as the superuser). Vanishing entries are injected by making `os.stat` and
+`os.lstat` raise for a drawn path.
+
+Add `tests/test_inventory_equivalence.py` comparing the frozen walk with
+`inspect_activity`, and `tests/test_planning_listings.py`, which runs a dry-run
+sweep in a child process with an audit hook, once with the default activity
+source and once with a constant one, and requires the difference in listings to
+be each directory of each accepted target exactly once.
+
+Both pass on the base. To show that they can fail, plant each fault listed
+below in a scratch copy and record the result. End state: the current behaviour
+is pinned, and nothing in production has changed.
+
+### `EP-M2` The inventory walk
+
+In `rust_cleanup/activity.py`, add:
+
+```python
+type Collector = cabc.Callable[[Path, os.stat_result], None]
+
+
+def inventory_target(
+    directory: Path, collect: Collector | None = None
+) -> TargetInventory:
+    """Walk a target once, giving its activity and each entry to ``collect``."""
+```
+
+It returns `TargetInventory(directory, newest_mtime)`, with
+`unavailable=PreservationReason.INVENTORY_UNAVAILABLE` and no groups, since
+none are extracted yet. An uncertain walk gives `newest_mtime=None`.
+`inspect_activity` returns the same walk's result as an `ActivityInspection`.
+
+Without a collector the walk makes today's calls for regular files, with one
+difference: it reads each file with `lstat` and, only for a symbolic link,
+follows it with `stat`. For any other file the two calls give the same result.
+With a collector it also reads each directory with `lstat`. A failure of that
+extra read must not change the activity: it marks only the inventory's partial
+evidence as unavailable.
+
+Add `inventory_getter(activity_getter)`: with `None` it returns
+`inventory_target`; otherwise a function that builds `partial_inventory` from
+the adapter's answer and walks nothing. Change `Planner` to take
+`inventory_getter` and use `newest_mtime`. In `sweep.py`, build it from
+`run.activity_getter`; the deletion pass is unchanged.
+
+Red first: a test that `Planner.snapshot` accepts `inventory_getter`, and the
+collector tests, fail before the change. The `EP-M1` tests must pass unchanged
+after it. Add the decision comparison (`INV-decisions`) and the real-deletion
+case (`INV-revalidate`).
+
+### `EP-M3` Prove reuse, measure, document
+
+Add to `tests/test_upstream_corpus.py`'s neighbourhood (a new module if it
+would pass 400 lines) the `INV-reusable` test. Measure as below. Update design
+§11.4 to say which part exists, the developers' guide, and the roadmap checkbox.
+
+## Concrete steps
+
+Run from the worktree root, one at a time:
+
+```bash
+make check-fmt && make lint && make typecheck && make audit && make test
+make markdownlint && make nixie && make sweep-witness
+RUST_CLEANUP_CARGO_WITNESS=required make cargo-witness
+```
+
+For the measurement, on a committed tree, at the base and again at the head, in
+one session on one machine:
+
+```bash
+make baseline
+```
+
+It appends to `docs/design/cleanup-baseline.json`. Copy the file aside first,
+keep the two records in the evidence directory, and restore the file: these are
+observations for the review, not part of the change.
+
+## Validation and acceptance
+
+```gherkin
+Feature: Planning walks each target once through an inventory
+
+  Scenario: whole-target decisions are unchanged
+    Given targets that are old, recent, empty, and unreadable
+    When a dry run plans them
+    Then the protected targets, their reasons, the planned order, and the
+      counts equal those made from the frozen walk
+
+  Scenario: an injected activity source is not walked behind
+    Given an activity source that answers from memory
+    When the sweep plans a target
+    Then no directory of the target is listed
+
+  Scenario: an unchanged target is still deleted
+    Given an old target that nothing touches
+    When the sweep runs
+    Then it is deleted and not reported as changed
+```
+
+These are exercised by pytest; no BDD runner is added.
+
+## Verification plan
+
+### Invariants
+
+- `INV-projection`. For every tree, `inventory_target(t).newest_mtime`,
+  `inspect_activity(t)`, and the frozen walk agree, unknown included. Method:
+  differential Hypothesis property over `tests/activity_trees.py`, with named
+  examples for each entry kind. It can fail because the frozen copy does not
+  share the new code. Planted faults: follow links to directories; do not
+  follow links to files; count the marker; count directory times; enter holding
+  directories; treat an error as empty. Each must be rejected. `event` labels
+  record that every class is drawn; a class never drawn fails the milestone.
+  Residual gap: a change made between the `lstat` and the `stat` of a link.
+- `INV-listings`. Planning lists each directory of each accepted target once
+  for activity, and no other directory because of this task. Method:
+  audit-event counts in a child process, compared as multisets with the
+  constant-source run and with the same test run at the base. Planted fault: a
+  second walk; a walk with a collector that lists again. The baseline's
+  `planning_scans` must be equal before and after on the same workload.
+- `INV-decisions`. For targets on up to two filesystems, a dry run through the
+  production default and one through the frozen walk as `activity_getter` give
+  equal protections, reasons, planned order, and counts, in each mode. Method:
+  Hypothesis over real trees with injected usage, clock, and build detector.
+  Events require eligible, recent, unknown, and tied cases. Planted fault: the
+  planner reads the walk's time of the wrong target, or drops unknown.
+- `INV-adapter`. With an injected `activity_getter`, planning calls it once per
+  target, lists nothing in the target, and supplies no groups. Method:
+  examples, and the listing count.
+- `INV-revalidate`. An unchanged old target is deleted, with production defaults
+  for both reads. Method: one real sweep over a temporary target. Planted
+  fault: the planning value is rounded.
+- `INV-collect`. A collector sees every entry the walk reads, once, and a
+  failure of the extra directory reads does not change the activity. Method:
+  examples with injected failures.
+- `INV-reusable`. For every corpus tree, the selections of design §11.2
+  computed from collected entries alone equal the recorded ones, with no
+  further listing or `stat` of the tree. Method: parameterized over the corpus;
+  the helper is given no paths to the filesystem. Planted fault: the walk hands
+  over no directories, or `atime` from after a read.
+
+### Axioms (trusted, not verified here)
+
+- For a file that is not a symbolic link, `lstat` and `stat` report the same
+  times.
+- `os.walk` and `os.stat_result` behave as documented; neither `lstat` nor
+  listing a directory renews a regular file's `atime`.
+- CPython raises an audit event for each directory listing.
+
+No formal proof or symbolic search is planned. The obligations are about real
+filesystem trees, which CrossHair cannot explore.
+
+## Measurement
+
+Three figures matter, each at the base and at the head:
+
+1. Listings per target, exact, from `INV-listings`. This is the roadmap's
+   "one ordinary planning traversal".
+2. `planning_scans` and `process_scans` from `make baseline`, which must be
+   equal.
+3. Peak resident memory and time to first removal from `make baseline`. These
+   vary with load, so they are reported with the load, and only the tolerance
+   above stops work.
+
+## Idempotence and recovery
+
+Every step can be run again. The tests write only below temporary directories;
+`make baseline` removes what it generates. Each milestone ends in one commit,
+so a failed milestone is dropped by returning to the previous commit on a
+scratch branch for comparison and re-doing it; history that has been shared is
+not rewritten.
+
+## Interfaces and dependencies
+
+`rust_cleanup/activity.py`: `Collector`, `inventory_target`, `inventory_getter`.
+`rust_cleanup/planning.py`: `Planner.inventory_getter` replaces
+`Planner.activity_getter`. `CleanupRun` and the public package are unchanged.
+No new dependency.
+
+## Artefacts and notes
+
+Evidence goes in the repository's scratch sidecar under
+`evidence/roadmap-2-1-1/`: gate logs, planted-fault results, listing counts,
+and the two baseline records.
