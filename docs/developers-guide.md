@@ -263,7 +263,8 @@ Tests script the ports instead of patching module attributes.
   `UNREADABLE`, and only `LACKING` is evidence of an exit. An unreadable memory
   sign beside an empty command line fails the inspection. `settle` sleeps each
   of `PAUSES` in turn while anything is pending, calls `new_look` once a round
-  so that nothing resolved before a pause is reused, does no I/O, and returns a
+  so that nothing resolved before a pause is reused, stops once `decided` says
+  the snapshot is uncertain for another reason, does no I/O, and returns a
   `Retried` of counts that `inspect_active_builds` records. `snapshot` takes the
   `sleep` a test replaces.
 - `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only

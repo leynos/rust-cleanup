@@ -228,6 +228,22 @@ def _refuse_environ(
     monkeypatch.setattr(Path, "read_bytes", refusing)
 
 
+def test_a_retry_that_settles_the_answer_ends_the_waiting(tmp_path: Path) -> None:
+    """One process turns out unreadable for good, so the other cannot matter."""
+    _exiting(tmp_path)
+    spoiled = _exiting(tmp_path / "other", "200").rename(tmp_path / "200")
+
+    def lose_its_directory() -> None:
+        """Give one a working directory that has been removed."""
+        if not (spoiled / "cwd").is_symlink():
+            (spoiled / "cwd").symlink_to(tmp_path / "removed")
+
+    detector, pauses = _snapshot(tmp_path, lose_its_directory)
+
+    assert detector.uncertain, "not uncertain"
+    assert pauses == [0.0], f"waited for what could not matter: {pauses}"
+
+
 @pytest.mark.parametrize("workers", [0, 1], ids=["alone", "worker-ends"])
 def test_a_build_that_has_lost_its_memory_is_read_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int

@@ -156,11 +156,9 @@ class ProcActiveBuildDetector:
 
         look = new_look()
         pending = [process for process in processes if look(process)]
-        # Nothing a later look finds can undo an uncertainty already recorded.
-        if self._uncertain:
-            self._retried = Retried(len(pending), 0, len(pending))
-        else:
-            self._retried = settle(pending, new_look, sleep)
+        # Nothing a later look finds can undo an uncertainty already recorded,
+        # by the first pass or by a retry.
+        self._retried = settle(pending, new_look, sleep, lambda: self._uncertain)
         if self._retried.outcome is Settlement.GAVE_UP:
             self._uncertain = True
 

@@ -47,11 +47,17 @@ def test_without_memory_only_the_threads_decide(
     assert (judged is Liveness.ENDED) is ended, f"misjudged {leader!r} {others!r}"
 
 
-@given(st.lists(st.integers(min_value=0, max_value=7), max_size=6))
+@given(
+    st.lists(st.integers(min_value=1, max_value=7), max_size=6),
+    st.integers(min_value=0, max_value=6),
+)
 def test_retries_only_drop_processes_and_stop_within_the_pauses(
-    looks_needed: list[int],
+    looks_needed: list[int], decided_after: int
 ) -> None:
-    """Each process settles after its own number of looks, or never in time."""
+    """Each process settles after its own number of looks, or never in time.
+
+    The answer is decided by something else after ``decided_after`` rounds.
+    """
     left = {Path(str(number)): needed for number, needed in enumerate(looks_needed)}
     pauses: list[float] = []
     rounds: list[list[Path]] = []
@@ -81,7 +87,9 @@ def test_retries_only_drop_processes_and_stop_within_the_pauses(
 
         return look
 
-    retried = exit_retry.settle(list(left), new_look, pauses.append)
+    retried = exit_retry.settle(
+        list(left), new_look, pauses.append, lambda: len(rounds) >= decided_after
+    )
 
     assert pauses == list(exit_retry.PAUSES[: len(rounds)]), "not the pauses"
     assert sum(pauses) <= 0.03, "waited too long"
@@ -89,7 +97,9 @@ def test_retries_only_drop_processes_and_stop_within_the_pauses(
         assert [p for p in earlier if p in later] == later, "added or reordered"
     unsettled = sum(needed > 0 for needed in left.values())
     assert retried == (len(left), len(rounds), unsettled), "misreported"
-    assert not unsettled or len(rounds) == len(exit_retry.PAUSES), "gave up early"
+    most = min(decided_after, len(exit_retry.PAUSES))
+    assert len(rounds) <= most, "waited for an answer already decided"
+    assert not unsettled or len(rounds) == most, "gave up early"
 
 
 def _reported(

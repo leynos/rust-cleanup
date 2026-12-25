@@ -25,13 +25,12 @@ malformed, is not an exit.
 
 The answer is a :class:`Liveness`, so that a process seen running and one that
 could not be read are never the same value. Only :attr:`Liveness.ENDED` means
-gone. ``proc_inspection.read_process_location`` asks :func:`judge_process` about
-a build whose working directory cannot be resolved, ``exit_retry`` asks it about
-one with no memory, and
-``active_build.ProcActiveBuildDetector`` asks :func:`look_up_entry` whether
-a process whose inspection failed is still there. Every read of ``/proc`` goes
-through a :class:`ProcReader`, which a test replaces to change a process
-between one read and the next.
+gone. ``proc_inspection`` asks :func:`judge_process` about a build whose working
+directory cannot be resolved, or whose command line reads empty because it has
+no memory. ``active_build.ProcActiveBuildDetector`` asks :func:`look_up_entry`
+whether a process whose inspection failed is still there. Every read of
+``/proc`` goes through a :class:`ProcReader`, which a test replaces to change a
+process between one read and the next.
 """
 
 import contextlib

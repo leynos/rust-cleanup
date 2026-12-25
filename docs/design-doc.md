@@ -455,7 +455,7 @@ process in the snapshot. What never settles, such as a main thread that left
 its workers running, stays uncertain, and adds the 30 ms of pauses, about 40 ms
 in all as measured, to each snapshot it is in. A deleted working directory
 still has a link, so it is not retried, and no pause follows once the snapshot
-is uncertain for another reason.
+is uncertain for another reason, whether the first pass or a retry found it.
 
 The sweep's opening inspection reports the retries in its
 `active_build_inspection` record, as counts alone. The inspections repeated

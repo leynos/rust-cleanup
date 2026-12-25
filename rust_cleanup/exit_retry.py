@@ -192,6 +192,7 @@ def settle(
     pending: cabc.Sequence[Path],
     new_look: cabc.Callable[[], cabc.Callable[[Path], bool]],
     sleep: cabc.Callable[[float], object],
+    decided: cabc.Callable[[], bool],
 ) -> Retried:
     """Look again at each pending process until none is left, or give up.
 
@@ -205,6 +206,9 @@ def settle(
         nothing from before the pause.
     sleep : collections.abc.Callable[[float], object]
         Waits.
+    decided : collections.abc.Callable[[], bool]
+        Whether the snapshot's answer no longer depends on what is pending. No
+        pause follows once it does not.
 
     Returns
     -------
@@ -213,7 +217,7 @@ def settle(
     """
     processes, rounds = len(pending), 0
     for pause in PAUSES:
-        if not pending:
+        if not pending or decided():
             break
         sleep(pause)
         rounds += 1
