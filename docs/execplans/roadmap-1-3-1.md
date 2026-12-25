@@ -7,8 +7,9 @@ be kept up to date as work proceeds.
 
 Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions)
 
-Branch: `roadmap-1-3-1`, based on `origin/main` at `07d81e9`. The trials and
-the inventory were made at `a83bf20`.
+Branch: `roadmap-1-3-1`, stacked on `roadmap-1-2-2`. Its exclusive boundary is
+`f68e5e9`: every commit after it belongs to this task. The trials and the
+inventory were made at `a83bf20`.
 
 Roadmap item: `1.3.1` in `docs/roadmap.md`.
 
@@ -63,17 +64,18 @@ what to do if it regresses.
 
 ## Tolerances (exception triggers)
 
-Count against `origin/main` with
-`git diff --numstat origin/main...HEAD -- . ':(exclude)docs/execplans/'`. Net
-lines are additions minus deletions. `uv.lock` is generated and is checked by
-package name instead.
+Count against the stack boundary with
+`git diff --numstat f68e5e9...HEAD -- . ':(exclude)docs/execplans/'`. Net lines
+are additions minus deletions. `uv.lock` is generated and is checked by package
+name instead.
 
 - Files: more than 16, stop and escalate.
 - Production code under `rust_cleanup/`: any change, stop and escalate.
 - Runner code under `scripts/`: more than 540 net lines (raised from 300; D8,
   D10).
 - The workflow and its contract test: 40 lines beyond the limits below.
-- Harness modules under `tests/contracts/`: more than 220 net lines.
+- Harness modules under `tests/contracts/`: more than 320 net lines (raised
+  from 220; D11).
 - Test code elsewhere under `tests/`: more than 350 net lines.
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
@@ -116,9 +118,10 @@ under review, so the runner and its tests carry about 30% contingency.
   seconds. Severity: high. Likelihood: low. Mitigation: the runner sets a
   wall-clock limit for each module and for the whole run, and reports a run
   that reaches either as not verified.
-- Risk: pull request 88 adds the same `cuprum` and `cmd-mox` pins and a test
-  helper. Severity: low. Likelihood: certain. Mitigation: use its pins and its
-  `conftest.py` line, add no second helper, and merge `main` when it lands.
+- Risk: the branch below in the stack, pull request 88, changes under review.
+  Severity: low. Likelihood: medium. Mitigation: this task takes its `cuprum`
+  and `cmd-mox` pins, its `conftest.py` line, and its `tests/checked_run.py`,
+  and is replayed onto its new head from the boundary above.
 
 ## Progress
 
@@ -269,6 +272,24 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   on an estimate made before lint added required docstrings and helpers, and
   `EP-M2` adds manifest entries. If `EP-M2` would pass 540, stop and say what
   could be removed. Date/Author: 2026-12-25, desk.
+
+- D11. Decision: the `tests/contracts/` limit is 320 net lines, with every
+  claim kept and one claim to a function. Rationale: splitting claims until
+  CrossHair confirmed them outgrew 220. The initial critical threshold was
+  split at its watermark in the same pass, and a separate `entry_from_critical`
+  claim was dropped as strictly implied by `critical_is_held`, which states it
+  over a larger domain. Date/Author: 2026-12-25, desk (the limit) and
+  implementer (the dropped claim).
+- D12. Decision: replay this branch onto `roadmap-1-2-2` at `f68e5e9` as one
+  layer of a linear pull request stack, dropping the merge of `origin/main`.
+  `uv.lock` was taken from that branch and locked again with the two new pins.
+  Old head `890ec38`; `git range-diff` showed only the two manifests and
+  context changed. Date/Author: 2026-12-25, desk.
+- D13. Decision: `tests/checked_run.py` gains `run_within`, which returns how a
+  command ended, and both `run_checked` and the contract runner use it.
+  Rationale: the runner must read output after a non-zero exit, which
+  `run_checked` turns into an exception, and its own deadline code could wait
+  for ever on a pipe held by a grandchild. Date/Author: 2026-12-25, implementer.
 
 ## Outcomes & retrospective
 
