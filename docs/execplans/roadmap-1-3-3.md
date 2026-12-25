@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval)
+Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions)
 
 Branch: `roadmap-1-3-3`, created from `f68e5e9`. It is one layer of a stack of
 pull requests and is replayed later with `f68e5e9` as the excluded boundary, so
@@ -78,7 +78,7 @@ to about 600, with a quarter spare.
 ## Progress
 
 - [x] (2026-12-25) Reconnaissance and draft plan.
-- [ ] Plan approved.
+- [x] (2026-12-25) Plan approved by the desk at `b64a29d`.
 - [ ] `EP-M1` pressure semantics properties.
 - [ ] `EP-M2` ordering, eligibility and isolation properties.
 - [ ] `EP-M3` scan-root properties.
@@ -102,6 +102,13 @@ None yet.
 - D3 (2026-12-25): configurations are built with `load_config` from
   command-line override values, so the production validator decides that each
   one is valid. No TOML file is written.
+
+- D4 (2026-12-25): approval conditions. Each planted fault is also run with
+  the `@example` cases removed, and survivors are recorded. The solo and joint
+  sweeps of `INV-isolate` load separately built state stores, and at least one
+  class interleaves the filesystems in discovery order. The team lead is told
+  of any input the removed property drew and no new one draws. A real defect
+  stops work on that point.
 
 ## Outcomes & retrospective
 
