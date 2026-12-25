@@ -9,10 +9,12 @@ from lease_support import RefusingLeases
 from removal_support import contents, held, make_target, stop_after_two_moves
 from sweep_support import inert_sweep
 
+from rust_cleanup import CleanupError
 from rust_cleanup.holding import MARKER_NAME, walk_outside_holdings
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.removal import delete_leftover
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -144,3 +146,20 @@ def test_a_dry_run_does_not_offer_what_it_cannot_ask_about(
     outcome = inert_sweep(tmp_path, tmp_path, dry_run=True, lease_guard=silent)
 
     assert not outcome.leftovers.removed, "not offered"
+
+
+@pytest.mark.parametrize("take_target", [False, True], ids=["holding", "target"])
+def test_the_default_leftover_deleter_fails_with_a_cleanup_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, take_target: bool
+) -> None:
+    """It fails as the directory deleter does, naming what it was given."""
+    _target, holding = _stopped(tmp_path, monkeypatch)
+    stuck = holding / "doc"
+    stuck.chmod(0)
+
+    with contextlib.ExitStack() as stack:
+        stack.callback(stuck.chmod, 0o700)
+        with pytest.raises(CleanupError) as raised:
+            delete_leftover(holding, take_target=take_target)
+
+    assert str(raised.value).startswith(f"failed to delete {holding}: "), raised.value

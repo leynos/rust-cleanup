@@ -8,10 +8,8 @@ Discovery finds the directories on its one walk of the scan roots.
 """
 
 import dataclasses
-import shutil
 import typing as typ
 
-from rust_cleanup import removal
 from rust_cleanup.diagnostics import (
     DECISION_LEFTOVER_DELETED,
     DECISION_LEFTOVER_FAILED,
@@ -30,7 +28,7 @@ from rust_cleanup.sweep_discovery import within_roots
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-    from rust_cleanup import filesystem, receipts, reclaim, reclamation, run
+    from rust_cleanup import filesystem, receipts, reclaim, reclamation
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -68,31 +66,6 @@ class LeftoverRequest:
     receipts: receipts.ReceiptPort | None
     sweep_id: str
     delete: filesystem.LeftoverDeleter
-
-
-def leftover_deleter(options: run.CleanupRun) -> filesystem.LeftoverDeleter | None:
-    """Choose the port that finishes stopped removals for ``run``.
-
-    Parameters
-    ----------
-    options : CleanupRun
-        The sweep's injected ports.
-
-    Returns
-    -------
-    LeftoverDeleter | None
-        The injected port, else the default, else ``None``: a caller who
-        replaced ``delete_directory`` alone gets no other deletion.
-
-    Examples
-    --------
-    >>> from rust_cleanup.run import CleanupRun
-    >>> leftover_deleter(CleanupRun(delete_directory=lambda _: True)) is None
-    True
-    """
-    if options.delete_leftover is not None:
-        return options.delete_leftover
-    return removal.delete_leftover if options.delete_directory is None else None
 
 
 def may_take_emptied_target(target: Path, roots: tuple[Path, ...]) -> bool:
@@ -193,7 +166,7 @@ def finish_leftovers(request: LeftoverRequest) -> LeftoverReport:
             continue
         try:
             decision, target_removed = _finish_one(holding, request)
-        except (OSError, shutil.Error, CleanupError) as error:
+        except (OSError, CleanupError) as error:
             decision, target_removed = DECISION_LEFTOVER_FAILED, False
             failures.append(DeletionFailure(holding, str(error)))
         if decision in {DECISION_LEFTOVER_DELETED, DECISION_LEFTOVER_WOULD_DELETE}:

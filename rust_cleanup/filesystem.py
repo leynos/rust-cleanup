@@ -54,8 +54,8 @@ class LeftoverDeleter(typ.Protocol):
     """Delete what one stopped removal left held.
 
     The sweep calls it only under the target's exclusive lease, after its
-    identity and mount checks. Failures are raised as
-    :class:`~rust_cleanup.errors.CleanupError` or :class:`OSError`.
+    identity and mount checks. A failure is raised as
+    :class:`~rust_cleanup.errors.CleanupError` only.
     """
 
     def __call__(self, holding: Path, /, *, take_target: bool) -> bool:

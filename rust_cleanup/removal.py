@@ -86,7 +86,9 @@ def delete_directory(
 def delete_leftover(holding: Path, *, take_target: bool) -> bool:
     """Delete what a stopped removal left held, without any check.
 
-    This is the default :class:`~rust_cleanup.filesystem.LeftoverDeleter`.
+    This is the default :class:`~rust_cleanup.filesystem.LeftoverDeleter`. The
+    caller must hold the target's exclusive lease, and must pass ``take_target``
+    as false for a scan root.
 
     Parameters
     ----------
@@ -99,10 +101,19 @@ def delete_leftover(holding: Path, *, take_target: bool) -> bool:
     -------
     bool
         Whether the target was removed.
+
+    Raises
+    ------
+    CleanupError
+        If what is held, or the target, cannot be removed.
     """
-    if take_target:
-        return finish_target(holding.parent, holding)
-    discard(holding)
+    try:
+        if take_target:
+            return finish_target(holding.parent, holding)
+        discard(holding)
+    except (OSError, shutil.Error) as error:
+        msg = f"failed to delete {holding}: {error}"
+        raise CleanupError(msg) from error
     return False
 
 
