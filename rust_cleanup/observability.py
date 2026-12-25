@@ -38,6 +38,7 @@ OPERATIONS = frozenset({
     "deletion",
     "recovery_watermark",
     "unresolved_pressure",
+    "sidecar_publication",
 })
 LIFECYCLES = frozenset({"start", "finish"})
 MODES = frozenset({"normal", "pressure", "critical"})

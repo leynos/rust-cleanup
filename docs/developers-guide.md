@@ -490,9 +490,14 @@ Keep the following boundaries when changing it:
   marker atomically and reads it without blocking.
 - `lease_sidecar.publish_unit` leaves a regular file owned by the effective
   user alone when it holds exactly the expected bytes, and replaces anything
-  else through a synced temporary and a rename. Every build start calls it, so
-  keep writes and syncs out of the case where nothing is wrong. No lock, sweep
-  or inspection may read the sidecar.
+  else through a synced temporary and a rename. It is best-effort: something in
+  the way, such as a directory, stops it, and it answers `Publication.FAILED`.
+  Every acquisition calls it, including that of each build started under a
+  lease (an opted-in unleased start may proceed without one), so keep writes
+  and syncs out of the case where nothing is wrong. Publication itself reads
+  the sidecar; no lock or deletion decision may depend on it. The sweep's
+  registry reports a failure; the launcher's says nothing, because it has no
+  channel that could not disturb the build.
 - `lease_launcher` takes leases before starting the workload and passes the
   descriptors on. It execs rather than supervising, so nothing may depend on
   code running after the workload starts, and any descriptor the workload must

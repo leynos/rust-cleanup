@@ -99,7 +99,8 @@ def _published(directory: Path) -> tuple[Path, Path]:
         The unit and its sidecar.
     """
     unit = make_unit(directory, "build-tree")
-    assert lease_sidecar.publish_unit(directory, unit), "not published"
+    outcome = lease_sidecar.publish_unit(directory, unit)
+    assert outcome is lease_sidecar.Publication.PUBLISHED, "not published"
     return unit, directory / f"{lease_sidecar.digest(unit)}.unit"
 
 
@@ -111,7 +112,7 @@ def _assert_written_again(
 
     published = lease_sidecar.publish_unit(directory, unit)
 
-    assert published, "publication reported no sidecar"
+    assert published is lease_sidecar.Publication.PUBLISHED, "not written again"
     assert "fsync" in calls, "what was there was relied on"
     _assert_complete(directory, unit)
 
@@ -199,9 +200,63 @@ def test_a_directory_in_the_way_is_reported_not_raised(tmp_path: Path) -> None:
     unit = make_unit(tmp_path, "build-tree")
     (tmp_path / f"{lease_sidecar.digest(unit)}.unit").mkdir()
 
-    assert not lease_sidecar.publish_unit(tmp_path, unit), (
-        "a directory passed for a sidecar"
+    outcome = lease_sidecar.publish_unit(tmp_path, unit)
+
+    assert outcome is lease_sidecar.Publication.FAILED, "a directory passed"
+
+
+def _refused(*_args: object, **_kwargs: object) -> typ.NoReturn:
+    """Fail as a full or read-only filesystem would.
+
+    Raises
+    ------
+    OSError
+        Always.
+    """
+    raise OSError(errno.ENOSPC, "refused")
+
+
+@pytest.mark.parametrize(
+    ("fault", "step"),
+    [
+        (("rust_cleanup.lease_sidecar.open_temporary", lambda *_a: None), "create"),
+        (("rust_cleanup.lease_sidecar.write_all", lambda *_a: False), "write"),
+        (("os.fsync", _refused), "sync"),
+        (("os.replace", _refused), "replace"),
+    ],
+    ids=["create", "write", "sync", "replace"],
+)
+def test_a_failure_names_the_digest_and_the_step(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fault: tuple[str, cabc.Callable[..., object]],
+    step: str,
+) -> None:
+    """Whoever is told learns which unit and where, never its path."""
+    unit = make_unit(tmp_path, "build-tree")
+    monkeypatch.setattr(*fault)
+    told: list[tuple[str, str]] = []
+
+    outcome = lease_sidecar.publish_unit(
+        tmp_path, unit, on_failure=lambda *words: told.append(words)
     )
+
+    assert outcome is lease_sidecar.Publication.FAILED, "the failure was not said"
+    assert told == [(lease_sidecar.digest(unit), step)], f"misreported: {told}"
+    assert not list(tmp_path.glob(".*.tmp")), "a temporary was left"
+
+
+def test_a_right_sidecar_is_answered_as_unchanged(tmp_path: Path) -> None:
+    """Nothing failed, so nobody is told."""
+    unit, _ = _published(tmp_path)
+    told: list[tuple[str, str]] = []
+
+    outcome = lease_sidecar.publish_unit(
+        tmp_path, unit, on_failure=lambda *words: told.append(words)
+    )
+
+    assert outcome is lease_sidecar.Publication.UNCHANGED, "it was written again"
+    assert not told, "a right sidecar was reported"
 
 
 def test_concurrent_first_publications_both_end_complete(
@@ -218,7 +273,7 @@ def test_concurrent_first_publications_both_end_complete(
         real(descriptor)
 
     monkeypatch.setattr(os, "fsync", meet_then_sync)
-    results: list[bool] = []
+    results: list[lease_sidecar.Publication] = []
     writers = [
         threading.Thread(
             target=lambda: results.append(lease_sidecar.publish_unit(tmp_path, unit))
@@ -230,7 +285,9 @@ def test_concurrent_first_publications_both_end_complete(
     for writer in writers:
         writer.join(60)
 
-    assert results == [True, True], f"a publication failed: {results}"
+    assert results == [lease_sidecar.Publication.PUBLISHED] * 2, (
+        f"one failed: {results}"
+    )
     _assert_complete(tmp_path, unit)
 
 

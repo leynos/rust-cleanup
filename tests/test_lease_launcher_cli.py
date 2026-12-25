@@ -13,6 +13,8 @@ from pathlib import Path
 
 from cargo_resolution_support import cargo_environment, make_workspace
 
+from rust_cleanup.lease_sidecar import digest
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -38,6 +40,7 @@ class _Started(typ.NamedTuple):
     status: int
     seen: dict[str, typ.Any]
     journal: Path
+    errors: str
 
 
 def _launch(
@@ -54,7 +57,7 @@ def _launch(
     registry = tmp_path / "state" / "rust-cleanup" / "leases"
     seen, journal = tmp_path / "report.json", tmp_path / "journal"
     stub = tmp_path / "bin" / "cargo"
-    stub.parent.mkdir()
+    stub.parent.mkdir(exist_ok=True)
     stub.write_text(
         _STUB.format(
             python=sys.executable,
@@ -76,8 +79,11 @@ def _launch(
         cwd=cwd,
         env=environment,
         timeout=60,
+        stderr=subprocess.PIPE,
+        text=True,
     )
-    return _Started(done.returncode, json.loads(seen.read_text("utf-8")), journal)
+    held = json.loads(seen.read_text("utf-8"))
+    return _Started(done.returncode, held, journal, done.stderr)
 
 
 def test_a_version_query_outside_a_workspace_starts_unleased_and_unlogged(
@@ -110,3 +116,67 @@ def test_a_package_cluster_is_not_read_as_a_directory_change(tmp_path: Path) -> 
     assert held == "BUSY", "the workspace tree was not leased"
     assert spared == "ACQUIRED", "the other workspace's tree was leased"
     assert not started.journal.exists(), "the launch was logged as refused"
+
+
+class _Recorded(typ.NamedTuple):
+    """One workspace's tree, its sidecar, and a way to build in it."""
+
+    tree: Path
+    sidecar: Path
+    start: cabc.Callable[[], _Started]
+
+
+def _recorded(tmp_path: Path) -> _Recorded:
+    """Make a workspace whose builds lease its ``target``.
+
+    Returns
+    -------
+    _Recorded
+        The tree, where the launcher records it, and a build to start.
+    """
+    workspace = make_workspace(tmp_path / "ws")
+    tree = (workspace / "target").resolve()
+    registry = tmp_path / "state" / "rust-cleanup" / "leases"
+    return _Recorded(
+        tree,
+        registry / f"{digest(tree)}.unit",
+        lambda: _launch(tmp_path, workspace, ("build",), (tree,)),
+    )
+
+
+def test_a_second_start_leaves_the_sidecar_and_a_later_one_repairs_it(
+    tmp_path: Path,
+) -> None:
+    """Through the launcher: written once, kept, and mended when damaged."""
+    tree, sidecar, start = _recorded(tmp_path)
+
+    start()
+    first = sidecar.stat()
+    start()
+    second = sidecar.stat()
+
+    assert sidecar.read_text(encoding="utf-8") == f"{tree}\n", "wrong content"
+    assert (first.st_ino, first.st_mtime_ns) == (
+        second.st_ino,
+        second.st_mtime_ns,
+    ), "the second start replaced the sidecar"
+
+    sidecar.write_text(str(tree)[:4], encoding="utf-8")
+    start()
+
+    assert sidecar.read_text(encoding="utf-8") == f"{tree}\n", "it was not repaired"
+
+
+def test_a_sidecar_that_cannot_be_written_disturbs_no_build(tmp_path: Path) -> None:
+    """The launcher starts the workload, holds the lease and says nothing."""
+    tree, sidecar, start = _recorded(tmp_path)
+    # One start first, so that the registry is made as private as it must be.
+    start()
+    sidecar.unlink()
+    sidecar.mkdir()
+
+    started = start()
+
+    assert started.status == 0, "the workload did not succeed"
+    assert started.seen["trees"][str(tree)] == "BUSY", "the tree was not leased"
+    assert not started.errors, f"the build's output was disturbed: {started.errors}"
