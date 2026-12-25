@@ -11,8 +11,8 @@ The same exit shows earlier too. ``do_exit()`` runs ``exit_mm()`` before it
 takes the files and the directory away. Without memory nothing says a task is
 dumpable, so ``/proc`` gives its ``environ`` to root and refuses the user, and
 an inspection that read the command line a moment before fails. The command
-line then reads empty, which the inspection accepts beside a refused
-environment.
+line then reads empty. A main thread leaving live workers behind shows the same,
+so that reading is accepted only once every thread has ended.
 
 So a process that could not be inspected, and has no ``cwd`` link or no memory,
 is set aside until the rest of the table has been read, and then inspected again
@@ -27,7 +27,7 @@ import contextlib
 import os
 import typing as typ
 
-from rust_cleanup.proc_exit import KERNEL
+from rust_cleanup.proc_exit import KERNEL, Liveness, judge_process
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -54,6 +54,25 @@ def _held(process: Path, reader: ProcReader) -> cabc.Generator[int]:
     finally:
         with contextlib.suppress(OSError):
             os.close(descriptor)
+
+
+def may_have_named_more(process: Path, reader: ProcReader = KERNEL) -> bool:
+    """Return whether a reading of a process may have missed what it names.
+
+    A main thread exiting while its workers run has no memory of its own, so
+    its command line reads empty and its environment is refused, or reads empty
+    to root, while its directory may still read. The workers hold the arguments
+    that were never seen. The empty command line is the whole story only once
+    every thread has ended.
+
+    Returns
+    -------
+    bool
+        Whether the process has no memory and is not established as ended.
+    """
+    if not lacks_memory(process, reader):
+        return False
+    return judge_process(process, reader, memory_gone=True) is not Liveness.ENDED
 
 
 def caught_exiting(process: Path, reader: ProcReader = KERNEL) -> bool:

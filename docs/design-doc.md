@@ -426,11 +426,19 @@ including a descriptor that cannot be opened, stays uncertain.
 The same exit shows earlier. `exit_mm()` runs before the files and directory
 are given up, and a task without memory has its `environ` owned by root, so an
 inspection that read the command line a moment before is refused it. The
-command line then reads empty, and a second look accepts that: it records the
-working directory and no arguments. A process is taken for this only when its
+command line then reads empty. A process is taken for this only when its
 command line is empty and every field of `statm` is zero. A refused `environ`
 alone never counts: a live process of the user that is not dumpable refuses it
 too, keeps its memory, and stays uncertain without a pause.
+
+An empty command line beside a refused `environ` is also what a main thread
+exiting by itself shows, for an instant before its directory goes, while its
+workers hold the arguments it can no longer show. So a reading taken from a
+process without memory is accepted only when every thread is established as
+ended by the judgement used for a missing `cwd`, and then records the working
+directory and no arguments. A thread still running, or one that cannot be
+judged, leaves the process to the retry below. A process with memory and an
+empty command line is one caught in `execve`, and is accepted as before.
 
 A process caught in the middle of exiting is neither: its `cwd` link is already
 gone, while a thread not yet marked as exiting reads as running, or the thread

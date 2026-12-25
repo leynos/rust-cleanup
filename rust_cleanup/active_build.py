@@ -25,7 +25,7 @@ import time
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.exit_retry import caught_exiting, settle
+from rust_cleanup.exit_retry import caught_exiting, may_have_named_more, settle
 from rust_cleanup.path_resolution import shared_resolver
 from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
@@ -159,17 +159,30 @@ class ProcActiveBuildDetector:
                 return False
             location = read_process_location(process, resolve)
         except ProcInspectionError:
-            # A read that failed because the process has gone leaves nothing
-            # unknown about it. The failure cannot say which it was, so the
-            # entry is looked up again.
-            if look_up_entry(process) is Presence.GONE:
-                return False
-            if caught_exiting(process):
-                return True
-            self._uncertain = True
+            return self._record_failure(process)
+        if location is None:
             return False
-        if location is not None:
-            self._locations.append(location)
+        if may_have_named_more(process):
+            return self._record_failure(process)
+        self._locations.append(location)
+        return False
+
+    def _record_failure(self, process: Path) -> bool:
+        """Record what a build process that could not be read leaves unknown.
+
+        Returns
+        -------
+        bool
+            Whether it was caught exiting and is to be looked at again.
+        """
+        # A read that failed because the process has gone leaves nothing
+        # unknown about it. The failure cannot say which it was, so the entry
+        # is looked up again.
+        if look_up_entry(process) is Presence.GONE:
+            return False
+        if caught_exiting(process):
+            return True
+        self._uncertain = True
         return False
 
     def detect(self, target_path: Path) -> BuildStatus:

@@ -12,7 +12,8 @@ The kernel behaviour relied on:
   (through ``exit_signals()``) before ``exit_fs()`` takes it away.
 - ``PF_EXITING`` is ``0x00000004`` in ``include/linux/sched.h``, shown in the
   flags field of ``stat`` (proc(5)). It is not a promised userspace constant,
-  so it is read only after that ``ENOENT``.
+  so it is read only after that ``ENOENT``, or after ``statm`` showed no
+  memory: ``exit_mm()`` comes later still than ``PF_EXITING``.
 
 A thread that is dead, exiting, or has ``SIGKILL`` pending runs no more user
 code, so it starts nothing new. A thread with ``SIGKILL`` pending may still be
@@ -25,7 +26,8 @@ malformed, is not an exit.
 The answer is a :class:`Liveness`, so that a process seen running and one that
 could not be read are never the same value. Only :attr:`Liveness.ENDED` means
 gone. ``proc_inspection.read_process_location`` asks :func:`judge_process` about
-a build whose working directory cannot be resolved, and
+a build whose working directory cannot be resolved, ``exit_retry`` asks it about
+one with no memory, and
 ``active_build.ProcActiveBuildDetector`` asks :func:`look_up_entry` whether
 a process whose inspection failed is still there. Every read of ``/proc`` goes
 through a :class:`ProcReader`, which a test replaces to change a process
@@ -342,7 +344,9 @@ def look_up_entry(process: Path, reader: ProcReader = KERNEL) -> Presence:
     return Presence.PRESENT
 
 
-def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
+def judge_process(
+    process: Path, reader: ProcReader = KERNEL, *, memory_gone: bool = False
+) -> Liveness:
     """Judge whether ``process`` has exited, or is past the point of running.
 
     Every thread the process has must be one seen to have ended. A descriptor
@@ -373,6 +377,9 @@ def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
         Entry of a process whose working directory could not be resolved.
     reader : ProcReader
         Reads of ``/proc``.
+    memory_gone : bool, default=False
+        The caller saw no address space, so the threads are judged even while
+        the ``cwd`` link still reads: ``exit_mm()`` comes before ``exit_fs()``.
 
     Returns
     -------
@@ -382,7 +389,7 @@ def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
     try:
         with _held_directories(reader) as hold:
             entry = hold(process)
-            if not _cwd_link_is_absent(reader, entry):
+            if not (memory_gone or _cwd_link_is_absent(reader, entry)):
                 return Liveness.RUNNING
             return _judge_threads(reader, entry, hold)
     except _REAPED:

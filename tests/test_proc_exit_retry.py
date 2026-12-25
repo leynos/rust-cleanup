@@ -160,8 +160,11 @@ def test_only_a_missing_link_counts_as_missing(
     assert len(list(Path("/proc/self/fd").iterdir())) == held, "left open"
 
 
-def _building(table: Path, statm: bytes = b"900 80 40 1 0 60 0\n") -> Path:
-    """Write a live build working under ``table / "work"``.
+def _building(table: Path, *others: support.Thread) -> Path:
+    """Write a live build under ``table / "work"``, its threads ready to end.
+
+    The main thread reads as exited, as it will once the memory is gone, and
+    ``others`` are the rest of its threads.
 
     Returns
     -------
@@ -170,18 +173,22 @@ def _building(table: Path, statm: bytes = b"900 80 40 1 0 60 0\n") -> Path:
     """
     work = table / "work" / "target"
     work.mkdir(parents=True)
-    process = table / "proc" / support.PID
-    process.mkdir(parents=True)
+    process = support.write_exited(table / "proc", *others)
     entries = {
-        "comm": b"cargo\n",
         "cmdline": b"cargo\0build\0",
         "environ": b"",
-        "statm": statm,
+        "statm": b"900 80 40 1 0 60 0\n",
     }
     for name, content in entries.items():
         (process / name).write_bytes(content)
     (process / "cwd").symlink_to(work.parent)
     return process
+
+
+def _lose_memory(process: Path) -> None:
+    """Leave what a process without memory shows."""
+    (process / "cmdline").write_bytes(b"")
+    (process / "statm").write_bytes(b"0 0 0 0 0 0 0\n")
 
 
 def _refuse_environ(
@@ -212,25 +219,52 @@ def _refuse_environ(
     monkeypatch.setattr(Path, "read_bytes", refusing)
 
 
+@pytest.mark.parametrize("workers", [0, 1], ids=["alone", "worker-ends"])
 def test_a_build_that_has_lost_its_memory_is_read_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int
 ) -> None:
-    """``do_exit()`` drops the memory before the directory and the files."""
-    process = _building(tmp_path)
+    """``do_exit()`` drops the memory before the directory and the files.
 
-    def exit_mm() -> None:
-        """Leave what a process without memory shows."""
-        (process / "cmdline").write_bytes(b"")
-        (process / "statm").write_bytes(b"0 0 0 0 0 0 0\n")
+    Once every thread has ended, the empty command line is the whole story.
+    """
+    process = _building(tmp_path, *[support.Thread()] * workers)
+    _refuse_environ(monkeypatch, lambda: _lose_memory(process))
 
-    _refuse_environ(monkeypatch, exit_mm)
+    def end_workers() -> None:
+        """Have any worker show that it is exiting."""
+        if workers:
+            _finish_exiting(process)
 
-    detector, pauses = _snapshot(process.parent)
+    detector, pauses = _snapshot(process.parent, end_workers)
 
     assert not detector.uncertain, "an exit under way kept every target"
     assert pauses == [0.0], f"not settled at the first fresh look: {pauses}"
     target = tmp_path / "work" / "target"
     assert detector.detect(target) is BuildStatus.ACTIVE, "its directory was lost"
+
+
+@pytest.mark.parametrize(
+    ("refused", "judged"),
+    [(True, True), (False, True), (True, False)],
+    ids=["refused", "read-as-root", "worker-unjudged"],
+)
+def test_an_empty_command_line_is_not_taken_from_a_leader_with_live_workers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, refused: bool, judged: bool
+) -> None:
+    """The workers hold the arguments the main thread no longer shows."""
+    process = _building(tmp_path, support.Thread())
+    _lose_memory(process)
+    (process / "environ").write_bytes(b"")
+    if not judged:
+        worker = next(t for t in (process / "task").iterdir() if t.name != support.PID)
+        (worker / "stat").write_bytes(b"unreadable\n")
+    if refused:
+        _refuse_environ(monkeypatch)
+
+    detector, pauses = _snapshot(process.parent)
+
+    assert detector.uncertain, "arguments never read were taken for none"
+    assert pauses == list(exit_retry.PAUSES), f"not given the bound: {pauses}"
 
 
 def test_a_live_build_that_refuses_its_environment_stays_uncertain(
