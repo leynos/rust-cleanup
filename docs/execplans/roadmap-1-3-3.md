@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions)
+Status: BLOCKED (test-code tolerance exceeded; awaiting the desk)
 
 Branch: `roadmap-1-3-3`, created from `f68e5e9`. It is one layer of a stack of
 pull requests and is replayed later with `f68e5e9` as the excluded boundary, so
@@ -90,7 +90,8 @@ to about 600, with a quarter spare.
   of the two properties. The order property does not catch a containment check
   that looks only at the parent; the absorption property does. The absorption
   property does not catch sorting or text-prefix containment.
-- [ ] `EP-M4` documentation, roadmap checkbox, full gates.
+- [ ] `EP-M4` documentation, roadmap checkbox, full gates. The documentation
+  edits are made and staged, not committed; stopped at D6.
 
 ## Surprises & discoveries
 
@@ -126,6 +127,18 @@ to about 600, with a quarter spare.
 - D5 (2026-12-25): the isolation property runs 30 examples and discards
   receipts, which this property does not read. It then takes about 3 seconds
   and still reaches every class.
+
+- D6 (2026-12-25): tolerance reached. Test code is 1117 net lines against a
+  limit of 750. It passed the limit at the end of `EP-M2` (about 930), which
+  was not noticed until the count before `EP-M4`. Of the 1131 lines in the six
+  new modules, 281 are non-blank docstring lines, 184 are blank and 666 are
+  other lines. The survey allowed for four or five properties of about 100
+  lines; there are seven, the repository's lint requires a structured docstring
+  on each helper, and the isolation and scan-root properties need their own
+  on-disk arrangements. Production code, files (10 of 11) and documentation (9
+  of 60 lines) are within limits. Options: accept the figure (preferred, since
+  every property has a planted fault it alone or with its partner catches); or
+  cut a property, which drops part of `REQ-order` or `REQ-roots`.
 
 ## Outcomes & retrospective
 
