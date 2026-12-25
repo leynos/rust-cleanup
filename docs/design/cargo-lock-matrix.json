@@ -5,6 +5,7 @@
     "conditional": [".cargo-artifact-lock"]
   },
   "platform": "Linux",
+  "witness_note": "A blocked command's witness shows that the profile's contents, lock files aside, were the same when Cargo reported waiting as before it started. It does not show that nothing was written and removed again in between.",
   "runtime_note": "The runtime recognizes lock names, not versions, so a nightly that writes the same three names will pass the guard.",
   "build_lock_note": "No command was found that needs .cargo-build-lock in the default layout. It is required anyway, because Cargo takes it.",
   "observed": [
@@ -71,6 +72,31 @@
         "build-script",
         "doc-lib"
       ],
+      "kinds_built": {
+        "build": [
+          "lib",
+          "bin",
+          "test-lib",
+          "test-bin",
+          "test-integration-test",
+          "test-bench",
+          "example",
+          "build-script",
+          "run-build-script"
+        ],
+        "check": [
+          "lib",
+          "bin",
+          "test-lib",
+          "test-bin",
+          "test-integration-test",
+          "test-bench",
+          "example",
+          "build-script",
+          "run-build-script"
+        ],
+        "doc": ["doc-lib", "lib", "build-script", "run-build-script"]
+      },
       "preserved_kinds": {
         "run-build-script": "a lost OUT_DIR file is never written again"
       },

@@ -4,11 +4,18 @@ A kind is eligible for partial removal only if, with any one of its files
 missing, the next command restores it or succeeds without it.
 """
 
+import contextlib
+import re
+import typing as typ
+
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 import removal_harness as harness
 from cargo_witness_profile import lock_names
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
 COMMANDS = pytest.mark.parametrize(
@@ -27,7 +34,10 @@ def _workspace(row: dict, crate: support.Crate, command: tuple[str, ...]) -> lis
     removal.write_workspace(crate.path)
     crate.cargo(*command)
     found = removal.units(crate.profile())
-    assert found, support.advice(row["cargo"])
+    # Every claimed kind must be here before a loop over them can prove anything.
+    built = support.EVERY_ROW["partial_removal"]["kinds_built"][command[0]]
+    kinds = {unit.kind for unit in found}
+    assert kinds == set(built), f"{command[0]} built {kinds}"
     return found
 
 
@@ -75,11 +85,8 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
     recorded = support.EVERY_ROW["partial_removal"]
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, removal.BUILD)
-        assert {unit.kind for unit in found} == {
-            *recorded["eligible_kinds"],
-            *recorded["preserved_kinds"],
-        } - {"doc-lib"}, "a kind was not built"
         saved = removal.save(crate)
+        covered = set()
         for unit in found:
             fingerprint = unit.fingerprint
             outputs = [p for p in unit.members if fingerprint not in p.parents]
@@ -94,6 +101,12 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
 
             lost = {removal.pattern(p, unit) for p in outputs if not p.is_file()}
             assert lost <= set(recorded["absent_after_a_passing_build"]), unit.name
+            covered.add(unit.kind)
+
+    built = set(recorded["kinds_built"]["build"]) - set(recorded["preserved_kinds"])
+    # A legacy example's binary lies in ``examples/``, which is preserved.
+    built -= {"example"} if row["layout"] == "legacy" else set()
+    assert covered == built, "a kind had no output to lose"
 
 
 @COMMANDS
@@ -126,9 +139,116 @@ def test_the_protocol_removes_every_eligible_unit_completely(
         assert linked, "no unit held a link group"
 
 
+class _StoppedError(Exception):
+    """Raised to stop the protocol before its next unlink."""
+
+
+def _remove_first(profile: Path, names: list[str], count: int, inside: str) -> None:
+    """Run the protocol over a unit, stopping after ``count`` removals."""
+    checked: list[str] = []
+
+    def stop(stage: str, name: str) -> None:
+        """Stop before the unlink that would be one too many.
+
+        Raises
+        ------
+        _StoppedError
+            Once ``count`` members have gone.
+        """
+        if stage == "member-checked":
+            checked.append(name)
+            if len(checked) > count:
+                raise _StoppedError
+
+    with harness.held_unit(profile, profile, lock_names(profile)) as held:
+        members = {n: harness.identity(n, held.directory) for n in names}
+        with contextlib.suppress(_StoppedError):
+            harness.remove_members(held, members, stop, fingerprint=inside)
+
+    assert sum(not (profile / n).exists() for n in names) == count, "not that prefix"
+
+
+def _own_directories(profile: Path, unit: removal.Unit) -> list[Path]:
+    """List the directories only this unit uses, the deepest first.
+
+    A legacy unit owns the entry under a shared directory that holds a member;
+    a per-unit one owns its hash directory. Shared directories stay.
+
+    Returns
+    -------
+    list[Path]
+        Those that are still directories.
+    """
+    if unit.fingerprint.name == "fingerprint":
+        roots = {unit.fingerprint.parent}
+    else:
+        parts = [member.relative_to(profile).parts for member in unit.members]
+        roots = {profile / p[0] / p[1] for p in parts if len(p) > 2}
+    found = [d for r in roots for d in (r, *r.rglob("*")) if d.is_dir()]
+    return sorted(found, key=lambda d: (-len(d.parts), d))
+
+
+def _assert_recovered(
+    crate: support.Crate, command: tuple[str, ...], unit: removal.Unit, after: str
+) -> None:
+    """Require a passing build, and nothing missing beyond what is recorded."""
+    assert removal.builds(crate, command), f"{unit.kind} after {after}"
+    lost = {removal.pattern(m, unit) for m in unit.members if not m.is_file()}
+    recorded = support.EVERY_ROW["partial_removal"]["absent_after_a_passing_build"]
+    assert lost <= set(recorded), f"{unit.kind} after {after}: {lost - set(recorded)}"
+
+
+@COMMANDS
+@support.ROWS
+def test_every_prefix_the_protocol_leaves_is_recovered(
+    row: dict, command: tuple[str, ...]
+) -> None:
+    """Stopped after any removal, in its own order, an ordinary build recovers."""
+    with support.probe_crate(support.require(row["cargo"])) as crate:
+        found = _workspace(row, crate, command)
+        profile = crate.profile()
+        saved = removal.save(crate)
+        for unit in _eligible(row, found):
+            names = [str(path.relative_to(profile)) for path in unit.members]
+            inside = str(unit.fingerprint.relative_to(profile))
+            for count in range(1, len(names) + 1):
+                removal.restore(crate, saved)
+                _remove_first(profile, names, count, inside)
+
+                _assert_recovered(crate, command, unit, f"{count} files")
+
+            # A removal can also stop between two of the emptied directories.
+            gone, emptied = 0, 1
+            while gone < emptied:
+                gone += 1
+                removal.restore(crate, saved)
+                _remove_first(profile, names, len(names), inside)
+                directories = _own_directories(profile, unit)
+                assert directories, f"{unit.kind} has no directory to remove"
+                emptied = len(directories)
+                for directory in directories[:gone]:
+                    directory.rmdir()
+                _assert_recovered(crate, command, unit, f"{gone} directories")
+
+
+def _build_status(crate: support.Crate) -> tuple[tuple[int, bool], str]:
+    """Build to the end, without waiting for a lock.
+
+    Returns
+    -------
+    tuple[tuple[int, bool], str]
+        Cargo's exit status and whether it could not get the generated file, and
+        its output. Compilers up to 1.98 say "couldn't read", later ones
+        "couldn't find file".
+    """
+    status, output = crate.finish(*removal.BUILD)
+    wording = r"couldn't (?:read|find file) `[^`\n]*/out/gen\.rs`"
+    return (status, bool(re.search(wording, output))), output
+
+
 @support.ROWS
 def test_a_build_script_run_unit_does_not_recover(row: dict) -> None:
-    """With a generated file lost, every later build fails.
+    """With a generated file lost, every later build fails for want of it.
 
     A Cargo that fixes this fails here, and the matrix records the drift.
     """
@@ -137,10 +257,21 @@ def test_a_build_script_run_unit_does_not_recover(row: dict) -> None:
         run = next(unit for unit in found if unit.kind == "run-build-script")
         generated = next(crate.profile().glob("build/**/out/gen.rs"))
         assert run.name.startswith("probe-"), run.name
+        library = crate.path / "src/lib.rs"
+        source = library.read_text("utf-8")
+
+        # The control: another failure must not count as this one.
+        library.write_text(source + "fn (", "utf-8")
+        (status, for_want), output = _build_status(crate)
+        assert status, f"the control did not fail: {output}"
+        assert not for_want, f"a syntax error satisfied the witness: {output}"
+        library.write_text(source, "utf-8")
 
         generated.unlink()
 
-        assert not removal.builds(crate), "the build recovered"
-        (crate.path / "src/lib.rs").touch()
-        assert not removal.builds(crate), "the build recovered after an edit"
+        seen, output = _build_status(crate)
+        assert seen == (101, True), f"not for want of the file: {output}"
+        library.touch()
+        seen, output = _build_status(crate)
+        assert seen == (101, True), f"not so after an edit: {output}"
         assert not generated.exists(), "the script was rerun"

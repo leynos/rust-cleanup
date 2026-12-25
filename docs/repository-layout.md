@@ -1,8 +1,10 @@
 # Repository layout
 
-`rust_cleanup/` contains the standard-library-only cleanup tool. The public
-exports in `__init__.py` preserve the imported API, and `cli.py` implements the
-installed `rust-cleanup` command.
+`rust_cleanup/` contains the cleanup tool, whose only direct runtime dependency
+is Cyclopts. The public exports in `__init__.py` preserve the imported API.
+`cli.py` implements the installed `rust-cleanup` command, and
+`cli_arguments.py` holds its Cyclopts grammar, imported only when a command
+runs.
 
 - `scan_config.py`, `scan_root_expressions.py`, `roots.py`, and `xdg.py` resolve
   configuration and scan roots.
@@ -22,8 +24,12 @@ installed `rust-cleanup` command.
 - `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
   build output.
 - `sweep.py`, `reclaim.py`, `reclamation.py`, `deletion_checks.py`, and
-  `filesystem.py` coordinate and revalidate deletion through injectable
-  filesystem interfaces. `evidence.py` adapts discovery's acceptance rule to
+  `filesystem.py` coordinate and revalidate deletion. `filesystem.py` also
+  declares the two deletion ports, `DirectoryDeleter` and `LeftoverDeleter`.
+  `removal.py` implements both so that stopping partway is recoverable, using
+  `durability.py` (marker, moves and syncs), `freeing.py` (the full-disk route)
+  and `holding.py` (recognition); `leftovers.py` finishes stopped removals
+  through the second port. `evidence.py` adapts discovery's acceptance rule to
   the reclaimer's evidence port, and `run.py` carries the injected run options.
 - `lease_identity.py`, `cargo_settings.py`, `cargo_env.py`,
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,
@@ -38,7 +44,8 @@ installed `rust-cleanup` command.
   `lease_unleased_locks.py` and `lease_journal.py` naming the trees, holding
   their locks and recording the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
-  fixed tokens of the unimplemented combined cleanup; nothing calls them yet.
+  fixed tokens of the unimplemented combined cleanup. The command does not use
+  them yet; `activity.partial_inventory` builds one, and the tests use them.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded

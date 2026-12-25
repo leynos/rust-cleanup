@@ -21,12 +21,16 @@ console entry point remains `rust-cleanup = rust_cleanup:main`. This repository
 retains its generated Python 3.14 baseline and quality tooling; the original
 package declared an older Python floor.
 
-The runtime uses only the Python standard library. Hypothesis supplies the
-imported property tests, Syrupy preserves the CLI snapshot contracts, and
-Jinja2 renders the timer acceptance fixture. Tests remain under top-level
-`tests/`. The subprocess locking test uses this repository's package root. The
-original Ansible timer template is retained under `tests/fixtures/` for the
-timer tests; Ansible provisioning remains in `dev-env-rocky`.
+The cleaner's command line is parsed with Cyclopts, the only direct runtime
+dependency (see [ADR 005](adr-005-cyclopts-cleaner-command-line.md)); the rest
+of the runtime uses the Python standard library, and the lease launcher stays
+on argparse. `rust_cleanup.cli` imports the parser module lazily so importing
+the package does not load Cyclopts. Hypothesis supplies the imported property
+tests, Syrupy preserves the CLI snapshot contracts, and Jinja2 renders the
+timer acceptance fixture. Tests remain under top-level `tests/`. The subprocess
+locking test uses this repository's package root. The original Ansible timer
+template is retained under `tests/fixtures/` for the timer tests; Ansible
+provisioning remains in `dev-env-rocky`.
 
 Ordinary tests do not modify systemd units. The host acceptance test requires
 `RUST_CLEANUP_HOST_ACCEPTANCE=1` and an available Linux systemd user manager.
@@ -135,8 +139,70 @@ the spelling gate. Spelling uses `typos-config-builder` with scope `all`.
 `make nixie` validates the Mermaid diagrams in Markdown; it is separate from
 `make all`, so run it whenever a diagram changes.
 
+`tests/test_removal_cargo.py` builds real crates and stops their removal. It is
+opt-in: set `RUST_CLEANUP_CARGO_ACCEPTANCE=1` and give `RUST_CLEANUP_CARGO` a
+comma-separated list of Cargo toolchains (default `stable`), all of which must
+be installed, for example:
+
+```bash
+RUST_CLEANUP_CARGO_ACCEPTANCE=1 RUST_CLEANUP_CARGO=1.99.1,1.100.1 \
+  pytest tests/test_removal_cargo.py
+```
+
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
 the Python dependencies.
+
+## Command-line parser
+
+`rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
+else. `parse_arguments(argv)` returns a `CliArguments`, and
+`rust_cleanup/cli.py` consumes that typed result and decides what it means.
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md) records the decision.
+`rust-cleanup-lease` is separate: `rust_cleanup/lease_arguments.py` parses it
+with argparse.
+
+`parse_arguments` reads `sys.argv[1:]` when `argv` is `None`. A usage error is
+reported on standard error and raises `SystemExit` with status 2
+(`USAGE_ERROR_STATUS`); help is printed and raises `SystemExit` with status 0.
+
+- `CliArguments` is the whole result: `paths`, `dry_run`, `verbose`, `config`,
+  `trust_output` and `overrides`. An empty `paths` means the configured
+  defaults. Paths are not checked here.
+- `PolicyOverrides` holds the retention options. Each field is named after its
+  option, and `None` means the option was not given. `cli.py` passes the fields
+  to `load_config` by name, so a field name must match the loader's override
+  key. Durations stay text; the loader validates them.
+- `InvocationOptions` groups the other options for Cyclopts, which offers each
+  field as its own flag. Nothing outside the parser module uses it.
+
+`cli.py` imports the parser module only inside `main`. Importing `rust_cleanup`
+or running the lease launcher must not load Cyclopts;
+`tests/test_cli_process.py` checks that importing either one does not, in a
+fresh interpreter.
+
+Cyclopts converts only the last occurrence of a repeated scalar option. An
+option whose conversion can fail needs `n_tokens=-1` and a converter that
+checks every token, as the percentages have, plus an explicit `metavar` to keep
+`...` out of the help.
+
+When an option changes, update:
+
+- `rust_cleanup/cli_arguments.py`, then `cli.py` or the configuration loader if
+  its meaning changes;
+- `tests/test_cli_arguments.py`, marking a deliberate change of behaviour as
+  `DELIBERATE CHANGE`, and `tests/test_cli_repeated_values.py` for a value that
+  is converted;
+- `tests/__snapshots__/test_cli_snapshots.ambr`, which pins the help and usage
+  errors;
+- `tests/cli_support.py`, if the option's value reaches somewhere the helper
+  does not record; and
+- the [users' guide](users-guide.md).
+
+`tests/cli_support.py` provides `make_invoker` and the `invoke` fixture. They
+run `cli.main` in-process with the loader, lock, sweep and renderer replaced by
+recorders, and return an `Observed` holding the status, the values those
+recorders received and both output streams. `tests/test_cli_process.py` runs
+the installed command instead, with a private home and XDG directories.
 
 ## Ports and injectable boundaries
 
@@ -144,11 +210,27 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
-- `UsageGetter`, `IdentityGetter`, and `DirectoryDeleter` (`filesystem.py`)
-  measure used capacity, identify a backing mount, and remove one tree.
-  `delete_directory`, which the package exports, deletes without the checks
-  below, the mount check among them, and is only for callers that have made
-  them.
+- `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
+  (`filesystem.py`) measure used capacity, identify a backing mount, remove one
+  tree, and finish a stopped removal. `filesystem.py` implements the first two;
+  `removal.py` implements the deleters. A sweep given its own
+  `DirectoryDeleter` and no `LeftoverDeleter` leaves stopped removals alone.
+  `delete_directory` (`removal.py`), which the package exports, deletes without
+  the checks below, the mount check among them, and is only for callers that
+  have made them.
+- Stopped-removal boundary. `removal.py` (`delete_directory`, `finish_target`)
+  composes `durability.py` (marker, moves, directory syncs, `discard`) and
+  `freeing.py` (`free_rebuildable_space`, the full-disk policy). `holding.py`
+  recognizes holding directories: `is_holding` raises when an entry with the
+  prefix cannot be read, `entered_directories` reports such a one and keeps a
+  walk out of it, and `walk_outside_holdings` is the discovery walk.
+  `leftovers.py` (`finish_leftovers`, given a `LeftoverRequest`) finishes what
+  a removal left; `sweep_leftovers` calls it for a sweep and emits its
+  telemetry. Invariant: every reader that treats a target as build output must
+  skip a directory that is recognized as holding, and must not take one it
+  cannot read for output. The readers are `discovery.py`, `activity.py`,
+  `cargo_layout.py`, `cargo_locks.py`, `fallback_survey.py`, `removal.py` and
+  `freeing.py`.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the

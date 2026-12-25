@@ -21,7 +21,13 @@ import typing as typ
 from pathlib import Path
 
 import pytest
-from cargo_witness_profile import held, is_locked, lock_names, snapshot
+from cargo_witness_profile import (
+    held,
+    is_locked,
+    lock_names,
+    snapshot,
+    waits_for_a_profile,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -36,7 +42,6 @@ EXTRA_VARIABLE = "RUST_CLEANUP_CARGO_WITNESS_EXTRA"
 EVERY_ROW = MATRIX["every_row"]
 # A command that has neither exited nor started waiting by then has hung.
 DEADLINE_SECONDS = 120.0
-_WAITING = b"Blocking waiting for file lock"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -54,7 +59,7 @@ class Witness:
     """What one command did while a set of locks was held."""
 
     waited: bool
-    changed_while_held: bool
+    differed_at_wait: bool
     changed: bool
     returncode: int
     output: str
@@ -219,7 +224,7 @@ class Crate:
 
         The target and build directories are always given, so that a user's
         Cargo configuration cannot move them. ``build.target`` cannot be
-        overridden that way; :meth:`cargo` detects it. Cargo leads its own
+        overridden that way; :meth:`finish` detects it. Cargo leads its own
         session, so that it and its compilers can be stopped together.
 
         Returns
@@ -247,13 +252,18 @@ class Crate:
             start_new_session=True,
         )
 
-    def cargo(self, *arguments: str) -> None:
-        """Run one command to completion.
+    def finish(self, *arguments: str) -> tuple[int, str]:
+        """Run one command to its end, whatever its exit status.
+
+        Returns
+        -------
+        tuple[int, str]
+            The exit status and the output.
 
         Raises
         ------
         RuntimeError
-            If the command fails, waits for a profile lock, or writes elsewhere
+            If the command waits for a profile lock, or writes elsewhere
             because a configuration file sets ``build.target``.
         """
         process = self.start(arguments)
@@ -261,8 +271,9 @@ class Crate:
             output = process.communicate(timeout=DEADLINE_SECONDS)[0]
         finally:
             _stop(process)
-        if process.returncode or _waits_for_a_profile(output):
-            msg = f"cargo {' '.join(arguments)}: {output.decode(errors='replace')}"
+        text = output.decode(errors="replace")
+        if waits_for_a_profile(output):
+            msg = f"cargo {' '.join(arguments)} waited: {text}"
             raise RuntimeError(msg)
         # A configured target adds ``target/<triple>/<profile>``, while host
         # lock files still appear in ``target/debug``.
@@ -272,6 +283,20 @@ class Crate:
                 f"Cargo wrote {elsewhere.parent}: a Cargo configuration file sets"
                 " build.target; unset it to run the witnesses"
             )
+            raise RuntimeError(msg)
+        return process.returncode, text
+
+    def cargo(self, *arguments: str) -> None:
+        """Run one command that must succeed.
+
+        Raises
+        ------
+        RuntimeError
+            If it fails, or as :meth:`finish` raises.
+        """
+        status, output = self.finish(*arguments)
+        if status:
+            msg = f"cargo {' '.join(arguments)}: {output}"
             raise RuntimeError(msg)
 
 
@@ -301,23 +326,6 @@ def probe_crate(
     shutil.rmtree(path)
 
 
-def _waits_for_a_profile(output: bytes) -> bool:
-    """Report whether a complete line says Cargo waits for a profile lock.
-
-    Waiting for the shared package cache does not count: another build on the
-    machine causes it.
-
-    Returns
-    -------
-    bool
-        ``True`` when such a line is present.
-    """
-    return any(
-        _WAITING in line and b"package cache" not in line
-        for line in output.split(b"\n")[:-1]
-    )
-
-
 def _read_until_waiting(process: subprocess.Popen[bytes]) -> tuple[bool, bytes]:
     """Read output until Cargo waits for a profile lock or exits.
 
@@ -341,7 +349,7 @@ def _read_until_waiting(process: subprocess.Popen[bytes]) -> tuple[bool, bytes]:
             if not chunk:
                 return False, output
             output += chunk
-            if _waits_for_a_profile(output):
+            if waits_for_a_profile(output):
                 return True, output
     msg = f"cargo neither waited nor exited: {output!r}"
     raise TimeoutError(msg)

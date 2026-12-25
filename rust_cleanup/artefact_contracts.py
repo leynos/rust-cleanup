@@ -67,18 +67,38 @@ class Member:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class UseEvidence:
+    """The observed times that date a group, as ADR 001 rules.
+
+    ``fingerprint_times`` pairs each fingerprint child's access and modification
+    times. A directory that groups share is no evidence about one of them, so
+    it has no place in ``own_directory_mtimes``.
+    """
+
+    fingerprint_times: tuple[tuple[float, float], ...] = ()
+    own_directory_mtimes: tuple[float, ...] = ()
+
+    @property
+    def last_used(self) -> float | None:
+        """The latest time, or ``None`` without a fingerprint child."""
+        if not self.fingerprint_times:
+            return None
+        children = itertools.chain.from_iterable(self.fingerprint_times)
+        return max(*children, *self.own_directory_mtimes)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class ArtefactGroup:
     """One profile-local fingerprint group and the evidence to revalidate it.
 
-    ``last_used`` is what :func:`group_last_used` returns. ``manifest`` is in
-    path order and also covers directory descendants.
+    ``manifest`` is in path order and also covers directory descendants.
     """
 
     target: Path
     profile: PurePosixPath
     hash: str
     layout: GroupLayout
-    last_used: float | None
+    use: UseEvidence
     outputs: tuple[Member, ...] = ()
     fingerprints: tuple[Member, ...] = ()
     manifest: tuple[Member, ...] = ()
@@ -248,34 +268,15 @@ class GroupCounts:
         )
 
 
-def group_last_used(
-    fingerprint_times: tuple[tuple[float, float], ...],
-    directory_mtimes: tuple[float, ...],
-) -> float | None:
-    """Date a group by its latest access or modification, as ADR 001 rules.
-
-    Pass each fingerprint child's times, and the modification times of the
-    group's own directories only, never of a directory groups share.
-
-    Returns
-    -------
-    float | None
-        ``None`` without a fingerprint child, which a caller preserves.
-    """
-    if not fingerprint_times:
-        return None
-    return max(*(t for pair in fingerprint_times for t in pair), *directory_mtimes)
-
-
 def is_artefact_eligible(
-    last_used: float | None, now: float, policy: ArtefactPolicy
+    use: UseEvidence, now: float, policy: ArtefactPolicy
 ) -> bool | None:
     """Apply the age rule: an age equal to the limit is eligible.
 
     Parameters
     ----------
-    last_used : float | None
-        Latest observed use in seconds, or ``None`` when unknown.
+    use : UseEvidence
+        The group's observed times in seconds.
     now : float
         The invocation's captured time in seconds.
     policy : ArtefactPolicy
@@ -287,6 +288,6 @@ def is_artefact_eligible(
         ``None`` when the age is unknown, which a caller preserves. A future time
         counts as age zero.
     """
-    if last_used is None:
+    if use.last_used is None:
         return None
-    return max(0.0, now - last_used) >= policy.stale_after_days * SECONDS_PER_DAY
+    return max(0.0, now - use.last_used) >= policy.stale_after_days * SECONDS_PER_DAY

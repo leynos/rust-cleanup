@@ -320,17 +320,20 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > therefore:
 >
 > - removes relative to directory handles, with the group's own directories
->   opened by handle too;
-> - checks that every held lock is still the file at its name before each group,
->   and again before that group's fingerprint is removed;
+>   opened by handle too: component by component, following no link, each
+>   member then checked and unlinked by its final name in its parent's handle;
+> - checks that every held lock is still the file at its name, comparing device
+>   and inode with those of the descriptor held, before each group and again
+>   before that group's fingerprint is removed;
 > - in both layouts, checks each member's identity (device, inode, size,
 >   modification time, and change time, as the manifest records them)
 >   immediately before its unlink;
 > - treats members of one unit that share a device and inode as a link group:
 >   every name is checked in full before the group's first unlink, and later
 >   names are checked again without the change time, which that unlink has
->   moved. Groups form among outputs only; a unit with a link between an output
->   and a fingerprint file is preserved;
+>   moved. Groups form among outputs only: a unit in which any fingerprint file
+>   shares an inode with another member, output or fingerprint, is preserved
+>   whole;
 > - removes only the members the manifest lists, so a file that a new build adds
 >   is never touched, and removes a directory only when it is empty.
 >
@@ -343,8 +346,8 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > witnesses show, for its kind, that with any one of its removed files missing
 > the next build either restores it or succeeds without it. A kind with no such
 > witness is preserved, with its own reason. Outputs are removed before the
-> fingerprint, so that an eligible unit stopped partway is one a later build
-> recovers.
+> fingerprint, and in an order witnessed to leave, after each removal, a unit
+> that a later build recovers.
 >
 > The guarantee is this, and no more: a build that takes no lock may lose an
 > output and fail, but a later ordinary build recovers without a manual clean.
@@ -365,8 +368,22 @@ rewrite in that time that restores size and modification time is not seen on
 the second and later names. The change time read after our own unlink is never
 recorded, which would accept such a rewrite as the new truth. A name outside
 the unit, such as an uplifted output, that another process adds or removes
-still moves the change time and preserves the unit. Legacy build script units
-hold such a pair (`build-script-build` and its hashed name).
+moves the change time. Before the group check that preserves the unit; inside
+the window it is not seen, and the group's remaining names are removed. Legacy
+build script units hold such a pair (`build-script-build` and its hashed name).
+A group is therefore removed whole when nothing intrudes, and may not be when
+something does.
+
+**Witnessed order.** Members are removed in path order (compared component by
+component), outputs before fingerprint files, a link group together at the
+place of its first name. On every certified row, for every eligible unit, an
+ordinary build recovered after each file removal in that order and after each
+directory removal, and nothing stayed missing beyond the files named below.
+Directories go after the files, deepest first, and only the unit's own: its
+fingerprint and build directories (legacy) or its hash directory (per-unit),
+with what is below them. Directories that units share, the per-unit
+`build/<package>/` among them, stay even when empty. Any other order is
+unwitnessed.
 
 **Witnessed kinds.** On Linux, on every certified row, a unit of each of these
 kinds recovered from the loss of any one of its files: `lib` (including
@@ -377,6 +394,13 @@ without them: dep-info (`*.d`), the fingerprint's `*.json` and `output-*` files,
 `invoked.timestamp`, and a build script's `root-output` and `stderr`. Split
 debug information (`.dwo`, `.dwp`, unpacked `.o`) was not witnessed: a unit
 that holds any is preserved. So is every kind not listed.
+
+**Selection.** A unit whose manifest lists no output is not selected, so that a
+small fingerprint, left so by an interrupted removal or because the outputs lie
+elsewhere, stays until the target goes, which is harmless, where removing it
+would free almost nothing and make the next build redo the unit. In the legacy
+layout an example unit is one: its binary lies in `examples/`, which is
+preserved.
 
 **Build script run units are preserved whole, in both layouts.** With only a
 generated file under `out/` removed, Cargo never runs the script again: every
@@ -414,6 +438,13 @@ This note supersedes wording under
 [Profile mutation guard](#profile-mutation-guard) above, which is left as
 accepted: the `lease_state` field, and that roadmap 1.1.2 decides whether to
 rename it.
+
+### Note: the move to Cyclopts
+
+Dated 2026-12-24. The existing command has moved from argparse to Cyclopts under
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md). [Default operation](#default-operation)
+above calls that move separate code work; it is complete. That move did not add
+the three artefact switches, which belong to the artefact work.
 
 [^upstream]: [cargo-sweep source at revision 94a7cf0](https://github.com/holmgr/cargo-sweep/tree/94a7cf012d40d314896c0fa6986132b0a1e931ba),
              version 0.8.0; [README maintenance notice](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/README.md).

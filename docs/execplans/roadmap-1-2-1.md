@@ -83,6 +83,10 @@ Counted against `roadmap-1-1-2`, excluding this file.
   table witnesses.
 - [x] (2026-12-24) Link groups: the protocol no longer stops on its own
   unlink, witnessed over every eligible unit on every certified row.
+- [x] (2026-12-24) Second assessment: every prefix of the removal order
+  witnessed, locks compared with the held descriptors and rechecked before the
+  fingerprint, claimed kinds required of the fixture, the outside-link window
+  stated, and the protocol's invariants tested over generated cases.
 
 ## Surprises & discoveries
 
@@ -214,17 +218,42 @@ Approved by the desk under delegated authority, 2026-12-24.
   1,500 for the assessment repairs, and 1,650 for the link groups.
 - D12. (2026-12-24, desk) Keep change time, and remove members that share an
   inode as a link group (ADR 001 A3).
-- The diff against `roadmap-1-1-2` also holds `main`'s mount protection (#81),
-  brought in by the merge commit. The tolerances are measured without it, and
-  it leaves the diff when #82 lands.
+- D13. (2026-12-24, desk) The test limit is 1,950 net lines, for the evidence
+  the second assessment asked for: removal prefixes, lock identity, required
+  kinds, the outside-link window, and a property test of the protocol.
+- D14. (2026-12-25, desk) The test limit is 2,050 net lines, for the third
+  assessment: the profile as it was under each blocking single lock, and member
+  parents opened by handle with its directed test.
+- D15. (2026-12-25, desk) Accepted deviation. Counted against `main` at
+  `d0b47ac`, which holds roadmap 1.1.2 and #87, excluding this file: 19 files
+  (limit 14); 9 net lines of production code (limit 40); 2,258 of test and
+  harness code (see D17); 241 of data, configuration and workflow files (limit
+  250); and 223 of other documentation (limit 120). The files and documentation
+  overruns come from what review asked for after approval: ADR 001 amendment A3
+  and its design and roadmap text, and test modules split by what they witness.
+  Code already in `main` is not in these figures.
+- D16. (2026-12-25, desk) The test limit is 2,100 net lines, for the fourth
+  assessment: two directed tests, one component-wise helper, and `identity()`
+  and the lock opens going through handles.
+- D17. (2026-12-25, desk) The test limit is 2,175 net lines, for the fifth
+  assessment: the build script witness with its control, and the fixes from
+  reading each witness and harness test against its claim. The desk allows up
+  to 2,250 without a further decision; the interrupted-clean witness, compared
+  by content, brought the figure to 2,203. Amended 2026-12-25 (desk): the limit
+  is 2,300, for the command lists checked between design and matrix,
+  `absent_after_a_passing_build` held to A3, `preserved_kinds` and
+  `kinds_built` held to what is witnessed, and the layout helper with its
+  control. The figure is 2,258.
+- While 1.1.2 was unmerged, the diff against its branch also held `main`'s mount
+  protection (#81). It left the diff when 1.1.2 merged; D15 counts against
+  `main`.
 
 ## Outcomes & retrospective
 
 All three milestones are complete. Five Cargo versions have certified rows,
-1.94.1 is shown unsupported, and 398 witness cases pass with 2 skipped by
+1.94.1 is shown unsupported, and 413 witness cases pass with 2 skipped by
 design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
-runs on the pull request. Test and harness code is about 1,610 net lines,
-within D11.
+runs on the pull request. Test and harness code is 2,258 net lines (D17).
 
 ## Context and orientation
 
@@ -245,9 +274,11 @@ as on `roadmap-1-1-2`.
 ## Verification plan
 
 A *witness* runs one Cargo command against one profile while the harness holds
-a chosen set of locks. It passes only if Cargo reports that it is waiting,
-nothing in the profile except lock files changes while it waits, and the
-command succeeds after release.
+a chosen set of locks. It passes only if Cargo reports that it is waiting, the
+profile's contents (each entry's inode, size and modification time, lock files
+aside) are the same when Cargo reports waiting as before it started, and the
+command succeeds after release. This does not show that nothing was written and
+removed again in between.
 
 - INV-EXCLUDE: for every row and writer command, holding the required set
   excludes it. Commands: `check`, `check --tests`, `clippy`, `build`, `test`,
@@ -256,10 +287,10 @@ command succeeds after release.
   `run` and `build --release`.
 - INV-SINGLE: which single lock blocks which command is recorded, not assumed.
 - INV-LATE: starting from a `check`-only profile (no `.cargo-artifact-lock`),
-  with the required locks held, `build`, `test`, and `doc` change nothing. The
-  case records whether `.cargo-artifact-lock` appeared and whether Cargo holds
-  it while waiting. Repeated 20 times for the current stable, since it is a
-  race.
+  with the required locks held, `build`, `test`, and `doc` wait with the
+  profile's contents as they were. The case records whether
+  `.cargo-artifact-lock` appeared and whether Cargo holds it while waiting.
+  Repeated 20 times for the current stable, since it is a race.
 - INV-BUILDDIR: with `build.build-dir`, neither directory's profile presents
   the required set, so both are `unsupported`; recorded by lock names. Design
   §11.6 says such setups get no partial cleanup for now.

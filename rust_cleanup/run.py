@@ -21,7 +21,12 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.discovery import FallbackChecker
-    from rust_cleanup.filesystem import DirectoryDeleter, IdentityGetter, UsageGetter
+    from rust_cleanup.filesystem import (
+        DirectoryDeleter,
+        IdentityGetter,
+        LeftoverDeleter,
+        UsageGetter,
+    )
     from rust_cleanup.observability import EventPort
     from rust_cleanup.provenance_store import ProvenanceStore
     from rust_cleanup.receipts import ReceiptPort
@@ -97,6 +102,11 @@ class CleanupRun:
         Target activity port, or ``None`` to read through the default adapter.
     delete_directory : DirectoryDeleter | None
         Reclamation port, or ``None`` to delete through the default adapter.
+        A caller who sets it and leaves ``delete_leftover`` unset has stopped
+        removals left alone, so nothing is deleted behind the injected port.
+    delete_leftover : LeftoverDeleter | None
+        Port that finishes a stopped removal, or ``None`` for the default
+        adapter when ``delete_directory`` is also unset. Keyword-only.
     now : float | None
         Epoch second used to derive the inactivity cutoff, or ``None`` to read
         the wall clock once at sweep start.
@@ -134,6 +144,9 @@ class CleanupRun:
     identity_getter: IdentityGetter | None = None
     activity_getter: ActivityGetter | None = None
     delete_directory: DirectoryDeleter | None = None
+    delete_leftover: LeftoverDeleter | None = dataclasses.field(
+        default=None, kw_only=True
+    )
     now: float | None = None
     # Keyword-only, so a positional caller cannot land an event port here.
     monotonic: Monotonic | None = dataclasses.field(default=None, kw_only=True)

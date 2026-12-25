@@ -8,7 +8,6 @@ the historical ``rust_cleanup.cleanup`` import path.
 
 from rust_cleanup.cli import (
     UNRESOLVED_PRESSURE_EXIT_STATUS,
-    build_parser,
     main,
 )
 from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
@@ -21,9 +20,9 @@ from rust_cleanup.discovery import (
     should_skip_dir,
 )
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.filesystem import delete_directory
 from rust_cleanup.locking import advisory_lock
 from rust_cleanup.reclaim import TargetCandidate
+from rust_cleanup.removal import delete_directory
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.sweep import cleanup_scan_roots
 
@@ -38,7 +37,6 @@ __all__ = [
     "FilesystemDiagnostics",
     "TargetCandidate",
     "advisory_lock",
-    "build_parser",
     "cleanup_scan_roots",
     "delete_directory",
     "is_cache_dir",

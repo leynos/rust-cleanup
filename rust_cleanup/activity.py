@@ -18,6 +18,7 @@ from pathlib import Path
 from rust_cleanup.artefact_contracts import TargetInventory
 from rust_cleanup.artefact_vocabulary import PreservationReason
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
+from rust_cleanup.holding import entered_directories
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -63,7 +64,11 @@ def inspect_activity(directory: Path) -> ActivityInspection:
         errors.append(error)
 
     try:
-        for root, _dirs, files in os.walk(directory, onerror=collect_error):
+        for root, dirs, files in os.walk(directory, onerror=collect_error):
+            # Held content is no longer in use, however new its marker is.
+            dirs[:] = entered_directories(
+                Path(root), dirs, collect_error, lambda _holding: None
+            )
             for filename in files:
                 if filename == CACHEDIR_TAG:
                     continue
@@ -79,10 +84,10 @@ def inspect_activity(directory: Path) -> ActivityInspection:
 
 
 def partial_inventory(target: Path, inspection: ActivityInspection) -> TargetInventory:
-    """Translate a whole-target inspection into an inventory without candidates.
+    """Translate a whole-target inspection into an inventory without groups.
 
-    An activity adapter walks no groups, so its inventory preserves every
-    partial candidate.
+    An activity adapter walks no groups, so the inventory lists none, names no
+    preserved entry, and reports its partial evidence as unavailable.
 
     Parameters
     ----------

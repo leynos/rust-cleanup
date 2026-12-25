@@ -7,6 +7,7 @@ any one of its files. The witnesses delete them one at a time.
 import dataclasses
 import re
 import shutil
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs cp to keep hard links.
 import typing as typ
 
 if typ.TYPE_CHECKING:
@@ -172,8 +173,14 @@ def pattern(member: Path, unit: Unit) -> str:
     return member.name
 
 
+def _copy(source: Path, destination: Path) -> None:
+    """Copy a tree with its hard links and times, which ``copytree`` cannot."""
+    cp = shutil.which("cp") or "cp"
+    subprocess.run([cp, "-a", str(source), str(destination)], check=True)  # ruff: ignore[subprocess-without-shell-equals-true] - fixed copy.
+
+
 def save(crate: Crate) -> Path:
-    """Keep a copy of the built target, times included.
+    """Keep a copy of the built target, times and links included.
 
     Returns
     -------
@@ -182,11 +189,11 @@ def save(crate: Crate) -> Path:
     """
     saved = crate.path / "saved"
     shutil.rmtree(saved, ignore_errors=True)
-    shutil.copytree(crate.path / "target", saved, symlinks=True)
+    _copy(crate.path / "target", saved)
     return saved
 
 
 def restore(crate: Crate, saved: Path) -> None:
-    """Put the target back as it was saved, times included."""
+    """Put the target back as it was saved."""
     shutil.rmtree(crate.path / "target")
-    shutil.copytree(saved, crate.path / "target", symlinks=True)
+    _copy(saved, crate.path / "target")

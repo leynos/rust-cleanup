@@ -130,7 +130,25 @@ def render_outcome(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -
     if summary_needed(run, outcome, verbose=verbose):
         action = "Would delete" if run.dry_run else "Deleted"
         print(f"{action} {outcome.deleted} of {outcome.scanned} target directories")
+    render_leftovers(run, outcome)
     render_omission_summary(outcome, verbose=verbose)
+
+
+def render_leftovers(run: CleanupRun, outcome: CleanupOutcome) -> None:
+    """Report what stopped removals had left behind.
+
+    Parameters
+    ----------
+    run : CleanupRun
+        Sweep options, read for the dry-run flag.
+    outcome : CleanupOutcome
+        Completed sweep result.
+    """
+    action = "Would finish" if run.dry_run else "Finished"
+    for path in outcome.leftovers.removed:
+        print(f"{action} a stopped removal: {path}")
+    for failure in outcome.leftovers.failures:
+        print(f"Error deleting {failure.path}: {failure.message}", file=sys.stderr)
 
 
 def render_omissions(outcome: CleanupOutcome) -> None:

@@ -1,7 +1,7 @@
 """Fixed vocabularies of the combined cleanup in design section 11.
 
 The records and plans that carry them are in
-:mod:`rust_cleanup.artefact_contracts`. Nothing uses either yet.
+:mod:`rust_cleanup.artefact_contracts`. The command uses neither yet.
 """
 
 import dataclasses
@@ -80,8 +80,8 @@ class GroupState(enum.StrEnum):
 class LockSet:
     """Lock names of a profile guard.
 
-    Required locks must exist; conditional locks are taken when present. No
-    certified set is defined here: roadmap task 1.2.1 records it.
+    Required locks must exist; conditional locks are taken when present.
+    ``CERTIFIED_LOCKS`` is the certified set.
     """
 
     required: frozenset[str]

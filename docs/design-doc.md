@@ -317,6 +317,54 @@ line, or an empty table refuses the whole table. A system without the table
 keeps every target, which changes nothing there: without `/proc` the process
 detector already reports ownership as uncertain.
 
+The removal itself renames every top-level entry except `CACHEDIR.TAG` and
+`.rustc_info.json` into a marked holding directory inside the target, entries
+that hold profiles last, deletes the held content and only then the two files.
+Before deleting anything held, on every route including a later sweep, it
+synchronizes the target and then the holding directory; if either cannot be
+opened or synchronized, the content stays held and the failure is reported.
+Otherwise a power loss could keep the deletions and lose the renames. Tests
+check this ordering; they cannot simulate a lost rename. `shutil.rmtree` alone
+could stop with a build script's saved output present and its generated files
+gone, which Cargo never repairs. Discovery, activity, evidence and lock probes
+skip a recognized holding directory, and a later sweep finishes it under the
+target's lease and mount check, without a pressure or age rule.
+
+A full disk or quota (`ENOSPC`, `EDQUOT`) is reported with a warning that names
+the target, then first finishes every recognized holding directory, which
+deletes the most with the least risk. It then removes unit fingerprints and
+synchronizes their directories, then incremental directories and the legacy
+layout's `deps`, never looking below a name with the holding prefix, and tries
+holding once more. With still no room the removal fails, saying space was freed
+and the target remains; `OUT_DIR` is never deleted while visible. A failed sync
+of a directory, which guards moves, stops the removal whatever its error
+number. Every other error stops it too, and on that path no entry is deleted in
+place, not even an empty one that cannot be moved. The full-disk route is the
+one exception, and it deletes only rebuildable output.
+
+A holding directory is recognized only with its complete marker; nothing else
+is deleted for its name. One that cannot be read is an error to every reader:
+the discovery scan is incomplete, activity is uncertain, and it is neither
+evidence nor lock. A target entry with the marker's own name is held under
+another, so it never replaces the marker. A leftover also takes its emptied
+target, unless that is a scan root, and the holding directory is removed after
+the identity files. A leftover's mount check covers the whole target.
+
+The marker is synchronized, then the holding directory that names it, then the
+target that names the holding directory, before the first move, so that a power
+loss cannot keep a move and lose the marker. These three syncs are the
+exception to the sync rule: nothing has moved, and a full disk may first show
+there, so `ENOSPC` or `EDQUOT` takes the freeing route and any other error ends
+the removal. A kill between the last directory removals can leave an empty
+target directory, which is accepted. A kill while a holding directory is being
+made or removed can likewise leave it empty or half marked. One left while
+being made holds nothing, because nothing moves before the three syncs above.
+Cargo ignores it, and it is left alone: the next removal of the target moves it
+like any other entry. The holding directory is synchronized again after its
+content is deleted and before its marker is, so a power loss while it is being
+removed cannot keep the marker's removal and bring held content back. Where the
+identity files had already gone, it stays in the empty target.
+
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
 build outranks a changed timestamp.[^reclamation] The evidence and scope
@@ -355,7 +403,10 @@ of output for a later real run.[^reclamation]
 
 ### 7.1 CLI and library boundary
 
-`rust-cleanup [OPTIONS] [PATH ...]` maps to `rust_cleanup:main`. The
+`rust-cleanup [OPTIONS] [PATH ...]` maps to `rust_cleanup:main`. Its grammar is
+parsed by Cyclopts in `cli_arguments`, imported only when a command runs; the
+configuration file stays with `config_loading` (see
+[ADR 005](adr-005-cyclopts-cleaner-command-line.md)). The
 [users' guide](users-guide.md#command-reference) owns the option reference and
 exit-status table. Status 0 includes lock contention and preservation cases; it
 does not assert that every deletion succeeded. Status 3 means a processed
@@ -448,7 +499,7 @@ and add trace-context propagation the one-shot timer model does not use.
 | Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                          |
 | Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.   |
 | Usage reread unavailable  | Stop that plan and report unresolved recovery.              | Earlier deletions remain completed.                            |
-| Deletion failure          | Record failure and continue eligible work.                  | A recursive removal can have partially removed a tree.         |
+| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.        |
 | State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                     |
 | Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                        |
 
@@ -582,7 +633,7 @@ it does not replace current whole-target safety checks with a new model.
 | Apply policy per filesystem.                            | Use one global capacity reading and deletion order.  | Capacity belongs to a backing filesystem; output on another device cannot satisfy its recovery target.                       |
 | Persist hysteretic modes.                               | Select a mode from one reading on every invocation.  | Separate entry and recovery thresholds prevent immediate downgrades near a boundary; state becomes part of the policy input. |
 | Recheck several independent signals.                    | Trust discovery-time age alone.                      | Detects several changes before removal; still leaves a final concurrent-mutation interval.                                   |
-| Use injected standard-library adapters.                 | Require Cargo subprocesses or a background service.  | Keeps the runtime dependency set empty and supports controlled verification of failures and changes between stages.          |
+| Use injected standard-library adapters.                 | Require Cargo subprocesses or a background service.  | Keeps Cyclopts as the only direct runtime dependency and supports controlled verification of failures.                       |
 | Emit bounded events beside human diagnostics.           | Serialize arbitrary diagnostic objects as telemetry. | Provides fixed aggregate records without copying paths or raw exceptions into the event schema.                              |
 
 ## 11. Proposed combined target and artefact cleanup
@@ -740,10 +791,9 @@ is not an alias for cargo-sweep's `--all` mode. No persistent artefact age
 index or new pressure-state schema is required.
 
 The settings live in `$XDG_CONFIG_HOME/rust-cleanup/config.toml`, falling back
-to `~/.config`. Cyclopts defines `--artefacts`, `--no-artefacts`, and
-`--artefact-stale-after`; precedence is the command line, then the file, then
-the defaults. Moving the existing command from argparse to Cyclopts is separate
-code work on its own branch.
+to `~/.config`. The Cyclopts grammar described in section 7.1 gains
+`--artefacts`, `--no-artefacts`, and `--artefact-stale-after`; precedence is
+the command line, then the file, then the defaults.
 
 For a captured invocation time `now`, a group is eligible when the age of its
 last use is at least its limit. A future timestamp has age zero. This matches
@@ -934,8 +984,11 @@ On every certified row:
 
 - Holding the two required locks blocked `check`, `check --tests`, `clippy`,
   `build`, `test`, `test --no-run`, `doc`, and `clean -p`, with and without
-  `--target`, and nothing in the profile changed while they waited. On 1.100.1
-  the same held for `run` and `build --release`.
+  `--target`, and the profile's contents (each entry's inode, size and
+  modification time, lock files aside) were the same when Cargo reported
+  waiting as before it started. On 1.100.1 the same held for `run` and
+  `build --release`. A file written and removed again in between would not
+  show; the certified set rests on Cargo waiting for the lock.
 - Either required lock alone blocked every command. No command was found that
   needs `.cargo-build-lock`; it is required anyway because Cargo takes it.
 - `.cargo-artifact-lock` alone blocked commands that produce artefacts, not
@@ -1016,8 +1069,8 @@ on the default. This changes no build-tree lease state, registry format,
 build-tree lease identity, or launcher behaviour.
 
 Partial removal takes only units of a kind that real-Cargo witnesses show to
-recover: with any one removed file missing, the next build restores it or
-succeeds without it
+recover: with any one removed file missing, or with any leading part of the
+removal order done, the next build succeeds
 ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
 Every other unit is preserved, with its own reason. Build script run units are
 preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
@@ -1025,7 +1078,12 @@ Units holding split debug information are preserved too, being unwitnessed. A
 member's identity includes its change time. Members of one unit that share an
 inode form a link group, checked in full before its first unlink; its later
 names are then checked without the change time, which leaves a window from the
-group check to the last unlink.
+group check to the last unlink. Groups form among outputs only: a unit in which
+any fingerprint file shares an inode with another member is preserved whole.
+Held locks are compared by the device and inode of the descriptor held, before
+each group and again before the first of its fingerprint files. A member's
+parent directories are opened one component at a time without following links,
+and the member is checked and unlinked by its final name there.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial
@@ -1397,7 +1455,7 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
              and [usage readings](../rust_cleanup/usage.py).
 [^state]: [State format and replacement protocol](../rust_cleanup/state.py).
 [^reclamation]: [Ordered reclamation guards](../rust_cleanup/reclamation.py), [activity revalidation](../rust_cleanup/reclaim.py),
-                and [recursive removal](../rust_cleanup/filesystem.py).
+                and [recoverable removal](../rust_cleanup/removal.py).
 [^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration validation](../rust_cleanup/config_loading.py),
         and [invocation lock](../rust_cleanup/locking.py).
 [^xdg]: [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/),

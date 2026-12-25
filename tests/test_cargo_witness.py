@@ -10,7 +10,7 @@ import typing as typ
 
 import cargo_witness_support as support
 import pytest
-from cargo_witness_profile import lock_names
+from cargo_witness_profile import layout_of, lock_names
 
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.artefact_vocabulary import CERTIFIED_LOCKS as LOCKS
@@ -81,7 +81,7 @@ def test_layout_and_lock_names(row: dict) -> None:
         crate.cargo("check")
         after_check = lock_names(profile)
         crate.cargo("build")
-        layout = "legacy" if (profile / ".fingerprint").is_dir() else "per-unit"
+        layout = layout_of(profile)
 
         assert after_check == set(support.EVERY_ROW["locks_after_check"]), (
             support.advice(version)
@@ -100,8 +100,10 @@ def test_a_cargo_without_the_build_lock_is_unsupported(seen: dict) -> None:
     with support.probe_crate(support.require(seen["cargo"])) as crate:
         crate.cargo("build")
         present = lock_names(crate.profile())
+        layout = layout_of(crate.profile())
 
     assert present == set(seen["locks"]), "lock names differ"
+    assert layout == seen["layout"], "layout differs"
     assert (
         vocabulary.lock_file_shortfall(frozenset(present), LOCKS)
         is vocabulary.PreservationReason.GUARD_LOCK_MISSING
@@ -112,7 +114,7 @@ def test_a_cargo_without_the_build_lock_is_unsupported(seen: dict) -> None:
 def test_required_locks_exclude_the_command(
     row: dict, command: str, *, triple: bool
 ) -> None:
-    """With the required set held, Cargo waits and writes nothing."""
+    """With the required set held, Cargo waits, the profile as it was."""
     if triple and command in row.get("also", []):
         pytest.skip("the row's own commands are witnessed without --target")
     version = row["cargo"]
@@ -122,7 +124,7 @@ def test_required_locks_exclude_the_command(
         )
 
     assert seen.waited, f"{support.advice(version)} {seen.output}"
-    assert not seen.changed_while_held, support.advice(version)
+    assert not seen.differed_at_wait, support.advice(version)
     assert (seen.returncode, seen.changed) == (0, True), seen.output
 
 
@@ -136,6 +138,8 @@ def test_single_lock(row: dict, command: str, lock: str) -> None:
 
     expected = blocks == "every command" or command in blocks
     assert seen.waited is expected, f"{support.advice(version)} {seen.output}"
+    # A blocked command must find the profile as it was when it reports waiting.
+    assert not (expected and seen.differed_at_wait), support.advice(version)
     assert seen.returncode == 0, seen.output
 
 

@@ -6,10 +6,11 @@ the query half of a decision lives in :mod:`rust_cleanup.planning` and the
 ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
 is sequencing and composition.
 
-This is the composition point for the library entry point: it wires missing
-adapters and returns observed diagnostics in `CleanupOutcome`, writing nothing.
+This is the library entry point's composition point: it wires missing adapters,
+deletes what is allowed and prints nothing; callers render `CleanupOutcome`.
 """
 
+import functools
 import typing as typ
 
 from rust_cleanup import discovery, fallback_survey, sweep_discovery
@@ -28,12 +29,12 @@ from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
     ResolvedTarget,
-    delete_directory,
     filesystem_identity,
     path_identity,
     usage_percent,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
     EventEmitter,
@@ -45,6 +46,7 @@ from rust_cleanup.plans import filesystem_sort_key
 from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
+from rust_cleanup.removal import delete_directory, delete_leftover
 from rust_cleanup.run import CleanupRun
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
@@ -126,8 +128,15 @@ class _CleanupSweep:
             run.activity_getter or discovery.newest_mtime
         )
         self.delete_directory: DirectoryDeleter = (
-            run.delete_directory or delete_directory
+            run.delete_directory
+            if run.delete_directory is not None
+            else functools.partial(delete_directory, warn=run.warn or log_warning)
         )
+        # A caller who replaced delete_directory alone gets no other deletion:
+        # stopped removals are then left alone unless that port is set too.
+        unset = delete_leftover if run.delete_directory is None else None
+        given = run.delete_leftover
+        self.delete_leftover = unset if given is None else given
         # The default checker consults the provenance store, so a verified
         # record can substitute for exactly one missing artefact family. The
         # store is adopted once the state store is known, so defer wiring.
@@ -147,10 +156,8 @@ class _CleanupSweep:
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
         """Adopt the ports that live beside the persisted mode state.
 
-        The provenance store and the receipt sink both sit in the state
-        directory, so they follow an injected state store rather than the
-        environment default. Keeping that grouping here leaves the wider
-        port adoption a plain sequence of defaults.
+        The provenance store and receipt sink sit in the state directory, so
+        they follow an injected state store, not the environment default.
         """
         state_directory = self.store.path.parent
         self.provenance = run.provenance or ProvenanceStore(
@@ -257,6 +264,10 @@ class _CleanupSweep:
         self.enrolment.enrol_targets(targets, exempt)
         unidentified = len(unresolved)
         try:
+            # Before planning, so usage is read with that space already freed.
+            self.leftovers = sweep_leftovers(
+                self.reclaimer, scan.leftovers, self.delete_leftover
+            )
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
@@ -274,6 +285,7 @@ class _CleanupSweep:
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
+                leftovers=self.leftovers,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)

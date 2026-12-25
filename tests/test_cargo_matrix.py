@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import pytest
+from cargo_witness_profile import layout_of
 
 from rust_cleanup import artefact_vocabulary as vocabulary
 
@@ -107,6 +108,55 @@ def test_build_lock_claim_follows_from_the_single_lock_record() -> None:
 
     only = blocked[".cargo-build-lock"] - blocked[".cargo-lock"]
     assert sorted(only) == EVERY_ROW["only_build_lock_blocks"], "claim differs"
+
+
+@pytest.mark.parametrize(
+    ("made", "layout"),
+    [
+        (".fingerprint", "legacy"),
+        ("build/p/h/fingerprint", "per-unit"),
+        ("d", "unknown"),
+    ],
+)
+def test_a_layout_is_read_from_the_tree(tmp_path: Path, made: str, layout: str) -> None:
+    """A wrongly recorded layout would differ from what is read."""
+    (tmp_path / made).mkdir(parents=True)
+
+    assert layout_of(tmp_path) == layout, made
+
+
+def test_design_and_matrix_name_the_same_commands() -> None:
+    """A command dropped from either side would go unwitnessed unnoticed."""
+    section = " ".join(_design_section().split())
+    every = section.split("required locks blocked ")[1].split("with and without")[0]
+    newest = section.split("the same held for ")[1].split(". ")[0]
+    also = {name for seen in MATRIX["observed"] for name in seen.get("also", [])}
+    commands = {name.removesuffix(" probe") for name in EVERY_ROW["commands"]}
+    blocks = EVERY_ROW["single_lock_blocks"].values()
+    named = {n for listed in blocks if isinstance(listed, list) for n in listed}
+
+    assert set(re.findall(r"`([^`]+)`", every)) == commands, "commands differ"
+    assert set(re.findall(r"`([^`]+)`", newest)) == also, "newest row differs"
+    assert named <= also | set(EVERY_ROW["commands"]), "blocks an unrun command"
+
+
+def test_the_record_of_partial_removal_is_bounded() -> None:
+    """A spare entry would excuse a loss, or preserve a kind nobody witnessed."""
+    recorded = EVERY_ROW["partial_removal"]
+    adr = next((ROOT / "docs").glob("adr-001-*.md")).read_text("utf-8")
+    sentence = adr.split("Some files are not restored")[1].split("Split")[0]
+
+    absent = set(recorded["absent_after_a_passing_build"])
+    assert set(re.findall(r"`([^`]+)`", sentence)) == absent, "A3 differs"
+    assert set(recorded["preserved_kinds"]) == {"run-build-script"}, "no witness"
+
+
+def test_every_eligible_kind_is_built_by_a_witnessed_command() -> None:
+    """A kind no command builds would be eligible without a witness."""
+    recorded = EVERY_ROW["partial_removal"]
+    built = set().union(*recorded["kinds_built"].values())
+
+    assert set(recorded["eligible_kinds"]) <= built, "eligible but never built"
 
 
 def test_every_recorded_observation_is_read_by_a_test() -> None:
