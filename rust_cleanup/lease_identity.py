@@ -40,6 +40,7 @@ _PATH_ERRNOS = frozenset({
     errno.ELOOP,
     errno.EACCES,
     errno.EPERM,
+    errno.ENAMETOOLONG,
 })
 
 
@@ -47,12 +48,29 @@ class LeaseIdentityError(CleanupError):
     """Raised when a managed invocation's lease identity cannot be resolved."""
 
 
+def describes_the_path(error: OSError) -> bool:
+    """Return whether ``error`` is about the path, not about the host.
+
+    A path that is missing, looped, forbidden or too long to exist says
+    something about the path. Any other failure, such as descriptor exhaustion
+    or an input/output error, says nothing about it, so what it names may exist
+    and be in use.
+
+    Parameters
+    ----------
+    error : OSError
+        A failure to examine or resolve a path.
+
+    Returns
+    -------
+    bool
+        ``True`` when trying again would fail in the same way.
+    """
+    return error.errno in _PATH_ERRNOS
+
+
 def host_failure(error: CleanupError) -> OSError | None:
     """Return the operating-system failure behind ``error``, if there is one.
-
-    A path that is missing, looped or forbidden says something about the path.
-    Any other failure, such as descriptor exhaustion or an input/output error,
-    says nothing about it, so its directory may exist and be in use.
 
     Parameters
     ----------
@@ -65,7 +83,7 @@ def host_failure(error: CleanupError) -> OSError | None:
         The cause, or ``None`` when the failure describes the path itself.
     """
     cause = error.__cause__
-    if isinstance(cause, OSError) and cause.errno not in _PATH_ERRNOS:
+    if isinstance(cause, OSError) and not describes_the_path(cause):
         return cause
     return None
 

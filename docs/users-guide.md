@@ -860,11 +860,11 @@ files, then the workspace. A `--config` that sets neither `build.target-dir` nor
 the leases; those that would be held without it are still held.
 
 The launcher refuses, and says why, when a value is neither a regular file nor
-valid TOML, a file cannot be read, either uses `include`, a setting has the
-wrong type, an `[alias]` table defines the subcommand being run, or an `[env]`
-table sets `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`,
-`CARGO_BUILD_BUILD_DIR` or `CARGO_HOME`. The files are read again before the
-workload starts.
+valid TOML, the host fails while looking for the file, a file cannot be read,
+either uses `include`, a setting has the wrong type, an `[alias]` table defines
+the subcommand being run, or an `[env]` table sets `CARGO_TARGET_DIR`,
+`CARGO_BUILD_TARGET_DIR`, `CARGO_BUILD_BUILD_DIR` or `CARGO_HOME`. The files
+are read again before the workload starts.
 
 This applies to every `--config`, including one after an external subcommand,
 because a tool such as `cargo llvm-cov` hands it on to Cargo. Another program's

@@ -2,6 +2,7 @@
 
 import errno
 import os
+import pathlib
 import stat
 import typing as typ
 
@@ -12,6 +13,7 @@ from rust_cleanup import cargo_dirs, lease_identity
 from rust_cleanup.cargo_dirs import build_lease_units, resolve_build_directories
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_lock_targets import UnsafeStartError, Workload, lock_targets
+from rust_cleanup.lease_revalidation import outputs_changed
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -168,6 +170,61 @@ def test_a_host_failure_of_a_named_directory_refuses_the_start(
 
     with pytest.raises(UnsafeStartError):
         lock_targets(Workload(("cargo", "build"), environment, workload.cwd))
+
+
+def _stat_failing(monkeypatch: pytest.MonkeyPatch, name: str, code: int) -> None:
+    """Make examining any path called ``name`` fail with ``code``."""
+    real = pathlib.Path.stat
+
+    def failing(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        """Examine any other path.
+
+        Returns
+        -------
+        os.stat_result
+            What the path is.
+
+        Raises
+        ------
+        OSError
+            For the chosen name.
+        """
+        if self.name == name:
+            raise OSError(code, os.strerror(code))
+        return real(self, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(pathlib.Path, "stat", failing)
+
+
+def test_a_value_the_host_cannot_look_up_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The value reads as an assignment, but is a file that redirects."""
+    workspace = support.make_workspace(tmp_path / "ws")
+    (workspace / "build.jobs=1").write_text("build.target-dir = 'moved'\n", "utf-8")
+    monkeypatch.chdir(workspace)
+    words = ("cargo", "build", "--config", "build.jobs=1")
+    workload = Workload(words, support.cargo_environment(tmp_path), workspace)
+    held = build_lease_units(workspace, words, workload.environment)
+    _stat_failing(monkeypatch, "build.jobs=1", errno.EIO)
+
+    refusal = outputs_changed(workspace, words, held, workload.environment)
+
+    assert tmp_path / "moved" in held, "the file was not read as Cargo reads it"
+    assert refusal is not None, "the start was allowed"
+    with pytest.raises(UnsafeStartError):
+        lock_targets(workload)
+
+
+def test_an_assignment_too_long_to_be_a_path_is_still_read(tmp_path: Path) -> None:
+    """The kernel refuses to look it up, so no such file can exist."""
+    workspace = support.make_workspace(tmp_path / "ws")
+    flags = "build.rustflags=['--cfg', 'x" + "y" * 400 + "']"
+    words = ("cargo", "build", "--config", flags)
+
+    units = build_lease_units(workspace, words, support.cargo_environment(tmp_path))
+
+    assert workspace / "target" in units, "an ordinary build was not leased"
 
 
 def _tree(root: Path) -> dict[str, tuple[int, int, int, int]]:

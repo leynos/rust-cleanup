@@ -436,6 +436,11 @@ readable and names no directory. An unreadable one costs only a log line, since
 The section "What can be named" above now applies to an undecidable `--config`
 only. A readable one that names no directory is leased as the usual directories.
 
+A value that names nothing is an assignment, and so is one that names a path
+Cargo could not examine either, text too long for a file name included
+(`ENAMETOOLONG`, which now also counts among the errors that describe a path).
+A host failure while looking is not an answer, so the start is refused.
+
 Running `cargo config get` to resolve the values was rejected: it needs a
 nightly toolchain, and the launcher does not run Cargo before leasing.
 

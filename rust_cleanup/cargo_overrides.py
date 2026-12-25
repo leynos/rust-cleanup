@@ -12,6 +12,7 @@ program's own file, such as a ``cargo deny`` policy, names no directory and so
 changes nothing.
 """
 
+import stat
 import tomllib
 import typing as typ
 
@@ -32,7 +33,7 @@ from rust_cleanup.cargo_settings import (
 )
 from rust_cleanup.lease_identity import (
     LeaseIdentityError,
-    is_regular_file_following,
+    describes_the_path,
 )
 
 if typ.TYPE_CHECKING:
@@ -55,13 +56,48 @@ class _Value(typ.NamedTuple):
     aliases: frozenset[str]
 
 
+def _names_a_file(value: str, path: Path) -> bool:
+    """Return whether Cargo would read ``value`` as a configuration file.
+
+    As for Cargo, a value that names nothing it can examine is an assignment:
+    a missing or forbidden path, a looped link, or text too long for a name. A
+    host failure is different. It says nothing about the path, and Cargo may
+    find the file a moment later.
+
+    Returns
+    -------
+    bool
+        ``True`` for a regular file, following links.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the host cannot examine the path, or something other than a regular
+        file is there.
+    """
+    try:
+        mode = path.stat().st_mode
+    except ValueError:
+        return False
+    except OSError as error:
+        if describes_the_path(error):
+            return False
+        msg = f"cannot tell whether --config {value!r} names a file: {error}"
+        raise LeaseIdentityError(msg) from error
+    if not stat.S_ISREG(mode):
+        # Reading a pipe would take the configuration away from Cargo.
+        msg = f"--config {value!r} is not a regular file"
+        raise LeaseIdentityError(msg)
+    return True
+
+
 def _load(value: str, cwd: Path) -> tuple[str, Path, dict[str, object]]:
     """Return one value's origin, relative base, and configuration table.
 
     Input and output: the value is looked up as a path relative to ``cwd``.
     When something exists there it must be a regular file, following links, and
-    it is read in full. Otherwise, a path that cannot be examined included, the
-    value itself is parsed and nothing is read. Nothing is written.
+    it is read in full. Otherwise the value itself is parsed and nothing is
+    read; see :func:`_names_a_file`. Nothing is written.
 
     Returns
     -------
@@ -72,14 +108,10 @@ def _load(value: str, cwd: Path) -> tuple[str, Path, dict[str, object]]:
     ------
     LeaseIdentityError
         If the value is neither a readable regular file nor a TOML assignment,
-        or uses an include.
+        cannot be told apart, or uses an include.
     """
     path = cwd / value
-    if path.exists():
-        # Reading a pipe would take the configuration away from Cargo.
-        if not is_regular_file_following(path):
-            msg = f"--config {value!r} is not a regular file"
-            raise LeaseIdentityError(msg)
+    if _names_a_file(value, path):
         return f"--config file {path}", path.parent.parent, _load_config_table(path)
     try:
         data = tomllib.loads(value)
