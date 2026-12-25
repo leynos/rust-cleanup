@@ -1,4 +1,12 @@
-"""A synthetic ``/proc`` entry for a build process that may have exited."""
+"""A synthetic ``/proc`` entry for a build process that may have exited.
+
+:func:`write_exited` builds what an exited process leaves: ``comm``, an empty
+``cmdline``, ``stat`` with the thread count, and a ``task`` directory holding
+each thread's ``stat`` and ``status``. It has no ``cwd`` link.
+:attr:`Thread.has_ended` states the rule the tests expect: a thread has ended
+when it is in state ``Z`` or ``X``, has ``PF_EXITING`` set, or has ``SIGKILL``
+pending for itself or its group. ``test_proc_exit`` is the user.
+"""
 
 import dataclasses
 import typing as typ
@@ -48,11 +56,11 @@ def stat_line(thread: Thread, *, threads: int = 1, start: int = 100) -> str:
     return f"{PID} (ca) r) {thread.state} {' '.join(rest)}\n"
 
 
-def write_thread(directory: Path, thread: Thread) -> None:
-    """Write one ``task`` entry."""
+def write_thread(directory: Path, thread: Thread, *, start: int = 100) -> None:
+    """Write, or replace, one ``task`` entry."""
     # One mode for the task directory and any parent it needs.
-    directory.mkdir(mode=0o700, parents=True)
-    (directory / "stat").write_text(stat_line(thread), encoding="utf-8")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (directory / "stat").write_text(stat_line(thread, start=start), encoding="utf-8")
     (directory / "status").write_text(
         f"Name:\tcargo\nSigPnd:\t{thread.private:016x}\n"
         f"ShdPnd:\t{thread.shared:016x}\n",

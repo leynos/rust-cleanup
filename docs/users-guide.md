@@ -371,8 +371,10 @@ one whose working directory has been deleted, are of this kind. A process that
 has gone by then is not, nor is a build that has exited and not yet been reaped
 by its parent: every one of its threads is dead, exiting or about to be killed.
 One whose main thread has exited while others run is still uncertain. Compilers
-the exited process started are inspected in their own right. A name that is not
-valid UTF-8, which the kernel's 15-byte limit can produce, is read as it stands.
+the exited process started are inspected in their own right. In a process name,
+bytes that are not valid UTF-8, which the kernel's 15-byte limit can produce,
+are replaced with U+FFFD before the name is judged, so `rustc` followed by such
+a byte is not taken for `rustc`.
 
 | Protection reason      | Meaning                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------- |

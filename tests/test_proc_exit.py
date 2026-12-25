@@ -17,14 +17,15 @@ from proc_exit_support import (
     KILL_MASK,
     PF_EXITING,
     PID,
+    ZOMBIE,
     Thread,
     stat_line,
     write_exited,
     write_thread,
 )
 
-from rust_cleanup import proc_exit
-from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup import active_build, proc_exit
+from rust_cleanup.active_build import ProcActiveBuildDetector, ProcInspectionError
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -97,6 +98,7 @@ def test_one_thread_that_may_still_run_keeps_it_uncertain(
         lambda process: (process / "task" / "124" / "status").write_text(
             "SigPnd:\tnone\n"
         ),
+        lambda process: (process / "task" / "124" / "status").write_text("SigPnd:\n"),
         lambda process: (process / "stat").write_text(
             stat_line(Thread(state="Z"), threads=3)
         ),
@@ -108,6 +110,7 @@ def test_one_thread_that_may_still_run_keeps_it_uncertain(
         "no-task-directory",
         "malformed-thread",
         "malformed-status",
+        "empty-mask",
         "thread-not-listed",
     ],
 )
@@ -123,23 +126,36 @@ def test_what_cannot_be_established_stays_uncertain(
     assert _uncertain(tmp_path), "an unestablished process was called gone"
 
 
+def _failing(
+    error: BaseException, ran: list[Path], removing: Path | None = None
+) -> cabc.Callable[..., typ.NoReturn]:
+    """Return a stand-in for a read that fails with ``error``.
+
+    Each call is noted in ``ran``, and first removes ``removing``, as a process
+    going away during the read would.
+
+    Returns
+    -------
+    collections.abc.Callable
+        The stand-in.
+    """
+
+    def fail(path: Path, *_args: object, **_kwargs: object) -> typ.NoReturn:
+        """Note the call, remove the entry if asked, and fail."""
+        ran.append(path)
+        if removing is not None:
+            shutil.rmtree(removing)
+        raise error
+
+    return fail
+
+
 def test_a_cwd_that_may_not_be_read_stays_uncertain(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Another user's build is refused its link, which proves nothing."""
     write_exited(tmp_path)
-
-    def refuse(_path: Path) -> Path:
-        """Refuse the read, as the kernel refuses another user.
-
-        Raises
-        ------
-        PermissionError
-            Always.
-        """
-        raise PermissionError
-
-    monkeypatch.setattr(Path, "readlink", refuse)
+    monkeypatch.setattr(Path, "readlink", _failing(PermissionError(), []))
 
     assert _uncertain(tmp_path), "a refused link was taken for an exit"
 
@@ -148,15 +164,27 @@ def test_a_cwd_that_may_not_be_read_stays_uncertain(
     ("change", "uncertain"),
     [
         (lambda _process: None, False),
-        (lambda process: write_thread(process / "task" / "200", Thread()), True),
         (
-            lambda process: (process / "stat").write_text(
-                stat_line(Thread(state="Z"), start=101)
+            lambda process: (
+                write_thread(process / "task" / "200", Thread()),
+                (process / "stat").write_text(stat_line(ZOMBIE, threads=2)),
             ),
             True,
         ),
+        (
+            lambda process: (process / "stat").write_text(stat_line(ZOMBIE, start=101)),
+            True,
+        ),
+        (
+            lambda process: write_thread(process / "task" / PID, ZOMBIE, start=200),
+            True,
+        ),
+        (
+            lambda process: (process / "stat").write_text(stat_line(ZOMBIE, threads=0)),
+            True,
+        ),
     ],
-    ids=["unchanged", "new-thread", "reused-pid"],
+    ids=["unchanged", "new-thread", "reused-pid", "reused-tid", "no-threads"],
 )
 def test_a_change_while_the_threads_are_read_is_noticed(
     tmp_path: Path,
@@ -165,47 +193,165 @@ def test_a_change_while_the_threads_are_read_is_noticed(
     *,
     uncertain: bool,
 ) -> None:
-    """A thread that appears, or a pid given to another, protects."""
+    """A thread that appears, or an id given to another, protects."""
     process = write_exited(tmp_path)
-    list_threads = proc_exit._thread_ids
-    listed: list[None] = []
-
-    def list_then_change(entry: Path) -> frozenset[str]:
-        """List the threads, changing the process after the first listing.
-
-        Returns
-        -------
-        frozenset[str]
-            The thread ids.
-        """
-        found = list_threads(entry)
-        if not listed:
-            listed.append(None)
-            change(process)
-        return found
-
-    monkeypatch.setattr(proc_exit, "_thread_ids", list_then_change)
+    _after_the_listing(monkeypatch, lambda: change(process))
 
     assert _uncertain(tmp_path) is uncertain, "the change was not judged"
 
 
-def test_a_process_reaped_during_inspection_is_gone(
+def _after_the_listing(
+    monkeypatch: pytest.MonkeyPatch,
+    change: cabc.Callable[[], object],
+    unlisted: frozenset[str] = frozenset(),
+) -> None:
+    """Have the process change once its threads are listed and judged.
+
+    ``unlisted`` threads exist but are left out of the listing, as the kernel
+    leaves out those after a thread that went away while it was listing.
+    ``change`` runs just before the thread count is read.
+    """
+    list_threads = proc_exit._thread_ids
+    read_stat = proc_exit._read_stat
+    reads: list[Path] = []
+
+    def read(entry: Path) -> proc_exit._Stat:
+        """Change the process before the second read of its own ``stat``.
+
+        Returns
+        -------
+        proc_exit._Stat
+            The fields read.
+        """
+        if entry.name == PID and entry.parent.name != "task":
+            reads.append(entry)
+            if len(reads) == 2:
+                change()
+        return read_stat(entry)
+
+    monkeypatch.setattr(proc_exit, "_read_stat", read)
+    monkeypatch.setattr(
+        proc_exit, "_thread_ids", lambda entry: list_threads(entry) - unlisted
+    )
+
+
+@settings(deadline=None)
+@given(
+    st.lists(
+        st.tuples(
+            st.sampled_from(["listed", "departed", "unlisted"]),
+            st.sampled_from([Thread(), Thread(flags=PF_EXITING), ZOMBIE]),
+        ),
+        max_size=5,
+    )
+)
+def test_a_departure_never_hides_a_thread_the_listing_missed(
+    threads: list[tuple[str, Thread]],
+) -> None:
+    """Every thread still counted must be one that was seen to have ended."""
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        pytest.MonkeyPatch.context() as monkeypatch,
+    ):
+        process = write_exited(Path(directory), *(thread for _, thread in threads))
+        names = {
+            str(int(PID) + offset): where
+            for offset, (where, _) in enumerate(threads, start=1)
+        }
+        departed = [tid for tid, where in names.items() if where == "departed"]
+        unlisted = frozenset(t for t, where in names.items() if where == "unlisted")
+
+        def depart() -> None:
+            """Reap the departing threads and count those that remain."""
+            for tid in departed:
+                shutil.rmtree(process / "task" / tid)
+            remaining = 1 + len(threads) - len(departed)
+            (process / "stat").write_text(stat_line(ZOMBIE, threads=remaining))
+
+        _after_the_listing(monkeypatch, depart, unlisted)
+        live = any(
+            where != "departed" and not thread.has_ended for where, thread in threads
+        )
+
+        uncertain = _uncertain(Path(directory))
+
+    assert uncertain is (live or bool(unlisted)), f"misjudged {threads!r}"
+
+
+def test_a_thread_gone_before_it_is_judged_leaves_the_rest_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A departure alone does not make the process uncertain."""
+    write_exited(tmp_path, Thread(flags=PF_EXITING))
+    list_threads = proc_exit._thread_ids
+    monkeypatch.setattr(
+        proc_exit, "_thread_ids", lambda entry: list_threads(entry) | {"999"}
+    )
+
+    assert not _uncertain(tmp_path), "a departed thread was held against the rest"
+
+
+def test_a_process_reaped_before_its_name_is_read_is_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A pid that no longer exists holds nothing, whatever the read said."""
     process = write_exited(tmp_path)
+    ran: list[Path] = []
 
-    def reaped(*_args: object, **_kwargs: object) -> str:
-        """Remove the entry, then fail as a read of it would.
-
-        Raises
-        ------
-        ProcessLookupError
-            Always.
-        """
-        shutil.rmtree(process)
-        raise ProcessLookupError
-
-    monkeypatch.setattr(Path, "read_text", reaped)
+    failing = _failing(ProcessLookupError(), ran, process)
+    monkeypatch.setattr(Path, "read_bytes", failing)
 
     assert not _uncertain(tmp_path), "a reaped process made the snapshot uncertain"
+    assert ran == [process / "comm"], "the read was not the one made to fail"
+    assert not process.exists(), "the entry was left"
+
+
+@pytest.mark.parametrize("gone", [False, True], ids=["present", "gone"])
+def test_a_failed_inspection_is_forgiven_only_once_the_entry_has_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, gone: bool
+) -> None:
+    """The detector keeps its uncertainty while the process is still there."""
+    process = write_exited(tmp_path)
+    ran: list[Path] = []
+
+    failing = _failing(ProcInspectionError(), ran, process if gone else None)
+    monkeypatch.setattr(active_build, "read_process_command", failing)
+
+    assert _uncertain(tmp_path) is not gone, "the entry's presence was not judged"
+    assert ran == [process], "the inspection was not made to fail"
+
+
+def test_a_process_reaped_while_it_is_judged_has_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its ``stat`` going away between the link and the threads is an exit."""
+    process = write_exited(tmp_path, Thread())
+    ran: list[Path] = []
+
+    failing = _failing(FileNotFoundError(), ran, process)
+    monkeypatch.setattr(Path, "readlink", failing)
+
+    assert proc_exit.has_ended(process), "a reaped process was not judged ended"
+    assert ran == [process / "cwd"], "the link was not read"
+    assert not process.exists(), "the entry was left"
+
+
+@pytest.mark.parametrize(
+    ("failure", "reaped"),
+    [(None, False), (FileNotFoundError, True), (PermissionError, False)],
+    ids=["present", "missing", "refused"],
+)
+def test_only_an_absent_entry_is_reaped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: type[OSError] | None,
+    *,
+    reaped: bool,
+) -> None:
+    """A refused lookup says nothing about whether the process has gone."""
+    process = write_exited(tmp_path)
+
+    if failure is not None:
+        monkeypatch.setattr(Path, "stat", _failing(failure(), []))
+
+    assert proc_exit.is_reaped(process) is reaped, "the lookup was misjudged"

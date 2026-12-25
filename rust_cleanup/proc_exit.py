@@ -21,6 +21,11 @@ complete. That is accepted: the build has been killed, so what such a call
 leaves is abandoned output, and the lease, lock and activity checks before a
 deletion still apply. Anything less certain, including anything unreadable or
 malformed, is not an exit.
+
+``proc_inspection.read_process_location`` asks :func:`has_ended` about a build
+whose working directory cannot be resolved, and
+``active_build.ProcActiveBuildDetector`` asks :func:`is_reaped` about a process
+whose inspection failed.
 """
 
 import signal
@@ -62,14 +67,13 @@ def _read_stat(entry: Path) -> _Stat:
     ------
     OSError
         If it cannot be read.
+    IndexError
+        If a field is missing.
     ValueError
-        If a field is missing or is not a number.
+        If a field is not a number.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
     line = (entry / "stat").read_bytes().rpartition(b")")[2]
     fields = line.decode("ascii").split()
-    if len(fields) <= _START:
-        msg = "stat is truncated"
-        raise ValueError(msg)
     return _Stat(
         fields[_STATE],
         int(fields[_FLAGS]),
@@ -94,27 +98,45 @@ def _kill_is_pending(task: Path) -> bool:
     )
 
 
-def _thread_has_ended(task: Path) -> bool:
-    """Return whether one thread will run no more user code.
+def _ended_thread_start(task: Path) -> int | None:
+    """Return the start time of a thread that will run no more user code.
 
     Returns
     -------
-    bool
-        Whether it is dead, exiting, about to be killed, or already reaped.
+    int | None
+        ``None`` when the thread may still run, or is no longer there.
     """
     try:
         stat = _read_stat(task)
-        return (
+        ended = (
             stat.state in _DEAD_STATES
             or bool(stat.flags & PF_EXITING)
             or _kill_is_pending(task)
         )
     except _REAPED:
-        return True
+        return None
+    return stat.start if ended else None
+
+
+def _is_still_there(task: Path, start: int) -> bool:
+    """Return whether the thread that started at ``start`` still has its entry.
+
+    Returns
+    -------
+    bool
+        ``False`` once it is reaped, even if its id has been given out again.
+    """
+    try:
+        return _read_stat(task).start == start
+    except _REAPED:
+        return False
 
 
 def _thread_ids(process: Path) -> frozenset[str]:
     """List the threads of ``process``.
+
+    The kernel can end this listing early, when the thread it has reached goes
+    away, so it is not taken to be complete.
 
     Returns
     -------
@@ -169,10 +191,15 @@ def is_reaped(process: Path) -> bool:
 def has_ended(process: Path) -> bool:
     """Return whether ``process`` has exited, or is past the point of running.
 
-    Every thread must have ended. The threads are listed again afterwards, so
-    one that appeared meanwhile is noticed; the count in ``stat`` catches a
-    listing cut short; and the start time catches a pid given to another
-    process between the reads.
+    Every thread the process has must be one seen to have ended. The threads are
+    listed and judged, then ``stat`` gives their number, and only those judged
+    ended whose entries are still there afterwards are counted. Such a thread
+    existed when the number was taken, so a count that reaches it accounts for
+    every thread: one the listing missed, or one that appeared, leaves the count
+    short, and so does one reaped meanwhile. Ending cannot be undone, and no
+    ended thread can start another. A thread's start time tells it from a later
+    one given the same id, and the process's start time catches a pid given to
+    another process.
 
     Parameters
     ----------
@@ -188,13 +215,19 @@ def has_ended(process: Path) -> bool:
         return False
     try:
         before = _read_stat(process)
-        listed = _thread_ids(process)
-        if not all(_thread_has_ended(process / "task" / tid) for tid in listed):
-            return False
-        appeared = _thread_ids(process) - listed
+        ended = {
+            tid: start
+            for tid in _thread_ids(process)
+            if (start := _ended_thread_start(process / "task" / tid)) is not None
+        }
         after = _read_stat(process)
+        counted = sum(
+            _is_still_there(process / "task" / tid, start)
+            for tid, start in ended.items()
+        )
     except _REAPED:
         return is_reaped(process)
     except OSError, ValueError, IndexError:
         return False
-    return after.start == before.start and not appeared and len(listed) >= after.threads
+    # A process being released can report no threads at all.
+    return after.start == before.start and 0 < after.threads <= counted
