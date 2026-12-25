@@ -370,7 +370,9 @@ the target after the renames, and of the holding directory after the deletions.
 Each waits for the filesystem's log, so its time depends on what else is
 writing. For a 250-file target, ext4 removals took 31 to 39 ms at the median;
 on a busy XFS filesystem the median was 160 ms in one run and 2.3 s in another,
-with a maximum of 5.8 s. The renames took under 1 ms.
+with a maximum of 5.8 s. With that filesystem saturated by other writers, one
+sync took up to 13.6 s and syncs were nearly all of a sweep's wall time. The
+renames took under 1 ms.
 
 Syncs are therefore not batched across targets. A batch keeps the same
 ordering, if each phase is synced for every target before the next starts, but
