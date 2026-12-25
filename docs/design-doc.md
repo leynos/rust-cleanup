@@ -365,6 +365,23 @@ content is deleted and before its marker is, so a power loss while it is being
 removed cannot keep the marker's removal and bring held content back. Where the
 identity files had already gone, it stays in the empty target.
 
+Three of these syncs carry nearly all of a removal's cost: of the marker, of
+the target after the renames, and of the holding directory after the deletions.
+Each waits for the filesystem's log, so its time depends on what else is
+writing. For a 250-file target, ext4 removals took 31 to 39 ms at the median;
+on a busy XFS filesystem the median was 160 ms in one run and 2.3 s in another,
+with a maximum of 5.8 s. With that filesystem saturated by other writers, one
+sync took up to 13.6 s and syncs were nearly all of a sweep's wall time. The
+renames took under 1 ms.
+
+Syncs are therefore not batched across targets. A batch keeps the same
+ordering, if each phase is synced for every target before the next starts, but
+holds every target's lease for the whole batch: on ext4 it saved under 10 ms
+per target and held each lease about six times as long, and on XFS it showed no
+reliable gain. `syncfs` writes back every writer's data on the filesystem, and
+one call took up to 26 s. A lease covers one removal of a target that is old by
+definition, so a build waiting seconds for it is accepted.
+
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
 build outranks a changed timestamp.[^reclamation] The evidence and scope
@@ -380,6 +397,31 @@ command lines, and environment output directories. Named targets include
 arguments after `--` are not interpreted as Cargo options. Ownership also uses
 worktree location heuristics. An incomplete process snapshot conservatively
 protects all targets queried through that detector.[^process]
+
+An exited process that its parent has not reaped still shows its name, while
+its working directory reads as absent. A busy build host nearly always has one,
+so counting it as uninspectable would protect every target in a large share of
+snapshots. It is instead treated as gone, when the `cwd` link itself is absent
+(a deleted directory still has a link) and every thread is dead, exiting
+(`PF_EXITING`) or has `SIGKILL` pending, so none runs more user code or starts
+anything new. A call already in the kernel, such as an `openat` or a `rename`
+by a thread awaiting `SIGKILL`, may still complete. That is accepted: the build
+was killed, so what it leaves is abandoned, and the lease, lock and activity
+checks still apply before a deletion.
+
+A thread id and start time do not identify a thread: `execve` in a thread other
+than the leader hands it the leader's id and start time. So a descriptor is
+held for the process and for each listed thread, which a later task given the
+same number cannot answer through, and all is read through them. A listed
+thread that may still run settles the matter. The threads listed may be
+incomplete, so the process's thread count, read after they are judged, must be
+covered by threads judged ended both before and after it, and a second count
+must be covered too. The second judgement sees an `execve` that took over a
+held thread; the second count sees a thread started by one the listing missed.
+Excluding every case would need all threads read at once, which `/proc` does
+not offer: two unlisted threads calling `execve` in turn within one judgement
+is accepted. A pid that no longer exists is also gone. Everything else,
+including a descriptor that cannot be opened, stays uncertain.
 
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
