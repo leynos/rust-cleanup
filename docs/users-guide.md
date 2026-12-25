@@ -376,6 +376,13 @@ environment variables or `--target-dir` is included in ownership detection.
 | `mount-point`          | Something was mounted at or below the output after discovery.                         |
 | `mount-unknown`        | The mount table could not be read or understood completely.                           |
 
+The process inspection that plans a sweep reports itself in the
+`active_build_inspection` event, whose outcome is `clean` or `uncertain`. The
+inspections repeated before each deletion are counted instead: the `deletion`
+event's `uncertain_inspections` field is the number that could not be
+completed, each of which kept its target as `active-build`. A count of zero
+means every target kept for that reason at this stage had a build that owned it.
+
 A missing lock does not prove that output is idle. These checks reduce races;
 they cannot prevent a build starting or a directory changing after the last
 check. The tool does not guarantee safety against deliberately concurrent tree
