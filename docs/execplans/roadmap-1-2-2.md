@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 720     | 2,400   |
+| Test and harness | 720     | 2,500   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -355,6 +355,8 @@ Desk decisions, 2026-12-24.
 - D34. (2026-12-25, desk) While `run_checked` runs, an interrupt cancels the
   run instead of raising where the loop happens to be, which could leave a
   child that was still being spawned. The full test run failed once that way.
+- D35. (2026-12-25, desk) The `EP-M2` test limit is 2,500 net lines, up from
+  D31's 2,400, to make room for the two points D33 records.
 
 ## Outcomes & retrospective
 
