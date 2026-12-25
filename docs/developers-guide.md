@@ -278,6 +278,13 @@ Tests script the ports instead of patching module attributes.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
+  `DeletionChecks.protection()` returns the first failed check's `Protection`,
+  or `None`. A check only reports: it returns a `Protection` with its fixed
+  reason and records nothing on the plan, which `Reclaimer` does. Only the
+  build check sets `inspection_incomplete`, when the detector answers
+  `UNCERTAIN`. `Reclaimer` counts those in
+  `FilesystemDiagnostics.uncertain_inspections`, which the `deletion` finish
+  event carries and `examples/statsd_exporter/mapping.yml` maps.
 - `FallbackChecker` (`fallback.py`) is the independent-evidence port for
   partially cleaned output. `fallback.py` holds the pure decision over
   `FallbackObservation` and the fixed tokens; `fallback_check` is the default
