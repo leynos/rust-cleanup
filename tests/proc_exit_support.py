@@ -12,6 +12,8 @@ share the hooks that change a process between one read of it and the next.
 import dataclasses
 import typing as typ
 
+import pytest
+
 from rust_cleanup import proc_exit
 from rust_cleanup.active_build import ProcActiveBuildDetector
 
@@ -91,6 +93,19 @@ def write_exited(proc_root: Path, *others: Thread, leader: Thread = ZOMBIE) -> P
     (process / "comm").write_text("cargo\n", encoding="utf-8")
     (process / "cmdline").write_bytes(b"")
     return process
+
+
+def skip_unless_refused(path: Path) -> None:
+    """Skip a test that needs ``path`` to be refused when it can be read.
+
+    Only opening it tells: ``/proc`` checks ``ptrace`` access on top of the
+    file mode, so what the mode permits can still be refused.
+    """
+    try:
+        path.read_bytes()
+    except PermissionError:
+        return
+    pytest.skip("this user can read it")
 
 
 def uncertain_snapshot(proc_root: Path) -> bool:

@@ -454,6 +454,13 @@ and adds the 30 ms of pauses, about 40 ms in all as measured, to each snapshot
 it is in. A deleted working directory still has a link, so it is not retried,
 and no pause follows once the snapshot is uncertain for another reason.
 
+The sweep's opening inspection reports the retries in its
+`active_build_inspection` record, as counts alone. The inspections repeated
+before each deletion retry in the same way but do not report it: each answers
+one candidate through a status alone, so carrying counts would widen the
+detector port and the deletion outcome. The `deletion` record already counts
+the inspections that stayed uncertain.
+
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
 absence only clears that check; it does not independently establish inactivity.

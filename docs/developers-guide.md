@@ -252,11 +252,20 @@ Tests script the ports instead of patching module attributes.
   snapshot certain. Its reads go through a `ProcReader`, which tests replace to
   make one fail or to change a process between two reads. Its real-process
   tests snapshot a table linking to the processes they made, so the host's
-  other builds do not reach them. `exit_retry.py` has the detector look again,
-  from the beginning, at a process that could not be inspected and has no `cwd`
-  link or no memory (`proc_inspection` fails an empty command line from a
-  process without memory until every thread has ended); its `PAUSES` bound what
-  one snapshot waits, and `snapshot` takes the `sleep` a test replaces.
+  other builds do not reach them.
+  `judge_process(process, reader, memory_gone=True)` judges every thread even
+  while the `cwd` link reads; `proc_inspection` passes it for an empty command
+  line from a process without memory, and accepts that reading only on `ENDED`.
+  `exit_retry.py` has the detector look again, from the beginning, at a process
+  that could not be inspected and was seen to lack its `cwd` link or its memory
+  (`caught_exiting`). `memory_sign` reads `cmdline` and `statm`, and
+  `cwd_link_sign` reads the `cwd` link; each answers `Sign.LACKING`, `HELD` or
+  `UNREADABLE`, and only `LACKING` is evidence of an exit. An unreadable memory
+  sign beside an empty command line fails the inspection. `settle` sleeps each
+  of `PAUSES` in turn while anything is pending, calls `new_look` once a round
+  so that nothing resolved before a pause is reused, does no I/O, and returns a
+  `Retried` of counts that `inspect_active_builds` records. `snapshot` takes the
+  `sleep` a test replaces.
 - `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
   inspection from exclusive acquisition, `TreeLease` owns one held lease, and
   `FileIdentityGetter` re-reads a candidate's device and inode under the lease.

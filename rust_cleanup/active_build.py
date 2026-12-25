@@ -25,7 +25,7 @@ import time
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.exit_retry import caught_exiting, settle
+from rust_cleanup.exit_retry import Retried, Settlement, caught_exiting, settle
 from rust_cleanup.path_resolution import shared_resolver
 from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
@@ -93,6 +93,7 @@ class ProcActiveBuildDetector:
     def __init__(self) -> None:
         """Initialize an empty snapshot; call :meth:`snapshot` to read ``/proc``."""
         self._uncertain = False
+        self._retried = Retried()
         self._locations: list[ProcessLocation] = []
 
     @classmethod
@@ -126,6 +127,11 @@ class ProcActiveBuildDetector:
         """Whether inspection was incomplete and protection is conservative."""
         return self._uncertain
 
+    @property
+    def retried(self) -> Retried:
+        """What the retries of processes caught exiting did."""
+        return self._retried
+
     def _scan(self, proc_root: Path, sleep: cabc.Callable[[float], object]) -> None:
         """Collect work directories and absolute command paths for build processes."""
         try:
@@ -133,12 +139,29 @@ class ProcActiveBuildDetector:
         except OSError:
             self._uncertain = True
             return
-        # Builds name the same paths over and over. Each is resolved once for
-        # this snapshot, and never remembered for the next.
-        look = functools.partial(self._record_process, resolve=shared_resolver())
+
+        def new_look() -> cabc.Callable[[Path], bool]:
+            """Start one pass over processes.
+
+            Builds name the same paths over and over. Each is resolved once for
+            the pass, and never remembered across a pause or a snapshot.
+
+            Returns
+            -------
+            collections.abc.Callable[[pathlib.Path], bool]
+                Records one process, answering whether it is to be looked at
+                again.
+            """
+            return functools.partial(self._record_process, resolve=shared_resolver())
+
+        look = new_look()
         pending = [process for process in processes if look(process)]
         # Nothing a later look finds can undo an uncertainty already recorded.
-        if not self._uncertain and not settle(pending, look, sleep):
+        if self._uncertain:
+            self._retried = Retried(len(pending), 0, len(pending))
+        else:
+            self._retried = settle(pending, new_look, sleep)
+        if self._retried.outcome is Settlement.GAVE_UP:
             self._uncertain = True
 
     def _record_process(
@@ -248,12 +271,22 @@ def inspect_active_builds(run: CleanupRun, trace: SweepTrace) -> ActiveBuildDete
     span = trace.span()
     trace.events.emit(operation, "start", correlation=trace.correlation)
     detector = active_build_factory(run)()
-    uncertain = isinstance(detector, ProcActiveBuildDetector) and detector.uncertain
+    uncertain, retried = False, Retried()
+    if isinstance(detector, ProcActiveBuildDetector):
+        uncertain, retried = detector.uncertain, detector.retried
+    counts: dict[str, int] = {}
+    if retried.outcome is not Settlement.NOTHING_PENDING:
+        counts = {
+            "retried_processes": retried.processes,
+            "retry_rounds": retried.rounds,
+            "unsettled_processes": retried.unsettled,
+        }
     trace.events.emit(
         operation,
         "finish",
         outcome="uncertain" if uncertain else "clean",
         duration_ms=span.close(),
         correlation=trace.correlation,
+        **counts,
     )
     return detector

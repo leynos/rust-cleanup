@@ -22,9 +22,14 @@ is. One still unsettled is retried after each of :data:`PAUSES`, which the whole
 snapshot shares. What never settles, such as a main thread that left its workers
 running, stays uncertain. A live process that is merely not dumpable also
 refuses its ``environ``, but it has memory, so it is uncertain at once.
+
+Each sign is a :class:`Sign`, so that a process seen to lack something and one
+that could not be read are never the same value. Only :attr:`Sign.LACKING` is a
+sign of an exit.
 """
 
 import contextlib
+import enum
 import os
 import typing as typ
 
@@ -38,6 +43,70 @@ if typ.TYPE_CHECKING:
 
 # Seconds waited before each further look; 30 ms in all.
 PAUSES = (0.0, 0.002, 0.004, 0.008, 0.016)
+
+# The counts ``statm`` holds (proc(5)).
+_STATM_FIELDS = 7
+
+
+class Sign(enum.Enum):
+    """What a read showed of something an exiting process gives up.
+
+    Attributes
+    ----------
+    LACKING
+        The process was seen to be without it.
+    HELD
+        The process was seen to have it.
+    UNREADABLE
+        Neither was established: a read was refused, failed or made no sense.
+    """
+
+    LACKING = enum.auto()
+    HELD = enum.auto()
+    UNREADABLE = enum.auto()
+
+
+class Settlement(enum.Enum):
+    """How the retries of one snapshot ended.
+
+    Attributes
+    ----------
+    NOTHING_PENDING
+        No process was set aside.
+    SETTLED
+        Every process set aside was settled.
+    GAVE_UP
+        Some process was left unsettled.
+    """
+
+    NOTHING_PENDING = enum.auto()
+    SETTLED = enum.auto()
+    GAVE_UP = enum.auto()
+
+
+class Retried(typ.NamedTuple):
+    """What the retries of one snapshot did, in counts alone.
+
+    Attributes
+    ----------
+    processes : int
+        How many processes were set aside.
+    rounds : int
+        How many times they were looked at again.
+    unsettled : int
+        How many were left when the looking stopped.
+    """
+
+    processes: int = 0
+    rounds: int = 0
+    unsettled: int = 0
+
+    @property
+    def outcome(self) -> Settlement:
+        """Which way it ended."""
+        if not self.processes:
+            return Settlement.NOTHING_PENDING
+        return Settlement.GAVE_UP if self.unsettled else Settlement.SETTLED
 
 
 @contextlib.contextmanager
@@ -60,76 +129,94 @@ def _held(process: Path, reader: ProcReader) -> cabc.Generator[int]:
 def caught_exiting(process: Path, reader: ProcReader = KERNEL) -> bool:
     """Return whether a failed inspection of ``process`` is worth repeating.
 
+    A sign that could not be read is no sign of an exit: a process of another
+    user refuses these reads while it runs, and waiting would not change that.
+
     Returns
     -------
     bool
-        Whether it shows that it has begun to exit, by either sign.
+        Whether it was seen to lack its ``cwd`` link or its memory.
     """
-    return lacks_cwd_link(process, reader) or lacks_memory(process, reader)
+    if cwd_link_sign(process, reader) is Sign.LACKING:
+        return True
+    return memory_sign(process, reader) is Sign.LACKING
 
 
-def lacks_memory(process: Path, reader: ProcReader = KERNEL) -> bool:
-    """Return whether ``process`` has no address space.
+def memory_sign(process: Path, reader: ProcReader = KERNEL) -> Sign:
+    """Say whether ``process`` has an address space.
+
+    A command line with anything in it shows one. An empty one does not show
+    either way, so ``statm`` decides: it counts nothing for a process without
+    memory.
 
     Returns
     -------
-    bool
-        ``True`` only when the command line reads empty and every field of
-        ``statm`` reads zero.
+    Sign
+        ``LACKING`` for an empty command line beside seven zero counts, and
+        ``UNREADABLE`` when a read fails or ``statm`` is not seven counts.
     """
     try:
         with _held(process, reader) as descriptor:
             if reader.read_file(descriptor, "cmdline"):
-                return False
+                return Sign.HELD
             pages = reader.read_file(descriptor, "statm").split()
     except OSError:
-        return False
-    return set(pages) == {b"0"}
+        return Sign.UNREADABLE
+    if len(pages) != _STATM_FIELDS or not all(count.isdigit() for count in pages):
+        return Sign.UNREADABLE
+    return Sign.LACKING if set(pages) == {b"0"} else Sign.HELD
 
 
-def lacks_cwd_link(process: Path, reader: ProcReader = KERNEL) -> bool:
-    """Return whether the main thread of ``process`` has no working directory.
+def cwd_link_sign(process: Path, reader: ProcReader = KERNEL) -> Sign:
+    """Say whether the main thread of ``process`` has a working directory.
 
     Returns
     -------
-    bool
-        ``True`` only when reading the link fails with ``ENOENT``.
+    Sign
+        ``LACKING`` only when reading the link fails with ``ENOENT``, and
+        ``UNREADABLE`` when the entry cannot be opened or the read otherwise
+        fails.
     """
     try:
         with _held(process, reader) as descriptor:
             try:
                 reader.read_link(descriptor, "cwd")
             except FileNotFoundError:
-                return True
+                return Sign.LACKING
     except OSError:
-        return False
-    return False
+        return Sign.UNREADABLE
+    return Sign.HELD
 
 
 def settle(
     pending: cabc.Sequence[Path],
-    look: cabc.Callable[[Path], bool],
+    new_look: cabc.Callable[[], cabc.Callable[[Path], bool]],
     sleep: cabc.Callable[[float], object],
-) -> bool:
+) -> Retried:
     """Look again at each pending process until none is left, or give up.
 
     Parameters
     ----------
     pending : collections.abc.Sequence[pathlib.Path]
         Entries that could not be inspected while exiting.
-    look : collections.abc.Callable[[pathlib.Path], bool]
-        Inspects one from the beginning, answering whether it is still pending.
+    new_look : collections.abc.Callable
+        Called once for each round. What it returns inspects one process from
+        the beginning, answering whether it is still pending, and remembers
+        nothing from before the pause.
     sleep : collections.abc.Callable[[float], object]
         Waits.
 
     Returns
     -------
-    bool
-        Whether every one settled.
+    Retried
+        How many there were, how many rounds were made and how many are left.
     """
+    processes, rounds = len(pending), 0
     for pause in PAUSES:
         if not pending:
             break
         sleep(pause)
+        rounds += 1
+        look = new_look()
         pending = [process for process in pending if look(process)]
-    return not pending
+    return Retried(processes, rounds, len(pending))

@@ -158,6 +158,11 @@ the filesystem-decision one. Closing the ambiguity by adding `dry_run` to the
 filesystem-decision finish record would change the journal contract, which this
 ADR keeps out of scope; it is recorded as a follow-up.
 
+The `active_build_inspection` finish record carries `retried_processes`,
+`retry_rounds` and `unsettled_processes` when processes caught exiting were set
+aside, and omits them otherwise. They export as counters like any other numeric
+field.
+
 ### Trace spans
 
 Keep the current injected-clock spans and export their durations. Not every

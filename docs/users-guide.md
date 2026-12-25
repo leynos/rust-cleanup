@@ -393,11 +393,15 @@ before it leaves the snapshot uncertain.
 | `mount-unknown`        | The mount table could not be read or understood completely.                           |
 
 The process inspection that plans a sweep reports itself in the
-`active_build_inspection` event, whose outcome is `clean` or `uncertain`. The
-inspections repeated before each deletion are counted instead: the `deletion`
-event's `uncertain_inspections` field is the number that could not be
-completed, each of which kept its target as `active-build`. A count of zero
-means every target kept for that reason at this stage had a build that owned it.
+`active_build_inspection` event, whose outcome is `clean` or `uncertain`. When
+builds were caught in the middle of exiting, that event also counts them
+(`retried_processes`), the further looks made (`retry_rounds`) and how many no
+look settled (`unsettled_processes`); any left unsettled make the outcome
+`uncertain`. The inspections repeated before each deletion are counted instead:
+the `deletion` event's `uncertain_inspections` field is the number that could
+not be completed, each of which kept its target as `active-build`. A count of
+zero means every target kept for that reason at this stage had a build that
+owned it.
 
 A sweep records each lock it takes in a small `.unit` file beside it, so that
 an operator can tell which tree a lock is for. When that file cannot be

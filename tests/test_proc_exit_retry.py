@@ -10,14 +10,12 @@ import os
 import shutil
 import typing as typ
 from pathlib import Path
-from unittest import mock
 
 import proc_exit_support as support
 import pytest
 
 from rust_cleanup import exit_retry
 from rust_cleanup.active_build import BuildStatus, ProcActiveBuildDetector
-from rust_cleanup.proc_exit import KERNEL
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -98,6 +96,36 @@ def test_a_process_seen_alive_again_is_read_afresh(tmp_path: Path) -> None:
     assert detector.detect(target) is BuildStatus.ACTIVE, "its arguments were lost"
 
 
+def test_a_retry_resolves_a_path_redirected_while_it_waited(tmp_path: Path) -> None:
+    """A path the first pass resolved may name another directory by now."""
+    table = tmp_path / "proc"
+    deferred = _exiting(table, "200")
+    old, new = tmp_path / "old", tmp_path / "new"
+    for directory in (old, new):
+        (directory / "output").mkdir(parents=True)
+    alias = tmp_path / "alias"
+    alias.symlink_to(old)
+    argument = os.fsencode(alias / "output")
+    first = support.write_exited(table)
+    for process in (first, deferred):
+        (process / "cmdline").write_bytes(b"rustc\0" + argument + b"\0")
+    (first / "environ").write_bytes(b"")
+    (first / "cwd").symlink_to(tmp_path)
+
+    def redirect() -> None:
+        """Point the alias elsewhere and let the deferred build be read."""
+        alias.unlink()
+        alias.symlink_to(new)
+        (deferred / "environ").write_bytes(b"")
+        (deferred / "cwd").symlink_to(tmp_path)
+
+    detector, _pauses = _snapshot(table, redirect)
+
+    assert not detector.uncertain, "not settled"
+    target = new / "output"
+    assert detector.detect(target) is BuildStatus.ACTIVE, "a stale answer was kept"
+
+
 def test_a_lasting_case_stays_uncertain_within_a_small_bound(tmp_path: Path) -> None:
     """A main thread that left its workers running never settles."""
     _exiting(tmp_path)
@@ -139,25 +167,6 @@ def test_a_snapshot_already_uncertain_does_not_wait(tmp_path: Path) -> None:
 
     assert detector.uncertain, "not uncertain"
     assert not pauses, f"the snapshot waited: {pauses}"
-
-
-@pytest.mark.parametrize(
-    ("failure", "absent"),
-    [(FileNotFoundError, True), (PermissionError, False), (None, False)],
-    ids=["no-link", "refused", "linked"],
-)
-def test_only_a_missing_link_counts_as_missing(
-    tmp_path: Path, failure: type[OSError] | None, *, absent: bool
-) -> None:
-    """A refused read says nothing, and the descriptor is closed either way."""
-    process = support.write_exited(tmp_path)
-    held = len(list(Path("/proc/self/fd").iterdir()))
-
-    read_link = mock.Mock(side_effect=failure, return_value="/")
-    reader = KERNEL._replace(read_link=read_link)
-
-    assert exit_retry.lacks_cwd_link(process, reader) is absent, "misread"
-    assert len(list(Path("/proc/self/fd").iterdir())) == held, "left open"
 
 
 def _building(table: Path, *others: support.Thread) -> Path:
@@ -312,32 +321,22 @@ def test_a_live_build_that_refuses_its_environment_stays_uncertain(
 
 
 @pytest.mark.parametrize(
-    ("command_line", "statm", "lacking"),
-    [
-        (b"", b"0 0 0 0 0 0 0\n", True),
-        (b"cargo\0", b"0 0 0 0 0 0 0\n", False),
-        (b"", b"900 80 40 1 0 60 0\n", False),
-        (b"", b"", False),
-        (b"", None, False),
-        (None, b"0 0 0 0 0 0 0\n", False),
-    ],
-    ids=["gone", "has-arguments", "has-pages", "empty", "no-statm", "no-cmdline"],
+    "statm",
+    [None, b"", b"not a count\n"],
+    ids=["unreadable", "empty", "malformed"],
 )
-def test_memory_is_lacking_only_on_both_signs(
-    tmp_path: Path,
-    command_line: bytes | None,
-    statm: bytes | None,
-    *,
-    lacking: bool,
+def test_an_empty_command_line_beside_unreadable_memory_is_not_an_execve(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, statm: bytes | None
 ) -> None:
-    """An empty command line and no pages; anything less is not evidence."""
+    """Nothing shows the process still has its memory."""
     process = _building(tmp_path)
-    for name, content in (("cmdline", command_line), ("statm", statm)):
-        if content is None:
-            (process / name).unlink()
-        else:
-            (process / name).write_bytes(content)
-    held = len(list(Path("/proc/self/fd").iterdir()))
+    (process / "cmdline").write_bytes(b"")
+    if statm is None:
+        (process / "statm").unlink()
+    else:
+        (process / "statm").write_bytes(statm)
+    _refuse_environ(monkeypatch)
 
-    assert exit_retry.lacks_memory(process) is lacking, "misread"
-    assert len(list(Path("/proc/self/fd").iterdir())) == held, "left open"
+    detector, _pauses = _snapshot(process.parent)
+
+    assert detector.uncertain, "an unread memory was taken for an execve"

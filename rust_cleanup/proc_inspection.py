@@ -26,7 +26,7 @@ from pathlib import Path
 
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.exit_retry import lacks_memory
+from rust_cleanup.exit_retry import Sign, memory_sign
 from rust_cleanup.path_containment import any_overlaps, any_within
 from rust_cleanup.path_resolution import resolve_argument
 from rust_cleanup.proc_exit import Liveness, judge_process
@@ -251,7 +251,8 @@ def _read_environment(process: Path, command_line: bytes) -> bytes | None:
     A process with no memory is not in ``execve``. A main thread exiting while
     its workers run shows the same empty command line, and the workers hold the
     arguments never seen, so it counts only once every thread has ended, and
-    then the process holds nothing, as one whose ``cwd`` is gone does.
+    then the process holds nothing, as one whose ``cwd`` is gone does. Memory
+    that cannot be read shows neither, so it is not taken for ``execve``.
 
     Returns
     -------
@@ -264,7 +265,8 @@ def _read_environment(process: Path, command_line: bytes) -> bytes | None:
     ------
     ProcInspectionError
         If the command line is intact but the environment cannot be read, or
-        the process has no memory and is not established as ended.
+        the process has no memory and is not established as ended, or its memory
+        cannot be read.
     """
     try:
         environment = (process / "environ").read_bytes()
@@ -274,9 +276,15 @@ def _read_environment(process: Path, command_line: bytes) -> bytes | None:
         if command_line:
             raise ProcInspectionError from error
         environment = b""
-    if command_line or not lacks_memory(process):
+    if command_line:
         return environment
-    if judge_process(process, memory_gone=True) is Liveness.ENDED:
+    memory = memory_sign(process)
+    if memory is Sign.HELD:
+        return environment
+    ended = memory is Sign.LACKING and (
+        judge_process(process, memory_gone=True) is Liveness.ENDED
+    )
+    if ended:
         return None
     raise ProcInspectionError
 
