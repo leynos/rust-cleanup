@@ -22,21 +22,26 @@ leaves is abandoned output, and the lease, lock and activity checks before a
 deletion still apply. Anything less certain, including anything unreadable or
 malformed, is not an exit.
 
-``proc_inspection.read_process_location`` asks :func:`has_ended` about a build
-whose working directory cannot be resolved, and
-``active_build.ProcActiveBuildDetector`` asks :func:`is_reaped` about a process
-whose inspection failed.
+The answer is a :class:`Liveness`, so that a process seen running and one that
+could not be read are never the same value. Only :attr:`Liveness.ENDED` means
+gone. ``proc_inspection.read_process_location`` asks :func:`judge_process` about
+a build whose working directory cannot be resolved, and
+``active_build.ProcActiveBuildDetector`` asks :func:`judge_entry` whether a
+process whose inspection failed is still there. Every read of ``/proc`` goes
+through a :class:`ProcReader`, which a test replaces to change a process
+between one read and the next.
 """
 
 import contextlib
+import enum
 import functools
 import os
 import signal
 import typing as typ
+from pathlib import Path
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
 PF_EXITING = 0x00000004
 _KILL_MASK = 1 << (signal.SIGKILL - 1)
@@ -47,16 +52,40 @@ _STATE, _FLAGS, _THREADS = 0, 6, 17
 _REAPED = (FileNotFoundError, ProcessLookupError)
 
 
-class _Stat(typ.NamedTuple):
-    """The fields of ``stat`` that decide whether a task has ended."""
+class Liveness(enum.Enum):
+    """What could be established about whether a process may still run.
 
-    state: str
-    flags: int
-    threads: int
+    Attributes
+    ----------
+    ENDED
+        It has no entry, or every thread it has was seen to have ended.
+    RUNNING
+        Something was seen that may still run: a thread that has not ended, or
+        a main thread that still holds its working directory.
+    UNKNOWN
+        Neither was established. A read was refused, failed or made no sense,
+        or the threads seen do not account for the process's thread count.
+    """
+
+    ENDED = "ended"
+    RUNNING = "running"
+    UNKNOWN = "unknown"
 
 
-def _read_entry(directory: int, name: str) -> bytes:
-    """Read the file ``name`` of an open ``/proc`` directory.
+def _open_directory(path: str | Path, parent: int | None) -> int:
+    """Open a directory for reading, relative to ``parent`` when given.
+
+    Returns
+    -------
+    int
+        The descriptor.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
+    return os.open(path, flags, dir_fd=parent)
+
+
+def _read_file(directory: int, name: str) -> bytes:
+    """Read the file ``name`` of an open directory.
 
     Returns
     -------
@@ -68,7 +97,53 @@ def _read_entry(directory: int, name: str) -> bytes:
         return entry.read()
 
 
-def _read_stat(directory: int) -> _Stat:
+def _read_link(directory: int, name: str) -> str:
+    """Read, without following, the link ``name`` of an open directory.
+
+    Returns
+    -------
+    str
+        What it points at.
+    """
+    return os.readlink(name, dir_fd=directory)
+
+
+class ProcReader(typ.NamedTuple):
+    """The reads of ``/proc`` that judging a process makes.
+
+    Attributes
+    ----------
+    open_directory : collections.abc.Callable
+        Opens a process or thread directory.
+    read_file : collections.abc.Callable
+        Reads a file of an open directory.
+    read_link : collections.abc.Callable
+        Reads a link of an open directory.
+    list_directory : collections.abc.Callable
+        Lists an open directory.
+    look_up : collections.abc.Callable
+        Looks an entry up by path, needing no descriptor.
+    """
+
+    open_directory: cabc.Callable[[str | Path, int | None], int] = _open_directory
+    read_file: cabc.Callable[[int, str], bytes] = _read_file
+    read_link: cabc.Callable[[int, str], str] = _read_link
+    list_directory: cabc.Callable[[int], list[str]] = os.listdir
+    look_up: cabc.Callable[[Path], object] = Path.stat
+
+
+KERNEL = ProcReader()
+
+
+class _Stat(typ.NamedTuple):
+    """The fields of ``stat`` that decide whether a task has ended."""
+
+    state: str
+    flags: int
+    threads: int
+
+
+def _read_stat(reader: ProcReader, directory: int) -> _Stat:
     """Read the ``stat`` of an open process or thread directory.
 
     The command name may hold spaces and parentheses, so fields are counted
@@ -88,12 +163,12 @@ def _read_stat(directory: int) -> _Stat:
     ValueError
         If a field is not a number.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
-    line = _read_entry(directory, "stat").rpartition(b")")[2]
+    line = reader.read_file(directory, "stat").rpartition(b")")[2]
     fields = line.decode("ascii").split()
     return _Stat(fields[_STATE], int(fields[_FLAGS]), int(fields[_THREADS]))
 
 
-def _kill_is_pending(task: int) -> bool:
+def _kill_is_pending(reader: ProcReader, task: int) -> bool:
     """Return whether ``SIGKILL`` is pending for the thread or its group.
 
     Returns
@@ -103,12 +178,12 @@ def _kill_is_pending(task: int) -> bool:
     """
     return any(
         int(line.split()[1], 16) & _KILL_MASK
-        for line in _read_entry(task, "status").splitlines()
+        for line in reader.read_file(task, "status").splitlines()
         if line.startswith((b"SigPnd:", b"ShdPnd:"))
     )
 
 
-def _has_ended_thread(task: int) -> bool | None:
+def _has_ended_thread(reader: ProcReader, task: int) -> bool | None:
     """Return whether the thread behind ``task`` will run no more user code.
 
     Returns
@@ -117,43 +192,20 @@ def _has_ended_thread(task: int) -> bool | None:
         ``None`` when it is no longer there.
     """
     try:
-        stat = _read_stat(task)
+        stat = _read_stat(reader, task)
         return (
             stat.state in _DEAD_STATES
             or bool(stat.flags & PF_EXITING)
-            or _kill_is_pending(task)
+            or _kill_is_pending(reader, task)
         )
     except _REAPED:
         return None
 
 
-def _thread_ids(tasks: int) -> frozenset[str]:
-    """List the threads in an open ``task`` directory.
-
-    The kernel can end this listing early, when the thread it has reached goes
-    away, so it is not taken to be complete.
-
-    Returns
-    -------
-    frozenset[str]
-        The thread ids.
-    """
-    return frozenset(os.listdir(tasks))
-
-
-def _thread_count(process: int) -> int:
-    """Return the number of threads an open process directory reports.
-
-    Returns
-    -------
-    int
-        The count in its ``stat``.
-    """
-    return _read_stat(process).threads
-
-
 @contextlib.contextmanager
-def _held_directories() -> cabc.Generator[cabc.Callable[..., int]]:
+def _held_directories(
+    reader: ProcReader,
+) -> cabc.Generator[cabc.Callable[..., int]]:
     """Open directories, and close every one of them on the way out.
 
     A ``/proc`` descriptor stays bound to the kernel's record of one task, so a
@@ -174,8 +226,7 @@ def _held_directories() -> cabc.Generator[cabc.Callable[..., int]]:
         int
             The descriptor.
         """
-        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
-        held.append(os.open(path, flags, dir_fd=parent))
+        held.append(reader.open_directory(path, parent))
         return held[-1]
 
     try:
@@ -186,7 +237,7 @@ def _held_directories() -> cabc.Generator[cabc.Callable[..., int]]:
                 os.close(descriptor)
 
 
-def _cwd_link_is_absent(process: int) -> bool:
+def _cwd_link_is_absent(reader: ProcReader, process: int) -> bool:
     """Return whether the main thread has given up its filesystem context.
 
     The link is read, not followed: a working directory that was deleted still
@@ -195,67 +246,79 @@ def _cwd_link_is_absent(process: int) -> bool:
     Returns
     -------
     bool
-        Whether reading the link fails with ``ENOENT``.
+        ``True`` when reading the link fails with ``ENOENT``, ``False`` when it
+        reads. Any other failure is raised.
     """
     try:
-        os.readlink("cwd", dir_fd=process)
+        reader.read_link(process, "cwd")
     except FileNotFoundError:
         return True
-    except OSError:
-        return False
     return False
 
 
-def _every_thread_has_ended(process: int, hold: cabc.Callable[..., int]) -> bool:
+def _judge_threads(
+    reader: ProcReader, process: int, hold: cabc.Callable[..., int]
+) -> Liveness:
     """Judge the threads of an open process directory.
+
+    The kernel can end the ``task`` listing early, when the thread it has
+    reached goes away, so it is not taken to be complete.
 
     Returns
     -------
-    bool
-        Whether every thread the process has was seen to have ended, twice.
+    Liveness
+        ``ENDED`` when every thread the process has was seen to have ended,
+        twice.
     """
     listed = []
-    for tid in _thread_ids(hold("task", process)):
+    for tid in reader.list_directory(hold("task", process)):
         try:
             task = hold(f"task/{tid}", process)
         except _REAPED:
             continue
-        if _has_ended_thread(task) is False:
-            return False
+        if _has_ended_thread(reader, task) is False:
+            return Liveness.RUNNING
         listed.append(task)
-    threads = _thread_count(process)
-    again = [_has_ended_thread(task) for task in listed]
+    threads = _read_stat(reader, process).threads
+    again = [_has_ended_thread(reader, task) for task in listed]
     if False in again:
-        return False
+        return Liveness.RUNNING
     counted = again.count(True)
     # A process being released can report no threads at all.
-    return 0 < threads <= counted and _thread_count(process) <= counted
+    if 0 < threads <= counted and _read_stat(reader, process).threads <= counted:
+        return Liveness.ENDED
+    return Liveness.UNKNOWN
 
 
-def is_reaped(process: Path) -> bool:
-    """Return whether the process entry itself no longer exists.
+def judge_entry(process: Path, reader: ProcReader = KERNEL) -> Liveness:
+    """Say whether the process entry itself is still there.
+
+    Nothing about its threads is judged.
 
     Parameters
     ----------
     process : pathlib.Path
         Process entry.
+    reader : ProcReader
+        Reads of ``/proc``.
 
     Returns
     -------
-    bool
-        ``True`` only when looking it up reports that there is no such entry.
+    Liveness
+        ``ENDED`` only when looking it up reports that there is no such entry,
+        and otherwise ``UNKNOWN``.
     """
     try:
-        process.stat()
+        reader.look_up(process)
     except _REAPED:
-        return True
+        return Liveness.ENDED
     except OSError:
-        return False
-    return False
+        return Liveness.UNKNOWN
+    return Liveness.UNKNOWN
 
 
-def has_ended(process: Path) -> bool:
-    """Return whether ``process`` has exited, or is past the point of running.
+def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
+    """Judge whether ``process`` has exited, or is past the point of running.
 
     Every thread the process has must be one seen to have ended. A descriptor
     is held for the process and for each listed thread, and all is read through
@@ -283,17 +346,21 @@ def has_ended(process: Path) -> bool:
     ----------
     process : pathlib.Path
         Entry of a process whose working directory could not be resolved.
+    reader : ProcReader
+        Reads of ``/proc``.
 
     Returns
     -------
-    bool
-        ``False`` whenever that cannot be established.
+    Liveness
+        ``ENDED`` only when established. No failure to read escapes.
     """
     try:
-        with _held_directories() as hold:
+        with _held_directories(reader) as hold:
             entry = hold(process)
-            return _cwd_link_is_absent(entry) and _every_thread_has_ended(entry, hold)
+            if not _cwd_link_is_absent(reader, entry):
+                return Liveness.RUNNING
+            return _judge_threads(reader, entry, hold)
     except _REAPED:
-        return is_reaped(process)
+        return judge_entry(process, reader)
     except OSError, ValueError, IndexError:
-        return False
+        return Liveness.UNKNOWN

@@ -5,7 +5,6 @@ still readable and its ``cwd`` link is gone, which the detector once reported
 as uncertainty about every target.
 """
 
-import os
 import shutil
 import tempfile
 import typing as typ
@@ -24,8 +23,9 @@ from proc_exit_support import (
     write_exited,
 )
 
-from rust_cleanup import active_build, proc_exit
+from rust_cleanup import active_build
 from rust_cleanup.active_build import ProcInspectionError
+from rust_cleanup.proc_exit import KERNEL, Liveness, judge_process
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -66,7 +66,7 @@ def test_an_exited_process_protects_nothing(
         max_size=5,
     )
 )
-def test_one_thread_that_may_still_run_keeps_ituncertain(
+def test_one_thread_that_may_still_run_keeps_it_uncertain(
     others: list[Thread],
 ) -> None:
     """Certainty needs every thread dead or on its way out."""
@@ -105,7 +105,7 @@ def test_one_thread_that_may_still_run_keeps_ituncertain(
         "thread-not-listed",
     ],
 )
-def test_what_cannot_be_established_staysuncertain(
+def test_what_cannot_be_established_stays_uncertain(
     tmp_path: Path, damage: cabc.Callable[[Path], object]
 ) -> None:
     """A deleted directory, or anything unreadable or malformed, protects."""
@@ -120,7 +120,7 @@ def test_what_cannot_be_established_staysuncertain(
 
 
 def _failing(
-    error: BaseException, ran: list[Path], removing: Path | None = None
+    error: BaseException, ran: list[object], removing: Path | None = None
 ) -> cabc.Callable[..., typ.NoReturn]:
     """Return a stand-in for a read that fails with ``error``.
 
@@ -133,7 +133,7 @@ def _failing(
         The stand-in.
     """
 
-    def fail(path: Path, *_args: object, **_kwargs: object) -> typ.NoReturn:
+    def fail(path: object, *_args: object, **_kwargs: object) -> typ.NoReturn:
         """Note the call, remove the entry if asked, and fail."""
         ran.append(path)
         if removing is not None:
@@ -143,14 +143,14 @@ def _failing(
     return fail
 
 
-def test_a_cwd_that_may_not_be_read_staysuncertain(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_cwd_that_may_not_be_read_stays_uncertain(tmp_path: Path) -> None:
     """Another user's build is refused its link, which proves nothing."""
-    write_exited(tmp_path)
-    monkeypatch.setattr(os, "readlink", _failing(PermissionError(), []))
+    process = write_exited(tmp_path)
+    ran: list[object] = []
+    reader = KERNEL._replace(read_link=_failing(PermissionError(), ran))
 
-    assert uncertain_snapshot(tmp_path), "a refused link was taken for an exit"
+    assert judge_process(process, reader) is Liveness.UNKNOWN, "taken for an answer"
+    assert ran, "the link was not read"
 
 
 def test_a_process_reaped_before_its_name_is_read_is_gone(
@@ -158,7 +158,7 @@ def test_a_process_reaped_before_its_name_is_read_is_gone(
 ) -> None:
     """A pid that no longer exists holds nothing, whatever the read said."""
     process = write_exited(tmp_path)
-    ran: list[Path] = []
+    ran: list[object] = []
 
     failing = _failing(ProcessLookupError(), ran, process)
     monkeypatch.setattr(Path, "read_bytes", failing)
@@ -176,7 +176,7 @@ def test_a_failed_inspection_is_forgiven_only_once_the_entry_has_gone(
 ) -> None:
     """The detector keeps its uncertainty while the process is still there."""
     process = write_exited(tmp_path)
-    ran: list[Path] = []
+    ran: list[object] = []
 
     failing = _failing(ProcInspectionError(), ran, process if gone else None)
     monkeypatch.setattr(active_build, "read_process_command", failing)
@@ -187,37 +187,13 @@ def test_a_failed_inspection_is_forgiven_only_once_the_entry_has_gone(
     assert ran == [process], "the inspection was not made to fail"
 
 
-def test_a_process_reaped_while_it_is_judged_has_ended(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Its ``stat`` going away between the link and the threads is an exit."""
+def test_a_process_reaped_while_it_is_judged_has_ended(tmp_path: Path) -> None:
+    """Its entry going away between the reads is an exit."""
     process = write_exited(tmp_path, Thread())
-    ran: list[Path] = []
-
+    ran: list[object] = []
     failing = _failing(FileNotFoundError(), ran, process)
-    monkeypatch.setattr(os, "readlink", failing)
+    reader = KERNEL._replace(read_link=failing)
 
-    assert proc_exit.has_ended(process), "a reaped process was not judged ended"
-    assert ran == ["cwd"], "the link was not read"
+    assert judge_process(process, reader) is Liveness.ENDED, "not judged ended"
+    assert len(ran) == 1, "the link was not read"
     assert not process.exists(), "the entry was left"
-
-
-@pytest.mark.parametrize(
-    ("failure", "reaped"),
-    [(None, False), (FileNotFoundError, True), (PermissionError, False)],
-    ids=["present", "missing", "refused"],
-)
-def test_only_an_absent_entry_is_reaped(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    failure: type[OSError] | None,
-    *,
-    reaped: bool,
-) -> None:
-    """A refused lookup says nothing about whether the process has gone."""
-    process = write_exited(tmp_path)
-
-    if failure is not None:
-        monkeypatch.setattr(Path, "stat", _failing(failure(), []))
-
-    assert proc_exit.is_reaped(process) is reaped, "the lookup was misjudged"

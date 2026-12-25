@@ -235,11 +235,13 @@ Tests script the ports instead of patching module attributes.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process, and
-  `proc_exit.py` decides whether a process that could not be read has exited.
-  The second relies on kernel behaviour named in its docstring and must only
-  ever answer yes on positive evidence. Its real-process tests snapshot a table
-  linking to the processes they made, so the host's other builds do not reach
-  them.
+  `proc_exit.py` judges whether a process that could not be read has exited,
+  and answers `Liveness.ENDED`, `RUNNING` or `UNKNOWN`. It relies on kernel
+  behaviour named in its docstring and must only ever answer `ENDED` on
+  positive evidence; only that answer counts as gone. Its reads go through a
+  `ProcReader`, which tests replace to make one fail or to change a process
+  between two reads. Its real-process tests snapshot a table linking to the
+  processes they made, so the host's other builds do not reach them.
 - `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
   inspection from exclusive acquisition, `TreeLease` owns one held lease, and
   `FileIdentityGetter` re-reads a candidate's device and inode under the lease.

@@ -19,8 +19,6 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
-    import pytest
-
 PID = "123"
 PF_EXITING = 0x4
 # SIGKILL is signal 9, so bit 8 of a pending mask.
@@ -107,50 +105,73 @@ def uncertain_snapshot(proc_root: Path) -> bool:
 
 
 def around_the_counts(
-    monkeypatch: pytest.MonkeyPatch,
     first: cabc.Callable[[], object] = lambda: None,
     second: cabc.Callable[[], object] = lambda: None,
-) -> list[int]:
-    """Have the process change just before each count of its threads.
+    reader: proc_exit.ProcReader = proc_exit.KERNEL,
+) -> tuple[proc_exit.ProcReader, list[int]]:
+    """Return a reader that changes the process before each thread count.
+
+    The process's own ``stat`` is read only to count its threads. ``first`` runs
+    once the threads are listed and judged, ``second`` once they are judged
+    again.
 
     Returns
     -------
-    list[int]
-        The counts read, filled in as they are made.
+    tuple[proc_exit.ProcReader, list[int]]
+        The reader, and the counts it read, filled in as they are made.
     """
-    count = proc_exit._thread_count
     changes = [first, second]
+    entries: set[int] = set()
     counts: list[int] = []
 
-    def changed_first(entry: int) -> int:
-        """Make this count's change, then count.
+    def open_directory(path: str | Path, parent: int | None) -> int:
+        """Open, remembering which descriptor is the process's own.
 
         Returns
         -------
         int
-            The number of threads.
+            The descriptor.
         """
+        descriptor = reader.open_directory(path, parent)
+        entries.discard(descriptor)
+        if parent is None:
+            entries.add(descriptor)
+        return descriptor
+
+    def read_file(directory: int, name: str) -> bytes:
+        """Make this count's change, then read.
+
+        Returns
+        -------
+        bytes
+            The content.
+        """
+        if directory not in entries or name != "stat":
+            return reader.read_file(directory, name)
         changes.pop(0)()
-        counts.append(count(entry))
-        return counts[-1]
+        content = reader.read_file(directory, name)
+        counts.append(int(content.rpartition(b")")[2].split()[17]))
+        return content
 
-    monkeypatch.setattr(proc_exit, "_thread_count", changed_first)
-    return counts
+    hooked = reader._replace(open_directory=open_directory, read_file=read_file)
+    return hooked, counts
 
 
-def after_the_listing(
-    monkeypatch: pytest.MonkeyPatch,
-    change: cabc.Callable[[], object],
-    unlisted: frozenset[str] = frozenset(),
-) -> None:
-    """Have the process change once its threads are listed and judged.
+def listing_without(
+    unlisted: frozenset[str], reader: proc_exit.ProcReader = proc_exit.KERNEL
+) -> proc_exit.ProcReader:
+    """Return a reader whose listing leaves ``unlisted`` threads out.
 
-    ``unlisted`` threads exist but are left out of the listing, as the kernel
-    leaves out those after a thread that went away while it was listing.
-    ``change`` runs just before the threads are first counted.
+    The kernel leaves out those after a thread that went away while it was
+    listing.
+
+    Returns
+    -------
+    proc_exit.ProcReader
+        The reader.
     """
-    list_threads = proc_exit._thread_ids
-    around_the_counts(monkeypatch, first=change)
-    monkeypatch.setattr(
-        proc_exit, "_thread_ids", lambda entry: list_threads(entry) - unlisted
+    return reader._replace(
+        list_directory=lambda directory: [
+            name for name in reader.list_directory(directory) if name not in unlisted
+        ]
     )

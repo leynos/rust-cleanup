@@ -26,7 +26,7 @@ from pathlib import Path
 
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
-from rust_cleanup.proc_exit import has_ended
+from rust_cleanup.proc_exit import Liveness, judge_process
 
 # Cargo documents both spellings as the environment form of ``build.target-dir``.
 # A process may set either or both, so every one that is set names an output.
@@ -377,7 +377,7 @@ def read_process_location(process: Path) -> ProcessLocation | None:
         # removed. That leaves a named output unresolvable, so the detector
         # treats the process as uncertain rather than dropping it. An exited
         # one, not yet reaped, is gone.
-        if has_ended(process):
+        if judge_process(process) is Liveness.ENDED:
             return None
         raise ProcInspectionError from error
     command_line = raw_command_line.split(b"\0")
