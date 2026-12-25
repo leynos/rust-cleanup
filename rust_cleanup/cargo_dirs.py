@@ -18,7 +18,7 @@ import re
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_command import _cargo_subcommand
+from rust_cleanup.cargo_command import _builds_nothing, _cargo_subcommand
 from rust_cleanup.cargo_config import (
     CargoAliases,
     _configured_value,
@@ -319,7 +319,8 @@ def build_lease_units(
     Returns
     -------
     tuple[pathlib.Path, ...]
-        Distinct managed units in acquisition order.
+        Distinct managed units in acquisition order; none for a command that
+        builds nothing outside a workspace with no directory named.
 
     Raises
     ------
@@ -327,6 +328,8 @@ def build_lease_units(
         If the directories cannot be resolved.
     """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     context = _context(cwd, arguments, environment)
+    if _has_nothing_to_lease(context):
+        return ()
     directories = _directories_from_context(context)
     command_line = context.command_line
     target_names = [
@@ -351,6 +354,27 @@ def build_lease_units(
         *usual,
         *extra,
     ))
+
+
+def _has_nothing_to_lease(context: _ResolutionContext) -> bool:
+    """Report whether no tree exists for this invocation to write.
+
+    Returns
+    -------
+    bool
+        Whether the command builds nothing, there is no workspace, and no
+        option, variable or configuration names a directory.
+    """
+    if context.workspace is not None or not _builds_nothing(context.cargo_argv):
+        return False
+    named = (
+        *_named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS),
+        *_named_values(context, BUILD_DIR_OPTION, BUILD_DIR_ENVS),
+        *context.command_line.named_targets,
+        *context.command_line.named_builds,
+        *_configured_value(context.cwd, context.environment),
+    )
+    return all(setting is None for setting in named)
 
 
 def _without_command_line(context: _ResolutionContext) -> tuple[Path, ...]:

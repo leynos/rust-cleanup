@@ -435,3 +435,12 @@ readable and names no directory. An unreadable one costs only a log line, since
 
 Running `cargo config get` to resolve the values was rejected: it needs a
 nightly toolchain, and the launcher does not run Cargo before leasing.
+
+## Addendum: 2026-12-25 (nothing to lease)
+
+A version or help query outside a workspace names no tree, so it was refused
+and logged although it could write no build output. A closed set of Cargo
+commands that compile nothing now starts with no lease there, when no option,
+variable or configuration names a directory. The set is closed rather than
+inferred: `install` builds in a temporary directory, and an unknown subcommand
+may build.

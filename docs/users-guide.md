@@ -826,6 +826,13 @@ per-invocation registry override: participants must share one user, `HOME`, and
 `XDG_STATE_HOME`, and therefore one registry marker version. Do not run a
 launcher and a cleaner with different environments and expect protection.
 
+Some commands compile nothing: `cargo -V`, `--version`, `version`, `--list`,
+`help`, `-h`, `--help`, `search`, `new`, `init` and `login`. Outside a
+workspace, with no directory named by an option, the environment or
+configuration, the launcher starts them with no lease and reports no refusal.
+Inside a workspace they are leased as any other command. `install` and every
+command not listed are unchanged.
+
 ### How `--config` is read
 
 The launcher reads Cargo's `--config` as Cargo does. A value that names an

@@ -1,4 +1,4 @@
-"""Where Cargo's subcommand stands among its global options."""
+"""Read Cargo's subcommand past its global options, and what builds nothing."""
 
 import typing as typ
 
@@ -16,6 +16,10 @@ _GLOBAL_VALUE_OPTIONS = frozenset({
     "--target-dir",
     "--build-dir",
 })
+# The closed set of commands that compile nothing: these global flags, and these
+# builtin subcommands.
+_IDLE_FLAGS = frozenset({"-V", "--version", "--list", "-h", "--help"})
+_IDLE_SUBCOMMANDS = frozenset({"version", "help", "search", "new", "init", "login"})
 
 
 def _subcommand_index(arguments: cabc.Sequence[str]) -> int | None:
@@ -64,3 +68,20 @@ def _cargo_subcommand(arguments: cabc.Sequence[str]) -> str | None:
     """
     index = _subcommand_index(arguments)
     return None if index is None else arguments[index]
+
+
+def _builds_nothing(arguments: cabc.Sequence[str]) -> bool:
+    """Report whether Cargo's arguments select a command that compiles nothing.
+
+    A flag counts only before the subcommand, where it is Cargo's own.
+
+    Returns
+    -------
+    bool
+        Whether the invocation is in the closed set.
+    """
+    index = _subcommand_index(arguments)
+    before = arguments if index is None else arguments[:index]
+    if _IDLE_FLAGS.intersection(before):
+        return True
+    return index is not None and arguments[index] in _IDLE_SUBCOMMANDS
