@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval)
+Status: IN PROGRESS (approved by the desk on 2026-12-25)
 
 Branch: `roadmap-1-3-4`, created from `roadmap-1-2-2` at `f68e5e9`.
 
@@ -20,12 +20,16 @@ lines. Each of these boundaries refuses bad input. Today they are tested mostly
 with hand-picked examples. After this task, `make test` also searches them with
 Hypothesis, a library that generates inputs and shrinks a failing one to a
 small case. A maintainer who weakens one of these refusals sees a test fail.
-The cleaner's behaviour does not change.
+One behaviour changes (D4): the StatsD renderer writes every accepted value in
+full, where it lost digits of a float below `0.0001` and wrote negative zero as
+`-0`. Nothing else the cleaner does changes.
 
 ## Constraints
 
-- Tests only. No file under `rust_cleanup/`, `scripts/`, `tests/contracts/` or
-  `.github/` changes, and no dependency or tool pin changes.
+- Tests only, with one permitted production change (D4): `_format_number` in
+  `rust_cleanup/statsd_lines.py` and its import, at most 6 net lines. No other
+  file under `rust_cleanup/`, and nothing under `scripts/`, `tests/contracts/`
+  or `.github/`, changes. No dependency or tool pin changes.
 - `tests/test_pressure_cleanup.py`, `tests/test_scan_roots.py`, and the
   pressure, ordering and root-selection properties belong to roadmap 1.3.3.
 - Named examples and real file-system checks stay. No existing test is removed
@@ -41,7 +45,8 @@ The cleaner's behaviour does not change.
 The comparison base is `f68e5e9`. Lines are net (additions minus deletions),
 counted with `git diff --numstat f68e5e9...HEAD`, excluding `docs/execplans/`.
 
-- Production code, scripts, workflows, configuration: any change, stop.
+- Production code: anything beyond the D4 change, or over 6 net lines, stop.
+- Scripts, workflows, configuration: any change, stop.
 - Test files: more than 6 changed or added, stop.
 - Test code: more than 600 net lines, stop.
 - Documentation: more than 5 net lines (the roadmap checkbox), stop.
@@ -80,7 +85,8 @@ about 30% contingency.
 ## Progress
 
 - [x] (2026-12-25) Reconnaissance and draft plan.
-- [ ] Plan approved.
+- [x] (2026-12-25) Plan approved by the desk at `8845f38`.
+- [ ] D4 fix to the renderer, test first.
 - [ ] `EP-M1` configuration and state properties, with planted faults.
 - [ ] `EP-M2` telemetry properties and the `home` example, with planted faults.
 - [ ] `EP-M3` roadmap checkbox, outcomes, full gates.
@@ -124,15 +130,20 @@ here asserts about the sign of zero.
   failing-first stage in the usual sense. Each property is shown to fail
   against a copy of the production code with one planted fault. Date/Author:
   2026-12-25, implementer.
-- D4. Proposed, needs approval: the read-back property draws zero and finite
-  values from `0.0001` to `10**12`, which includes every value the emitter can
-  send; `1.2345678e-05` is kept as a named test marked `xfail(strict=True)`
-  whose reason states the truncation. A later fix turns it into a failure that
-  prompts removing the mark. The alternative is to fix `_format_number` under a
-  separate approval. Date/Author: 2026-12-25, implementer.
-- D5. Proposed, needs approval: record the shadowed-value behaviour and leave it
-  for the desk to raise separately; add no test for it. Date/Author:
-  2026-12-25, implementer.
+- D4. Decision: fix `_format_number` in this task, as its own commit, before
+  the read-back property: a named test seen failing, then
+  `format(Decimal(repr(value)), "f")`. The read-back property covers every
+  accepted finite value, with no lower floor. Negative zero is written `0` if
+  the same change allows it. Rationale: the docstring states the contract and
+  the code broke it, so an expected-failure marker would only record a defect
+  that costs one line to remove. No record from a sweep was affected, because
+  the emitter rounds to three places first. Date/Author: 2026-12-25, desk.
+- D5. Decision: record the shadowed-value behaviour and assert nothing about
+  it. Rejecting a shadowed value would make a configuration that loads today
+  fail, so the desk puts that to the user. Date/Author: 2026-12-25, desk.
+- D6. Decision: for each planted fault, also run the property with its
+  `@example` lines removed, and record which faults random data alone finds.
+  The unknown numeric field must be one of them. Date/Author: 2026-12-25, desk.
 
 ## Outcomes & retrospective
 
@@ -209,7 +220,7 @@ inventory in a lower layer.
 - `INV-render`: adding a field the renderer must refuse leaves its output
   unchanged, and a refused label reads `unset`.
 - `INV-written`: a written counter or timer value reads back as the input, over
-  the domain in D4.
+  every accepted finite value.
 
 ### Axioms (trusted, not verified here)
 
@@ -270,12 +281,13 @@ removed; the finiteness and bound check removed. Not covered: records that are
 not finish records or name an unknown operation (named examples); order of
 fields; the socket sink.
 
-`INV-written`, in the same module. A float with a drawn value in the D4 domain
-is written as a counter and as the duration, and `float()` of the written text
-equals it; examples include `0.1234567`. The two `@example` values `10**12` and
-`10**12 + 1` join the existing counter property. Planted faults: round to six
-decimals always; upper bound `<`. Not covered: values below `0.0001` (D4),
-exponent-free spelling over the whole domain (asserted only as "no `e`").
+`INV-written`, in the same module. A finite float from 0 to `10**12`,
+subnormals included, is written as a counter and as the duration; `float()` of
+the written text equals it, and the text holds no exponent and no sign.
+Examples include `0.1234567`, `5e-324`, `-0.0` and `float(10**12)`. The two
+`@example` values `10**12` and `10**12 + 1` join the existing counter property.
+Planted faults: format with six decimals; upper bound `<`; the former exponent
+branch. Not covered: integers, whose text is `str`.
 
 The default-roots gap gets one example in `tests/test_scan_root_lazy_home.py`:
 `select_scan_roots` with `home` as a function returns both built-in roots under
@@ -336,10 +348,10 @@ Gates run one at a time, in that order, with four test workers.
 
 ## Validation and acceptance
 
-- `make test` passes, with the one strict expected failure of D4.
+- `make test` passes.
 - Each planted fault above makes its named property fail.
-- `git diff --stat f68e5e9...HEAD` shows only `tests/`, `docs/roadmap.md` and
-  this plan.
+- `git diff --stat f68e5e9...HEAD` shows only `tests/`, `docs/roadmap.md`,
+  `rust_cleanup/statsd_lines.py` and this plan.
 
 ## Idempotence and recovery
 
@@ -358,3 +370,6 @@ No new interface or dependency.
 ## Revision note
 
 - 2026-12-25: first draft.
+- 2026-12-25: approved. D4 became a fix in this task, D5 goes to the user, and
+  D6 adds the random-data-only fault runs. The constraints, tolerances,
+  `INV-written` and acceptance changed to match.
