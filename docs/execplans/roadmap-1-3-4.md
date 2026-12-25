@@ -86,7 +86,10 @@ about 30% contingency.
 
 - [x] (2026-12-25) Reconnaissance and draft plan.
 - [x] (2026-12-25) Plan approved by the desk at `8845f38`.
-- [ ] D4 fix to the renderer, test first.
+- [x] (2026-12-25) D4 fixed. `test_a_tiny_value_keeps_every_digit` failed on
+  all three cases, then passed. `_format_number` also returned exact, unsigned,
+  exponent-free text for 400,000 floats across the accepted range, among them
+  `5e-324` (326 characters) and `float(10**12)`. Net production lines: 0.
 - [ ] `EP-M1` configuration and state properties, with planted faults.
 - [ ] `EP-M2` telemetry properties and the `home` example, with planted faults.
 - [ ] `EP-M3` roadmap checkbox, outcomes, full gates.
