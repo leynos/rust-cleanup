@@ -90,10 +90,10 @@ Counted against `roadmap-1-1-2`, excluding this file.
 
 ## Surprises & discoveries
 
-- (our own finding) With change time in the identity, unlinking one name of a
-  hard-linked pair made the other look changed. On the legacy layout the build
-  script unit holds such a pair, so an eligible kind would always have been
-  recorded `failed`. The removal witnesses deleted files directly, never
+- (implementation finding) With change time in the identity, unlinking one name
+  of a hard-linked pair made the other look changed. On the legacy layout the
+  build script unit holds such a pair, so an eligible kind would always have
+  been recorded `failed`. The removal witnesses deleted files directly, never
   through the protocol's checks, and so missed it.
 
 - (assessment) A build script run unit that loses a file under `out/` is never
