@@ -9,7 +9,11 @@ import re
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.lease_identity import LeaseIdentityError, canonical_path
+from rust_cleanup.lease_identity import (
+    LeaseIdentityError,
+    canonical_path,
+    host_failure,
+)
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.cargo_settings import _ConfiguredValue
@@ -98,14 +102,23 @@ def _resolve_if_possible(
     ``--config`` has already resolved every other. Cargo does not use it, so
     refusing would stop a build that is leased today: a configuration file's
     ``build-dir`` with a template this resolver does not expand, or a
-    ``target-dir`` through a symbolic link loop.
+    ``target-dir`` through a symbolic link loop. A host failure, such as
+    descriptor exhaustion, says nothing about the path, so it propagates rather
+    than narrow what is held.
 
     Returns
     -------
     pathlib.Path | None
         The directory, or ``None`` when it cannot be named.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the host, not the path, is the reason it cannot be resolved.
     """
     try:
         return _resolve_setting(setting, workspace, expand_template=expand_template)
-    except LeaseIdentityError:
+    except LeaseIdentityError as error:
+        if host_failure(error) is not None:
+            raise
         return None

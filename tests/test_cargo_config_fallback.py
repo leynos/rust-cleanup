@@ -1,14 +1,17 @@
 """Contracts for what is held besides the directories ``--config`` names."""
 
+import errno
+import os
 import stat
 import typing as typ
 
 import cargo_resolution_support as support
 import pytest
 
-from rust_cleanup import cargo_dirs
+from rust_cleanup import cargo_dirs, lease_identity
 from rust_cleanup.cargo_dirs import build_lease_units, resolve_build_directories
 from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_lock_targets import UnsafeStartError, Workload, lock_targets
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -87,6 +90,84 @@ def test_any_other_failure_of_the_fallback_propagates(
 
     with pytest.raises(LeaseIdentityError, match="cannot read"):
         build_lease_units(workspace, words, support.cargo_environment(tmp_path))
+
+
+def _workload_with_an_overridden_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> Workload:
+    """Override a configured directory whose resolution fails with ``code``.
+
+    Returns
+    -------
+    Workload
+        A build whose ``--config`` names another directory.
+    """
+    workspace = support.make_workspace(tmp_path / "ws")
+    support.write_config(workspace, "build.target-dir = 'from-file'\n")
+    real = lease_identity._resolve_once
+
+    def failing(path: Path) -> Path:
+        """Resolve any other path.
+
+        Returns
+        -------
+        pathlib.Path
+            The canonical path.
+
+        Raises
+        ------
+        OSError
+            For the configured directory.
+        """
+        if path.name == "from-file":
+            raise OSError(code, os.strerror(code))
+        return real(path)
+
+    monkeypatch.setattr(lease_identity, "_resolve_once", failing)
+    monkeypatch.chdir(workspace)
+    words = ("cargo", "build", "--config", "build.target-dir='named'")
+    return Workload(words, support.cargo_environment(tmp_path), workspace)
+
+
+@pytest.mark.parametrize("code", [errno.EMFILE, errno.EIO, errno.ENOMEM])
+def test_a_host_failure_never_narrows_what_is_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    """The host, not the path, failed, so the directory may well exist."""
+    workload = _workload_with_an_overridden_directory(tmp_path, monkeypatch, code)
+
+    with pytest.raises(UnsafeStartError):
+        lock_targets(workload)
+
+
+@pytest.mark.parametrize("code", [errno.EACCES, errno.ELOOP, errno.ENOTDIR])
+def test_an_unusable_overridden_path_still_leaves_the_build_leased(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    """The failure describes a path that Cargo will not use."""
+    workload = _workload_with_an_overridden_directory(tmp_path, monkeypatch, code)
+
+    units = build_lease_units(workload.cwd, workload.command, workload.environment)
+
+    assert workload.cwd / "named" in units, "the named directory was not leased"
+
+
+def test_a_host_failure_of_a_named_directory_refuses_the_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A looped target cannot be named; the build directory only failed now."""
+    workload = _workload_with_an_overridden_directory(
+        tmp_path, monkeypatch, errno.EMFILE
+    )
+    (workload.cwd / "loop").symlink_to("loop")
+    environment = {
+        **workload.environment,
+        "CARGO_TARGET_DIR": "loop/out",
+        "CARGO_BUILD_BUILD_DIR": "from-file",
+    }
+
+    with pytest.raises(UnsafeStartError):
+        lock_targets(Workload(("cargo", "build"), environment, workload.cwd))
 
 
 def _tree(root: Path) -> dict[str, tuple[int, int, int, int]]:
