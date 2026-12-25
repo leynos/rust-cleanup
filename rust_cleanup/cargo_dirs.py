@@ -18,12 +18,13 @@ import re
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.cargo_command import _cargo_subcommand
 from rust_cleanup.cargo_config import (
     CargoAliases,
     _configured_value,
     configured_aliases,
 )
-from rust_cleanup.cargo_overrides import _cargo_subcommand, command_line_config
+from rust_cleanup.cargo_overrides import command_line_config
 from rust_cleanup.cargo_settings import (
     BUILD_DIR_ENVS,
     BUILD_DIR_OPTION,

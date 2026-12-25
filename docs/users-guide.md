@@ -849,11 +849,15 @@ table sets `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`,
 `CARGO_BUILD_BUILD_DIR` or `CARGO_HOME`. The files are read again before the
 workload starts.
 
-This applies to a `--config` before the subcommand, or after a Cargo builtin,
-`clippy` or `nextest`. After any other external subcommand, such as
-`cargo deny --config deny.toml check`, the option may belong to that program:
-the launcher does not refuse over it, and leases whatever directories it can
-read from it beside the usual ones.
+This applies to every `--config`, including one after an external subcommand,
+because a tool such as `cargo llvm-cov` hands it on to Cargo. Another program's
+own file, such as the policy in `cargo deny --config deny.toml check`, names no
+directory and changes nothing; one that cannot be read is refused like any
+other.
+
+One limit is known: an `[env]` table in a configuration file under `.cargo` or
+`$CARGO_HOME` is not inspected. A directory variable set there moves only what
+Cargo's own subprocesses write, such as a nested build from a build script.
 
 ### Tell a refusal from the workload's status
 

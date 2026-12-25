@@ -215,32 +215,28 @@ def test_an_undecidable_config_is_refused_with_its_reason(
         ("nextest", "--config", "nope.toml"),
         ("-vC", ".", "test", "--config", "nope.toml"),
         ("--config", "nope.toml", "deny"),
+        ("llvm-cov", "--config", "nope.toml"),
+        ("deny", "--offline", "--config", "nope.toml", "check"),
     ],
-    ids=["builtin", "clippy", "nextest", "after-cluster", "before-external"],
+    ids=["builtin", "clippy", "nextest", "cluster", "before", "llvm-cov", "deny"],
 )
-def test_cargos_own_config_must_be_readable(
+def test_a_config_must_be_readable_wherever_it_stands(
     tmp_path: Path, workspace: Path, words: tuple[str, ...]
 ) -> None:
-    """A ``--config`` Cargo itself reads is strict wherever it stands."""
+    """An external subcommand may forward its ``--config`` to Cargo."""
     with pytest.raises(LeaseIdentityError, match="neither"):
         build_lease_units(
             workspace, ("cargo", *words), support.cargo_environment(tmp_path)
         )
 
 
-@pytest.mark.parametrize(
-    "value",
-    ["deny.toml", "missing.toml", "broken.toml", "including.toml"],
-)
-def test_another_programs_config_is_not_refused(
-    tmp_path: Path, workspace: Path, value: str
+def test_another_programs_readable_file_changes_nothing(
+    tmp_path: Path, workspace: Path
 ) -> None:
-    """After an external subcommand, ``--config`` may mean something else."""
+    """A ``cargo deny`` policy file names no directory, so the lease proceeds."""
     _write(workspace / "deny.toml", "[licenses]\nallow = ['ISC']\n")
-    _write(workspace / "broken.toml", "[build\n")
-    _write(workspace / "including.toml", "include = 'x.toml'\n")
     environment = support.cargo_environment(tmp_path)
-    words = ("cargo", "deny", "--offline", "--config", value, "check")
+    words = ("cargo", "deny", "--offline", "--config", "deny.toml", "check")
 
     units = build_lease_units(workspace, words, environment)
 
@@ -249,10 +245,10 @@ def test_another_programs_config_is_not_refused(
     )
 
 
-def test_what_another_programs_config_names_is_leased_too(
+def test_a_directory_named_after_an_external_subcommand_is_leased_too(
     tmp_path: Path, workspace: Path
 ) -> None:
-    """When unsure who reads it, hold both the usual and the named directory."""
+    """Both the usual and the named directory are held."""
     words = ("cargo", "other", "--config", "build.target-dir='named'")
     environment = support.cargo_environment(tmp_path)
 
@@ -260,7 +256,7 @@ def test_what_another_programs_config_names_is_leased_too(
     directories = resolve_build_directories(workspace, words, environment)
 
     assert {workspace / "named", workspace / "target"} <= set(units), "too few"
-    assert directories.target_dir == workspace / "target", "it was believed"
+    assert directories.target_dir == workspace / "named", "it was not believed"
 
 
 def test_a_config_file_edited_while_waiting_is_noticed(

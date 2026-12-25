@@ -424,13 +424,14 @@ and relative bases, each observed with real Cargo and repeated by
 decide: unparsable or unreadable input, `include`, an `[alias]` for the
 subcommand being run, and an `[env]` table naming a Cargo directory variable.
 
-Two choices keep this from narrowing protection:
+The directories that would be written without `--config` are leased as well as
+any it names, so reading it never narrows protection.
 
-- The directories that would be written without `--config` are leased as well
-  as any it names.
-- After an external subcommand other than `clippy` and `nextest`, the option may
-  be that program's own. It is never a reason to refuse there; what it names is
-  leased beside the usual directories.
+A `--config` after an external subcommand is read as strictly as any other. It
+may be that program's own, but a forwarder passes it to Cargo, and a lease on
+the usual directories alone would hide that. A `cargo deny` policy file is
+readable and names no directory. An unreadable one costs only a log line, since
+`--unleased-on-refusal` still starts it holding the usual locks.
 
 Running `cargo config get` to resolve the values was rejected: it needs a
 nightly toolchain, and the launcher does not run Cargo before leasing.

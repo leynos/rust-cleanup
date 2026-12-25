@@ -248,11 +248,11 @@ Tests script the ports instead of patching module attributes.
   `cargo_env.py` interprets the GNU `env` wrapper and `cargo_supervision.py`
   refuses shells and process wrappers that hide Cargo; `lease_identity.py`,
   `cargo_wrapper.py`, `cargo_config.py`, `cargo_overrides.py` (Cargo's
-  `--config`), `cargo_settings.py`, `cargo_workspace.py`, and `cargo_dirs.py`
-  resolve and normalize units; `cargo_workspace.py` refuses unreadable or
-  malformed manifests. `lease_launcher.py` is the build-side adapter,
-  `lease_handoff.py` validates and passes descriptors to the workload, and
-  `lease_lock.py` maps kernel `flock` outcomes.
+  `--config`), `cargo_command.py`, `cargo_settings.py`, `cargo_workspace.py`,
+  and `cargo_dirs.py` resolve and normalize units; `cargo_workspace.py` refuses
+  unreadable or malformed manifests. `lease_launcher.py` is the build-side
+  adapter, `lease_handoff.py` validates and passes descriptors to the workload,
+  and `lease_lock.py` maps kernel `flock` outcomes.
   `lease_handoff.listed_descriptors` returns the raw `RUST_CLEANUP_LEASE_FDS`
   entries without registry validation; the launcher uses that list for the
   marker collision check, so a descriptor the caller listed is refused as a

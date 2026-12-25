@@ -111,11 +111,11 @@ class CommandLineConfig:
     Attributes
     ----------
     target, build : _ConfiguredValue | None
-        The effective settings of Cargo's own values.
+        The effective settings.
     named_targets, named_builds : tuple[_ConfiguredValue, ...]
         Every directory any value names.
     aliases : frozenset[str]
-        ``[alias]`` keys of Cargo's own values.
+        ``[alias]`` keys of every value.
     """
 
     target: _ConfiguredValue | None = None
