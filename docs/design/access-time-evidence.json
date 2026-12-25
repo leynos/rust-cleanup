@@ -1,230 +1,223 @@
 {
-  "schema_version": 1,
-  "toolchains": ["1.99.1", "1.100.1"],
-  "note": "Fingerprint files whose time was renewed after a build backdated five days. A file Cargo creates anew has a new atime on any mount. output-* files, written by the per-unit layout only, are left out.",
-  "classes": {
-    "strict": {
-      "read": {
-        "atime": ["lib-probe"],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "build": {
-        "atime": ["bin-probe", "dep-bin-probe", "dep-lib-probe", "lib-probe"],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "check": {
-        "atime": ["bin-probe", "dep-bin-probe", "dep-lib-probe", "lib-probe"],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "test": {
-        "atime": [
-          "dep-lib-probe",
-          "dep-test-bin-probe",
-          "dep-test-lib-probe",
-          "lib-probe",
-          "test-bin-probe",
-          "test-lib-probe"
-        ],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "doc": {
-        "atime": ["doc-lib-probe", "doc-lib-probe.json"],
-        "mtime": ["doc-lib-probe", "doc-lib-probe.json", "invoked.timestamp"],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "edit": {
-        "atime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "mtime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "invoked.timestamp",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "lost-output": {
-        "atime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "mtime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "invoked.timestamp",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "cp-a": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "rewrite": {
-        "atime": [],
-        "mtime": ["lib-probe"],
-        "upstream_keeps": false,
-        "ours_keeps": true
-      }
-    },
-    "coalesced": {
-      "read": {
-        "atime": ["lib-probe"],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "build": {
-        "atime": ["bin-probe", "dep-bin-probe", "dep-lib-probe", "lib-probe"],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "check": {
-        "atime": ["bin-probe", "dep-bin-probe", "dep-lib-probe", "lib-probe"],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "test": {
-        "atime": [
-          "dep-lib-probe",
-          "dep-test-bin-probe",
-          "dep-test-lib-probe",
-          "lib-probe",
-          "test-bin-probe",
-          "test-lib-probe"
-        ],
-        "mtime": [],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "doc": {
-        "atime": ["doc-lib-probe", "doc-lib-probe.json"],
-        "mtime": ["doc-lib-probe", "doc-lib-probe.json", "invoked.timestamp"],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "edit": {
-        "atime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "mtime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "invoked.timestamp",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "lost-output": {
-        "atime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "mtime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "invoked.timestamp",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "cp-a": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "rewrite": {
-        "atime": [],
-        "mtime": ["lib-probe"],
-        "upstream_keeps": false,
-        "ours_keeps": true
-      }
-    },
-    "disabled": {
-      "read": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "build": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "check": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "test": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "doc": {
-        "atime": [],
-        "mtime": ["doc-lib-probe", "doc-lib-probe.json", "invoked.timestamp"],
-        "upstream_keeps": false,
-        "ours_keeps": true
-      },
-      "edit": {
-        "atime": ["dep-bin-probe", "dep-lib-probe"],
-        "mtime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "invoked.timestamp",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "lost-output": {
-        "atime": ["dep-bin-probe", "dep-lib-probe"],
-        "mtime": [
-          "bin-probe",
-          "bin-probe.json",
-          "dep-bin-probe",
-          "dep-lib-probe",
-          "invoked.timestamp",
-          "lib-probe",
-          "lib-probe.json"
-        ],
-        "upstream_keeps": true,
-        "ours_keeps": true
-      },
-      "cp-a": {"atime": [], "mtime": [], "upstream_keeps": false, "ours_keeps": false},
-      "rewrite": {
-        "atime": [],
-        "mtime": ["lib-probe"],
-        "upstream_keeps": false,
-        "ours_keeps": true
-      }
-    }
+ "schema_version": 2,
+ "toolchains": ["1.99.1", "1.100.1"],
+ "note": "Fingerprint files of each scenario five days after a build: all of them, and those whose time was renewed. A file is named <profile>/<unit>/<file>, the unit for the file Cargo names after its target, so no hash appears. Only the per-unit layout writes output-* files. A file Cargo creates anew has a new atime on any mount.",
+ "classes": {
+  "strict": {
+   "read": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/lib-probe/lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "build": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/output-lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "check": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/output-lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "test": {
+    "files": ["debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe", "debug/test-bin-probe/dep-test-bin-probe", "debug/test-bin-probe/invoked.timestamp", "debug/test-bin-probe/output-test-bin-probe", "debug/test-bin-probe/test-bin-probe", "debug/test-bin-probe/test-bin-probe.json", "debug/test-lib-probe/dep-test-lib-probe", "debug/test-lib-probe/invoked.timestamp", "debug/test-lib-probe/output-test-lib-probe", "debug/test-lib-probe/test-lib-probe", "debug/test-lib-probe/test-lib-probe.json"],
+    "atime": ["debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/output-lib-probe", "debug/test-bin-probe/dep-test-bin-probe", "debug/test-bin-probe/output-test-bin-probe", "debug/test-bin-probe/test-bin-probe", "debug/test-lib-probe/dep-test-lib-probe", "debug/test-lib-probe/output-test-lib-probe", "debug/test-lib-probe/test-lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "doc": {
+    "files": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json", "debug/doc-lib-probe/invoked.timestamp"],
+    "atime": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json"],
+    "mtime": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json", "debug/doc-lib-probe/invoked.timestamp"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "edit": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "lost-output": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "cp-a": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "rewrite": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": ["debug/lib-probe/lib-probe"],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   },
+   "new-entry": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   }
+  },
+  "coalesced": {
+   "read": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/lib-probe/lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "build": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/output-lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "check": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/output-lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "test": {
+    "files": ["debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe", "debug/test-bin-probe/dep-test-bin-probe", "debug/test-bin-probe/invoked.timestamp", "debug/test-bin-probe/output-test-bin-probe", "debug/test-bin-probe/test-bin-probe", "debug/test-bin-probe/test-bin-probe.json", "debug/test-lib-probe/dep-test-lib-probe", "debug/test-lib-probe/invoked.timestamp", "debug/test-lib-probe/output-test-lib-probe", "debug/test-lib-probe/test-lib-probe", "debug/test-lib-probe/test-lib-probe.json"],
+    "atime": ["debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/output-lib-probe", "debug/test-bin-probe/dep-test-bin-probe", "debug/test-bin-probe/output-test-bin-probe", "debug/test-bin-probe/test-bin-probe", "debug/test-lib-probe/dep-test-lib-probe", "debug/test-lib-probe/output-test-lib-probe", "debug/test-lib-probe/test-lib-probe"],
+    "mtime": [],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "doc": {
+    "files": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json", "debug/doc-lib-probe/invoked.timestamp"],
+    "atime": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json"],
+    "mtime": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json", "debug/doc-lib-probe/invoked.timestamp"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "edit": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "lost-output": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "cp-a": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "rewrite": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": ["debug/lib-probe/lib-probe"],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   },
+   "new-entry": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   }
+  },
+  "disabled": {
+   "read": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "build": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "check": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "test": {
+    "files": ["debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe", "debug/test-bin-probe/dep-test-bin-probe", "debug/test-bin-probe/invoked.timestamp", "debug/test-bin-probe/output-test-bin-probe", "debug/test-bin-probe/test-bin-probe", "debug/test-bin-probe/test-bin-probe.json", "debug/test-lib-probe/dep-test-lib-probe", "debug/test-lib-probe/invoked.timestamp", "debug/test-lib-probe/output-test-lib-probe", "debug/test-lib-probe/test-lib-probe", "debug/test-lib-probe/test-lib-probe.json"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "doc": {
+    "files": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json", "debug/doc-lib-probe/invoked.timestamp"],
+    "atime": [],
+    "mtime": ["debug/doc-lib-probe/doc-lib-probe", "debug/doc-lib-probe/doc-lib-probe.json", "debug/doc-lib-probe/invoked.timestamp"],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   },
+   "edit": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/dep-bin-probe", "debug/lib-probe/dep-lib-probe"],
+    "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "lost-output": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": ["debug/bin-probe/dep-bin-probe", "debug/lib-probe/dep-lib-probe"],
+    "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "upstream_keeps": true,
+    "ours_keeps": true
+   },
+   "cp-a": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": false
+   },
+   "rewrite": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": ["debug/lib-probe/lib-probe"],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   },
+   "new-entry": {
+    "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
+    "atime": [],
+    "mtime": [],
+    "upstream_keeps": false,
+    "ours_keeps": true
+   }
   }
+ }
 }

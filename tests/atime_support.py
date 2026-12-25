@@ -14,6 +14,7 @@ import typing as typ
 from pathlib import Path
 
 import cargo_witness_support as support
+from cargo_witness_profile import layout_of
 
 from rust_cleanup import artefact_contracts as contracts
 
@@ -26,6 +27,7 @@ ROOT = Path(__file__).parents[1]
 RECORD = json.loads((ROOT / "docs/design/access-time-evidence.json").read_text("utf-8"))
 BACKDATE_DAYS = 5
 LIMIT_DAYS = 2
+_LIBRARY = "debug/lib-probe/lib-probe"
 
 
 def classify_sources(mount_id: int, mountinfo: str, flags: int) -> tuple[str, str]:
@@ -85,23 +87,58 @@ def classify(directory: Path) -> tuple[str, str]:
     return classify_sources(mount_id, mountinfo, flags)
 
 
-def fingerprints(target: Path) -> dict[str, list[Path]]:
-    """List the fingerprint files of each unit kind, in either layout.
+def fingerprints(target: Path) -> dict[str, Path]:
+    """List every fingerprint file of either layout under a name free of hashes.
+
+    A unit is named for the file Cargo names after its target, such as
+    ``lib-probe``; a file is ``<profile>/<unit>/<file>``.
 
     Returns
     -------
-    dict[str, list[Path]]
-        By the fingerprint directory's kind file, such as ``lib-probe``.
+    dict[str, Path]
+        Each file by that name.
+
+    Raises
+    ------
+    ValueError
+        If two files would have one name.
     """
-    found: dict[str, list[Path]] = {}
+    found: dict[str, Path] = {}
     directories = [
         *target.glob("*/.fingerprint/*"),
         *target.glob("*/build/*/*/fingerprint"),
     ]
     for directory in directories:
-        for path in directory.iterdir():
-            found.setdefault(path.name, []).append(path)
+        files = sorted(directory.iterdir())
+        unit = "+".join(
+            path.name
+            for path in files
+            if not path.name.startswith(("dep-", "output-", "invoked."))
+            and path.suffix != ".json"
+        )
+        profile = directory.relative_to(target).parts[0]
+        for path in files:
+            name = f"{profile}/{unit}/{path.name}"
+            if name in found:
+                msg = f"two fingerprint files are {name}: {found[name]}, {path}"
+                raise ValueError(msg)
+            found[name] = path
     return found
+
+
+def own_directories(fingerprint: Path) -> list[Path]:
+    """List the directories of one unit alone, given its fingerprint directory.
+
+    Returns
+    -------
+    list[Path]
+        The fingerprint directory in the legacy layout; the unit directory and
+        its subdirectories in the per-unit layout.
+    """
+    if fingerprint.name != "fingerprint":
+        return [fingerprint]
+    unit = fingerprint.parent
+    return [unit, *(path for path in unit.iterdir() if path.is_dir())]
 
 
 def times(target: Path) -> dict[Path, tuple[int, int]]:
@@ -114,8 +151,7 @@ def times(target: Path) -> dict[Path, tuple[int, int]]:
     """
     return {
         path: (path.stat().st_atime_ns, path.stat().st_mtime_ns)
-        for paths in fingerprints(target).values()
-        for path in paths
+        for path in fingerprints(target).values()
     }
 
 
@@ -138,27 +174,39 @@ def observe(target: Path) -> dict[str, typ.Any]:
     Returns
     -------
     dict[str, typ.Any]
-        Names whose ``atime`` or ``mtime`` moved, and the two decisions for the
-        library's units together.
+        Every fingerprint file, those whose ``atime`` or ``mtime`` moved, and
+        the two decisions for the library's units together. Ours also counts
+        the modification times of the units' own directories (design §11.2).
     """
     recent = time.time() - LIMIT_DAYS * contracts.SECONDS_PER_DAY
     found = fingerprints(target)
-    stats = {name: [p.stat() for p in paths] for name, paths in found.items()}
-    # ``cargo doc`` alone writes no ``lib`` unit for the package itself.
-    unit = found.get("lib-probe") or found["doc-lib-probe"]
-    library = [p.stat() for p in unit[0].parent.iterdir()]
+    stats = {name: path.stat() for name, path in found.items()}
     moved = {
         field: sorted(
             name
             for name, seen in stats.items()
-            if any(getattr(s, f"st_{field}") > recent for s in seen)
+            if getattr(seen, f"st_{field}") > recent
         )
         for field in ("atime", "mtime")
     }
-    return moved | {
-        "upstream_keeps": any(s.st_atime > recent for s in library),
-        "ours_keeps": any(max(s.st_atime, s.st_mtime) > recent for s in library),
-    }
+    # ``cargo doc`` alone writes no ``lib`` unit for the package itself.
+    kinds = {name.split("/")[1] for name in found}
+    kind = "lib-probe" if "lib-probe" in kinds else "doc-lib-probe"
+    library = [name for name in found if name.split("/")[1] == kind]
+    directories = {d for n in library for d in own_directories(found[n].parent)}
+    use = contracts.UseEvidence(
+        tuple((stats[n].st_atime, stats[n].st_mtime) for n in library),
+        tuple(directory.stat().st_mtime for directory in directories),
+    )
+    last_used = use.last_used
+    return (
+        {"files": sorted(found)}
+        | moved
+        | {
+            "upstream_keeps": any(stats[n].st_atime > recent for n in library),
+            "ours_keeps": last_used is not None and last_used > recent,
+        }
+    )
 
 
 def _no_op(command: str, crate: Crate, target: Path) -> Path:
@@ -173,6 +221,22 @@ def _no_op(command: str, crate: Crate, target: Path) -> Path:
     return target
 
 
+def _new_entry(_: Crate, target: Path) -> Path:
+    """Add and remove an entry of the library's fingerprint directory.
+
+    Only the directory's ``mtime`` moves: it alone can keep the unit.
+
+    Returns
+    -------
+    Path
+        The target to observe.
+    """
+    entry = fingerprints(target)[_LIBRARY].with_name("entry")
+    entry.touch()
+    entry.unlink()
+    return target
+
+
 def _read(_: Crate, target: Path) -> Path:
     """Read one fingerprint file.
 
@@ -181,7 +245,7 @@ def _read(_: Crate, target: Path) -> Path:
     Path
         The target to observe.
     """
-    fingerprints(target)["lib-probe"][0].read_bytes()
+    fingerprints(target)[_LIBRARY].read_bytes()
     return target
 
 
@@ -193,7 +257,7 @@ def _rewrite(_: Crate, target: Path) -> Path:
     Path
         The target to observe.
     """
-    path = fingerprints(target)["lib-probe"][0]
+    path = fingerprints(target)[_LIBRARY]
     with path.open("r+b") as stream:
         stream.write(b"0")
     return target
@@ -249,7 +313,27 @@ SCENARIOS: dict[str, tuple[str, cabc.Callable[[Crate, Path], Path]]] = {
     "lost-output": ("build", functools.partial(_build_after, _lose_output)),
     "cp-a": ("build", _copy),
     "rewrite": ("build", _rewrite),
+    "new-entry": ("build", _new_entry),
 }
+
+
+def expected(mount_class: str, scenario: str, layout: str) -> dict[str, typ.Any]:
+    """Read one record as it applies to a layout.
+
+    Returns
+    -------
+    dict[str, typ.Any]
+        The record; only the per-unit layout writes ``output-*`` files.
+    """
+    record = RECORD["classes"][mount_class][scenario]
+    if layout == "per-unit":
+        return record
+    return {
+        field: [n for n in value if not n.rsplit("/")[-1].startswith("output-")]
+        if isinstance(value, list)
+        else value
+        for field, value in record.items()
+    }
 
 
 def check_records(path: Path, toolchain: Toolchain, mount_class: str) -> None:
@@ -268,10 +352,9 @@ def check_records(path: Path, toolchain: Toolchain, mount_class: str) -> None:
         crate = support.Crate.create(directory, toolchain)
         crate.cargo(prepare)
         backdate(crate.path)
-        seen = observe(act(crate, crate.path / "target"))
-        for field in ("atime", "mtime"):
-            seen[field] = [n for n in seen[field] if not n.startswith("output-")]
-        if seen != RECORD["classes"][mount_class][name]:
+        target = act(crate, crate.path / "target")
+        layout, seen = layout_of(target / "debug"), observe(target)
+        if seen != expected(mount_class, name, layout):
             differing[name] = seen
         shutil.rmtree(directory)
     if differing:

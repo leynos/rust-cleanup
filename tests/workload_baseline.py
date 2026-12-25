@@ -10,9 +10,12 @@ build script run units, which partial cleanup preserves.
 """
 
 import argparse
+import collections
 import datetime as dt
 import json
+import math
 import os
+import platform
 import resource
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs this script as the measured child.
@@ -22,18 +25,22 @@ import time
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import cli
+from rust_cleanup import cli, render
 from rust_cleanup.config_loading import default_config_path, load_config
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.config import CleanupConfig
+    from rust_cleanup.diagnostics import CleanupOutcome
+    from rust_cleanup.run import CleanupRun
 
 ROOT = Path(__file__).parents[1]
 RECORD = ROOT / "docs/design/cleanup-baseline.json"
 WORK = ROOT / "build/baseline"
 AGE_DAYS = 30
-# Targets and files per target; the default takes about a minute in all.
-SIZES = {"default": (400, 250), "large": (2000, 500)}
+# Targets and files per target. Removal is durable, so a busy disk takes many
+# minutes for one default run.
+SIZES = {"default": (100, 250), "large": (2000, 500)}
+REPEATS = 3
 _REMOVALS = {"os.remove", "os.rmdir", "shutil.rmtree"}
 
 
@@ -114,6 +121,24 @@ def build_script_share(target: Path) -> float:
     return sum(size(unit) for unit in units) / total if total else 0.0
 
 
+def outcome_counts(outcome: CleanupOutcome) -> dict[str, int]:
+    """Count what became of each target, by reason.
+
+    Returns
+    -------
+    dict[str, int]
+        ``deleted``, each preserve reason, each reason a planned deletion was
+        not attempted, ``omitted`` ones, and ``failed`` deletions.
+    """
+    counts = collections.Counter(outcome.protection_reasons)
+    for filesystem in outcome.filesystems:
+        counts["deleted"] += filesystem.deleted
+        counts.update(item.decision for item in filesystem.unprocessed)
+        counts["failed"] += filesystem.failed
+    counts.update(f"omitted: {item.reason}" for item in outcome.omissions)
+    return {name: count for name, count in sorted(counts.items()) if count}
+
+
 def _measure(tree: Path) -> None:
     """Sweep ``tree`` in this process and print what an audit hook saw."""
     seen = {"planning_scans": 0, "process_scans": 0}
@@ -132,12 +157,25 @@ def _measure(tree: Path) -> None:
         elif removal and not first:
             first.append(time.monotonic() - started)
 
+    outcomes: dict[str, int] = {}
+    modes: list[str] = []
+    rendered = render.render_outcome
+
+    def capture(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -> None:
+        """Keep the sweep's own account, then print it as usual."""
+        outcomes.update(outcome_counts(outcome))
+        modes.extend(item.selected_mode.value for item in outcome.filesystems)
+        rendered(run, outcome, verbose=verbose)
+
+    render.render_outcome = capture  # ty: ignore[invalid-assignment] - same signature.
     sys.addaudithook(hook)
     status = cli.main([str(tree)])
     seconds = time.monotonic() - started
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     result = seen | {
         "status": status,
+        "outcomes": outcomes,
+        "modes": modes,
         "seconds_to_first_removal": round(first[0], 3) if first else None,
         "seconds_total": round(seconds, 3),
         "peak_rss_kib": peak,
@@ -145,13 +183,35 @@ def _measure(tree: Path) -> None:
     sys.stdout.write("\n" + json.dumps(result) + "\n")
 
 
-def run(size: str) -> dict:
+def context(directory: Path) -> dict[str, typ.Any]:
+    """Describe what a measurement ran on without identifying the machine.
+
+    Returns
+    -------
+    dict[str, typ.Any]
+        Kernel series, filesystem type, CPU count, and memory rounded to a
+        power of two.
+    """
+    device = directory.stat().st_dev
+    number = f"{os.major(device)}:{os.minor(device)}"
+    table = Path("/proc/self/mountinfo").read_text("utf-8")
+    entry = next(line for line in table.splitlines() if line.split()[2] == number)
+    gib = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    return {
+        "kernel": ".".join(platform.release().split(".")[:2]),
+        "filesystem": entry.split(" - ")[1].split()[0],
+        "cpus": os.cpu_count(),
+        "memory_gib": 2 ** round(math.log2(gib)),
+    }
+
+
+def _sweep_once(size: str) -> dict:
     """Generate, sweep, and remove one workload.
 
     Returns
     -------
     dict
-        The observation to append.
+        What the measured child saw.
     """
     targets, files = SIZES[size]
     WORK.mkdir(parents=True, exist_ok=True)
@@ -167,19 +227,31 @@ def run(size: str) -> dict:
             check=True,
             env=private,
             text=True,
-            timeout=1800,
+            timeout=3600,
         ).stdout
-        left = sum((p / "target").exists() for p in tree.glob("project-*"))
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    observed = json.loads(output.strip().splitlines()[-1])
+    return json.loads(output.strip().splitlines()[-1])
+
+
+def run(size: str) -> dict:
+    """Measure one workload ``REPEATS`` times.
+
+    Returns
+    -------
+    dict
+        The observation to append.
+    """
+    targets, files = SIZES[size]
+    runs = [_sweep_once(size) for _ in range(REPEATS)]
     return {
         "date": dt.datetime.now(dt.UTC).date().isoformat(),
         "size": size,
         "targets": targets,
         "files_per_target": files,
-        "targets_removed": targets - left,
-        **observed,
+        "context": context(WORK),
+        "repeats": len(runs),
+        "runs": runs,
     }
 
 

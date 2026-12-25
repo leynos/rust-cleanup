@@ -1,18 +1,65 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "records": [
     {
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "size": "default",
-      "targets": 400,
+      "targets": 100,
       "files_per_target": 250,
-      "targets_removed": 365,
-      "planning_scans": 4009,
-      "process_scans": 401,
-      "status": 0,
-      "seconds_to_first_removal": 4.21,
-      "seconds_total": 59.85,
-      "peak_rss_kib": 29996
+      "context": {
+        "kernel": "6.6",
+        "filesystem": "xfs",
+        "cpus": 32,
+        "memory_gib": 64
+      },
+      "repeats": 3,
+      "runs": [
+        {
+          "planning_scans": 1018,
+          "process_scans": 101,
+          "status": 3,
+          "outcomes": {
+            "active-build": 3,
+            "deleted": 97
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 29.533,
+          "seconds_total": 128.772,
+          "peak_rss_kib": 32712
+        },
+        {
+          "planning_scans": 1018,
+          "process_scans": 101,
+          "status": 3,
+          "outcomes": {
+            "active-build": 24,
+            "deleted": 76
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 4.582,
+          "seconds_total": 245.539,
+          "peak_rss_kib": 34924
+        },
+        {
+          "planning_scans": 1018,
+          "process_scans": 101,
+          "status": 3,
+          "outcomes": {
+            "active-build": 13,
+            "deleted": 87
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 27.244,
+          "seconds_total": 789.399,
+          "peak_rss_kib": 38948
+        }
+      ]
     }
   ]
 }

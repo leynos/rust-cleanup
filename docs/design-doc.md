@@ -1162,6 +1162,9 @@ reproduced by the `mount-witness` workflow):
 - A file rewritten without being read keeps its old `atime`; cargo-sweep's
   rule would take it and this design's keeps it. A copy that preserves times
   looks as old as its source.
+- A file added to or removed from a unit's own directory, with no fingerprint
+  file read or written, moves only that directory's `mtime`. The last-use rule
+  counts it and cargo-sweep's rule does not.
 - A dry run leaves the times of a marked target alone. One admitted through the
   partial-output fallback has some access times renewed today, which roadmap
   2.1.2 has to stop.

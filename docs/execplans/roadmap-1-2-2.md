@@ -161,6 +161,16 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
   scenario.
 - (2026-12-24) The first baseline: 400 targets of 250 files, 4009 planning
   scans, 401 process scans. Times vary widely with host load.
+- (2026-12-25) That first run left 35 of 400 targets, and it was not a deletion
+  failure. Run again on the same code, every kept target was protected as
+  `active-build`. No build worked in the generated tree: a build process
+  elsewhere that cannot be inspected leaves a snapshot uncertain, which the
+  sweep reports under that reason, and 2 of 100 snapshots on the busy host were
+  uncertain.
+- (2026-12-25) Since durable removal (#87), one 250-file target takes about ten
+  seconds to remove on the same loaded XFS disk.
+- (2026-12-25) The first dry-run witness passed when the target was protected
+  and nothing was planned: it only looked for the path.
 
 ## Decision log
 
@@ -216,6 +226,16 @@ Desk decisions, 2026-12-24.
   Reasons: the reading above added 49 lines, to 931, and each addition closes a
   real gap (a claim in a test name or in the verification plan that nothing
   checked); the remainder is room for one assessment round.
+- D16. (2026-12-25, desk) First assessment, all findings taken. The last-use
+  decision now counts the unit's own directories. The access-time record names
+  each file by profile, unit, and file. The pruning witness removes a whole
+  unit and compares every surviving path. The dry-run witness requires a line
+  only an admitted target gets. The default baseline workload falls from 400 to
+  100 targets, because removal is now durable and one run of 400 took about an
+  hour on a loaded XFS disk, and three repeats are recorded. The test-code
+  limit for `EP-M2` is 1,200; it stands at 1,200. `EP-M2` now touches 14 files
+  against 12, pending a decision: the pruning witness and the removal witness
+  share one helper, which the duplication gate requires.
 
 ## Outcomes & retrospective
 
@@ -278,7 +298,11 @@ change access time.
 - INV-ATIME: for each filesystem and option, the records state whether a read,
   a no-op `build`, `check`, `test`, and `doc`, and a rebuild refresh each
   fingerprint file's `atime` and `mtime`. Run on 1.99.1 (legacy) and 1.100.1
-  (per-unit). Each row is asserted as booleans, not times.
+  (per-unit). Each row is asserted as booleans, not times. A file is recorded as
+  `<profile>/<unit>/<file>`, the unit named for the file Cargo names after its
+  target, so no hash appears; every file is listed, `output-*` included. One
+  record serves both layouts, and the legacy comparison drops `output-*`, which
+  only the per-unit layout writes.
 - INV-MOUNT: a test implementation of design §11.7 (mount ID from `fdinfo`,
   `mountinfo` entry, `statvfs` cross-check) names the class on each mount, bind
   mount, and subvolume, including a `noatime` bind of a `relatime` filesystem.
@@ -288,9 +312,10 @@ change access time.
 - INV-WRITTEN: after backdating a built unit five days, each of these is run and
   recorded with both rules' decisions: no-op build, rebuild after a source
   edit, rebuild after deleting an output, and a copy with `cp -a` (which
-  preserves old times). The record says, per mount class, whether any child's
-  `atime` is new. The probe case (rewrite without read) is the positive control
-  that the two rules can disagree.
+  preserves old times), and an entry added to and removed from the unit's
+  fingerprint directory, which only the last-use rule counts. The record says,
+  per mount class, whether any child's `atime` is new. The probe case (rewrite
+  without read) is the positive control that the two rules can disagree.
 - INV-NOATIME: the records say what a `noatime` mount means. `atime` never moves
   there, so the access-time rule says nothing about use and the last-use rule
   reduces to `mtime`. A no-op build, which only reads, is recorded with both
@@ -306,8 +331,13 @@ change access time.
 - INV-BASELINE: a child process runs today's sweep on the generated tree under
   an audit hook that counts directory scans (planning walks, and `/proc` scans
   as process snapshots) and records the time of the first removal; peak memory
-  is the child's maximum resident size. The record is checked for shape only. A
-  test shows the harness refusing a configuration that names another root.
+  is the child's maximum resident size. It keeps the sweep's own outcome, so
+  every target is counted under a reason. A record holds three repeats and what
+  they ran on: kernel series, filesystem type, CPU count, and memory rounded to
+  a power of two, nothing that identifies the machine. The default suite checks
+  the record's shape, that every target is accounted for, and that no deletion
+  failed. A test shows the harness refusing a configuration that names another
+  root.
 
 Not proved: other operating systems; network and overlay filesystems; how often
 real agent workloads meet the just-written case; latency of an inventory that

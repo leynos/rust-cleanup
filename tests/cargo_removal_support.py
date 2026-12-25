@@ -10,6 +10,9 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs cp to keep hard links.
 import typing as typ
 
+import removal_harness as harness
+from cargo_witness_profile import lock_names
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -141,6 +144,31 @@ def units(profile: Path) -> list[Unit]:
             members = tuple(sorted(_files(unit)))
             found.append(Unit(name, unit / "fingerprint", members))
     return found
+
+
+def remove_whole(profile: Path, unit: Unit) -> tuple[set[str], bool]:
+    """Remove every file of one unit as the protocol does.
+
+    Returns
+    -------
+    tuple[set[str], bool]
+        What went, relative to the profile, and whether it held a link group.
+
+    Raises
+    ------
+    RuntimeError
+        If the protocol stopped before the whole unit was gone.
+    """
+    names = [str(path.relative_to(profile)) for path in unit.members]
+    with harness.held_unit(profile, profile, lock_names(profile)) as held:
+        members = {n: harness.identity(n, held.directory) for n in names}
+        removed = harness.remove_members(
+            held, members, fingerprint=str(unit.fingerprint.relative_to(profile))
+        )
+    if sorted(removed) != sorted(names):
+        msg = f"stopped in {unit.kind}: removed {removed} of {names}"
+        raise RuntimeError(msg)
+    return set(names), len({m.inode for m in members.values()}) < len(members)
 
 
 def builds(crate: Crate, command: tuple[str, ...] = BUILD) -> bool:

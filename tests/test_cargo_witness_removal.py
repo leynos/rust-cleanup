@@ -120,18 +120,8 @@ def test_the_protocol_removes_every_eligible_unit_completely(
         found = _workspace(row, crate, command)
         profile = crate.profile()
         for unit in _eligible(row, found):
-            names = [str(path.relative_to(profile)) for path in unit.members]
-            with harness.held_unit(profile, profile, lock_names(profile)) as held:
-                members = {n: harness.identity(n, held.directory) for n in names}
-                linked |= len({m.inode for m in members.values()}) < len(members)
+            linked |= removal.remove_whole(profile, unit)[1]
 
-                removed = harness.remove_members(
-                    held,
-                    members,
-                    fingerprint=str(unit.fingerprint.relative_to(profile)),
-                )
-
-            assert sorted(removed) == sorted(names), f"stopped in {unit.kind}"
             assert removal.builds(crate, command), unit.kind
 
     # The legacy build script unit holds a hard-linked pair: keep it covered.
