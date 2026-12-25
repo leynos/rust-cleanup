@@ -82,11 +82,11 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 1,000   |
+| Test and harness | 600     | 1,200   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
-| Files            | 9       | 12      |
+| Files            | 9       | 14      |
 
 Each limit includes about a quarter for review fixes. They are deliberately
 generous against the first estimate: 1.1.2 raised production from 300 to 420
