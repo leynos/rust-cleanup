@@ -238,7 +238,10 @@ Tests script the ports instead of patching module attributes.
   `proc_exit.py` judges whether a process that could not be read has exited,
   and answers `Liveness.ENDED`, `RUNNING` or `UNKNOWN`. It relies on kernel
   behaviour named in its docstring and must only ever answer `ENDED` on
-  positive evidence; only that answer counts as gone. Its reads go through a
+  positive evidence; only that answer counts as gone. Its `look_up_entry` only
+  asks whether a process still has an entry, and answers `Presence.GONE`,
+  `PRESENT` or `UNKNOWN`. The detector calls it when inspecting a process
+  fails, and only `GONE` leaves the snapshot certain. Its reads go through a
   `ProcReader`, which tests replace to make one fail or to change a process
   between two reads. Its real-process tests snapshot a table linking to the
   processes they made, so the host's other builds do not reach them.

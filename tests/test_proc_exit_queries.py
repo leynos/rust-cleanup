@@ -76,8 +76,8 @@ def _refusing(name: str, code: int, field: str) -> ProcReader:
     return KERNEL._replace(**{field: typ.cast("typ.Any", refuse)})
 
 
-def _status_without(field: bytes) -> ProcReader:
-    """Return a reader whose ``status`` files lack the line of ``field``.
+def _status_without(field: bytes, instead: bytes = b"") -> ProcReader:
+    """Return a reader whose ``status`` files hold ``instead`` of ``field``.
 
     Returns
     -------
@@ -86,7 +86,7 @@ def _status_without(field: bytes) -> ProcReader:
     """
 
     def read(directory: int, name: str) -> bytes:
-        """Read a file, leaving the one line out of ``status``.
+        """Read a file, replacing the one line of ``status``.
 
         Returns
         -------
@@ -97,7 +97,7 @@ def _status_without(field: bytes) -> ProcReader:
         if name != "status":
             return content
         kept = content.splitlines(keepends=True)
-        return b"".join(line for line in kept if not line.startswith(field))
+        return instead + b"".join(line for line in kept if not line.startswith(field))
 
     return KERNEL._replace(read_file=read)
 
@@ -127,6 +127,8 @@ def _open_descriptors() -> int:
         KERNEL._replace(read_file=lambda _directory, _name: b"1 (a) Z"),
         _status_without(b"SigPnd:"),
         _status_without(b"ShdPnd:"),
+        _status_without(b"SigPnd:", b"ShdPnd:\t0000000000000100\n"),
+        _status_without(b"ShdPnd:", b"SigPnd:\t0000000000000100\n"),
         KERNEL._replace(read_file=_fails(errno.ESRCH), look_up=_fails(errno.EACCES)),
     ],
     ids=[
@@ -141,6 +143,8 @@ def _open_descriptors() -> int:
         "cut-short",
         "no-private-mask",
         "no-shared-mask",
+        "shared-mask-twice",
+        "private-mask-twice",
         "look-up",
     ],
 )

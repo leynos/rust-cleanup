@@ -198,17 +198,17 @@ def _kill_is_pending(reader: ProcReader, task: int) -> bool:
     Raises
     ------
     ValueError
-        If ``status`` does not hold both masks.
+        If ``status`` does not hold each mask once.
     """
     masks = [
-        int(line.split()[1], 16)
+        line.split()
         for line in reader.read_file(task, "status").splitlines()
         if line.startswith(_PENDING_MASKS)
     ]
-    if len(masks) != len(_PENDING_MASKS):
-        msg = "a pending signal mask is missing"
+    if sorted(name for name, *_ in masks) != sorted(_PENDING_MASKS):
+        msg = "each pending signal mask must appear once"
         raise ValueError(msg)
-    return any(mask & _KILL_MASK for mask in masks)
+    return any(int(mask[1], 16) & _KILL_MASK for mask in masks)
 
 
 def _has_ended_thread(reader: ProcReader, task: int) -> bool | None:
