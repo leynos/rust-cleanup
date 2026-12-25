@@ -5,9 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval; nothing is implemented)
+Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions)
 
-Branch: `roadmap-1-3-1`, based on `origin/main` at `a83bf20`.
+Branch: `roadmap-1-3-1`, based on `origin/main` at `07d81e9`. The trials and
+the inventory were made at `a83bf20`.
 
 Roadmap item: `1.3.1` in `docs/roadmap.md`.
 
@@ -42,8 +43,12 @@ what to do if it regresses.
 - No change under `rust_cleanup/`. Contracts live in harness modules that call
   the production functions.
 - No new runtime dependency. Development dependencies are limited to
-  `crosshair-tool==0.0.118` and `z3-solver==5.5.0.0`, plus the six packages
-  they bring in.
+  `crosshair-tool==0.0.118`, `z3-solver==5.5.0.0`, `cuprum>=0.1.0,<0.2`, and
+  `cmd-mox>=0.2.0,<0.3`, plus the packages they bring in.
+- `scripts/verify_contracts.py` follows `docs/scripting-standards.md`:
+  Cyclopts, cuprum, `pathlib`, and `cmd-mox` in its tests.
+- pytest never collects or runs a harness, and the new tests pass inside the
+  copy mutmut makes.
 - `make test` does not run a symbolic search. Hypothesis properties stay in
   ordinary pytest.
 - A timeout, an inconclusive result, a skipped target, or a tool crash is never
@@ -51,7 +56,8 @@ what to do if it regresses.
 - No new or strengthened property over production behaviour; that is 1.3.3 to
   1.3.5. No new contract beyond those needed to qualify the six targets; the
   fuller contracts are 1.3.2.
-- No scheduled or pull-request workflow runs CrossHair (see D6).
+- CrossHair runs in CI only on manual dispatch; no schedule and no
+  pull-request trigger. Actions are pinned by SHA.
 - Gates run one at a time and no Makefile limit is raised to pass them.
 - The repository is public: no host names, user names, or home paths.
 
@@ -62,15 +68,17 @@ Count against `origin/main` with
 lines are additions minus deletions. `uv.lock` is generated and is checked by
 package name instead.
 
-- Files: more than 14, stop and escalate.
+- Files: more than 16, stop and escalate.
 - Production code under `rust_cleanup/`: any change, stop and escalate.
 - Runner code under `scripts/`: more than 300 net lines.
+- The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 220 net lines.
 - Test code elsewhere under `tests/`: more than 350 net lines.
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
-  `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, and
-  `z3-solver`, stop and escalate.
+  `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
+  `cuprum`, `cmd-mox`, and `pywin32` (Windows only, from `cmd-mox`), stop and
+  escalate.
 - Documentation: more than 260 net lines.
 - Dependencies or interfaces beyond those above, stop and escalate.
 - Search: if a required contract is not confirmed in five consecutive runs at
@@ -103,11 +111,18 @@ under review, so the runner and its tests carry about 30% contingency.
 - Risk: the development group grows by eight packages, which `make audit` then
   covers. Severity: low. Likelihood: certain. Mitigation: `pip-audit` reported
   no known vulnerability for them on 2026-12-25.
+- Risk: a hung solver never returns, because CrossHair's budgets count CPU
+  seconds. Severity: high. Likelihood: low. Mitigation: the runner sets a
+  wall-clock limit for each module and for the whole run, and reports a run
+  that reaches either as not verified.
+- Risk: pull request 88 adds the same `cuprum` and `cmd-mox` pins and a test
+  helper. Severity: low. Likelihood: certain. Mitigation: use its pins and its
+  `conftest.py` line, add no second helper, and merge `main` when it lands.
 
 ## Progress
 
 - [x] (2026-12-25) Reconnaissance, CrossHair trials, property inventory, draft.
-- [ ] Plan approved.
+- [x] (2026-12-25) Plan approved by the desk; `origin/main` `07d81e9` merged.
 - [ ] `EP-M1` pinned tooling and a runner that cannot pass vacuously.
 - [ ] `EP-M2` qualified contracts for the six targets, with budgets.
 - [ ] `EP-M3` inventory document, guides, design section 9.1, roadmap checkbox.
@@ -198,9 +213,19 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   inconclusive results above.
 - D5. Decision: do not adopt `hypothesis-crosshair`. Rationale: it is the same
   engine, so it is no fallback, and it would put symbolic search inside pytest.
-- D6. Decision: no CI job in this task. Rationale: the roadmap asks for
-  reproducibility, not enforcement, and verdicts depend on the runner's speed.
-  Open for the approver: a manual-dispatch workflow would be about 25 lines.
+- D3 and the dependency cost were accepted at approval. Date/Author:
+  2026-12-25, desk.
+- D6. Decision: a manual-dispatch workflow,
+  `.github/workflows/verify-contracts.yml`, with no schedule and no
+  pull-request trigger. It replaces the draft's "no CI job". Rationale: without
+  an entry in CI the runner decays unnoticed and a bumped pin goes untested.
+  The developers' guide states the rule: run it before merging a change to the
+  six predicates, the harnesses, or either pin. Date/Author: 2026-12-25, desk.
+- D7. Decision: the runner carries a `uv` script block, as the scripting
+  standards require, and a test keeps its pins equal to `pyproject.toml`.
+  `make verify-contracts` runs it in the locked project environment. Its tests
+  live in `tests/`, not `scripts/tests/`, because pytest collects only `tests/`
+  here. Date/Author: 2026-12-25, implementer.
 
 ## Outcomes & retrospective
 
@@ -328,12 +353,19 @@ with recorded outputs, and see it fail on the missing module. Then write
   module, with the budgets passed on the command line;
 - classification of every output line, matched to the `post:` line numbers read
   from the harness source;
+- a wall-clock limit of 600 s for each module and 1,500 s for the whole run;
+  reaching either stops the child process and counts as not verified;
 - exit 0 for success, 1 for a refutation, 2 for anything unverified or broken;
 - a summary that prints the versions, budgets, and one verdict per contract.
 
 Add `tests/contracts/controls.py`, one harness for `exit_watermark`, and a
 `verify-contracts` Makefile target that runs the script through
-`$(UV_GATE) run`. Keep CrossHair out of `make all` and `make test`.
+`$(UV_GATE) run`. Keep CrossHair out of `make all` and `make test`. Commands
+run through a cuprum catalogue that names only `crosshair`, and the tests
+replace it with `cmd-mox`. Add `.github/workflows/verify-contracts.yml` (manual
+dispatch, `make verify-contracts`) and a test of its triggers and pins. A test
+also asserts that no file under `tests/contracts/` matches pytest's collection
+patterns.
 
 ### `EP-M2` qualified contracts for the six targets
 
@@ -447,9 +479,9 @@ PYTHONPATH=<checkout>:<harness dir> crosshair check <module> \
 - `scripts/verify_contracts.py`: `python scripts/verify_contracts.py`
   `[--module NAME]`; exit 0, 1, or 2 as above.
 - `make verify-contracts`.
-- Development group: `crosshair-tool==0.0.118` (MIT), `z3-solver==5.5.0.0`.
-  Both publish CPython 3.14 wheels for Linux; CrossHair also publishes them for
-  macOS and Windows.
+- Development group: `crosshair-tool==0.0.118` (MIT), `z3-solver==5.5.0.0`,
+  `cuprum>=0.1.0,<0.2`, `cmd-mox>=0.2.0,<0.3`. Both publish CPython 3.14 wheels
+  for Linux; CrossHair also publishes them for macOS and Windows.
 
 ## Appendix: property inventory at `a83bf20`
 
@@ -551,3 +583,6 @@ For the properties:
 - 2026-12-25: first draft, after CrossHair trials and the property inventory.
 - 2026-12-25: added the surviving-mutant classification and the unreachable
   symlink-loop branch. Milestones and tolerances are unchanged.
+- 2026-12-25: approved with five conditions: pins in `dev`; a manual-dispatch
+  workflow; the scripting standards; `main` at `07d81e9`; wall-clock limits.
+  Tolerances rose to 16 files, 40 lines, and three lock packages.
