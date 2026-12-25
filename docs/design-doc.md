@@ -439,7 +439,9 @@ established as ended by the judgement used for a missing `cwd`, and then the
 process holds nothing, as for a missing `cwd`. A thread still running, or one
 that cannot be judged, fails the inspection and leaves the process to the retry
 below. A process with memory and an empty command line is one caught in
-`execve`, and is accepted as before.
+`execve`, and is accepted as before. Memory counts as present or absent only
+when it was read: an unreadable or malformed `statm` beside an empty command
+line fails the inspection.
 
 A process caught in the middle of exiting is neither: its `cwd` link is already
 gone, while a thread not yet marked as exiting reads as running, or the thread
@@ -447,12 +449,13 @@ count is not yet covered. It lasts milliseconds, longer under load, and would
 make the whole snapshot uncertain. A process that could not be inspected, and
 has no `cwd` link or no memory, is set aside until the rest of the table has
 been read and then inspected again from the beginning, so one that has called
-`execve` is read as what it now is. One still unsettled is retried after pauses
-of 2, 4, 8 and 16 ms, shared by every such process in the snapshot. What never
-settles, such as a main thread that left its workers running, stays uncertain,
-and adds the 30 ms of pauses, about 40 ms in all as measured, to each snapshot
-it is in. A deleted working directory still has a link, so it is not retried,
-and no pause follows once the snapshot is uncertain for another reason.
+`execve` is read as what it now is. Each round resolves paths afresh. One still
+unsettled is retried after pauses of 2, 4, 8 and 16 ms, shared by every such
+process in the snapshot. What never settles, such as a main thread that left
+its workers running, stays uncertain, and adds the 30 ms of pauses, about 40 ms
+in all as measured, to each snapshot it is in. A deleted working directory
+still has a link, so it is not retried, and no pause follows once the snapshot
+is uncertain for another reason.
 
 The sweep's opening inspection reports the retries in its
 `active_build_inspection` record, as counts alone. The inspections repeated
