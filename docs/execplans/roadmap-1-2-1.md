@@ -239,7 +239,11 @@ Approved by the desk under delegated authority, 2026-12-24.
   assessment: the build script witness with its control, and the fixes from
   reading each witness and harness test against its claim. The desk allows up
   to 2,250 without a further decision; the interrupted-clean witness, compared
-  by content, brought the figure to 2,203.
+  by content, brought the figure to 2,203. Amended 2026-12-25 (desk): the limit
+  is 2,300, for the command lists checked between design and matrix,
+  `absent_after_a_passing_build` held to A3, `preserved_kinds` and
+  `kinds_built` held to what is witnessed, and the layout helper with its
+  control. The figure is 2,258.
 - While 1.1.2 was unmerged, the diff against its branch also held `main`'s mount
   protection (#81). It left the diff when 1.1.2 merged; D15 counts against
   `main`.
