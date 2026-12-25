@@ -23,6 +23,7 @@ this module holds the snapshot and turns it into a protection decision.
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.proc_exit import is_reaped
 from rust_cleanup.proc_inspection import (
     ProcessLocation,
     ProcInspectionError,
@@ -134,7 +135,10 @@ class ProcActiveBuildDetector:
                 return
             location = read_process_location(process)
         except ProcInspectionError:
-            self._uncertain = True
+            # A read that failed because the process has gone leaves nothing
+            # unknown about it.
+            if not is_reaped(process):
+                self._uncertain = True
             return
         if location is not None:
             self._locations.append(location)

@@ -1,0 +1,196 @@
+"""Tell an exited build process from one that cannot be inspected.
+
+A process that has exited keeps its entry until its parent reaps it: ``comm``
+still reads, ``cmdline`` is empty, and the ``cwd`` link fails with ``ENOENT``.
+It holds no output, and a busy build host always has some. Treating one as
+uninspectable protects every target.
+
+The kernel behaviour relied on:
+
+- ``proc_cwd_link()`` in ``fs/proc/base.c`` returns ``-ENOENT`` when the task
+  has no ``fs_struct``. ``do_exit()`` in ``kernel/exit.c`` sets ``PF_EXITING``
+  (through ``exit_signals()``) before ``exit_fs()`` takes it away.
+- ``PF_EXITING`` is ``0x00000004`` in ``include/linux/sched.h``, shown in the
+  flags field of ``stat`` (proc(5)). It is not a promised userspace constant,
+  so it is read only after that ``ENOENT``.
+
+A thread that is dead, exiting, or has ``SIGKILL`` pending never returns to
+user space, so it can create no more output. Anything less certain, including
+anything unreadable or malformed, is not an exit.
+"""
+
+import signal
+import typing as typ
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+PF_EXITING = 0x00000004
+_KILL_MASK = 1 << (signal.SIGKILL - 1)
+_DEAD_STATES = frozenset({"Z", "X"})
+# Fields of ``stat`` counted from the state, which follows the command name.
+_STATE, _FLAGS, _THREADS, _START = 0, 6, 17, 19
+# What a read of an entry raises once its task has been reaped.
+_REAPED = (FileNotFoundError, ProcessLookupError)
+
+
+class _Stat(typ.NamedTuple):
+    """The fields of ``stat`` that decide whether a task has ended."""
+
+    state: str
+    flags: int
+    threads: int
+    start: int
+
+
+def _read_stat(entry: Path) -> _Stat:
+    """Read ``entry/stat``.
+
+    The command name may hold spaces and parentheses, so fields are counted
+    from the last ``)``.
+
+    Returns
+    -------
+    _Stat
+        The state, flags, thread count and start time.
+
+    Raises
+    ------
+    OSError
+        If it cannot be read.
+    ValueError
+        If a field is missing or is not a number.
+    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
+    line = (entry / "stat").read_bytes().rpartition(b")")[2]
+    fields = line.decode("ascii").split()
+    if len(fields) <= _START:
+        msg = "stat is truncated"
+        raise ValueError(msg)
+    return _Stat(
+        fields[_STATE],
+        int(fields[_FLAGS]),
+        int(fields[_THREADS]),
+        int(fields[_START]),
+    )
+
+
+def _kill_is_pending(task: Path) -> bool:
+    """Return whether ``SIGKILL`` is pending for the thread or its group.
+
+    Returns
+    -------
+    bool
+        Whether either pending mask holds it.
+    """
+    status = (task / "status").read_bytes()
+    return any(
+        int(line.split()[1], 16) & _KILL_MASK
+        for line in status.splitlines()
+        if line.startswith((b"SigPnd:", b"ShdPnd:"))
+    )
+
+
+def _thread_has_ended(task: Path) -> bool:
+    """Return whether one thread can never run user code again.
+
+    Returns
+    -------
+    bool
+        Whether it is dead, exiting, about to be killed, or already reaped.
+    """
+    try:
+        stat = _read_stat(task)
+        return (
+            stat.state in _DEAD_STATES
+            or bool(stat.flags & PF_EXITING)
+            or _kill_is_pending(task)
+        )
+    except _REAPED:
+        return True
+
+
+def _thread_ids(process: Path) -> frozenset[str]:
+    """List the threads of ``process``.
+
+    Returns
+    -------
+    frozenset[str]
+        The thread ids.
+    """
+    return frozenset(task.name for task in (process / "task").iterdir())
+
+
+def _cwd_link_is_absent(process: Path) -> bool:
+    """Return whether the main thread has given up its filesystem context.
+
+    The link is read, not followed: a working directory that was deleted still
+    has a link to read, and its process is alive.
+
+    Returns
+    -------
+    bool
+        Whether reading the link fails with ``ENOENT``.
+    """
+    try:
+        (process / "cwd").readlink()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def is_reaped(process: Path) -> bool:
+    """Return whether the process entry itself no longer exists.
+
+    Parameters
+    ----------
+    process : pathlib.Path
+        Process entry.
+
+    Returns
+    -------
+    bool
+        ``True`` only when looking it up reports that there is no such entry.
+    """
+    try:
+        process.stat()
+    except _REAPED:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def has_ended(process: Path) -> bool:
+    """Return whether ``process`` has exited, or is past the point of running.
+
+    Every thread must have ended. The threads are listed again afterwards, so
+    one that appeared meanwhile is noticed; the count in ``stat`` catches a
+    listing cut short; and the start time catches a pid given to another
+    process between the reads.
+
+    Parameters
+    ----------
+    process : pathlib.Path
+        Entry of a process whose working directory could not be resolved.
+
+    Returns
+    -------
+    bool
+        ``False`` whenever that cannot be established.
+    """
+    if not _cwd_link_is_absent(process):
+        return False
+    try:
+        before = _read_stat(process)
+        listed = _thread_ids(process)
+        if not all(_thread_has_ended(process / "task" / tid) for tid in listed):
+            return False
+        appeared = _thread_ids(process) - listed
+        after = _read_stat(process)
+    except _REAPED:
+        return is_reaped(process)
+    except OSError, ValueError, IndexError:
+        return False
+    return after.start == before.start and not appeared and len(listed) >= after.threads

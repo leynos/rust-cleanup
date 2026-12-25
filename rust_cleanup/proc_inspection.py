@@ -26,6 +26,7 @@ from pathlib import Path
 
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
+from rust_cleanup.proc_exit import has_ended
 
 # Cargo documents both spellings as the environment form of ``build.target-dir``.
 # A process may set either or both, so every one that is set names an output.
@@ -336,7 +337,8 @@ def read_process_location(process: Path) -> ProcessLocation | None:
     process's working directory, which is what Cargo does with a relative
     value. The command line is read before the working directory, so a process
     that has exited is recognized as gone; a live process whose working
-    directory no longer resolves is uninspectable. Any other unreadable entry
+    directory no longer resolves is uninspectable unless every thread of it has
+    ended (:mod:`rust_cleanup.proc_exit`). Any other unreadable entry
     leaves the process uninspectable too, except that an unreadable
     environment beside an empty command line is the ``execve`` window and
     contributes no output.
@@ -350,7 +352,7 @@ def read_process_location(process: Path) -> ProcessLocation | None:
     -------
     ProcessLocation | None
         The locations the process may be writing, or ``None`` when the process
-        exited during inspection.
+        has exited.
 
     Raises
     ------
@@ -369,7 +371,10 @@ def read_process_location(process: Path) -> ProcessLocation | None:
     except _RESOLUTION_FAILURES as error:
         # A live process can still be running after its working directory is
         # removed. That leaves a named output unresolvable, so the detector
-        # treats the process as uncertain rather than dropping it.
+        # treats the process as uncertain rather than dropping it. An exited
+        # one, not yet reaped, is gone.
+        if has_ended(process):
+            return None
         raise ProcInspectionError from error
     command_line = raw_command_line.split(b"\0")
     environment = _read_environment(process, raw_command_line)
