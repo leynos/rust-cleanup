@@ -36,6 +36,7 @@ import contextlib
 import enum
 import functools
 import os
+import re
 import signal
 import typing as typ
 from pathlib import Path
@@ -45,10 +46,11 @@ if typ.TYPE_CHECKING:
 
 PF_EXITING = 0x00000004
 _KILL_MASK = 1 << (signal.SIGKILL - 1)
-_PENDING_MASKS = (b"SigPnd:", b"ShdPnd:")
 _DEAD_STATES = frozenset({"Z", "X"})
-# Fields of ``stat`` counted from the state, which follows the command name.
-_STATE, _FLAGS, _THREADS = 0, 6, 17
+# What follows the command name in ``stat``: the state, five fields, the flags,
+# ten fields, and the number of threads.
+_STAT = re.compile(rb" ([A-Za-z])(?: -?\d+){5} (\d+)(?: -?\d+){10} (\d+) ")
+_PENDING = re.compile(rb"^(SigPnd|ShdPnd):(?:\t([0-9a-f]+)$)?", re.MULTILINE)
 # What a read of an entry raises once its task has been reaped.
 _REAPED = (FileNotFoundError, ProcessLookupError)
 
@@ -177,14 +179,15 @@ def _read_stat(reader: ProcReader, directory: int) -> _Stat:
     ------
     OSError
         If it cannot be read.
-    IndexError
-        If a field is missing.
     ValueError
-        If a field is not a number.
-    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
-    line = reader.read_file(directory, "stat").rpartition(b")")[2]
-    fields = line.decode("ascii").split()
-    return _Stat(fields[_STATE], int(fields[_FLAGS]), int(fields[_THREADS]))
+        If it is not what the kernel writes.
+    """  # ruff: ignore[extraneous-docstring-exception] - the reader raises OSError.
+    fields = _STAT.match(reader.read_file(directory, "stat").rpartition(b")")[2])
+    if fields is None:
+        msg = "malformed stat"
+        raise ValueError(msg)
+    state, flags, threads = fields.groups()
+    return _Stat(state.decode("ascii"), int(flags), int(threads))
 
 
 def _kill_is_pending(reader: ProcReader, task: int) -> bool:
@@ -198,17 +201,14 @@ def _kill_is_pending(reader: ProcReader, task: int) -> bool:
     Raises
     ------
     ValueError
-        If ``status`` does not hold each mask once.
+        If ``status`` does not hold each mask once, as a hexadecimal number.
     """
-    masks = [
-        line.split()
-        for line in reader.read_file(task, "status").splitlines()
-        if line.startswith(_PENDING_MASKS)
-    ]
-    if sorted(name for name, *_ in masks) != sorted(_PENDING_MASKS):
-        msg = "each pending signal mask must appear once"
+    masks = _PENDING.findall(reader.read_file(task, "status"))
+    names = sorted(name for name, _ in masks)
+    if names != [b"ShdPnd", b"SigPnd"] or not all(mask for _, mask in masks):
+        msg = "malformed pending signal masks"
         raise ValueError(msg)
-    return any(int(mask[1], 16) & _KILL_MASK for mask in masks)
+    return any(int(mask, 16) & _KILL_MASK for _, mask in masks)
 
 
 def _has_ended_thread(reader: ProcReader, task: int) -> bool | None:
@@ -388,5 +388,5 @@ def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
     except _REAPED:
         gone = look_up_entry(process, reader) is Presence.GONE
         return Liveness.ENDED if gone else Liveness.UNKNOWN
-    except OSError, ValueError, IndexError:
+    except OSError, ValueError:
         return Liveness.UNKNOWN

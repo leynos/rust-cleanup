@@ -76,8 +76,8 @@ def _refusing(name: str, code: int, field: str) -> ProcReader:
     return KERNEL._replace(**{field: typ.cast("typ.Any", refuse)})
 
 
-def _status_without(field: bytes, instead: bytes = b"") -> ProcReader:
-    """Return a reader whose ``status`` files hold ``instead`` of ``field``.
+def _replacing(name: str, old: bytes, new: bytes) -> ProcReader:
+    """Return a reader whose files called ``name`` hold ``new`` for ``old``.
 
     Returns
     -------
@@ -85,19 +85,19 @@ def _status_without(field: bytes, instead: bytes = b"") -> ProcReader:
         The reader, the same as the kernel's for every other file.
     """
 
-    def read(directory: int, name: str) -> bytes:
-        """Read a file, replacing the one line of ``status``.
+    def read(directory: int, wanted: str) -> bytes:
+        """Read a file, making the replacement where it applies.
 
         Returns
         -------
         bytes
             The content.
         """
-        content = KERNEL.read_file(directory, name)
-        if name != "status":
+        content = KERNEL.read_file(directory, wanted)
+        if wanted != name:
             return content
-        kept = content.splitlines(keepends=True)
-        return instead + b"".join(line for line in kept if not line.startswith(field))
+        assert content.count(old) == 1, "there was nothing to replace"
+        return content.replace(old, new)
 
     return KERNEL._replace(read_file=read)
 
@@ -125,10 +125,6 @@ def _open_descriptors() -> int:
         KERNEL._replace(list_directory=_fails(errno.EIO)),
         KERNEL._replace(read_file=lambda _directory, _name: b"nonsense"),
         KERNEL._replace(read_file=lambda _directory, _name: b"1 (a) Z"),
-        _status_without(b"SigPnd:"),
-        _status_without(b"ShdPnd:"),
-        _status_without(b"SigPnd:", b"ShdPnd:\t0000000000000100\n"),
-        _status_without(b"ShdPnd:", b"SigPnd:\t0000000000000100\n"),
         KERNEL._replace(read_file=_fails(errno.ESRCH), look_up=_fails(errno.EACCES)),
     ],
     ids=[
@@ -141,10 +137,6 @@ def _open_descriptors() -> int:
         "list-tasks",
         "malformed",
         "cut-short",
-        "no-private-mask",
-        "no-shared-mask",
-        "shared-mask-twice",
-        "private-mask-twice",
         "look-up",
     ],
 )
@@ -157,6 +149,76 @@ def test_a_read_that_fails_is_unknown(tmp_path: Path, reader: ProcReader) -> Non
 
     assert judge_process(process, reader) is Liveness.UNKNOWN, "a failure was read"
     assert _open_descriptors() == held, "a descriptor was left open"
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        b"",
+        b"{name}:\n",
+        b"{name}:\tnone\n",
+        b"{name}:\t-100\n",
+        b"{name}:\t0x100\n",
+        b"{name}:\t1_00\n",
+        b"{name}:\t100 100\n",
+        b"{name}:\t100\n{name}:\t100\n",
+        b"{name}:\t100\n{name}:\tnone\n",
+        b"{other}:\t100\n",
+    ],
+    ids=[
+        "missing",
+        "empty",
+        "a-word",
+        "signed",
+        "prefixed",
+        "underscored",
+        "two-values",
+        "twice",
+        "twice-once-malformed",
+        "the-other-twice",
+    ],
+)
+@pytest.mark.parametrize(
+    ("name", "other"), [(b"SigPnd", b"ShdPnd"), (b"ShdPnd", b"SigPnd")]
+)
+def test_a_damaged_mask_is_unknown_though_the_other_kills(
+    tmp_path: Path, name: bytes, other: bytes, damaged: bytes
+) -> None:
+    """Both masks are checked before either is believed."""
+    killed = support.Thread(private=support.KILL_MASK, shared=support.KILL_MASK)
+    process = support.write_exited(tmp_path, killed)
+    line = name + b":\t0000000000000100\n"
+    damaged = damaged.replace(b"{name}", name).replace(b"{other}", other)
+
+    judged = judge_process(process, _replacing("status", line, damaged))
+
+    assert judged is Liveness.UNKNOWN, "a damaged mask was believed"
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        b" Zz 0 0 0 0 0 4 0 0 0 0 0 0 0 0 0 0 1 0 ",
+        b" 0 0 0 0 0 4 0 0 0 0 0 0 0 0 0 0 1 0 ",
+        b" Z 0 0 0 0 0 -4 0 0 0 0 0 0 0 0 0 0 1 0 ",
+        b" Z 0 0 0 0 0 4 0 0 0 0 0 0 0 0 0 0 +1 0 ",
+        b" Z 0 0 0 0 0 4 0 0 0 none 0 0 0 0 0 0 1 0 ",
+        b" Z 0 0 0 0 0 4 0 0 0 0 0 0 0 0 0 0 1",
+    ],
+    ids=["state", "no-state", "flags", "threads", "between", "cut-short"],
+)
+def test_a_damaged_stat_is_unknown(tmp_path: Path, damaged: bytes) -> None:
+    """A line the kernel would not write is not believed in part."""
+    process = support.write_exited(tmp_path)
+    intact = b"1 (a) Z 0 0 0 0 0 4 0 0 0 0 0 0 0 0 0 0 1 0 "
+    readers = [
+        KERNEL._replace(read_file=lambda _directory, _name, text=text: text)
+        for text in (intact, b"1 (a)" + damaged)
+    ]
+
+    judged = [judge_process(process, reader) for reader in readers]
+
+    assert judged == [Liveness.ENDED, Liveness.UNKNOWN], "a damaged line was believed"
 
 
 @pytest.mark.parametrize(
