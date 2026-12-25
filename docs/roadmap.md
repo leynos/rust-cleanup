@@ -262,15 +262,14 @@ cleanup. See design-doc.md §11.6.
     unknown results preserve groups; failed multi-lock acquisition releases
     earlier locks, and cancellation leaves no lock held or replacement created.
     Meet ADR 001 amendment A3: act relative to directory handles, open each
-    member's parents component by component without following links, check
-    each
+    member's parents component by component without following links, check each
     held lock, by the device and inode of its descriptor, before each group and
     again before its first fingerprint removal, and each manifest member before
     removing it, keep A3's witnessed removal order, remove only units of an
-    eligible kind, remove link groups as A3 states, preserve a unit whose
-    fingerprint file shares an inode, preserve a profile whose
-    builds moved to a separate build
-    directory, and decide whether a failed record carries a reason.
+    eligible kind, remove link groups as A3 states, select no unit whose
+    manifest lists no output, preserve a unit whose fingerprint file shares an
+    inode, preserve a profile whose builds moved to a separate build directory,
+    and decide whether a failed record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.

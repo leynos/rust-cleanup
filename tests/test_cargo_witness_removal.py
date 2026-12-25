@@ -231,18 +231,19 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
                 _assert_recovered(crate, command, unit, f"{gone} directories")
 
 
-def _build_status(crate: support.Crate) -> tuple[int, bool]:
+def _build_status(crate: support.Crate) -> tuple[tuple[int, bool], str]:
     """Build to the end, without waiting for a lock.
 
     Returns
     -------
-    tuple[int, bool]
-        Cargo's exit status, and whether it could not find the generated file.
+    tuple[tuple[int, bool], str]
+        Cargo's exit status and whether it could not get the generated file, and
+        its output. Compilers up to 1.98 say "couldn't read", later ones
+        "couldn't find file".
     """
     status, output = crate.finish(*removal.BUILD)
-    return status, bool(
-        re.search(r"couldn't (?:read|find file) `[^`\n]*/out/gen\.rs`", output)
-    )
+    wording = r"couldn't (?:read|find file) `[^`\n]*/out/gen\.rs`"
+    return (status, bool(re.search(wording, output))), output
 
 
 @support.ROWS
@@ -261,14 +262,16 @@ def test_a_build_script_run_unit_does_not_recover(row: dict) -> None:
 
         # The control: another failure must not count as this one.
         library.write_text(source + "fn (", "utf-8")
-        status, for_want = _build_status(crate)
-        assert status, "the control did not fail"
-        assert not for_want, "a syntax error satisfied the witness"
+        (status, for_want), output = _build_status(crate)
+        assert status, f"the control did not fail: {output}"
+        assert not for_want, f"a syntax error satisfied the witness: {output}"
         library.write_text(source, "utf-8")
 
         generated.unlink()
 
-        assert _build_status(crate) == (101, True), "the build recovered"
+        seen, output = _build_status(crate)
+        assert seen == (101, True), f"not for want of the file: {output}"
         library.touch()
-        assert _build_status(crate) == (101, True), "it recovered after an edit"
+        seen, output = _build_status(crate)
+        assert seen == (101, True), f"not so after an edit: {output}"
         assert not generated.exists(), "the script was rerun"

@@ -393,9 +393,14 @@ script), and `doc-lib`. Some files are not restored, and the build passes
 without them: dep-info (`*.d`), the fingerprint's `*.json` and `output-*` files,
 `invoked.timestamp`, and a build script's `root-output` and `stderr`. Split
 debug information (`.dwo`, `.dwp`, unpacked `.o`) was not witnessed: a unit
-that holds any is preserved. So is every kind not listed. In the legacy layout
-an example's binary lies in `examples/`, which is preserved, so an example unit
-there loses only its fingerprint.
+that holds any is preserved. So is every kind not listed.
+
+**Selection.** A unit whose manifest lists no output is not selected, so that a
+small fingerprint, left so by an interrupted removal or because the outputs lie
+elsewhere, stays until the target goes, which is harmless, where removing it
+would free almost nothing and make the next build redo the unit. In the legacy
+layout an example unit is one: its binary lies in `examples/`, which is
+preserved.
 
 **Build script run units are preserved whole, in both layouts.** With only a
 generated file under `out/` removed, Cargo never runs the script again: every
