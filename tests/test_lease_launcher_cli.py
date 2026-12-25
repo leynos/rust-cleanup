@@ -24,8 +24,16 @@ import json, os, sys
 from pathlib import Path
 from rust_cleanup.lease_registry import LeaseRegistry
 
-registry = LeaseRegistry(Path({registry!r}))
+directory = Path({registry!r})
+# Before the probe below, which publishes sidecars of its own.
+sidecars = {{
+    path.name: [path.stat().st_ino, path.stat().st_mtime_ns, path.read_text()]
+    for path in directory.glob("*.unit")
+    if path.is_file()
+}}
+registry = LeaseRegistry(directory)
 seen = {{
+    "sidecars": sidecars,
     "arguments": sys.argv[1:],
     "descriptors": os.environ.get("RUST_CLEANUP_LEASE_FDS", ""),
     "trees": {{t: registry.try_exclusive(Path(t))[0].name for t in {trees!r}}},
@@ -73,6 +81,7 @@ def _launch(
         PATH=os.pathsep.join((str(stub.parent), os.environ["PATH"])),
         XDG_STATE_HOME=str(tmp_path / "state"),
     )
+    seen.unlink(missing_ok=True)  # An earlier start's report is not this one's.
     done = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the launcher and fixed words.
         [str(LAUNCHER), "--unleased-on-refusal", str(journal), "--", "cargo", *words],
         check=False,
@@ -150,21 +159,26 @@ def test_a_second_start_leaves_the_sidecar_and_a_later_one_repairs_it(
     """Through the launcher: written once, kept, and mended when damaged."""
     tree, sidecar, start = _recorded(tmp_path)
 
-    start()
-    first = sidecar.stat()
-    start()
-    second = sidecar.stat()
+    def found() -> list[object]:
+        """Start a build and return what it finds the launcher has recorded.
 
-    assert sidecar.read_text(encoding="utf-8") == f"{tree}\n", "wrong content"
-    assert (first.st_ino, first.st_mtime_ns) == (
-        second.st_ino,
-        second.st_mtime_ns,
-    ), "the second start replaced the sidecar"
+        Returns
+        -------
+        list[object]
+            The sidecar's inode, ``mtime`` and content, or nothing.
+        """
+        started = start()
+        assert started.status == 0, "the workload did not succeed"
+        return started.seen["sidecars"].get(sidecar.name, [])
 
+    first = found()
+    second = found()
     sidecar.write_text(str(tree)[:4], encoding="utf-8")
-    start()
+    mended = found()
 
-    assert sidecar.read_text(encoding="utf-8") == f"{tree}\n", "it was not repaired"
+    assert first[2:] == [f"{tree}\n"], "it was not written before the build began"
+    assert second == first, "the second start replaced the sidecar"
+    assert mended[2:] == [f"{tree}\n"], "it was not repaired"
 
 
 def test_a_sidecar_that_cannot_be_written_disturbs_no_build(tmp_path: Path) -> None:
