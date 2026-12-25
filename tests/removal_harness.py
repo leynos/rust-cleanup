@@ -50,8 +50,8 @@ def manifest(directory: int) -> dict[str, Identity]:
         By path relative to the handle.
     """
     return {
-        os.path.normpath(f"{parent}/{name}"): identity(f"{parent}/{name}", directory)
-        for parent, _, names, _ in os.fwalk(".", dir_fd=directory)
+        os.path.normpath(f"{parent}/{name}"): identity(name, handle)
+        for parent, _, names, handle in os.fwalk(".", dir_fd=directory)
         for name in names
     }
 
@@ -112,9 +112,44 @@ def held_unit(
             os.close(descriptor)
 
 
-def _unchanged(
-    unit: HeldUnit, name: str, recorded: Identity, *, ctime: bool = True
-) -> bool:
+# Where a member is: its parent's handle and its final name.
+type Place = tuple[int, str]
+
+
+@contextlib.contextmanager
+def _places(
+    directory: int, names: cabc.Iterable[str]
+) -> cabc.Generator[dict[str, Place]]:
+    """Open each name's parent component by component, following no link.
+
+    Yields
+    ------
+    dict[str, Place]
+        Each name's place; empty when a component is not a real directory.
+    """
+    opened = {"": directory}
+    places: dict[str, Place] = {}
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        try:
+            for name in names:
+                *parents, final = name.split("/")
+                at = ""
+                for part in parents:
+                    child = f"{at}{part}/"
+                    if child not in opened:
+                        opened[child] = os.open(part, flags, dir_fd=opened[at])
+                    at = child
+                places[name] = (opened[at], final)
+        except FileNotFoundError, NotADirectoryError:
+            places.clear()
+        yield places
+    finally:
+        for descriptor in list(opened.values())[1:]:
+            os.close(descriptor)
+
+
+def _unchanged(place: Place, recorded: Identity, *, ctime: bool = True) -> bool:
     """Report whether a member is still as the manifest records it.
 
     Returns
@@ -123,7 +158,7 @@ def _unchanged(
         ``False`` when it differs or is gone.
     """
     try:
-        now = identity(name, unit.directory)
+        now = identity(place[1], place[0])
     except FileNotFoundError:
         return False
     if not ctime:
@@ -171,17 +206,20 @@ def remove_members(
         return removed
     step("locks-checked", "")
     last = {n for n in members if fingerprint and n.startswith(f"{fingerprint}/")}
-    for names in _link_groups(members, last):
-        # Again before the first of the fingerprint: it decides what is rebuilt.
-        if names[0] in last and not unit.locks_current():
-            break
-        if not all(_unchanged(unit, name, members[name]) for name in names):
-            break
-        for name in names:
-            first = name == names[0]
-            if not first and not _unchanged(unit, name, members[name], ctime=False):
-                return removed
-            step("member-checked", name)
-            os.unlink(name, dir_fd=unit.directory)
-            removed.append(name)
+    with _places(unit.directory, members) as places:
+        for names in _link_groups(members, last) if places else []:
+            # Again before the first of the fingerprint: it decides what is rebuilt.
+            if names[0] in last and not unit.locks_current():
+                break
+            if not all(_unchanged(places[n], members[n]) for n in names):
+                break
+            for name in names:
+                first, (parent, final) = name == names[0], places[name]
+                if not first and not _unchanged(
+                    places[name], members[name], ctime=False
+                ):
+                    return removed
+                step("member-checked", name)
+                os.unlink(final, dir_fd=parent)
+                removed.append(name)
     return removed

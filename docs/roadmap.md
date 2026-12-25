@@ -261,7 +261,9 @@ cleanup. See design-doc.md §11.6.
   - Success: only acquired leases authorize mutation. Busy, unsupported, and
     unknown results preserve groups; failed multi-lock acquisition releases
     earlier locks, and cancellation leaves no lock held or replacement created.
-    Meet ADR 001 amendment A3: act relative to directory handles, check each
+    Meet ADR 001 amendment A3: act relative to directory handles, open each
+    member's parents component by component without following links, check
+    each
     held lock, by the device and inode of its descriptor, before each group and
     again before its first fingerprint removal, and each manifest member before
     removing it, keep A3's witnessed removal order, remove only units of an

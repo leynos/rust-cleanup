@@ -136,6 +136,8 @@ def test_single_lock(row: dict, command: str, lock: str) -> None:
 
     expected = blocks == "every command" or command in blocks
     assert seen.waited is expected, f"{support.advice(version)} {seen.output}"
+    # A command that blocks must not write first; one that does not is free to.
+    assert not (expected and seen.changed_while_held), support.advice(version)
     assert seen.returncode == 0, seen.output
 
 

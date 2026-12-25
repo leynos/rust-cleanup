@@ -320,7 +320,8 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > therefore:
 >
 > - removes relative to directory handles, with the group's own directories
->   opened by handle too;
+>   opened by handle too: component by component, following no link, each
+>   member then checked and unlinked by its final name in its parent's handle;
 > - checks that every held lock is still the file at its name, comparing device
 >   and inode with those of the descriptor held, before each group and again
 >   before that group's fingerprint is removed;

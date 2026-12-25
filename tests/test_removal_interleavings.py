@@ -228,3 +228,22 @@ def test_an_outside_link_made_inside_the_window_is_not_seen(
     removed = harness.remove_members(unit, members, uplift)
 
     assert sorted(removed) == ["output", "twin"], "the window closed; update A3"
+
+
+def test_a_directory_replaced_by_a_link_is_not_followed(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """A link put where the unit had a directory leads removal nowhere."""
+    for directory in ("unit/sub", "outside"):
+        (profile / directory).mkdir()
+    (profile / "unit/sub/nested").write_text("built", "utf-8")
+    # The same inode outside, linked before the manifest records the change time.
+    (profile / "outside/nested").hardlink_to(profile / "unit/sub/nested")
+    recorded = harness.manifest(unit.directory)["sub/nested"]
+    (profile / "unit/sub").rename(profile / "moved")
+    (profile / "unit/sub").symlink_to(profile / "outside")
+
+    removed = harness.remove_members(unit, {"sub/nested": recorded})
+
+    assert (profile / "outside/nested").exists(), "the link was followed"
+    assert not removed, "a member was removed through a replaced directory"
