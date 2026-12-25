@@ -12,7 +12,9 @@ share the hooks that change a process between one read of it and the next.
 import dataclasses
 import typing as typ
 
-from rust_cleanup import proc_exit
+import pytest
+
+from rust_cleanup import proc_reader
 from rust_cleanup.active_build import ProcActiveBuildDetector
 
 if typ.TYPE_CHECKING:
@@ -93,7 +95,22 @@ def write_exited(proc_root: Path, *others: Thread, leader: Thread = ZOMBIE) -> P
     return process
 
 
-def uncertain_snapshot(proc_root: Path) -> bool:
+def skip_unless_refused(path: Path) -> None:
+    """Skip a test that needs ``path`` to be refused when it can be read.
+
+    Only opening it tells: ``/proc`` checks ``ptrace`` access on top of the
+    file mode, so what the mode permits can still be refused.
+    """
+    try:
+        path.read_bytes()
+    except PermissionError:
+        return
+    pytest.skip("this user can read it")
+
+
+def uncertain_snapshot(
+    proc_root: Path, reader: proc_reader.ProcReader = proc_reader.KERNEL
+) -> bool:
     """Return whether a snapshot of ``proc_root`` is uncertain.
 
     Returns
@@ -101,14 +118,14 @@ def uncertain_snapshot(proc_root: Path) -> bool:
     bool
         The detector's verdict.
     """
-    return ProcActiveBuildDetector.snapshot(proc_root).uncertain
+    return ProcActiveBuildDetector.snapshot(proc_root, reader=reader).uncertain
 
 
 def around_the_counts(
     first: cabc.Callable[[], object] = lambda: None,
     second: cabc.Callable[[], object] = lambda: None,
-    reader: proc_exit.ProcReader = proc_exit.KERNEL,
-) -> tuple[proc_exit.ProcReader, list[int]]:
+    reader: proc_reader.ProcReader = proc_reader.KERNEL,
+) -> tuple[proc_reader.ProcReader, list[int]]:
     """Return a reader that changes the process before each thread count.
 
     The process's own ``stat`` is read only to count its threads. ``first`` runs
@@ -117,7 +134,7 @@ def around_the_counts(
 
     Returns
     -------
-    tuple[proc_exit.ProcReader, list[int]]
+    tuple[proc_reader.ProcReader, list[int]]
         The reader, and the counts it read, filled in as they are made.
     """
     changes = [first, second]
@@ -158,8 +175,8 @@ def around_the_counts(
 
 
 def listing_without(
-    unlisted: frozenset[str], reader: proc_exit.ProcReader = proc_exit.KERNEL
-) -> proc_exit.ProcReader:
+    unlisted: frozenset[str], reader: proc_reader.ProcReader = proc_reader.KERNEL
+) -> proc_reader.ProcReader:
     """Return a reader whose listing leaves ``unlisted`` threads out.
 
     The kernel leaves out those after a thread that went away while it was
@@ -167,7 +184,7 @@ def listing_without(
 
     Returns
     -------
-    proc_exit.ProcReader
+    proc_reader.ProcReader
         The reader.
     """
     return reader._replace(

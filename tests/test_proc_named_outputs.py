@@ -236,6 +236,8 @@ def test_an_environment_in_the_exec_window_is_not_uncertainty(tmp_path: Path) ->
     write_proc_process(proc_root, checkout, ProcessSpec("cargo"))
     process = proc_root / PROCESS_ID
     (process / "cmdline").write_bytes(b"")
+    # execve has set up the new memory; only its argument areas read empty.
+    (process / "statm").write_bytes(b"900 80 40 1 0 60 0\n")
     environ = process / "environ"
     environ.chmod(0o000)
     try:

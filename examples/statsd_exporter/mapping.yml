@@ -150,6 +150,21 @@ mappings:
     help: "Candidates preserved because their path was replaced."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.retried_processes"
+    name: "rust_cleanup_${1}_retried_processes_total"
+    help: "Build processes set aside to be looked at again."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.retry_rounds"
+    name: "rust_cleanup_${1}_retry_rounds_total"
+    help: "Further looks made at processes set aside."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.unsettled_processes"
+    name: "rust_cleanup_${1}_unsettled_processes_total"
+    help: "Processes set aside that no look settled."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.uncertain_inspections"
     name: "rust_cleanup_${1}_uncertain_inspections_total"
     help: "Build inspections before a deletion that could not be completed."

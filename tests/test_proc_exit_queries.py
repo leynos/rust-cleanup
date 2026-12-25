@@ -15,13 +15,12 @@ import pytest
 
 from rust_cleanup import active_build, proc_inspection
 from rust_cleanup.proc_exit import (
-    KERNEL,
     Liveness,
     Presence,
-    ProcReader,
     judge_process,
     look_up_entry,
 )
+from rust_cleanup.proc_reader import KERNEL, ProcReader
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -288,8 +287,12 @@ def test_only_an_exit_is_gone_where_a_process_is_inspected(
 ) -> None:
     """Every other answer leaves the snapshot uncertain."""
     support.write_exited(tmp_path)
-    monkeypatch.setattr(proc_inspection, "judge_process", lambda _process: liveness)
-    monkeypatch.setattr(active_build, "look_up_entry", lambda _process: presence)
+    monkeypatch.setattr(
+        proc_inspection, "judge_process", lambda _process, _reader: liveness
+    )
+    monkeypatch.setattr(
+        active_build, "look_up_entry", lambda _process, _reader: presence
+    )
 
     gone = liveness is Liveness.ENDED or presence is Presence.GONE
     assert support.uncertain_snapshot(tmp_path) is not gone, "misread"

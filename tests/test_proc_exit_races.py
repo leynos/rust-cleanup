@@ -14,7 +14,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from rust_cleanup.proc_exit import KERNEL, Liveness, ProcReader, judge_process
+from rust_cleanup.proc_exit import Liveness, judge_process
+from rust_cleanup.proc_reader import KERNEL, ProcReader
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc

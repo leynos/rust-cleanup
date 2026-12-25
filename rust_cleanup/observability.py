@@ -82,6 +82,9 @@ COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
     "omitted",
     "roots",
     "uncertain_inspections",
+    "retried_processes",
+    "retry_rounds",
+    "unsettled_processes",
 })
 TOKEN_FIELDS = frozenset({
     "operation",

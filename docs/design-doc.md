@@ -423,6 +423,47 @@ not offer: two unlisted threads calling `execve` in turn within one judgement
 is accepted. A pid that no longer exists is also gone. Everything else,
 including a descriptor that cannot be opened, stays uncertain.
 
+The same exit shows earlier. `exit_mm()` runs before the files and directory
+are given up, and a task without memory has its `environ` owned by root, so an
+inspection that read the command line a moment before is refused it. The
+command line then reads empty. A process is taken for this only when its
+command line is empty and every field of `statm` is zero. A refused `environ`
+alone never counts: a live process of the user that is not dumpable refuses it
+too, keeps its memory, and stays uncertain without a pause.
+
+An empty command line beside a refused `environ` is also what a main thread
+exiting by itself shows, for an instant before its directory goes, while its
+workers hold the arguments it can no longer show. So the inspection accepts an
+empty command line from a process without memory only when every thread is
+established as ended by the judgement used for a missing `cwd`, and then the
+process holds nothing, as for a missing `cwd`. A thread still running, or one
+that cannot be judged, fails the inspection and leaves the process to the retry
+below. A process with memory and an empty command line is one caught in
+`execve`, and is accepted as before. Memory counts as present or absent only
+when it was read: an unreadable or malformed `statm` beside an empty command
+line fails the inspection.
+
+A process caught in the middle of exiting is neither: its `cwd` link is already
+gone, while a thread not yet marked as exiting reads as running, or the thread
+count is not yet covered. It lasts milliseconds, longer under load, and would
+make the whole snapshot uncertain. A process that could not be inspected, and
+has no `cwd` link or no memory, is set aside until the rest of the table has
+been read and then inspected again from the beginning, so one that has called
+`execve` is read as what it now is. Each round resolves paths afresh. One still
+unsettled is retried after pauses of 2, 4, 8 and 16 ms, shared by every such
+process in the snapshot. What never settles, such as a main thread that left
+its workers running, stays uncertain, and adds the 30 ms of pauses, about 40 ms
+in all as measured, to each snapshot it is in. A deleted working directory
+still has a link, so it is not retried, and no pause follows once the snapshot
+is uncertain for another reason, whether the first pass or a retry found it.
+
+The sweep's opening inspection reports the retries in its
+`active_build_inspection` record, as counts alone. The inspections repeated
+before each deletion retry in the same way but do not report it: each answers
+one candidate through a status alone, so carrying counts would widen the
+detector port and the deletion outcome. The `deletion` record already counts
+the inspections that stayed uncertain.
+
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
 absence only clears that check; it does not independently establish inactivity.

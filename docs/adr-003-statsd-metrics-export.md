@@ -5,6 +5,8 @@
 Accepted. Implemented by the StatsD event sink, the command-line wiring, and the
 `statsd_exporter` mapping shipped with this change.
 
+Amended on 2026-12-25; see [Amendments](#amendments).
+
 ## Date
 
 2026-12-16.
@@ -226,3 +228,13 @@ depending on `EventPort`, the vocabulary stays owned by
 vocabulary instead of restating it. Configuration through the environment keeps
 the adapter's endpoint a deployment concern, which is where the systemd unit
 already lives.
+
+## Amendments
+
+### A1: retried processes (2026-12-25)
+
+This amendment adds to [Metric names and labels](#metric-names-and-labels)
+above, which is left as accepted. The `active_build_inspection` finish record
+carries `retried_processes`, `retry_rounds` and `unsettled_processes` when
+processes caught exiting were set aside, and omits them otherwise. They export
+as counters like any other numeric field.
