@@ -162,8 +162,11 @@ class ProcActiveBuildDetector:
                 Records one process, answering whether it is to be looked at
                 again.
             """
-            return functools.partial(
+            record = functools.partial(
                 self._record_process, resolve=shared_resolver(), reader=reader
+            )
+            return lambda process: (
+                not record(process) and self._is_to_be_looked_at_again(process, reader)
             )
 
         look = new_look()
@@ -180,32 +183,44 @@ class ProcActiveBuildDetector:
         resolve: cabc.Callable[[str], Path],
         reader: ProcReader,
     ) -> bool:
-        """Append a build process's locations or record uncertain ownership.
+        """Append the locations of ``process`` if it is a build.
 
         Returns
         -------
         bool
-            Whether it was caught exiting and is to be looked at again.
+            Whether it could be inspected. If not, nothing was recorded.
         """
         if not process.name.isdecimal():
-            return False
+            return True
         try:
             command = read_process_command(process, reader)
             if command is None or not is_build_process(command):
-                return False
+                return True
             location = read_process_location(process, resolve, reader)
         except ProcInspectionError:
-            # A read that failed because the process has gone leaves nothing
-            # unknown about it. The failure cannot say which it was, so the
-            # entry is looked up again.
-            if look_up_entry(process, reader) is Presence.GONE:
-                return False
-            if caught_exiting(process, reader):
-                return True
-            self._uncertain = True
             return False
         if location is not None:
             self._locations.append(location)
+        return True
+
+    def _is_to_be_looked_at_again(self, process: Path, reader: ProcReader) -> bool:
+        """Decide what a failed inspection of ``process`` means for the snapshot.
+
+        A read that failed because the process has gone leaves nothing unknown
+        about it. The failure cannot say which it was, so the entry is looked
+        up again.
+
+        Returns
+        -------
+        bool
+            Whether it was caught exiting. One neither gone nor exiting makes
+            the snapshot uncertain, and is not looked at again.
+        """
+        if look_up_entry(process, reader) is Presence.GONE:
+            return False
+        if caught_exiting(process, reader):
+            return True
+        self._uncertain = True
         return False
 
     def detect(self, target_path: Path) -> BuildStatus:

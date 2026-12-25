@@ -345,8 +345,8 @@ def read_process_location(
     process : pathlib.Path
         Process entry whose ``cwd``, ``cmdline``, and ``environ`` are read.
     resolve : collections.abc.Callable[[str], pathlib.Path]
-        Resolver of absolute arguments, which one snapshot shares between its
-        processes.
+        Resolver of absolute arguments. The detector shares one within each
+        pass over the processes, and makes a new one for each retry round.
     reader : ProcReader
         Reads of ``/proc``.
 
