@@ -13,13 +13,16 @@ from rust_cleanup.holding import HOLDING_PREFIX, is_holding
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-# Unit fingerprints, below a profile or a ``<triple>/<profile>``: the legacy
-# layout's ``.fingerprint`` and the per-unit layout's ``fingerprint``.
-_FINGERPRINTS = tuple(
-    triple + pattern
-    for triple in ("", "*/")
-    for pattern in ("*/.fingerprint", "*/build/*/*/fingerprint")
-)
+# Unit fingerprints, below a profile or a ``<triple>/<profile>``. The legacy
+# layout keeps them in the profile's ``.fingerprint``; the per-unit layout keeps
+# one in each unit directory, ``build/<name>/<hash>``.
+_PROFILE_FINGERPRINTS = ("*/.fingerprint", "*/*/.fingerprint")
+_UNIT_FINGERPRINTS = ("*/build/*/*/fingerprint", "*/*/build/*/*/fingerprint")
+
+# The legacy layout's ``build/<name>-<hash>`` holds only this directory, which
+# the build script fills with names of its own choosing. It is never a unit
+# hash, so nothing whose parent has this name is a unit's fingerprint.
+_OUT_DIR = "out"
 
 # What Cargo rebuilds once its fingerprint is gone and that holds no build
 # script output: incremental state, and the legacy layout's ``deps``.
@@ -35,7 +38,8 @@ def free_rebuildable_space(target: Path) -> None:
     below a name with the holding prefix is otherwise looked at. A build script
     whose fingerprint is gone is run again on both layouts, and ``OUT_DIR`` is
     never touched, so a stop anywhere here leaves a target that builds. The
-    fingerprints' removal is synced before anything relies on it.
+    profiles' ``.fingerprint`` directories are durably gone before anything under
+    ``build`` is touched, and every fingerprint before any bulk is.
 
     Parameters
     ----------
@@ -54,8 +58,9 @@ def free_rebuildable_space(target: Path) -> None:
     canonical = target.resolve(strict=True)
     for holding in [entry for entry in canonical.iterdir() if is_holding(entry)]:
         discard(holding)
-    for parent in _remove_matching(canonical, _FINGERPRINTS):
-        sync_directory(parent)
+    for patterns in (_PROFILE_FINGERPRINTS, _UNIT_FINGERPRINTS):
+        for parent in _remove_matching(canonical, patterns):
+            sync_directory(parent)
     _remove_matching(canonical, _BULK)
 
 
@@ -84,10 +89,12 @@ def _remove_matching(root: Path, patterns: tuple[str, ...]) -> set[Path]:
             below = found.relative_to(root).parts
             if any(part.startswith(HOLDING_PREFIX) for part in below):
                 continue
-            # ``build/<name>`` is a package's own directory, whatever its name.
+            # ``build/<name>`` is a package's own directory, whatever its name,
+            # and what is in an ``OUT_DIR`` is the build script's.
             is_package = found.parent.name == "build"
+            is_generated = found.name == "fingerprint" and found.parent.name == _OUT_DIR
             # A wildcard follows links; a resolved path that differs used one.
-            if not is_package and _is_own_directory(found):
+            if not (is_package or is_generated) and _is_own_directory(found):
                 shutil.rmtree(found)
                 parents.add(found.parent)
     return parents

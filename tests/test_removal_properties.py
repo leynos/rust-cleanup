@@ -14,7 +14,9 @@ from removal_support import (
     record_order,
     stop_at,
 )
+from test_freeing import LAYOUTS, NAMES, TRIPLES
 
+from rust_cleanup.freeing import free_rebuildable_space
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding, marker_text
 from rust_cleanup.removal import delete_directory
 
@@ -138,3 +140,40 @@ def test_a_removal_stopped_anywhere_can_be_finished(
             delete_directory(target)
         assert not target.exists(), "a later run finishes"
         _assert_synced_before_deleting(target, log)
+
+
+_GENERATED_PATHS = st.lists(
+    st.lists(st.sampled_from([*NAMES, "out", "gen"]), min_size=1, max_size=4).map(
+        "/".join
+    ),
+    min_size=1,
+    max_size=4,
+)
+
+
+@given(
+    triple=st.sampled_from(TRIPLES),
+    profile=st.sampled_from(["debug", "release", "out"]),
+    layout=st.sampled_from(sorted(LAYOUTS)),
+    paths=_GENERATED_PATHS,
+)
+@settings(deadline=None, max_examples=40)
+def test_making_room_leaves_any_generated_output_whole(
+    triple: str, profile: str, layout: str, paths: list[str]
+) -> None:
+    """Whatever a build script calls its directories, they stay."""
+    fingerprint, out = LAYOUTS[layout]
+    below = f"{triple}{profile}/"
+    with tempfile.TemporaryDirectory() as temporary:
+        target = Path(temporary).resolve()
+        (target / below / fingerprint).parent.mkdir(parents=True)
+        (target / below / fingerprint).touch()
+        for path in paths:
+            (target / below / out / path).mkdir(parents=True, exist_ok=True)
+            (target / below / out / path / "generated.rs").touch()
+        generated = contents(target / below / out)
+
+        free_rebuildable_space(target)
+
+        assert contents(target / below / out) == generated, "OUT_DIR lost files"
+        assert not (target / below / fingerprint).exists(), "the fingerprint goes"
