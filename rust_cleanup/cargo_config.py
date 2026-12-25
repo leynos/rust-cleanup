@@ -48,7 +48,7 @@ def _read_build_settings(path: Path) -> dict[str, str]:
     LeaseIdentityError
         If the file cannot be parsed or holds an invalid setting.
     """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
-    return _build_settings(path, _load_config_table(path))
+    return _build_settings(f"Cargo configuration {path}", _load_config_table(path))
 
 
 def _load_config_table(path: Path) -> dict[str, object]:
@@ -70,16 +70,24 @@ def _load_config_table(path: Path) -> dict[str, object]:
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         msg = f"cannot read Cargo configuration {path}: {error}"
         raise LeaseIdentityError(msg) from error
-    if "include" in data:
-        msg = (
-            f"Cargo configuration {path} uses an include; included settings "
-            "are not resolved"
-        )
-        raise LeaseIdentityError(msg)
+    _reject_include(f"Cargo configuration {path}", data)
     return data
 
 
-def _build_settings(path: Path, data: dict[str, object]) -> dict[str, str]:
+def _reject_include(origin: str, data: dict[str, object]) -> None:
+    """Refuse a configuration table that includes another.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the table has an ``include`` key.
+    """
+    if "include" in data:
+        msg = f"{origin} uses an include; included settings are not resolved"
+        raise LeaseIdentityError(msg)
+
+
+def _build_settings(origin: str, data: dict[str, object]) -> dict[str, str]:
     """Return the validated directory settings from one config table.
 
     Returns
@@ -98,7 +106,7 @@ def _build_settings(path: Path, data: dict[str, object]) -> dict[str, str]:
         case dict() as build:
             pass
         case _:
-            msg = f"Cargo configuration {path} has a non-table build section"
+            msg = f"{origin} has a non-table build section"
             raise LeaseIdentityError(msg)
     settings: dict[str, str] = {}
     for key in ("target-dir", "build-dir"):
@@ -108,7 +116,7 @@ def _build_settings(path: Path, data: dict[str, object]) -> dict[str, str]:
             case str() as value:
                 settings[key] = value
             case _:
-                msg = f"Cargo configuration {path} has a non-string build.{key}"
+                msg = f"{origin} has a non-string build.{key}"
                 raise LeaseIdentityError(msg)
     return settings
 

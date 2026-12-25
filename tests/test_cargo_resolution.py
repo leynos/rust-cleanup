@@ -178,18 +178,6 @@ def test_an_invocation_without_a_manifest_or_named_directory_is_refused(
         resolve_build_directories(root, ("cargo", "build"), cargo_environment(tmp_path))
 
 
-def test_a_config_override_option_is_refused(tmp_path: Path) -> None:
-    """``--config`` can silently redirect output and is not interpreted."""
-    make_workspace(tmp_path / "ws")
-
-    with pytest.raises(LeaseIdentityError, match="--config"):
-        resolve_build_directories(
-            tmp_path / "ws",
-            ("cargo", "build", "--config", "build.target-dir='elsewhere'"),
-            cargo_environment(tmp_path),
-        )
-
-
 def test_environment_assignments_in_the_wrapped_argv_are_honoured(
     tmp_path: Path,
 ) -> None:

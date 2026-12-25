@@ -1,10 +1,10 @@
 """Name the paths whose locks cover an unleased workload.
 
 An invocation the launcher can resolve is covered by every lease unit it would
-have held. One it cannot resolve, as with ``--config`` or an alias, is still
+have held. One it cannot resolve, as with an undecidable ``--config``, is still
 covered for every directory that the environment, configuration files,
 workspace and ``--target-dir``/``--build-dir`` name. A directory that only
-``--config`` or an alias redirects cannot be named, and is not covered.
+such a ``--config`` or an alias redirects cannot be named, and is not covered.
 """
 
 import contextlib
@@ -64,10 +64,10 @@ class Workload(typ.NamedTuple):
 def lock_targets(workload: Workload) -> tuple[Path, ...]:
     """Return the paths whose locks cover the workload.
 
-    When the invocation cannot be resolved, as with ``--config`` or an alias,
+    When the invocation cannot be resolved, as with an alias,
     every directory that the environment, configuration files, workspace and
     ``--target-dir``/``--build-dir`` name is still returned. A directory that
-    only ``--config`` or an alias redirects cannot be named.
+    only an alias or an unreadable ``--config`` redirects cannot be named.
 
     Parameters
     ----------

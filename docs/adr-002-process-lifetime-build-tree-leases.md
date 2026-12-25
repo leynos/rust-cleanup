@@ -383,11 +383,11 @@ that describe the paths themselves (`ENOENT`, `ENOTDIR`, `EISDIR`, `ELOOP`,
 
 ### What can be named
 
-When the invocation cannot be resolved, as with `--config`, an alias or an
-unsupported wrapper, the launcher still locks every output directory that it
-can name from the environment, the configuration files, the workspace,
-`--target-dir` and `--build-dir`. **A directory redirected only by `--config`,
-or only by an alias, is not covered.**
+When the invocation cannot be resolved, as with an undecidable `--config`, an
+alias or an unsupported wrapper, the launcher still locks every output
+directory that it can name from the environment, the configuration files, the
+workspace, `--target-dir` and `--build-dir`. **A directory redirected only by
+such a `--config`, or only by an alias, is not covered.**
 
 | Class                  | With the option                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------ |
@@ -411,3 +411,26 @@ rejected, because a directory that keeps moving would never start the build.
 Appending to the launcher's own journal was chosen over running a
 caller-supplied reporting command, which would put a second program, and its
 failures and delays, between the caller and the build.
+
+## Addendum: 2026-12-25 (`--config`)
+
+The launcher refused every `--config`. In use, nearly all of them set compiler
+flags or code generation, so ordinary builds ran without a lease and buried the
+refusals that mattered.
+
+It now reads Cargo's `--config` with Cargo's file-or-`KEY=VALUE` rule, order
+and relative bases, each observed with real Cargo and repeated by
+`tests/test_cargo_witness_config.py`. It still refuses what it cannot read or
+decide: unparsable or unreadable input, `include`, an `[alias]` for the
+subcommand being run, and an `[env]` table naming a Cargo directory variable.
+
+Two choices keep this from narrowing protection:
+
+- The directories that would be written without `--config` are leased as well
+  as any it names.
+- After an external subcommand other than `clippy` and `nextest`, the option may
+  be that program's own. It is never a reason to refuse there; what it names is
+  leased beside the usual directories.
+
+Running `cargo config get` to resolve the values was rejected: it needs a
+nightly toolchain, and the launcher does not run Cargo before leasing.

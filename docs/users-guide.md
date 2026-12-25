@@ -807,9 +807,9 @@ The launcher resolves Cargo's target directory and, when separate, its build
 directory before starting anything. It reads Cargo configuration from
 `$CARGO_HOME` and every `.cargo` directory between the filesystem root and the
 working directory, then applies command-line, environment, and workspace
-defaults. A `--config` option that could redirect output, an unresolvable
-workspace, or an unavailable registry refuses the workload before it touches
-the tree. `--print-units` shows the resolved units without running anything.
+defaults. A `--config` it cannot read or decide, an unresolvable workspace, or
+an unavailable registry refuses the workload before it touches the tree.
+`--print-units` shows the resolved units without running anything.
 
 Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the
@@ -825,6 +825,35 @@ The registry is `$XDG_STATE_HOME/rust-cleanup/leases`. There is no
 per-invocation registry override: participants must share one user, `HOME`, and
 `XDG_STATE_HOME`, and therefore one registry marker version. Do not run a
 launcher and a cleaner with different environments and expect protection.
+
+### How `--config` is read
+
+The launcher reads Cargo's `--config` as Cargo does. A value that names an
+existing path, relative to the directory Cargo runs in (after `-C`), is a
+configuration file; anything else is a TOML `KEY=VALUE`. A later value
+overrides an earlier one. A relative directory in a `KEY=VALUE` resolves
+against the directory Cargo runs in, and one in a file against the file's
+parent's parent, as for a file in `.cargo`.
+
+For both directories the order is: `--target-dir` or `--build-dir`, then
+`CARGO_TARGET_DIR` (target directory only), then `--config`, then
+`CARGO_BUILD_TARGET_DIR` or `CARGO_BUILD_BUILD_DIR`, then the configuration
+files, then the workspace. A `--config` that sets neither `build.target-dir` nor
+`build.build-dir` changes nothing. One that does adds the named directory to
+the leases; those that would be held without it are still held.
+
+The launcher refuses, and says why, when a value is neither a regular file nor
+valid TOML, a file cannot be read, either uses `include`, a setting has the
+wrong type, an `[alias]` table defines the subcommand being run, or an `[env]`
+table sets `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`,
+`CARGO_BUILD_BUILD_DIR` or `CARGO_HOME`. The files are read again before the
+workload starts.
+
+This applies to a `--config` before the subcommand, or after a Cargo builtin,
+`clippy` or `nextest`. After any other external subcommand, such as
+`cargo deny --config deny.toml check`, the option may belong to that program:
+the launcher does not refuse over it, and leases whatever directories it can
+read from it beside the usual ones.
 
 ### Tell a refusal from the workload's status
 
@@ -847,13 +876,13 @@ refusal=unresolved
 
 The five classes are:
 
-| Class                  | Meaning                                                                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unresolved`           | Cargo's output directories could not be resolved before any lease was taken: a `--config` option, a Cargo alias, an unsupported wrapper, an unresolvable workspace, or no workload command. `--print-units` reports these too. |
-| `registry-unavailable` | The lease registry is unavailable, unsupported, or written by an incompatible version.                                                                                                                                         |
-| `busy`                 | Another holder owns a managed tree and `--no-wait` was given.                                                                                                                                                                  |
-| `environment-changed`  | The working directory or Cargo's output directories changed while the launcher waited for the lease.                                                                                                                           |
-| `descriptor-handoff`   | A held lease could not be made inheritable for the workload.                                                                                                                                                                   |
+| Class                  | Meaning                                                                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unresolved`           | Cargo's output directories could not be resolved before any lease was taken: an undecidable `--config`, a Cargo alias, an unsupported wrapper, an unresolvable workspace, or no workload command. `--print-units` reports these too. |
+| `registry-unavailable` | The lease registry is unavailable, unsupported, or written by an incompatible version.                                                                                                                                               |
+| `busy`                 | Another holder owns a managed tree and `--no-wait` was given.                                                                                                                                                                        |
+| `environment-changed`  | The working directory or Cargo's output directories changed while the launcher waited for the lease.                                                                                                                                 |
+| `descriptor-handoff`   | A held lease could not be made inheritable for the workload.                                                                                                                                                                         |
 
 The workload never inherits the descriptor, so a workload status, including 2,
 writes nothing; a wrapper therefore separates the two cases exactly:
@@ -933,12 +962,12 @@ Where the registry's filesystem has no `flock` at all, leased and unleased
 starts are both refused. Put the registry, under `$XDG_STATE_HOME`, on a
 filesystem that supports it.
 
-With `--config`, an alias or an unsupported wrapper, the launcher locks the
-directories named by the environment, configuration files, the workspace,
-`--target-dir` and `--build-dir`. **A directory that only `--config` or an
-alias redirects is not covered.** An unleased build is protected only by the
-cleaner's process and activity checks, except for the trees whose locks the
-launcher holds. An empty command line is refused.
+With an undecidable `--config`, an alias or an unsupported wrapper, the
+launcher locks the directories named by the environment, configuration files,
+the workspace, `--target-dir` and `--build-dir`. **A directory that only such a
+`--config` or an alias redirects is not covered.** An unleased build is
+protected only by the cleaner's process and activity checks, except for the
+trees whose locks the launcher holds. An empty command line is refused.
 
 The option cannot be combined with `--refusal-fd`, and has no effect with
 `--print-units`.

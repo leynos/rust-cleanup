@@ -29,6 +29,22 @@ CONFIG_OPTION = "--config"
 CARGO_HOME_VARIABLE = "CARGO_HOME"
 
 
+class _SettingSources(typ.NamedTuple):
+    """The names one directory setting goes by, either side of ``--config``."""
+
+    option: str
+    above_config: tuple[str, ...]
+    below_config: tuple[str, ...]
+
+
+# Cargo ranks CARGO_TARGET_DIR above ``--config``; the ``CARGO_BUILD_*``
+# spellings are configuration keys, which ``--config`` overrides.
+TARGET_DIR_SOURCES = _SettingSources(
+    TARGET_DIR_OPTION, TARGET_DIR_ENVS[:1], TARGET_DIR_ENVS[1:]
+)
+BUILD_DIR_SOURCES = _SettingSources(BUILD_DIR_OPTION, (), BUILD_DIR_ENVS)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ConfiguredValue:
     """One raw directory setting and the base it resolves against.
@@ -89,6 +105,27 @@ def option_values(arguments: cabc.Sequence[str], option: str) -> list[str]:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class CommandLineConfig:
+    """What the invocation's ``--config`` values set.
+
+    Attributes
+    ----------
+    target, build : _ConfiguredValue | None
+        The effective settings of Cargo's own values.
+    named_targets, named_builds : tuple[_ConfiguredValue, ...]
+        Every directory any value names.
+    aliases : frozenset[str]
+        ``[alias]`` keys of Cargo's own values.
+    """
+
+    target: _ConfiguredValue | None = None
+    build: _ConfiguredValue | None = None
+    named_targets: tuple[_ConfiguredValue, ...] = ()
+    named_builds: tuple[_ConfiguredValue, ...] = ()
+    aliases: frozenset[str] = frozenset()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class _ResolutionContext:
     """Inputs shared by one invocation's setting resolvers.
 
@@ -102,34 +139,55 @@ class _ResolutionContext:
         Environment Cargo observes after wrapper changes.
     workspace : pathlib.Path | None
         Workspace root used by the default and the template.
+    command_line : CommandLineConfig
+        What ``--config`` sets.
     """
 
     cwd: Path
     cargo_argv: cabc.Sequence[str]
     environment: cabc.Mapping[str, str]
     workspace: Path | None
+    command_line: CommandLineConfig = CommandLineConfig()
 
 
 def _raw_value(
     context: _ResolutionContext,
-    option: str,
-    variables: tuple[str, ...],
+    sources: _SettingSources,
+    override: _ConfiguredValue | None,
     configured: _ConfiguredValue | None,
 ) -> _ConfiguredValue | None:
-    """Apply Cargo's precedence: command line, environment, then config.
+    """Apply Cargo's precedence among the sources of one setting.
 
     Returns
     -------
     _ConfiguredValue | None
-        The effective raw setting, or ``None`` when none was supplied.
+        The first of: the command-line option, a variable ranked above
+        ``--config``, ``override`` from ``--config``, a variable ranked below
+        it, and ``configured`` from the files.
     """
-    from_option = _argument_value(context.cargo_argv, option)
+    from_option = _argument_value(context.cargo_argv, sources.option)
     if from_option is not None:
         return _ConfiguredValue(from_option, context.cwd)
+    above = _variable_value(context, sources.above_config)
+    below = _variable_value(context, sources.below_config)
+    ranked = (above, override, below, configured)
+    return next((value for value in ranked if value is not None), None)
+
+
+def _variable_value(
+    context: _ResolutionContext, variables: tuple[str, ...]
+) -> _ConfiguredValue | None:
+    """Return the first of ``variables`` that the environment sets.
+
+    Returns
+    -------
+    _ConfiguredValue | None
+        Its value, or ``None`` when none is set.
+    """
     for variable in variables:
         if variable in context.environment:
             return _ConfiguredValue(context.environment[variable], context.cwd)
-    return configured
+    return None
 
 
 def _named_values(

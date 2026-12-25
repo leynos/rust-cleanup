@@ -109,6 +109,9 @@ def hold_reachable_locks(
     --------
     A command whose output directories cannot be named holds nothing:
 
+    ``a=b`` is neither a file nor TOML, so it cannot be decided, and ``/``
+    holds no manifest:
+
     >>> from pathlib import Path
     >>> workload = Workload(
     ...     ["cargo", "build", "--config", "a=b"], {}, Path("/")
