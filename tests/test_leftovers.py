@@ -136,10 +136,15 @@ def test_held_content_is_neither_evidence_nor_activity(
     unmarked = classify(target)
     (target / "CACHEDIR.TAG").write_text("", encoding="utf-8")
     identity = (target / ".rustc_info.json").stat().st_mtime
+    (holding,) = held(target)
+    files = [path for path in holding.rglob("*") if path.is_file()]
+    for path in files:
+        os.utime(path, (identity + 1000, identity + 1000))
     newest = inspect_activity(target).newest_mtime
 
     assert unmarked is not None, "held profiles vouch for nothing"
-    assert newest == identity, "the marker must not count as recent use"
+    assert len(files) > 1, "the marker and held output are both newer"
+    assert newest == identity, "nothing held counts as recent use"
 
 
 @pytest.mark.parametrize("marker", [None, b"", b"rust-cleanup hold"])

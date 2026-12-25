@@ -129,12 +129,14 @@ class _CleanupSweep:
         )
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
-            or functools.partial(delete_directory, warn=run.warn or log_warning)
+            if run.delete_directory is not None
+            else functools.partial(delete_directory, warn=run.warn or log_warning)
         )
         # A caller who replaced delete_directory alone gets no other deletion:
         # stopped removals are then left alone unless that port is set too.
-        unset = None if run.delete_directory else delete_leftover
-        self.delete_leftover = run.delete_leftover or unset
+        unset = delete_leftover if run.delete_directory is None else None
+        given = run.delete_leftover
+        self.delete_leftover = unset if given is None else given
         # The default checker consults the provenance store, so a verified
         # record can substitute for exactly one missing artefact family. The
         # store is adopted once the state store is known, so defer wiring.
@@ -154,10 +156,8 @@ class _CleanupSweep:
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
         """Adopt the ports that live beside the persisted mode state.
 
-        The provenance store and the receipt sink both sit in the state
-        directory, so they follow an injected state store rather than the
-        environment default. Keeping that grouping here leaves the wider
-        port adoption a plain sequence of defaults.
+        The provenance store and receipt sink sit in the state directory, so
+        they follow an injected state store, not the environment default.
         """
         state_directory = self.store.path.parent
         self.provenance = run.provenance or ProvenanceStore(

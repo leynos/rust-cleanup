@@ -48,6 +48,8 @@ def delete_directory(
 ) -> bool:
     """Remove a target directory or raise :class:`CleanupError`.
 
+    No lease or mount check is made; the caller must make them.
+
     Parameters
     ----------
     directory : pathlib.Path

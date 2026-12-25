@@ -163,3 +163,53 @@ def test_the_default_leftover_deleter_fails_with_a_cleanup_error(
             delete_leftover(holding, take_target=take_target)
 
     assert str(raised.value).startswith(f"failed to delete {holding}: "), raised.value
+
+
+class _Falsey:
+    """A deleter that records its calls and is false, as an empty one might be."""
+
+    def __init__(self) -> None:
+        """Start with no calls."""
+        self.calls: list[Path] = []
+
+    def __len__(self) -> int:
+        """Count the calls so far.
+
+        Returns
+        -------
+        int
+            Zero until called.
+        """
+        return len(self.calls)
+
+    def __call__(self, path: Path, /, **_options: bool) -> bool:
+        """Record the call and delete nothing.
+
+        Returns
+        -------
+        bool
+            That something was removed, as a deleter would.
+        """
+        self.calls.append(path)
+        return False
+
+
+@pytest.mark.parametrize("port", ["delete_directory", "delete_leftover"])
+def test_a_false_deleter_is_still_the_one_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, port: str
+) -> None:
+    """Only an unset port gets the default; truth does not come into it."""
+    target, holding = _stopped(tmp_path, monkeypatch)
+    before = contents(target)
+    deleter = _Falsey()
+    # Stale for the directory deleter; in use, so only the leftover goes otherwise.
+    activity = 1.0 if port == "delete_directory" else 9999.0
+
+    # A mapping typed by value, since the port is chosen by name.
+    injected: dict[str, typ.Any] = {port: deleter}
+
+    inert_sweep(tmp_path, tmp_path, activity_getter=lambda _path: activity, **injected)
+
+    expected = target if port == "delete_directory" else holding
+    assert deleter.calls == [expected], "the injected port is called"
+    assert contents(target) == before, "and nothing else deletes"
