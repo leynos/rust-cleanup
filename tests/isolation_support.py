@@ -11,7 +11,9 @@ The lease launcher also needs isolating from the test process itself, which its
 exec would otherwise replace.
 
 Registering one autouse fixture here gives every test a private, owner-only
-state and runtime directory without each suite arranging it.
+state and runtime directory without each suite arranging it. It also removes the
+variables that name Cargo's build directories, so that a caller who sets them
+does not change what an in-process launcher leases.
 """
 
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - stands in for exec.
@@ -42,7 +44,7 @@ if typ.TYPE_CHECKING:
 def _isolate_xdg(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Give every test a private XDG state and runtime directory.
+    """Give every test private XDG directories and no named build directory.
 
     ``monkeypatch`` restores the environment itself, so the fixture needs no
     teardown of its own.
@@ -58,6 +60,12 @@ def _isolate_xdg(
     private.mkdir(mode=0o700)
     for name in ("XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
         monkeypatch.setenv(name, str(private))
+    for name in (
+        "CARGO_TARGET_DIR",
+        "CARGO_BUILD_TARGET_DIR",
+        "CARGO_BUILD_BUILD_DIR",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
 
 def _run_as_child(

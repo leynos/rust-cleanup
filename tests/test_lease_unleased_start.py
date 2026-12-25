@@ -224,7 +224,7 @@ def test_a_host_failure_before_locking_refuses(
         raise failure
 
     if fault == "resolution":
-        monkeypatch.setattr(lease_lock_targets, "build_lease_units", failing)
+        monkeypatch.setattr(lease_lock_targets, "lease_units_for", failing)
     else:
         real = os.fstat
 

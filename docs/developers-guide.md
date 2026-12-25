@@ -247,12 +247,14 @@ Tests script the ports instead of patching module attributes.
   holder descriptor and `lease_sidecar.py` publishes the advisory unit path;
   `cargo_env.py` interprets the GNU `env` wrapper and `cargo_supervision.py`
   refuses shells and process wrappers that hide Cargo; `lease_identity.py`,
-  `cargo_wrapper.py`, `cargo_config.py`, `cargo_settings.py`,
-  `cargo_workspace.py`, and `cargo_dirs.py` resolve and normalize units;
-  `cargo_workspace.py` refuses unreadable or malformed manifests.
-  `lease_launcher.py` is the build-side adapter, `lease_handoff.py` validates
-  and passes descriptors to the workload, and `lease_lock.py` maps kernel
-  `flock` outcomes. `lease_handoff.listed_descriptors` returns the raw
+  `cargo_wrapper.py`, `cargo_config.py`, `cargo_overrides.py` (Cargo's
+  `--config`), `cargo_command.py` (the one reader of Cargo's global options),
+  `cargo_settings.py`, `cargo_workspace.py`, `cargo_paths.py`, and
+  `cargo_dirs.py` resolve and normalize units; `lease_policy.py` decides what
+  needs no lease; `cargo_workspace.py` refuses unreadable or malformed
+  manifests. `lease_launcher.py` is the build-side adapter, `lease_handoff.py`
+  validates and passes descriptors to the workload, and `lease_lock.py` maps
+  kernel `flock` outcomes. `lease_handoff.listed_descriptors` returns the raw
   `RUST_CLEANUP_LEASE_FDS` entries without registry validation; the launcher
   uses that list for the marker collision check, so a descriptor the caller
   listed is refused as a marker even when the registry cannot confirm it.
@@ -357,6 +359,10 @@ and runs the command again; the matrix's `partial_removal` records which kinds
 are eligible. `tests/test_removal_interleavings.py` steps the harness in
 `tests/removal_harness.py` through the schedules of ADR 001 A3, in the default
 suite.
+
+`tests/test_cargo_witness_config.py` compares the directories the launcher
+resolves from `--config` with what `cargo metadata` reports, under the same
+opt-in. A version that reads it differently fails there.
 
 Crates are written below `build/cargo-witness/`; a failing case leaves its
 crate there. A `build.target` in a Cargo configuration file moves the profile

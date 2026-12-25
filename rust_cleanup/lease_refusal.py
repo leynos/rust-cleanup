@@ -57,7 +57,7 @@ class RefusalClass(enum.Enum):
     ----------
     UNRESOLVED
         Cargo's output directories could not be resolved, so no lease was
-        taken. A ``--config`` option, a Cargo alias, an unsupported wrapper, an
+        taken. An undecidable ``--config``, a Cargo alias, an unsupported wrapper, an
         unresolvable workspace, and an empty workload all report this class.
     REGISTRY_UNAVAILABLE
         The lease registry is unavailable, unsupported, or written by an

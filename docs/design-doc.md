@@ -1306,7 +1306,8 @@ workload does not release protection while a process it started still runs.
 Their numbers are published in `RUST_CLEANUP_LEASE_FDS` so a supervisor that
 closes descriptors by default can pass them on explicitly. A workload whose
 identity, registry, or lock capability cannot be established is refused before
-it starts, as is one whose Cargo arguments contain `--config`.
+it starts, as is one whose Cargo `--config` cannot be read or decided
+([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-25---config)).
 
 A refusal exits 2, and a workload can exit 2 too, so the launcher offers an
 opt-in marker for callers that must tell them apart. `--refusal-fd` names a

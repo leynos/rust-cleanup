@@ -8,26 +8,30 @@ workspace discovery and template rules, and maps them to managed units through
 
 Resolution is read-only and refuses to guess: a missing workspace, an unknown
 template, an unresolved config include, a workspace-excluded package, or a
-``--config`` that could redirect output raises
+``--config`` that cannot be read or decided raises
 :class:`~rust_cleanup.lease_identity.LeaseIdentityError` before anything runs.
 """
 
 import dataclasses
-import re
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.cargo_command import _cargo_subcommand
 from rust_cleanup.cargo_config import (
     CargoAliases,
     _configured_value,
     configured_aliases,
 )
+from rust_cleanup.cargo_overrides import command_line_config
+from rust_cleanup.cargo_paths import _resolve_if_possible, _resolve_setting
 from rust_cleanup.cargo_settings import (
     BUILD_DIR_ENVS,
     BUILD_DIR_OPTION,
-    CONFIG_OPTION,
+    BUILD_DIR_SOURCES,
     TARGET_DIR_ENVS,
     TARGET_DIR_OPTION,
+    TARGET_DIR_SOURCES,
+    CommandLineConfig,
     _ConfiguredValue,
     _named_values,
     _raw_value,
@@ -44,9 +48,6 @@ from rust_cleanup.lease_identity import (
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-
-WORKSPACE_ROOT_PLACEHOLDER = "{workspace-root}"
-_TEMPLATE_TOKEN = re.compile(r"\{[^}]*\}")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -81,128 +82,6 @@ def _effective_cwd(cwd: Path, chdir: str | None) -> Path:
     return cwd
 
 
-def _template_tokens(value: str) -> list[str]:
-    """Return the supported template tokens, refusing any other spelling.
-
-    Returns
-    -------
-    list[str]
-        The template tokens in ``value``.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If a brace is unbalanced or names an unsupported template.
-    """
-    if "{" not in value and "}" not in value:
-        return []
-    if value.count("{") != value.count("}"):
-        msg = f"unsupported Cargo path template in {value!r}"
-        raise LeaseIdentityError(msg)
-    tokens = _TEMPLATE_TOKEN.findall(value)
-    if any(token != WORKSPACE_ROOT_PLACEHOLDER for token in tokens):
-        msg = f"unsupported Cargo path template in {value!r}"
-        raise LeaseIdentityError(msg)
-    return tokens
-
-
-def _substitute_workspace_root(value: str, workspace: Path | None) -> str:
-    """Replace Cargo's workspace-root template with the actual root.
-
-    Returns
-    -------
-    str
-        The value with the supported template expanded.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the value uses any other template, which Cargo may expand to a
-        directory this resolver cannot lease.
-    """
-    if not _template_tokens(value):
-        return value
-    if workspace is None:
-        msg = "a Cargo output path uses {workspace-root} but no workspace was found"
-        raise LeaseIdentityError(msg)
-    return value.replace(WORKSPACE_ROOT_PLACEHOLDER, str(workspace))
-
-
-def _resolve_setting(
-    setting: _ConfiguredValue, workspace: Path | None, *, expand_template: bool
-) -> Path:
-    """Resolve one raw setting to a canonical absolute directory.
-
-    Returns
-    -------
-    pathlib.Path
-        The canonical directory the setting names.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If the value uses an unsupported template.
-    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
-    value = (
-        _substitute_workspace_root(setting.value, workspace)
-        if expand_template
-        else setting.value
-    )
-    raw = Path(value)
-    return canonical_path(raw if raw.is_absolute() else setting.base / raw)
-
-
-def _reject_config_override(cargo_argv: cabc.Sequence[str]) -> None:
-    """Refuse an invocation whose ``--config`` may redirect Cargo output.
-
-    Raises
-    ------
-    LeaseIdentityError
-        If Cargo's own arguments contain ``--config``.
-    """
-    if CONFIG_OPTION in cargo_argv or any(
-        argument.startswith(f"{CONFIG_OPTION}=") for argument in cargo_argv
-    ):
-        msg = (
-            "--config may override Cargo's output directories and is not "
-            "resolved by the lease launcher"
-        )
-        raise LeaseIdentityError(msg)
-
-
-_GLOBAL_VALUE_OPTIONS = frozenset({
-    "--color",
-    "--config",
-    "-Z",
-    "-C",
-    "--manifest-path",
-    "--target-dir",
-    "--build-dir",
-})
-
-
-def _cargo_subcommand(arguments: cabc.Sequence[str]) -> str | None:
-    """Return Cargo's subcommand word, skipping global options and values.
-
-    Returns
-    -------
-    str | None
-        The subcommand, or ``None`` when only options were supplied.
-    """
-    index = 0
-    while index < len(arguments):
-        word = arguments[index]
-        if word == "--":
-            return None
-        if word.startswith("+"):
-            index += 1
-            continue
-        if not word.startswith("-"):
-            return word
-        index += 2 if word in _GLOBAL_VALUE_OPTIONS else 1
-    return None
-
-
 def _reject_alias(arguments: cabc.Sequence[str], aliases: CargoAliases) -> None:
     """Refuse an invocation whose subcommand is a Cargo alias.
 
@@ -224,25 +103,76 @@ def _reject_alias(arguments: cabc.Sequence[str], aliases: CargoAliases) -> None:
         raise LeaseIdentityError(msg)
 
 
-def _context(
+def resolution_context(
     cwd: Path, arguments: cabc.Sequence[str], environment: cabc.Mapping[str, str]
 ) -> _ResolutionContext:
     """Return one shared resolution context for the invocation.
+
+    Reads the ``--config`` values, the configuration files and the workspace
+    manifests, and changes nothing.
+
+    Parameters
+    ----------
+    cwd : pathlib.Path
+        Working directory the managed invocation starts in.
+    arguments : collections.abc.Sequence[str]
+        The invocation's arguments.
+    environment : collections.abc.Mapping[str, str]
+        Environment the invocation inherits.
 
     Returns
     -------
     _ResolutionContext
         The effective working directory, environment, arguments, and workspace.
-    """
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the wrapper, a ``--config``, an alias or a manifest cannot be
+        decided.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     invocation = parse_invocation(arguments, environment)
-    _reject_config_override(invocation.cargo_argv)
     current = _effective_cwd(canonical_path(cwd), invocation.chdir)
+    command_line = command_line_config(invocation.cargo_argv, current)
     aliases = configured_aliases(current, invocation.environment)
+    aliases = dataclasses.replace(
+        aliases, configured=aliases.configured | command_line.aliases
+    )
     _reject_alias(invocation.cargo_argv, aliases)
     workspace = workspace_for(current, invocation.cargo_argv)
     return _ResolutionContext(
-        current, invocation.cargo_argv, invocation.environment, workspace
+        current,
+        invocation.cargo_argv,
+        invocation.environment,
+        workspace,
+        command_line,
     )
+
+
+def _settings(
+    context: _ResolutionContext,
+) -> tuple[_ConfiguredValue | None, _ConfiguredValue | None]:
+    """Choose the raw target and build settings Cargo would use.
+
+    Returns
+    -------
+    tuple[_ConfiguredValue | None, _ConfiguredValue | None]
+        The target setting, ``None`` when nothing names it and there is no
+        workspace, and the build setting, ``None`` when it follows the target.
+    """
+    configured_target, configured_build = _configured_value(
+        context.cwd, context.environment
+    )
+    target = _raw_value(
+        context, TARGET_DIR_SOURCES, context.command_line.target, configured_target
+    )
+    build = _raw_value(
+        context, BUILD_DIR_SOURCES, context.command_line.build, configured_build
+    )
+    if target is None and context.workspace is not None:
+        default = str(context.workspace / TARGET_DIR_NAME)
+        target = _ConfiguredValue(default, context.cwd)
+    return target, build
 
 
 def _directories_from_context(context: _ResolutionContext) -> BuildDirectories:
@@ -258,25 +188,13 @@ def _directories_from_context(context: _ResolutionContext) -> BuildDirectories:
     LeaseIdentityError
         If no identity can be established without guessing.
     """
-    configured_target, configured_build = _configured_value(
-        context.cwd, context.environment
-    )
-    target_setting = _raw_value(
-        context, TARGET_DIR_OPTION, TARGET_DIR_ENVS, configured_target
-    )
-    build_setting = _raw_value(
-        context, BUILD_DIR_OPTION, BUILD_DIR_ENVS, configured_build
-    )
+    target_setting, build_setting = _settings(context)
     if target_setting is None:
-        if context.workspace is None:
-            msg = (
-                "cannot determine Cargo's target directory: no manifest was "
-                "found and no target directory was named"
-            )
-            raise LeaseIdentityError(msg)
-        target_setting = _ConfiguredValue(
-            str(context.workspace / TARGET_DIR_NAME), context.cwd
+        msg = (
+            "cannot determine Cargo's target directory: no manifest was "
+            "found and no target directory was named"
         )
+        raise LeaseIdentityError(msg)
     target_dir = _resolve_setting(
         target_setting, context.workspace, expand_template=False
     )
@@ -296,7 +214,8 @@ def resolve_build_directories(
     """Resolve the Cargo directories one managed invocation may write.
 
     The precedence for both directories is Cargo's: command-line option,
-    environment variable, configuration file, then the workspace default.
+    ``CARGO_TARGET_DIR``, ``--config``, ``CARGO_BUILD_*`` variable,
+    configuration file, then the workspace default.
     Configuration is read from ``$CARGO_HOME`` and every ``.cargo`` directory
     between the filesystem root and Cargo's working directory, with deeper
     files overriding ancestor files. Relative values resolve against the
@@ -323,11 +242,12 @@ def resolve_build_directories(
     Raises
     ------
     LeaseIdentityError
-        If ``--config`` could override an output directory, an ``env`` wrapper
-        changes directory ambiguously, or no identity can be established
-        without guessing.
+        If a ``--config`` cannot be read or decided, an ``env`` wrapper changes
+        directory ambiguously, or no identity can be established without
+        guessing.
     """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
-    return _directories_from_context(_context(cwd, arguments, environment))
+    context = resolution_context(cwd, arguments, environment)
+    return _directories_from_context(context)
 
 
 def build_lease_units(
@@ -339,7 +259,8 @@ def build_lease_units(
 
     Every resolved output directory contributes itself and every ancestor, so
     a marker that appears after acquisition cannot move the cleaner's unit
-    outside the held set.
+    outside the held set. With ``--config``, what would be written without it
+    is held too, as is every directory any value names.
 
     Parameters
     ----------
@@ -360,10 +281,32 @@ def build_lease_units(
     LeaseIdentityError
         If the directories cannot be resolved.
     """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
-    context = _context(cwd, arguments, environment)
+    return units_for_context(resolution_context(cwd, arguments, environment))
+
+
+def units_for_context(context: _ResolutionContext) -> tuple[Path, ...]:
+    """Return the managed units of an invocation already read.
+
+    Returns
+    -------
+    tuple[pathlib.Path, ...]
+        Distinct managed units in acquisition order.
+
+    Raises
+    ------
+    LeaseIdentityError
+        If the directories cannot be resolved.
+    """  # ruff: ignore[extraneous-docstring-exception] - its helpers raise it.
     directories = _directories_from_context(context)
-    target_names = _named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS)
-    build_names = _named_values(context, BUILD_DIR_OPTION, BUILD_DIR_ENVS)
+    command_line = context.command_line
+    target_names = [
+        *_named_values(context, TARGET_DIR_OPTION, TARGET_DIR_ENVS),
+        *command_line.named_targets,
+    ]
+    build_names = [
+        *_named_values(context, BUILD_DIR_OPTION, BUILD_DIR_ENVS),
+        *command_line.named_builds,
+    ]
     extra = tuple(
         _resolve_setting(setting, context.workspace, expand_template=False)
         for setting in target_names
@@ -371,4 +314,40 @@ def build_lease_units(
         _resolve_setting(setting, context.workspace, expand_template=True)
         for setting in build_names
     )
-    return lease_units((directories.target_dir, directories.build_dir, *extra))
+    usual = _fallback_without_config(context) or ()
+    return lease_units((
+        directories.target_dir,
+        directories.build_dir,
+        *usual,
+        *extra,
+    ))
+
+
+def _fallback_without_config(context: _ResolutionContext) -> tuple[Path, ...] | None:
+    """Return what the invocation would write with no ``--config``, to hold too.
+
+    Holding these as well means reading ``--config`` never narrows a lease.
+
+    There is no fallback without a ``--config``, or when without it nothing
+    names a target directory and there is no workspace: Cargo would have no
+    directory to write. A directory that cannot be resolved without it is left
+    out; see :func:`_resolve_if_possible`. Every other failure propagates.
+
+    Returns
+    -------
+    tuple[pathlib.Path, ...] | None
+        The usual directories that can be named, or ``None`` with no fallback.
+    """
+    if context.command_line == CommandLineConfig():
+        return None
+    plain = dataclasses.replace(context, command_line=CommandLineConfig())
+    target, build = _settings(plain)
+    if target is None:
+        return None
+    usual = (
+        _resolve_if_possible(target, context.workspace, expand_template=False),
+        None
+        if build is None
+        else _resolve_if_possible(build, context.workspace, expand_template=True),
+    )
+    return tuple(directory for directory in usual if directory is not None)
