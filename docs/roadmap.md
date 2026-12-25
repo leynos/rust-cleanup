@@ -149,7 +149,7 @@ and behavioural checks required inside later implementation tasks.
     input domains and special timestamps; use `diffbehavior` for subsequent
     qualified pure refactors. Record unsupported or inconclusive searches as
     gaps with an explicit generated-test fallback, never as proofs.
-- [ ] 1.3.3. Strengthen existing Hypothesis selection and pressure properties
+- [x] 1.3.3. Strengthen existing Hypothesis selection and pressure properties
   with semantic invariants and the domains they currently omit.
 
   - Requires 1.3.1.
