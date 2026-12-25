@@ -371,8 +371,8 @@ the newest row. To certify a version, add it to `observed` and
 
 `docs/design/upstream-corpus.json` records trees, what cargo-sweep 0.8.0
 selects from them, what design §11.2 selects, and a label for each difference.
-`tests/test_upstream_corpus.py` checks our side and the labels in the default
-suite, with a test-local grouping that roadmap 2.1.2 replaces.
+`tests/test_upstream_corpus.py` checks the native side and the labels in the
+default suite, with a test-local grouping that roadmap 2.1.2 replaces.
 
 - `make cargo-sweep-pinned` downloads the crate, checks its SHA-256, and builds
   it below `build/cargo-sweep/`. It prints what it installs and leaves any

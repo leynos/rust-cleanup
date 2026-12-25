@@ -17,12 +17,12 @@ Roadmap item: `1.2.2` in `docs/roadmap.md`.
 in use. A *unit* (or *group*) is the set of files for one compiled item, named
 by a 16-digit hexadecimal *hash*; Cargo records it in a *fingerprint*
 directory. The established tool cargo-sweep chooses units by *access time*
-(`atime`, when a file was last read). Our design also counts *modification time*
-(`mtime`). Before any code chooses units, this task records, as data a test
-can check:
+(`atime`, when a file was last read). The design here also counts *modification
+time* (`mtime`). Before any code chooses units, this task records, as data a
+test can check:
 
-1. what cargo-sweep 0.8.0 selects from known trees, and every way our rule
-   differs;
+1. what cargo-sweep 0.8.0 selects from known trees, and every way the design's
+   rule differs;
 2. what access times really do on common Linux filesystems and mount options;
 3. what today's sweep costs on a tree like many parallel agents produce, so
    later work can be compared with it.
@@ -94,7 +94,7 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
 700 to 900 and ended at 897. Also stop and report when:
 
 - a new runtime or Python test dependency is needed;
-- cargo-sweep's selection differs from ours in a way no label explains;
+- cargo-sweep's selection differs from the design's in a way no label explains;
 - a witness contradicts ADR 001 or design §11 (record it; do not adjust the
   rule);
 - a gate still fails after three attempts.
@@ -137,9 +137,9 @@ lines and overran tests (400 planned, 549 used), and 1.2.1 raised tests from
   difference is one log message and the wording of the final report; selection
   is identical. See D2.
 - cargo-sweep keeps a unit whose age is *less than* the limit, so a unit exactly
-  at the limit is selected, as in our rule.
+  at the limit is selected, as in the design's rule.
 - cargo-sweep selects every hashed entry whose hash is not kept, including
-  outputs with no fingerprint at all. Our design preserves those.
+  outputs with no fingerprint at all. The design preserves those.
 - Roadmap 2.1.2's success criterion already requires that a fallback-admitted
   sweep leave access times unchanged or report them unavailable. It does not
   name `O_NOATIME`, which design §11.7 does.
@@ -236,8 +236,8 @@ was small in the sample (median 0.03%, at most 2.1%).
   not for a file's access-time class.
 - `rust_cleanup/fallback_survey.py`, through `bounded_reads.py`, reads
   fingerprint records without `O_NOATIME`.
-- `docs/design/combined-sweep-cases.json` holds worked cases of our rules; the
-  corpus adds upstream's answer.
+- `docs/design/combined-sweep-cases.json` holds worked cases of the design's
+  rules; the corpus adds upstream's answer.
 
 ## Conformance basis
 

@@ -7,11 +7,11 @@
   },
   "stale_after_days": 2,
   "labels": {
-    "empty-fingerprint": "upstream only: an empty fingerprint directory is unknown to us",
-    "nested-target-root": "upstream only: we do not search a target inside a target",
-    "newer-mtime": "upstream only: we also count modification times (ADR 001, A2)",
-    "orphan": "upstream only: we keep hashed names that no fingerprint describes",
-    "per-unit-layout": "ours only: cargo-sweep 0.8.0 has no rule for this layout"
+    "empty-fingerprint": "upstream only: an empty fingerprint directory is unknown to the native selection",
+    "nested-target-root": "upstream only: the native selection does not search a target inside a target",
+    "newer-mtime": "upstream only: the native selection also counts modification times (ADR 001, A2)",
+    "orphan": "upstream only: the native selection keeps hashed names that no fingerprint describes",
+    "per-unit-layout": "native only: cargo-sweep 0.8.0 has no rule for this layout"
   },
   "trees": [
     {

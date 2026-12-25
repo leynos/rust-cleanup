@@ -14,7 +14,7 @@ import pytest
 import upstream_corpus_support as support
 
 MODE_VARIABLE = "RUST_CLEANUP_SWEEP_WITNESS"
-# Recorded differences that our selection has and cargo-sweep's lacks.
+# Recorded differences that the native selection has and cargo-sweep's lacks.
 OURS_ONLY = {"per-unit-layout"}
 TREES = pytest.mark.parametrize(
     "tree", support.CORPUS["trees"], ids=[t["name"] for t in support.CORPUS["trees"]]
