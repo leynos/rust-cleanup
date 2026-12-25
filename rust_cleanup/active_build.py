@@ -20,6 +20,7 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
+import functools
 import typing as typ
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from rust_cleanup.proc_inspection import (
     is_build_process,
     read_process_command,
     read_process_location,
+    resolve_argument,
 )
 from rust_cleanup.reclaim import ActiveBuildDetector, BuildStatus
 
@@ -121,10 +123,15 @@ class ProcActiveBuildDetector:
         except OSError:
             self._uncertain = True
             return
+        # Builds name the same paths over and over. Each is resolved once for
+        # this snapshot, and never remembered for the next.
+        resolve = functools.cache(resolve_argument)
         for process in processes:
-            self._record_process(process)
+            self._record_process(process, resolve)
 
-    def _record_process(self, process: Path) -> None:
+    def _record_process(
+        self, process: Path, resolve: cabc.Callable[[str], Path]
+    ) -> None:
         """Append a build process's locations or record uncertain ownership."""
         if not process.name.isdecimal():
             return
@@ -132,7 +139,7 @@ class ProcActiveBuildDetector:
             command = read_process_command(process)
             if command is None or not is_build_process(command):
                 return
-            location = read_process_location(process)
+            location = read_process_location(process, resolve)
         except ProcInspectionError:
             self._uncertain = True
             return

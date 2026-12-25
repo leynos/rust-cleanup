@@ -26,6 +26,10 @@ from pathlib import Path
 
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
+from rust_cleanup.path_containment import any_overlaps, any_within
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 # Cargo documents both spellings as the environment form of ``build.target-dir``.
 # A process may set either or both, so every one that is set names an output.
@@ -107,37 +111,9 @@ class ProcessLocation(typ.NamedTuple):
         bool
             Whether any recorded location points at the candidate.
         """
-        if _is_within_any(self.cwd, roots):
+        if any_within((self.cwd, *self.command_paths), roots):
             return True
-        if any(_is_within_any(path, roots) for path in self.command_paths):
-            return True
-        return any(_overlaps(output, resolved) for output in self.named_outputs)
-
-
-def _is_within_any(path: Path, roots: tuple[Path, Path]) -> bool:
-    """Return whether an already-resolved path lies inside any resolved root.
-
-    Returns
-    -------
-    bool
-        Whether the path is one of, or nested below, any of the roots.
-    """
-    return any(root == path or root in path.parents for root in roots)
-
-
-def _overlaps(left: Path, right: Path) -> bool:
-    """Return whether either path lies inside the other.
-
-    A named output is a precise location, unlike a working directory that may
-    merely contain the build. Deleting either path would disturb a build writing
-    to the other, so nesting in either direction is protection.
-
-    Returns
-    -------
-    bool
-        Whether the paths are equal or one is nested below the other.
-    """
-    return left == right or left in right.parents or right in left.parents
+        return any_overlaps(self.named_outputs, resolved)
 
 
 def is_build_process(command: str) -> bool:
@@ -298,7 +274,20 @@ def _named_outputs(arguments: list[str], environment: bytes) -> list[str]:
     return [*_environment_target_dirs(environment), *named]
 
 
-def _command_paths(cargo_arguments: list[str]) -> tuple[Path, ...]:
+def resolve_argument(argument: str) -> Path:
+    """Resolve one absolute command-line argument.
+
+    Returns
+    -------
+    pathlib.Path
+        Its canonical path.
+    """
+    return Path(argument).resolve()
+
+
+def _command_paths(
+    cargo_arguments: list[str], resolve: cabc.Callable[[str], Path]
+) -> tuple[Path, ...]:
     """Resolve the absolute command-line arguments Cargo was given.
 
     Returns
@@ -307,9 +296,7 @@ def _command_paths(cargo_arguments: list[str]) -> tuple[Path, ...]:
         Canonical paths of the absolute arguments, in command-line order.
     """
     return tuple(
-        Path(argument).resolve()
-        for argument in cargo_arguments
-        if argument.startswith("/")
+        resolve(argument) for argument in cargo_arguments if argument.startswith("/")
     )
 
 
@@ -328,7 +315,9 @@ def _resolved_outputs(
     )
 
 
-def read_process_location(process: Path) -> ProcessLocation | None:
+def read_process_location(
+    process: Path, resolve: cabc.Callable[[str], Path] = resolve_argument
+) -> ProcessLocation | None:
     """Read one build process's cwd, command paths, and named outputs.
 
     An output directory named by ``CARGO_TARGET_DIR``,
@@ -345,6 +334,9 @@ def read_process_location(process: Path) -> ProcessLocation | None:
     ----------
     process : pathlib.Path
         Process entry whose ``cwd``, ``cmdline``, and ``environ`` are read.
+    resolve : collections.abc.Callable[[str], pathlib.Path]
+        Resolver of absolute arguments, which one snapshot shares between its
+        processes.
 
     Returns
     -------
@@ -381,7 +373,7 @@ def read_process_location(process: Path) -> ProcessLocation | None:
         if argument
     ]
     try:
-        command_paths = _command_paths(_cargo_arguments(arguments))
+        command_paths = _command_paths(_cargo_arguments(arguments), resolve)
         named_outputs = _resolved_outputs(arguments, environment, cwd)
     except _RESOLUTION_FAILURES as error:
         raise ProcInspectionError from error

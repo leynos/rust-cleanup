@@ -21,8 +21,8 @@ runs.
   record is used.
 - `pressure.py`, `planning.py`, `plans.py`, and `state.py` select and persist
   filesystem pressure policy.
-- `active_build.py`, `proc_inspection.py`, and `cargo_locks.py` protect live
-  build output.
+- `active_build.py`, `proc_inspection.py`, `path_containment.py`, and
+  `cargo_locks.py` protect live build output.
 - `sweep.py`, `reclaim.py`, `reclamation.py`, `deletion_checks.py`, and
   `filesystem.py` coordinate and revalidate deletion. `filesystem.py` also
   declares the two deletion ports, `DirectoryDeleter` and `LeftoverDeleter`.
