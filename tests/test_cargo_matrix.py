@@ -109,6 +109,14 @@ def test_build_lock_claim_follows_from_the_single_lock_record() -> None:
     assert sorted(only) == EVERY_ROW["only_build_lock_blocks"], "claim differs"
 
 
+def test_every_eligible_kind_is_built_by_a_witnessed_command() -> None:
+    """A kind no command builds would be eligible without a witness."""
+    recorded = EVERY_ROW["partial_removal"]
+    built = set().union(*recorded["kinds_built"].values())
+
+    assert set(recorded["eligible_kinds"]) <= built, "eligible but never built"
+
+
 def test_every_recorded_observation_is_read_by_a_test() -> None:
     """A key that no test reads would be a claim nobody checks."""
     sources = "".join(

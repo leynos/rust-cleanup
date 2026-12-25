@@ -109,15 +109,15 @@ def test_removal_keeps_its_invariants(
     intruder: tuple[int, int, str] | None,
     listed: list[int],
 ) -> None:
-    """Changed files survive their check; outputs go first; spanning is refused."""
+    """Changed files survive; outputs go first; shared fingerprints are refused."""
     with tempfile.TemporaryDirectory() as directory:
         names, removed, steps, acted = _run(Path(directory), members, intruder, listed)
 
     groups: dict[int, set[str]] = {}
     for name, (content, _) in zip(names, members, strict=True):
         groups.setdefault(content, set()).add(name)
-    if any(len({n.startswith("fp/") for n in g}) > 1 for g in groups.values()):
-        assert not removed, "a unit with a group spanning both was touched"
+    if any(len(g) > 1 and any("fp/" in n for n in g) for g in groups.values()):
+        assert not removed, "a unit with a shared fingerprint file was touched"
         return
     in_fingerprint = [name.startswith("fp/") for name in removed]
     assert in_fingerprint == sorted(in_fingerprint), f"order: {removed}"

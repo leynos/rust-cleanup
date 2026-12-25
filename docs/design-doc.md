@@ -1020,11 +1020,12 @@ Units holding split debug information are preserved too, being unwitnessed. A
 member's identity includes its change time. Members of one unit that share an
 inode form a link group, checked in full before its first unlink; its later
 names are then checked without the change time, which leaves a window from the
-group check to the last unlink. Held locks are compared by the device and inode
-of the descriptor held, before each group and again before the first of its
-fingerprint files. A member's parent directories are opened one component at a
-time without following links, and the member is checked and unlinked by its
-final name there.
+group check to the last unlink. Groups form among outputs only: a unit in which
+any fingerprint file shares an inode with another member is preserved whole.
+Held locks are compared by the device and inode of the descriptor held, before
+each group and again before the first of its fingerprint files. A member's
+parent directories are opened one component at a time without following links,
+and the member is checked and unlinked by its final name there.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial

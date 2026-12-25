@@ -9,6 +9,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+_WAITING = b"Blocking waiting for file lock"
 type Snapshot = dict[str, tuple[int, int, int]]
 
 
@@ -81,3 +82,20 @@ def is_locked(path: Path) -> bool:
             return False
     except BlockingIOError:
         return True
+
+
+def waits_for_a_profile(output: bytes) -> bool:
+    """Report whether a complete line says Cargo waits for a profile lock.
+
+    Waiting for the shared package cache does not count: another build on the
+    machine causes it.
+
+    Returns
+    -------
+    bool
+        ``True`` when such a line is present.
+    """
+    return any(
+        _WAITING in line and b"package cache" not in line
+        for line in output.split(b"\n")[:-1]
+    )

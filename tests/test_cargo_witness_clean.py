@@ -202,6 +202,7 @@ def test_interrupted_clean_is_caught_by_the_lock_check(row: dict) -> None:
         built = snapshot(profile)
 
         _assert_nothing_removed(unit, members, profile, built)
+        assert harness.manifest(unit.directory) != members, "no new file is here"
         # Without any check the handle reaches the new build's files.
         for name in harness.manifest(unit.directory):
             os.unlink(name, dir_fd=unit.directory)

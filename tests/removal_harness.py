@@ -193,14 +193,15 @@ def _link_groups(members: dict[str, Identity], last: cabc.Set[str]) -> list[list
     Returns
     -------
     list[list[str]]
-        The groups in removal order; none when one spans both sides of ``last``.
+        The groups in removal order; none when a name in ``last`` shares its
+        inode, so that groups are only ever formed among the others.
     """
     groups: dict[tuple[int, int], list[str]] = {}
     for name in sorted(members, key=lambda n: (n in last, n.split("/"))):
         recorded = members[name]
         groups.setdefault((recorded.device, recorded.inode), []).append(name)
-    spans = any(0 < len(last & set(g)) < len(g) for g in groups.values())
-    return [] if spans else list(groups.values())
+    shared = any(len(g) > 1 and last & set(g) for g in groups.values())
+    return [] if shared else list(groups.values())
 
 
 def remove_members(
@@ -220,7 +221,7 @@ def remove_members(
     -------
     list[str]
         The members removed; the first failed check ends the work. None when a
-        link group spans the outputs and the ``fingerprint`` directory.
+        file in the ``fingerprint`` directory shares its inode.
     """
     removed: list[str] = []
     if not unit.locks_current():

@@ -331,8 +331,9 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > - treats members of one unit that share a device and inode as a link group:
 >   every name is checked in full before the group's first unlink, and later
 >   names are checked again without the change time, which that unlink has
->   moved. Groups form among outputs only; a unit with a link between an output
->   and a fingerprint file is preserved;
+>   moved. Groups form among outputs only: a unit in which any fingerprint file
+>   shares an inode with another member, output or fingerprint, is preserved
+>   whole;
 > - removes only the members the manifest lists, so a file that a new build adds
 >   is never touched, and removes a directory only when it is empty.
 >
@@ -392,7 +393,9 @@ script), and `doc-lib`. Some files are not restored, and the build passes
 without them: dep-info (`*.d`), the fingerprint's `*.json` and `output-*` files,
 `invoked.timestamp`, and a build script's `root-output` and `stderr`. Split
 debug information (`.dwo`, `.dwp`, unpacked `.o`) was not witnessed: a unit
-that holds any is preserved. So is every kind not listed.
+that holds any is preserved. So is every kind not listed. In the legacy layout
+an example's binary lies in `examples/`, which is preserved, so an example unit
+there loses only its fingerprint.
 
 **Build script run units are preserved whole, in both layouts.** With only a
 generated file under `out/` removed, Cargo never runs the script again: every

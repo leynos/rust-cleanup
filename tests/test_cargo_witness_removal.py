@@ -5,6 +5,7 @@ missing, the next command restores it or succeeds without it.
 """
 
 import contextlib
+import re
 import typing as typ
 
 import cargo_removal_support as removal
@@ -85,6 +86,7 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, removal.BUILD)
         saved = removal.save(crate)
+        covered = set()
         for unit in found:
             fingerprint = unit.fingerprint
             outputs = [p for p in unit.members if fingerprint not in p.parents]
@@ -99,6 +101,12 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
 
             lost = {removal.pattern(p, unit) for p in outputs if not p.is_file()}
             assert lost <= set(recorded["absent_after_a_passing_build"]), unit.name
+            covered.add(unit.kind)
+
+    built = set(recorded["kinds_built"]["build"]) - set(recorded["preserved_kinds"])
+    # A legacy example's binary lies in ``examples/``, which is preserved.
+    built -= {"example"} if row["layout"] == "legacy" else set()
+    assert covered == built, "a kind had no output to lose"
 
 
 @COMMANDS
@@ -216,15 +224,28 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
                 removal.restore(crate, saved)
                 _remove_first(profile, names, len(names), inside)
                 directories = _own_directories(profile, unit)
+                assert directories, f"{unit.kind} has no directory to remove"
                 emptied = len(directories)
                 for directory in directories[:gone]:
                     directory.rmdir()
                 _assert_recovered(crate, command, unit, f"{gone} directories")
 
 
+def _build_status(crate: support.Crate) -> tuple[int, bool]:
+    """Build to the end, without waiting for a lock.
+
+    Returns
+    -------
+    tuple[int, bool]
+        Cargo's exit status, and whether it could not find the generated file.
+    """
+    status, output = crate.finish(*removal.BUILD)
+    return status, bool(re.search(r"couldn't find file `[^`\n]*/out/gen\.rs`", output))
+
+
 @support.ROWS
 def test_a_build_script_run_unit_does_not_recover(row: dict) -> None:
-    """With a generated file lost, every later build fails.
+    """With a generated file lost, every later build fails for want of it.
 
     A Cargo that fixes this fails here, and the matrix records the drift.
     """
@@ -233,10 +254,19 @@ def test_a_build_script_run_unit_does_not_recover(row: dict) -> None:
         run = next(unit for unit in found if unit.kind == "run-build-script")
         generated = next(crate.profile().glob("build/**/out/gen.rs"))
         assert run.name.startswith("probe-"), run.name
+        library = crate.path / "src/lib.rs"
+        source = library.read_text("utf-8")
+
+        # The control: another failure must not count as this one.
+        library.write_text(source + "fn (", "utf-8")
+        status, for_want = _build_status(crate)
+        assert status, "the control did not fail"
+        assert not for_want, "a syntax error satisfied the witness"
+        library.write_text(source, "utf-8")
 
         generated.unlink()
 
-        assert not removal.builds(crate), "the build recovered"
-        (crate.path / "src/lib.rs").touch()
-        assert not removal.builds(crate), "the build recovered after an edit"
+        assert _build_status(crate) == (101, True), "the build recovered"
+        library.touch()
+        assert _build_status(crate) == (101, True), "it recovered after an edit"
         assert not generated.exists(), "the script was rerun"

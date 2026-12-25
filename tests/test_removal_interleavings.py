@@ -169,17 +169,19 @@ def test_a_rewritten_link_group_is_refused(
     assert not harness.remove_members(unit, members), "a rewritten name was removed"
 
 
-def test_a_link_between_an_output_and_the_fingerprint_preserves_the_unit(
-    profile: Path, unit: harness.HeldUnit
+@pytest.mark.parametrize("source", ["output", "fingerprint/one"])
+def test_a_shared_fingerprint_file_preserves_the_unit(
+    profile: Path, unit: harness.HeldUnit, source: str
 ) -> None:
-    """Outputs go first; a shared inode would tie the two stages together."""
+    """Whether it shares its inode with an output or another fingerprint file."""
     (profile / "unit/fingerprint").mkdir()
-    (profile / "unit/fingerprint/lib").hardlink_to(profile / "unit/output")
+    (profile / "unit/fingerprint/one").touch()
+    (profile / "unit/fingerprint/lib").hardlink_to(profile / "unit" / source)
     members = harness.manifest(unit.directory)
 
     removed = harness.remove_members(unit, members, fingerprint="fingerprint")
 
-    assert not removed, "a unit with a shared link was touched"
+    assert not removed, "a unit with a shared fingerprint file was touched"
 
 
 def test_a_lock_replaced_during_acquisition_is_seen(profile: Path) -> None:
@@ -222,8 +224,8 @@ def test_an_outside_link_made_inside_the_window_is_not_seen(
     members = _linked(profile, unit)
 
     def uplift(stage: str, name: str) -> None:
-        """Link the inode outside the unit, after the group was checked."""
-        if stage == "member-checked" and name == next(iter(members)):
+        """Link outside after the group check, before the second name's."""
+        if stage == "member-checked" and name == "output":
             os.link(profile / "unit" / name, profile / "uplifted")
 
     removed = harness.remove_members(unit, members, uplift)
@@ -283,7 +285,7 @@ def test_members_go_in_path_order_whatever_order_they_are_listed(
         (profile / directory).mkdir()
     for name in ("a", "b/x", "b-c", "m", "fp/1", "fp/2"):
         (profile / "unit" / name).write_text("built", "utf-8")
-    for name, first in (("z", "a"), ("n", "m"), ("fp/3", "fp/1")):
+    for name, first in (("z", "a"), ("n", "m")):
         (profile / "unit" / name).hardlink_to(profile / "unit" / first)
     listed = harness.manifest(unit.directory)
     del listed["output"]
@@ -292,5 +294,5 @@ def test_members_go_in_path_order_whatever_order_they_are_listed(
     removed = harness.remove_members(unit, members, fingerprint="fp")
 
     # Path order, not string order: "b/x" comes before "b-c".
-    order = "a z b/x b-c m n fp/1 fp/3 fp/2"
+    order = "a z b/x b-c m n fp/1 fp/2"
     assert removed == order.split(), "not in path order with groups together"

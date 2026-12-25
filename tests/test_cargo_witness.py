@@ -81,7 +81,9 @@ def test_layout_and_lock_names(row: dict) -> None:
         crate.cargo("check")
         after_check = lock_names(profile)
         crate.cargo("build")
-        layout = "legacy" if (profile / ".fingerprint").is_dir() else "per-unit"
+        per_unit = any(profile.glob("build/*/*/fingerprint"))
+        layout = "legacy" if (profile / ".fingerprint").is_dir() else None
+        layout = layout or ("per-unit" if per_unit else "unknown")
 
         assert after_check == set(support.EVERY_ROW["locks_after_check"]), (
             support.advice(version)
