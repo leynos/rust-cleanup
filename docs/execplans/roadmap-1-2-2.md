@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 1,600   |
+| Test and harness | 600     | 1,750   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -265,6 +265,8 @@ Desk decisions, 2026-12-24.
   inspections, which equal its `active-build` count (1, 2 and 3 of 100), so no
   preserved target showed a real build. Times also fell, from 129-789 to 12-48
   seconds, on a much less loaded host; they are not comparable.
+- D22. (2026-12-25, desk) The `EP-M2` test limit is 1,750 net lines: the third
+  assessment's tests came to 1,641.
 
 ## Outcomes & retrospective
 
