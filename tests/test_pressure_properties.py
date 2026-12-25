@@ -11,7 +11,7 @@ import itertools
 import typing as typ
 
 from deletion_support import RecordingDeleter
-from hypothesis import HealthCheck, event, example, given, settings
+from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 from planner_doubles import FILESYSTEM, NOW, MemorySweep, candidate, memory_store
 from pressure_strategies import (
@@ -32,6 +32,11 @@ from rust_cleanup.reclaim import candidate_order
 if typ.TYPE_CHECKING:
     from rust_cleanup.state import StateStore
 
+# The rule is checked after every reading against the whole history, which is
+# quadratic in the length. A mode depends on which watermarks the history has
+# crossed, not on its length, so longer histories are left out rather than
+# letting a loaded machine stall on them.
+_LONGEST_HISTORY = 20
 # The critical exit sits below the pressure exit, which the loader allows.
 _CRITICAL_EXIT_LOWEST = load_policy((80, 75, 600), (95, 70, 120))
 
@@ -47,7 +52,7 @@ def _histories(draw: st.DrawFn) -> tuple[CleanupConfig, list[float]]:
         watermarks.
     """
     config = draw(st.one_of(st.just(DEFAULT_CONFIG), configs()))
-    readings = st.lists(usage_readings(config), min_size=1)
+    readings = st.lists(usage_readings(config), min_size=1, max_size=_LONGEST_HISTORY)
     return config, draw(readings)
 
 
@@ -168,6 +173,8 @@ def _expected_run(
         Every stale target oldest first, cut after the first reading strictly
         below the mode's exit percentage, and whether there was such a reading.
         Normal mode has no watermark, so it deletes every stale target.
+        The order is borrowed from ``candidate_order``, so this cannot see an
+        ordering fault; ``test_planning_properties.py`` pins the order.
     """
     stale = sorted(
         (
@@ -197,7 +204,7 @@ def _expected_run(
     )
 )
 @given(scenario=_sweeps())
-@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=200, deadline=None)
 def test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode(
     scenario: tuple[CleanupConfig, list[_Sweep]],
 ) -> None:
