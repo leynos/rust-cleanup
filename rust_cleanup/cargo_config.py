@@ -54,6 +54,9 @@ def _read_build_settings(path: Path) -> dict[str, str]:
 def _load_config_table(path: Path) -> dict[str, object]:
     """Load the root table of one Cargo configuration file.
 
+    Input and output: opens ``path`` and reads it in full. An ``OSError``, a
+    decoding error and invalid TOML all become ``LeaseIdentityError``.
+
     Returns
     -------
     dict[str, object]

@@ -383,11 +383,11 @@ that describe the paths themselves (`ENOENT`, `ENOTDIR`, `EISDIR`, `ELOOP`,
 
 ### What can be named
 
-When the invocation cannot be resolved, as with an undecidable `--config`, an
-alias or an unsupported wrapper, the launcher still locks every output
-directory that it can name from the environment, the configuration files, the
-workspace, `--target-dir` and `--build-dir`. **A directory redirected only by
-such a `--config`, or only by an alias, is not covered.**
+When the invocation cannot be resolved, as with `--config`, an alias or an
+unsupported wrapper, the launcher still locks every output directory that it
+can name from the environment, the configuration files, the workspace,
+`--target-dir` and `--build-dir`. **A directory redirected only by `--config`,
+or only by an alias, is not covered.**
 
 | Class                  | With the option                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------ |
@@ -432,6 +432,9 @@ may be that program's own, but a forwarder passes it to Cargo, and a lease on
 the usual directories alone would hide that. A `cargo deny` policy file is
 readable and names no directory. An unreadable one costs only a log line, since
 `--unleased-on-refusal` still starts it holding the usual locks.
+
+The section "What can be named" above now applies to an undecidable `--config`
+only. A readable one that names no directory is leased as the usual directories.
 
 Running `cargo config get` to resolve the values was rejected: it needs a
 nightly toolchain, and the launcher does not run Cargo before leasing.

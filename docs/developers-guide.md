@@ -249,8 +249,9 @@ Tests script the ports instead of patching module attributes.
   refuses shells and process wrappers that hide Cargo; `lease_identity.py`,
   `cargo_wrapper.py`, `cargo_config.py`, `cargo_overrides.py` (Cargo's
   `--config`), `cargo_command.py` (the one reader of Cargo's global options),
-  `cargo_settings.py`, `cargo_workspace.py`, and `cargo_dirs.py` resolve and
-  normalize units; `cargo_workspace.py` refuses unreadable or malformed
+  `cargo_settings.py`, `cargo_workspace.py`, `cargo_paths.py`, and
+  `cargo_dirs.py` resolve and normalize units; `lease_policy.py` decides what
+  needs no lease; `cargo_workspace.py` refuses unreadable or malformed
   manifests. `lease_launcher.py` is the build-side adapter, `lease_handoff.py`
   validates and passes descriptors to the workload, and `lease_lock.py` maps
   kernel `flock` outcomes. `lease_handoff.listed_descriptors` returns the raw

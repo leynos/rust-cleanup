@@ -12,7 +12,6 @@ import errno
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.cargo_settings import (
     BUILD_DIR_ENVS,
     BUILD_DIR_OPTION,
@@ -24,6 +23,7 @@ from rust_cleanup.cargo_settings import (
 from rust_cleanup.cargo_wrapper import parse_invocation
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_identity import canonical_path, lease_units, reclaim_unit
+from rust_cleanup.lease_policy import lease_units_for
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -88,7 +88,7 @@ def lock_targets(workload: Workload) -> tuple[Path, ...]:
     with contextlib.suppress(OSError):
         cwd = Path.cwd()
     try:
-        return _paths(build_lease_units(cwd, workload.command, workload.environment))
+        return _paths(lease_units_for(cwd, workload.command, workload.environment))
     except CleanupError as error:
         _refuse_host_failure(error)
         return _nameable(workload, cwd)
@@ -114,7 +114,7 @@ def _nameable(workload: Workload, cwd: Path) -> tuple[Path, ...]:
         for value in option_values(words, option)
     ]
     try:
-        return _paths(build_lease_units(cwd, plain, environment))
+        return _paths(lease_units_for(cwd, plain, environment))
     except CleanupError as error:
         _refuse_host_failure(error)
     named = [

@@ -58,6 +58,11 @@ class _Value(typ.NamedTuple):
 def _load(value: str, cwd: Path) -> tuple[str, Path, dict[str, object]]:
     """Return one value's origin, relative base, and configuration table.
 
+    Input and output: the value is looked up as a path relative to ``cwd``.
+    When something exists there it must be a regular file, following links, and
+    it is read in full. Otherwise, a path that cannot be examined included, the
+    value itself is parsed and nothing is read. Nothing is written.
+
     Returns
     -------
     tuple[str, pathlib.Path, dict[str, object]]
@@ -131,6 +136,10 @@ def _reject_redirecting_env(origin: str, data: dict[str, object]) -> None:
 
 def command_line_config(arguments: cabc.Sequence[str], cwd: Path) -> CommandLineConfig:
     """Return what the invocation's ``--config`` values set.
+
+    Input and output: every value that names an existing path is read as a
+    file, in command-line order. Nothing is written and nothing is run. A file
+    that cannot be opened or parsed raises; no ``OSError`` escapes.
 
     Parameters
     ----------

@@ -8,9 +8,9 @@ import typing as typ
 import pytest
 from cargo_resolution_support import cargo_environment, make_workspace, write_config
 
-from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_launcher import main
+from rust_cleanup.lease_policy import lease_units_for
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -58,10 +58,10 @@ def test_a_command_that_builds_nothing_needs_no_lease(
     """Outside a workspace there is no tree to protect."""
     environment = cargo_environment(tmp_path)
 
-    assert not build_lease_units(tmp_path, ("cargo", *words), environment), (
+    assert not lease_units_for(tmp_path, ("cargo", *words), environment), (
         "a command that builds nothing was leased"
     )
-    assert not build_lease_units(tmp_path, ("env", "cargo", *words), environment), (
+    assert not lease_units_for(tmp_path, ("env", "cargo", *words), environment), (
         "the env wrapper changed the answer"
     )
 
@@ -72,7 +72,7 @@ def test_everything_else_is_still_refused(
 ) -> None:
     """Only the closed set passes; the rest stays logged."""
     with pytest.raises(LeaseIdentityError, match="no manifest"):
-        build_lease_units(tmp_path, command, cargo_environment(tmp_path))
+        lease_units_for(tmp_path, command, cargo_environment(tmp_path))
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def test_a_named_directory_is_still_leased(
     words: tuple[str, ...],
 ) -> None:
     """A named directory is held whatever the command does."""
-    units = build_lease_units(
+    units = lease_units_for(
         tmp_path, ("cargo", *words), cargo_environment(tmp_path, **variables)
     )
 
@@ -104,7 +104,7 @@ def test_a_directory_named_by_a_configuration_file_is_still_leased(
     """Configuration names a directory as much as an option does."""
     write_config(tmp_path, "build.target-dir = 'named'\n")
 
-    units = build_lease_units(
+    units = lease_units_for(
         tmp_path, ("cargo", "--version"), cargo_environment(tmp_path)
     )
 
@@ -124,7 +124,7 @@ def test_a_named_build_directory_keeps_todays_refusal(
         write_config(tmp_path, "build.build-dir = 'named'\n")
 
     with pytest.raises(LeaseIdentityError, match="no manifest"):
-        build_lease_units(
+        lease_units_for(
             tmp_path, ("cargo", "--version"), cargo_environment(tmp_path, **variables)
         )
 
@@ -136,7 +136,7 @@ def test_inside_a_workspace_nothing_changes(
     """The workspace's tree is leased as before."""
     workspace = make_workspace(tmp_path / "ws")
 
-    units = build_lease_units(workspace, ("cargo", *words), cargo_environment(tmp_path))
+    units = lease_units_for(workspace, ("cargo", *words), cargo_environment(tmp_path))
 
     assert workspace / "target" in units, "the workspace tree was not leased"
 

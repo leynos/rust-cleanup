@@ -34,16 +34,16 @@ runs.
 - `lease_identity.py`, `cargo_settings.py`, `cargo_env.py`,
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,
   `cargo_overrides.py`, `cargo_command.py`, `cargo_workspace.py`,
-  `cargo_dirs.py`, `lease_marker.py`, `lease_registry.py`,
-  `lease_inspection.py`, `lease_handle.py`, `lease_sidecar.py`,
-  `private_directory.py`, and `lease_launcher.py` implement process-lifetime
-  build-tree leases and the `rust-cleanup-lease` command; `lease_refusal.py`
-  gives that command its bounded refusal marker for callers that wrap it, and
-  `lease_workload.py` execs the wrapped workload; `lease_arguments.py` parses
-  the command line. When the caller asks to run past a refusal,
-  `lease_unleased.py` starts the workload, with `lease_lock_targets.py`,
-  `lease_unleased_locks.py` and `lease_journal.py` naming the trees, holding
-  their locks and recording the run.
+  `cargo_paths.py`, `cargo_dirs.py`, `lease_policy.py`, `lease_marker.py`,
+  `lease_registry.py`, `lease_inspection.py`, `lease_handle.py`,
+  `lease_sidecar.py`, `private_directory.py`, and `lease_launcher.py` implement
+  process-lifetime build-tree leases and the `rust-cleanup-lease` command;
+  `lease_refusal.py` gives that command its bounded refusal marker for callers
+  that wrap it, and `lease_workload.py` execs the wrapped workload;
+  `lease_arguments.py` parses the command line. When the caller asks to run
+  past a refusal, `lease_unleased.py` starts the workload, with
+  `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
+  naming the trees, holding their locks and recording the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
   fixed tokens of the unimplemented combined cleanup. The command does not use
   them yet; `activity.partial_inventory` builds one, and the tests use them.
