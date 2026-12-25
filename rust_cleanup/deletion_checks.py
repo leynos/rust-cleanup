@@ -5,8 +5,9 @@ planned to delete. Keeping those checks here leaves :mod:`reclamation` to
 sequence the lease, the checks, and the removal, while the order of the checks
 itself - which is part of the observable contract - stays in one place.
 
-Every check is a query over injected ports. A rejected candidate carries one
-fixed reason, and the first failing check supplies it.
+Every check is a query over injected ports: it returns what it found, and the
+reclaimer records it. A rejected candidate carries one fixed reason, and the
+first failing check supplies it.
 """
 
 import dataclasses
@@ -38,6 +39,33 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.plans import FilesystemPlan
+
+
+class Protection(typ.NamedTuple):
+    """Why a candidate is kept.
+
+    Attributes
+    ----------
+    reason : str
+        Fixed reason of the check that failed.
+    inspection_incomplete : bool
+        Whether the build inspection could not rule a build out, rather than
+        finding one. Both have the ``active-build`` reason.
+    """
+
+    reason: str
+    inspection_incomplete: bool = False
+
+
+def _kept_for(reason: str | None) -> Protection | None:
+    """Turn a port's fixed reason, if it gave one, into a finding.
+
+    Returns
+    -------
+    Protection | None
+        ``None`` when the port gave no reason.
+    """
+    return None if reason is None else Protection(reason)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -75,10 +103,10 @@ class DeletionChecks:
     roots: tuple[Path, ...]
     mount_check: MountCheck
 
-    def protection_reason(
+    def protection(
         self, plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
-        """Return the first failed check's fixed reason, or ``None``.
+    ) -> Protection | None:
+        """Return what the first failed check found, or ``None``.
 
         The checks run in a fixed order, and each one names a distinct fact:
         a replaced path, a live build, a held Cargo lock, changed or recent
@@ -92,27 +120,27 @@ class DeletionChecks:
 
         Returns
         -------
-        str | None
-            The preserve reason from the first failed check, or ``None`` when
+        Protection | None
+            The finding of the first failed check, or ``None`` when
             the candidate may be deleted.
         """
         for check in (
-            self._identity_reason,
-            self._build_reason,
-            self._lock_reason,
-            self._activity_reason,
-            self._evidence_reason,
-            self._scope_reason,
-            self._mount_reason,
+            self._check_identity,
+            self._check_build,
+            self._check_lock,
+            self._check_activity,
+            self._check_evidence,
+            self._check_scope,
+            self._check_mount,
         ):
-            reason = check(plan, candidate)
-            if reason is not None:
-                return reason
+            found = check(plan, candidate)
+            if found is not None:
+                return found
         return None
 
-    def _identity_reason(
+    def _check_identity(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Name a candidate path that no longer holds the planned directory.
 
         Discovery recorded the directory's device and inode. Re-reading them
@@ -123,40 +151,41 @@ class DeletionChecks:
 
         Returns
         -------
-        str | None
+        Protection | None
             ``PROTECT_PATH_UNIDENTIFIED`` when no identity was recorded,
             ``PROTECT_PATH_REPLACED`` when the identity changed or cannot be
             read, otherwise ``None``.
         """
         if candidate.identity is None:
-            return PROTECT_PATH_UNIDENTIFIED
+            return Protection(PROTECT_PATH_UNIDENTIFIED)
         live = self.path_identity(candidate.path)
         if live != candidate.identity:
-            return PROTECT_PATH_REPLACED
+            return Protection(PROTECT_PATH_REPLACED)
         return None
 
-    def _build_reason(
+    def _check_build(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Name a build the fresh detector sees, which discovery may have missed.
 
         An uncertain inspection shares this reason with an active build:
-        ownership cannot be ruled out either way, and the sweep records the
-        inspection outcome in telemetry.
+        ownership cannot be ruled out either way. It is marked, so that the
+        caller can count it apart from a build.
 
         Returns
         -------
-        str | None
+        Protection | None
             ``PROTECT_ACTIVE_BUILD`` unless the detector observed the target
             free, otherwise ``None``.
         """
-        if self.detector_factory().detect(candidate.path) is not BuildStatus.FREE:
-            return PROTECT_ACTIVE_BUILD
-        return None
+        status = self.detector_factory().detect(candidate.path)
+        if status is BuildStatus.FREE:
+            return None
+        return Protection(PROTECT_ACTIVE_BUILD, status is BuildStatus.UNCERTAIN)
 
-    def _lock_reason(
+    def _check_lock(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Name a held or unreadable Cargo lock, which only a "free" clears.
 
         Lock absence is not evidence of inactivity, so only a definite answer
@@ -164,29 +193,31 @@ class DeletionChecks:
 
         Returns
         -------
-        str | None
+        Protection | None
             ``PROTECT_CARGO_LOCK`` unless the probe reported the lock free.
         """
         if self.lock_probe.holds_lock(candidate.path) is not False:
-            return PROTECT_CARGO_LOCK
+            return Protection(PROTECT_CARGO_LOCK)
         return None
 
-    def _activity_reason(
+    def _check_activity(
         self, plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Reconfirm the activity snapshot the candidate was planned against.
 
         Returns
         -------
-        str | None
+        Protection | None
             The reason activity revalidation failed, or ``None`` when the
             candidate is still stale.
         """
-        return revalidation_failure(candidate, plan.cutoff_time, self.activity_getter)
+        return _kept_for(
+            revalidation_failure(candidate, plan.cutoff_time, self.activity_getter)
+        )
 
-    def _evidence_reason(
+    def _check_evidence(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Name output whose Cargo evidence has gone since discovery.
 
         The evidence port reports an uninspectable directory as declined, so
@@ -194,16 +225,16 @@ class DeletionChecks:
 
         Returns
         -------
-        str | None
+        Protection | None
             ``PROTECT_EVIDENCE_LOST`` when discovery would no longer accept the
             directory, otherwise ``None``.
         """
         declined = self.evidence(candidate.path)
-        return None if declined is None else PROTECT_EVIDENCE_LOST
+        return None if declined is None else Protection(PROTECT_EVIDENCE_LOST)
 
-    def _scope_reason(
+    def _check_scope(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Name a candidate that has become a link or left every scan root.
 
         The path was canonical and in scope when it was planned. A directory
@@ -215,26 +246,26 @@ class DeletionChecks:
 
         Returns
         -------
-        str | None
+        Protection | None
             ``PROTECT_EVIDENCE_LOST`` unless the resolver reports the candidate
             still in scope, otherwise ``None``.
         """
         status = self.scope_resolver(candidate.path, self.roots)
         if status is not ScopeStatus.IN_SCOPE:
-            return PROTECT_EVIDENCE_LOST
+            return Protection(PROTECT_EVIDENCE_LOST)
         return None
 
-    def _mount_reason(
+    def _check_mount(
         self, _plan: FilesystemPlan, candidate: TargetCandidate
-    ) -> str | None:
+    ) -> Protection | None:
         """Name a mount that deleting the candidate would descend into.
 
         Discovery asked the same question, but a mount can appear after it.
 
         Returns
         -------
-        str | None
+        Protection | None
             ``PROTECT_MOUNT_POINT`` or ``PROTECT_MOUNT_UNKNOWN``, or ``None``
             when the table shows nothing at or below the candidate.
         """
-        return self.mount_check(candidate.path)
+        return _kept_for(self.mount_check(candidate.path))

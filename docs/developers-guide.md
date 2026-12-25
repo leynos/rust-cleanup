@@ -61,16 +61,12 @@ Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
 contention, or why importing `CompletedProcess` is harmless.
 
-`tool.skylos.whitelist.documented` records two symbols, `send` and `_address`,
-on `rust_cleanup.statsd_transport.UdpSender`. It implements the
-`DatagramSender` protocol, and the sink calls those methods through that
-protocol type, which Skylos cannot follow. `tests/test_metrics_sink.py`
-exercises them through a real loopback socket, so a broken send or resolution
-fails the suite. Remove the entries if Skylos learns to resolve protocol calls.
-
-It also records `GroupCounts.from_dispositions` in
+`tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then.
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It also records `_fields_`,
+which `ctypes` reads from a structure's class body to define its layout.
+`df12-skylos prune` lists entries that no longer hide anything, and
+`df12-skylos prune --write` removes them.
 
 ### Import duplication follow-up
 
@@ -114,7 +110,7 @@ including sources under hidden action directories. It runs Ruff 0.17.8,
 Interrogate for 100% docstring coverage, Pylint, the DF12 Python lint plugin,
 Ambrleaks on `tests/`, the strict Skylos gate and Vulture on test helpers, the
 shared Nose duplication gate, and workflow/action validation. Pylint's base
-sweep runs on CPython 3.14, and the DF12 Python Lints v0.4.0, Ambrleaks,
+sweep runs on CPython 3.14, and the pinned DF12 Python Lints, Ambrleaks,
 Skylos, Vulture, and duplication tools run as isolated tools on Python 3.14.
 
 With default Git source discovery, `fmt`, `check-fmt`, `lint-python`, and
@@ -282,6 +278,13 @@ Tests script the ports instead of patching module attributes.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
+  `DeletionChecks.protection()` returns the first failed check's `Protection`,
+  or `None`. A check only reports: it returns a `Protection` with its fixed
+  reason and records nothing on the plan, which `Reclaimer` does. Only the
+  build check sets `inspection_incomplete`, when the detector answers
+  `UNCERTAIN`. `Reclaimer` counts those in
+  `FilesystemDiagnostics.uncertain_inspections`, which the `deletion` finish
+  event carries and `examples/statsd_exporter/mapping.yml` maps.
 - `FallbackChecker` (`fallback.py`) is the independent-evidence port for
   partially cleaned output. `fallback.py` holds the pure decision over
   `FallbackObservation` and the fixed tokens; `fallback_check` is the default
@@ -540,7 +543,12 @@ under `.github/`.
   generation to the shared coverage action. The Python ratchet is scoped to the
   shipped `rust_cleanup` package, so test helpers and the host-only systemd
   harness, which no pull-request runner executes, do not depress it;
-  `coverage-main.yml` publishes the trunk baseline on the same scope.
+  `coverage-main.yml` publishes the trunk baseline on the same scope. Both set
+  `ratchet-floor: '0'`, which keeps the plain ratchet: with the action's
+  default of 85, coverage here could fall to 85%. A drop of more than one point
+  below the baseline fails, and a rise of more than one point moves the
+  baseline up; exactly one point does neither. The two workflows must agree, as
+  one writes the baseline that the other compares with.
 - `.github/workflows/audit.yml` runs `make audit` against the default branch
   weekly as the compensating control for the Dependabot CI bypass.
 - `.github/workflows/act-validation.yml` runs rendered workflow validation in a

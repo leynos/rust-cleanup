@@ -120,6 +120,9 @@ class FilesystemDiagnostics:
         carries no observed meaning.
     unknown_activity : int
         Preserved candidates whose activity could not be established.
+    uncertain_inspections : int
+        Pre-deletion build inspections that could not rule a build out. Their
+        candidates are preserved under the ``active-build`` reason.
     protected_targets : list[pathlib.Path]
         Paths of every preserved candidate, in preservation order.
     planned_deletions : list[pathlib.Path]
@@ -151,6 +154,7 @@ class FilesystemDiagnostics:
     exit_reached: bool = True
     recovery_unavailable: bool = False
     unknown_activity: int = 0
+    uncertain_inspections: int = 0
     protected_targets: list[Path] = dataclasses.field(default_factory=list)
     planned_deletions: list[Path] = dataclasses.field(default_factory=list)
     deleted_paths: list[Path] = dataclasses.field(default_factory=list)

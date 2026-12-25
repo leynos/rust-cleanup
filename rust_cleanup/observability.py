@@ -59,7 +59,15 @@ OUTCOMES = frozenset({
     "skipped",
     "unresolved",
 })
-COUNTER_FIELDS = frozenset({
+# How many candidates each fixed protection reason kept.
+_PROTECTION_COUNTERS = frozenset({
+    "protected_active_build",
+    "protected_changed",
+    "protected_lease_held",
+    "protected_lease_unknown",
+    "protected_path_replaced",
+})
+COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
     "duration_ms",
     "scanned",
     "protected",
@@ -72,11 +80,7 @@ COUNTER_FIELDS = frozenset({
     "unidentified",
     "omitted",
     "roots",
-    "protected_active_build",
-    "protected_changed",
-    "protected_lease_held",
-    "protected_lease_unknown",
-    "protected_path_replaced",
+    "uncertain_inspections",
 })
 TOKEN_FIELDS = frozenset({
     "operation",
