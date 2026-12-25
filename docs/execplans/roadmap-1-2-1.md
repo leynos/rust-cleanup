@@ -258,7 +258,7 @@ runs on the pull request. Test and harness code is 2,258 net lines (D17).
 ## Context and orientation
 
 - `rust_cleanup/artefact_vocabulary.py` defines `LockSet` and
-  `lock_file_shortfall`; no certified set exists.
+  `lock_file_shortfall`; when this task started, no certified set existed.
 - `rust_cleanup/cargo_locks.py` probes `.cargo-lock` for whole-target cleanup.
   It is not the guard and is not changed.
 - `tests/cargo_fixture_support.py` writes artefacts by hand and never runs a
