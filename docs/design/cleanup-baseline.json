@@ -64,6 +64,81 @@
           "peak_rss_kib": 31884
         }
       ]
+    },
+    {
+      "revision": "047d2f96e503956fd3a0e9634c0e0c2cd953b1fa",
+      "date": "2026-12-25",
+      "size": "default",
+      "targets": 100,
+      "files_per_target": 250,
+      "context": {
+        "kernel": "6.6",
+        "filesystem": "xfs",
+        "cpus": 32,
+        "memory_gib": 64
+      },
+      "repeats": 3,
+      "runs": [
+        {
+          "planning_scans": 1001,
+          "process_scans": 101,
+          "uncertain_inspections": 0,
+          "uncertain_snapshots": {
+            "planning": 0,
+            "deletion": 0
+          },
+          "status": 3,
+          "outcomes": {
+            "deleted": 100
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 27.151,
+          "seconds_total": 198.056,
+          "peak_rss_kib": 34048
+        },
+        {
+          "planning_scans": 1001,
+          "process_scans": 101,
+          "uncertain_inspections": 1,
+          "uncertain_snapshots": {
+            "planning": 0,
+            "deletion": 1
+          },
+          "status": 3,
+          "outcomes": {
+            "active-build": 1,
+            "deleted": 99
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 11.805,
+          "seconds_total": 70.357,
+          "peak_rss_kib": 32000
+        },
+        {
+          "planning_scans": 1001,
+          "process_scans": 101,
+          "uncertain_inspections": 2,
+          "uncertain_snapshots": {
+            "planning": 0,
+            "deletion": 2
+          },
+          "status": 3,
+          "outcomes": {
+            "active-build": 2,
+            "deleted": 98
+          },
+          "modes": [
+            "pressure"
+          ],
+          "seconds_to_first_removal": 6.0,
+          "seconds_total": 27.58,
+          "peak_rss_kib": 32768
+        }
+      ]
     }
   ]
 }

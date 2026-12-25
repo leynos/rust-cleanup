@@ -82,11 +82,11 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 1,750   |
+| Test and harness | 600     | 2,000   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
-| Files            | 9       | 16      |
+| Files            | 9       | 18      |
 
 Each limit includes about a quarter for review fixes. They are deliberately
 generous against the first estimate: 1.1.2 raised production from 300 to 420
@@ -272,6 +272,30 @@ Desk decisions, 2026-12-24.
   accepting a weaker fact than its name claims, and passing by a skip where the
   run is required. Those found are fixed; a required witness now fails where it
   would have skipped.
+- D24. (2026-12-25, desk) The `EP-M2` limits are 2,000 lines of test code and
+  eighteen files. Closing the fifth assessment took two more files,
+  `tests/sweep_events.py` and `tests/test_baseline_counts.py`, to keep every
+  file within 400 lines.
+- D25. (2026-12-25, desk) Fifth assessment. A listing through a descriptor was
+  counted as a planning scan: every listing and removal is now placed by its
+  absolute path, planning scans are listings in the tree before the deletion
+  pass, snapshots are listings of `/proc` itself, and an unplaceable event
+  fails the run. Each record names the measured commit and, per run, how many
+  process snapshots were uncertain in each pass. The baseline was run once more
+  for that field, on 047d2f9, and every repeat recorded; the earlier record is
+  kept, dated, as records are appended. Planning scans are not comparable
+  between the two: the new count leaves out listings outside the tree. A first
+  run, on 09bbe73, was not recorded, because nothing could say why one repeat
+  removed nothing. Its repeats had 1001, 801 and 1001 planning scans, 101, 1
+  and 101 snapshots, and removed 100, 0 and 99 of 100 targets; the second kept
+  all 100 as `active-build` after its only snapshot, the planning one. A run
+  that removes nothing is now accepted only when that snapshot is recorded as
+  uncertain.
+- D26. (2026-12-25, desk) Known remainder, left for production work: in one case
+  observed by the desk, 1 of 1,825 snapshots was uncertain because a
+  multi-threaded linker caught mid-exit had lost its working directory and was
+  not yet judged ended. It is one observation, not a proven cause of the
+  unrecorded run.
 
 ## Outcomes & retrospective
 
@@ -365,16 +389,17 @@ change access time.
   "pruning" is the handle harness removing one unit, after which the others'
   times must be unchanged.
 - INV-BASELINE: a child process runs today's sweep on the generated tree under
-  an audit hook that counts directory scans (planning walks until the deletion
-  pass begins, and `/proc` scans as process snapshots) and records the time of
-  the first removal and the inspections that could not rule a build out; peak
-  memory is the child's maximum resident size. It keeps the sweep's own
-  outcome, so every target is counted under a reason. A record holds three
-  repeats and what they ran on: kernel series, filesystem type, CPU count, and
-  memory rounded to a power of two, nothing that identifies the machine. The
-  default suite checks the record's shape, that every target is accounted for,
-  and that no deletion failed. A test shows the harness refusing a
-  configuration that names another root.
+  an audit hook that counts directory scans (listings in the tree until the
+  deletion pass begins, and listings of `/proc` as process snapshots), places
+  each by absolute path, and records the time of the first removal and, by
+  pass, the snapshots that could not rule a build out; peak memory is the
+  child's maximum resident size. It keeps the sweep's own outcome, so every
+  target is counted under a reason. A record holds three repeats and what they
+  ran on: kernel series, filesystem type, CPU count, and memory rounded to a
+  power of two, nothing that identifies the machine. The default suite checks
+  the record's shape, that every target is accounted for, and that no deletion
+  failed. A test shows the harness refusing a configuration that names another
+  root.
 
 Not proved: other operating systems; network and overlay filesystems; how often
 real agent workloads meet the just-written case; latency of an inventory that
