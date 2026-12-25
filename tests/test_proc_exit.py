@@ -184,7 +184,8 @@ def test_a_failed_inspection_is_forgiven_only_once_the_entry_has_gone(
     assert uncertain_snapshot(tmp_path) is not gone, (
         "the entry's presence was not judged"
     )
-    assert ran == [process], "the inspection was not made to fail"
+    # With no ``cwd`` link, one that is still there is looked at again.
+    assert set(ran) == {process}, "the inspection was not made to fail"
 
 
 def test_a_process_reaped_while_it_is_judged_has_ended(tmp_path: Path) -> None:

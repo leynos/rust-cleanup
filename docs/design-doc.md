@@ -423,6 +423,19 @@ not offer: two unlisted threads calling `execve` in turn within one judgement
 is accepted. A pid that no longer exists is also gone. Everything else,
 including a descriptor that cannot be opened, stays uncertain.
 
+A process caught in the middle of exiting is neither: its `cwd` link is already
+gone, while a thread not yet marked as exiting reads as running, or the thread
+count is not yet covered. It lasts milliseconds, longer under load, and would
+make the whole snapshot uncertain. Such a process, one with no `cwd` link that
+could not be inspected, is set aside until the rest of the table has been read
+and then inspected again from the beginning, so one that has called `execve` is
+read as what it now is. One still unsettled is retried after pauses of 2, 4, 8
+and 16 ms, shared by every such process in the snapshot. What never settles,
+such as a main thread that left its workers running, stays uncertain, and adds
+30 ms of waiting to each snapshot it is in. A deleted working directory still
+has a link, so it is not retried, and no pause follows once the snapshot is
+uncertain for another reason.
+
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
 absence only clears that check; it does not independently establish inactivity.

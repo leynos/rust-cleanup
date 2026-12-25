@@ -376,6 +376,10 @@ bytes that are not valid UTF-8, which the kernel's 15-byte limit can produce,
 are replaced with U+FFFD before the name is judged, so `rustc` followed by such
 a byte is not taken for `rustc`.
 
+A build caught in the middle of exiting can be unreadable for a few
+milliseconds. It is looked at again after the rest of the process table, and
+for up to 30 ms more, before it leaves the snapshot uncertain.
+
 | Protection reason      | Meaning                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `active-build`         | A recognized build process may own the output, or process inspection is uncertain.    |

@@ -20,9 +20,11 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
+import time
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.exit_retry import lacks_cwd_link, settle
 from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
     ProcessLocation,
@@ -92,7 +94,12 @@ class ProcActiveBuildDetector:
         self._locations: list[ProcessLocation] = []
 
     @classmethod
-    def snapshot(cls, proc_root: Path = Path("/proc")) -> ProcActiveBuildDetector:
+    def snapshot(
+        cls,
+        proc_root: Path = Path("/proc"),
+        *,
+        sleep: cabc.Callable[[float], object] = time.sleep,
+    ) -> ProcActiveBuildDetector:
         """Read ``proc_root`` once and return a detector holding that snapshot.
 
         Parameters
@@ -100,6 +107,8 @@ class ProcActiveBuildDetector:
         proc_root : Path
             Process table root read for the entries of live build processes,
             defaulting to ``/proc``.
+        sleep : collections.abc.Callable[[float], object]
+            Waits between looks at a build caught in the middle of exiting.
 
         Returns
         -------
@@ -107,7 +116,7 @@ class ProcActiveBuildDetector:
             A detector over the captured snapshot.
         """
         detector = cls()
-        detector._scan(proc_root)
+        detector._scan(proc_root, sleep)
         return detector
 
     @property
@@ -115,34 +124,46 @@ class ProcActiveBuildDetector:
         """Whether inspection was incomplete and protection is conservative."""
         return self._uncertain
 
-    def _scan(self, proc_root: Path) -> None:
+    def _scan(self, proc_root: Path, sleep: cabc.Callable[[float], object]) -> None:
         """Collect work directories and absolute command paths for build processes."""
         try:
             processes = tuple(proc_root.iterdir())
         except OSError:
             self._uncertain = True
             return
-        for process in processes:
-            self._record_process(process)
+        pending = [process for process in processes if self._record_process(process)]
+        # Nothing a later look finds can undo an uncertainty already recorded.
+        if not self._uncertain and not settle(pending, self._record_process, sleep):
+            self._uncertain = True
 
-    def _record_process(self, process: Path) -> None:
-        """Append a build process's locations or record uncertain ownership."""
+    def _record_process(self, process: Path) -> bool:
+        """Append a build process's locations or record uncertain ownership.
+
+        Returns
+        -------
+        bool
+            Whether it was caught exiting and is to be looked at again.
+        """
         if not process.name.isdecimal():
-            return
+            return False
         try:
             command = read_process_command(process)
             if command is None or not is_build_process(command):
-                return
+                return False
             location = read_process_location(process)
         except ProcInspectionError:
             # A read that failed because the process has gone leaves nothing
             # unknown about it. The failure cannot say which it was, so the
             # entry is looked up again.
-            if look_up_entry(process) is not Presence.GONE:
-                self._uncertain = True
-            return
+            if look_up_entry(process) is Presence.GONE:
+                return False
+            if lacks_cwd_link(process):
+                return True
+            self._uncertain = True
+            return False
         if location is not None:
             self._locations.append(location)
+        return False
 
     def detect(self, target_path: Path) -> BuildStatus:
         """Report whether a snapshot process owns this target.
