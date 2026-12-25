@@ -4,17 +4,18 @@ Also how the measurement names the filesystem it ran on, and keeps to its own
 configuration.
 """
 
+import asyncio
 import contextlib
 import os
 import signal
 import time
 import typing as typ
 
+import checked_run
 import mount_entry
 import pytest
 import test_baseline_counts as counts
 import workload_baseline as baseline
-from checked_run import run_checked
 from cuprum import Program, ProgramCatalogue, ProjectSettings, sh
 
 from rust_cleanup.config_loading import default_config_path, load_config
@@ -23,6 +24,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from cmd_mox import CmdMox, Invocation
+    from cuprum import SafeCmd
 
 
 class _Harness(typ.NamedTuple):
@@ -211,12 +213,47 @@ def test_a_failing_command_fails_its_caller(cmd_mox: CmdMox) -> None:
     _refused_revision(RuntimeError, "exit 128\nnot a repository")
 
 
-def test_a_command_past_its_deadline_is_stopped() -> None:
-    """The deadline is the helpers' own too."""
-    python = sh.make(baseline.PYTHON, catalogue=baseline.CATALOGUE)
+def _shell(script: str) -> SafeCmd:
+    """Build a command that runs ``script`` in ``sh``.
+
+    Returns
+    -------
+    SafeCmd
+        The command.
+    """
+    project = ProjectSettings("shell", (Program("sh"),), (), ())
+    shell = sh.make(Program("sh"), catalogue=ProgramCatalogue(projects=[project]))
+    return shell("-c", script)
+
+
+def test_a_command_past_its_deadline_is_stopped(tmp_path: Path) -> None:
+    """The child starts, and is gone when the call returns."""
+    noted = tmp_path / "pid"
 
     with pytest.raises(TimeoutError):
-        run_checked(python("-c", "import time; time.sleep(60)"), timeout=0.5)
+        checked_run.run_checked(_shell(f"echo $$ > {noted}; exec sleep 60"), timeout=2)
+
+    child = int(noted.read_text())  # which only a started child wrote
+    with pytest.raises(ProcessLookupError):
+        os.kill(child, 0)
+
+
+def _holding_a_pipe(noted: Path, child: str) -> SafeCmd:
+    """Leave a descendant that ignores TERM holding the pipes, and note its pid.
+
+    Returns
+    -------
+    SafeCmd
+        A command whose own shell then runs ``child``.
+    """
+    script = f"(trap '' TERM; exec sleep 20) & echo $! > {noted}; {child}"
+    return _shell(script)
+
+
+def _end_descendant(noted: Path) -> None:
+    """End the descendant a case left behind."""
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(int(noted.read_text()), signal.SIGKILL)
 
 
 @pytest.mark.parametrize("child", ["exec sleep 20", "exit 0"], ids=["runs", "gone"])
@@ -224,19 +261,40 @@ def test_a_descendant_holding_a_pipe_does_not_hold_the_deadline(
     child: str, tmp_path: Path
 ) -> None:
     """One that ignores TERM keeps both pipes open long after the child."""
-    project = ProjectSettings("shell", (Program("sh"),), (), ())
-    shell = sh.make(Program("sh"), catalogue=ProgramCatalogue(projects=[project]))
     noted = tmp_path / "pid"
-    script = f"(trap '' TERM; exec sleep 20) & echo $! > {noted}; {child}"
     started = time.monotonic()
 
     try:
         with pytest.raises(TimeoutError):
-            run_checked(shell("-c", script), timeout=0.5)
+            checked_run.run_checked(_holding_a_pipe(noted, child), timeout=0.5)
         assert time.monotonic() - started < 10, "it waited for the descendant"
     finally:
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(int(noted.read_text()), signal.SIGKILL)
+        _end_descendant(noted)
+
+
+def test_an_outer_cancellation_is_not_hidden(tmp_path: Path) -> None:
+    """An interrupt cancels the waiter; it must end, and as a cancellation."""
+    noted = tmp_path / "pid"
+
+    async def interrupted() -> None:
+        """Cancel the waiter once the child has started."""
+        running = _holding_a_pipe(noted, "exec sleep 20").run()
+        waiter = asyncio.ensure_future(checked_run._within(running, None))
+        for _ in range(200):
+            if noted.exists():
+                break
+            await asyncio.sleep(0.05)
+        assert noted.exists(), "the child never started"
+        waiter.cancel()
+        await waiter
+
+    started = time.monotonic()
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(interrupted())
+        assert time.monotonic() - started < 10, "it waited for the descendant"
+    finally:
+        _end_descendant(noted)
 
 
 def test_the_filesystem_is_found_by_mount_id(
@@ -322,45 +380,3 @@ def test_the_baseline_does_not_read_the_users_configuration(
     baseline.check_roots(config, tmp_path / "tree")
     assert in_force, "the user's configuration was never in force"
     assert config.scan.roots is None, "a configured root survived"
-
-
-@pytest.mark.parametrize(
-    "run_unit",
-    [
-        ("build/a-0123456789abcdef", ".fingerprint/a-0123456789abcdef"),
-        ("build/a/0123456789abcdef", "build/a/0123456789abcdef/fingerprint"),
-    ],
-    ids=["legacy", "per-unit"],
-)
-def test_the_share_under_build_script_run_units(
-    run_unit: tuple[str, str], tmp_path: Path
-) -> None:
-    """Bytes of run units count against the whole target, in either layout."""
-    unit, fingerprint = (tmp_path / "debug" / part for part in run_unit)
-    (unit / "out").mkdir(parents=True)
-    fingerprint.mkdir(parents=True, exist_ok=True)
-    (unit / "out/gen.rs").write_bytes(b"x" * 30)
-    (fingerprint / "run-build-script-build-script-build").write_bytes(b"x" * 10)
-    (tmp_path / "debug/other").write_bytes(b"x" * 60)
-
-    assert baseline.build_script_share(tmp_path) == pytest.approx(0.4), "share"
-
-
-@pytest.mark.parametrize("linked", ["output", "marker"])
-def test_a_link_is_not_a_file_of_a_run_unit(linked: str, tmp_path: Path) -> None:
-    """A link's size is not counted, and a linked marker marks no unit."""
-    unit = tmp_path / "debug/build/a/0123456789abcdef"
-    (unit / "fingerprint").mkdir(parents=True)
-    marker = unit / "fingerprint/run-build-script-build-script-build"
-    elsewhere = tmp_path / "debug/elsewhere"
-    elsewhere.write_bytes(b"x" * 100)
-    if linked == "marker":
-        marker.symlink_to(elsewhere)
-        (unit / "output").write_bytes(b"x" * 100)
-    else:
-        marker.write_bytes(b"x" * 100)
-        (unit / "output").symlink_to(elsewhere)
-
-    share = baseline.build_script_share(tmp_path)
-
-    assert share == pytest.approx(0.5 if linked == "output" else 0.0), "share"

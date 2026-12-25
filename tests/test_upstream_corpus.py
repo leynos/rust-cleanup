@@ -7,12 +7,13 @@ have the pinned binary reproduce the recorded selections.
 import hashlib
 import io
 import os
+import re
 import shutil
 import tarfile
 import tempfile
 import time
 import typing as typ
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 import upstream_corpus_support as support
@@ -42,9 +43,41 @@ def test_our_selection_is_as_recorded(tree: dict, tmp_path: Path) -> None:
     assert support.select(target, now) == set(tree["ours_selected"]), tree["why"]
 
 
+def _shows(tree: dict, path: str, label: str) -> bool:
+    """Say whether the tree's data shows the cause that ``label`` states.
+
+    Returns
+    -------
+    bool
+        ``False`` too for a label with no check.
+    """
+    found = re.search(r"-([0-9a-f]{16})(?![0-9a-f])", path)
+    # The fingerprint directory of the entry's hash, and what is in it.
+    printed = re.compile(rf"\.fingerprint/[^/]*-{found[1] if found else ''}(/|$)")
+    ages = [age for name, age in tree["files"].items() if printed.search(name)]
+    empty = any(map(printed.search, tree.get("empty_directories", ())))
+    stale = support.CORPUS["stale_after_days"]
+    match label:
+        case "orphan":
+            return not ages and not empty
+        case "empty-fingerprint":
+            return empty and not ages
+        case "newer-mtime":
+            old_then_written = [a for a in ages if isinstance(a, list)]
+            return any(read > stale >= wrote for read, wrote in old_then_written)
+        case "nested-target-root":
+            inside = PurePosixPath(path).parents[:-1]
+            return any(f"{p}/.rustc_info.json" in tree["files"] for p in inside)
+        case "per-unit-layout":
+            unit = re.search(r"/build/[^/]+/[0-9a-f]{16}$", path)
+            files = (f"{path}/fingerprint/" in name + "/" for name in tree["files"])
+            return bool(unit) and any(files)
+    return False
+
+
 @TREES
 def test_every_difference_from_upstream_is_labelled(tree: dict) -> None:
-    """A unit selected by one side only names why."""
+    """A unit selected by one side only names why, and the tree shows it."""
     ours = set(tree["ours_selected"])
     upstream = set(tree["upstream_selected"])
     differences = tree["differences"]
@@ -53,6 +86,16 @@ def test_every_difference_from_upstream_is_labelled(tree: dict) -> None:
     for path, label in differences.items():
         assert label in support.CORPUS["labels"], label
         assert (path in ours) == (label in OURS_ONLY), f"{path}: wrong side"
+        assert _shows(tree, path, label), f"{path}: the tree does not show {label}"
+
+
+@pytest.mark.parametrize("label", sorted(support.CORPUS["labels"]))
+def test_a_cause_is_not_shown_by_a_tree_without_it(label: str) -> None:
+    """Each check refuses an entry that has a plain, old fingerprint."""
+    unit = "debug/deps/libp-0123456789abcdef.rlib"
+    files = {unit: 5, "debug/.fingerprint/p-0123456789abcdef/lib-p": 5}
+
+    assert not _shows({"files": files}, unit, label), "shown without its cause"
 
 
 def test_every_label_is_used() -> None:

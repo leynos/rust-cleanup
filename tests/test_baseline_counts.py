@@ -210,3 +210,45 @@ def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
             _assert_accounted(run, record["targets"])
     for run in records[-1]["runs"]:
         assert "uncertain_snapshots" in run, "the newest record counts snapshots"
+
+
+@pytest.mark.parametrize(
+    "run_unit",
+    [
+        ("build/a-0123456789abcdef", ".fingerprint/a-0123456789abcdef"),
+        ("build/a/0123456789abcdef", "build/a/0123456789abcdef/fingerprint"),
+    ],
+    ids=["legacy", "per-unit"],
+)
+def test_the_share_under_build_script_run_units(
+    run_unit: tuple[str, str], tmp_path: Path
+) -> None:
+    """Bytes of run units count against the whole target, in either layout."""
+    unit, fingerprint = (tmp_path / "debug" / part for part in run_unit)
+    (unit / "out").mkdir(parents=True)
+    fingerprint.mkdir(parents=True, exist_ok=True)
+    (unit / "out/gen.rs").write_bytes(b"x" * 30)
+    (fingerprint / "run-build-script-build-script-build").write_bytes(b"x" * 10)
+    (tmp_path / "debug/other").write_bytes(b"x" * 60)
+
+    assert baseline.build_script_share(tmp_path) == pytest.approx(0.4), "share"
+
+
+@pytest.mark.parametrize("linked", ["output", "marker"])
+def test_a_link_is_not_a_file_of_a_run_unit(linked: str, tmp_path: Path) -> None:
+    """A link's size is not counted, and a linked marker marks no unit."""
+    unit = tmp_path / "debug/build/a/0123456789abcdef"
+    (unit / "fingerprint").mkdir(parents=True)
+    marker = unit / "fingerprint/run-build-script-build-script-build"
+    elsewhere = tmp_path / "debug/elsewhere"
+    elsewhere.write_bytes(b"x" * 100)
+    if linked == "marker":
+        marker.symlink_to(elsewhere)
+        (unit / "output").write_bytes(b"x" * 100)
+    else:
+        marker.write_bytes(b"x" * 100)
+        (unit / "output").symlink_to(elsewhere)
+
+    share = baseline.build_script_share(tmp_path)
+
+    assert share == pytest.approx(0.5 if linked == "output" else 0.0), "share"

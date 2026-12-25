@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 2,300   |
+| Test and harness | 720     | 2,400   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -329,10 +329,18 @@ Desk decisions, 2026-12-24.
   when a descendant holds a pipe, by cancelling cuprum's run a second time; the
   descendant is not signalled. The share under run units now counts a legacy
   unit's fingerprint directory, and follows no link to a marker or a file. The
-  share the design quotes came from a one-off script whose sample was not kept.
-  It left out legacy fingerprint bytes: on the targets holding that layout when
-  looked at again, that moved a share by at most 0.019 percentage points, below
-  the precision quoted, so the figure stands. It counted no link.
+  share the design quotes came from a one-off script whose sample was not kept,
+  and it omitted legacy fingerprint bytes. On the targets holding that layout
+  today, not the lost sample, counting them moves a share by at most 0.019
+  percentage points, below the precision quoted, so the figure stands without
+  being measured again. The script counted no link.
+- D31. (2026-12-25, desk) The test limits are 720 net lines for `EP-M1`, whose
+  installer tests, witness fixture and cause checks the review added, and 2,400
+  for `EP-M2`; files stay at 22. Each difference label is now checked against
+  the tree's own data, and the deadline cases show that the child started and
+  ended. The recorded baselines were measured under CPython 3.15.2, the newest
+  the checkout's environment took, while CI runs 3.14; the final gates and
+  witnesses of this round ran under 3.14.10.
 
 ## Outcomes & retrospective
 

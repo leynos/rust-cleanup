@@ -114,6 +114,9 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
   - Success: the dry-run witness, which today requires an access time to advance
     for a fallback-admitted target, requires every one to stay, or that target's
     access-time evidence is reported unavailable.
+  - Candidate approach: open the fallback's evidence with `O_NOATIME`, and on
+    `EPERM`, which the kernel gives for another user's file, open it without and
+    report the evidence unavailable.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 

@@ -36,15 +36,25 @@ async def _within(
         If it was still running or being read at the deadline.
     """
     task = asyncio.ensure_future(running)
-    done, _ = await asyncio.wait({task}, timeout=limit)
-    if done:
-        return task.result()
+    try:
+        done, _ = await asyncio.wait({task}, timeout=limit)
+        if done:
+            return task.result()
+        raise TimeoutError
+    finally:
+        # Past the deadline, or cancelled from outside, which ``wait`` does not
+        # pass on. Either way the exception in flight goes on once this ends.
+        if not task.done():
+            await _stop(task)
+
+
+async def _stop(task: asyncio.Task[CommandResult]) -> None:
+    """Cancel a command's run, and again if it is still reading its pipes."""
     task.cancel()
     done, _ = await asyncio.wait({task}, timeout=_LET_GO_AFTER)
     if not done:
         task.cancel()
         await asyncio.wait({task})
-    raise TimeoutError
 
 
 def run_checked(
@@ -58,7 +68,8 @@ def run_checked(
 
     Output is captured, or with ``echo`` streamed to this process instead. Past
     ``timeout`` the child is terminated, then killed, and the call returns even
-    if a descendant still holds its output; the descendant is not signalled.
+    if a descendant still holds its output. The descendant is not signalled and
+    may outlive the call.
 
     Returns
     -------
