@@ -399,6 +399,12 @@ event's `uncertain_inspections` field is the number that could not be
 completed, each of which kept its target as `active-build`. A count of zero
 means every target kept for that reason at this stage had a build that owned it.
 
+A sweep records each lock it takes in a small `.unit` file beside it, so that
+an operator can tell which tree a lock is for. When that file cannot be
+written, the sweep carries on, emits a `sidecar_publication` event with the
+outcome `failed`, and warns with the unit's digest and the step that failed
+(`create`, `write`, `sync` or `replace`).
+
 A missing lock does not prove that output is idle. These checks reduce races;
 they cannot prevent a build starting or a directory changing after the last
 check. The tool does not guarantee safety against deliberately concurrent tree

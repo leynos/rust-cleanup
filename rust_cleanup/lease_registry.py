@@ -94,6 +94,7 @@ class LeaseRegistry:
         directory: Path | None = None,
         *,
         monotonic: cabc.Callable[[], float] | None = None,
+        on_unpublished: cabc.Callable[[str, str], None] | None = None,
     ) -> None:
         """Bind the registry directory, defaulting beside the cleanup state.
 
@@ -104,9 +105,13 @@ class LeaseRegistry:
         monotonic : collections.abc.Callable[[], float] | None, default=None
             Clock for the planning-pass lock-table cache. ``None`` selects
             :func:`time.monotonic`.
+        on_unpublished : collections.abc.Callable[[str, str], None] | None
+            Told of a unit sidecar that could not be published. ``None`` says
+            nothing, as a build's launcher must.
         """
         self.directory = directory or default_registry_path()
         self._monotonic = monotonic or time.monotonic
+        self._on_unpublished = on_unpublished
         self._lock_table_cache: tuple[float, frozenset[str] | None] | None = None
         self._inspection_active = False
 
@@ -287,8 +292,13 @@ class LeaseRegistry:
             if descriptor is None:
                 _close_all(descriptors)
                 return LeaseStatus.UNKNOWN, []
-            self._publish_unit(target, directory_fd)
             try:
+                publish_unit(
+                    self.directory,
+                    target,
+                    directory_fd=directory_fd,
+                    on_failure=self._on_unpublished,
+                )
                 status = _flock(descriptor, operation, wait=wait)
             except BaseException:
                 os.close(descriptor)
@@ -384,13 +394,3 @@ class LeaseRegistry:
             os.close(descriptor)
             return None
         return descriptor
-
-    def _publish_unit(self, unit: Path, directory_fd: int) -> bool:
-        """Publish the advisory unit sidecar for an acquired lock.
-
-        Returns
-        -------
-        bool
-            Whether the sidecar is present after the call.
-        """
-        return publish_unit(self.directory, unit, directory_fd=directory_fd)

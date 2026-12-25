@@ -432,9 +432,9 @@ and then inspected again from the beginning, so one that has called `execve` is
 read as what it now is. One still unsettled is retried after pauses of 2, 4, 8
 and 16 ms, shared by every such process in the snapshot. What never settles,
 such as a main thread that left its workers running, stays uncertain, and adds
-30 ms of waiting to each snapshot it is in. A deleted working directory still
-has a link, so it is not retried, and no pause follows once the snapshot is
-uncertain for another reason.
+the 30 ms of pauses, about 40 ms in all as measured, to each snapshot it is in.
+A deleted working directory still has a link, so it is not retried, and no
+pause follows once the snapshot is uncertain for another reason.
 
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe
@@ -1347,6 +1347,21 @@ over-protect but never under-protect.
 canonical path and a versioned marker file. Lock files are opened without
 following links and are never truncated, unlinked, or rotated while clients may
 use them. Units are acquired in bytewise order.
+
+The sidecar is for an operator. Publication reads it, to leave a right one
+alone, but no lock or deletion decision may depend on it. Publication is
+best-effort: something in the way, such as a directory, stops it. Every
+acquisition attempts it, including that of each build started under a lease (an
+opted-in unleased start may proceed without one), so one that is a regular file
+owned by the effective user, with exactly the expected bytes, is left without a
+write or a sync. Anything else is written again, synced, and renamed into
+place. A failure met by a sweep is reported as a `sidecar_publication` record
+and a warning naming the unit's digest and the failed step. The launcher
+reports nothing: it has no channel that could not disturb the build, and a
+later sweep that leases the unit meets a persisting failure again. A sidecar
+whose name has not reached the disk is harmless after a crash: its bytes were
+synced before it had that name, so it is whole or absent, the next lease on the
+unit writes an absent one, and until then a sweep locks and deletes as before.
 
 ### 12.2. Build-side shared leases
 

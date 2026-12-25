@@ -234,20 +234,28 @@ Tests script the ports instead of patching module attributes.
   `FilesystemScopeResolver` (`sweep_discovery.py`) implement the latter two.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
-  held, free, or unknown. `proc_inspection.py` reads one process, and
-  `proc_exit.py` judges whether a process that could not be read has exited,
-  and answers `Liveness.ENDED`, `RUNNING` or `UNKNOWN`. It relies on kernel
-  behaviour named in its docstring and must only ever answer `ENDED` on
-  positive evidence; only that answer counts as gone. Its `look_up_entry` only
-  asks whether a process still has an entry, and answers `Presence.GONE`,
-  `PRESENT` or `UNKNOWN`. The detector calls it when inspecting a process
-  fails, and only `GONE` leaves the snapshot certain. Its reads go through a
-  `ProcReader`, which tests replace to make one fail or to change a process
-  between two reads. Its real-process tests snapshot a table linking to the
-  processes they made, so the host's other builds do not reach them.
-  `exit_retry.py` has the detector look again, from the beginning, at a process
-  with no `cwd` link that could not be inspected; its `PAUSES` bound what one
-  snapshot waits, and `snapshot` takes the `sleep` a test replaces.
+  held, free, or unknown. `proc_inspection.py` reads one process;
+  `read_process_location` takes the resolver for absolute arguments, by default
+  `path_resolution.resolve_argument`. The detector makes one
+  `path_resolution.shared_resolver` for each snapshot and never keeps it for
+  the next. It remembers only a path whose every part was there: sharing an
+  answer from a failed lookup or a missing part could hide a target from the
+  next build that names it. `path_containment.py` (`any_within` and
+  `any_overlaps`) then compares those canonical paths as text, by whole
+  components; never give it a path that has not been resolved. `proc_exit.py`
+  judges whether a process that could not be read has exited, and answers
+  `Liveness.ENDED`, `RUNNING` or `UNKNOWN`. It relies on kernel behaviour named
+  in its docstring and must only ever answer `ENDED` on positive evidence; only
+  that answer counts as gone. Its `look_up_entry` only asks whether a process
+  still has an entry, and answers `Presence.GONE`, `PRESENT` or `UNKNOWN`. The
+  detector calls it when inspecting a process fails, and only `GONE` leaves the
+  snapshot certain. Its reads go through a `ProcReader`, which tests replace to
+  make one fail or to change a process between two reads. Its real-process
+  tests snapshot a table linking to the processes they made, so the host's
+  other builds do not reach them. `exit_retry.py` has the detector look again,
+  from the beginning, at a process with no `cwd` link that could not be
+  inspected; its `PAUSES` bound what one snapshot waits, and `snapshot` takes
+  the `sleep` a test replaces.
 - `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
   inspection from exclusive acquisition, `TreeLease` owns one held lease, and
   `FileIdentityGetter` re-reads a candidate's device and inode under the lease.
@@ -483,6 +491,16 @@ Keep the following boundaries when changing it:
   file, and never unlock a shared open file description explicitly while
   another legitimate holder may use it. `lease_marker` publishes the version
   marker atomically and reads it without blocking.
+- `lease_sidecar.publish_unit` leaves a regular file owned by the effective
+  user alone when it holds exactly the expected bytes, and replaces anything
+  else through a synced temporary and a rename. It is best-effort: something in
+  the way, such as a directory, stops it, and it answers `Publication.FAILED`.
+  Every acquisition calls it, including that of each build started under a
+  lease (an opted-in unleased start may proceed without one), so keep writes
+  and syncs out of the case where nothing is wrong. Publication itself reads
+  the sidecar; no lock or deletion decision may depend on it. The sweep's
+  registry reports a failure; the launcher's says nothing, because it has no
+  channel that could not disturb the build.
 - `lease_launcher` takes leases before starting the workload and passes the
   descriptors on. It execs rather than supervising, so nothing may depend on
   code running after the workload starts, and any descriptor the workload must

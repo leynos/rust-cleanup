@@ -20,11 +20,13 @@ Reading the process table itself lives in :mod:`rust_cleanup.proc_inspection`;
 this module holds the snapshot and turns it into a protection decision.
 """
 
+import functools
 import time
 import typing as typ
 from pathlib import Path
 
 from rust_cleanup.exit_retry import lacks_cwd_link, settle
+from rust_cleanup.path_resolution import shared_resolver
 from rust_cleanup.proc_exit import Presence, look_up_entry
 from rust_cleanup.proc_inspection import (
     ProcessLocation,
@@ -131,12 +133,17 @@ class ProcActiveBuildDetector:
         except OSError:
             self._uncertain = True
             return
-        pending = [process for process in processes if self._record_process(process)]
+        # Builds name the same paths over and over. Each is resolved once for
+        # this snapshot, and never remembered for the next.
+        look = functools.partial(self._record_process, resolve=shared_resolver())
+        pending = [process for process in processes if look(process)]
         # Nothing a later look finds can undo an uncertainty already recorded.
-        if not self._uncertain and not settle(pending, self._record_process, sleep):
+        if not self._uncertain and not settle(pending, look, sleep):
             self._uncertain = True
 
-    def _record_process(self, process: Path) -> bool:
+    def _record_process(
+        self, process: Path, resolve: cabc.Callable[[str], Path]
+    ) -> bool:
         """Append a build process's locations or record uncertain ownership.
 
         Returns
@@ -150,7 +157,7 @@ class ProcActiveBuildDetector:
             command = read_process_command(process)
             if command is None or not is_build_process(command):
                 return False
-            location = read_process_location(process)
+            location = read_process_location(process, resolve)
         except ProcInspectionError:
             # A read that failed because the process has gone leaves nothing
             # unknown about it. The failure cannot say which it was, so the
