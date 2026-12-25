@@ -175,7 +175,7 @@ def test_the_checkout_mount_behaves_as_recorded(version: str) -> None:
     if found == "unavailable":
         _cannot_witness(f"the mount cannot be classed: {reason}")
 
-    atime.check_records(support.WORK / "atime", toolchain, found)
+    atime.check_records(support.WORK, toolchain, found)
 
 
 def _assert_admitted(printed: str, target: Path) -> None:
@@ -226,12 +226,13 @@ def _a_read_advances_atime(
     """
     probe = directory / f"atime-control-{os.getpid()}"
     probe.write_bytes(b"x")
-    old = time.time() - 5 * 86400
-    os.utime(probe, (old, old))
-    read(probe)
-    advanced = probe.stat().st_atime > old + 86400
-    probe.unlink()
-    return advanced
+    try:
+        old = time.time() - 5 * 86400
+        os.utime(probe, (old, old))
+        read(probe)
+        return probe.stat().st_atime > old + 86400
+    finally:
+        probe.unlink()
 
 
 def test_the_control_fails_a_required_witness_where_nothing_moves(
@@ -278,7 +279,7 @@ def test_what_a_dry_run_does_to_access_times(
 ) -> None:
     """A marked target keeps its times; the fallback reader renews some today.
 
-    Roadmap 2.1.2 has to change the second.
+    Roadmap 2.1.2 has to change the second, and 1.2.3 stays open until it has.
     """
     version = atime.RECORD["toolchains"][0]
     with support.probe_crate(support.require(version)) as crate:

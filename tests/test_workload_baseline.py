@@ -4,7 +4,10 @@ Also how the measurement names the filesystem it ran on, and keeps to its own
 configuration.
 """
 
+import contextlib
 import os
+import signal
+import time
 import typing as typ
 
 import mount_entry
@@ -216,6 +219,26 @@ def test_a_command_past_its_deadline_is_stopped() -> None:
         run_checked(python("-c", "import time; time.sleep(60)"), timeout=0.5)
 
 
+@pytest.mark.parametrize("child", ["exec sleep 20", "exit 0"], ids=["runs", "gone"])
+def test_a_descendant_holding_a_pipe_does_not_hold_the_deadline(
+    child: str, tmp_path: Path
+) -> None:
+    """One that ignores TERM keeps both pipes open long after the child."""
+    project = ProjectSettings("shell", (Program("sh"),), (), ())
+    shell = sh.make(Program("sh"), catalogue=ProgramCatalogue(projects=[project]))
+    noted = tmp_path / "pid"
+    script = f"(trap '' TERM; exec sleep 20) & echo $! > {noted}; {child}"
+    started = time.monotonic()
+
+    try:
+        with pytest.raises(TimeoutError):
+            run_checked(shell("-c", script), timeout=0.5)
+        assert time.monotonic() - started < 10, "it waited for the descendant"
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(int(noted.read_text()), signal.SIGKILL)
+
+
 def test_the_filesystem_is_found_by_mount_id(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -317,7 +340,27 @@ def test_the_share_under_build_script_run_units(
     (unit / "out").mkdir(parents=True)
     fingerprint.mkdir(parents=True, exist_ok=True)
     (unit / "out/gen.rs").write_bytes(b"x" * 30)
-    (fingerprint / "run-build-script-build-script-build").touch()
-    (tmp_path / "debug/other").write_bytes(b"x" * 70)
+    (fingerprint / "run-build-script-build-script-build").write_bytes(b"x" * 10)
+    (tmp_path / "debug/other").write_bytes(b"x" * 60)
 
-    assert baseline.build_script_share(tmp_path) == pytest.approx(0.3), "share"
+    assert baseline.build_script_share(tmp_path) == pytest.approx(0.4), "share"
+
+
+@pytest.mark.parametrize("linked", ["output", "marker"])
+def test_a_link_is_not_a_file_of_a_run_unit(linked: str, tmp_path: Path) -> None:
+    """A link's size is not counted, and a linked marker marks no unit."""
+    unit = tmp_path / "debug/build/a/0123456789abcdef"
+    (unit / "fingerprint").mkdir(parents=True)
+    marker = unit / "fingerprint/run-build-script-build-script-build"
+    elsewhere = tmp_path / "debug/elsewhere"
+    elsewhere.write_bytes(b"x" * 100)
+    if linked == "marker":
+        marker.symlink_to(elsewhere)
+        (unit / "output").write_bytes(b"x" * 100)
+    else:
+        marker.write_bytes(b"x" * 100)
+        (unit / "output").symlink_to(elsewhere)
+
+    share = baseline.build_script_share(tmp_path)
+
+    assert share == pytest.approx(0.5 if linked == "output" else 0.0), "share"

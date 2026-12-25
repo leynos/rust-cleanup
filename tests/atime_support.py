@@ -9,6 +9,7 @@ import functools
 import json
 import os
 import shutil
+import tempfile
 import time
 import typing as typ
 from pathlib import Path
@@ -347,15 +348,19 @@ def check_records(path: Path, toolchain: Toolchain, mount_class: str) -> None:
     """
     differing = {}
     for name, (prepare, act) in SCENARIOS.items():
-        directory = path / f"{toolchain.name}-{name}"
-        crate = support.Crate.create(directory, toolchain)
-        crate.cargo(prepare)
-        backdate(crate.path)
-        target = act(crate, crate.path / "target")
-        layout, seen = layout_of(target / "debug"), observe(target)
-        if seen != expected(mount_class, name, layout):
-            differing[name] = seen
-        shutil.rmtree(directory)
+        # A directory of its own: one left by a killed run is not in the way.
+        prefix = f"atime-{toolchain.name}-{name}-"
+        directory = Path(tempfile.mkdtemp(prefix=prefix, dir=path))
+        try:
+            crate = support.Crate.create(directory, toolchain)
+            crate.cargo(prepare)
+            backdate(crate.path)
+            target = act(crate, crate.path / "target")
+            layout, seen = layout_of(target / "debug"), observe(target)
+            if seen != expected(mount_class, name, layout):
+                differing[name] = seen
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
     if differing:
         msg = f"{toolchain.name} on {mount_class}: {json.dumps(differing)}"
         raise RuntimeError(msg)

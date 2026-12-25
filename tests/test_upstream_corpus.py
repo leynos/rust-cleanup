@@ -4,14 +4,23 @@ The default tests need no cargo-sweep. Set ``RUST_CLEANUP_SWEEP_WITNESS`` to
 have the pinned binary reproduce the recorded selections.
 """
 
+import hashlib
+import io
 import os
 import shutil
+import tarfile
 import tempfile
 import time
+import typing as typ
 from pathlib import Path
 
 import pytest
 import upstream_corpus_support as support
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from cmd_mox import CmdMox, Invocation
 
 MODE_VARIABLE = "RUST_CLEANUP_SWEEP_WITNESS"
 # Recorded differences that the native selection has and cargo-sweep's lacks.
@@ -85,14 +94,93 @@ def cargo() -> str:
     return found
 
 
-@TREES
-def test_cargo_sweep_selects_what_is_recorded(tree: dict, cargo: str) -> None:
-    """The pinned binary reproduces the upstream set."""
+@pytest.fixture
+def project() -> cabc.Iterator[Path]:
+    """Lend a directory below ``build/``, where cargo-sweep may run.
+
+    Yields
+    ------
+    Path
+        The directory, removed however the case ends.
+    """
     support.BUILD.mkdir(exist_ok=True)
-    project = Path(tempfile.mkdtemp(prefix="sweep-witness-", dir=support.BUILD))
+    directory = Path(tempfile.mkdtemp(prefix="sweep-witness-", dir=support.BUILD))
+    try:
+        yield directory
+    finally:
+        shutil.rmtree(directory)
+
+
+@TREES
+def test_cargo_sweep_selects_what_is_recorded(
+    tree: dict, cargo: str, project: Path
+) -> None:
+    """The pinned binary reproduces the upstream set."""
     support.build_tree(tree, project, float(int(time.time())))
 
     selected = support.upstream_select(project, cargo)
 
     assert selected == set(tree["upstream_selected"]), tree["why"]
-    shutil.rmtree(project)
+
+
+@pytest.fixture
+def build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Give the installer a throwaway build directory and a local crate.
+
+    Returns
+    -------
+    Path
+        The build directory.
+    """
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as archive:
+        archive.addfile(tarfile.TarInfo("package/Cargo.toml"))
+    crate = packed.getvalue()
+    monkeypatch.setitem(support.PINNED, "sha256", hashlib.sha256(crate).hexdigest())
+    monkeypatch.setattr(support, "BUILD", tmp_path)
+    monkeypatch.setattr(support, "BINARY", tmp_path / "cargo-sweep/bin/cargo-sweep")
+    monkeypatch.setattr(support, "_STAMP", tmp_path / "cargo-sweep/sha256")
+    fetch = "urllib.request.urlopen"
+    monkeypatch.setattr(fetch, lambda *_, **__: io.BytesIO(crate))
+    return tmp_path
+
+
+@pytest.mark.parametrize("status", [0, 101], ids=["builds", "fails"])
+def test_the_installer_stamps_only_what_cargo_built(
+    status: int, build: Path, cmd_mox: CmdMox
+) -> None:
+    """The pinned crate goes to ``cargo install``, whose failure is the caller's."""
+    asked: list[list[str]] = []
+
+    def cargo(invocation: Invocation) -> tuple[str, str, int]:
+        """Stand in for ``cargo install``, which makes its root.
+
+        Returns
+        -------
+        tuple[str, str, int]
+            A finished build.
+        """
+        asked.append(list(invocation.args))
+        (build / "cargo-sweep").mkdir(exist_ok=True)
+        return "", "", status
+
+    cmd_mox.stub("cargo").runs(cargo)
+
+    if status:
+        with pytest.raises(RuntimeError, match="exit 101"):
+            support.install()
+    else:
+        support.install()
+
+    source = build / "cargo-sweep-source"
+    words = [
+        "install",
+        "--locked",
+        "--force",
+        f"--path={source}/cargo-sweep-{support.PINNED['version']}",
+        f"--root={build / 'cargo-sweep'}",
+        f"--target-dir={build / 'cargo-sweep-target'}",
+    ]
+    assert asked == [words], "cargo was asked for something else"
+    assert support._STAMP.is_file() == (not status), "stamped wrongly"
+    assert not source.exists(), "the unpacked crate was left behind"

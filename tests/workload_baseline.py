@@ -160,14 +160,17 @@ def build_script_share(target: Path) -> float:
     float
         Between 0 and 1, in either layout.
     """
-    runs = [p.parent for p in target.rglob("run-build-script-*") if p.is_file()]
-    units = {
-        run.parent
-        if run.name == "fingerprint"
-        # Legacy: the fingerprint directory is named for its ``build`` sibling.
-        else run.parent.parent / "build" / run.name
-        for run in runs
-    }
+    units: set[Path] = set()
+    for marker in target.rglob("run-build-script-*"):
+        if not marker.is_file(follow_symlinks=False):
+            continue
+        run = marker.parent
+        if run.name == "fingerprint":
+            units.add(run.parent)  # per-unit: the fingerprint is inside
+        else:
+            # Legacy: the fingerprint directory is named for its ``build``
+            # sibling, and both are the unit's.
+            units |= {run, run.parent.parent / "build" / run.name}
 
     def size(directory: Path) -> int:
         """Add up the regular files below a directory.
@@ -177,7 +180,8 @@ def build_script_share(target: Path) -> float:
         int
             Bytes, not following links.
         """
-        return sum(p.lstat().st_size for p in directory.rglob("*") if p.is_file())
+        found = directory.rglob("*")
+        return sum(p.lstat().st_size for p in found if p.is_file(follow_symlinks=False))
 
     total = size(target)
     return sum(size(unit) for unit in units) / total if total else 0.0

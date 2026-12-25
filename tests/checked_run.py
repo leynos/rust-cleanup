@@ -8,7 +8,43 @@ import asyncio
 import typing as typ
 
 if typ.TYPE_CHECKING:
-    from cuprum import ExecutionContext, SafeCmd
+    import collections.abc as cabc
+
+    from cuprum import CommandResult, ExecutionContext, SafeCmd
+
+# Longer than cuprum takes to terminate, and then kill, a cancelled child.
+_LET_GO_AFTER = 2.0
+
+
+async def _within(
+    running: cabc.Coroutine[typ.Any, typ.Any, CommandResult], limit: float | None
+) -> CommandResult:
+    """Await a command's run, and stop waiting for it past ``limit`` seconds.
+
+    A cancelled cuprum 0.1.0 run ends its child and then reads both pipes to
+    their end, which a descendant holding one can put off without limit. A
+    second cancellation stops that reading.
+
+    Returns
+    -------
+    CommandResult
+        How the command ended.
+
+    Raises
+    ------
+    TimeoutError
+        If it was still running or being read at the deadline.
+    """
+    task = asyncio.ensure_future(running)
+    done, _ = await asyncio.wait({task}, timeout=limit)
+    if done:
+        return task.result()
+    task.cancel()
+    done, _ = await asyncio.wait({task}, timeout=_LET_GO_AFTER)
+    if not done:
+        task.cancel()
+        await asyncio.wait({task})
+    raise TimeoutError
 
 
 def run_checked(
@@ -21,7 +57,8 @@ def run_checked(
     """Run ``command`` and give its standard output.
 
     Output is captured, or with ``echo`` streamed to this process instead. Past
-    ``timeout`` the child is terminated, then killed.
+    ``timeout`` the child is terminated, then killed, and the call returns even
+    if a descendant still holds its output; the descendant is not signalled.
 
     Returns
     -------
@@ -34,7 +71,7 @@ def run_checked(
         If the command exits with another status than zero.
     """
     running = command.run(capture=not echo, echo=echo, context=context)
-    result = asyncio.run(asyncio.wait_for(running, timeout))
+    result = asyncio.run(_within(running, timeout))
     if not result.ok:
         said = f"{result.stdout or ''}{result.stderr or ''}"
         msg = f"{command.argv_with_program}: exit {result.exit_code}\n{said}"

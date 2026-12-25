@@ -1249,8 +1249,8 @@ reproduced by the `mount-witness` workflow):
   file read or written, moves only that directory's `mtime`. The last-use rule
   counts it and cargo-sweep's rule does not.
 - A dry run leaves the times of a marked target alone. One admitted through the
-  partial-output fallback has some access times renewed today, which roadmap
-  2.1.2 has to stop.
+  partial-output fallback has some access times renewed today: roadmap 2.1.2
+  has to stop that, and 1.2.3 stays open until a witness confirms it.
 
 A baseline of today's whole-target sweep, on a generated workload, is in
 [cleanup-baseline.json](design/cleanup-baseline.json). Its figures are

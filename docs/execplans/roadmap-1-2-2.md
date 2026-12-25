@@ -322,6 +322,17 @@ Desk decisions, 2026-12-24.
   unrecorded run on b6b2e97 removed 100 of 100 targets three times, with 1,001
   planning and 101 process snapshots, none uncertain: one observation, not a
   rate. The records are not repeated, since each names the commit it measured.
+- D30. (2026-12-25, desk) Formal review of 436af03. A dry run does refresh
+  some access times of a fallback-admitted target, so that part of the dry-run
+  criterion is split into roadmap 1.2.3, which needs the `O_NOATIME` read of
+  2.1.2; the design says the same. `checked_run` now returns at its deadline
+  when a descendant holds a pipe, by cancelling cuprum's run a second time; the
+  descendant is not signalled. The share under run units now counts a legacy
+  unit's fingerprint directory, and follows no link to a marker or a file. The
+  share the design quotes came from a one-off script whose sample was not kept.
+  It left out legacy fingerprint bytes: on the targets holding that layout when
+  looked at again, that moved a share by at most 0.019 percentage points, below
+  the precision quoted, so the figure stands. It counted no link.
 
 ## Outcomes & retrospective
 
@@ -358,7 +369,8 @@ Roadmap 1.2.2; design §§11.2 and 11.7; ADR 001 with A1 to A3; as on
 | Detection and selection on filesystems and modes    | `EP-M2`   | INV-ATIME    |
 | Mount-ID lookup on btrfs subvolumes and bind mounts | `EP-M2`   | INV-MOUNT    |
 | Just-written unit with old access times             | `EP-M2`   | INV-WRITTEN  |
-| Dry run and pruning do not refresh the times        | `EP-M2`   | INV-QUIET    |
+| Pruning and a marked target's dry run are quiet     | `EP-M2`   | INV-QUIET    |
+| A fallback-admitted target's dry run is quiet       | open      | 1.2.3        |
 | Walks, process snapshots, memory, latency           | `EP-M2`   | INV-BASELINE |
 
 ## Verification plan

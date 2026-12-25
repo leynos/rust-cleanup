@@ -99,12 +99,21 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     Record evidence that atime detection and selection behave correctly on the
     common Linux filesystems and access-time modes, including mount-ID lookup on
     btrfs subvolumes and bind mounts. This tests the feature; it does not decide
-    where users may run it. Confirm that the cleaner's own dry run and
-    pruning do not refresh the times it judges by, and label the last-use
-    rule's difference from cargo-sweep.
+    where users may run it. Confirm that pruning, and the cleaner's own dry
+    run of a marked target, do not refresh the times it judges by, and label
+    the last-use rule's difference from cargo-sweep.
     Answer whether a unit just written can have only old access times, and what
     the access-time rule and the last-use rule of ADR 001 (A2) each decide
     then.
+- [ ] 1.2.3. Confirm that a dry run leaves a fallback-admitted target's access
+      times alone.
+  - Requires 1.2.2 and 2.1.2, which reads the partial-output fallback's evidence
+    with `O_NOATIME`.
+  - See
+    [design §11.7](design-doc.md#117-access-time-and-resource-limits).
+  - Success: the dry-run witness, which today requires an access time to advance
+    for a fallback-admitted target, requires every one to stay, or that target's
+    access-time evidence is reported unavailable.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 
