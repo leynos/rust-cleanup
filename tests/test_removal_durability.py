@@ -25,9 +25,7 @@ from removal_support import (
 from sweep_support import inert_sweep
 
 from rust_cleanup import CleanupError
-from rust_cleanup.holding import (
-    HOLDING_PREFIX,
-)
+from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.removal import delete_directory
 
@@ -129,7 +127,7 @@ def test_a_failed_sync_keeps_everything_held(
 
 
 @pytest.mark.parametrize("code", [errno.EIO, errno.ENOSPC, errno.EDQUOT])
-@pytest.mark.parametrize("call", [3, 4], ids=["target", "holding"])
+@pytest.mark.parametrize("call", [4, 5], ids=["target", "holding"])
 def test_a_failed_sync_of_the_moves_stops_the_removal_whatever_its_number(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, call: int
 ) -> None:
@@ -209,9 +207,10 @@ def test_a_directory_that_cannot_be_opened_to_sync_is_a_failed_sync(
     holding = stop_after_two_moves(target, monkeypatch)
     before = contents(target)
     real = os.open
+    opens: list[Path] = []
 
     def refuse_directories(path: Path, flags: int, mode: int = 0o777) -> int:
-        """Refuse to open the target to sync it.
+        """Refuse to open the target to sync it, once past the marker.
 
         Returns
         -------
@@ -224,7 +223,9 @@ def test_a_directory_that_cannot_be_opened_to_sync_is_a_failed_sync(
             For a directory.
         """
         if flags & os.O_DIRECTORY and Path(path) == target:
-            raise OSError(code, "no")
+            opens.append(path)
+            if len(opens) > 1:
+                raise OSError(code, "no")
         return real(path, flags, mode)
 
     monkeypatch.setattr(os, "open", refuse_directories)
@@ -268,3 +269,39 @@ def test_freeing_space_never_looks_below_a_reserved_name(
         delete_directory(target)
 
     assert contents(reserved) == before, "nothing below the reserved name may go"
+
+
+def test_the_marker_outlives_the_deletions_on_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A power loss must not keep the marker's removal and lose a deletion."""
+    target = make_target(tmp_path)
+    log = record_order(target, monkeypatch)
+
+    delete_directory(target)
+
+    deleted = [index for index, (step, _) in enumerate(log) if step == "delete"]
+    marker = next(i for i in deleted if log[i][1].name == MARKER_NAME)
+    holding = log[marker][1].parent
+    last = max(i for i in deleted if i < marker and log[i][1].is_relative_to(holding))
+    assert ("sync", holding) in log[last:marker], f"not synced in between: {log}"
+
+
+@pytest.mark.parametrize("code", [errno.EIO, errno.ENOSPC])
+def test_a_failed_sync_after_the_deletions_keeps_the_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    """What is left stays recognized, and the next sweep removes it."""
+    target = make_target(tmp_path)
+    # Three syncs before the moves and two before the deletions precede it.
+    failing = Fault(OSError(code, "no"), frozenset({6}), steps=("fsync",))
+
+    with monkeypatch.context() as patch:
+        failing.install(patch)
+        with pytest.raises(CleanupError, match="cannot sync"):
+            delete_directory(target)
+    kept = [is_holding(holding) for holding in held(target)]
+    inert_sweep(tmp_path, tmp_path)
+
+    assert kept == [True], "the marker was still there"
+    assert not target.exists(), "the sweep finished it"

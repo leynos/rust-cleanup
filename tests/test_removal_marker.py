@@ -96,7 +96,7 @@ def test_a_marker_that_cannot_be_written_fails_and_moves_nothing(
     assert contents(target) == before, "nothing moved or was freed"
 
 
-def test_the_marker_and_its_entry_are_durable_before_the_first_move(
+def test_the_marker_and_both_names_are_durable_before_the_first_move(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A power loss that keeps a move must keep what recognizes it.
@@ -135,17 +135,21 @@ def test_the_marker_and_its_entry_are_durable_before_the_first_move(
         delete_directory(target)
 
     (holding,) = held(target)
-    assert steps == [holding / MARKER_NAME, holding], "file, then its directory"
+    expected = [holding / MARKER_NAME, holding, target]
+    assert steps == expected, "the file, then each directory that names what is above"
     assert MARKER_NAME in durable[holding], "the marker's entry is durable"
+    assert holding.name in durable[target], "the holding directory's entry is durable"
 
 
 @pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT])
-def test_a_full_disk_at_the_marker_directory_sync_frees_space(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+@pytest.mark.parametrize("call", [2, 3], ids=["holding", "target"])
+def test_a_full_disk_at_a_directory_sync_before_moves_frees_space(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, call: int, code: int
 ) -> None:
     """Nothing has moved yet, so it is treated like the marker's own sync."""
     target = make_target(tmp_path)
-    Fault(OSError(code, "full"), frozenset({2}), steps=("fsync",)).install(monkeypatch)
+    full = Fault(OSError(code, "full"), frozenset({call}), steps=("fsync",))
+    full.install(monkeypatch)
     warnings: list[str] = []
 
     assert delete_directory(target, warn=warnings.append) is True, "the retry had room"
@@ -153,7 +157,7 @@ def test_a_full_disk_at_the_marker_directory_sync_frees_space(
 
 
 @pytest.mark.parametrize("code", [errno.EIO, errno.EACCES])
-@pytest.mark.parametrize("call", [1, 2], ids=["file", "directory"])
+@pytest.mark.parametrize("call", [1, 2, 3], ids=["file", "holding", "target"])
 def test_another_error_at_a_marker_sync_ends_the_removal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, call: int, code: int
 ) -> None:

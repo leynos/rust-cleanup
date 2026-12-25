@@ -172,8 +172,8 @@ def test_a_failed_sync_leaves_the_content_held(
 ) -> None:
     """Nothing is deleted before the moves are durable."""
     target = make_target(tmp_path)
-    # The first two fsyncs are the marker's and its directory's.
-    Fault(OSError(errno.EIO, "io"), frozenset({3}), steps=("fsync",)).install(
+    # The first three fsyncs make the marker and both names durable.
+    Fault(OSError(errno.EIO, "io"), frozenset({4}), steps=("fsync",)).install(
         monkeypatch
     )
 

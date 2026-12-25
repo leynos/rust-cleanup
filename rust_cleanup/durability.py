@@ -19,10 +19,10 @@ if typ.TYPE_CHECKING:
 
 
 def write_marker(holding: Path) -> None:
-    """Write the whole marker, and make it and its name durable.
+    """Write the whole marker, and make it and both names above it durable.
 
     Nothing has moved yet, so a failure keeps its number: a full disk may first
-    show at either sync, and then there is another route to take.
+    show at any of the syncs, and then there is another route to take.
 
     Parameters
     ----------
@@ -51,17 +51,21 @@ def write_marker(holding: Path) -> None:
         _sync_before_moves(descriptor, "the marker")
     finally:
         os.close(descriptor)
-    # A synced file can still be lost with its name: a power loss must not keep
-    # a move and lose the marker.
-    try:
-        directory = os.open(holding, os.O_RDONLY | os.O_DIRECTORY)
-    except OSError as error:
-        msg = f"cannot open the marker's directory to sync it: {error.strerror}"
-        raise OSError(error.errno, msg) from error
-    try:
-        _sync_before_moves(directory, "the marker's directory")
-    finally:
-        os.close(directory)
+    # A synced file can still be lost with its name, and a synced directory
+    # with its own: a power loss must not keep a move and lose either.
+    for named, what in (
+        (holding, "the marker's directory"),
+        (holding.parent, "the marker's target"),
+    ):
+        try:
+            directory = os.open(named, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError as error:
+            msg = f"cannot open {what} to sync it: {error.strerror}"
+            raise OSError(error.errno, msg) from error
+        try:
+            _sync_before_moves(directory, what)
+        finally:
+            os.close(directory)
 
 
 def _sync_before_moves(descriptor: int, what: str) -> None:
@@ -130,9 +134,11 @@ def sync_directory(directory: Path) -> None:
 
 
 def empty_holding(holding: Path) -> None:
-    """Sync the renames, then delete everything held but the marker.
+    """Sync the renames, delete everything held but the marker, and sync that.
 
-    The process that moved the entries may have died before syncing them.
+    The process that moved the entries may have died before syncing them. The
+    deletions are synced before the caller removes the marker, so that a power
+    loss cannot keep that removal and bring held content back unrecognized.
 
     Parameters
     ----------
@@ -142,7 +148,8 @@ def empty_holding(holding: Path) -> None:
     Raises
     ------
     CleanupError
-        If the moves cannot be synced, which deletes nothing.
+        If the moves cannot be synced, which deletes nothing, or the deletions
+        cannot, which leaves the marker.
     OSError
         If an entry cannot be removed.
     shutil.Error
@@ -157,6 +164,7 @@ def empty_holding(holding: Path) -> None:
             shutil.rmtree(entry)
         else:
             entry.unlink()
+    sync_directory(holding)
 
 
 def remove_emptied(directory: Path, names: cabc.Iterable[str]) -> None:

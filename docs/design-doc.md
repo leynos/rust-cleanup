@@ -349,18 +349,19 @@ it never replaces the marker. A leftover also takes its emptied target, unless
 that is a scan root, and the holding directory is removed after the identity
 files. A leftover's mount check covers the whole target.
 
-The marker is synchronized, and then the holding directory that names it,
-before the first move, so that a power loss cannot keep a move and lose the
-marker. These two syncs are the exception to the sync rule: nothing has moved,
-and a full disk may first show there, so `ENOSPC` or `EDQUOT` takes the freeing
-route and any other error ends the removal. A kill between the last directory
-removals can leave an empty target directory, which is accepted. A kill while a
-holding directory is being made or removed can likewise leave it empty or half
-marked. One left while being made holds nothing, because nothing moves before
-the two syncs above. Cargo ignores it, and it is left alone: the next removal
-of the target moves it like any other entry. A power loss while one is being
-removed can, where metadata changes are not kept in order, leave content that
-was being deleted without its marker; it is treated the same way. Where the
+The marker is synchronized, then the holding directory that names it, then the
+target that names the holding directory, before the first move, so that a power
+loss cannot keep a move and lose the marker. These three syncs are the
+exception to the sync rule: nothing has moved, and a full disk may first show
+there, so `ENOSPC` or `EDQUOT` takes the freeing route and any other error ends
+the removal. A kill between the last directory removals can leave an empty
+target directory, which is accepted. A kill while a holding directory is being
+made or removed can likewise leave it empty or half marked. One left while
+being made holds nothing, because nothing moves before the three syncs above.
+Cargo ignores it, and it is left alone: the next removal of the target moves it
+like any other entry. The holding directory is synchronized again after its
+content is deleted and before its marker is, so a power loss while it is being
+removed cannot keep the marker's removal and bring held content back. Where the
 identity files had already gone, it stays in the empty target.
 
 The first failing check supplies the protection reason. Reordering the checks

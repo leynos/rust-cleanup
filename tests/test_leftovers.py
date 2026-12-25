@@ -104,7 +104,7 @@ def test_a_target_left_with_only_its_identity_is_removed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nothing but the identity files is the end of the removal."""
-    target = _stopped(tmp_path, monkeypatch, "fsync", 3)
+    target = _stopped(tmp_path, monkeypatch, "fsync", 4)
     (target / "CACHEDIR.TAG").unlink()
 
     inert_sweep(tmp_path, tmp_path)
@@ -130,7 +130,7 @@ def test_held_content_is_neither_evidence_nor_activity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nothing that reads build output looks into a holding directory."""
-    target = _stopped(tmp_path, monkeypatch, "fsync", 3)
+    target = _stopped(tmp_path, monkeypatch, "fsync", 4)
     (target / "CACHEDIR.TAG").unlink()
 
     unmarked = classify(target)
