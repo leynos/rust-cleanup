@@ -407,11 +407,21 @@ snapshots. It is instead treated as gone, when the `cwd` link itself is absent
 anything new. A call already in the kernel, such as an `openat` or a `rename`
 by a thread awaiting `SIGKILL`, may still complete. That is accepted: the build
 was killed, so what it leaves is abandoned, and the lease, lock and activity
-checks still apply before a deletion. The threads listed may be incomplete, so
-the process's thread count, read after they are judged, must be covered by
-threads seen to have ended whose entries are still there, and the process must
-keep its start time. A pid that no longer exists is also gone. Everything else
-stays uncertain.
+checks still apply before a deletion.
+
+A thread id and start time do not identify a thread: `execve` in a thread other
+than the leader hands it the leader's id and start time. So a descriptor is
+held for the process and for each listed thread, which a later task given the
+same number cannot answer through, and all is read through them. A listed
+thread that may still run settles the matter. The threads listed may be
+incomplete, so the process's thread count, read after they are judged, must be
+covered by threads judged ended both before and after it, and a second count
+must be covered too. The second judgement sees an `execve` that took over a
+held thread; the second count sees a thread started by one the listing missed.
+Excluding every case would need all threads read at once, which `/proc` does
+not offer: two unlisted threads calling `execve` in turn within one judgement
+is accepted. A pid that no longer exists is also gone. Everything else,
+including a descriptor that cannot be opened, stays uncertain.
 
 Cargo-lock probing opens existing regular profile locks read-only, without
 creating them. It does not probe `CARGO_HOME` package-cache locks. Probe

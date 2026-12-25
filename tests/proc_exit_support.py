@@ -5,14 +5,21 @@
 each thread's ``stat`` and ``status``. It has no ``cwd`` link.
 :attr:`Thread.has_ended` states the rule the tests expect: a thread has ended
 when it is in state ``Z`` or ``X``, has ``PF_EXITING`` set, or has ``SIGKILL``
-pending for itself or its group. ``test_proc_exit`` is the user.
+pending for itself or its group. The ``test_proc_exit`` modules are the users. They also
+share the hooks that change a process between one read of it and the next.
 """
 
 import dataclasses
 import typing as typ
 
+from rust_cleanup import proc_exit
+from rust_cleanup.active_build import ProcActiveBuildDetector
+
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
+
+    import pytest
 
 PID = "123"
 PF_EXITING = 0x4
@@ -86,3 +93,64 @@ def write_exited(proc_root: Path, *others: Thread, leader: Thread = ZOMBIE) -> P
     (process / "comm").write_text("cargo\n", encoding="utf-8")
     (process / "cmdline").write_bytes(b"")
     return process
+
+
+def uncertain_snapshot(proc_root: Path) -> bool:
+    """Return whether a snapshot of ``proc_root`` is uncertain.
+
+    Returns
+    -------
+    bool
+        The detector's verdict.
+    """
+    return ProcActiveBuildDetector.snapshot(proc_root).uncertain
+
+
+def around_the_counts(
+    monkeypatch: pytest.MonkeyPatch,
+    first: cabc.Callable[[], object] = lambda: None,
+    second: cabc.Callable[[], object] = lambda: None,
+) -> list[int]:
+    """Have the process change just before each count of its threads.
+
+    Returns
+    -------
+    list[int]
+        The counts read, filled in as they are made.
+    """
+    count = proc_exit._thread_count
+    changes = [first, second]
+    counts: list[int] = []
+
+    def changed_first(entry: int) -> int:
+        """Make this count's change, then count.
+
+        Returns
+        -------
+        int
+            The number of threads.
+        """
+        changes.pop(0)()
+        counts.append(count(entry))
+        return counts[-1]
+
+    monkeypatch.setattr(proc_exit, "_thread_count", changed_first)
+    return counts
+
+
+def after_the_listing(
+    monkeypatch: pytest.MonkeyPatch,
+    change: cabc.Callable[[], object],
+    unlisted: frozenset[str] = frozenset(),
+) -> None:
+    """Have the process change once its threads are listed and judged.
+
+    ``unlisted`` threads exist but are left out of the listing, as the kernel
+    leaves out those after a thread that went away while it was listing.
+    ``change`` runs just before the threads are first counted.
+    """
+    list_threads = proc_exit._thread_ids
+    around_the_counts(monkeypatch, first=change)
+    monkeypatch.setattr(
+        proc_exit, "_thread_ids", lambda entry: list_threads(entry) - unlisted
+    )

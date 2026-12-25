@@ -28,17 +28,21 @@ whose working directory cannot be resolved, and
 whose inspection failed.
 """
 
+import contextlib
+import functools
+import os
 import signal
 import typing as typ
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 PF_EXITING = 0x00000004
 _KILL_MASK = 1 << (signal.SIGKILL - 1)
 _DEAD_STATES = frozenset({"Z", "X"})
 # Fields of ``stat`` counted from the state, which follows the command name.
-_STATE, _FLAGS, _THREADS, _START = 0, 6, 17, 19
+_STATE, _FLAGS, _THREADS = 0, 6, 17
 # What a read of an entry raises once its task has been reaped.
 _REAPED = (FileNotFoundError, ProcessLookupError)
 
@@ -49,11 +53,23 @@ class _Stat(typ.NamedTuple):
     state: str
     flags: int
     threads: int
-    start: int
 
 
-def _read_stat(entry: Path) -> _Stat:
-    """Read ``entry/stat``.
+def _read_entry(directory: int, name: str) -> bytes:
+    """Read the file ``name`` of an open ``/proc`` directory.
+
+    Returns
+    -------
+    bytes
+        Its content.
+    """
+    opener = functools.partial(os.open, dir_fd=directory)
+    with open(name, "rb", opener=opener) as entry:
+        return entry.read()
+
+
+def _read_stat(directory: int) -> _Stat:
+    """Read the ``stat`` of an open process or thread directory.
 
     The command name may hold spaces and parentheses, so fields are counted
     from the last ``)``.
@@ -61,7 +77,7 @@ def _read_stat(entry: Path) -> _Stat:
     Returns
     -------
     _Stat
-        The state, flags, thread count and start time.
+        The state, flags and thread count.
 
     Raises
     ------
@@ -72,17 +88,12 @@ def _read_stat(entry: Path) -> _Stat:
     ValueError
         If a field is not a number.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
-    line = (entry / "stat").read_bytes().rpartition(b")")[2]
+    line = _read_entry(directory, "stat").rpartition(b")")[2]
     fields = line.decode("ascii").split()
-    return _Stat(
-        fields[_STATE],
-        int(fields[_FLAGS]),
-        int(fields[_THREADS]),
-        int(fields[_START]),
-    )
+    return _Stat(fields[_STATE], int(fields[_FLAGS]), int(fields[_THREADS]))
 
 
-def _kill_is_pending(task: Path) -> bool:
+def _kill_is_pending(task: int) -> bool:
     """Return whether ``SIGKILL`` is pending for the thread or its group.
 
     Returns
@@ -90,50 +101,34 @@ def _kill_is_pending(task: Path) -> bool:
     bool
         Whether either pending mask holds it.
     """
-    status = (task / "status").read_bytes()
     return any(
         int(line.split()[1], 16) & _KILL_MASK
-        for line in status.splitlines()
+        for line in _read_entry(task, "status").splitlines()
         if line.startswith((b"SigPnd:", b"ShdPnd:"))
     )
 
 
-def _ended_thread_start(task: Path) -> int | None:
-    """Return the start time of a thread that will run no more user code.
+def _has_ended_thread(task: int) -> bool | None:
+    """Return whether the thread behind ``task`` will run no more user code.
 
     Returns
     -------
-    int | None
-        ``None`` when the thread may still run, or is no longer there.
+    bool | None
+        ``None`` when it is no longer there.
     """
     try:
         stat = _read_stat(task)
-        ended = (
+        return (
             stat.state in _DEAD_STATES
             or bool(stat.flags & PF_EXITING)
             or _kill_is_pending(task)
         )
     except _REAPED:
         return None
-    return stat.start if ended else None
 
 
-def _is_still_there(task: Path, start: int) -> bool:
-    """Return whether the thread that started at ``start`` still has its entry.
-
-    Returns
-    -------
-    bool
-        ``False`` once it is reaped, even if its id has been given out again.
-    """
-    try:
-        return _read_stat(task).start == start
-    except _REAPED:
-        return False
-
-
-def _thread_ids(process: Path) -> frozenset[str]:
-    """List the threads of ``process``.
+def _thread_ids(tasks: int) -> frozenset[str]:
+    """List the threads in an open ``task`` directory.
 
     The kernel can end this listing early, when the thread it has reached goes
     away, so it is not taken to be complete.
@@ -143,10 +138,55 @@ def _thread_ids(process: Path) -> frozenset[str]:
     frozenset[str]
         The thread ids.
     """
-    return frozenset(task.name for task in (process / "task").iterdir())
+    return frozenset(os.listdir(tasks))
 
 
-def _cwd_link_is_absent(process: Path) -> bool:
+def _thread_count(process: int) -> int:
+    """Return the number of threads an open process directory reports.
+
+    Returns
+    -------
+    int
+        The count in its ``stat``.
+    """
+    return _read_stat(process).threads
+
+
+@contextlib.contextmanager
+def _held_directories() -> cabc.Generator[cabc.Callable[..., int]]:
+    """Open directories, and close every one of them on the way out.
+
+    A ``/proc`` descriptor stays bound to the kernel's record of one task, so a
+    number given to another task cannot answer through it.
+
+    Yields
+    ------
+    collections.abc.Callable
+        Opens a directory, relative to ``parent`` when given.
+    """
+    held: list[int] = []
+
+    def hold(path: str | Path, parent: int | None = None) -> int:
+        """Open ``path`` and remember to close it.
+
+        Returns
+        -------
+        int
+            The descriptor.
+        """
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
+        held.append(os.open(path, flags, dir_fd=parent))
+        return held[-1]
+
+    try:
+        yield hold
+    finally:
+        for descriptor in held:
+            with contextlib.suppress(OSError):
+                os.close(descriptor)
+
+
+def _cwd_link_is_absent(process: int) -> bool:
     """Return whether the main thread has given up its filesystem context.
 
     The link is read, not followed: a working directory that was deleted still
@@ -158,12 +198,38 @@ def _cwd_link_is_absent(process: Path) -> bool:
         Whether reading the link fails with ``ENOENT``.
     """
     try:
-        (process / "cwd").readlink()
+        os.readlink("cwd", dir_fd=process)
     except FileNotFoundError:
         return True
     except OSError:
         return False
     return False
+
+
+def _every_thread_has_ended(process: int, hold: cabc.Callable[..., int]) -> bool:
+    """Judge the threads of an open process directory.
+
+    Returns
+    -------
+    bool
+        Whether every thread the process has was seen to have ended, twice.
+    """
+    listed = []
+    for tid in _thread_ids(hold("task", process)):
+        try:
+            task = hold(f"task/{tid}", process)
+        except _REAPED:
+            continue
+        if _has_ended_thread(task) is False:
+            return False
+        listed.append(task)
+    threads = _thread_count(process)
+    again = [_has_ended_thread(task) for task in listed]
+    if False in again:
+        return False
+    counted = again.count(True)
+    # A process being released can report no threads at all.
+    return 0 < threads <= counted and _thread_count(process) <= counted
 
 
 def is_reaped(process: Path) -> bool:
@@ -191,15 +257,27 @@ def is_reaped(process: Path) -> bool:
 def has_ended(process: Path) -> bool:
     """Return whether ``process`` has exited, or is past the point of running.
 
-    Every thread the process has must be one seen to have ended. The threads are
-    listed and judged, then ``stat`` gives their number, and only those judged
-    ended whose entries are still there afterwards are counted. Such a thread
-    existed when the number was taken, so a count that reaches it accounts for
-    every thread: one the listing missed, or one that appeared, leaves the count
-    short, and so does one reaped meanwhile. Ending cannot be undone, and no
-    ended thread can start another. A thread's start time tells it from a later
-    one given the same id, and the process's start time catches a pid given to
-    another process.
+    Every thread the process has must be one seen to have ended. A descriptor
+    is held for the process and for each listed thread, and all is read through
+    them. A listed thread that may still run settles it. Otherwise ``stat``
+    gives the number of threads, each held thread is judged again, and the
+    number is read once more.
+
+    - A thread counted the first time and still ended afterwards existed when
+      the number was taken, so a number no larger than theirs accounts for
+      every thread: one the listing missed leaves it short, and so does one
+      reaped meanwhile.
+    - ``execve`` in another thread hands it the leader's id, start time and
+      kernel record (``de_thread()`` in ``fs/exec.c``), so the leader's
+      descriptor then answers for a running thread. The second judgement sees
+      that.
+    - A thread the listing missed may exec, start another and exit before the
+      second judgement. The second number counts the one it started.
+
+    What remains needs two threads the listing missed to exec one after the
+    other within one judgement. Nothing in ``/proc`` reads all threads at once,
+    so that is accepted: the lease, lock and activity checks before a deletion
+    still apply.
 
     Parameters
     ----------
@@ -211,23 +289,11 @@ def has_ended(process: Path) -> bool:
     bool
         ``False`` whenever that cannot be established.
     """
-    if not _cwd_link_is_absent(process):
-        return False
     try:
-        before = _read_stat(process)
-        ended = {
-            tid: start
-            for tid in _thread_ids(process)
-            if (start := _ended_thread_start(process / "task" / tid)) is not None
-        }
-        after = _read_stat(process)
-        counted = sum(
-            _is_still_there(process / "task" / tid, start)
-            for tid, start in ended.items()
-        )
+        with _held_directories() as hold:
+            entry = hold(process)
+            return _cwd_link_is_absent(entry) and _every_thread_has_ended(entry, hold)
     except _REAPED:
         return is_reaped(process)
     except OSError, ValueError, IndexError:
         return False
-    # A process being released can report no threads at all.
-    return after.start == before.start and 0 < after.threads <= counted

@@ -28,25 +28,28 @@ _SAY = "print(os.getpid(), flush=True)\n"
 
 
 @contextlib.contextmanager
-def _started(program: str, name: str, cwd: Path) -> cabc.Generator[tuple[int, str]]:
-    """Run ``program`` under ``name``, yielding its pid and first line.
+def _started(
+    program: str, name: str, cwd: Path
+) -> cabc.Generator[tuple[subprocess.Popen[str], str]]:
+    """Run ``program`` under ``name``, yielding the process and its first line.
 
     The process is left unreaped until the block ends.
 
     Yields
     ------
-    tuple[int, str]
-        The process id and the first line written.
+    tuple[subprocess.Popen[str], str]
+        The process and the first line written.
     """
     process = subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - the program is the test's own.
         [sys.executable, "-c", _NAMED + program, name],
         cwd=cwd,
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
     )
     try:
         assert process.stdout is not None, "no pipe"
-        yield process.pid, process.stdout.readline()
+        yield process, process.stdout.readline()
     finally:
         process.kill()
         process.wait(DEADLINE_SECONDS)
@@ -70,7 +73,7 @@ def _snapshot(tmp_path: Path, *pids: int) -> ProcActiveBuildDetector:
         The snapshot.
     """
     table = tmp_path / "proc"
-    table.mkdir()
+    table.mkdir(parents=True)
     for pid in pids:
         (table / str(pid)).symlink_to(f"/proc/{pid}")
     return ProcActiveBuildDetector.snapshot(table)
@@ -80,7 +83,8 @@ def test_an_unreaped_build_protects_nothing(tmp_path: Path) -> None:
     """A zombie is a real exited process, still listed under its name."""
     target = make_target(tmp_path, "crate", 1)
 
-    with _started(_SAY, "cargo", target.parent) as (pid, _line):
+    with _started(_SAY, "cargo", target.parent) as (process, _line):
+        pid = process.pid
         _await_state(pid, "Z")
         detector = _snapshot(tmp_path, pid)
 
@@ -97,11 +101,44 @@ def test_a_main_thread_that_left_its_workers_stays_uncertain(tmp_path: Path) -> 
         "ctypes.CDLL(None).pthread_exit(None)\n"
     )
 
-    with _started(program, "cargo", target.parent) as (pid, _line):
+    with _started(program, "cargo", target.parent) as (process, _line):
+        pid = process.pid
         _await_state(pid, "Z")
         detector = _snapshot(tmp_path, pid)
 
     assert detector.detect(target) is BuildStatus.UNCERTAIN, "its worker was missed"
+
+
+def test_a_worker_that_execs_after_the_main_thread_left_stays_uncertain(
+    tmp_path: Path,
+) -> None:
+    """The new program takes the ended leader's id and start time."""
+    target = make_target(tmp_path, "crate", 1)
+    removed = tmp_path / "removed"
+    removed.mkdir()
+    after = _NAMED + "print('ran', flush=True)\n" + _SLEEP
+    program = (
+        "import ctypes, threading\n"
+        "def replace():\n"
+        "    sys.stdin.readline()\n"
+        f"    os.execv(sys.executable, [sys.executable, '-c', {after!r}, 'cargo'])\n"
+        "threading.Thread(target=replace).start()\n"
+        f"{_SAY}"
+        "ctypes.CDLL(None).pthread_exit(None)\n"
+    )
+
+    with _started(program, "cargo", removed) as (process, _line):
+        pid = process.pid
+        _await_state(pid, "Z")
+        removed.rmdir()
+        before = _snapshot(tmp_path / "before", pid).detect(target)
+        print("go", file=process.stdin, flush=True)
+        assert process.stdout is not None, "no pipe"
+        assert process.stdout.readline() == "ran\n", "the worker did not exec"
+        answer = _snapshot(tmp_path / "after", pid).detect(target)
+
+    assert before is BuildStatus.UNCERTAIN, "its worker was missed"
+    assert answer is BuildStatus.UNCERTAIN, "the new program was taken for exited"
 
 
 def test_a_build_with_a_removed_cwd_stays_uncertain(tmp_path: Path) -> None:
@@ -110,7 +147,8 @@ def test_a_build_with_a_removed_cwd_stays_uncertain(tmp_path: Path) -> None:
     removed = tmp_path / "removed"
     removed.mkdir()
 
-    with _started(_SAY + _SLEEP, "cargo", removed) as (pid, _line):
+    with _started(_SAY + _SLEEP, "cargo", removed) as (process, _line):
+        pid = process.pid
         removed.rmdir()
         detector = _snapshot(tmp_path, pid)
 
@@ -127,7 +165,8 @@ def test_a_real_name_cut_inside_a_character_is_read(tmp_path: Path) -> None:
         target = make_target(case, "crate", 1)
         program = f"open('/proc/self/comm', 'wb').write({name!r})\n{_SAY}{_SLEEP}"
 
-        with _started(program, "python", target.parent) as (pid, _line):
+        with _started(program, "python", target.parent) as (process, _line):
+            pid = process.pid
             assert Path(f"/proc/{pid}/comm").read_bytes() == name + b"\n", "renamed"
             detector = _snapshot(case, pid)
 
@@ -144,7 +183,8 @@ def test_a_child_of_an_exited_cargo_is_found_in_its_own_right(tmp_path: Path) ->
         "os._exit(0)\n"
     )
 
-    with _started(program, "cargo", target.parent) as (parent, line):
+    with _started(program, "cargo", target.parent) as (process, line):
+        parent = process.pid
         rustc = int(line)
         try:
             _await_state(parent, "Z")
