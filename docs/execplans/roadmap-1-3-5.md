@@ -1,0 +1,401 @@
+# 1.3.5 Generate histories of the whole-target sweep
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: DRAFT (awaiting approval)
+
+Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb`. History
+stays linear: nothing is merged into it.
+
+Roadmap item: `1.3.5` in `docs/roadmap.md`.
+
+## Purpose / big picture
+
+`rust-cleanup` deletes whole Cargo build directories ("targets"). It first
+plans, per filesystem, which targets are old enough and unprotected, then
+reclaims them oldest first, checking each again just before deleting it.
+Between those two moments a build can start, a lock can be taken or a file can
+be written. A deletion can fail, and a reading of disk usage can fail. Between
+one sweep and the next, only the saved pressure mode carries over.
+
+After this task `make test` generates such histories and runs the real planner
+and reclaimer through them, against ports held in memory. A maintainer who
+weakens a protection, the stop at recovery, or what a sweep saves, sees a test
+fail with a short history. The cleaner's behaviour does not change.
+
+A _port_ is an interface the sweep calls instead of touching the machine
+itself, such as "is this lock held?". A _state machine_ test is one where
+Hypothesis, a library that generates inputs and shrinks a failing one, chooses
+a sequence of actions and checks rules after each.
+
+## Constraints
+
+- Tests and documentation only. Nothing under `rust_cleanup/` changes.
+- A property that finds a real defect keeps the shrunk history as a named
+  failing test; work on that point stops and it is reported before any
+  production change.
+- The planner and reclaimer are the production ones. Their constructors are
+  called only in `tests/planner_doubles.py`, so that roadmap 2.1.1 changes one
+  support module and no test of this task.
+- No filesystem, subprocess or clock use inside a generated history.
+- No new dependency. Modules stay at 400 lines or fewer, functions take at most
+  four arguments, and Ruff suppressions use `# ruff: ignore[...]`.
+- Do not touch `tests/contracts/`, `scripts/`, workflows or tool pins, or the
+  test modules of task 1.3.4.
+- The repository is public: no host names, user names or home paths.
+
+## Tolerances (exception triggers)
+
+The comparison base is `8dc42fb`, or the tip of the layer this branch is
+replayed onto. Count with
+`git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
+additions minus deletions.
+
+- Test code: more than 1,300 net lines.
+- Files: more than 11.
+- Documentation: more than 40 net lines.
+- Production code, configuration or lock file: any change.
+- Attempts: three failed attempts at one gate.
+- Run time: any new test over 5 seconds on a loaded machine (see
+  `Run time under load`) and not brought under it by halving its example count
+  without losing an event class.
+
+Count before committing each milestone. If the lines so far plus the estimate
+for what remains exceed the limit, stop before writing more.
+
+Estimate, from the sizes task 1.3.3 actually reached (141 to 240 lines a
+module, a quarter of them docstrings); it had estimated 600 lines and wrote
+1,125:
+
+| File under `tests/`             | What it holds                              | Net lines | Milestone |
+| ------------------------------- | ------------------------------------------ | --------- | --------- |
+| `planner_doubles.py` (extended) | a `Host` of port answers, dry-run switch   | 70        | `EP-M1`   |
+| `history_world.py`              | the facts, the ports, checks at deletion   | 240       | `EP-M1`   |
+| `history_rules.py`              | the reference rules from the design        | 190       | `EP-M1`   |
+| `history_strategies.py`         | facts, interruptions and readings          | 100       | `EP-M1`   |
+| `test_sweep_interruptions.py`   | one-sweep property and its named histories | 180       | `EP-M1`   |
+| `test_sweep_histories.py`       | the state machine and its coverage floor   | 250       | `EP-M2`   |
+| Total                           |                                            | 1,030     |           |
+
+The limit leaves a quarter above the estimate for review. `EP-M1` should end
+near 780 lines.
+
+## Risks
+
+- Risk: the reference rules become a second copy of the reclaimer and share its
+  mistakes. Severity: high. Likelihood: medium. Mitigation: the safety checks
+  at the moment of deletion do not use the rules at all, and the rules are
+  written from the design and users' guide, over facts, with their own spelling
+  of each reason token.
+- Risk: an interruption lands on a target the sweep was never going to delete,
+  so the post-planning checks are rarely reached. Severity: high. Likelihood:
+  high if drawn blindly. Mitigation: interruptions name a position in the plan,
+  not a target, and are applied after planning.
+- Risk: most generated targets are protected at planning and nothing is
+  deleted. Severity: medium. Likelihood: high. Mitigation: facts default to
+  unremarkable and a history begins with stale targets on both filesystems.
+- Risk: the coverage floor fails by chance. Severity: medium. Likelihood: low.
+  Mitigation: measure each class's frequency over 200 runs and set the example
+  count so the chance of missing the rarest is below one in a million.
+- Risk: task 2.1.1 changes `Planner`. Severity: low. Likelihood: certain.
+  Mitigation: see `Overlap with roadmap 2.1.1`.
+
+## Progress
+
+- [x] (2026-12-25) Reconnaissance and draft plan.
+- [ ] Plan approved.
+- [ ] `EP-M1` world, reference rules and the one-sweep property.
+- [ ] `EP-M2` state machine over several sweeps.
+- [ ] `EP-M3` documentation, roadmap checkbox, the 2.1.1 check, full gates.
+
+## Surprises & discoveries
+
+- (2026-12-25) When the first usage reading fails, the filesystem's diagnostics
+  keep `exit_reached` true and set `recovery_unavailable`, so the sweep does
+  not report unresolved pressure for it. Design section 8 says this path can
+  return 0, so the rules expect it; it is not treated as a defect.
+
+## Decision log
+
+- D1 (2026-12-25): two layers, as the roadmap asks. A plain `@given` property
+  covers one sweep with interruptions, which needs no history. The state
+  machine covers only what depends on history: the saved mode, targets left by
+  a failure or protection and met again, protections that are later lifted, and
+  a dry run followed by a real sweep.
+- D2 (2026-12-25): drive `Planner` and `Reclaimer` directly, not
+  `cleanup_scan_roots`. The roadmap names those methods, and the sweep's state
+  saving synchronizes files, which made a property of task 1.3.3 hit the test
+  timeout. The harness repeats the orchestrator's order (snapshot every
+  filesystem, then plan and reclaim each in `filesystem_sort_key` order), and
+  that order itself stays unchecked here.
+- D3 (2026-12-25): interruptions happen only after planning and after each
+  deletion attempt. The design claims nothing about a change between two checks
+  of one candidate, so there is nothing to assert there.
+
+## Outcomes & retrospective
+
+Not yet started.
+
+## Context and orientation
+
+- `rust_cleanup/planning.py`: `Planner.snapshot` builds candidates from
+  resolved targets; `Planner.plan` picks the mode and keeps a candidate only if
+  its activity is known and old enough and no build, lock or lease protects it.
+- `rust_cleanup/reclamation.py`: `Reclaimer.reclaim` takes each planned
+  candidate's lease, runs the checks in `rust_cleanup/deletion_checks.py`,
+  deletes, rereads usage, and stops once a reading is strictly below the
+  watermark or a reading fails. `record_outcome` reports recovery and
+  `persist_mode` saves the mode unless this is a dry run or usage failed.
+- `tests/planner_doubles.py` builds both over in-memory ports with fixed,
+  unremarkable answers. `tests/pressure_strategies.py` draws valid
+  configurations, readings beside each watermark and ages beside each cutoff,
+  and states the hysteresis rule over a whole history (`latched_mode`).
+
+## Conformance basis
+
+- `docs/roadmap.md` task 1.3.5 and `docs/design-doc.md` sections 5, 6, 8, 9.1
+  and 12, at `8dc42fb`.
+- `REQ-generated`: generated changes in build, lock and activity evidence,
+  usage and dry-run selection.
+- `REQ-protect`: protected targets are preserved.
+- `REQ-recover`: the pass stops after observed recovery.
+- `REQ-isolate`: filesystem outcomes stay isolated.
+- `REQ-shape`: simple sequences first, a state machine only for
+  history-dependent gaps; real planner and reclaimer; recording ports.
+- `REQ-honest`: shrunk regressions are kept, and modelled interleavings are
+  distinguished from operating-system races.
+
+Trace: `REQ-generated`, `REQ-protect`, `REQ-recover` to `EP-M1` and `EP-M2`
+(`INV-safe`, `INV-complete`); `REQ-isolate` to both (`INV-isolate`);
+`REQ-shape` to D1 and D2; `REQ-honest` to `INV-complete` and `EP-M3`.
+
+## Verification plan
+
+### What is modelled
+
+The _world_ is plain data with no production logic:
+
+- two filesystems, each with the readings its next sweep will see;
+- up to four targets on each, a target having an age (or unknown activity),
+  and these facts: build (free, active, uncertain), Cargo lock (free, held,
+  unknown), lease (free, busy, unknown), replaced path, lost Cargo evidence,
+  scope (inside, link, outside), mount (none, present, unknown), and whether
+  its deletion fails;
+- the clock, and the mode each filesystem should have saved, kept as the list
+  of first readings of the sweeps that were allowed to save.
+
+The ports read the world, so a change to the world is what the sweep sees next.
+
+State machine rules:
+
+1. `set_up`: draw a valid configuration and put two or three stale targets on
+   each filesystem.
+2. `add_target`: up to the limit of four.
+3. `change_fact`: set or lift one fact of one target.
+4. `pass_time`: advance the clock past or short of a cutoff.
+5. `sweep`: draw whether it is a dry run, each filesystem's first reading
+   (which may fail) and later readings (which may fail), and up to four
+   interruptions, each a fact change at a position in a plan, applied after
+   planning or after the deletion attempt before that position.
+
+Bounds: 2 filesystems, 4 targets each, 20 steps a history, 50 histories, 4
+interruptions a sweep, readings from 0 to 100 or failed. The one-sweep property
+uses the same world and `sweep`, with targets and facts drawn at once and 200
+examples.
+
+### How the model stays independent
+
+Two separate judges are used.
+
+The first judge looks only at the world at the instant a port is called, and
+uses no reference walk. The recording deleter fails the test unless: the sweep
+is not a dry run; the lease is held by the sweep; the target has no protective
+fact; its activity is what planning saw and is older than the cutoff; and no
+reading taken for this filesystem in this sweep has failed or been strictly
+below the watermark. The lease port records that every lease taken is released.
+
+The second judge, `history_rules.py`, predicts the whole outcome from design
+sections 5, 6, 8 and 12 and the users' guide: the mode (by `latched_mode` over
+the saving sweeps' first readings), the plan and its order, each preserved
+target's reason as a literal string, deletions, failures, unprocessed targets,
+the recovery verdict and the saved mode. It imports no production function and
+no production reason constant.
+
+### Invariants
+
+- `INV-safe`: every deletion satisfies the first judge.
+- `INV-complete`: each filesystem's outcome equals the second judge's, so
+  nothing eligible is silently kept.
+- `INV-account`: in every sweep each target of a filesystem ends in exactly one
+  of preserved with one reason, deleted, failed, unprocessed, or planned by a
+  dry run.
+- `INV-state`: after a sweep the saved mode of each filesystem is the model's;
+  a dry run, a failed first reading and a failed reread change none.
+- `INV-isolate`: interruptions, failures and readings aimed at one filesystem
+  do not alter the other's outcome. This follows from `INV-complete`, whose
+  rules take one filesystem at a time.
+
+`INV-account` is checked in the test itself from the sweep's own records, so it
+holds even if the second judge is wrong.
+
+Methods: `INV-safe`, `INV-complete`, `INV-account` and `INV-state` by the
+one-sweep property in `tests/test_sweep_interruptions.py` and by the machine in
+`tests/test_sweep_histories.py`.
+
+### Proof that histories are not empty
+
+By construction: a history starts with stale targets on both filesystems, facts
+start unremarkable, and interruptions name positions in an existing plan.
+
+By a floor that can fail: the machine test counts classes across all its
+histories and asserts after the run that each occurred. A run that never
+reached a class fails, whatever else passed. `hypothesis.event` records the
+same labels for the statistics. The classes are:
+
+- a deletion; a stop at recovery with candidates left;
+- each protective fact present at planning;
+- each protective fact arising after planning (build, lock, lease, activity,
+  replaced path, evidence, scope, mount);
+- a failed deletion followed by another attempt, and one after which recovery
+  was observed;
+- a failed reread; a failed first reading;
+- a dry run followed by a real sweep; a saved mode that alone kept a later
+  sweep critical;
+- two filesystems ending one sweep differently.
+
+The one-sweep property asserts the same floor for the classes that need no
+history.
+
+### Planted faults, found from random data alone
+
+Each is planted in a copy of the tree under the scratch directory, run five
+times with no `@example`, and must be caught five times; an unfaulted copy must
+pass. A survivor means the generator is strengthened or the gap is reported,
+not that the fault is dropped from the list.
+
+| Fault                                                        | Property  |
+| ------------------------------------------------------------ | --------- |
+| the pass goes on after recovery                              | both      |
+| a failed deletion is not followed by a reread                | both      |
+| a failed deletion ends the pass                              | both      |
+| a failed reread does not stop the pass                       | both      |
+| each of the seven pre-deletion checks removed, one at a time | one-sweep |
+| an unknown lease is treated as acquired                      | one-sweep |
+| the lease is released before the deletion                    | one-sweep |
+| planning ignores the lock probe; planning ignores builds     | one-sweep |
+| an unmeasurable filesystem's candidates are planned          | one-sweep |
+| a failed reread still saves the mode                         | machine   |
+| a dry run saves the mode                                     | machine   |
+| the saved mode is ignored on the next sweep                  | machine   |
+
+### Gaps of task 1.3.3 this closes, and those it leaves
+
+Closed: failed and unmeasurable readings over sequences; failed deletions; dry
+runs; builds, locks, leases, activity, identity, evidence, scope and mounts
+changing after planning.
+
+Left: changes between two checks of one candidate, and every real
+operating-system race; real lock, lease and mount behaviour; fractional
+timestamps and measuring activity from a tree (2.1.1 covers the latter);
+discovery, scan roots that are unreadable or loop, leftovers of stopped
+removals, receipts and telemetry content, saving and loading the state file,
+concurrent sweeps, and the orchestrator's own ordering.
+
+### Axioms (trusted, not verified here)
+
+- Hypothesis runs rules as documented and `run_state_machine_as_test` returns
+  after all histories.
+- The in-memory ports honour the protocols in `rust_cleanup/reclaim.py`.
+
+## Run time under load
+
+Every history is in memory, with `deadline=None`. Task 1.3.3's in-memory
+properties took under 1 second each on a quiet machine and under 2 seconds at a
+load of about 30 on 32 processors, for up to 300 examples of up to four sweeps.
+The machine here has at most 50 histories of 20 steps. Each new test must take
+under 5 seconds, measured with `--durations` at a load of at least 30, which
+leaves six times that before the 30-second timeout; the load observed while
+planning reached 63. No health check is suppressed; if one trips, the generator
+is made cheaper.
+
+## Plan of work
+
+`EP-M1`: extend `tests/planner_doubles.py` with a `Host` value holding the port
+answers (its defaults are today's) and a dry-run switch; add the world, rules,
+strategies and `tests/test_sweep_interruptions.py`. Plant the one-sweep faults.
+The existing 1.3.3 tests must pass unchanged.
+
+`EP-M2`: add `tests/test_sweep_histories.py`. Measure class frequencies, set
+the example count, plant the remaining faults.
+
+`EP-M3`: one row in the design section 9 table, a paragraph in the developers'
+guide, the roadmap checkbox, the inventory rows, the 2.1.1 check and every gate.
+
+Production code is not changed, so there is no failing-first stage in the usual
+sense: the red step for each property is its planted fault. Each milestone ends
+in one commit with focused tests and gates passing; recovery is to discard the
+uncommitted files.
+
+## Concrete steps
+
+```bash
+UV_PYTHON=3.14 uv run pytest tests/test_sweep_interruptions.py tests/test_sweep_histories.py \
+  --durations=5 --hypothesis-show-statistics
+```
+
+Gates, one after another through the shared gate queue: `make fmt`, `check-fmt`,
+`lint`, `typecheck`, `markdownlint`, `nixie`, `audit`, and `test` with
+`PYTEST_XDIST_WORKERS=4`.
+
+## Validation and acceptance
+
+`make test` passes with the two new modules. Each planted fault is caught as
+above. Every class meets its floor.
+`git diff --name-only <base>..HEAD -- rust_cleanup` is empty. The tests pass
+across 2.1.1 as described below.
+
+## Dependencies on other tasks
+
+From 1.3.3 (below this branch): `tests/planner_doubles.py`,
+`tests/pressure_strategies.py` and `tests/deletion_support.py`.
+
+From 1.3.4: no code and no fixture. Its properties cover configuration, state
+decoding and telemetry, which no history here touches, and its one production
+change is in the StatsD renderer. The roadmap orders it first; this plan only
+needs that order when the branch is replayed, and may be implemented before
+1.3.4 finishes. From 1.3.2: nothing.
+
+If task 1.3.1's `docs/verification-inventory.md` is below this branch at
+replay, add a row for each new `@given` function and one for the state machine,
+which is not a `@given` function and so would otherwise be missed.
+
+## Overlap with roadmap 2.1.1
+
+Task 2.1.1 (branch `roadmap-2-1-1`) makes `Planner` take an `inventory_getter`
+in place of `activity_getter`, and keeps a caller's injected activity source
+working. The reclaimer is unchanged. This task's ports supply activity as such
+an injected source, through `Planner.snapshot`, the method 2.1.1 changes.
+
+So the only line that must change is where `tests/planner_doubles.py` builds
+the planner: `activity_getter=source` becomes
+`inventory_getter=inventory_getter(source)`. Whichever branch lands second
+makes it; 2.1.1's plan already expects a change there. No module added here
+names either argument. `EP-M3` proves it: if 2.1.1's production commit exists
+by then, run these tests against a scratch copy holding its `rust_cleanup/` and
+that one-line change; if not, record that the check is owed.
+
+## Idempotence and recovery
+
+Every command can be repeated. Fault copies live in scratch and expire.
+
+## Interfaces and dependencies
+
+No new production interface or dependency. `Host` in `tests/planner_doubles.py`
+is test support.
+
+## Revision note
+
+- 2026-12-25: first draft.
