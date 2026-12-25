@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 from rust_cleanup import exit_retry
 from rust_cleanup.active_build import ProcActiveBuildDetector, inspect_active_builds
 from rust_cleanup.observability import EventEmitter
-from rust_cleanup.proc_exit import Liveness, judge_process
+from rust_cleanup.proc_exit import Liveness, judge_process_without_memory
 from rust_cleanup.sweep_telemetry import SweepTrace
 
 if typ.TYPE_CHECKING:
@@ -41,7 +41,7 @@ def test_without_memory_only_the_threads_decide(
         if linked:
             (process / "cwd").symlink_to(directory)
 
-        judged = judge_process(process, memory_gone=True)
+        judged = judge_process_without_memory(process)
 
     ended = all(thread.has_ended for thread in (leader, *others))
     assert (judged is Liveness.ENDED) is ended, f"misjudged {leader!r} {others!r}"

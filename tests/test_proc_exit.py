@@ -25,7 +25,8 @@ from proc_exit_support import (
 
 from rust_cleanup import active_build
 from rust_cleanup.active_build import ProcInspectionError
-from rust_cleanup.proc_exit import KERNEL, Liveness, judge_process
+from rust_cleanup.proc_exit import Liveness, judge_process
+from rust_cleanup.proc_reader import KERNEL
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -153,17 +154,15 @@ def test_a_cwd_that_may_not_be_read_stays_uncertain(tmp_path: Path) -> None:
     assert ran, "the link was not read"
 
 
-def test_a_process_reaped_before_its_name_is_read_is_gone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_process_reaped_before_its_name_is_read_is_gone(tmp_path: Path) -> None:
     """A pid that no longer exists holds nothing, whatever the read said."""
     process = write_exited(tmp_path)
     ran: list[object] = []
 
     failing = _failing(ProcessLookupError(), ran, process)
-    monkeypatch.setattr(Path, "read_bytes", failing)
+    reader = KERNEL._replace(read_path=failing)
 
-    assert not uncertain_snapshot(tmp_path), (
+    assert not uncertain_snapshot(tmp_path, reader), (
         "a reaped process made the snapshot uncertain"
     )
     assert ran == [process / "comm"], "the read was not the one made to fail"

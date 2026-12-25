@@ -8,7 +8,7 @@ import pytest
 
 from rust_cleanup import exit_retry
 from rust_cleanup.exit_retry import Sign
-from rust_cleanup.proc_exit import KERNEL
+from rust_cleanup.proc_reader import KERNEL
 
 
 @pytest.mark.parametrize(

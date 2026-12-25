@@ -9,16 +9,19 @@ import errno
 import os
 import shutil
 import typing as typ
-from pathlib import Path
 
 import proc_exit_support as support
 import pytest
 
 from rust_cleanup import exit_retry
 from rust_cleanup.active_build import BuildStatus, ProcActiveBuildDetector
+from rust_cleanup.proc_reader import KERNEL
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
+
+    from rust_cleanup.proc_reader import ProcReader
 
 
 def _exiting(table: Path, pid: str = support.PID) -> Path:
@@ -40,7 +43,9 @@ def _finish_exiting(process: Path) -> None:
 
 
 def _snapshot(
-    table: Path, during_pause: cabc.Callable[[], object] = lambda: None
+    table: Path,
+    during_pause: cabc.Callable[[], object] = lambda: None,
+    reader: ProcReader = KERNEL,
 ) -> tuple[ProcActiveBuildDetector, list[float]]:
     """Snapshot ``table``, changing it at each pause.
 
@@ -56,7 +61,8 @@ def _snapshot(
         pauses.append(seconds)
         during_pause()
 
-    return ProcActiveBuildDetector.snapshot(table, sleep=pause), pauses
+    detector = ProcActiveBuildDetector.snapshot(table, sleep=pause, reader=reader)
+    return detector, pauses
 
 
 @pytest.mark.parametrize(
@@ -200,12 +206,14 @@ def _lose_memory(process: Path) -> None:
     (process / "statm").write_bytes(b"0 0 0 0 0 0 0\n")
 
 
-def _refuse_environ(
-    monkeypatch: pytest.MonkeyPatch,
-    first: cabc.Callable[[], object] = lambda: None,
-) -> None:
-    """Refuse every read of an ``environ``, doing ``first`` before each."""
-    read_bytes = Path.read_bytes
+def _refusing_environ(first: cabc.Callable[[], object] = lambda: None) -> ProcReader:
+    """Refuse every read of an ``environ``, doing ``first`` before each.
+
+    Returns
+    -------
+    ProcReader
+        Reads of ``/proc`` that refuse an environment.
+    """
 
     def refusing(path: Path) -> bytes:
         """Read, or refuse an environment.
@@ -221,11 +229,11 @@ def _refuse_environ(
             For an ``environ``.
         """
         if path.name != "environ":
-            return read_bytes(path)
+            return KERNEL.read_path(path)
         first()
         raise PermissionError(errno.EACCES, "refused")
 
-    monkeypatch.setattr(Path, "read_bytes", refusing)
+    return KERNEL._replace(read_path=refusing)
 
 
 def test_a_retry_that_settles_the_answer_ends_the_waiting(tmp_path: Path) -> None:
@@ -246,7 +254,7 @@ def test_a_retry_that_settles_the_answer_ends_the_waiting(tmp_path: Path) -> Non
 
 @pytest.mark.parametrize("workers", [0, 1], ids=["alone", "worker-ends"])
 def test_a_build_that_has_lost_its_memory_is_read_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int
+    tmp_path: Path, workers: int
 ) -> None:
     """``do_exit()`` drops the memory before the directory and the files.
 
@@ -254,14 +262,14 @@ def test_a_build_that_has_lost_its_memory_is_read_again(
     directory still reads.
     """
     process = _building(tmp_path, *[support.Thread()] * workers)
-    _refuse_environ(monkeypatch, lambda: _lose_memory(process))
+    reader = _refusing_environ(lambda: _lose_memory(process))
 
     def end_workers() -> None:
         """Have any worker show that it is exiting."""
         if workers:
             _finish_exiting(process)
 
-    detector, pauses = _snapshot(process.parent, end_workers)
+    detector, pauses = _snapshot(process.parent, end_workers, reader)
 
     assert not detector.uncertain, "an exit under way kept every target"
     assert pauses == [0.0], f"not settled at the first fresh look: {pauses}"
@@ -275,7 +283,7 @@ def test_a_build_that_has_lost_its_memory_is_read_again(
     ids=["refused", "read-as-root", "worker-unjudged"],
 )
 def test_an_empty_command_line_is_not_taken_from_a_leader_with_live_workers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, refused: bool, judged: bool
+    tmp_path: Path, *, refused: bool, judged: bool
 ) -> None:
     """The workers hold the arguments the main thread no longer shows."""
     process = _building(tmp_path, support.Thread())
@@ -284,10 +292,9 @@ def test_an_empty_command_line_is_not_taken_from_a_leader_with_live_workers(
     if not judged:
         worker = next(t for t in (process / "task").iterdir() if t.name != support.PID)
         (worker / "stat").write_bytes(b"unreadable\n")
-    if refused:
-        _refuse_environ(monkeypatch)
+    reader = _refusing_environ() if refused else KERNEL
 
-    detector, pauses = _snapshot(process.parent)
+    detector, pauses = _snapshot(process.parent, reader=reader)
 
     assert detector.uncertain, "arguments never read were taken for none"
     assert pauses == list(exit_retry.PAUSES), f"not given the bound: {pauses}"
@@ -298,7 +305,6 @@ def test_a_reading_finished_before_the_memory_went_is_kept(
 ) -> None:
     """Arguments and environment were both read: nothing was missed."""
     process = _building(tmp_path, support.Thread())
-    real = Path.read_bytes
 
     def read_then_exit(path: Path) -> bytes:
         """Lose the memory once ``environ`` has been read.
@@ -308,14 +314,14 @@ def test_a_reading_finished_before_the_memory_went_is_kept(
         bytes
             What the file held.
         """
-        content = real(path)
+        content = KERNEL.read_path(path)
         if path.name == "environ":
             _lose_memory(process)
         return content
 
-    monkeypatch.setattr(Path, "read_bytes", read_then_exit)
+    reader = KERNEL._replace(read_path=read_then_exit)
 
-    detector, pauses = _snapshot(process.parent)
+    detector, pauses = _snapshot(process.parent, reader=reader)
 
     assert not detector.uncertain, "a complete reading was thrown away"
     assert not pauses, f"the snapshot waited: {pauses}"
@@ -328,9 +334,7 @@ def test_a_live_build_that_refuses_its_environment_stays_uncertain(
 ) -> None:
     """A process that is not dumpable still has its memory: no wait for it."""
     process = _building(tmp_path)
-    _refuse_environ(monkeypatch)
-
-    detector, pauses = _snapshot(process.parent)
+    detector, pauses = _snapshot(process.parent, reader=_refusing_environ())
 
     assert detector.uncertain, "a refused environment was taken for an exit"
     assert not pauses, f"the snapshot waited: {pauses}"
@@ -342,7 +346,7 @@ def test_a_live_build_that_refuses_its_environment_stays_uncertain(
     ids=["unreadable", "empty", "malformed"],
 )
 def test_an_empty_command_line_beside_unreadable_memory_is_not_an_execve(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, statm: bytes | None
+    tmp_path: Path, statm: bytes | None
 ) -> None:
     """Nothing shows the process still has its memory."""
     process = _building(tmp_path)
@@ -351,8 +355,6 @@ def test_an_empty_command_line_beside_unreadable_memory_is_not_an_execve(
         (process / "statm").unlink()
     else:
         (process / "statm").write_bytes(statm)
-    _refuse_environ(monkeypatch)
-
-    detector, _pauses = _snapshot(process.parent)
+    detector, _pauses = _snapshot(process.parent, reader=_refusing_environ())
 
     assert detector.uncertain, "an unread memory was taken for an execve"

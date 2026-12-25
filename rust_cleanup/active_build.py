@@ -35,11 +35,13 @@ from rust_cleanup.proc_inspection import (
     read_process_command,
     read_process_location,
 )
+from rust_cleanup.proc_reader import KERNEL
 from rust_cleanup.reclaim import ActiveBuildDetector, BuildStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.proc_reader import ProcReader
     from rust_cleanup.run import CleanupRun
     from rust_cleanup.sweep_telemetry import SweepTrace
 
@@ -102,6 +104,7 @@ class ProcActiveBuildDetector:
         proc_root: Path = Path("/proc"),
         *,
         sleep: cabc.Callable[[float], object] = time.sleep,
+        reader: ProcReader = KERNEL,
     ) -> ProcActiveBuildDetector:
         """Read ``proc_root`` once and return a detector holding that snapshot.
 
@@ -112,6 +115,8 @@ class ProcActiveBuildDetector:
             defaulting to ``/proc``.
         sleep : collections.abc.Callable[[float], object]
             Waits between looks at a build caught in the middle of exiting.
+        reader : ProcReader
+            Reads of each process's entry.
 
         Returns
         -------
@@ -119,7 +124,7 @@ class ProcActiveBuildDetector:
             A detector over the captured snapshot.
         """
         detector = cls()
-        detector._scan(proc_root, sleep)
+        detector._scan(proc_root, sleep, reader)
         return detector
 
     @property
@@ -132,7 +137,12 @@ class ProcActiveBuildDetector:
         """What the retries of processes caught exiting did."""
         return self._retried
 
-    def _scan(self, proc_root: Path, sleep: cabc.Callable[[float], object]) -> None:
+    def _scan(
+        self,
+        proc_root: Path,
+        sleep: cabc.Callable[[float], object],
+        reader: ProcReader = KERNEL,
+    ) -> None:
         """Collect work directories and absolute command paths for build processes."""
         try:
             processes = tuple(proc_root.iterdir())
@@ -152,7 +162,9 @@ class ProcActiveBuildDetector:
                 Records one process, answering whether it is to be looked at
                 again.
             """
-            return functools.partial(self._record_process, resolve=shared_resolver())
+            return functools.partial(
+                self._record_process, resolve=shared_resolver(), reader=reader
+            )
 
         look = new_look()
         pending = [process for process in processes if look(process)]
@@ -163,7 +175,10 @@ class ProcActiveBuildDetector:
             self._uncertain = True
 
     def _record_process(
-        self, process: Path, resolve: cabc.Callable[[str], Path]
+        self,
+        process: Path,
+        resolve: cabc.Callable[[str], Path],
+        reader: ProcReader,
     ) -> bool:
         """Append a build process's locations or record uncertain ownership.
 
@@ -175,17 +190,17 @@ class ProcActiveBuildDetector:
         if not process.name.isdecimal():
             return False
         try:
-            command = read_process_command(process)
+            command = read_process_command(process, reader)
             if command is None or not is_build_process(command):
                 return False
-            location = read_process_location(process, resolve)
+            location = read_process_location(process, resolve, reader)
         except ProcInspectionError:
             # A read that failed because the process has gone leaves nothing
             # unknown about it. The failure cannot say which it was, so the
             # entry is looked up again.
-            if look_up_entry(process) is Presence.GONE:
+            if look_up_entry(process, reader) is Presence.GONE:
                 return False
-            if caught_exiting(process):
+            if caught_exiting(process, reader):
                 return True
             self._uncertain = True
             return False

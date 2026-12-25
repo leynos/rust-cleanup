@@ -33,13 +33,13 @@ import enum
 import os
 import typing as typ
 
-from rust_cleanup.proc_exit import KERNEL
+from rust_cleanup.proc_reader import KERNEL
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
-    from rust_cleanup.proc_exit import ProcReader
+    from rust_cleanup.proc_reader import ProcReader
 
 # Seconds waited before each further look; 30 ms in all.
 PAUSES = (0.0, 0.002, 0.004, 0.008, 0.016)

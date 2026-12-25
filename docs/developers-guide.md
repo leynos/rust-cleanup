@@ -237,36 +237,39 @@ Tests script the ports instead of patching module attributes.
   held, free, or unknown. `proc_inspection.py` reads one process;
   `read_process_location` takes the resolver for absolute arguments, by default
   `path_resolution.resolve_argument`. The detector makes one
-  `path_resolution.shared_resolver` for each snapshot and never keeps it for
-  the next. It remembers only a path whose every part was there: sharing an
-  answer from a failed lookup or a missing part could hide a target from the
-  next build that names it. `path_containment.py` (`any_within` and
-  `any_overlaps`) then compares those canonical paths as text, by whole
-  components; never give it a path that has not been resolved. `proc_exit.py`
-  judges whether a process that could not be read has exited, and answers
-  `Liveness.ENDED`, `RUNNING` or `UNKNOWN`. It relies on kernel behaviour named
-  in its docstring and must only ever answer `ENDED` on positive evidence; only
-  that answer counts as gone. Its `look_up_entry` only asks whether a process
-  still has an entry, and answers `Presence.GONE`, `PRESENT` or `UNKNOWN`. The
-  detector calls it when inspecting a process fails, and only `GONE` leaves the
-  snapshot certain. Its reads go through a `ProcReader`, which tests replace to
-  make one fail or to change a process between two reads. Its real-process
-  tests snapshot a table linking to the processes they made, so the host's
-  other builds do not reach them.
-  `judge_process(process, reader, memory_gone=True)` judges every thread even
-  while the `cwd` link reads; `proc_inspection` passes it for an empty command
-  line from a process without memory, and accepts that reading only on `ENDED`.
-  `exit_retry.py` has the detector look again, from the beginning, at a process
-  that could not be inspected and was seen to lack its `cwd` link or its memory
-  (`caught_exiting`). `memory_sign` reads `cmdline` and `statm`, and
-  `cwd_link_sign` reads the `cwd` link; each answers `Sign.LACKING`, `HELD` or
-  `UNREADABLE`, and only `LACKING` is evidence of an exit. An unreadable memory
-  sign beside an empty command line fails the inspection. `settle` sleeps each
-  of `PAUSES` in turn while anything is pending, calls `new_look` once a round
-  so that nothing resolved before a pause is reused, stops once `decided` says
-  the snapshot is uncertain for another reason, does no I/O, and returns a
-  `Retried` of counts that `inspect_active_builds` records. `snapshot` takes the
-  `sleep` a test replaces.
+  `path_resolution.shared_resolver` for each pass over the processes, the first
+  and each retry round, and never keeps it for another. It remembers only a
+  path whose every part was there: sharing an answer from a failed lookup or a
+  missing part could hide a target from the next build that names it.
+  `path_containment.py` (`any_within` and `any_overlaps`) then compares those
+  canonical paths as text, by whole components; never give it a path that has
+  not been resolved. `proc_exit.py` judges whether a process that could not be
+  read has exited, and answers `Liveness.ENDED`, `RUNNING` or `UNKNOWN`. It
+  relies on kernel behaviour named in its docstring and must only ever answer
+  `ENDED` on positive evidence; only that answer counts as gone.
+  `judge_process` requires the `cwd` link to be absent;
+  `judge_process_without_memory` judges the same threads for a process seen to
+  have no memory, whose link may still read. Its `look_up_entry` only asks
+  whether a process still has an entry, and answers `Presence.GONE`, `PRESENT`
+  or `UNKNOWN`. The detector calls it when inspecting a process fails, and only
+  `GONE` leaves the snapshot certain. `proc_reader.py` holds `ProcReader`, the
+  port every read of a process's entry goes through;
+  `ProcActiveBuildDetector.snapshot` takes it as `reader`, and tests replace it
+  to refuse a read or to change a process between two. The real-process tests
+  snapshot a table linking to the processes they made, so the host's other
+  builds do not reach them. `exec_or_exit.py` says why a command line reads
+  empty: `classify_empty_command_line` answers with an `EmptyCommandLine`, and
+  only `HAS_MEMORY` (`execve`) and `ENDED` let the reading stand; the others
+  fail the inspection with that reason. `exit_retry.py` has the detector look
+  again, from the beginning, at a process that could not be inspected and was
+  seen to lack its `cwd` link or its memory (`caught_exiting`). `memory_sign`
+  reads `cmdline` and `statm`, and `cwd_link_sign` reads the `cwd` link; each
+  answers `Sign.LACKING`, `HELD` or `UNREADABLE`, and only `LACKING` is
+  evidence of an exit. `settle` sleeps each of `PAUSES` in turn while anything
+  is pending, calls `new_look` once a round so that nothing resolved before a
+  pause is reused, stops once `decided` says the snapshot is uncertain for
+  another reason, does no I/O, and returns a `Retried` of counts that
+  `inspect_active_builds` records. `snapshot` takes the `sleep` a test replaces.
 - `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
   inspection from exclusive acquisition, `TreeLease` owns one held lease, and
   `FileIdentityGetter` re-reads a candidate's device and inode under the lease.

@@ -26,10 +26,11 @@ malformed, is not an exit.
 The answer is a :class:`Liveness`, so that a process seen running and one that
 could not be read are never the same value. Only :attr:`Liveness.ENDED` means
 gone. ``proc_inspection`` asks :func:`judge_process` about a build whose working
-directory cannot be resolved, or whose command line reads empty because it has
-no memory. ``active_build.ProcActiveBuildDetector`` asks :func:`look_up_entry`
-whether a process whose inspection failed is still there. Every read of
-``/proc`` goes through a :class:`ProcReader`, which a test replaces to change a
+directory cannot be resolved, and ``exec_or_exit`` asks
+:func:`judge_process_without_memory` about one with no memory.
+``active_build.ProcActiveBuildDetector`` asks :func:`look_up_entry` whether a
+process whose inspection failed is still there. Every read of a process's entry
+goes through a ``proc_reader.ProcReader``, which a test replaces to change a
 process between one read and the next.
 """
 
@@ -40,10 +41,14 @@ import os
 import re
 import signal
 import typing as typ
-from pathlib import Path
+
+from rust_cleanup.proc_reader import KERNEL
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
+
+    from rust_cleanup.proc_reader import ProcReader
 
 PF_EXITING = 0x00000004
 _KILL_MASK = 1 << (signal.SIGKILL - 1)
@@ -92,69 +97,6 @@ class Presence(enum.Enum):
     GONE = "gone"
     PRESENT = "present"
     UNKNOWN = "unknown"
-
-
-def _open_directory(path: str | Path, parent: int | None) -> int:
-    """Open a directory for reading, relative to ``parent`` when given.
-
-    Returns
-    -------
-    int
-        The descriptor.
-    """
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
-    return os.open(path, flags, dir_fd=parent)
-
-
-def _read_file(directory: int, name: str) -> bytes:
-    """Read the file ``name`` of an open directory.
-
-    Returns
-    -------
-    bytes
-        Its content.
-    """
-    opener = functools.partial(os.open, dir_fd=directory)
-    with open(name, "rb", opener=opener) as entry:
-        return entry.read()
-
-
-def _read_link(directory: int, name: str) -> str:
-    """Read, without following, the link ``name`` of an open directory.
-
-    Returns
-    -------
-    str
-        What it points at.
-    """
-    return os.readlink(name, dir_fd=directory)
-
-
-class ProcReader(typ.NamedTuple):
-    """The reads of ``/proc`` that judging a process makes.
-
-    Attributes
-    ----------
-    open_directory : collections.abc.Callable
-        Opens a process or thread directory.
-    read_file : collections.abc.Callable
-        Reads a file of an open directory.
-    read_link : collections.abc.Callable
-        Reads a link of an open directory.
-    list_directory : collections.abc.Callable
-        Lists an open directory.
-    look_up : collections.abc.Callable
-        Looks an entry up by path, needing no descriptor.
-    """
-
-    open_directory: cabc.Callable[[str | Path, int | None], int] = _open_directory
-    read_file: cabc.Callable[[int, str], bytes] = _read_file
-    read_link: cabc.Callable[[int, str], str] = _read_link
-    list_directory: cabc.Callable[[int], list[str]] = os.listdir
-    look_up: cabc.Callable[[Path], object] = Path.stat
-
-
-KERNEL = ProcReader()
 
 
 class _Stat(typ.NamedTuple):
@@ -343,9 +285,30 @@ def look_up_entry(process: Path, reader: ProcReader = KERNEL) -> Presence:
     return Presence.PRESENT
 
 
-def judge_process(
-    process: Path, reader: ProcReader = KERNEL, *, memory_gone: bool = False
+def _judge_entry(
+    process: Path,
+    reader: ProcReader,
+    judge: cabc.Callable[[int, cabc.Callable[..., int]], Liveness],
 ) -> Liveness:
+    """Hold the entry of ``process`` open and ``judge`` it through that.
+
+    Returns
+    -------
+    Liveness
+        What ``judge`` answered, ``ENDED`` for an entry that has gone, and
+        ``UNKNOWN`` for any other failure to read.
+    """
+    try:
+        with _held_directories(reader) as hold:
+            return judge(hold(process), hold)
+    except _REAPED:
+        gone = look_up_entry(process, reader) is Presence.GONE
+        return Liveness.ENDED if gone else Liveness.UNKNOWN
+    except OSError, ValueError:
+        return Liveness.UNKNOWN
+
+
+def judge_process(process: Path, reader: ProcReader = KERNEL) -> Liveness:
     """Judge whether ``process`` has exited, or is past the point of running.
 
     Every thread the process has must be one seen to have ended. A descriptor
@@ -376,23 +339,47 @@ def judge_process(
         Entry of a process whose working directory could not be resolved.
     reader : ProcReader
         Reads of ``/proc``.
-    memory_gone : bool, default=False
-        The caller saw no address space, so the threads are judged even while
-        the ``cwd`` link still reads: ``exit_mm()`` comes before ``exit_fs()``.
 
     Returns
     -------
     Liveness
         ``ENDED`` only when established. No failure to read escapes.
     """
-    try:
-        with _held_directories(reader) as hold:
-            entry = hold(process)
-            if not (memory_gone or _cwd_link_is_absent(reader, entry)):
-                return Liveness.RUNNING
-            return _judge_threads(reader, entry, hold)
-    except _REAPED:
-        gone = look_up_entry(process, reader) is Presence.GONE
-        return Liveness.ENDED if gone else Liveness.UNKNOWN
-    except OSError, ValueError:
-        return Liveness.UNKNOWN
+
+    def judge(entry: int, hold: cabc.Callable[..., int]) -> Liveness:
+        """Judge the threads once the ``cwd`` link is gone.
+
+        Returns
+        -------
+        Liveness
+            ``RUNNING`` while the link reads.
+        """
+        if not _cwd_link_is_absent(reader, entry):
+            return Liveness.RUNNING
+        return _judge_threads(reader, entry, hold)
+
+    return _judge_entry(process, reader, judge)
+
+
+def judge_process_without_memory(
+    process: Path, reader: ProcReader = KERNEL
+) -> Liveness:
+    """Judge the threads of a process seen to have no address space.
+
+    ``exit_mm()`` comes before ``exit_fs()``, so the ``cwd`` link may still
+    read and says nothing here. The threads are judged as
+    :func:`judge_process` judges them.
+
+    Parameters
+    ----------
+    process : pathlib.Path
+        Entry of a process without memory.
+    reader : ProcReader
+        Reads of ``/proc``.
+
+    Returns
+    -------
+    Liveness
+        ``ENDED`` only when established. No failure to read escapes.
+    """
+    return _judge_entry(process, reader, functools.partial(_judge_threads, reader))
