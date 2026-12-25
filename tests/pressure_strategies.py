@@ -39,8 +39,8 @@ def load_policy(
     Returns
     -------
     CleanupConfig
-        The validated configuration. The normal cutoff is the two cutoffs
-        added together, so no two modes share one.
+        The validated configuration. The normal cutoff is the other two added
+        together, so it differs from both; those two may be equal.
     """
     overrides = {
         "normal_stale_after": pressure[2] + critical[2],

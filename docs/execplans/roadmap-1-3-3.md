@@ -140,6 +140,13 @@ to about 600, with a quarter spare.
   every property has a planted fault it alone or with its partner catches); or
   cut a property, which drops part of `REQ-order` or `REQ-roots`.
 
+- D7 (2026-12-25): review fixes from the desk on `EP-M1`, about ten lines.
+  Histories in `INV-latch` are capped at 20 readings, so longer ones are no
+  longer drawn (the removed property had no cap). The `too_slow` health-check
+  suppression is removed; the two pressure properties took under 2 seconds each
+  on a loaded machine. All eight pressure faults were run again and caught five
+  times out of five without `@example`.
+
 ## Outcomes & retrospective
 
 Not yet complete.
