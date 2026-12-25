@@ -82,7 +82,9 @@ to about 600, with a quarter spare.
 - [x] (2026-12-25) `EP-M1` pressure semantics properties. All eight planted
   faults for `INV-latch` and `INV-recover` were caught in five runs out of five
   with the `@example` cases removed; the unfaulted copy passed. No survivor.
-- [ ] `EP-M2` ordering, eligibility and isolation properties.
+- [x] (2026-12-25) `EP-M2` ordering, eligibility and isolation properties. All
+  five planted faults were caught in five runs out of five without `@example`;
+  the unfaulted copies passed.
 - [ ] `EP-M3` scan-root properties.
 - [ ] `EP-M4` documentation, roadmap checkbox, full gates.
 
@@ -91,6 +93,9 @@ to about 600, with a quarter spare.
 - The duplication gate reports an import list that matches one in
   `rust_cleanup/planning.py`. The test imports the `pressure` module instead;
   no exception was added.
+- Sweep examples synchronize state and provenance files to disk. At 60 examples
+  the isolation property took 45 seconds on a slow, loaded disk and hit the
+  30-second test timeout.
 
 ## Decision log
 
@@ -113,6 +118,10 @@ to about 600, with a quarter spare.
   class interleaves the filesystems in discovery order. The team lead is told
   of any input the removed property drew and no new one draws. A real defect
   stops work on that point.
+
+- D5 (2026-12-25): the isolation property runs 30 examples and discards
+  receipts, which this property does not read. It then takes about 3 seconds
+  and still reaches every class.
 
 ## Outcomes & retrospective
 
