@@ -86,7 +86,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
-| Files            | 9       | 18      |
+| Files            | 9       | 22      |
 
 Each limit includes about a quarter for review fixes. They are deliberately
 generous against the first estimate: 1.1.2 raised production from 300 to 420
@@ -308,11 +308,20 @@ Desk decisions, 2026-12-24.
   which this decision approves. cuprum 0.1.0 neither raises on a non-zero exit
   nor takes a deadline, so `tests/checked_run.py` does both; cargo's output is
   now echoed through a pipe, not inherited. The `EP-M2` test limit is 2,300 net
-  lines (2,126 used), and the milestone touches 22 files against a limit of 18.
-  On a five-target run the listing counts did not change. The child's peak
-  resident memory rose by about 2.5 MiB, from 31 MiB, because it now imports
-  cuprum and asyncio: compare that figure only between records made on the same
-  side of this change.
+  lines (2,127 used). The milestone touches 22 files, which the desk approved
+  above the first limit of 18; merge commit b6b2e97 carries it onto main. On a
+  five-target run the listing counts did not change. The child's peak resident
+  memory rose by about 2.5 MiB, from 31 MiB, because it now imports cuprum and
+  asyncio: compare that figure only between records made on the same side of
+  this change.
+- D29. (2026-12-25, desk) #94, which looks again at a build caught in the
+  middle of exiting, is merged in (b6b2e97); it is the production work D26 left
+  open. Fewer uncertain snapshots is its purpose, so the kept counts and
+  deletion-pass snapshot figures recorded on afa67f3, 047d2f9 and 50ec964
+  describe inspection before it, and their peak memory predates D28. An
+  unrecorded run on b6b2e97 removed 100 of 100 targets three times, with 1,001
+  planning and 101 process snapshots, none uncertain: one observation, not a
+  rate. The records are not repeated, since each names the commit it measured.
 
 ## Outcomes & retrospective
 
