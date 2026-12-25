@@ -45,7 +45,9 @@ def snapshot(directory: Path) -> Snapshot:
 
 
 @contextlib.contextmanager
-def held(paths: cabc.Iterable[Path]) -> cabc.Generator[list[os.stat_result]]:
+def held(
+    paths: cabc.Iterable[Path | str], *, directory: int | None = None
+) -> cabc.Generator[list[os.stat_result]]:
     """Hold an exclusive lock on each existing file.
 
     Yields
@@ -56,7 +58,9 @@ def held(paths: cabc.Iterable[Path]) -> cabc.Generator[list[os.stat_result]]:
     descriptors = []
     try:
         for path in paths:
-            descriptors.append(os.open(path, os.O_RDWR | os.O_NOFOLLOW))
+            descriptors.append(
+                os.open(path, os.O_RDWR | os.O_NOFOLLOW, dir_fd=directory)
+            )
             fcntl.flock(descriptors[-1], fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield [os.fstat(descriptor) for descriptor in descriptors]
     finally:

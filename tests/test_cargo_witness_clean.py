@@ -73,7 +73,7 @@ def test_lock_created_late_cannot_let_a_writer_in(row: dict, command: str) -> No
             appeared = (profile / conditional).exists()
 
         assert seen.waited, seen.output
-        assert not seen.changed_while_held, seen.output
+        assert not seen.differed_at_wait, seen.output
         assert seen.returncode == 0, seen.output
         assert appeared, f"{command} never created {conditional}"
         assert seen.changed, f"{command} did not change the profile"
@@ -176,7 +176,7 @@ def test_undisturbed_removal_by_handle(row: dict) -> None:
         removed = harness.remove_members(unit, members)
 
         assert members, "the unit has no files"
-        assert removed == list(members), "the unit was not removed"
+        assert sorted(removed) == sorted(members), "the unit was not removed"
 
 
 @support.ROWS

@@ -222,7 +222,7 @@ Approved by the desk under delegated authority, 2026-12-24.
   the second assessment asked for: removal prefixes, lock identity, required
   kinds, the outside-link window, and a property test of the protocol.
 - D14. (2026-12-25, desk) The test limit is 2,050 net lines, for the third
-  assessment: unchanged profiles under each blocking single lock, and member
+  assessment: the profile as it was under each blocking single lock, and member
   parents opened by handle with its directed test.
 - D15. (2026-12-25, desk) Accepted deviation. Counted against `main`, which is
   the base since roadmap 1.1.2 merged, excluding this file: 19 files (limit
@@ -242,7 +242,7 @@ Approved by the desk under delegated authority, 2026-12-24.
 All three milestones are complete. Five Cargo versions have certified rows,
 1.94.1 is shown unsupported, and 413 witness cases pass with 2 skipped by
 design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
-runs on the pull request. Test and harness code is 2,003 net lines, within D14.
+runs on the pull request. Test and harness code is 2,075 net lines, over D14 by 25 pending a decision.
 
 ## Context and orientation
 
@@ -263,9 +263,11 @@ as on `roadmap-1-1-2`.
 ## Verification plan
 
 A *witness* runs one Cargo command against one profile while the harness holds
-a chosen set of locks. It passes only if Cargo reports that it is waiting,
-nothing in the profile except lock files changes while it waits, and the
-command succeeds after release.
+a chosen set of locks. It passes only if Cargo reports that it is waiting, the
+profile's contents (each entry's inode, size and modification time, lock files
+aside) are the same when Cargo reports waiting as before it started, and the
+command succeeds after release. This does not show that nothing was written and
+removed again in between.
 
 - INV-EXCLUDE: for every row and writer command, holding the required set
   excludes it. Commands: `check`, `check --tests`, `clippy`, `build`, `test`,
@@ -274,10 +276,10 @@ command succeeds after release.
   `run` and `build --release`.
 - INV-SINGLE: which single lock blocks which command is recorded, not assumed.
 - INV-LATE: starting from a `check`-only profile (no `.cargo-artifact-lock`),
-  with the required locks held, `build`, `test`, and `doc` change nothing. The
-  case records whether `.cargo-artifact-lock` appeared and whether Cargo holds
-  it while waiting. Repeated 20 times for the current stable, since it is a
-  race.
+  with the required locks held, `build`, `test`, and `doc` wait with the
+  profile's contents as they were. The case records whether
+  `.cargo-artifact-lock` appeared and whether Cargo holds it while waiting.
+  Repeated 20 times for the current stable, since it is a race.
 - INV-BUILDDIR: with `build.build-dir`, neither directory's profile presents
   the required set, so both are `unsupported`; recorded by lock names. Design
   §11.6 says such setups get no partial cleanup for now.

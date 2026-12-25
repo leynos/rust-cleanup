@@ -926,8 +926,11 @@ On every certified row:
 
 - Holding the two required locks blocked `check`, `check --tests`, `clippy`,
   `build`, `test`, `test --no-run`, `doc`, and `clean -p`, with and without
-  `--target`, and nothing in the profile changed while they waited. On 1.100.1
-  the same held for `run` and `build --release`.
+  `--target`, and the profile's contents (each entry's inode, size and
+  modification time, lock files aside) were the same when Cargo reported
+  waiting as before it started. On 1.100.1 the same held for `run` and
+  `build --release`. A file written and removed again in between would not
+  show; the certified set rests on Cargo waiting for the lock.
 - Either required lock alone blocked every command. No command was found that
   needs `.cargo-build-lock`; it is required anyway because Cargo takes it.
 - `.cargo-artifact-lock` alone blocked commands that produce artefacts, not

@@ -54,7 +54,7 @@ class Witness:
     """What one command did while a set of locks was held."""
 
     waited: bool
-    changed_while_held: bool
+    differed_at_wait: bool
     changed: bool
     returncode: int
     output: str

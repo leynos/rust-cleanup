@@ -29,14 +29,23 @@ class Identity:
 
 
 def identity(name: str, directory: int) -> Identity:
-    """Read a member's identity, relative to its directory handle.
+    """Read a member's identity below its directory handle, following no link.
 
     Returns
     -------
     Identity
         The identity now.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the member, or a real directory on the way to it, is not there.
     """
-    found = os.stat(name, dir_fd=directory, follow_symlinks=False)
+    with _places(directory, [name]) as places:
+        if name not in places:
+            raise FileNotFoundError(name)
+        parent, final = places[name]
+        found = os.stat(final, dir_fd=parent, follow_symlinks=False)
     fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
     return Identity(*map(functools.partial(getattr, found), fields))
 
@@ -79,12 +88,11 @@ def held_unit(
         With a check that every held lock is still the file at its name.
     """
     names = sorted(locks)
-    descriptors = [os.open(profile, os.O_DIRECTORY | os.O_NOFOLLOW)]
-    root = descriptors[0]
+    opened = {"": os.open(profile, os.O_DIRECTORY | os.O_NOFOLLOW)}
+    root = opened[""]
     try:
-        flags = os.O_DIRECTORY | os.O_NOFOLLOW
-        descriptors.append(os.open(unit.relative_to(profile), flags, dir_fd=root))
-        with held([profile / name for name in names]) as locked:
+        directory = _open_below(opened, unit.relative_to(profile).parts)
+        with held(names, directory=root) as locked:
             acquired()
             # What is held is the descriptor's file, whatever its name now says.
             want = {
@@ -106,14 +114,32 @@ def held_unit(
                     return False
                 return want == {n: (i.device, i.inode) for n, i in named.items()}
 
-            yield HeldUnit(current, descriptors[1])
+            yield HeldUnit(current, directory)
     finally:
-        for descriptor in descriptors:
+        for descriptor in opened.values():
             os.close(descriptor)
 
 
 # Where a member is: its parent's handle and its final name.
 type Place = tuple[int, str]
+
+
+def _open_below(opened: dict[str, int], parts: cabc.Iterable[str]) -> int:
+    """Open a directory below ``opened[""]`` a component at a time, following no link.
+
+    Returns
+    -------
+    int
+        Its handle; every handle opened on the way is kept in ``opened``.
+    """
+    at = ""
+    for part in parts:
+        child = f"{at}{part}/"
+        if child not in opened:
+            flags = os.O_DIRECTORY | os.O_NOFOLLOW
+            opened[child] = os.open(part, flags, dir_fd=opened[at])
+        at = child
+    return opened[at]
 
 
 @contextlib.contextmanager
@@ -129,18 +155,11 @@ def _places(
     """
     opened = {"": directory}
     places: dict[str, Place] = {}
-    flags = os.O_DIRECTORY | os.O_NOFOLLOW
     try:
         try:
             for name in names:
                 *parents, final = name.split("/")
-                at = ""
-                for part in parents:
-                    child = f"{at}{part}/"
-                    if child not in opened:
-                        opened[child] = os.open(part, flags, dir_fd=opened[at])
-                    at = child
-                places[name] = (opened[at], final)
+                places[name] = (_open_below(opened, parents), final)
         except FileNotFoundError, NotADirectoryError:
             places.clear()
         yield places
@@ -167,7 +186,9 @@ def _unchanged(place: Place, recorded: Identity, *, ctime: bool = True) -> bool:
 
 
 def _link_groups(members: dict[str, Identity], last: cabc.Set[str]) -> list[list[str]]:
-    """Group the members by inode, those in ``last`` after the others.
+    """Group the members by inode, in path order, those in ``last`` after the others.
+
+    Each group stands at the place of its first name.
 
     Returns
     -------
@@ -175,7 +196,7 @@ def _link_groups(members: dict[str, Identity], last: cabc.Set[str]) -> list[list
         The groups in removal order; none when one spans both sides of ``last``.
     """
     groups: dict[tuple[int, int], list[str]] = {}
-    for name in sorted(members, key=last.__contains__):
+    for name in sorted(members, key=lambda n: (n in last, n.split("/"))):
         recorded = members[name]
         groups.setdefault((recorded.device, recorded.inode), []).append(name)
     spans = any(0 < len(last & set(g)) < len(g) for g in groups.values())

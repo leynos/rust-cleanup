@@ -3,6 +3,7 @@
 Plain files stand for a profile, so these need no toolchain.
 """
 
+import contextlib
 import dataclasses
 import os
 import typing as typ
@@ -247,3 +248,49 @@ def test_a_directory_replaced_by_a_link_is_not_followed(
 
     assert (profile / "outside/nested").exists(), "the link was followed"
     assert not removed, "a member was removed through a replaced directory"
+    with pytest.raises(FileNotFoundError):
+        harness.identity("sub/nested", unit.directory)
+
+
+def test_a_unit_below_a_replaced_directory_is_not_opened(profile: Path) -> None:
+    """A link put at a component of a per-unit path leads removal nowhere."""
+    unit = profile / "build/package/hash"
+    unit.mkdir(parents=True)
+    (unit / "output").write_text("built", "utf-8")
+    (profile / "outside/hash").mkdir(parents=True)
+    (profile / "outside/hash/output").hardlink_to(unit / "output")
+    with harness.held_unit(profile, unit, LOCKS) as opened:
+        recorded = harness.manifest(opened.directory)
+    (profile / "build/package").rename(profile / "moved")
+    (profile / "build/package").symlink_to(profile / "outside")
+
+    removed: list[str] = []
+    with (
+        contextlib.suppress(NotADirectoryError),
+        harness.held_unit(profile, unit, LOCKS) as opened,
+    ):
+        removed = harness.remove_members(opened, recorded)
+
+    assert (profile / "outside/hash/output").exists(), "the link was followed"
+    assert not removed, "a member was removed through a replaced directory"
+
+
+def test_members_go_in_path_order_whatever_order_they_are_listed(
+    profile: Path, unit: harness.HeldUnit
+) -> None:
+    """Outputs by path, then fingerprints, each link group at its first name."""
+    for directory in ("unit/b", "unit/fp"):
+        (profile / directory).mkdir()
+    for name in ("a", "b/x", "b-c", "m", "fp/1", "fp/2"):
+        (profile / "unit" / name).write_text("built", "utf-8")
+    for name, first in (("z", "a"), ("n", "m"), ("fp/3", "fp/1")):
+        (profile / "unit" / name).hardlink_to(profile / "unit" / first)
+    listed = harness.manifest(unit.directory)
+    del listed["output"]
+    members = {name: listed[name] for name in sorted(listed, reverse=True)}
+
+    removed = harness.remove_members(unit, members, fingerprint="fp")
+
+    # Path order, not string order: "b/x" comes before "b-c".
+    order = "a z b/x b-c m n fp/1 fp/3 fp/2"
+    assert removed == order.split(), "not in path order with groups together"
