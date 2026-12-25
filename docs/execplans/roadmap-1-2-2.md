@@ -202,6 +202,16 @@ Desk decisions, 2026-12-24.
   preserves candidates and is what protects content that is only read.
 - D13. (2026-12-24, desk) The `OUT_DIR` share is measured read-only on real
   targets of one machine, and only aggregates are published.
+- D14. (2026-12-25, desk) The classifier tests cover only the test-side
+  classifier and the wording of design §11.7; roadmap 2.1.2 must test the real
+  one, and its success criterion now says so.
+- After reading each test against its name: the `noatime` test checks the read
+  and every no-op command, not the build alone; the design's other statements
+  are asserted from the record; the baseline record's shape check, which the
+  verification plan promised, now exists; the refusal is tested through the
+  measurement itself; and the two "times unchanged" witnesses skip on a mount
+  where no read moves a time. `EP-M2` test code is 931 net lines against a
+  limit of 900, pending a decision.
 
 ## Outcomes & retrospective
 

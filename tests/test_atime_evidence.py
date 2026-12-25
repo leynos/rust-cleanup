@@ -5,6 +5,7 @@ The default tests use crafted ``mountinfo`` tables. With
 checkout.
 """
 
+import json
 import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - initializes a throwaway repository.
@@ -58,17 +59,36 @@ def test_the_record_covers_every_class_and_scenario() -> None:
         assert set(scenarios) == set(atime.SCENARIOS), "scenarios"
 
 
+def test_the_record_shows_what_design_11_7_states() -> None:
+    """The prose follows from the record, which the mount witnesses reproduce."""
+    classes = atime.RECORD["classes"]
+    kept = ("upstream_keeps", "ours_keeps")
+
+    assert classes["strict"] == classes["coalesced"], "strict and relatime differ"
+    for name, seen in classes.items():
+        assert [seen["rewrite"][k] for k in kept] == [False, True], name
+        assert [seen["cp-a"][k] for k in kept] == [False, False], name
+    fresh = classes["disabled"]["edit"]["atime"]
+    assert "dep-lib-probe" in fresh, "a new file has no new atime on noatime"
+
+
 def test_noatime_leaves_a_group_that_is_only_read_looking_unused() -> None:
-    """Neither rule sees a no-op build, so the class itself must preserve."""
+    """Neither rule sees a read or a no-op build, so the class must preserve.
+
+    This covers the test-side classifier and the wording of design §11.7 only:
+    no production classifier exists yet, and roadmap 2.1.2 tests the real one.
+    """
     design = (atime.ROOT / "docs/design-doc.md").read_text("utf-8")
     bullet = design.split("- `disabled` when both sources")[1].split("\n- ")[0]
 
     assert atime.preserves("disabled"), "a disabled mount no longer preserves"
     assert "preserve partial candidates" in " ".join(bullet.split()), "design §11.7"
-    disabled = atime.RECORD["classes"]["disabled"]["build"]
-
-    assert not disabled["upstream_keeps"], "atime moved on a noatime mount"
-    assert not disabled["ours_keeps"], "a no-op build wrote a fingerprint"
+    for scenario in ("read", "build", "check", "test"):
+        seen = atime.RECORD["classes"]["disabled"][scenario]
+        assert not seen["atime"], f"{scenario}: atime moved on a noatime mount"
+        assert not seen["mtime"], f"{scenario}: a fingerprint was written"
+        assert not seen["upstream_keeps"], scenario
+        assert not seen["ours_keeps"], scenario
 
 
 def _config(directory: Path, root: str) -> Path:
@@ -86,14 +106,34 @@ def _config(directory: Path, root: str) -> Path:
 
 
 def test_the_baseline_refuses_a_configuration_naming_another_root(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The measurement deletes, so only the generated tree may be named."""
     home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
-    config = load_config(default_config_path({"XDG_CONFIG_HOME": str(home)}))
+    monkeypatch.setattr(
+        baseline, "environment", lambda _: {"XDG_CONFIG_HOME": str(home)}
+    )
+    generated: list[object] = []
+    monkeypatch.setattr(baseline, "generate", lambda *made: generated.append(made))
 
     with pytest.raises(ValueError, match="also names"):
-        baseline.check_roots(config, tmp_path / "tree")
+        baseline.run("default")
+
+    assert not generated, "work began before the configuration was checked"
+
+
+def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
+    """A record of a failed or empty sweep would be no baseline."""
+    records = json.loads(baseline.RECORD.read_text("utf-8"))["records"]
+    fields = "date size targets files_per_target targets_removed status"
+    fields += " planning_scans process_scans seconds_to_first_removal"
+    fields += " seconds_total peak_rss_kib"
+
+    assert records, "nothing was recorded"
+    for record in records:
+        assert set(record) == set(fields.split()), "fields"
+        assert record["status"] == 0, "the sweep failed"
+        assert record["targets_removed"] > 0, "nothing was removed"
 
 
 def test_the_baseline_does_not_read_the_users_configuration(
@@ -146,6 +186,13 @@ def test_the_checkout_mount_behaves_as_recorded(version: str) -> None:
     atime.check_records(support.WORK / "atime", toolchain, found)
 
 
+def _require_moving_times() -> None:
+    """Skip where no read moves a time, so "unchanged" would show nothing."""
+    found, _ = atime.classify(support.WORK)
+    if found not in {"strict", "coalesced"}:
+        pytest.skip(f"access times cannot be shown to move on a {found} mount")
+
+
 def _dry_run(root: Path, capsys: pytest.CaptureFixture[str]) -> str:
     """Preview a sweep of one root.
 
@@ -171,6 +218,7 @@ def test_what_a_dry_run_does_to_access_times(
     """
     version = atime.RECORD["toolchains"][0]
     with support.probe_crate(support.require(version)) as crate:
+        _require_moving_times()
         crate.cargo("build")
         target = crate.path / "target"
         if fallback:
@@ -197,6 +245,7 @@ def test_removing_one_unit_leaves_the_others_times() -> None:
     """The harness stands for pruning, which has no production code yet."""
     version = atime.RECORD["toolchains"][0]
     with support.probe_crate(support.require(version)) as crate:
+        _require_moving_times()
         crate.cargo("build")
         profile = crate.profile()
         atime.backdate(crate.path)

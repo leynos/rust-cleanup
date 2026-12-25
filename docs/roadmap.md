@@ -212,7 +212,11 @@ planner. See design-doc.md §11.4.
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback, reading with
     `O_NOATIME`, leaves every fingerprint access time unchanged, or reports
-    that target's access-time evidence as unavailable. The manifest records
+    that target's access-time evidence as unavailable. The production access-time
+    classifier of design §11.7 passes the crafted `mountinfo` cases and the
+    mount-image witnesses that the test one passes, which is then deleted, and
+    preserves partial candidates on `disabled` and `unavailable` mounts; a test
+    of the production classifier fails if either is relaxed. The manifest records
     each member's device, inode, size, modification time, and change time,
     records each unit's link groups, and classifies each unit's kind: kinds
     with no recovery witness, build script run units among them, are marked

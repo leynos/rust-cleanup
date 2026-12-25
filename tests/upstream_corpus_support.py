@@ -91,11 +91,11 @@ def _legacy(profile: Path, now: float, policy: contracts.ArtefactPolicy) -> list
     selected = []
     for unit_hash, directories in groups.items():
         times = [_times(directory) for directory in directories]
-        last_used = contracts.group_last_used(
+        use = contracts.UseEvidence(
             tuple(pair for found in times for pair in found),
             tuple(directory.stat().st_mtime for directory in directories),
         )
-        if not all(times) or not contracts.is_artefact_eligible(last_used, now, policy):
+        if not all(times) or not contracts.is_artefact_eligible(use, now, policy):
             continue
         selected += directories
         for container in ("build", "deps", "native", "."):
@@ -125,10 +125,8 @@ def _per_unit(
         if not times:
             continue
         own = [unit, *(unit / name for name in entries)]
-        last_used = contracts.group_last_used(
-            times, tuple(path.stat().st_mtime for path in own)
-        )
-        if contracts.is_artefact_eligible(last_used, now, policy):
+        use = contracts.UseEvidence(times, tuple(path.stat().st_mtime for path in own))
+        if contracts.is_artefact_eligible(use, now, policy):
             selected.append(unit)
     return selected
 
