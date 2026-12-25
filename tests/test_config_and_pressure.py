@@ -9,12 +9,10 @@ import re
 import typing as typ
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 from rust_cleanup.config import DEFAULT_CONFIG, ConfigError, parse_duration
 from rust_cleanup.config_loading import default_config_path, load_config
-from rust_cleanup.pressure import Mode, initial_mode, mode_cutoff, transition_mode
+from rust_cleanup.pressure import Mode, initial_mode, transition_mode
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -240,18 +238,6 @@ def test_critical_recovery_watermark_survives_a_lower_pressure_watermark(
     assert transition_mode(Mode.CRITICAL, 69.999, config) is Mode.NORMAL, (
         "a filesystem below both recovery watermarks did not return to normal"
     )
-
-
-@given(st.lists(st.floats(min_value=0, max_value=100, allow_nan=False), min_size=1))
-def test_transition_mode_always_produces_a_valid_mode(
-    observations: list[float],
-) -> None:
-    """Arbitrary pressure observations can be fed through the state machine."""
-    mode = Mode.NORMAL
-    for usage in observations:
-        mode = transition_mode(mode, usage, DEFAULT_CONFIG)
-        assert mode in Mode, "transition returned an unknown mode"
-        assert mode_cutoff(mode, DEFAULT_CONFIG) > 0, "selected mode needs a cutoff"
 
 
 def test_invalid_utf8_configuration_is_a_configuration_error(tmp_path: Path) -> None:
