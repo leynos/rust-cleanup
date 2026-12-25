@@ -365,6 +365,21 @@ content is deleted and before its marker is, so a power loss while it is being
 removed cannot keep the marker's removal and bring held content back. Where the
 identity files had already gone, it stays in the empty target.
 
+Three of these syncs carry nearly all of a removal's cost: of the marker, of
+the target after the renames, and of the holding directory after the deletions.
+Each waits for the filesystem's log, so its time depends on what else is
+writing. For a 250-file target, ext4 removals took 31 to 39 ms at the median;
+on a busy XFS filesystem the median was 160 ms in one run and 2.3 s in another,
+with a maximum of 5.8 s. The renames took under 1 ms.
+
+Syncs are therefore not batched across targets. A batch keeps the same
+ordering, if each phase is synced for every target before the next starts, but
+holds every target's lease for the whole batch: on ext4 it saved under 10 ms
+per target and held each lease about six times as long, and on XFS it showed no
+reliable gain. `syncfs` writes back every writer's data on the filesystem, and
+one call took up to 26 s. A lease covers one removal of a target that is old by
+definition, so a build waiting seconds for it is accepted.
+
 The first failing check supplies the protection reason. Reordering the checks
 would change that observable explanation, including whether a newly active
 build outranks a changed timestamp.[^reclamation] The evidence and scope
