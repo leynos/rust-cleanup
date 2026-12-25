@@ -536,7 +536,12 @@ under `.github/`.
   generation to the shared coverage action. The Python ratchet is scoped to the
   shipped `rust_cleanup` package, so test helpers and the host-only systemd
   harness, which no pull-request runner executes, do not depress it;
-  `coverage-main.yml` publishes the trunk baseline on the same scope.
+  `coverage-main.yml` publishes the trunk baseline on the same scope. Both set
+  `ratchet-floor: '0'`, which keeps the plain ratchet: with the action's
+  default of 85, coverage here could fall to 85%. A drop of more than one point
+  below the baseline fails, and a rise of more than one point moves the
+  baseline up; exactly one point does neither. The two workflows must agree, as
+  one writes the baseline that the other compares with.
 - `.github/workflows/audit.yml` runs `make audit` against the default branch
   weekly as the compensating control for the Dependabot CI bypass.
 - `.github/workflows/act-validation.yml` runs rendered workflow validation in a
