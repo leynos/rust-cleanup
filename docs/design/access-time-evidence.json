@@ -185,14 +185,14 @@
    },
    "edit": {
     "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
-    "atime": ["debug/bin-probe/dep-bin-probe", "debug/lib-probe/dep-lib-probe"],
+    "atime": ["debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/output-lib-probe"],
     "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
     "upstream_keeps": true,
     "ours_keeps": true
    },
    "lost-output": {
     "files": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
-    "atime": ["debug/bin-probe/dep-bin-probe", "debug/lib-probe/dep-lib-probe"],
+    "atime": ["debug/bin-probe/dep-bin-probe", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/output-lib-probe"],
     "mtime": ["debug/bin-probe/bin-probe", "debug/bin-probe/bin-probe.json", "debug/bin-probe/dep-bin-probe", "debug/bin-probe/invoked.timestamp", "debug/bin-probe/output-bin-probe", "debug/lib-probe/dep-lib-probe", "debug/lib-probe/invoked.timestamp", "debug/lib-probe/lib-probe", "debug/lib-probe/lib-probe.json", "debug/lib-probe/output-lib-probe"],
     "upstream_keeps": true,
     "ours_keeps": true

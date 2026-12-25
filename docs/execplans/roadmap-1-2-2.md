@@ -234,7 +234,10 @@ Desk decisions, 2026-12-24.
   100 targets, because removal is now durable and one run of 400 took about an
   hour on a loaded XFS disk, and three repeats are recorded. The test-code
   limit for `EP-M2` is 1,200; it stands at 1,200. The `noatime` record was
-  derived by hand, as the machine that wrote it has no such mount.
+  derived by hand, as the machine that wrote it has no such mount. The mount
+  witnesses disagreed in two fields: on `noatime`, the `output-*` files also
+  have a new `atime` after an edit and after a lost output, being written as
+  new files. The record now holds their observation.
 - D17. (2026-12-25, desk) Plan amendment: `EP-M2` may touch fourteen files. The
   pruning witness and the removal witness share `remove_whole`, which is better
   than recording a duplication exception; that adds
