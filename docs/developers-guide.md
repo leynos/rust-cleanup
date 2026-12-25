@@ -210,8 +210,11 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
-- `UsageGetter`, `IdentityGetter`, and `DirectoryDeleter` (`filesystem.py`)
-  measure used capacity, identify a backing mount, and remove one tree.
+- `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
+  (`filesystem.py`) measure used capacity, identify a backing mount, remove one
+  tree, and finish a stopped removal. `filesystem.py` implements the first two;
+  `removal.py` implements the deleters. A sweep given its own
+  `DirectoryDeleter` and no `LeftoverDeleter` leaves stopped removals alone.
   `delete_directory` (`removal.py`), which the package exports, deletes without
   the checks below, the mount check among them, and is only for callers that
   have made them.

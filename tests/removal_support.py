@@ -14,7 +14,7 @@ from rust_cleanup.filesystem import path_identity
 from rust_cleanup.holding import HOLDING_PREFIX
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.leftovers import LeftoverRequest
-from rust_cleanup.removal import delete_directory
+from rust_cleanup.removal import delete_directory, delete_leftover
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -273,4 +273,5 @@ def leftover_request(
         mount_check=mount_check,
         receipts=None,
         sweep_id="test",
+        delete=delete_leftover,
     )

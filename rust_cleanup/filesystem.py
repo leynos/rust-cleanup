@@ -1,10 +1,14 @@
-"""Filesystem adapters for capacity measurement, mount identity, and deletion.
+"""Filesystem measurement and identity adapters, and the deletion ports.
 
-These adapters are the only place where cleanup policy meets the operating
-system's view of storage: how full a filesystem is, which mounted filesystem
-backs a path, and the ports a removal is made through. Keeping them out of
+These adapters answer how full a filesystem is, which mounted filesystem backs
+a path, and what a path's identity is. Keeping them out of
 :mod:`rust_cleanup.pressure` leaves that module a pure policy table, and lets
 the sweep inject fakes in tests without touching a real mount.
+
+Deletion itself is not here: this module only declares the ports a sweep deletes
+through. :mod:`rust_cleanup.removal` implements them, using
+:mod:`rust_cleanup.durability` for the moves, syncs and discards, and
+:mod:`rust_cleanup.freeing` when a full disk leaves no room to move anything.
 
 The measurement adapters report an unmeasurable or unidentifiable path by
 raising :class:`OSError`. Callers treat that as "unknown", which preserves
@@ -44,6 +48,27 @@ class ResolvedTarget:
     path: Path
     filesystem: FilesystemIdentity
     identity: FileIdentity | None = None
+
+
+class LeftoverDeleter(typ.Protocol):
+    """Delete what one stopped removal left held.
+
+    The sweep calls it only under the target's exclusive lease, after its
+    identity and mount checks. Failures are raised as
+    :class:`~rust_cleanup.errors.CleanupError` or :class:`OSError`.
+    """
+
+    def __call__(self, holding: Path, /, *, take_target: bool) -> None:
+        """Delete the holding directory ``holding``.
+
+        Parameters
+        ----------
+        holding : Path
+            Holding directory with a complete marker.
+        take_target : bool
+            Whether an emptied target goes too; never true for a scan root.
+        """
+        ...
 
 
 class DirectoryDeleter(typ.Protocol):

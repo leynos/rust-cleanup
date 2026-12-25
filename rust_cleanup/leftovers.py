@@ -22,7 +22,6 @@ from rust_cleanup.diagnostics import (
     DeletionFailure,
     LeftoverReport,
 )
-from rust_cleanup.durability import discard
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.holding import is_holding
 from rust_cleanup.reclaim import LeaseStatus
@@ -31,9 +30,7 @@ from rust_cleanup.sweep_discovery import within_roots
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-    from rust_cleanup import reclaim
-    from rust_cleanup.receipts import ReceiptPort
-    from rust_cleanup.reclamation import Reclaimer
+    from rust_cleanup import filesystem, receipts, reclaim, reclamation, run
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -58,6 +55,8 @@ class LeftoverRequest:
         Records each decision.
     sweep_id : str
         Token tying the receipts to their sweep.
+    delete : LeftoverDeleter
+        Deletes a holding directory that passed every check.
     """
 
     holdings: tuple[Path, ...]
@@ -66,8 +65,34 @@ class LeftoverRequest:
     lease_guard: reclaim.LeaseGuard
     path_identity: reclaim.FileIdentityGetter
     mount_check: reclaim.MountCheck
-    receipts: ReceiptPort | None
+    receipts: receipts.ReceiptPort | None
     sweep_id: str
+    delete: filesystem.LeftoverDeleter
+
+
+def leftover_deleter(options: run.CleanupRun) -> filesystem.LeftoverDeleter | None:
+    """Choose the port that finishes stopped removals for ``run``.
+
+    Parameters
+    ----------
+    options : CleanupRun
+        The sweep's injected ports.
+
+    Returns
+    -------
+    LeftoverDeleter | None
+        The injected port, else the default, else ``None``: a caller who
+        replaced ``delete_directory`` alone gets no other deletion.
+
+    Examples
+    --------
+    >>> from rust_cleanup.run import CleanupRun
+    >>> leftover_deleter(CleanupRun(delete_directory=lambda _: True)) is None
+    True
+    """
+    if options.delete_leftover is not None:
+        return options.delete_leftover
+    return removal.delete_leftover if options.delete_directory is None else None
 
 
 def may_take_emptied_target(target: Path, roots: tuple[Path, ...]) -> bool:
@@ -96,7 +121,11 @@ def may_take_emptied_target(target: Path, roots: tuple[Path, ...]) -> bool:
     return target not in roots
 
 
-def sweep_leftovers(reclaimer: Reclaimer, holdings: tuple[Path, ...]) -> LeftoverReport:
+def sweep_leftovers(
+    reclaimer: reclamation.Reclaimer,
+    holdings: tuple[Path, ...],
+    delete: filesystem.LeftoverDeleter | None,
+) -> LeftoverReport:
     """Finish the leftovers a sweep found, and count them in its telemetry.
 
     Parameters
@@ -105,12 +134,16 @@ def sweep_leftovers(reclaimer: Reclaimer, holdings: tuple[Path, ...]) -> Leftove
         Supplies the sweep's ports.
     holdings : tuple[pathlib.Path, ...]
         Holding directories discovery found.
+    delete : LeftoverDeleter | None
+        Deletes them, or ``None`` to leave them alone.
 
     Returns
     -------
     LeftoverReport
-        As :func:`finish_leftovers`.
+        As :func:`finish_leftovers`, or empty when they are left alone.
     """
+    if delete is None:
+        return LeftoverReport((), ())
     finished = finish_leftovers(
         LeftoverRequest(
             holdings=holdings,
@@ -121,6 +154,7 @@ def sweep_leftovers(reclaimer: Reclaimer, holdings: tuple[Path, ...]) -> Leftove
             mount_check=reclaimer.mount_check,
             receipts=reclaimer.receipts,
             sweep_id=reclaimer.sweep_id,
+            delete=delete,
         )
     )
     counted = finished.removed or finished.failures
@@ -194,10 +228,8 @@ def _finish_one(holding: Path, request: LeftoverRequest) -> str:
         mounted = request.mount_check(target)
         if mounted is not None:
             return mounted
-        if may_take_emptied_target(target, request.roots):
-            removal.finish_target(target, holding)
-        else:
-            discard(holding)
+        take_target = may_take_emptied_target(target, request.roots)
+        request.delete(holding, take_target=take_target)
         return DECISION_LEFTOVER_DELETED
     finally:
         lease.release()

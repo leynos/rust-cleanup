@@ -611,7 +611,11 @@ the target is in use again. It still looks only inside the configured scan
 roots, with the usual exclusions, takes the target's exclusive lease (a target
 in use by a leased build waits for a later sweep), and keeps anything with a
 mount inside. Each one is reported as `Finished a stopped removal`; a dry run
-reports `Would finish a stopped removal`. A directory of your own is left alone
+reports `Would finish a stopped removal`. One that cannot be finished is
+reported on standard error as `Error deleting <path>: <message>`, naming the
+holding directory, and is tried again by the next sweep. Outside a dry run,
+finished and failed ones are counted in `rust_cleanup_deletion_deleted_total`
+and `rust_cleanup_deletion_failed_total`. A directory of your own is left alone
 even if its name starts the same way, because a holding directory is recognized
 only by the complete marker file inside it. If a directory with that prefix or
 its marker cannot be read, the scan is incomplete: the sweep deletes nothing
@@ -1006,6 +1010,11 @@ The runtime is importable. The stable surface is the export list of the
 `CleanupRun`, `CleanupOutcome`, `advisory_lock`, `delete_directory`, and
 `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
 invocation lock; pass a path to `advisory_lock` when overlap matters.
+
+`CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
+target, and `delete_leftover(holding, *, take_target)` finishes a
+[stopped removal](#stopped-removals). If you set `delete_directory` and not
+`delete_leftover`, stopped removals are left alone.
 
 Discovery is a query in its own right, and it is reached through
 `rust_cleanup.discovery.scan_target_dirs`. That function always returns a

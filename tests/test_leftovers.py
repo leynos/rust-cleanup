@@ -310,3 +310,31 @@ def test_what_an_unreadable_marker_hides_is_not_evidence(
 
     with pytest.raises(PermissionError):
         classify(unreadable)
+
+
+@pytest.mark.parametrize(
+    "has_port", [False, True], ids=["deleter-alone", "with-leftover-deleter"]
+)
+def test_an_injected_deleter_gets_no_real_deletion_behind_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, has_port: bool
+) -> None:
+    """Stopped removals go to the leftover port, or are left alone without one."""
+    target = make_target(tmp_path)
+    holding = stop_after_two_moves(target, monkeypatch)
+    before = sorted(target.rglob("*"))
+    calls: list[tuple[Path, bool]] = []
+
+    def record(directory: Path, *, take_target: bool) -> None:
+        """Note what would be deleted."""
+        calls.append((directory, take_target))
+
+    outcome = inert_sweep(
+        tmp_path,
+        tmp_path,
+        delete_directory=lambda _path: True,
+        delete_leftover=record if has_port else None,
+    )
+
+    assert calls == ([(holding, True)] if has_port else []), "only the port is used"
+    assert outcome.leftovers.removed == ((holding,) if has_port else ()), "reported"
+    assert sorted(target.rglob("*")) == before, "nothing on disk changes"

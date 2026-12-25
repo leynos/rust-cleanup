@@ -83,6 +83,24 @@ def delete_directory(
     return True
 
 
+def delete_leftover(holding: Path, *, take_target: bool) -> None:
+    """Delete what a stopped removal left held, without any check.
+
+    This is the default :class:`~rust_cleanup.filesystem.LeftoverDeleter`.
+
+    Parameters
+    ----------
+    holding : pathlib.Path
+        Holding directory with a complete marker.
+    take_target : bool
+        Whether the target goes too, if nothing else is left in it.
+    """
+    if take_target:
+        finish_target(holding.parent, holding)
+    else:
+        discard(holding)
+
+
 def finish_target(target: Path, holding: Path) -> bool:
     """Delete what is held, then the target if nothing new appeared in it.
 
