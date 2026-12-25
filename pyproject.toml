@@ -356,9 +356,10 @@ min_confidence = 60
 # `also_copy` or guard themselves with a skipif. See the shared-actions
 # caller guide (docs/mutation-mutmut-workflow.md).
 source_paths = ["rust_cleanup/"]
+# Whole directories, so that a test reading a new file there needs no change
+# here. tests/test_mutation_workflow.py checks that what tests read is covered.
 also_copy = [
-    "scripts/", ".github/", "Makefile", "pyproject.toml", "docs/design/",
-    "docs/design-doc.md",
+    "scripts/", ".github/", "docs/", "examples/", "Makefile", "pyproject.toml",
 ]
 pytest_add_cli_args_test_selection = ["tests/"]
 
