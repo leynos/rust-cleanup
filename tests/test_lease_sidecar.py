@@ -1,0 +1,189 @@
+"""A unit sidecar is written once, and rewritten only when it is not right.
+
+Every build start takes a lease, so publication that syncs each time makes
+each build wait for the disk.
+"""
+
+import os
+import stat
+import threading
+import typing as typ
+
+import pytest
+from lease_support import make_unit
+
+from rust_cleanup import lease_sidecar
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+
+def _counted(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Note every write and sync made through ``os``.
+
+    Returns
+    -------
+    list[str]
+        The names of the calls, in order.
+    """
+    calls: list[str] = []
+    for name in ("write", "fsync"):
+        real = getattr(os, name)
+
+        def noting(
+            *args: object,
+            _name: str = name,
+            _real: cabc.Callable[..., object] = real,
+        ) -> object:
+            """Note the call and make it.
+
+            Returns
+            -------
+            object
+                What the real call returns.
+            """
+            calls.append(_name)
+            return _real(*args)
+
+        monkeypatch.setattr(os, name, noting)
+    return calls
+
+
+def _take(registry: LeaseRegistry, unit: Path) -> None:
+    """Acquire a shared lease and give it back."""
+    status, lease = registry.acquire_shared(unit, wait=False)
+    assert status is LeaseStatus.ACQUIRED, "the lease was refused"
+    assert lease is not None, "no holder"
+    lease.release()
+
+
+def test_a_second_acquisition_neither_writes_nor_syncs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sidecar from the first is read and left alone."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = make_unit(tmp_path, "build-tree")
+    _take(registry, unit)
+    sidecar = registry.directory / f"{lease_sidecar.digest(unit)}.unit"
+    before = sidecar.stat()
+    calls = _counted(monkeypatch)
+
+    _take(registry, unit)
+
+    assert not calls, "the second acquisition wrote or synced"
+    after = sidecar.stat()
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns), (
+        "the sidecar was replaced"
+    )
+
+
+def _assert_complete(directory: Path, unit: Path) -> None:
+    """Assert the sidecar of ``unit`` is a whole regular file, with no leftover."""
+    sidecar = directory / f"{lease_sidecar.digest(unit)}.unit"
+    assert stat.S_ISREG(sidecar.lstat().st_mode), "it is not a regular file"
+    expected = os.fsencode(str(unit)) + b"\n"
+    assert sidecar.read_bytes() == expected, "the content is incomplete or wrong"
+    assert not list(directory.glob(".*.tmp")), "a temporary was left"
+
+
+def _unreadable(sidecar: Path, _content: bytes) -> None:
+    """Leave a sidecar that cannot be opened."""
+    sidecar.write_bytes(_content)
+    sidecar.chmod(0)
+
+
+def _linked(sidecar: Path, content: bytes) -> None:
+    """Leave a link to a file that holds the right content."""
+    elsewhere = sidecar.with_name("elsewhere")
+    elsewhere.write_bytes(content)
+    sidecar.symlink_to(elsewhere)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        pytest.param(lambda _sidecar, _content: None, id="missing"),
+        pytest.param(lambda sidecar, _c: sidecar.write_bytes(b""), id="empty"),
+        pytest.param(lambda sidecar, c: sidecar.write_bytes(c[:-1]), id="short"),
+        pytest.param(lambda sidecar, c: sidecar.write_bytes(c + b"x"), id="long"),
+        pytest.param(lambda sidecar, c: sidecar.write_bytes(c[::-1]), id="other"),
+        pytest.param(_linked, id="symlink"),
+        pytest.param(_unreadable, id="unreadable"),
+        pytest.param(lambda sidecar, _c: os.mkfifo(sidecar), id="fifo"),
+    ],
+)
+def test_a_damaged_sidecar_is_written_again(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    damage: cabc.Callable[[Path, bytes], object],
+) -> None:
+    """Anything but our own file with exactly the right bytes is replaced."""
+    unit = make_unit(tmp_path, "build-tree")
+    content = os.fsencode(str(unit)) + b"\n"
+    sidecar = tmp_path / f"{lease_sidecar.digest(unit)}.unit"
+    damage(sidecar, content)
+    calls = _counted(monkeypatch)
+
+    published = lease_sidecar.publish_unit(tmp_path, unit)
+
+    assert published, "publication reported no sidecar"
+    assert "fsync" in calls, "the repair was not synced"
+    _assert_complete(tmp_path, unit)
+
+
+def test_a_sidecar_of_another_owner_is_written_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Right bytes in a file that is not ours are not relied on."""
+    unit = make_unit(tmp_path, "build-tree")
+    assert lease_sidecar.publish_unit(tmp_path, unit), "not published"
+    owner = os.geteuid()
+    monkeypatch.setattr(os, "geteuid", lambda: owner + 1)
+    calls = _counted(monkeypatch)
+
+    lease_sidecar.publish_unit(tmp_path, unit)
+
+    assert "fsync" in calls, "another owner's file was accepted"
+
+
+def test_a_directory_in_the_way_is_reported_not_raised(tmp_path: Path) -> None:
+    """Publication stays advisory when it cannot replace what is there."""
+    unit = make_unit(tmp_path, "build-tree")
+    (tmp_path / f"{lease_sidecar.digest(unit)}.unit").mkdir()
+
+    assert not lease_sidecar.publish_unit(tmp_path, unit), (
+        "a directory passed for a sidecar"
+    )
+
+
+def test_concurrent_first_publications_both_end_complete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both have written before either is put in place."""
+    unit = make_unit(tmp_path, "build-tree")
+    both = threading.Barrier(2, timeout=30)
+    real = os.fsync
+
+    def meet_then_sync(descriptor: int) -> None:
+        """Wait for the other writer, then sync."""
+        both.wait()
+        real(descriptor)
+
+    monkeypatch.setattr(os, "fsync", meet_then_sync)
+    results: list[bool] = []
+    writers = [
+        threading.Thread(
+            target=lambda: results.append(lease_sidecar.publish_unit(tmp_path, unit))
+        )
+        for _ in range(2)
+    ]
+    for writer in writers:
+        writer.start()
+    for writer in writers:
+        writer.join(60)
+
+    assert results == [True, True], f"a publication failed: {results}"
+    _assert_complete(tmp_path, unit)

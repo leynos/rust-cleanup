@@ -1293,6 +1293,14 @@ canonical path and a versioned marker file. Lock files are opened without
 following links and are never truncated, unlinked, or rotated while clients may
 use them. Units are acquired in bytewise order.
 
+The sidecar is for an operator: no lock, sweep or inspection reads it. Every
+lease publishes it, and every build start takes a lease, so one that is our own
+regular file with exactly the expected bytes is left without a write or a sync.
+Anything else is written again, synced, and renamed into place. A sidecar whose
+name has not reached the disk is harmless after a crash: its bytes were synced
+before it had that name, so it is whole or absent, the next lease on the unit
+writes an absent one, and until then a sweep locks and deletes as before.
+
 ### 12.2. Build-side shared leases
 
 `rust-cleanup-lease -- COMMAND...` resolves the units, takes shared leases, and
