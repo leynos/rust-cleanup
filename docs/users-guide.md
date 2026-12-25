@@ -641,7 +641,7 @@ fingerprints first, then incremental directories and, in the legacy layout,
 `deps`. It tries to hold the target once more, and if there is still no room it
 reports a failed removal, saying that space was freed but the target remains.
 Build script output (`OUT_DIR`) is never deleted while Cargo can see it. The
-cleaner never falls back to deleting a target in place.
+cleaner never falls back to deleting a whole target in place.
 
 A build that takes no lease and is already running can still be broken by a
 removal.
@@ -698,12 +698,13 @@ The real-sweep series is filtered to `dry_run="false"` and the `completed` and
 separately on invocation activity ceasing and on the filtered real-sweep series
 ceasing to increase, both over an interval longer than the configured schedule.
 
-Use `rust_cleanup_deletion_deleted_total` for space actually freed. It is
-emitted only on the real reclamation path. The filesystem-decision `deleted`
-counter is not safe for that question: a dry run puts its planned deletions in
-the same field, and the finish record does not carry `dry_run`, so a
-reclamation query against it can report space as freed when nothing was
-deleted. That ambiguity is recorded in
+Use `rust_cleanup_deletion_deleted_total` for space actually freed. Finishing a
+stopped removal frees space too, and shows in
+`rust_cleanup_deletion_holdings_total`. It is emitted only on the real
+reclamation path. The filesystem-decision `deleted` counter is not safe for
+that question: a dry run puts its planned deletions in the same field, and the
+finish record does not carry `dry_run`, so a reclamation query against it can
+report space as freed when nothing was deleted. That ambiguity is recorded in
 [ADR 003](adr-003-statsd-metrics-export.md#known-risks-and-limitations).
 
 A run of unresolved-pressure results while the deletion counters stay near

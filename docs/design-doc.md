@@ -338,16 +338,17 @@ layout's `deps`, never looking below a name with the holding prefix, and tries
 holding once more. With still no room the removal fails, saying space was freed
 and the target remains; `OUT_DIR` is never deleted while visible. A failed sync
 of a directory, which guards moves, stops the removal whatever its error
-number. Every other error stops it too, and no entry is ever deleted in place,
-not even an empty one that cannot be moved.
+number. Every other error stops it too, and on that path no entry is deleted in
+place, not even an empty one that cannot be moved. The full-disk route is the
+one exception, and it deletes only rebuildable output.
 
-A holding directory is ours only with its complete marker; nothing else is
-deleted for its name. One that cannot be read is an error to every reader: the
-discovery scan is incomplete, activity is uncertain, and it is neither evidence
-nor lock. A target entry with the marker's own name is held under another, so
-it never replaces the marker. A leftover also takes its emptied target, unless
-that is a scan root, and the holding directory is removed after the identity
-files. A leftover's mount check covers the whole target.
+A holding directory is recognized only with its complete marker; nothing else
+is deleted for its name. One that cannot be read is an error to every reader:
+the discovery scan is incomplete, activity is uncertain, and it is neither
+evidence nor lock. A target entry with the marker's own name is held under
+another, so it never replaces the marker. A leftover also takes its emptied
+target, unless that is a scan root, and the holding directory is removed after
+the identity files. A leftover's mount check covers the whole target.
 
 The marker is synchronized, then the holding directory that names it, then the
 target that names the holding directory, before the first move, so that a power

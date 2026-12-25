@@ -172,10 +172,13 @@ class LeftoverReport:
         Directories deleted, or that a dry run would delete.
     failures : tuple[DeletionFailure, ...]
         Directories that could not be deleted.
+    targets : tuple[pathlib.Path, ...]
+        Target directories removed with their last holding directory.
     """
 
     removed: tuple[Path, ...] = ()
     failures: tuple[DeletionFailure, ...] = ()
+    targets: tuple[Path, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

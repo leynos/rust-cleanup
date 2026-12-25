@@ -127,6 +127,8 @@ def walk_outside_holdings(
 ) -> cabc.Iterator[tuple[Path, list[str], list[str]]]:
     """Walk the tree, setting holding directories aside instead of entering them.
 
+    The root is recognized like any directory below it.
+
     Parameters
     ----------
     root_path : pathlib.Path
@@ -147,6 +149,8 @@ def walk_outside_holdings(
     >>> list(walk_outside_holdings(Path("/nonexistent"), print, print))
     []
     """
+    if not entered_directories(root_path.parent, [root_path.name], onerror, on_holding):
+        return
     for root, dirs, files in os.walk(root_path, onerror=onerror):
         here = Path(root)
         dirs[:] = entered_directories(here, dirs, onerror, on_holding)

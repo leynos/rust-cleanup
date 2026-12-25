@@ -324,9 +324,16 @@ def test_an_injected_deleter_gets_no_real_deletion_behind_it(
     before = sorted(target.rglob("*"))
     calls: list[tuple[Path, bool]] = []
 
-    def record(directory: Path, *, take_target: bool) -> None:
-        """Note what would be deleted."""
+    def record(directory: Path, *, take_target: bool) -> bool:
+        """Note what would be deleted.
+
+        Returns
+        -------
+        bool
+            That no target went.
+        """
         calls.append((directory, take_target))
+        return False
 
     outcome = inert_sweep(
         tmp_path,

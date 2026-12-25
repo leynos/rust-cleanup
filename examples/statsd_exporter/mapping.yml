@@ -90,6 +90,11 @@ mappings:
     help: "Candidate directories deleted, or planned in a dry run."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.holdings"
+    name: "rust_cleanup_${1}_holdings_total"
+    help: "Holding directories of stopped removals finished by one operation."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.failed"
     name: "rust_cleanup_${1}_failed_total"
     help: "Deletions and inspections that failed during one operation."

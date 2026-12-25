@@ -58,7 +58,7 @@ class LeftoverDeleter(typ.Protocol):
     :class:`~rust_cleanup.errors.CleanupError` or :class:`OSError`.
     """
 
-    def __call__(self, holding: Path, /, *, take_target: bool) -> None:
+    def __call__(self, holding: Path, /, *, take_target: bool) -> bool:
         """Delete the holding directory ``holding``.
 
         Parameters
@@ -67,6 +67,11 @@ class LeftoverDeleter(typ.Protocol):
             Holding directory with a complete marker.
         take_target : bool
             Whether an emptied target goes too; never true for a scan root.
+
+        Returns
+        -------
+        bool
+            Whether the target was removed.
         """
         ...
 
