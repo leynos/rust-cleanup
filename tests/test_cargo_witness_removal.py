@@ -240,7 +240,9 @@ def _build_status(crate: support.Crate) -> tuple[int, bool]:
         Cargo's exit status, and whether it could not find the generated file.
     """
     status, output = crate.finish(*removal.BUILD)
-    return status, bool(re.search(r"couldn't find file `[^`\n]*/out/gen\.rs`", output))
+    return status, bool(
+        re.search(r"couldn't (?:read|find file) `[^`\n]*/out/gen\.rs`", output)
+    )
 
 
 @support.ROWS
