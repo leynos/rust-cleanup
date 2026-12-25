@@ -254,8 +254,8 @@ Tests script the ports instead of patching module attributes.
   tests snapshot a table linking to the processes they made, so the host's
   other builds do not reach them. `exit_retry.py` has the detector look again,
   from the beginning, at a process that could not be inspected and has no `cwd`
-  link or no memory, and `may_have_named_more` refuses an empty reading from a
-  process without memory until every thread has ended; its `PAUSES` bound what
+  link or no memory (`proc_inspection` fails an empty command line from a
+  process without memory until every thread has ended); its `PAUSES` bound what
   one snapshot waits, and `snapshot` takes the `sleep` a test replaces.
 - `LeaseInspector` and `LeaseGuard` (`reclaim.py`) separate read-only
   inspection from exclusive acquisition, `TreeLease` owns one held lease, and

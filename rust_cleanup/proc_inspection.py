@@ -26,6 +26,7 @@ from pathlib import Path
 
 from rust_cleanup.cargo_settings import option_values
 from rust_cleanup.errors import CleanupError
+from rust_cleanup.exit_retry import lacks_memory
 from rust_cleanup.path_containment import any_overlaps, any_within
 from rust_cleanup.path_resolution import resolve_argument
 from rust_cleanup.proc_exit import Liveness, judge_process
@@ -233,7 +234,7 @@ def _resolve_output(value: str, cwd: Path) -> Path:
 
 
 def _read_environment(process: Path, command_line: bytes) -> bytes | None:
-    """Read one process's environment, tolerating the ``execve`` window.
+    """Read one process's environment, telling ``execve`` from an exit.
 
     ``execve`` clears a process's argument and environment areas in one
     operation. A process caught being replaced therefore reports an empty
@@ -247,25 +248,37 @@ def _read_environment(process: Path, command_line: bytes) -> bytes | None:
     different fact - the process is there and what it names is unknown - so it
     stays uncertain.
 
+    A process with no memory is not in ``execve``. A main thread exiting while
+    its workers run shows the same empty command line, and the workers hold the
+    arguments never seen, so it counts only once every thread has ended, and
+    then the process holds nothing, as one whose ``cwd`` is gone does.
+
     Returns
     -------
     bytes | None
         The environment block, an empty block when the process was caught
-        mid-replacement, or ``None`` when the process exited.
+        mid-replacement, or ``None`` when the process exited or every thread of
+        it has ended.
 
     Raises
     ------
     ProcInspectionError
-        If the command line is intact but the environment cannot be read.
+        If the command line is intact but the environment cannot be read, or
+        the process has no memory and is not established as ended.
     """
     try:
-        return (process / "environ").read_bytes()
+        environment = (process / "environ").read_bytes()
     except FileNotFoundError:
         return None
     except OSError as error:
         if command_line:
             raise ProcInspectionError from error
-        return b""
+        environment = b""
+    if command_line or not lacks_memory(process):
+        return environment
+    if judge_process(process, memory_gone=True) is Liveness.ENDED:
+        return None
+    raise ProcInspectionError
 
 
 def _named_outputs(arguments: list[str], environment: bytes) -> list[str]:
@@ -324,7 +337,7 @@ def read_process_location(
     ended (:mod:`rust_cleanup.proc_exit`). Any other unreadable entry
     leaves the process uninspectable too, except that an unreadable
     environment beside an empty command line is the ``execve`` window and
-    contributes no output.
+    contributes no output, provided the process still has its memory.
 
     Parameters
     ----------

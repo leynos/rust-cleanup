@@ -225,7 +225,8 @@ def test_a_build_that_has_lost_its_memory_is_read_again(
 ) -> None:
     """``do_exit()`` drops the memory before the directory and the files.
 
-    Once every thread has ended, the empty command line is the whole story.
+    Once every thread has ended, the process holds nothing, whatever its
+    directory still reads.
     """
     process = _building(tmp_path, *[support.Thread()] * workers)
     _refuse_environ(monkeypatch, lambda: _lose_memory(process))
@@ -240,7 +241,7 @@ def test_a_build_that_has_lost_its_memory_is_read_again(
     assert not detector.uncertain, "an exit under way kept every target"
     assert pauses == [0.0], f"not settled at the first fresh look: {pauses}"
     target = tmp_path / "work" / "target"
-    assert detector.detect(target) is BuildStatus.ACTIVE, "its directory was lost"
+    assert detector.detect(target) is BuildStatus.FREE, "an ended build held on"
 
 
 @pytest.mark.parametrize(
@@ -265,6 +266,36 @@ def test_an_empty_command_line_is_not_taken_from_a_leader_with_live_workers(
 
     assert detector.uncertain, "arguments never read were taken for none"
     assert pauses == list(exit_retry.PAUSES), f"not given the bound: {pauses}"
+
+
+def test_a_reading_finished_before_the_memory_went_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Arguments and environment were both read: nothing was missed."""
+    process = _building(tmp_path, support.Thread())
+    real = Path.read_bytes
+
+    def read_then_exit(path: Path) -> bytes:
+        """Lose the memory once ``environ`` has been read.
+
+        Returns
+        -------
+        bytes
+            What the file held.
+        """
+        content = real(path)
+        if path.name == "environ":
+            _lose_memory(process)
+        return content
+
+    monkeypatch.setattr(Path, "read_bytes", read_then_exit)
+
+    detector, pauses = _snapshot(process.parent)
+
+    assert not detector.uncertain, "a complete reading was thrown away"
+    assert not pauses, f"the snapshot waited: {pauses}"
+    target = tmp_path / "work" / "target"
+    assert detector.detect(target) is BuildStatus.ACTIVE, "its directory was lost"
 
 
 def test_a_live_build_that_refuses_its_environment_stays_uncertain(
