@@ -160,6 +160,36 @@ def _remove_first(profile: Path, names: list[str], count: int, inside: str) -> N
     assert sum(not (profile / n).exists() for n in names) == count, "not that prefix"
 
 
+def _own_directories(profile: Path, unit: removal.Unit) -> list[Path]:
+    """List the directories only this unit uses, the deepest first.
+
+    A legacy unit owns the entry under a shared directory that holds a member;
+    a per-unit one owns its hash directory. Shared directories stay.
+
+    Returns
+    -------
+    list[Path]
+        Those that are still directories.
+    """
+    if unit.fingerprint.name == "fingerprint":
+        roots = {unit.fingerprint.parent}
+    else:
+        parts = [member.relative_to(profile).parts for member in unit.members]
+        roots = {profile / p[0] / p[1] for p in parts if len(p) > 2}
+    found = [d for r in roots for d in (r, *r.rglob("*")) if d.is_dir()]
+    return sorted(found, key=lambda d: (-len(d.parts), d))
+
+
+def _assert_recovered(
+    crate: support.Crate, command: tuple[str, ...], unit: removal.Unit, after: str
+) -> None:
+    """Require a passing build, and nothing missing beyond what is recorded."""
+    assert removal.builds(crate, command), f"{unit.kind} after {after}"
+    lost = {removal.pattern(m, unit) for m in unit.members if not m.is_file()}
+    recorded = support.EVERY_ROW["partial_removal"]["absent_after_a_passing_build"]
+    assert lost <= set(recorded), f"{unit.kind} after {after}: {lost - set(recorded)}"
+
+
 @COMMANDS
 @support.ROWS
 def test_every_prefix_the_protocol_leaves_is_recovered(
@@ -177,15 +207,19 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
                 removal.restore(crate, saved)
                 _remove_first(profile, names, count, inside)
 
-                assert removal.builds(crate, command), f"{unit.kind} after {count}"
+                _assert_recovered(crate, command, unit, f"{count} files")
 
-            # The last step of a complete removal: its directories, once empty.
-            removal.restore(crate, saved)
-            _remove_first(profile, names, len(names), inside)
-            for directory in sorted({p.parent for p in unit.members}, reverse=True):
-                if not any(directory.iterdir()):
+            # A removal can also stop between two of the emptied directories.
+            gone, emptied = 0, 1
+            while gone < emptied:
+                gone += 1
+                removal.restore(crate, saved)
+                _remove_first(profile, names, len(names), inside)
+                directories = _own_directories(profile, unit)
+                emptied = len(directories)
+                for directory in directories[:gone]:
                     directory.rmdir()
-            assert removal.builds(crate, command), f"{unit.kind} without directories"
+                _assert_recovered(crate, command, unit, f"{gone} directories")
 
 
 @support.ROWS

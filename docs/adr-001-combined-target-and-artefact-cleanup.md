@@ -375,8 +375,12 @@ something does.
 **Witnessed order.** Members are removed in path order, outputs before
 fingerprint files, a link group together at the place of its first name. On
 every certified row, for every eligible unit, an ordinary build recovered after
-each removal in that order, and after its emptied directories were removed. Any
-other order is unwitnessed.
+each file removal in that order and after each directory removal, and nothing
+stayed missing beyond the files named below. Directories go after the files,
+deepest first, and only the unit's own: its fingerprint and build directories
+(legacy) or its hash directory (per-unit), with what is below them. Directories
+that units share, the per-unit `build/<package>/` among them, stay even when
+empty. Any other order is unwitnessed.
 
 **Witnessed kinds.** On Linux, on every certified row, a unit of each of these
 kinds recovered from the loss of any one of its files: `lib` (including

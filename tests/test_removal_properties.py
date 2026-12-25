@@ -54,14 +54,15 @@ def _intrude(unit: Path, name: str, action: str) -> None:
     clock.touch()
     while clock.stat().st_ctime_ns <= before.st_ctime_ns:
         clock.touch()
-    if action == "link":
-        (unit.parent / "outside").hardlink_to(path)
-    elif action == "replace":
-        (unit.parent / "new").write_text("newer", "utf-8")
-        (unit.parent / "new").replace(path)
-    else:
-        path.write_text("other", "utf-8")
-        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    match action:
+        case "link":
+            (unit.parent / "outside").hardlink_to(path)
+        case "replace":
+            (unit.parent / "new").write_text("newer", "utf-8")
+            (unit.parent / "new").replace(path)
+        case _:
+            path.write_text("other", "utf-8")
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 
 def _run(

@@ -133,12 +133,23 @@ def test_a_replacement_after_the_member_check_is_removed(
     assert not output.exists(), "the replacement survived"
 
 
+def _linked(profile: Path, unit: harness.HeldUnit) -> dict:
+    """Give the output a second name in the unit, and list the unit.
+
+    Returns
+    -------
+    dict
+        The manifest, with the link group in it.
+    """
+    os.link(profile / "unit/output", profile / "unit/twin")
+    return harness.manifest(unit.directory)
+
+
 def test_linked_members_are_removed_together(
     profile: Path, unit: harness.HeldUnit
 ) -> None:
     """Our own unlink moves the other name's change time; that is no intruder."""
-    os.link(profile / "unit/output", profile / "unit/twin")
-    members = harness.manifest(unit.directory)
+    members = _linked(profile, unit)
     _later_tick(profile / "unit/output", members["output"])
 
     assert sorted(harness.remove_members(unit, members)) == ["output", "twin"], "left"
@@ -207,8 +218,7 @@ def test_an_outside_link_made_inside_the_window_is_not_seen(
     profile: Path, unit: harness.HeldUnit
 ) -> None:
     """After the group check, later names are not held to their change time."""
-    os.link(profile / "unit/output", profile / "unit/twin")
-    members = harness.manifest(unit.directory)
+    members = _linked(profile, unit)
 
     def uplift(stage: str, name: str) -> None:
         """Link the inode outside the unit, after the group was checked."""

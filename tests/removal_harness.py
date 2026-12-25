@@ -143,7 +143,7 @@ def _link_groups(members: dict[str, Identity], last: cabc.Set[str]) -> list[list
     for name in sorted(members, key=last.__contains__):
         recorded = members[name]
         groups.setdefault((recorded.device, recorded.inode), []).append(name)
-    spans = any(0 < len(last.intersection(g)) < len(g) for g in groups.values())
+    spans = any(0 < len(last & set(g)) < len(g) for g in groups.values())
     return [] if spans else list(groups.values())
 
 

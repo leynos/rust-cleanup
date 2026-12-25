@@ -228,10 +228,9 @@ Approved by the desk under delegated authority, 2026-12-24.
 ## Outcomes & retrospective
 
 All three milestones are complete. Five Cargo versions have certified rows,
-1.94.1 is shown unsupported, and 398 witness cases pass with 2 skipped by
+1.94.1 is shown unsupported, and 413 witness cases pass with 2 skipped by
 design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
-runs on the pull request. Test and harness code is about 1,610 net lines,
-within D11.
+runs on the pull request. Test and harness code is 1,944 net lines, within D13.
 
 ## Context and orientation
 
