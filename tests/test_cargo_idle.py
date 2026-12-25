@@ -30,6 +30,10 @@ IDLE = [
     ("login",),
     ("+stable", "--version"),
     ("--color", "never", "--list"),
+    ("-vV",),
+    ("-Vv",),
+    ("-vh",),
+    ("-qC", ".", "-V"),
 ]
 BUSY_OR_UNKNOWN = [
     ("cargo",),
@@ -39,6 +43,9 @@ BUSY_OR_UNKNOWN = [
     ("cargo", "build", "--help"),
     ("cargo", "nextest", "--version"),
     ("cargo", "other"),
+    ("cargo", "-C.", "-ZhV", "build"),
+    ("cargo", "-ZhV", "build"),
+    ("cargo", "-C./V", "build"),
     ("make", "--version"),
     ("make", "help"),
 ]
@@ -159,3 +166,4 @@ def test_the_launcher_starts_it_without_a_lease_or_a_log_line(
 
     assert (status, started) == (0, [["cargo", "--version"]]), "it did not start"
     assert not journal.exists(), "a log line was written"
+    assert not (tmp_path / "state" / "rust-cleanup").exists(), "a lease was taken"

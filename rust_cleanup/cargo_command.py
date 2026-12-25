@@ -31,9 +31,10 @@ _LONG_VALUE_OPTIONS = frozenset({
 })
 _SHORT_VALUE_OPTIONS = frozenset("CZ")
 _SHORT_FLAGS = frozenset("vqVh")
-# The closed set of commands that compile nothing: these global flags, and these
-# builtin subcommands.
-_IDLE_FLAGS = frozenset({"-V", "--version", "--list", "-h", "--help"})
+# The closed set of commands that compile nothing: these global flags, alone or
+# in a cluster, and these builtin subcommands.
+_IDLE_SHORT_FLAGS = frozenset("Vh")
+_IDLE_LONG_FLAGS = frozenset({"--version", "--list", "--help"})
 _IDLE_SUBCOMMANDS = frozenset({"version", "help", "search", "new", "init", "login"})
 
 
@@ -46,17 +47,21 @@ class _GlobalWords(typ.NamedTuple):
         Position of the subcommand, or ``None`` when only options were given.
     chdirs : tuple[str, ...]
         Every raw ``-C`` value, in order.
+    idle : bool
+        Whether a flag among them makes Cargo compile nothing.
     """
 
     subcommand: int | None
     chdirs: tuple[str, ...]
+    idle: bool
 
 
 class _Option(typ.NamedTuple):
-    """One global option word: the words it spans, and any ``-C`` value."""
+    """One global option word: its span, ``-C`` value, and idle flag."""
 
     width: int
     chdir: str | None = None
+    idle: bool = False
 
 
 def _global_words(arguments: cabc.Sequence[str]) -> _GlobalWords:
@@ -65,7 +70,8 @@ def _global_words(arguments: cabc.Sequence[str]) -> _GlobalWords:
     Returns
     -------
     _GlobalWords
-        The subcommand's position and every directory change.
+        The subcommand's position, every directory change, and whether a flag
+        compiles nothing.
 
     Raises
     ------
@@ -75,15 +81,17 @@ def _global_words(arguments: cabc.Sequence[str]) -> _GlobalWords:
     words = list(arguments)
     chdirs: list[str] = []
     index = 0
+    idle = False
     while index < len(words) and words[index] != "--":
         word = words[index]
         if not word.startswith(("-", "+")):
-            return _GlobalWords(index, tuple(chdirs))
+            return _GlobalWords(index, tuple(chdirs), idle)
         option = _read_option(words, index)
         if option.chdir is not None:
             chdirs.append(option.chdir)
+        idle = idle or option.idle
         index += option.width
-    return _GlobalWords(None, tuple(chdirs))
+    return _GlobalWords(None, tuple(chdirs), idle)
 
 
 def _read_option(words: list[str], index: int) -> _Option:
@@ -95,7 +103,7 @@ def _read_option(words: list[str], index: int) -> _Option:
     Returns
     -------
     _Option
-        Its width and directory change.
+        Its width, directory change, and idle flag.
     """
     word = words[index]
     if word.startswith("+"):
@@ -107,7 +115,9 @@ def _read_option(words: list[str], index: int) -> _Option:
         return _Option(1, value if name == "--chdir" else None)
     if name == "--chdir":
         return _Option(2, option_value(words, index, name))
-    return _Option(2 if name in _LONG_VALUE_OPTIONS else 1)
+    if name in _LONG_VALUE_OPTIONS:
+        return _Option(2)
+    return _Option(1, idle=name in _IDLE_LONG_FLAGS)
 
 
 def _read_cluster(words: list[str], index: int) -> _Option:
@@ -116,7 +126,7 @@ def _read_cluster(words: list[str], index: int) -> _Option:
     Returns
     -------
     _Option
-        Its width and directory change.
+        Its width, directory change, and idle flag.
 
     Raises
     ------
@@ -124,6 +134,7 @@ def _read_cluster(words: list[str], index: int) -> _Option:
         If a letter is unknown, or ``C`` or ``Z`` has no value.
     """
     word = words[index]
+    idle = False
     for position, letter in enumerate(word[1:], start=1):
         if letter in _SHORT_VALUE_OPTIONS:
             attached = word[position + 1 :]
@@ -132,14 +143,16 @@ def _read_cluster(words: list[str], index: int) -> _Option:
                 if attached
                 else option_value(words, index, f"-{letter}")
             )
-            return _Option(1 if attached else 2, value if letter == "C" else None)
+            width = 1 if attached else 2
+            return _Option(width, value if letter == "C" else None, idle)
         if letter not in _SHORT_FLAGS:
             msg = (
                 f"unknown short option -{letter} in {word!r}; refusing to guess "
                 "where Cargo's subcommand is"
             )
             raise LeaseIdentityError(msg)
-    return _Option(1)
+        idle = idle or letter in _IDLE_SHORT_FLAGS
+    return _Option(1, idle=idle)
 
 
 def _cargo_subcommand(arguments: cabc.Sequence[str]) -> str | None:
@@ -157,15 +170,16 @@ def _cargo_subcommand(arguments: cabc.Sequence[str]) -> str | None:
 def _builds_nothing(arguments: cabc.Sequence[str]) -> bool:
     """Report whether Cargo's arguments select a command that compiles nothing.
 
-    A flag counts only before the subcommand, where it is Cargo's own.
+    A flag counts only before the subcommand, where it is Cargo's own, and
+    never as part of an option's value.
 
     Returns
     -------
     bool
         Whether the invocation is in the closed set.
     """
-    index = _global_words(arguments).subcommand
-    before = arguments if index is None else arguments[:index]
-    if _IDLE_FLAGS.intersection(before):
+    words = _global_words(arguments)
+    if words.idle:
         return True
+    index = words.subcommand
     return index is not None and arguments[index] in _IDLE_SUBCOMMANDS
