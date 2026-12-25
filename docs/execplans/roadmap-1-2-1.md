@@ -226,15 +226,18 @@ Approved by the desk under delegated authority, 2026-12-24.
   parents opened by handle with its directed test.
 - D15. (2026-12-25, desk) Accepted deviation. Counted against `main`, which is
   the base since roadmap 1.1.2 merged, excluding this file: 19 files (limit
-  14); 9 net lines of production code (limit 40); 2,075 of test and harness
-  code (limit 2,100); 241 of data, configuration and workflow files (limit
-  250); and 214 of other documentation (limit 120). The files and documentation
+  14); 9 net lines of production code (limit 40); 2,145 of test and harness
+  code (limit 2,175); 241 of data, configuration and workflow files (limit
+  250); and 219 of other documentation (limit 120). The files and documentation
   overruns come from what review asked for after approval: ADR 001 amendment A3
   and its design and roadmap text, and test modules split by what they witness.
   Mount protection is already in `main` and is not in these figures.
 - D16. (2026-12-25, desk) The test limit is 2,100 net lines, for the fourth
   assessment: two directed tests, one component-wise helper, and `identity()`
   and the lock opens going through handles.
+- D17. (2026-12-25, desk) The test limit is 2,175 net lines, for the fifth
+  assessment: the build script witness with its control, and the fixes from
+  reading each witness and harness test against its claim.
 - While 1.1.2 was unmerged, the diff against its branch also held `main`'s mount
   protection (#81). It left the diff when 1.1.2 merged; D15 counts against
   `main`.
@@ -244,7 +247,7 @@ Approved by the desk under delegated authority, 2026-12-24.
 All three milestones are complete. Five Cargo versions have certified rows,
 1.94.1 is shown unsupported, and 413 witness cases pass with 2 skipped by
 design. Nothing consumes `CERTIFIED_LOCKS` until roadmap 3.1.1. The CI workflow
-runs on the pull request. Test and harness code is 2,075 net lines, within D16.
+runs on the pull request. Test and harness code is 2,145 net lines, within D17.
 
 ## Context and orientation
 
