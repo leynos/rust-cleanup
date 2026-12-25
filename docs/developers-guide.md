@@ -42,6 +42,27 @@ boundaries and [Users' guide](users-guide.md) for cleanup policy and usage.
 
 This guide explains the contributor workflow for rust-cleanup.
 
+## Symbolic contracts
+
+`make verify-contracts` searches the contracts under `tests/contracts/` with
+CrossHair. It is not part of `make test` or `make all`. It builds its own
+environment at the project baseline, Python 3.14, in `.tools/verify-venv`,
+because verdicts depend on the interpreter.
+
+`scripts/verify_contracts.py` exits 0 only when every required claim is
+reported "Confirmed over all paths" and every control is rejected, 1 for a
+counterexample, and 2 for anything unverified: an inconclusive or missing
+report, a skipped target, a tool failure, or a wall-clock limit reached.
+
+A new contract needs an entry in the runner's `MANIFEST`. A harness module
+imports every annotated type at run time, because CrossHair silently skips a
+function whose annotations it cannot resolve.
+
+Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
+before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,
+`exit_watermark`, `is_eligible`, or `is_recovered`, to a harness, or to the
+`crosshair-tool` or `z3-solver` pin. Nothing runs it on a push or a schedule.
+
 ## Static analysis exceptions
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
@@ -59,6 +80,10 @@ removing them changes test behaviour. Methods decorated with `@rule` or
 `@initialize` are also excepted, because Hypothesis calls them by way of those
 decorators; an undecorated unused method beside them is still reported. Other
 test helpers remain checked.
+
+Vulture skips `tests/contracts/`, whose functions CrossHair calls, not Python.
+`tests/test_verify_contracts.py` requires the runner's manifest to name every
+one of them.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
