@@ -1,19 +1,42 @@
-"""Contract check for the scheduled mutation-testing caller workflow.
+"""Contract checks for the scheduled mutation-testing run.
 
 mutmut 3.6.0 and 3.7.0 read the pytest-internal ``Node._nodeid`` slot, which
 pytest 9.2 removed in favour of the ``nodeid`` property. The baseline run then
 fails before any mutant is tested. mutmut 3.8.1 and later read ``nodeid``, so
 the caller must override the shared workflow's 3.6.0 default until that default
 moves on (https://github.com/leynos/rust-cleanup/issues/50).
+
+mutmut also runs the suite from a copy of the tree under ``mutants/``, holding
+only what it is told to copy. A test reading anything else passes here and fails
+the scheduled baseline (https://github.com/leynos/rust-cleanup/issues/92).
 """
 
+import ast
+import tomllib
 from pathlib import Path
 
 import yaml
 
-WORKFLOW = (
-    Path(__file__).resolve().parents[1] / ".github/workflows/mutation-testing.yml"
-)
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github/workflows/mutation-testing.yml"
+# Copied by mutmut whatever the configuration says.
+ALWAYS_COPIED = ("tests", "pyproject.toml", "uv.lock")
+# Top-level entries a build or a tool makes, which tests may only name in passing.
+NOT_THE_REPOSITORY = frozenset({
+    ".git",
+    ".hypothesis",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".tools",
+    ".venv",
+    "build",
+    "dist",
+    "mutants",
+    "rust_cleanup.egg-info",
+})
+# Names the tests give to files in trees of their own. None reads the
+# repository's file of that name.
+FIXTURE_NAMES = frozenset({".gitignore"})
 FIRST_MUTMUT_WITHOUT_NODEID = (3, 8, 1)
 
 
@@ -37,3 +60,48 @@ def test_mutation_caller_pins_a_mutmut_that_reads_public_nodeid() -> None:
     assert _version_tuple(str(pinned)) >= FIRST_MUTMUT_WITHOUT_NODEID, (
         "mutmut before 3.8.1 reads pytest's removed Node._nodeid"
     )
+
+
+def _named_repository_paths() -> dict[str, str]:
+    """Find every string in the tests that names something in the repository.
+
+    A path built in pieces starts from such a string, so reading below a
+    directory counts as reading all of it.
+
+    Returns
+    -------
+    dict[str, str]
+        Each path, with one test module that names it.
+    """
+    entries = {entry.name for entry in ROOT.iterdir()}
+    entries -= NOT_THE_REPOSITORY | FIXTURE_NAMES
+    named: dict[str, str] = {}
+    for module in sorted((ROOT / "tests").glob("*.py")):
+        for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+                continue
+            text = node.value
+            # Anything else is prose, which may be too long to look up.
+            if text.split("/", 1)[0] not in entries or "\n" in text:
+                continue
+            if (ROOT / text).exists():
+                named.setdefault(text.rstrip("/"), module.name)
+    return named
+
+
+def test_the_mutated_copy_holds_every_repository_path_the_tests_name() -> None:
+    """A missing one fails the scheduled baseline, after the change has merged."""
+    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    mutmut = settings["tool"]["mutmut"]
+    copied = [
+        Path(entry)
+        for entry in (*mutmut["also_copy"], *mutmut["source_paths"], *ALWAYS_COPIED)
+    ]
+
+    missing = {
+        path: module
+        for path, module in _named_repository_paths().items()
+        if not any(Path(path).is_relative_to(entry) for entry in copied)
+    }
+
+    assert not missing, f"add to tool.mutmut.also_copy in pyproject.toml: {missing}"
