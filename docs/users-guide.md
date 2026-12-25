@@ -418,7 +418,10 @@ Status 0 does not guarantee a deletion occurred or that every attempted removal
 succeeded. Review the diagnostic `failed` count and warnings. Initial usage
 failure can preserve all candidates while returning 0. A failed usage reread
 after a deletion leaves recovery unresolved and can return 3. Deletions
-completed before an error are not rolled back.
+completed before an error are not rolled back. A stopped removal that a sweep
+cannot finish is one such failure: it leaves the status unchanged, is reported
+on standard error as `Error deleting <path>: <message>`, and is counted in the
+`failed` field of the `deletion` event.
 
 ## State, locking, and scheduling
 
@@ -614,12 +617,17 @@ mount inside. Each one is reported as `Finished a stopped removal`; a dry run
 reports `Would finish a stopped removal`. One that cannot be finished is
 reported on standard error as `Error deleting <path>: <message>`, naming the
 holding directory, and is tried again by the next sweep. Outside a dry run,
-finished and failed ones are counted in `rust_cleanup_deletion_deleted_total`
-and `rust_cleanup_deletion_failed_total`. A directory of your own is left alone
-even if its name starts the same way, because a holding directory is recognized
-only by the complete marker file inside it. If a directory with that prefix or
-its marker cannot be read, the scan is incomplete: the sweep deletes nothing
-and reports the failed discovery until the directory can be read.
+finished ones are counted in `rust_cleanup_deletion_holdings_total` and failed
+ones in `rust_cleanup_deletion_failed_total`;
+`rust_cleanup_deletion_deleted_total` rises only when the target goes too. A
+dry run asks about the lease without taking it, and leaves out a leftover whose
+target is leased or cannot be asked about. A holding directory given as a scan
+root is left as it is, neither scanned nor finished, because its target lies
+outside that root. A user-created directory is left alone even if its name
+starts the same way, because a holding directory is recognized only by the
+complete marker file inside it. If a directory with that prefix or its marker
+cannot be read, the scan is incomplete: the sweep deletes nothing and reports
+the failed discovery until the directory can be read.
 
 A stop while the last directories are being removed can leave an empty target
 directory. A stop while a holding directory is being made or removed can leave
@@ -700,11 +708,14 @@ ceasing to increase, both over an interval longer than the configured schedule.
 
 Use `rust_cleanup_deletion_deleted_total` for space actually freed. Finishing a
 stopped removal frees space too, and shows in
-`rust_cleanup_deletion_holdings_total`. It is emitted only on the real
-reclamation path. The filesystem-decision `deleted` counter is not safe for
-that question: a dry run puts its planned deletions in the same field, and the
-finish record does not carry `dry_run`, so a reclamation query against it can
-report space as freed when nothing was deleted. That ambiguity is recorded in
+`rust_cleanup_deletion_holdings_total`. Both
+`rust_cleanup_deletion_deleted_total` and
+`rust_cleanup_deletion_holdings_total` are emitted only outside a dry run, by
+reclamation and by the pass that finishes stopped removals. The
+filesystem-decision `deleted` counter is not safe for that question: a dry run
+puts its planned deletions in the same field, and the finish record does not
+carry `dry_run`, so a reclamation query against it can report space as freed
+when nothing was deleted. That ambiguity is recorded in
 [ADR 003](adr-003-statsd-metrics-export.md#known-risks-and-limitations).
 
 A run of unresolved-pressure results while the deletion counters stay near
@@ -1012,8 +1023,9 @@ invocation lock; pass a path to `advisory_lock` when overlap matters.
 
 `CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
 target, and `delete_leftover(holding, *, take_target)` finishes a
-[stopped removal](#stopped-removals). If you set `delete_directory` and not
-`delete_leftover`, stopped removals are left alone.
+[stopped removal](#stopped-removals), returning whether the target was removed
+too. If a caller sets `delete_directory` and not `delete_leftover`, stopped
+removals are left alone.
 
 Discovery is a query in its own right, and it is reached through
 `rust_cleanup.discovery.scan_target_dirs`. That function always returns a
