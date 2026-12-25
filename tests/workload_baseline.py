@@ -204,6 +204,7 @@ def _measure(tree: Path, token: str) -> None:
     admit(tree, token, os.environ)
     tally = sweep_events.Tally(tree)
     tally.watch_deletion_pass()
+    tally.watch_snapshots()
     uncertain: list[int] = []
     outcomes: dict[str, int] = {}
     modes: list[str] = []
@@ -228,6 +229,7 @@ def _measure(tree: Path, token: str) -> None:
         "planning_scans": tally.planning_scans,
         "process_scans": tally.process_scans,
         "uncertain_inspections": sum(uncertain),
+        "uncertain_snapshots": tally.uncertain_snapshots,
         "status": status,
         "outcomes": outcomes,
         "modes": modes,

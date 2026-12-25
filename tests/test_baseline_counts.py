@@ -20,6 +20,7 @@ _RUN_FIELDS = {
     "planning_scans",
     "process_scans",
     "uncertain_inspections",
+    "uncertain_snapshots",
     "seconds_to_first_removal",
     "seconds_total",
     "peak_rss_kib",
@@ -38,6 +39,13 @@ from rust_cleanup import active_build, deletion_checks, reclaim
 tree, token, extra = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
 planning = sys.argv[4]
 
+uncertain = [planning == "uncertain"]
+scan = active_build.ProcActiveBuildDetector._scan
+
+def scripted(self, root):
+    scan(self, root)
+    self._uncertain = uncertain[0]
+
 def detect(self, target):
     # What planning may list besides the tree: a thread table through its
     # descriptor, or, with no name at all, the working directory.
@@ -47,17 +55,21 @@ def detect(self, target):
         os.close(descriptor)
     elif planning == "unnamed":
         os.listdir()
-    return reclaim.BuildStatus.FREE
+    return reclaim.BuildStatus.UNCERTAIN if self.uncertain else reclaim.BuildStatus.FREE
 
 def protection(self, plan, candidate):
     for _ in range(extra):
         os.listdir(candidate.path)
+    if planning == "recheck":
+        uncertain[0] = True
+        self.detector_factory()
     print("re-checked", file=sys.stderr)
     return deletion_checks.Protection("active-build", inspection_incomplete=True)
 
 deletion_checks.DeletionChecks.protection = protection
 # An uncertain reading of this host's processes would keep the target at
 # planning, and there would be no deletion pass to measure.
+active_build.ProcActiveBuildDetector._scan = scripted
 active_build.ProcActiveBuildDetector.detect = detect
 baseline.WORK = tree.parents[1]
 baseline._measure(tree, token)
@@ -91,7 +103,8 @@ def _measured(work: Path, extra: int, planning: str = "") -> dict[str, typ.Any]:
         text=True,
         timeout=60,
     )
-    assert "re-checked" in child.stderr, "the deletion pass never ran"
+    ran = "re-checked" in child.stderr
+    assert ran == (planning != "uncertain"), "the deletion pass ran, or did not"
     return json.loads(child.stdout.strip().splitlines()[-1])
 
 
@@ -131,6 +144,56 @@ def test_a_listing_that_cannot_be_placed_stops_the_measurement(
     assert "cannot place" in stopped.value.stderr, stopped.value.stderr
 
 
+@pytest.mark.parametrize(
+    ("planning", "seen"),
+    [
+        ("uncertain", {"planning": 1, "deletion": 0}),
+        ("recheck", {"planning": 0, "deletion": 1}),
+    ],
+)
+def test_an_uncertain_snapshot_is_counted_in_its_pass(
+    planning: str, seen: dict[str, int], tmp_path: Path
+) -> None:
+    """The record says why a target was kept, and at which stage."""
+    measured = _measured(tmp_path.resolve() / "work", 0, planning)
+
+    assert measured["uncertain_snapshots"] == seen, "counted elsewhere"
+
+
+def _assert_accounted(run: dict[str, typ.Any], targets: int) -> None:
+    """Require a run that swept, or says why it could not.
+
+    Nothing removed is a result only when the planning snapshot was uncertain,
+    which protects every target.
+    """
+    # 3 is pressure that the sweep could not resolve: the disk was full before
+    # the workload was written.
+    assert run["status"] in {0, 3}, "the sweep failed"
+    blind = run.get("uncertain_snapshots", {}).get("planning")
+    assert run["outcomes"].get("deleted") or blind, "nothing was removed"
+    assert sum(run["outcomes"].values()) == targets, "unaccounted"
+    assert not [k for k in run["outcomes"] if k.startswith("failed")], run
+
+
+@pytest.mark.parametrize(
+    ("snapshots", "accepted"),
+    [({"planning": 1, "deletion": 0}, True), ({"planning": 0, "deletion": 1}, False)],
+)
+def test_a_run_that_removed_nothing_needs_an_uncertain_planning_snapshot(
+    snapshots: dict[str, int],
+    accepted: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - a parameter of the case.
+) -> None:
+    """Any other run that removed nothing measured no sweep."""
+    run = {"status": 3, "outcomes": {"active-build": 2}}
+    run["uncertain_snapshots"] = snapshots
+
+    if accepted:
+        _assert_accounted(run, 2)
+        return
+    with pytest.raises(AssertionError, match="nothing was removed"):
+        _assert_accounted(run, 2)
+
+
 def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
     """A record must say what it ran on, and account for every target."""
     records = json.loads(baseline.RECORD.read_text("utf-8"))["records"]
@@ -142,10 +205,8 @@ def test_the_baseline_record_has_the_shape_the_measurement_writes() -> None:
         assert set(record["context"]) == CONTEXT_FIELDS, "context"
         assert record["repeats"] == len(record["runs"]) > 1, "repeats"
         for run in record["runs"]:
-            assert set(run) == _RUN_FIELDS, "run fields"
-            # 3 is pressure that the sweep could not resolve: the disk was full
-            # before the workload was written.
-            assert run["status"] in {0, 3}, "the sweep failed"
-            assert run["outcomes"].get("deleted"), "nothing was removed"
-            assert sum(run["outcomes"].values()) == record["targets"], "unaccounted"
-            assert not [k for k in run["outcomes"] if k.startswith("failed")], run
+            # Records made before snapshots were counted do not have them.
+            assert set(run) | {"uncertain_snapshots"} == _RUN_FIELDS, "run fields"
+            _assert_accounted(run, record["targets"])
+    for run in records[-1]["runs"]:
+        assert "uncertain_snapshots" in run, "the newest record counts snapshots"

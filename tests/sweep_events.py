@@ -12,7 +12,7 @@ import time
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import reclamation
+from rust_cleanup import active_build, reclamation
 
 _LISTINGS = {"os.scandir", "os.listdir"}
 _REMOVALS = {"os.remove", "os.rmdir", "shutil.rmtree"}
@@ -56,6 +56,9 @@ class Tally:
     planning_scans: int = 0
     process_scans: int = 0
     deleting: bool = False
+    uncertain_snapshots: dict[str, int] = dataclasses.field(
+        default_factory=lambda: {"planning": 0, "deletion": 0}
+    )
     first_removal: float | None = None
     unplaced: list[str] = dataclasses.field(default_factory=list)
 
@@ -74,6 +77,31 @@ class Tally:
                 self.planning_scans += not self.deleting
             elif self.first_removal is None:
                 self.first_removal = time.monotonic() - self.started
+
+    def watch_snapshots(self) -> None:
+        """Count, by pass, the process snapshots that could not rule a build out.
+
+        Telemetry reports only the planning snapshot, so this wraps the detector
+        both passes take theirs from.
+        """
+        taken = active_build.ProcActiveBuildDetector.snapshot
+
+        def snapshot(
+            proc_root: Path = Path("/proc"),
+        ) -> active_build.ProcActiveBuildDetector:
+            """Take one snapshot and note whether it was complete.
+
+            Returns
+            -------
+            rust_cleanup.active_build.ProcActiveBuildDetector
+                The detector, unchanged.
+            """
+            detector = taken(proc_root)
+            stage = "deletion" if self.deleting else "planning"
+            self.uncertain_snapshots[stage] += detector.uncertain
+            return detector
+
+        active_build.ProcActiveBuildDetector.snapshot = snapshot  # ty: ignore[invalid-assignment] - same signature.
 
     def watch_deletion_pass(self) -> None:
         """Mark where planning ends: when the sweep starts to carry it out."""
