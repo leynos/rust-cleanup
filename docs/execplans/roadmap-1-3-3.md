@@ -79,14 +79,18 @@ to about 600, with a quarter spare.
 
 - [x] (2026-12-25) Reconnaissance and draft plan.
 - [x] (2026-12-25) Plan approved by the desk at `b64a29d`.
-- [ ] `EP-M1` pressure semantics properties.
+- [x] (2026-12-25) `EP-M1` pressure semantics properties. All eight planted
+  faults for `INV-latch` and `INV-recover` were caught in five runs out of five
+  with the `@example` cases removed; the unfaulted copy passed. No survivor.
 - [ ] `EP-M2` ordering, eligibility and isolation properties.
 - [ ] `EP-M3` scan-root properties.
 - [ ] `EP-M4` documentation, roadmap checkbox, full gates.
 
 ## Surprises & discoveries
 
-None yet.
+- The duplication gate reports an import list that matches one in
+  `rust_cleanup/planning.py`. The test imports the `pressure` module instead;
+  no exception was added.
 
 ## Decision log
 
