@@ -1,0 +1,360 @@
+# 1.3.4 Generated properties for configuration, state and telemetry
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: DRAFT (awaiting approval)
+
+Branch: `roadmap-1-3-4`, created from `roadmap-1-2-2` at `f68e5e9`.
+
+Roadmap item: `1.3.4` in `docs/roadmap.md`.
+
+## Purpose / big picture
+
+`rust-cleanup` reads retention settings from a file and the command line,
+remembers a pressure mode for each filesystem in a JSON document, and reports
+what it did as bounded telemetry records, which it can export as StatsD metric
+lines. Each of these boundaries refuses bad input. Today they are tested mostly
+with hand-picked examples. After this task, `make test` also searches them with
+Hypothesis, a library that generates inputs and shrinks a failing one to a
+small case. A maintainer who weakens one of these refusals sees a test fail.
+The cleaner's behaviour does not change.
+
+## Constraints
+
+- Tests only. No file under `rust_cleanup/`, `scripts/`, `tests/contracts/` or
+  `.github/` changes, and no dependency or tool pin changes.
+- `tests/test_pressure_cleanup.py`, `tests/test_scan_roots.py`, and the
+  pressure, ordering and root-selection properties belong to roadmap 1.3.3.
+- Named examples and real file-system checks stay. No existing test is removed
+  or weakened.
+- The existing valid state round-trip property is not duplicated.
+- The history stays linear: nothing is merged into the branch.
+- A module holds at most 400 lines and a function takes at most four arguments.
+  A lint suppression is written `# ruff: ignore[...]`.
+- The repository is public: no host names, user names or home paths.
+
+## Tolerances (exception triggers)
+
+The comparison base is `f68e5e9`. Lines are net (additions minus deletions),
+counted with `git diff --numstat f68e5e9...HEAD`, excluding `docs/execplans/`.
+
+- Production code, scripts, workflows, configuration: any change, stop.
+- Test files: more than 6 changed or added, stop.
+- Test code: more than 600 net lines, stop.
+- Documentation: more than 5 net lines (the roadmap checkbox), stop.
+- A property that finds behaviour differing from the design or a docstring:
+  keep the shrunk case as a named test, stop on that point, and report it.
+- Three failed attempts at the same gate, stop.
+
+Survey behind the figures: the four production boundaries are `config.py` (172
+lines), `config_loading.py`, `state.py` and `statsd_lines.py` with
+`observability.py`. The nearest existing tests are
+`test_config_and_pressure.py` (263 lines), `test_state.py` (342),
+`test_statsd_lines.py` (356) and `test_observability.py` (196). The first three
+cannot take much more without passing 400, so new properties go in new modules
+of 60 to 130 lines each, with required docstrings. Roadmap 1.3.1 had to raise
+two code budgets because lint added docstrings and helpers, so the 600 includes
+about 30% contingency.
+
+## Risks
+
+- Risk: a generator rarely reaches the boundary it is meant to test. Severity:
+  medium. Likelihood: high for large integers. Mitigation: explicit `@example`
+  values at every boundary, and a planted fault for each property.
+- Risk: an oracle repeats the production rule and shares its mistake. Severity:
+  medium. Likelihood: medium. Mitigation: each generated value is labelled
+  "kept" or "refused" by the strategy that built it, or two inputs are compared
+  with each other; no test recomputes the rule.
+- Risk: per-example file writing makes a property slow under the 30-second
+  timeout. Severity: low. Likelihood: low. Mitigation: `deadline=None`, small
+  documents, default example counts.
+- Risk: roadmap 1.3.1 plans an inventory test that fails for any `@given`
+  function without a row in `docs/verification-inventory.md`. That file does
+  not exist on this branch. Severity: medium. Likelihood: high on replay.
+  Mitigation: `Outcomes & retrospective` will list each new property with what
+  it asserts and leaves uncovered, ready to copy into the inventory.
+
+## Progress
+
+- [x] (2026-12-25) Reconnaissance and draft plan.
+- [ ] Plan approved.
+- [ ] `EP-M1` configuration and state properties, with planted faults.
+- [ ] `EP-M2` telemetry properties and the `home` example, with planted faults.
+- [ ] `EP-M3` roadmap checkbox, outcomes, full gates.
+
+## Surprises & discoveries
+
+Both were seen on 2026-12-25 with CPython 3.14.10 by calling the production
+functions directly. Neither is changed by this task.
+
+- Observation: `render_statsd_lines` loses digits of a value below `0.0001`.
+  `repr` writes such a float with an exponent, and `_format_number` then
+  reformats it with six decimals: `1.2345678e-05` is written `0.000012` and
+  `1e-07` is written `0`. Its docstring says the value "is written as the
+  record carries it". `EventEmitter` rounds every counter to three places
+  first, so no record from the sweep reaches this; only a record handed
+  straight to the renderer does. Impact: the read-back property cannot hold
+  over every float. See D4.
+- Observation: a TOML value that a command-line option overrides is never
+  validated: `stale_after = 1.5` loads when `--normal-stale-after 2h` is given.
+  Design section 7.2 says invalid values fail validation before deletion. The
+  effective policy is still valid. Impact: no property asserts either behaviour
+  for an invalid shadowed value. See D5.
+
+`render_statsd_lines` also writes negative zero as `-0`. It reads back equal to
+the input and the emitter cannot produce it from a monotonic clock, so nothing
+here asserts about the sign of zero.
+
+## Decision log
+
+- D1. Decision: new modules `test_config_properties.py`,
+  `test_state_properties.py`, `test_telemetry_properties.py` (emitter),
+  `test_statsd_properties.py` (renderer) and `test_scan_root_lazy_home.py` under
+  `tests/`, and two `@example` lines in `test_statsd_lines.py`. Rationale: the
+  400-line cap, and no overlap with the 1.3.3 modules. No shared strategy
+  module is needed. Date/Author: 2026-12-25, implementer.
+- D2. Decision: built-in strategies and `st.composite` only; no state machine.
+  Rationale: none of these boundaries keeps history between calls, apart from
+  `StateStore.load` replacing what it held, which one sequence covers.
+  Date/Author: 2026-12-25, implementer.
+- D3. Decision: properties are added to passing production code, so there is no
+  failing-first stage in the usual sense. Each property is shown to fail
+  against a copy of the production code with one planted fault. Date/Author:
+  2026-12-25, implementer.
+- D4. Proposed, needs approval: the read-back property draws zero and finite
+  values from `0.0001` to `10**12`, which includes every value the emitter can
+  send; `1.2345678e-05` is kept as a named test marked `xfail(strict=True)`
+  whose reason states the truncation. A later fix turns it into a failure that
+  prompts removing the mark. The alternative is to fix `_format_number` under a
+  separate approval. Date/Author: 2026-12-25, implementer.
+- D5. Proposed, needs approval: record the shadowed-value behaviour and leave it
+  for the desk to raise separately; add no test for it. Date/Author:
+  2026-12-25, implementer.
+
+## Outcomes & retrospective
+
+Not started.
+
+## Context and orientation
+
+- `rust_cleanup/config.py`: `parse_duration(text)` turns `"90s"`, `"10m"` or
+  `"2h"` into seconds; `DEFAULT_CONFIG` holds the built-in policy.
+- `rust_cleanup/config_loading.py`: `load_config(path, cli_overrides)` overlays
+  command-line values on TOML values on the defaults, then validates: each
+  percentage is an integer from 0 to 100, each exit is below its entry, and the
+  critical entry is above the pressure entry.
+- `rust_cleanup/state.py`: `StateStore.load(warn)` reads
+  `{"version": 1, "filesystems": {"<mount>\u0000<device>": "<mode>"}}` and
+  returns `LOADED`, `ABSENT` or `MALFORMED`. One bad entry rejects the whole
+  document and leaves the store empty.
+- `rust_cleanup/observability.py`:
+  `EventEmitter.emit(operation, lifecycle, **fields)` drops a field whose name
+  or value is outside the vocabulary. A counter is a non-boolean number from 0
+  to `10**12`, rounded to three places.
+- `rust_cleanup/statsd_lines.py`: `render_statsd_lines(record)` turns a finish
+  record into metric lines and applies its own checks, so that a forged record
+  cannot add a series.
+- `rust_cleanup/roots.py`: `select_scan_roots(explicit=, configured=, home=)`
+  takes `home` as a path or as a function returning one. The command line
+  passes a function.
+
+The property inventory and mutation appendices of the roadmap 1.3.1 plan name
+four gaps this task closes: no test sends an unknown numeric field to the
+renderer; none sends exactly `10**12` to a counter; none checks the written
+text of a float with more than six decimals; and none selects default roots with
+`home` as a function. The first matters most, because that check is what stops
+a forged record widening the metric series.
+
+Skills used: `execplans`, `hypothesis`, `python-router`, `leta`.
+
+## Conformance basis
+
+- `docs/roadmap.md` task 1.3.4 and `docs/design-doc.md` sections 4, 5, 7 and
+  9.1 at `f68e5e9`. There is no separate terms of reference.
+- Roadmap 1.3.4 lists 1.3.1 as a prerequisite. Its branch is a lower layer of
+  the same stack and is not yet below this one; this plan uses only its
+  inventory text.
+- `REQ-duration`: `s`, `m` and `h` scaling holds over constructed valid input.
+- `REQ-precedence`: command line over TOML over default holds.
+- `REQ-state`: a malformed state entry invalidates the whole document.
+- `REQ-telemetry`: vocabulary, numeric bounds, booleans, non-finite values and
+  structured payloads are exercised by generated field and value combinations.
+- `REQ-independent`: assertions are independent or metamorphic.
+- `REQ-preserve`: named examples and real I/O checks stay.
+
+Trace: `REQ-duration`, `REQ-precedence`, `REQ-state` to `EP-M1`;
+`REQ-telemetry` to `EP-M2`; `REQ-independent`, `REQ-preserve` to all.
+
+Design section 9.1 is not edited: roadmap 1.3.1 rewrites its table and
+inventory in a lower layer.
+
+## Verification plan
+
+### Invariants
+
+- `INV-duration`: for a positive integer `n`, `parse_duration(f"{n}s")` is `n`;
+  `n` minutes equal `60n` seconds; `n` hours equal `60n` minutes; leading zeros
+  change nothing.
+- `INV-precedence`: for each of the seven settings, the loaded value is the
+  command-line value if given, else the TOML value if present, else the
+  default, and a shadowed (valid) TOML value has no effect.
+- `INV-state`: a document with one invalid entry at any position among valid
+  ones loads as `MALFORMED`, warns once, and leaves no mode behind, including a
+  mode loaded before.
+- `INV-emit`: an emitted record holds `operation`, `lifecycle` and exactly the
+  fields labelled "kept", and encodes as strict JSON.
+- `INV-render`: adding a field the renderer must refuse leaves its output
+  unchanged, and a refused label reads `unset`.
+- `INV-written`: a written counter or timer value reads back as the input, over
+  the domain in D4.
+
+### Axioms (trusted, not verified here)
+
+- `AXIOM-libraries`: `tomllib`, `json`, `float(text)` and Hypothesis behave as
+  documented.
+
+### Methods per obligation
+
+Each property runs in ordinary pytest under `make test`. "Planted fault" names
+the change made in a copy of `rust_cleanup/` that the property must reject.
+
+`INV-duration`, in `tests/test_config_properties.py`. The amount is drawn from
+1 to `10**9` with up to three leading zeros. The oracle compares two spellings
+of the same time. Planted faults: minutes worth 61 seconds; hours worth 60
+seconds. Not covered: rejected spellings, which the named examples sample;
+non-ASCII digits; amounts too long for `int` to read.
+
+`INV-precedence`, in the same module. A composite strategy first chooses, for
+each setting, a source: default, TOML, or command line with or without a
+different TOML value beneath it. It then builds an effective policy that obeys
+the ordering rules, holding the default settings at their defaults, so no
+example is filtered out. The oracle is that effective policy. It writes a real
+TOML file and calls `load_config`. Non-vacuity: `event()` counts show each
+source for each setting. Planted faults: command-line values applied before the
+TOML values; one TOML key mapped to another setting. Not covered: invalid
+merged policies (named examples); invalid shadowed values (D5); `[scan]`; how
+the command line builds the override mapping; choice of the configuration file.
+
+`INV-state`, in `tests/test_state_properties.py`. It draws one to five valid
+entries, and one bad value (null, boolean, number, list, object, or a string
+that is not a mode, including changed case and padding) at a drawn key and
+position. It loads the valid document first, checks one of its modes is found,
+then loads the broken one into the same store through a real file. Planted
+faults: skip the bad entry and keep the rest; keep earlier modes when
+rejecting. Not covered: a bad version or envelope and undecodable bytes (named
+examples); a non-string key, which JSON cannot carry; duplicate keys; key
+syntax, which the loader does not check.
+
+`INV-emit`, in `tests/test_telemetry_properties.py`. Each drawn field is a
+name, a value and a label "kept" or "refused" fixed by the strategy that made
+it: counters in range, at `10**12` and one past it, negative, non-finite,
+boolean, text and structured; `dry_run` with booleans and others; `outcome`,
+`mode` and `correlation` with vocabulary and other text; unknown names with any
+value. Several fields go into one record. A kept float is within `0.0005` of
+the input. Planted faults: booleans accepted as counters; upper bound `<`
+instead of `<=`; unknown names accepted; mode vocabulary check removed. Not
+covered: unknown operation or lifecycle (named example); fields named
+`operation` or `lifecycle`, which Python rejects; subclasses of the scalar
+types; the logging sink.
+
+`INV-render`, in `tests/test_statsd_properties.py`. A generated finish record
+of accepted fields is rendered; then refused additions are merged in: unknown
+field names with bounded numbers, and known counters with negative, oversized,
+non-finite, boolean, textual or structured values. The two outputs must be
+equal. Refused label values must give the same output as an absent label.
+Planted faults: `or` changed to `and` in the field-name test; the boolean check
+removed; the finiteness and bound check removed. Not covered: records that are
+not finish records or name an unknown operation (named examples); order of
+fields; the socket sink.
+
+`INV-written`, in the same module. A float with a drawn value in the D4 domain
+is written as a counter and as the duration, and `float()` of the written text
+equals it; examples include `0.1234567`. The two `@example` values `10**12` and
+`10**12 + 1` join the existing counter property. Planted faults: round to six
+decimals always; upper bound `<`. Not covered: values below `0.0001` (D4),
+exponent-free spelling over the whole domain (asserted only as "no `e`").
+
+The default-roots gap gets one example in `tests/test_scan_root_lazy_home.py`:
+`select_scan_roots` with `home` as a function returns both built-in roots under
+a real temporary directory and calls the function once. Planted fault: the
+function is not called. Not covered: a function that raises, which
+`test_cli_scan_home_errors.py` samples.
+
+No proof or symbolic search is planned: these are input checks, and roadmap
+1.3.2 owns symbolic search.
+
+### Suggested acceptance scenarios (proposed; no BDD runner here)
+
+```gherkin
+Feature: Bounded boundaries refuse generated bad input
+  Scenario: One bad state entry discards the document
+    Given a loaded state document
+    When a document with one invalid entry is loaded
+    Then it is reported malformed and no mode remains
+  Scenario: A forged field cannot add a metric series
+    Given a finish record
+    When an unknown numeric field is added
+    Then the rendered lines do not change
+```
+
+## Plan of work
+
+`EP-M1` adds the configuration and state modules. `EP-M2` adds the two
+telemetry modules, the two examples and the `home` test. `EP-M3` ticks roadmap
+1.3.4 and completes this plan.
+
+For planted faults, copy `rust_cleanup/` to a directory outside the worktree,
+change one line in the copy, and run the one test module with that directory
+first on `PYTHONPATH`. Before trusting a result, check that
+`rust_cleanup.__file__` resolves into the copy and that the module passes
+against an unchanged copy. No tracked file is edited. Record each fault and the
+failing test here.
+
+## Milestones and plateaus
+
+- `EP-M1`: configuration and state properties pass and reject their faults.
+  Conformance: no production change. Recovery: revert the commit. Remaining:
+  telemetry, `home`, documents. Compatibility: none.
+- `EP-M2`: telemetry properties and the `home` example likewise. Recovery:
+  revert. Remaining: documents. Compatibility: none.
+- `EP-M3`: roadmap ticked, plan complete. Compatibility: none.
+
+## Concrete steps
+
+Working directory: the repository root.
+
+```plaintext
+Focused:  uv run pytest tests/test_config_properties.py   -> all pass
+Fault:    PYTHONPATH=<copy> uv run pytest <module>        -> the property fails
+Gates:    make fmt check-fmt lint typecheck markdownlint nixie audit test
+```
+
+Gates run one at a time, in that order, with four test workers.
+
+## Validation and acceptance
+
+- `make test` passes, with the one strict expected failure of D4.
+- Each planted fault above makes its named property fail.
+- `git diff --stat f68e5e9...HEAD` shows only `tests/`, `docs/roadmap.md` and
+  this plan.
+
+## Idempotence and recovery
+
+Every command can be repeated. Fault copies live outside the worktree and can
+be deleted at any time.
+
+## Artefacts and notes
+
+Fault-run logs are kept in the repository's scratch sidecar and expire; the
+results are recorded here.
+
+## Interfaces and dependencies
+
+No new interface or dependency.
+
+## Revision note
+
+- 2026-12-25: first draft.
