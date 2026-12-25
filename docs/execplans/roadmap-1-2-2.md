@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 600     | 2,000   |
+| Test and harness | 600     | 2,100   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -299,6 +299,8 @@ Desk decisions, 2026-12-24.
   multi-threaded linker caught mid-exit had lost its working directory and was
   not yet judged ended. It is one observation, not a proven cause of the
   unrecorded run.
+- D27. (2026-12-25, desk) The `EP-M2` test limit is 2,100 net lines: closing
+  the fifth assessment, with the per-pass snapshot count, came to 2,053.
 
 ## Outcomes & retrospective
 
