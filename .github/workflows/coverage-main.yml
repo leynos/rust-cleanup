@@ -49,7 +49,7 @@ jobs:
 
 
       - name: Generate coverage
-        uses: leynos/shared-actions/.github/actions/generate-coverage@ec1432aa6fa5379b2dd8f4b3402fd5b250a597bd
+        uses: leynos/shared-actions/.github/actions/generate-coverage@124e252701c3fe8be910f79924f465a2e4cf401b
         with:
           output-path: coverage.xml
           format: cobertura
@@ -59,6 +59,9 @@ jobs:
           # ratchet measures: the shipped package only.
           python-source: rust_cleanup
           with-ratchet: 'true'
+          # Keep the plain ratchet: the default floor of 85 would let coverage
+          # here fall to 85%.
+          ratchet-floor: '0'
 
 
       - name: Check CodeScene credential
