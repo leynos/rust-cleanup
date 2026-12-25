@@ -614,10 +614,11 @@ proofs.[^verification]
 
 | Invariant                                                                             | Mechanism and existing evidence                                                                                                                   | Unchecked boundary                                        |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; generated lists of repeated, nested, and disjoint paths in `test_scan_roots.py`.                                   | Arbitrary mount mutation during selection.                |
+| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; `test_scan_roots.py` and, for order and absorption, `test_scan_root_properties.py`.                                | Arbitrary mount mutation during selection.                |
 | An incomplete scan cannot drive deletion or state saving.                             | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                                   | Every possible real permission and I/O failure schedule.  |
 | A failing guard preserves the candidate and names the first reason.                   | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                        | Mutation after the last check.                            |
-| Pressure transitions return a known mode and a positive cutoff.                       | Generated utilization sequences in `test_config_and_pressure.py`; finite cases cover default hysteresis boundaries.                               | Exhaustive arbitrary custom-threshold sequences.          |
+| Modes latch between watermarks, and reclamation stops only strictly below one.        | Generated thresholds and sweep sequences in `test_pressure_properties.py`; named default boundary cases.                                          | Failed readings and deletions over sequences.             |
+| A plan holds only stale targets, oldest first; filesystems are separate.              | `test_planning_properties.py` and `test_sweep_isolation_properties.py`.                                                                           | Locks and builds; real mount points.                      |
 | Distinct generated filesystem identities retain their modes after saving and loading. | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                      | Power-loss durability on every filesystem implementation. |
 | Dry runs delete no targets and save no state.                                         | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                                   | Absence of lock-file side effects is not an invariant.    |
 | Structured events contain only accepted fields and bounded values.                    | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                               | Privacy of human-readable diagnostics.                    |
@@ -1570,7 +1571,7 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
               [StatsD export](../rust_cleanup/metrics.py),
               [series derivation](../rust_cleanup/statsd_lines.py), and
               [ADR 003](adr-003-statsd-metrics-export.md).
-[^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
+[^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [pressure properties](../tests/test_pressure_properties.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
                  [oldest-first properties](../tests/test_pressure_cleanup.py),
                  and [deletion guard contracts](../tests/test_reclamation.py).
 

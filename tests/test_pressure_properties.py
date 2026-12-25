@@ -174,7 +174,8 @@ def _expected_run(
         below the mode's exit percentage, and whether there was such a reading.
         Normal mode has no watermark, so it deletes every stale target.
         The order is borrowed from ``candidate_order``, so this cannot see an
-        ordering fault; ``test_planning_properties.py`` pins the order.
+        ordering fault. The plan order is pinned by
+        ``test_a_plan_holds_exactly_the_stale_targets_in_a_total_order``.
     """
     stale = sorted(
         (

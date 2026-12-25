@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: BLOCKED (test-code tolerance exceeded; awaiting the desk)
+Status: COMPLETE
 
 Branch: `roadmap-1-3-3`, created from `f68e5e9`. It is one layer of a stack of
 pull requests and is replayed later with `f68e5e9` as the excluded boundary, so
@@ -44,7 +44,7 @@ Net lines are additions minus deletions.
 
 - Files: more than 11, stop and escalate.
 - Production code, configuration or lock file: any change, stop and escalate.
-- Test code: more than 750 net lines.
+- Test code: more than 1,170 net lines (raised from 750; D6 and D8).
 - Documentation: more than 60 net lines.
 - Attempts: three failed attempts at one gate, stop and escalate.
 - Run time: if the new properties add more than 20 seconds of CPU time to the
@@ -69,7 +69,7 @@ to about 600, with a quarter spare.
 - Risk: task 1.3.1 adds a test that every `@given` function has a row in its
   inventory. That branch lies below this one in the stack. Severity: medium.
   Likelihood: high. Mitigation: the rows to add are listed under
-  `Interfaces and dependencies`, to be applied when this branch is replayed.
+  `Outcomes & retrospective`, to be applied when this branch is replayed.
 - Risk: documentation hunks conflict with tasks 1.3.1 and 1.3.4. Severity: low.
   Likelihood: medium. Mitigation: keep them to the design section 9 table, one
   developers' guide paragraph and the roadmap checkbox; leave section 9.1 to
@@ -90,8 +90,9 @@ to about 600, with a quarter spare.
   of the two properties. The order property does not catch a containment check
   that looks only at the parent; the absorption property does. The absorption
   property does not catch sorting or text-prefix containment.
-- [ ] `EP-M4` documentation, roadmap checkbox, full gates. The documentation
-  edits are made and staged, not committed; stopped at D6.
+- [x] (2026-12-25) `EP-M4` documentation, roadmap checkbox, full gates.
+  Conformance check: every requirement in `Conformance basis` has its property;
+  nothing under `rust_cleanup/` changed; no dependency or interface was added.
 
 ## Surprises & discoveries
 
@@ -147,9 +148,39 @@ to about 600, with a quarter spare.
   on a loaded machine. All eight pressure faults were run again and caught five
   times out of five without `@example`.
 
+- D8 (2026-12-25): the desk accepted D6 and raised the test limit to 1,170 net
+  lines.
+- D9 (2026-12-25): the desk asked for a reason and measured time beside the
+  `too_slow` suppression. The suppression was removed instead: the property
+  passes without it and took 1.6 seconds on a loaded machine.
+
 ## Outcomes & retrospective
 
-Not yet complete.
+Seven properties in four modules now check the pressure policy, plan order,
+filesystem isolation and scan-root selection against rules stated apart from
+the code. Every planted fault is caught from fresh data by its property or, for
+scan roots, by one of the pair. No production defect was found.
+
+Test code came to about 1,120 net lines against an estimate of 600. The
+estimate allowed for fewer properties and too little for docstrings and
+arrangements, and the count was not taken at each milestone, so the limit was
+passed unnoticed. Count before committing each milestone.
+
+For task 1.3.1's `docs/verification-inventory.md`, when this branch is replayed
+above it: remove the row for `config_and_pressure`:
+`transition_mode_always_produces_a_valid_mode` and add these.
+
+Table: Inventory rows for the properties added here.
+
+| File and property                                                                          | Asserts                                                                                    | Uncovered                                                                    |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `pressure_properties`: `each_reading_selects_the_latched_mode`                             | Mode, cutoff and watermark follow the whole history of readings, over generated thresholds | Over 20 readings; saved state; unmeasurable readings; usage outside 0 to 100 |
+| `pressure_properties`: `sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode`   | Deletion stops strictly below the watermark; the selected mode is saved                    | Failed readings or deletions; dry runs; changes after planning; order        |
+| `planning_properties`: `a_plan_holds_exactly_the_stale_targets_in_a_total_order`           | Exactly the stale targets, oldest first then by path; unknown activity counted             | Locks, leases, builds; measuring activity; fractional timestamps             |
+| `planning_properties`: `the_order_targets_arrive_in_does_not_change_the_plan`              | Any permutation gives the same plan and reasons                                            | Order of filesystems or of discovery across roots                            |
+| `sweep_isolation_properties`: `a_filesystem_is_decided_as_if_it_were_swept_alone`          | Mode, deletions and saved mode equal those of a solo sweep                                 | Real mounts; unidentified or unmeasurable filesystems; concurrent sweeps     |
+| `scan_root_properties`: `selection_accounts_for_every_declaration_in_first_declared_order` | First-declared order, idempotence, every declaration a root or one skip                    | Missing or unreadable roots; link loops; default roots                       |
+| `scan_root_properties`: `repeats_and_descendants_declared_later_change_no_root`            | Later repeats and descendants change no root                                               | Additions outside the declared trees; changes during selection               |
 
 ## Context and orientation
 
@@ -324,11 +355,9 @@ can be rebuilt at any time, and expire with the scratch task.
 No new interface or dependency. `tests/pressure_strategies.py` and
 `tests/planner_doubles.py` are test support that task 1.3.5 may reuse.
 
-Rows for the task 1.3.1 inventory, to add at replay time: remove
-`config_and_pressure: transition_mode_always_produces_a_valid_mode` and add one
-row for each `@given` function in the four new modules, taking the assertion
-and "Does not cover" text from the invariants above.
+The rows for the task 1.3.1 inventory are under `Outcomes & retrospective`.
 
 ## Revision note
 
 - 2026-12-25: first draft.
+- 2026-12-25: implemented; test limit raised, inventory rows added.
