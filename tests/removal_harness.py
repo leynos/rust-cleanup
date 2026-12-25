@@ -242,7 +242,7 @@ def remove_members(
     """Unlink the manifest's members, outputs first, while every check passes.
 
     Members sharing an inode are a link group: every name is checked in full
-    before the first is unlinked. Our own unlink then moves the change time of
+    before the first is unlinked. The cleaner's own unlink then moves the change time of
     the others, so they are checked without it.
 
     Returns

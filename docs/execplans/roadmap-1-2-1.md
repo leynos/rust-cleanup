@@ -90,10 +90,10 @@ Counted against `roadmap-1-1-2`, excluding this file.
 
 ## Surprises & discoveries
 
-- (our own finding) With change time in the identity, unlinking one name of a
-  hard-linked pair made the other look changed. On the legacy layout the build
-  script unit holds such a pair, so an eligible kind would always have been
-  recorded `failed`. The removal witnesses deleted files directly, never
+- (implementation finding) With change time in the identity, unlinking one name
+  of a hard-linked pair made the other look changed. On the legacy layout the
+  build script unit holds such a pair, so an eligible kind would always have
+  been recorded `failed`. The removal witnesses deleted files directly, never
   through the protocol's checks, and so missed it.
 
 - (assessment) A build script run unit that loses a file under `out/` is never
@@ -258,7 +258,7 @@ runs on the pull request. Test and harness code is 2,258 net lines (D17).
 ## Context and orientation
 
 - `rust_cleanup/artefact_vocabulary.py` defines `LockSet` and
-  `lock_file_shortfall`; no certified set exists.
+  `lock_file_shortfall`; when this task started, no certified set existed.
 - `rust_cleanup/cargo_locks.py` probes `.cargo-lock` for whole-target cleanup.
   It is not the guard and is not changed.
 - `tests/cargo_fixture_support.py` writes artefacts by hand and never runs a

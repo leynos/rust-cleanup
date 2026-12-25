@@ -149,7 +149,7 @@ def _linked(profile: Path, unit: harness.HeldUnit) -> dict:
 def test_linked_members_are_removed_together(
     profile: Path, unit: harness.HeldUnit
 ) -> None:
-    """Our own unlink moves the other name's change time; that is no intruder."""
+    """The cleaner's own unlink moves the other name's change time: no intruder."""
     members = _linked(profile, unit)
     _later_tick(profile / "unit/output", members["output"])
 

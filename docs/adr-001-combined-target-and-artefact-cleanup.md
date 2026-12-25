@@ -365,14 +365,14 @@ as the recorded change time is not detected.
 
 **The window for a link group** runs from the group check to its last unlink: a
 rewrite in that time that restores size and modification time is not seen on
-the second and later names. The change time read after our own unlink is never
-recorded, which would accept such a rewrite as the new truth. A name outside
-the unit, such as an uplifted output, that another process adds or removes
-moves the change time. Before the group check that preserves the unit; inside
-the window it is not seen, and the group's remaining names are removed. Legacy
-build script units hold such a pair (`build-script-build` and its hashed name).
-A group is therefore removed whole when nothing intrudes, and may not be when
-something does.
+the second and later names. The change time read after the cleaner's own unlink
+is never recorded, which would accept such a rewrite as the new truth. A name
+outside the unit, such as an uplifted output, that another process adds or
+removes moves the change time. Before the group check that preserves the unit;
+inside the window it is not seen, and the group's remaining names are removed.
+Legacy build script units hold such a pair (`build-script-build` and its hashed
+name). A group is therefore removed whole when nothing intrudes, and may not be
+when something does.
 
 **Witnessed order.** Members are removed in path order (compared component by
 component), outputs before fingerprint files, a link group together at the

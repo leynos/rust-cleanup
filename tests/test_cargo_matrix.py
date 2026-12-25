@@ -159,8 +159,11 @@ def test_every_eligible_kind_is_built_by_a_witnessed_command() -> None:
     assert set(recorded["eligible_kinds"]) <= built, "eligible but never built"
 
 
-def test_every_recorded_observation_is_read_by_a_test() -> None:
-    """A key that no test reads would be a claim nobody checks."""
+def test_every_recorded_observation_is_named_in_a_test_module() -> None:
+    """A key that no test module subscripts would be a claim nobody checks.
+
+    This reads source text: it does not show that the value is asserted.
+    """
     sources = "".join(
         path.read_text("utf-8") for path in (ROOT / "tests").glob("test_cargo_*.py")
     )
