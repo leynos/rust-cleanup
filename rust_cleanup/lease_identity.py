@@ -16,6 +16,7 @@ unit and any ancestor that later gains a marker, which an exact-path hash alone
 cannot express.
 """
 
+import errno
 import os
 import stat
 import typing as typ
@@ -31,10 +32,60 @@ CARGO_INFO = ".rustc_info.json"
 CACHE_MARKER = "CACHEDIR.TAG"
 
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
+# Resolution failures that describe the paths themselves, not this process.
+_PATH_ERRNOS = frozenset({
+    errno.ENOENT,
+    errno.ENOTDIR,
+    errno.EISDIR,
+    errno.ELOOP,
+    errno.EACCES,
+    errno.EPERM,
+    errno.ENAMETOOLONG,
+})
 
 
 class LeaseIdentityError(CleanupError):
     """Raised when a managed invocation's lease identity cannot be resolved."""
+
+
+def describes_the_path(error: OSError) -> bool:
+    """Return whether ``error`` is about the path, not about the host.
+
+    A path that is missing, looped, forbidden or too long to exist says
+    something about the path. Any other failure, such as descriptor exhaustion
+    or an input/output error, says nothing about it, so what it names may exist
+    and be in use.
+
+    Parameters
+    ----------
+    error : OSError
+        A failure to examine or resolve a path.
+
+    Returns
+    -------
+    bool
+        ``True`` when trying again would fail in the same way.
+    """
+    return error.errno in _PATH_ERRNOS
+
+
+def host_failure(error: CleanupError) -> OSError | None:
+    """Return the operating-system failure behind ``error``, if there is one.
+
+    Parameters
+    ----------
+    error : CleanupError
+        A failure to resolve or read a path.
+
+    Returns
+    -------
+    OSError | None
+        The cause, or ``None`` when the failure describes the path itself.
+    """
+    cause = error.__cause__
+    if isinstance(cause, OSError) and not describes_the_path(cause):
+        return cause
+    return None
 
 
 def canonical_path(path: Path) -> Path:

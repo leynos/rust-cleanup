@@ -206,7 +206,7 @@ def test_assignments_after_the_env_separator_reach_cargo(tmp_path: Path) -> None
     ("arguments", "match"),
     [
         pytest.param(
-            ("env", "--", "cargo", "build", "--config", "build.target-dir='x'"),
+            ("env", "--", "cargo", "build", "--config", "nope.toml"),
             "--config",
             id="config-after-env-terminator",
         ),
