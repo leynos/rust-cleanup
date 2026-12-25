@@ -89,6 +89,7 @@ class Outcome:
     lines: tuple[str, ...]
 
 
+_ONE, _TWO, _THREE = ((Expect.CONFIRMED,) * count for count in (1, 2, 3))
 MANIFEST = (
     Harness(
         HARNESSES / "control_contracts.py",
@@ -99,7 +100,23 @@ MANIFEST = (
     ),
     Harness(
         HARNESSES / "pressure_contracts.py",
-        (Target("watermark_only_under_pressure", (Expect.CONFIRMED,)),),
+        (
+            Target("initial_thresholds", _TWO),
+            Target("entry_from_normal", _ONE),
+            Target("entry_from_pressure", _ONE),
+            Target("entry_from_critical", _ONE),
+            Target("critical_is_held", _ONE),
+            Target("pressure_is_left", _TWO),
+            Target("cutoff_follows_mode", _ONE),
+            Target("watermark_follows_mode", _ONE),
+        ),
+    ),
+    Harness(
+        HARNESSES / "retention_contracts.py",
+        (
+            Target("eligibility_of_special_ages", _THREE),
+            Target("recovery_needs_a_reading", _ONE),
+        ),
     ),
 )
 
