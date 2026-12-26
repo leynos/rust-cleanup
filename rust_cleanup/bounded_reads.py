@@ -110,7 +110,7 @@ def opened_regular(
         File whose descriptor is opened.
     on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
         Given to ask that reading leave the access time alone; see
-        :func:`_open_read`.
+        :func:`open_without_renewal`.
 
     Yields
     ------
@@ -134,15 +134,19 @@ def opened_regular(
         _close_quietly(descriptor)
 
 
-def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -> int:
-    """Open a file for reading, without renewing its access time if asked.
+def open_without_renewal(
+    path: Path, flags: int, on_atime_renewed: cabc.Callable[[], object]
+) -> int:
+    """Open a file without renewing its access time, or plainly if refused.
 
+    This is the open strategy for evidence whose access time is itself evidence.
     Linux allows ``O_NOATIME`` to the file's owner and to a privileged process,
-    and refuses it to others with ``EPERM``. The file is then opened normally
-    and ``on_atime_renewed`` is called. Any other error is raised. A filesystem
-    that accepts the flag and ignores it is not detected: a read there sets a
-    time to the present. That keeps longer what had a past time, but brings a
-    future one back, so its group can age out sooner.
+    and refuses it to others with ``EPERM``. ``on_atime_renewed`` is then called
+    and the file is opened once more without the flag. Any other error is raised
+    without a retry. A filesystem that accepts the flag and ignores it is not
+    detected: a read there can set a time to the present. That keeps longer what
+    had a past time, but can bring a future one back, so its group can age out
+    sooner.
 
     Returns
     -------
@@ -154,15 +158,32 @@ def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -
     OSError
         If the file cannot be opened.
     """
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    if on_atime_renewed is not None:
-        try:
-            return os.open(path, flags | os.O_NOATIME)
-        except OSError as error:
-            if error.errno != errno.EPERM:
-                raise
-            on_atime_renewed()
+    try:
+        return os.open(path, flags | os.O_NOATIME)
+    except OSError as error:
+        if error.errno != errno.EPERM:
+            raise
+        on_atime_renewed()
     return os.open(path, flags)
+
+
+def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -> int:
+    """Open a file for reading, by the strategy the caller asked for.
+
+    Returns
+    -------
+    int
+        The descriptor.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be opened.
+    """  # ruff: ignore[extraneous-docstring-exception] - os.open raises it.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    if on_atime_renewed is None:
+        return os.open(path, flags)
+    return open_without_renewal(path, flags, on_atime_renewed)
 
 
 def read_prefix(

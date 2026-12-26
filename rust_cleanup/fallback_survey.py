@@ -74,7 +74,7 @@ class _Survey:
     unreadable: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
-    on_atime_renewed: cabc.Callable[[], object] = cargo_artefacts.unheeded
+    on_atime_renewed: cabc.Callable[[], object] = dataclasses.field(kw_only=True)
 
     @property
     def vetoed(self) -> bool:
@@ -118,7 +118,9 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
         return
     try:
         survey.families.update(
-            cargo_artefacts.profile_families(directory, survey.on_atime_renewed)
+            cargo_artefacts.profile_families(
+                directory, on_atime_renewed=survey.on_atime_renewed
+            )
         )
     except OSError:
         survey.unreadable = True
@@ -268,7 +270,7 @@ def survey(
     *,
     ownership: GitOwnership | None = None,
     records: ProvenanceStore | None = None,
-    on_atime_renewed: cabc.Callable[[], object] = cargo_artefacts.unheeded,
+    on_atime_renewed: cabc.Callable[[], object],
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
@@ -281,7 +283,7 @@ def survey(
     records : ProvenanceStore | None, default=None
         Provenance store consulted for a revalidated record, or ``None`` when
         no record may supplement the live evidence.
-    on_atime_renewed : collections.abc.Callable[[], object], default=unheeded
+    on_atime_renewed : collections.abc.Callable[[], object]
         Called for each fingerprint record whose read renewed its access time.
 
     Returns
@@ -292,7 +294,7 @@ def survey(
 
     Examples
     --------
-    >>> observation = survey(Path("/nonexistent/candidate"))
+    >>> observation = survey(Path("/nonexistent/candidate"), on_atime_renewed=list)
     >>> observation.git
     'absent'
     """
@@ -319,7 +321,8 @@ def survey(
 
 def checker_for(
     store: ProvenanceStore | None,
-    on_normal_read: cabc.Callable[[Path], object] = cargo_artefacts.unheeded,
+    *,
+    on_normal_read: cabc.Callable[[Path], object],
 ) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 
@@ -331,7 +334,7 @@ def checker_for(
     store : ProvenanceStore | None
         Store consulted for a revalidated record, or ``None`` to apply the
         live-evidence rule alone.
-    on_normal_read : collections.abc.Callable[[Path], object], default=unheeded
+    on_normal_read : collections.abc.Callable[[Path], object]
         Given a candidate when reading one of its records renewed an access
         time, so that its age evidence can be reported as unavailable.
 
@@ -370,7 +373,8 @@ def structural_veto(path: Path) -> str | None:
     str | None
         The veto token, or ``None`` when no structural veto applies.
     """
-    accumulator = _Survey()
+    # A veto is not age evidence, so a renewal here is not reported.
+    accumulator = _Survey(on_atime_renewed=lambda: None)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
