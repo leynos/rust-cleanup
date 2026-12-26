@@ -13,7 +13,9 @@ on:
       - tests/test_mount_witness.py
       - tests/atime_support.py
       - tests/mount_entry.py
+      - rust_cleanup/artefact_vocabulary.py
       - rust_cleanup/atime_mounts.py
+      - rust_cleanup/mount_table.py
       - tests/sweep_events.py
       - tests/workload_baseline.py
       - tests/baseline_*.py
