@@ -12,11 +12,11 @@ from pathlib import PurePosixPath
 from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
 from rust_cleanup.artefact_manifest import (
-    ROOT_MARKER,
     Listing,
     barred,
     group_shape,
 )
+from rust_cleanup.artefact_members import ROOT_MARKER
 from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:

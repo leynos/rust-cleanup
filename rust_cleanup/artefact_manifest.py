@@ -40,8 +40,6 @@ _TYPE_BYTES = {
     FileType.OTHER: b"o",
 }
 _NANOSECONDS = 1e9
-# A directory holding it is a target of its own.
-ROOT_MARKER = ".rustc_info.json"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

@@ -8,8 +8,7 @@ The listing is compared with what planning kept: the top-level members, the
 digest of every member's identity, and the last use, which the digest does not
 hold. An equal digest speaks for the members only. What planning asked of the
 directories above them is asked again here; the plan lists where each of its
-other reasons is asked. The mount's access time class is not asked here: the
-caller's target checks ask it.
+other reasons is asked, the mount's access time class being the caller's.
 """
 
 import dataclasses
@@ -23,13 +22,13 @@ from rust_cleanup.artefact_collect import CONTAINERS, HASHED, file_type
 from rust_cleanup.artefact_contracts import Member, is_artefact_eligible, path_order
 from rust_cleanup.artefact_kinds import unit_reason
 from rust_cleanup.artefact_manifest import (
-    ROOT_MARKER,
     Listing,
     barred,
     group_shape,
     manifest_of,
 )
-from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
+from rust_cleanup.artefact_members import ROOT_MARKER, member_reason
+from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import ArtefactGroup
@@ -303,6 +302,28 @@ def barred_above(held: HeldProfile, group: ArtefactGroup) -> PreservationReason 
         lease_lock.close_all(opened)
 
 
+def _linked_reason(held: HeldProfile, listing: Listing) -> PreservationReason | None:
+    """Keep a group whose fingerprint file has a second name, wherever it is.
+
+    Returns
+    -------
+    PreservationReason | None
+        ``shared-fingerprint``, as the digest holds no link count.
+    """
+    inside = tuple(f"{directory}/" for directory in listing.fingerprints)
+    prefix = f"{held.profile.as_posix()}/"
+    try:
+        linked = any(
+            _status_below(held, member.relative_path.removeprefix(prefix)).st_nlink > 1
+            for member in listing.members
+            if member.file_type is FileType.FILE
+            and member.relative_path.startswith(inside)
+        )
+    except OSError:
+        return PreservationReason.INVENTORY_UNAVAILABLE
+    return PreservationReason.SHARED_FINGERPRINT if linked else None
+
+
 def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationReason:
     """List a group again, if the profile is still fit to be read.
 
@@ -369,5 +390,11 @@ def revalidate(
         manifest.use, invocation.now, invocation.policy
     ):
         return PreservationReason.REVALIDATION_CHANGED
-    reason = unit_reason(listing, manifest.links)
+    device = os.fstat(held.directory).st_dev
+    tops = [m for m in listing.members if m.relative_path in listing.roots]
+    reason = (
+        member_reason(device, tops, listing.members)
+        or unit_reason(listing, manifest.links)
+        or _linked_reason(held, listing)
+    )
     return reason or CheckedGroup(group, held, listing, manifest.links)
