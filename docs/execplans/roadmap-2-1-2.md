@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` complete on this layer; `EP-M2` to `EP-M4` follow)
+Status: IN PROGRESS (`EP-M1` and `EP-M2` complete on this layer; `EP-M3` and
+`EP-M4` follow)
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
 branch has since been replayed above the final 2.2.1 (`39eed7b`), which is the
@@ -49,9 +50,9 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 - Nothing in this task deletes, renames, truncates, or writes inside a target.
 - Whole-target decisions, reports, and counts are unchanged.
 - The grouping reads names and metadata only. It opens no file content. The
-  fallback survey does: its fingerprint-record parser is to open with
-  `O_NOATIME` (`EP-M2`). Its reads of rustc output and incremental files stay
-  plain until 1.2.3; they date no group.
+  fallback survey does: its fingerprint-record parser opens with `O_NOATIME`.
+  Its reads of rustc output and incremental files stay plain until 1.2.3; they
+  date no group.
 - One planning traversal per target: groups come from the entries the 2.1.1
   walk hands to a collector. No second walk.
 - A set of entries with any call that has no status is partial: it yields no
@@ -413,7 +414,7 @@ Proposed, for approval.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
 - [x] (2026-12-26) `EP-M1`: implemented, repaired after review, and gated
   locally; the image witnesses run only in hosted CI, on the pull request.
-- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,035 passed, 513
+- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,042 passed, 513
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
@@ -431,10 +432,11 @@ Proposed, for approval.
 `requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
 plain read moves no time, so it needs no configuration. The real-Cargo witness
 in `tests/test_atime_evidence.py` asserted the old renewal for a fallback
-target; it now requires every time to stay. On a GitHub runner the witness
-names the filesystem it ran on in the warnings summary; record it here from the
-pull request's run (locally: ext4, `relatime`). Four planted faults each fail a
-test. Net lines: production 82, tests 198, documentation 8, 9 files.
+target; it now requires every fingerprint file's time to stay. On a GitHub
+runner the witness names the filesystem it ran on in the warnings summary;
+record it here from the pull request's run (locally: ext4, `relatime`). Four
+planted faults each fail a test. Net lines: production 82, tests 198,
+documentation 8, 9 files.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
