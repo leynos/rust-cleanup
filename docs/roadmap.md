@@ -137,7 +137,7 @@ and behavioural checks required inside later implementation tasks.
     per-path/per-condition budgets and unsupported cases. Keep cheap Hypothesis
     properties in ordinary pytest and make symbolic runs separately reproducible;
     neither a timeout nor an unanalysed target counts as verification.
-- [ ] 1.3.2. Add and search contracts on qualified existing pure cleanup
+- [x] 1.3.2. Add and search contracts on qualified existing pure cleanup
   predicates, retaining counterexamples as named regression tests.
 
   - Requires 1.3.1.
