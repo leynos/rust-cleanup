@@ -125,9 +125,9 @@ that treats `disabled` or `unavailable` as usable fails a test.
 which declines the target and so keeps it, although a plain open might have
 admitted it. `cargo_artefacts.has_fingerprint_record` asks, and
 `fallback_survey.checker_for` hands "a normal read was needed" to a callback
-with the target's path. The sweep keeps no record yet (see the Decision log).
-To stay within the module limit, `_git_view_at` moves from `fallback_survey.py`
-to `fallback.py`.
+with the target's path. Nothing in the sweep records it yet; 2.2.2 does (see
+the Decision log). To stay within the module limit, `_git_view_at` moves from
+`fallback_survey.py` to `fallback.py`.
 
 Acceptance: a dry run over a fallback-admitted target leaves every fingerprint
 access time unchanged, on a mount where a plain read moves them (the test skips
@@ -349,9 +349,10 @@ Proposed, for approval.
   for removal. So the grouping reproduces the recorded selections, and the A3
   rules are preservation marks applied afterwards. The corpus is unchanged.
 - P3. "A normal read was needed" travels from the survey to the inventory
-  through the checker the sweep builds. The alternative, probing each
-  fingerprint with `O_NOATIME` at grouping time, needs no threading but opens
-  files the design says grouping does not open.
+  through the checker's callback: `EP-M2` supplies it, `EP-M4` the `renewed`
+  input that withholds the groups, and 2.2.2 the sweep's record joining them.
+  The alternative, probing each fingerprint with `O_NOATIME` at grouping time,
+  needs no threading but opens files the design says grouping does not open.
 - P4. `Member.relative_path` becomes a string, for the memory bound. The type
   is unused by the command, so no compatibility layer.
 - (2026-12-26) P1, P2, P3, and P5 approved; P4 approved on condition that the
@@ -405,13 +406,18 @@ Proposed, for approval.
   may hold control bytes, which the kernel writes raw. The desk raised
   `EP-M1`'s production limit to 315 lines. Test lines are now 408 of 300, more
   than the desk's standing rule covers (20%), and are put to the desk.
-- (2026-12-26) Review of `EP-M2` (`rc-110-execplan-1`), ruled at the desk. The
-  sweep's record of targets read normally moves from `EP-M2` to `EP-M4`, with
-  its consumer: a set that nothing reads would be dead code. `EP-M2` supplies
-  the callback and its tests. `EP-M4` adds the consumer, the collector's
-  `renewed` mark, but the command assembles no inventory there either, so the
-  sweep must keep the record when it first does. Only `EPERM` is retried. The
+- (2026-12-26) Review of `EP-M2` (`rc-110-execplan-1`), ruled at the desk.
+  `EP-M2` supplies the refusal callback and its tests; `EP-M4` the collector's
+  `renewed` input, which withholds the groups; 2.2.2 the sweep's record that
+  joins them, since its `PreviewPlanner` is the first to assemble an inventory.
+  A set that nothing reads would be dead code. Only `EPERM` is retried. The
   claim of unchanged times is for the fingerprint-record parser alone.
+- (2026-12-26) The classifier's answer means something only on the file system
+  types the profile guard accepts. A FUSE or network mount answers access times
+  in a program or on a server, not by the flags read here, but the guard
+  refuses every such type, so nothing is removed there. Overlay needed its own
+  rule because the guard accepts it. Until 2.2.2's preview is joined to the
+  guard, it may announce a group on such a mount that the guard would refuse.
 
 ## Surprises & discoveries
 
