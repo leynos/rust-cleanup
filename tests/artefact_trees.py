@@ -28,8 +28,8 @@ from rust_cleanup.artefact_vocabulary import (
 )
 
 if typ.TYPE_CHECKING:
-    from rust_cleanup.artefact_layout import Layout
     from rust_cleanup.artefact_inventory import MountLookup
+    from rust_cleanup.artefact_layout import Layout
 
 DEVICE = 1
 TARGET = Path("/work/target")

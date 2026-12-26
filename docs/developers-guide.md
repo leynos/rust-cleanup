@@ -569,16 +569,16 @@ Tests script the ports instead of patching module attributes.
 
 `rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
-tokens, the lock-set rule, the layout's names, and `preserves`.
-`order_key` (`artefact_contracts`) is the one planning order: `GroupBudget` and
-whatever plans must both use it, so add no other. The command uses only `TargetInventory`, for a
-target's activity, and no group contract yet. `activity.partial_inventory`
-translates a whole-target inspection into an inventory without groups, so the
-contracts do not depend on the adapter. `tests/test_combined_contracts.py`
-fails when the contract cases disagree with the code, and
-`tests/test_combined_design.py` when the proposed policy file or design §11
-does, so change them together. `tests/test_combined_properties.py` holds the
-rules over generated inputs.
+tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
+(`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
+plans must both use it, so add no other. The command uses only
+`TargetInventory`, for a target's activity, and no group contract yet.
+`activity.partial_inventory` translates a whole-target inspection into an
+inventory without groups, so the contracts do not depend on the adapter.
+`tests/test_combined_contracts.py` fails when the contract cases disagree with
+the code, and `tests/test_combined_design.py` when the proposed policy file or
+design §11 does, so change them together. `tests/test_combined_properties.py`
+holds the rules over generated inputs.
 
 Grouping is in six modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
@@ -591,12 +591,12 @@ whole; anything that lists a group again must apply it. `assemble`
 a unit's own files) and records only candidates, and `GroupBudget` bounds them
 over a run. A budget serves one run, and its byte count is an estimate measured
 on CPython. `assemble` asks its mount lookup and walk result through the
-`MountLookup` and `WalkResult` protocols. `unit_reason` judges `Member.nlink`, so whoever lists a group again
-must fill it; set the collector's `renewed` first when the fallback survey had
-to read a record normally. A new unit kind becomes eligible only with a
-real-Cargo witness, in `docs/design/cargo-lock-matrix.json` and
-`ELIGIBLE_KINDS` together. `tests/artefact_trees.py` builds records with known
-groups.
+`MountLookup` and `WalkResult` protocols. `unit_reason` judges `Member.nlink`,
+so whoever lists a group again must fill it; set the collector's `renewed`
+first when the fallback survey had to read a record normally. A new unit kind
+becomes eligible only with a real-Cargo witness, in
+`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
+`tests/artefact_trees.py` builds records with known groups.
 
 ### Selection and pressure properties
 
@@ -652,9 +652,9 @@ directory, so the harness fails and names the setting; unset it for the run.
 
 The `cargo-witness` workflow runs each version on changes to the matrix, the
 set, the witnesses, `rust_cleanup/artefact_*.py`, `atime_mounts.py`, or
-`mount_table.py`, and weekly. The weekly run also holds current stable to
-the newest row. To certify a version, add it to `observed` and
-`certified_rows`, run the witnesses, and update design §11.6 in the same change.
+`mount_table.py`, and weekly. The weekly run also holds current stable to the
+newest row. To certify a version, add it to `observed` and `certified_rows`,
+run the witnesses, and update design §11.6 in the same change.
 
 ### Comparing with cargo-sweep
 
@@ -688,9 +688,9 @@ cmd-mox; the witnesses run the real tools.
   one `MountClassifier` for each invocation: it looks a mount up again only
   when its ID, device, or flags differ, and answers `unavailable` rather than
   raising. `MountClassifier.locate` also gives the mount point, or `None`, from
-  the same per-invocation cache: it is for a person to act on and must not reach
-  structured events.
-  `tests/test_atime_mounts.py` covers it with crafted tables.
+  the same per-invocation cache: it is for a person to act on and must not
+  reach structured events. `tests/test_atime_mounts.py` covers it with crafted
+  tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`
   (`bounded_reads`). `fallback_survey.checker_for` takes `on_normal_read`,
   which is given each target whose read the kernel would not leave alone;
