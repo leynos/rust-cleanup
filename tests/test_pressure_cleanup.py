@@ -15,7 +15,7 @@ from conftest import (
     synthetic_identity,
 )
 from deletion_support import RecordingDeleter
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from rust_cleanup import CUTOFF_SECONDS, cleanup_scan_roots
@@ -296,7 +296,6 @@ def test_candidates_are_grouped_by_their_backing_filesystem(tmp_path: Path) -> N
         st.integers(min_value=1, max_value=999), min_size=2, max_size=8, unique=True
     )
 )
-@settings(deadline=None)
 def test_oldest_first_order_is_monotonic_for_many_synthetic_targets(
     activities: list[int],
 ) -> None:

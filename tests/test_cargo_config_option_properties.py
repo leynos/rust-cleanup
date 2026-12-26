@@ -85,7 +85,7 @@ class _Sources:
         configured=_OPTIONAL,
     )
 )
-@settings(max_examples=60, deadline=None)
+@settings(max_examples=60)
 def test_the_highest_source_wins_and_nothing_is_dropped(sources: _Sources) -> None:
     """Compare the resolver with Cargo's order over any mix of sources."""
     with tempfile.TemporaryDirectory() as scratch:

@@ -160,7 +160,7 @@ def _expected(rereads: list[float | None], count: int) -> _Expected:
     sizes=st.lists(st.integers(min_value=0, max_value=2048), min_size=1, max_size=4),
     rereads=st.lists(_REREAD, min_size=_MAX_TARGETS, max_size=_MAX_TARGETS),
 )
-@settings(max_examples=60, deadline=None)
+@settings(max_examples=60)
 def test_a_sweep_saves_its_mode_unless_a_reread_fails(
     start: float, sizes: list[int], rereads: list[float | None]
 ) -> None:

@@ -56,7 +56,7 @@ _OPERATIONS = st.lists(st.sampled_from(list(_Operation)), max_size=12)
 
 
 @given(operations=_OPERATIONS)
-@settings(deadline=None, max_examples=40)
+@settings(max_examples=40)
 def test_generated_acquisitions_match_the_holder_model(
     operations: list[_Operation],
 ) -> None:

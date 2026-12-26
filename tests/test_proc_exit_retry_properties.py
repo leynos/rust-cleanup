@@ -8,7 +8,7 @@ from pathlib import Path
 import proc_exit_support as support
 import pytest
 from conftest import RecordingSink, build_run
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from rust_cleanup import exit_retry
@@ -29,8 +29,6 @@ THREADS = st.builds(
 )
 
 
-# Each example writes files, whose speed is the disk's business.
-@settings(deadline=None)
 @given(leader=THREADS, others=st.lists(THREADS, max_size=5), linked=st.booleans())
 def test_without_memory_only_the_threads_decide(
     leader: support.Thread, others: list[support.Thread], *, linked: bool

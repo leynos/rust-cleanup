@@ -148,6 +148,14 @@ RUST_CLEANUP_CARGO_ACCEPTANCE=1 RUST_CLEANUP_CARGO=1.99.1,1.100.1 \
 Run `make audit` as the dependency vulnerability gate. It runs `pip-audit` for
 the Python dependencies.
 
+Property tests run without Hypothesis's per-example deadline, which on a loaded
+machine fails on the load rather than the code. `tests/hypothesis_support.py`
+is the one place that sets this: its profile takes every other setting from the
+profile in force, Hypothesis's `ci` profile included, and an explicit
+`@settings` still wins. Do not add `deadline=None` to a test.
+`--hypothesis-profile` replaces the profile, deadline and all. pytest's time
+limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
+
 ## Command-line parser
 
 `rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing

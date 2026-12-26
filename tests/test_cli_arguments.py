@@ -363,7 +363,7 @@ def test_a_value_spelled_like_nothing_is_taken_literally(text: str) -> None:
     assert parsed.paths == (Path(text),), "the scan path was dropped"
 
 
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=200)
 @given(text=st.one_of(st.text(), st.integers().map(str)))
 def test_a_percentage_is_accepted_exactly_when_int_accepts_it(text: str) -> None:
     """The converter agrees with ``int`` on every string and rejects the rest.

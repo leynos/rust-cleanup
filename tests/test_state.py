@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from rust_cleanup.pressure import FilesystemIdentity, Mode
@@ -292,7 +292,6 @@ def test_failed_replacement_keeps_the_previous_state_and_leaves_no_debris(
         max_size=8,
     )
 )
-@settings(deadline=None)
 def test_state_round_trip_preserves_every_generated_identity(
     modes: dict[tuple[str, int], Mode],
 ) -> None:
