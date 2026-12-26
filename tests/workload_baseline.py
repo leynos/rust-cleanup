@@ -244,6 +244,32 @@ def context(directory: Path) -> dict[str, typ.Any]:
     }
 
 
+def in_child(script: str, build: cabc.Callable[[Path, dict[str, str]], None]) -> dict:
+    """Generate a tree, measure it in a child running ``script``, and remove it.
+
+    ``build`` is given the tree and the child's environment, which it may add to.
+
+    Returns
+    -------
+    dict
+        What the measured child saw.
+    """
+    WORK.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(dir=WORK.resolve()))
+    tree = work / "tree"
+    try:
+        private = environment(work / "xdg", os.environ)
+        build(tree, private)
+        words = (script, "--child", str(tree), "--token", mark(tree))
+        child = sh.make(PYTHON, catalogue=CATALOGUE)(*words)
+        # ``private`` holds all of this environment, so the child gets just it.
+        context = ExecutionContext(env=private)
+        output = run_checked(child, timeout=3600, context=context)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return json.loads(output.strip().splitlines()[-1])
+
+
 def _sweep_once(size: str) -> dict:
     """Generate, sweep, and remove one workload.
 
@@ -253,21 +279,13 @@ def _sweep_once(size: str) -> dict:
         What the measured child saw.
     """
     targets, files = SIZES[size]
-    WORK.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(dir=WORK.resolve()))
-    tree = work / "tree"
-    try:
-        private = environment(work / "xdg", os.environ)
+
+    def build(tree: Path, private: dict[str, str]) -> None:
+        """Check the configuration, then write the targets."""
         check_roots(load_config(default_config_path(private)), tree)
         generate(tree, targets, files)
-        words = (__file__, "--child", str(tree), "--token", mark(tree))
-        child = sh.make(PYTHON, catalogue=CATALOGUE)(*words)
-        # ``private`` holds all of this environment, so the child gets just it.
-        context = ExecutionContext(env=private)
-        output = run_checked(child, timeout=3600, context=context)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    return json.loads(output.strip().splitlines()[-1])
+
+    return in_child(__file__, build)
 
 
 def run(size: str) -> dict:
