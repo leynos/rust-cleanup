@@ -168,15 +168,15 @@ def _run(root: Path, *options: str) -> None:
 def test_an_awkward_name_stays_on_one_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``INV-names``: a newline and a byte that is not UTF-8 are escaped."""
-    name = os.fsdecode(b"a\nb\xff")
+    """``INV-names``: a newline, an escape, and a byte not UTF-8 are escaped."""
+    name = os.fsdecode(b"a\nb\x1b\xff")
     made = make_target(tmp_path, "plain", RECENT)
     group = make_group(made, "a", OLD)
     made.parent.rename(tmp_path / name)
 
     _run(tmp_path, "--verbose")
 
-    shown = f"{tmp_path}/a\\nb\\xff/target"
+    shown = f"{tmp_path}/a\\nb\\x1b\\xff/target"
     lines = capsys.readouterr().out.splitlines()
     assert f"  Target {shown}: 1 old group(s), about 16 B" in lines, lines
     assert (
@@ -213,3 +213,32 @@ def test_nothing_old_is_said_as_nothing(
 
     lines = capsys.readouterr().out.splitlines()
     assert lines[-5:] == list(_NOTHING), lines
+
+
+def _held(tree: Path) -> dict[Path, tuple[int, int, int]]:
+    """Give each file's size, write time, and access time.
+
+    Returns
+    -------
+    dict[pathlib.Path, tuple[int, int, int]]
+        By path.
+    """
+    found = {path: path.stat() for path in tree.rglob("*") if path.is_file()}
+    return {p: (s.st_size, s.st_mtime_ns, s.st_atime_ns) for p, s in found.items()}
+
+
+@pytest.mark.usefixtures("isolate_xdg")
+def test_the_preview_writes_and_reads_no_file_of_a_group(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``INV-no-write``: and reading one of the files afterwards does show."""
+    target = make_target(tmp_path, "one", RECENT)
+    make_group(target, "a", OLD)
+    before = _held(target / "debug")
+
+    _run(tmp_path, "--verbose")
+
+    assert "Planned group, not removed" in capsys.readouterr().out, "no preview"
+    assert _held(target / "debug") == before, "a file was written or read"
+    next(target.rglob("lib-p")).read_bytes()
+    assert _held(target / "debug") != before, "the control: a read shows"
