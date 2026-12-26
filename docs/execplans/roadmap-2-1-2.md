@@ -451,6 +451,14 @@ Proposed, for approval.
   properties of `test_artefact_properties.py` have names of their own and rows
   in `docs/verification-inventory.md`, which a test now requires. `EP-M3` is 19
   files against the 18 granted, taken under the desk's standing rule.
+- (2026-12-26) Review of `EP-M3` (`rc-111-execplan-1`), ruled at the desk. The
+  walk left out every cache marker and holding directory, so a group could hold
+  one that neither its manifest nor its age knew. A collector is now offered
+  everything but the target's own marker and held contents, with activity
+  unchanged, and a mark strictly inside a root keeps the group, by name, in the
+  new module `artefact_members`. The partial-walk outcome is tested through the
+  assembler in `EP-M4`. The corpus test that was not seen to fail first is an
+  accepted deviation.
 
 ## Surprises & discoveries
 
@@ -622,10 +630,10 @@ branch; shared history is not rewritten.
 ## Interfaces and dependencies
 
 New modules: `atime_mounts`, `artefact_collect`, `artefact_layout`,
-`artefact_manifest`, `artefact_kinds`, `artefact_inventory`. Changed:
-`bounded_reads`, `cargo_artefacts`, `fallback`, `fallback_survey`,
-`artefact_contracts`, `artefact_vocabulary` (four reason codes). No dependency
-is added.
+`artefact_members`, `artefact_manifest`, `artefact_kinds`,
+`artefact_inventory`. Changed: `bounded_reads`, `cargo_artefacts`, `fallback`,
+`fallback_survey`, `artefact_contracts`, `artefact_vocabulary` (four reason
+codes). No dependency is added.
 
 For 2.2.2, the first consumer:
 

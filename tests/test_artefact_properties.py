@@ -11,6 +11,7 @@ from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup.artefact_layout import find_groups
 from rust_cleanup.artefact_manifest import manifest_of
 from rust_cleanup.artefact_vocabulary import GroupLayout
+from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, marker_text
 
 HASH = "0" * 16
 NOW = trees.NOW_NS / 1e9
@@ -169,6 +170,38 @@ MEMBERS = {
 }
 
 
+# Names that mark a target, or a removal from one, wherever they lie.
+MARKS = (".rustc_info.json", "CACHEDIR.TAG", f"{HOLDING_PREFIX}1")
+
+
+def _mark(directory: Path, name: str) -> None:
+    """Put a mark into a directory; a holding one is complete and not empty."""
+    path = directory / name
+    if not name.startswith(HOLDING_PREFIX):
+        path.touch()
+        return
+    path.mkdir()
+    (path / MARKER_NAME).write_bytes(marker_text(path))
+    (path / "held").touch()
+
+
+def _marked(
+    target: Path, unit: tuple[str, GroupLayout], inner: list[str], place: int
+) -> Path:
+    """Choose a directory strictly inside one member of a written unit.
+
+    Returns
+    -------
+    pathlib.Path
+        The member, or a directory of its chain, as ``place`` picks them.
+    """
+    profile, layout = unit
+    number = str(list(GroupLayout).index(layout)) * 16
+    member = MEMBERS[layout][place % len(MEMBERS[layout])]
+    depth = place % (len(inner) + 1)
+    return target.joinpath(member.format(p=profile, h=number), *inner[:depth])
+
+
 def _written(target: Path, unit: tuple[str, GroupLayout], inner: list[str]) -> set[str]:
     """Write one unit, with a chain of named directories inside each member.
 
@@ -203,7 +236,8 @@ def _independent(target: Path, roots: tuple[str, ...]) -> set[str]:
 def test_every_member_of_a_walked_group_is_listed() -> None:
     """``INV-confined`` on disk: the collector loses nothing inside a member.
 
-    Each name must have been drawn inside a member.
+    Each name must have been drawn inside a member. A mark inside a member,
+    at any depth, keeps its whole group.
     """
     drawn: set[str] = set()
     profiles = st.sampled_from(["debug", "tri/release"])
@@ -213,23 +247,33 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
     @given(
         units=st.sets(unit, min_size=1, max_size=3),
         inner=st.lists(st.sampled_from(NAMES), min_size=1, max_size=3),
+        mark=st.none() | st.tuples(st.sampled_from(MARKS), st.integers(0, 99)),
     )
-    @example(units={("tri/release", GroupLayout.LEGACY)}, inner=["doc"])
+    @example(units={("tri/release", GroupLayout.LEGACY)}, inner=["doc"], mark=None)
+    @example(
+        units={("debug", GroupLayout.PER_UNIT)},
+        inner=["doc"],
+        mark=("CACHEDIR.TAG", 3),
+    )
     def a_walked_group_lists_every_member(
-        units: set[tuple[str, GroupLayout]], inner: list[str]
+        units: set[tuple[str, GroupLayout]],
+        inner: list[str],
+        mark: tuple[str, int] | None,
     ) -> None:
         """Walk what was written and compare each group with its roots."""
         drawn.update(inner)
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory)
-            made = set[str]()
-            for written in units:
-                made |= _written(target, written, inner)
+            made = {unit: _written(target, unit, inner) for unit in units}
+            if mark:
+                marked = sorted(units)[mark[1] % len(units)]
+                _mark(_marked(target, marked, inner, mark[1]), mark[0])
+                del made[marked]
             listings = trees.walked(target).listings
 
-            assert {(g.profile, g.layout) for g in listings} == units, "a group"
+            assert {(g.profile, g.layout) for g in listings} == set(made), "a group"
             listed = {m.relative_path for g in listings for m in g.members}
-            assert made <= listed, "written and in no group"
+            assert set[str]().union(*made.values()) <= listed, "in no group"
             for listing in listings:
                 listed = {member.relative_path for member in listing.members}
                 assert listed == _independent(target, listing.roots), "lost"
