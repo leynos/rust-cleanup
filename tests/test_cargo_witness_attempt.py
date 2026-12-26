@@ -78,16 +78,6 @@ def _stopped_at(group: ArtefactGroup, step: int) -> GroupDisposition:
     return record
 
 
-def _recovers(
-    crate: support.Crate, command: tuple[str, ...], unit: removal.Unit, after: str
-) -> None:
-    """Require a passing command, and nothing missing beyond what is recorded."""
-    assert removal.builds(crate, command), f"{unit.kind} after {after}"
-    lost = {removal.pattern(m, unit) for m in unit.members if not m.is_file()}
-    recorded = support.EVERY_ROW["partial_removal"]["absent_after_a_passing_build"]
-    assert lost <= set(recorded), f"{unit.kind} after {after}: {lost - set(recorded)}"
-
-
 @pytest.mark.parametrize(
     "command", removal.COMMANDS, ids=[words[0] for words in removal.COMMANDS]
 )
@@ -117,7 +107,7 @@ def test_an_attempt_stopped_at_any_step_is_recovered(
             names = list(whole.completed_members)
             assert whole.reason is None, f"{unit.kind}: {whole.reason}"
             assert not any(path.is_file() for path in unit.members), unit.kind
-            _recovers(crate, command, unit, "a whole removal")
+            removal.assert_recovered(crate, command, unit, "a whole removal")
 
             for step in range(len(names)):
                 removal.restore(crate, saved)
@@ -127,4 +117,6 @@ def test_an_attempt_stopped_at_any_step_is_recovered(
                 assert list(record.completed_members) == names[:step], unit.kind
                 left = [name for name in names if (target / name).exists()]
                 assert left == names[step:], "not that prefix"
-                _recovers(crate, command, unit, f"{step} of {len(names)}")
+                removal.assert_recovered(
+                    crate, command, unit, f"{step} of {len(names)}"
+                )
