@@ -11,8 +11,16 @@ import typing as typ
 
 from hypothesis import strategies as st
 
+from rust_cleanup.activity import inventory_target
+from rust_cleanup.artefact_collect import ArtefactCollector
 from rust_cleanup.artefact_contracts import Member
+from rust_cleanup.artefact_layout import find_groups
 from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+    from rust_cleanup.artefact_layout import Layout
 
 DEVICE = 1
 DAY_NS = 86400 * 10**9
@@ -223,3 +231,17 @@ def units() -> st.SearchStrategy[list[Unit]]:
         st.integers(0, 20),
     )
     return st.lists(unit, min_size=1, max_size=6)
+
+
+def walked(target: Path) -> Layout:
+    """Group a real target as a walk would list it.
+
+    Returns
+    -------
+    Layout
+        What the grouping found, from the collector's records.
+    """
+    collector = ArtefactCollector(target)
+    inventory_target(target, collector)
+    # The walk lists the target itself first, which gives the device.
+    return find_groups(typ.cast("int", collector.device), collector.members)
