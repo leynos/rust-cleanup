@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-16). Amended 2026-12-24; see [Amendments](#amendments).
+Accepted (2026-12-16). Amended 2026-12-24 and 2026-12-26; see
+[Amendments](#amendments).
 
 Whole-target and fingerprint-group cleanup run in one sweep, with whole-day
 artefact age. The first release recognizes a conservative set of Cargo profile
@@ -425,6 +426,24 @@ and which kinds recover (`tests/test_cargo_witness_clean.py` and
 `tests/test_cargo_witness_removal.py`). `tests/test_removal_interleavings.py`
 runs the schedules above one step at a time. The harness is not the guard,
 which roadmap 3.1.1 implements and tests.
+
+### A4: a fingerprint file with another name
+
+Dated 2026-12-26. This amendment supersedes wording under
+[A3](#a3-removers-that-take-no-lock) above, which is left as accepted: that a
+unit is preserved when a fingerprint file shares an inode with another member.
+It now reads:
+
+> A unit is preserved whole when any of its fingerprint files has another name,
+> inside the unit or anywhere else, or when the link count of one is unknown.
+
+A plain read through another name, of an output that is the same file, renews
+the access time that dates the unit. Under `strictatime` every such read sets
+the time to the present, so once that name goes the unit is kept for a full age
+limit from the last read. Under `relatime` the kernel moves the time only when
+it is not newer than the modification or change time, or is more than a day
+old, so it can lag a read by up to a day, and a time in the future is usually
+not moved.
 
 ### Note: the guard field in the case file
 

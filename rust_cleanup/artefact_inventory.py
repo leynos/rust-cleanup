@@ -52,8 +52,9 @@ MAX_TARGET_PRESERVED = 64
 # besides what varies (431 to 711 bytes with it, for names of ordinary length).
 _RECORD_BYTES = 400
 # What each distinct profile of a run is charged, besides four times its name:
-# the path object keeps the name whole, folded, and in parts, and is counted.
-_PROFILE_BYTES = 800
+# the path object keeps the name whole, folded, and in parts, and is counted. It
+# also stands for what a target with candidates retains once, whatever it has.
+_PROFILE_BYTES = 1200
 
 
 class MountLookup(typ.Protocol):
@@ -210,17 +211,21 @@ def assemble(
         The collector that the same walk filled. Set its ``renewed`` first if a
         fingerprint record had to be read normally.
     invocation : Invocation
-        The captured time, the age limit, and the mount classifier.
+        The captured time, the artefact policy, and the mount classifier.
 
     Returns
     -------
     TargetInventory
         The inventory with its candidates and what was kept, or marked
-        unavailable.
+        unavailable. With the policy disabled it has no candidates, is marked
+        unavailable, and no group or mount is looked at.
     """
+    if not invocation.policy.enabled:
+        why = inventory.unavailable or PreservationReason.INVENTORY_UNAVAILABLE
+        return dataclasses.replace(inventory, unavailable=why, groups=())
     if reason := _unavailable(inventory, listing):
         return dataclasses.replace(inventory, unavailable=reason)
-    found = find_groups(typ.cast("int", listing.device), listing.members)
+    found = find_groups(listing.device, listing.members, partial=listing.partial)
     judge = _Judge(inventory.target, listing, invocation)
     groups = tuple(filter(None, map(judge.candidate, found.listings)))
     return dataclasses.replace(
@@ -278,7 +283,8 @@ class GroupBudget:
     back from :meth:`finish`, once. A target that is to be removed whole needs no
     offer. The bytes it counts are an estimate measured on CPython. What it
     keeps is the longest run of the oldest offered that both limits allow, in
-    whatever order they were offered.
+    whatever order they were offered. It bounds what it is offered, and nothing
+    else: not what a walk or an assembly holds before an offer.
 
     Attributes
     ----------
