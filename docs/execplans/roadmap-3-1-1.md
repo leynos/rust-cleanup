@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting the desk's approval; questions Q1 to Q3 are open)
+Status: APPROVED (2026-12-26, at `894fc5d`, with conditions; Q1 to Q3 are
+answered in the Decision log)
 
 Branch: `roadmap-3-1-1`, a layer of a stack. It was cut from `126efc9`, the
 head of `roadmap-2-1-2-m4-r2`, which holds the inventory, configuration, and
@@ -58,7 +59,7 @@ maps to a guard result, the open mode, the filesystems accepted (Q2), how a
 group is listed again, a mount check on the profile, a reason on failed
 records, the module boundaries, and the split with 3.1.2 (Q3).
 
-## Questions for the desk
+## Questions put to the desk (answered; see D11 to D13)
 
 - **Q1. A profile whose builds moved to a separate build directory.** The
   roadmap entry and design §11.6 require that it be preserved by a signal other
@@ -129,10 +130,14 @@ Three consequences.
 
 1. The guard must take `LOCK_EX`. A shared lock would coexist with Cargo's
    shared hold of `.cargo-lock`.
-2. **The guard cannot protect a running test or doc test.** Doc tests compile
-   against the profile's libraries after Cargo has released every lock. What
-   protects them is the fresh process inspection (the `cargo` process remains)
-   and the age rule (the build just used those units). The guard must never be
+2. **The guard cannot protect a running test, doc test, or `cargo run`
+   program.** Doc tests compile against the profile's libraries after Cargo has
+   released every lock. For tests and doc tests the `cargo` process remains, so
+   the fresh process inspection sees the build. Under `run` Cargo replaces
+   itself with the program, and the detector answers free (observed by the
+   desk with the released detector). A group holds no uplifted binary, which
+   has no hash, but the program may load libraries of the profile while it
+   runs: a limit, which only the age rule narrows. The guard must never be
    treated as sufficient alone.
 3. `cargo clean` without `-p` waits for nothing (A3); the held-lock check is
    what notices it.
@@ -364,6 +369,42 @@ All dated 2026-12-26, journeyman, proposed.
   remover carries no test hook.
 - D10. No build-tree lease is taken here (design §11.6 gives it to 3.2.1 and
   4.1.1).
+
+The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
+
+- D11 (Q1). The requirement to preserve a moved profile is dropped, on evidence
+  only. The amendment to ADR 001, the design, and the roadmap is the last commit
+  of `EP-M1`, dated, saying what was relaxed and why, after the witnesses pass
+  on every certified row; if one disagrees, work stops. Besides the two
+  proposed, they cover the reverse case (a former target directory now only a
+  build directory: the held set stops `check`, `build`, and `test --no-run`)
+  and alternation (both forms wait for the held set, or the moved one writes
+  nothing in the profile).
+- D12 (Q2). The allow-list and `guard-filesystem-unsupported`. Limits to state
+  in the design now, and in the users' guide in 3.2: no type check can see a
+  local filesystem exported to and written by another host, or a container's
+  overlay written by the host through its upper directory, where the two sides
+  lock different inodes.
+- D13 (Q3). The split with 3.1.2 as proposed.
+- On D2: on overlay, opening read-write can copy a file up and change its inode
+  number. Names are compared with descriptors only after every open, and
+  `INV-none-made` claims nothing about inode numbers there.
+- On D4: `EP-M3` measures one revalidation in a profile with 20,000 names in
+  `deps`, and reports groups per 5 s batch before `EP-M4`. No optimization
+  first.
+- On D6: `guard-filesystem-unsupported` and `removal-failed` each need a phrase
+  in `render_artefacts.PHRASES`, which a test there enforces.
+- On D8: an interrupt between `os.open` returning and the descriptor being owned
+  cannot be excluded in Python. The process ends on it, and the kernel releases
+  what it held.
+- `EP-M1` also witnesses what the production active-build detector says while a
+  test binary, a doc test, and a `cargo run` program execute. Active is
+  required for the first two on every row; free under `run` is recorded as an
+  observed fact, not as wanted. The detector is not changed here.
+- `EP-M1` limits: 560 test lines, 180 documentation lines. The new production
+  modules may be added to the `cargo-witness` path filter. Before `EP-M2` the
+  branch is replayed above 2.2.2 and 1.2.3. Only the new witness module is run
+  locally, on all rows.
 
 ## Outcomes & retrospective
 
