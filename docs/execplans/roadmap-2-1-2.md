@@ -69,7 +69,7 @@ test code counts where it lands and is credited where it leaves.
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
 | `EP-M1`   | 270        | 300   | 30            | 3             | 12    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
+| `EP-M3`   | 820        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
 Also stop and report when:
@@ -402,10 +402,17 @@ Proposed, for approval.
   last use recomputed at revalidation and returned with the digest; type,
   count, and version tag in the encoding; the oldest candidates kept and the
   number dropped reported; long names covered by a byte limit.
+- (2026-12-26) `EP-M3`'s production limit is 820, covering the review fixes.
+  A directory under a hashed name stays with its hash whatever it is called,
+  and a profile's per-unit evidence needs a unit name, as design §11.2 says.
 
 ## Surprises & discoveries
 
 - (2026-12-26) The recorded corpus selections include output-less groups (P2).
+- (2026-12-26) The generated-records properties never pass through the
+  collector, so they missed that it dropped `doc`, `examples`, and
+  `incremental` directories inside a hashed member of a profile: a partial
+  group, found in review. A property over real directories now walks them.
 - (2026-12-26) The fallback looks for fingerprint records in `.fingerprint/`
   and for rustc output in `deps/` only, so a partially cleaned target of the
   per-unit layout alone may not be recognized, and is then kept. Its
@@ -420,8 +427,8 @@ Proposed, for approval.
   skipped); the image witnesses run only in hosted CI, on the pull request.
 - [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,042 passed, 513
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
-- [ ] `EP-M3`: implemented and gated locally (2,125 passed, 513 skipped); over
-  its production limit, awaiting a ruling.
+- [x] (2026-12-26) `EP-M3`: implemented, reviewed, review fixes made, and
+  gated locally.
 - [ ] `EP-M4`, roadmap checkbox.
 
 ## Outcomes & retrospective
@@ -434,9 +441,18 @@ encoding was pinned, because every entry delimits itself. Two defects were
 found by the tests and fixed: a link or other device at a hashed `build` entry
 kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
-400 bytes retained (`tracemalloc`, 20,000 members). Net lines: production 775
-against 700, tests 779, documentation 15, 17 files. The excess is docstrings
+400 bytes retained (`tracemalloc`, 20,000 members). Net lines after review:
+production 786 against 820, tests 895, documentation 15, configuration 1, 18
+files against 17. The excess is docstrings
 and examples over the public names of three new modules.
+
+Review of `EP-M3` then found two defects, both fixed. The collector dropped
+skipped names under a hashed member at a profile (red first on the
+real-directory property), and `is_profile` took any unit name. Planted on that
+property, dropping each of the six names inside a member fails it, as does
+removing `.fingerprint` or `build` from the containers; removing `deps` or
+`native` does not, since their members carry a hash and the hashed-name rule
+keeps them. The on-disk read witness now fails, not skips, on a hosted runner.
 
 `EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
 `requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
@@ -480,9 +496,11 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
 - `INV-confined` (M3): for generated trees, every member lies in a recognized
   position of the profile and group that lists it, no member belongs to two
   groups, and nothing under a nested target root is a member. Hypothesis over
-  `artefact_trees`, both layouts and mixed; events require each class of entry
-  to be drawn, and random data alone must find the planted faults (follow a
-  link, group an orphan, cross a nested root).
+  `artefact_trees`, both layouts and mixed; a second property over real
+  directories walks containers and skipped names inside members and compares
+  each group with an independent listing of its roots; events require each
+  class of entry to be drawn, and random data alone must find the planted
+  faults (follow a link, group an orphan, cross a nested root).
 - `INV-manifest` (M3): a group's digest equals that of an independent `lstat`
   listing of its members and descendants; reading a fingerprint file leaves the
   digest equal and moves last use (shown on records, and on disk after a

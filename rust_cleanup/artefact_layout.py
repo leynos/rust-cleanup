@@ -178,7 +178,8 @@ class _Target:
         return self.is_here(build) and any(
             self.has_fingerprint(self.child(unit.relative_path, "fingerprint"))
             for _, package in self.entries(build.relative_path)
-            for _, unit in self.entries(package.relative_path)
+            for name, unit in self.entries(package.relative_path)
+            if _UNIT.fullmatch(name)
         )
 
     def keep_bad_containers(self, profile: Member) -> None:

@@ -38,7 +38,7 @@ def _is_relevant(parts: list[str]) -> bool:
         and for what lies in a container or under a hashed name of a profile.
     """
     for part in parts[: max(_PROFILE_DEPTHS) + 1]:
-        if part in CONTAINERS:
+        if part in CONTAINERS or HASHED.fullmatch(part):
             break
         if part in _SKIPPED:
             return False
