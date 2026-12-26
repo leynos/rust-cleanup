@@ -10,7 +10,7 @@ import dataclasses
 import tempfile
 from pathlib import Path
 
-from hypothesis import event, given, settings
+from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 
 from rust_cleanup.config import DEFAULT_CONFIG, parse_duration
@@ -26,6 +26,8 @@ _DURATIONS = st.tuples(st.integers(1, 10**6), st.sampled_from("smh")).map(
 _PERCENTS = st.integers(0, 100)
 
 
+@example(amount=1, padding="")
+@example(amount=10**9, padding="000")
 @given(amount=_AMOUNTS, padding=_PADDING)
 def test_each_larger_unit_is_sixty_of_the_next(amount: int, padding: str) -> None:
     """Seconds are literal, and ``m`` and ``h`` each scale by sixty."""
