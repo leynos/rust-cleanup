@@ -10,6 +10,7 @@ The class is a safety check on the evidence, not a list of approved filesystems.
 """
 
 import os
+import re
 import typing as typ
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from rust_cleanup.mount_table import parse_mount_entries
 MOUNTINFO = Path("/proc/self/mountinfo")
 FDINFO = Path("/proc/self/fdinfo")
 _WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
+_MOUNT_ID = re.compile(r"mnt_id:[ \t]+([0-9]{1,20})")
 
 
 class MountClass(typ.NamedTuple):
@@ -70,8 +72,8 @@ def mount_id(descriptor: int) -> int:
 
     A device number does not identify the mount: a btrfs subvolume reports one
     of its own, which no ``mountinfo`` entry lists. An unreadable ``fdinfo``
-    gives ``OSError``; one that names no mount ID, ``ValueError`` or
-    ``IndexError``.
+    gives ``OSError``; one without exactly one well-formed ``mnt_id:`` line,
+    ``ValueError``.
 
     Parameters
     ----------
@@ -83,6 +85,11 @@ def mount_id(descriptor: int) -> int:
     int
         The first field of that mount's ``mountinfo`` entry.
 
+    Raises
+    ------
+    ValueError
+        If ``fdinfo`` does not name one mount.
+
     Examples
     --------
     >>> descriptor = os.open("/", os.O_DIRECTORY)
@@ -91,7 +98,12 @@ def mount_id(descriptor: int) -> int:
     >>> os.close(descriptor)
     """
     info = (FDINFO / str(descriptor)).read_text("utf-8")
-    return int(info.split("mnt_id:")[1].split()[0])
+    lines = [line for line in info.split("\n") if line.startswith("mnt_id:")]
+    found = _MOUNT_ID.fullmatch(lines[0]) if len(lines) == 1 else None
+    if found is None:
+        msg = "fdinfo does not name one mount"
+        raise ValueError(msg)
+    return int(found[1])
 
 
 def _from_options(*, unrecorded: bool, relatime: bool) -> AtimeClass:
@@ -200,7 +212,7 @@ class MountClassifier:
                 return self._classify_descriptor(descriptor)
             finally:
                 os.close(descriptor)
-        except OSError, ValueError, IndexError:
+        except OSError, ValueError:
             return _UNREADABLE
 
     def _classify_descriptor(self, descriptor: int) -> MountClass:

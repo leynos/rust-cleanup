@@ -29,7 +29,8 @@ _FIXED_FIELDS = 6
 # spaces into their super options, so more fields than this are accepted.
 _TRAILING_FIELDS = 3
 _SEPARATOR = b"-"
-_NUMBER = re.compile(rb"[0-9]+")
+# Mount IDs are C ints. The bound also keeps ``int`` from refusing one.
+_NUMBER = re.compile(rb"[0-9]{1,20}")
 _DEVICE = re.compile(rb"[0-9]+:[0-9]+")
 # A path, or a name such as ``net:[4026531840]`` for a namespace file.
 _ROOT = re.compile(rb"/.*|[A-Za-z0-9_]+:\[[0-9]+\]")
