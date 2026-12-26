@@ -40,14 +40,14 @@ def test_every_group_holds_exactly_what_it_was_built_from() -> None:
 
     @settings(max_examples=200, deadline=None)
     @given(units=trees.units())
-    def check(units: list[trees.Unit]) -> None:
+    def the_groups_are_those_built(units: list[trees.Unit]) -> None:
         """Compare what is found with what was built."""
         built = trees.build(units)
         drawn.update(built.kept)
 
         assert _groups(built.records) == built.groups, "not what was built"
 
-    check()
+    the_groups_are_those_built()
 
     expected = {*trees.DEFECTS, *trees.BARS}
     assert drawn == expected, f"never drawn: {expected - drawn}"
@@ -121,7 +121,9 @@ def test_one_recent_source_keeps_a_group() -> None:
 
     @settings(max_examples=150, deadline=None)
     @given(source=st.sampled_from(sources), age=st.integers(0, 2 * 86400 - 1))
-    def check(source: tuple[GroupLayout, str], age: int) -> None:
+    def one_recent_time_keeps_a_group(
+        source: tuple[GroupLayout, str], age: int
+    ) -> None:
         """Make one time recent."""
         layout, name = source
         drawn.add(source)
@@ -133,7 +135,7 @@ def test_one_recent_source_keeps_a_group() -> None:
 
         assert not _is_eligible(records), f"{name} did not keep the group"
 
-    check()
+    one_recent_time_keeps_a_group()
 
     assert drawn == set(sources), f"never drawn: {set(sources) - drawn}"
 
@@ -213,7 +215,9 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
         inner=st.lists(st.sampled_from(NAMES), min_size=1, max_size=3),
     )
     @example(units={("tri/release", GroupLayout.LEGACY)}, inner=["doc"])
-    def check(units: set[tuple[str, GroupLayout]], inner: list[str]) -> None:
+    def a_walked_group_lists_every_member(
+        units: set[tuple[str, GroupLayout]], inner: list[str]
+    ) -> None:
         """Walk what was written and compare each group with its roots."""
         drawn.update(inner)
         with tempfile.TemporaryDirectory() as directory:
@@ -230,6 +234,6 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
                 listed = {member.relative_path for member in listing.members}
                 assert listed == _independent(target, listing.roots), "lost"
 
-    check()
+    a_walked_group_lists_every_member()
 
     assert drawn == set(NAMES), f"never drawn: {set(NAMES) - drawn}"

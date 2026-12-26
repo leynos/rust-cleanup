@@ -410,6 +410,10 @@ Proposed, for approval.
   them. Ruled: a group is planned only when every place its members can lie was
   read, as design §11.2 now says. Limits for the fix, counted apart: 60
   production and 120 test lines.
+- (2026-12-26) Replayed above the final 2.2.1 (`0d17701`). The three
+  properties of `test_artefact_properties.py` have names of their own and rows
+  in `docs/verification-inventory.md`, which a test now requires. `EP-M3` is 19
+  files against the 18 granted, taken under the desk's standing rule.
 
 ## Surprises & discoveries
 
