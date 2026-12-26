@@ -48,7 +48,7 @@ _SERIAL = itertools.count()
 _BUSY = mock.Mock(detect=lambda _path: BuildStatus.ACTIVE)
 
 
-def _group(
+def make_group(
     target: Path, digit: str = "a", used: float = OLD, profile: str = "debug"
 ) -> str:
     """Return the hash of a legacy group written as last used at ``used``.
@@ -139,8 +139,8 @@ def _found(preview: artefact_preview.ArtefactPreview) -> tuple[list, dict, dict]
 def test_a_recent_target_has_its_old_groups_planned(tmp_path: Path) -> None:
     """``INV-recent``: the group's age decides, not the target's activity."""
     target = _target(tmp_path, "one")
-    _group(target, "a")
-    _group(target, "b", NOW - DAY - 60)
+    make_group(target, "a")
+    make_group(target, "b", NOW - DAY - 60)
 
     preview = _preview(tmp_path)
 
@@ -155,7 +155,7 @@ def test_a_recent_target_has_its_old_groups_planned(tmp_path: Path) -> None:
 def test_a_target_planned_whole_yields_no_group(tmp_path: Path) -> None:
     """``INV-disjoint``: the same target, made recent, yields its group."""
     target = _target(tmp_path, "one", OLD)
-    _group(target)
+    make_group(target)
 
     whole = _sweep(tmp_path)
 
@@ -178,7 +178,7 @@ def test_a_withheld_unit_plans_nothing(
     tmp_path: Path, state: dict[str, object], reason: Reason
 ) -> None:
     """``INV-veto``: its groups are counted under why."""
-    _group(_target(tmp_path, "one"))
+    make_group(_target(tmp_path, "one"))
 
     preview = _preview(tmp_path, **state)
 
@@ -190,7 +190,7 @@ def test_a_whole_target_withholds_its_unit(tmp_path: Path) -> None:
     """``INV-veto``: a lease on the unit covers the target removed whole."""
     make_target(tmp_path / "root" / "target", "stale", OLD)
     kept = make_target(tmp_path / "root" / "target", "kept", RECENT)
-    _group(kept)
+    make_group(kept)
 
     preview = _preview(tmp_path)
 
@@ -205,9 +205,9 @@ def test_only_groups_that_could_be_removed_take_the_budget(
         artefact_preview, "GroupBudget", functools.partial(GroupBudget, max_groups=1)
     )
     held = _target(tmp_path, "held")
-    _group(held, "a", OLD - DAY)
-    _group(_target(tmp_path, "newer"), "b", OLD + DAY)
-    _group(_target(tmp_path, "older"), "c", OLD)
+    make_group(held, "a", OLD - DAY)
+    make_group(_target(tmp_path, "newer"), "b", OLD + DAY)
+    make_group(_target(tmp_path, "older"), "c", OLD)
     detector = InactiveBuilds()
     detect = lambda path: BuildStatus.ACTIVE if path == held else BuildStatus.FREE  # ruff: ignore[lambda-assignment] - one line.
     monkeypatch.setattr(detector, "detect", detect)
@@ -221,8 +221,8 @@ def test_only_groups_that_could_be_removed_take_the_budget(
 def test_what_is_kept_is_counted(tmp_path: Path) -> None:
     """A group short of a lock, and more strays than the inventory lists."""
     target = _target(tmp_path, "one")
-    _group(target, "a")
-    _group(target, "b", profile="release")
+    make_group(target, "a")
+    make_group(target, "b", profile="release")
     (target / "release" / ".cargo-build-lock").unlink()
     for number in range(70):
         (target / "debug" / "deps" / f"stray-{number}").touch()
@@ -237,7 +237,7 @@ def test_what_is_kept_is_counted(tmp_path: Path) -> None:
 def test_an_unreadable_target_is_not_examined(tmp_path: Path) -> None:
     """It is counted apart, and the exit status is unchanged."""
     target = _target(tmp_path, "one")
-    _group(target)
+    make_group(target)
     shut = target / "debug" / "shut"
     shut.mkdir(mode=0o000)
     if os.access(shut, os.R_OK):
@@ -265,7 +265,7 @@ def test_without_evidence_no_group_is_planned(
     tmp_path: Path, blind: dict[str, object]
 ) -> None:
     """Usage unknown, or an adapter with nothing walked behind it."""
-    _group(_target(tmp_path, "one"))
+    make_group(_target(tmp_path, "one"))
 
     preview = _preview(tmp_path, **blind)
 
@@ -280,7 +280,7 @@ def test_a_target_read_normally_is_not_examined(
     repository = init_repository(tmp_path / "root" / "repository")
     partial = partial_target(repository)
     (partial / "fresh").touch()
-    _group(_target(tmp_path, "one"), "b")
+    make_group(_target(tmp_path, "one"), "b")
     opened = os.open
 
     def refusing(path: Path, flags: int, *rest: int, **named: int) -> int:
@@ -312,7 +312,7 @@ def test_a_mount_without_access_times_is_named_in_no_event(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only the table says ``noatime``; the mount is named, in no event."""
-    _group(_target(tmp_path, "one"))
+    make_group(_target(tmp_path, "one"))
     table = tmp_path / "mountinfo"
     lines = Path("/proc/self/mountinfo").read_bytes()
     table.write_bytes(lines.replace(b"relatime", b"noatime"))
@@ -347,7 +347,7 @@ def test_no_group_is_collected_unless_a_dry_run_asks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, off: dict[str, object]
 ) -> None:
     """``INV-real-run``: and the enabled dry run of the same tree does collect."""
-    _group(_target(tmp_path, "one"))
+    make_group(_target(tmp_path, "one"))
     collected: list[Path] = []
     collector = artefact_preview.ArtefactCollector
     monkeypatch.setattr(
@@ -365,7 +365,7 @@ def test_no_group_is_collected_unless_a_dry_run_asks(
 def test_a_preview_changes_no_state_event_or_access_time(tmp_path: Path) -> None:
     """``INV-no-write`` and ``INV-events``: compared with the preview off."""
     target = _target(tmp_path, "one")
-    _group(target)
+    make_group(target)
     fingerprint = target / "debug" / ".fingerprint" / f"p-{'a' * 16}" / "lib-p"
     before = fingerprint.stat().st_atime_ns
     seen: list[list[dict[str, object]]] = []
