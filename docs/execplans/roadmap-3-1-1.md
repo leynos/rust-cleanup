@@ -386,6 +386,7 @@ repeats on the whole target before and between groups.
 | nothing below a directory that is a profile | `barred_above`: the directory above a nested profile          |
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
+| nested target, cache marker, or holding     | `revalidate` lists and refuses all three; the remover too     |
 | non-file in a fingerprint directory         | `revalidate`: `unit_reason`                                   |
 | not stale                                   | `revalidate`: last use and eligibility                        |
 | group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
@@ -477,6 +478,30 @@ in one keeps the legacy groups of the profile, so the two agree.
   last, which the kernel reads as the largest. The Pythons `uv` installs here
   are built without it, so only CI showed it. `close_all` skips negative
   numbers; `/usr/bin/python3` (3.14.8), built with it, confirms both behaviours.
+
+- (2026-12-26) A target root marker or a holding directory deep inside a
+  group's roots passed `revalidate` when planning's record already held it; a
+  cache marker was refused only because planning's walk left it out of the
+  digest. `revalidate` now refuses all three at any depth as
+  `nested-target-root`, and the remover refuses a listing that holds one, both
+  through 2.1.2's `artefact_members.member_reason`, taken whole from 9c08a3c; a
+  holding directory is one named with the prefix. `revalidate` also asks each
+  fingerprint file for its link count, which the digest does not hold, and
+  keeps a group with more than one as `shared-fingerprint`. 2.1.2 `M4` names
+  planning's half of that; align at the replay.
+
+- (2026-12-26) A unit of 2,000 nested directories, with the usual limit of
+  1,024 open files: `revalidate` answers `inventory-unavailable` in about 6 s,
+  as listing holds a handle a level, so it never reaches the remover. The
+  remover was worse: it opened every parent from the profile and kept each
+  step, so about 45 nested directories ran it out, and it answered
+  `revalidation-changed` (at 200: nothing removed). It now opens each directory
+  from its parent's handle, one handle each. The bound left is the number of
+  directories in a group against the limit: a wide group above it passes
+  `revalidate` and is then kept as `revalidation-changed`. No eligible kind
+  writes directories of its own: a build script's run unit, whose `out` can be
+  any tree, is not eligible, `incremental` is no member, and the rest of a unit
+  is flat.
 
 ## Decision log
 
