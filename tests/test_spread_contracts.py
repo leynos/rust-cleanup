@@ -78,6 +78,7 @@ def test_every_size_is_searched(
 
     assert status == report_reader.VERIFIED, status
     assert len(set(spread.SIZES)) == 24, spread.SIZES
+    assert {6, 82, 67, 79, 83, 87} <= set(spread.SIZES), spread.SIZES
     assert padding == [
         max(0, size - len(spread.runner.environment(""))) for size in spread.SIZES
     ], padding
@@ -108,3 +109,13 @@ def test_an_unknown_claim_is_refused(harness: report_reader.Harness) -> None:
     outcome = spread.spread((harness,), ["solo.two"])
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+
+
+def test_a_run_that_searched_nothing_is_not_verified(
+    harness: report_reader.Harness, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An empty choice must not exit as though every claim had qualified."""
+    outcome = spread.spread((harness,), [])
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    assert "no claim chosen" in capsys.readouterr().err, "nothing was said"
