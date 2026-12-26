@@ -1469,15 +1469,17 @@ the hold-time cutoff.
 
 A preview and a run record each group once, as `planned`, `completed`,
 `failed`, or `preserved` with a reason, and derive every counter from those
-records. An inventory lists each skipped entry or profile with a reason, so
-nothing skipped looks clean. Besides the access-time codes, the reasons are:
+records. A failed record may carry one too: `revalidation-changed` when a check
+failed, `removal-failed` on an error. An inventory lists each skipped entry or
+profile with a reason, so nothing skipped looks clean. Besides the access-time
+codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
   `batch-group-cap`, `batch-hold-time`, and `cancelled`;
 - `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
   `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
-  `revalidation-changed`, and `inventory-unavailable`;
+  `revalidation-changed`, `removal-failed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,
   `unrecognized-unit-entry`, `unsupported-layout`, `nested-target-root`,
   `member-link`, and `member-other-device`;
