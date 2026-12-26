@@ -935,6 +935,14 @@ but need not become artefact records. Memory should scale with groups and
 necessary member metadata rather than retaining a second copy of every
 directory tree.
 
+Only a candidate is recorded: a group that age selects and that nothing
+preserves. A group that age selects and something keeps is counted by reason,
+and its listing dropped. An inventory lists at most 64 entries that yield no
+group, and counts the rest. A run holds at most 100,000 candidates and 90 MB of
+their records, constants and not settings, keeping the oldest across every
+target; each one left out is counted against its target under `run-group-cap`,
+and a later run reaches it.
+
 | Boundary                       | Responsibility and reuse rule                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `TargetInventory`              | One target's whole-activity result, supported profiles, evidence completeness, and group snapshots.                |
@@ -1363,7 +1371,9 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
   `revalidation-changed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,
   `unrecognized-unit-entry`, `unsupported-layout`, `nested-target-root`,
-  `member-link`, and `member-other-device`.
+  `member-link`, and `member-other-device`;
+- `unwitnessed-kind` (split debug information and build script run units among
+  them), `no-output`, `shared-fingerprint`, and `run-group-cap`.
 
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns

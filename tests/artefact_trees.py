@@ -7,22 +7,33 @@ known from how it was built, not from the grouping under test.
 
 import dataclasses
 import itertools
+import time
+import types
 import typing as typ
+from pathlib import Path
 
 from hypothesis import strategies as st
 
+from rust_cleanup import artefact_inventory as inventories
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
-from rust_cleanup.artefact_contracts import Member
+from rust_cleanup.artefact_contracts import ArtefactPolicy, Member, TargetInventory
 from rust_cleanup.artefact_layout import find_groups
-from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
+from rust_cleanup.artefact_vocabulary import (
+    AtimeClass,
+    FileType,
+    GroupLayout,
+    PreservationReason,
+)
+from rust_cleanup.atime_mounts import MountClass
 
 if typ.TYPE_CHECKING:
-    from pathlib import Path
-
     from rust_cleanup.artefact_layout import Layout
+    from rust_cleanup.atime_mounts import MountClassifier
 
 DEVICE = 1
+TARGET = Path("/work/target")
+POINT = Path("/work")
 DAY_NS = 86400 * 10**9
 NOW_NS = 1_800_000_000 * 10**9
 OLD_NS = NOW_NS - 30 * DAY_NS
@@ -286,3 +297,83 @@ def walked(target: Path) -> Layout:
     inventory_target(target, collector)
     # The walk lists the target itself first, which gives the device.
     return find_groups(typ.cast("int", collector.device), collector.members)
+
+
+def mounts(
+    found: MountClass,
+    point: Path | None = POINT,
+    asked: list[Path] | None = None,
+) -> MountClassifier:
+    """Stand in for a classifier that answers one class for every directory.
+
+    Returns
+    -------
+    MountClassifier
+        It notes in ``asked`` each directory it is asked about.
+    """
+
+    def locate(directory: Path) -> tuple[MountClass, Path | None]:
+        """Give the fixed answer.
+
+        Returns
+        -------
+        tuple[MountClass, pathlib.Path | None]
+            As set.
+        """
+        if asked is not None:
+            asked.append(directory)
+        return found, point
+
+    return typ.cast("MountClassifier", types.SimpleNamespace(locate=locate))
+
+
+WORKING = mounts(MountClass(AtimeClass.COALESCED))
+
+
+def collected(records: Records, target: Path = TARGET) -> ArtefactCollector:
+    """Fill a collector as a walk of the records would.
+
+    Returns
+    -------
+    ArtefactCollector
+        With the records' device and members.
+    """
+    collector = ArtefactCollector(target)
+    collector.device = DEVICE
+    collector.members = list(records.found.values())
+    return collector
+
+
+def assembled(
+    collector: ArtefactCollector,
+    classifier: MountClassifier = WORKING,
+    newest: float | None = 0.0,
+) -> TargetInventory:
+    """Assemble a collector's target at the trees' time.
+
+    Returns
+    -------
+    TargetInventory
+        What it holds.
+    """
+    invocation = inventories.Invocation(NOW_NS / 1e9, ArtefactPolicy(), classifier)
+    # As ``inventory_target`` leaves it: unavailable for want of groups.
+    inventory = TargetInventory(
+        collector.target, newest, unavailable=PreservationReason.INVENTORY_UNAVAILABLE
+    )
+    return inventories.assemble(inventory, collector, invocation)
+
+
+def ten_days_on(target: Path) -> TargetInventory:
+    """Walk and assemble a real target as if ten days had passed.
+
+    Returns
+    -------
+    TargetInventory
+        With the mounts taken to record access times.
+    """
+    collector = ArtefactCollector(target)
+    inventory = inventory_target(target, collector)
+    later = time.time() + 10 * DAY_NS / 1e9
+    invocation = inventories.Invocation(later, ArtefactPolicy(), WORKING)
+    return inventories.assemble(inventory, collector, invocation)

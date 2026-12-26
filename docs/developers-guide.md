@@ -562,13 +562,18 @@ fails when the contract cases disagree with the code, and
 does, so change them together. `tests/test_combined_properties.py` holds the
 rules over generated inputs.
 
-Grouping is in three modules, which nothing in the command calls yet.
+Grouping is in five modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
 keeps what a group could hold. `find_groups` (`artefact_layout`) arranges those
 records by design §11.2; do not pass it a partial set. `manifest_of`
 (`artefact_manifest`) reduces one group to a digest and returns its last use
-with it, so compare both. `tests/artefact_trees.py` builds records with known
-groups.
+with it, so compare both. `assemble` (`artefact_inventory`) marks what is kept
+(`artefact_kinds` holds the rules on a unit's own files) and records only
+candidates, and `GroupBudget` bounds them over a run; set the collector's
+`renewed` first when the fallback survey had to read a record normally. A new
+unit kind becomes eligible only with a real-Cargo witness, in
+`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
+`tests/artefact_trees.py` builds records with known groups.
 
 ### Selection and pressure properties
 

@@ -74,6 +74,10 @@ class PreservationReason(enum.StrEnum):
     NESTED_TARGET_ROOT = "nested-target-root"
     MEMBER_LINK = "member-link"
     MEMBER_OTHER_DEVICE = "member-other-device"
+    UNWITNESSED_KIND = "unwitnessed-kind"
+    NO_OUTPUT = "no-output"
+    SHARED_FINGERPRINT = "shared-fingerprint"
+    RUN_GROUP_CAP = "run-group-cap"
 
 
 class GroupState(enum.StrEnum):

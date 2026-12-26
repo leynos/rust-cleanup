@@ -177,17 +177,19 @@ tree gives its recorded selection by age alone, and `INV-last-use` holds.
 ### `EP-M4` Eligibility marks and the assembled inventory
 
 `rust_cleanup/artefact_kinds.py` classifies a unit from its fingerprint file
-names. `rust_cleanup/artefact_inventory.py` assembles a `TargetInventory`. It
-takes the invocation time, the age limit, and the run's group budget, and keeps
-a record only for a *candidate*: a group that age selects and that no mark
-preserves. Every other group is counted by reason and dropped with its listing.
-Candidates are offered to the run's budget, which keeps the oldest; each
-inventory gets its groups when every target has been assembled. The inventory is
-`unavailable`, with its reason, when the walk was partial or the survey needed
-a normal read. A group is marked preserved when its kind has no recovery
-witness (build script run units among them), it holds split debug information,
-it lists no output, a fingerprint file shares an inode with another member, or
-its mount is `disabled` or `unavailable`.
+names. `rust_cleanup/artefact_inventory.py` assembles a `TargetInventory` from
+the invocation time, the age limit, and the mount classifier, and keeps a
+record only for a *candidate*: a group that age selects and that no mark
+preserves. A group that age selects and a mark preserves is counted by reason
+and dropped with its listing; a recent group is neither recorded nor counted.
+Assembly touches no budget. The caller offers each inventory to the run's
+budget, which keeps the oldest candidates and hands the inventories back when
+every target has been offered. The inventory is `unavailable`, with its reason,
+when the walk was partial or the survey needed a normal read. A group is marked
+preserved when its kind has no recovery witness (build script run units among
+them), it holds split debug information, it lists no output, a fingerprint file
+shares an inode with another member, or its mount is `disabled` or
+`unavailable`.
 
 Acceptance: the preservation table below; the memory tests; the `cargo-witness`
 workflow confirms that real units of each kind are classed as recorded.
@@ -415,8 +417,19 @@ Proposed, for approval.
   in `docs/verification-inventory.md`, which a test now requires. `EP-M3` is 19
   files against the 18 granted, taken under the desk's standing rule.
 
+- (2026-12-26) `EP-M4` details, sent to the lead and to 2.2.2 before coding.
+  `assemble` takes three arguments, since lint allows four at most. Recent
+  groups are not counted. `preserved` is bounded at 64 entries a target, with
+  the rest counted, because "Memory" allows nothing but counts for what is
+  preserved. Link paths are charged to a candidate along with its top-level
+  paths, so that the byte limit covers them.
+
 ## Surprises & discoveries
 
+- (2026-12-26) `inventory_target` marks every inventory unavailable for want of
+  groups, so `assemble` replaces that mark and judges the walk itself: a
+  partial listing, a collector that saw no target, or an unknown newest time.
+  Records alone had not shown it; the first test over a real directory did.
 - (2026-12-26) The recorded corpus selections include output-less groups (P2).
 - (2026-12-26) The generated-records properties never pass through the
   collector, so they missed that it dropped `doc`, `examples`, and
@@ -438,9 +451,23 @@ Proposed, for approval.
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [x] (2026-12-26) `EP-M3`: implemented, reviewed, review fixes made, and
   gated locally.
-- [ ] `EP-M4`, roadmap checkbox.
+- [x] (2026-12-26) `EP-M4`: implemented and gated locally (2,181 passed, 528
+  skipped), real units classed as recorded on all five toolchains; roadmap box
+  checked. Over its file limit (see "Outcomes").
 
 ## Outcomes & retrospective
+
+`EP-M4`, locally: sixteen planted faults each fail a test. The assembly was
+written before its tests, so they were shown failing by those faults and not
+red first, except the real-directory test, which failed first on the
+unavailable mark. A run of five targets of 4,002 members retained about 411
+bytes a candidate (limit 900), and one target's transient memory was about 410
+to 500 bytes a member (limit 600). The real-Cargo case, which assembles each
+built workspace ten days on, gave exactly the eligible units with output on all
+five toolchain rows for `build`, `check`, and `doc`. Net lines: production 462
+against 470, tests 755 against 960, documentation 15, configuration 2, 14 files
+against 12: the two over are the shared record support and the witness case,
+which keeps one walk-and-assemble helper for both test modules.
 
 `EP-M3`, locally: every corpus tree gave its recorded selection from the
 production grouping at its first run, so the empty grouping was shown failing
@@ -591,15 +618,18 @@ For 2.2.2, the first consumer:
 
 - `ArtefactCollector(target)`, given to `inventory_target`; it is the target's
   listing;
-- `assemble(inventory, listing, now, policy, mounts)` (`EP-M4`) returns that
-  `TargetInventory` with its candidates, touching no budget;
+- `assemble(inventory, listing, invocation)` (`EP-M4`) returns that
+  `TargetInventory` with its candidates, touching no budget; `Invocation` holds
+  `now`, `policy`, and `mounts`, and a caller whose survey needed a normal read
+  sets `listing.renewed` first;
 - `GroupBudget` (`EP-M4`) with `offer(inventory)` and `finish()`, apart from
   assembly, so that a target removed whole takes no budget; the caller keeps at
   most 512 groups for a reclaim unit before offering, and the run's 100,000 is
   a backstop that keeps the oldest;
 - `TargetInventory`: `target`, `newest_mtime`, `unavailable`, `groups`
-  (candidates only), `preserved`, `preserved_groups` (counts by reason), and
-  `unusable_mounts` (mount point and reason, never in events);
+  (candidates only), `preserved` (at most 64 entries) with `preserved_omitted`,
+  `preserved_groups` (counts by reason), and `unusable_mounts` (mount point and
+  reason, never in events);
 - `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`, `roots`,
   `digest`, `entries`, `logical_bytes`, `links`;
 - groups of a profile with a missing or unlisted lock are preserved, and counted
