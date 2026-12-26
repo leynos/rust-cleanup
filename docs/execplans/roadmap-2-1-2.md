@@ -540,9 +540,9 @@ kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
 400 bytes retained (`tracemalloc`, 20,000 members). Net lines after the
 reviews, without this plan: production 900, tests 1,135, documentation 38,
-configuration 1, 24 files with this plan. The desk granted up to 900
-production lines on 2026-12-26; the excess over 820 is the rule for marks, the
-walk change, and the container bar, all of which only keep more.
+configuration 1, 24 files with this plan. The desk granted up to 900 production
+lines on 2026-12-26; the excess over 820 is the rule for marks, the walk
+change, and the container bar, all of which only keep more.
 
 Read through on 2026-12-26: three faults that the verification plan names and
 no record showed were planted on `EP-M3`, and each fails a test: joining hashes
