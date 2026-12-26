@@ -1,8 +1,7 @@
-"""Classify a mount's access times and record what Cargo does to them.
+"""Record what Cargo does to access times on a mount.
 
-The classifier is a test implementation of design §11.7; production code has
-none yet. A scenario backdates a built crate, does one thing, and records which
-fingerprint files moved.
+A scenario backdates a built crate, does one thing, and records which
+fingerprint files moved. :mod:`rust_cleanup.atime_mounts` classes the mount.
 """
 
 import functools
@@ -15,7 +14,6 @@ import typing as typ
 from pathlib import Path
 
 import cargo_witness_support as support
-import mount_entry
 from cargo_witness_profile import layout_of
 
 from rust_cleanup import artefact_contracts as contracts
@@ -30,61 +28,6 @@ RECORD = json.loads((ROOT / "docs/design/access-time-evidence.json").read_text("
 BACKDATE_DAYS = 5
 LIMIT_DAYS = 2
 _LIBRARY = "debug/lib-probe/lib-probe"
-
-
-def classify_sources(mount_id: int, mountinfo: str, flags: int) -> tuple[str, str]:
-    """Class a mount from its ``mountinfo`` entry and ``statvfs`` flags.
-
-    Returns
-    -------
-    tuple[str, str]
-        The class, and the reason code when partial candidates are preserved.
-    """
-    matched = mount_entry.entry(mount_id, mountinfo)
-    if matched is None:
-        return "unavailable", "atime-mount-unmatched"
-    options = matched[5].split(",")
-    listed = "disabled" if "noatime" in options else None
-    listed = listed or ("coalesced" if "relatime" in options else "strict")
-    reported = "disabled" if flags & os.ST_NOATIME else None
-    reported = reported or ("coalesced" if flags & os.ST_RELATIME else "strict")
-    if listed != reported:
-        return "unavailable", "atime-sources-disagree"
-    return listed, "atime-disabled" if listed == "disabled" else ""
-
-
-def preserves(mount_class: str) -> bool:
-    """Report whether design §11.7 preserves partial candidates for a class.
-
-    ``disabled`` protects what is only read: neither age rule sees such a use.
-
-    Returns
-    -------
-    bool
-        ``True`` for every class but ``strict`` and ``coalesced``.
-    """
-    return mount_class not in {"strict", "coalesced"}
-
-
-def classify(directory: Path) -> tuple[str, str]:
-    """Class the mount that holds a directory, without opening any file in it.
-
-    Returns
-    -------
-    tuple[str, str]
-        As :func:`classify_sources`.
-    """
-    try:
-        descriptor = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            mount_id = mount_entry.mount_id(descriptor)
-            flags = os.fstatvfs(descriptor).f_flag
-        finally:
-            os.close(descriptor)
-        mountinfo = mount_entry.MOUNTINFO.read_text("utf-8")
-    except OSError, IndexError, ValueError:
-        return "unavailable", "atime-unreadable"
-    return classify_sources(mount_id, mountinfo, flags)
 
 
 def fingerprints(target: Path) -> dict[str, Path]:
