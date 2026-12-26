@@ -9,8 +9,9 @@ Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions;
 reopened on 2026-12-26 by the finding about the environment)
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-2-2`. Its exclusive boundary is
-`f68e5e9`: every commit after it belongs to this task. The trials and the
-inventory were made at `a83bf20`.
+`cdaf30d`, the head of the roadmap 1.3.5 layer: every commit after it belongs
+to this task. The trials were made at `a83bf20`; the inventory was brought up
+to date on 2026-12-26 with the rows of 1.3.3, 1.3.4 and 1.3.5.
 
 Roadmap item: `1.3.1` in `docs/roadmap.md`.
 
@@ -483,10 +484,11 @@ start was measured in a whole-module run, before D15.
 
 `make verify-contracts` confirms 20 required claims over the six targets and
 rejects both controls, in about a minute on a loaded 32-core machine, and each
-claim confirms at all 24 environment sizes. The inventory covers all 48
-generated properties, and a test keeps it complete. No production code changed
-and no production defect was found. The hosted workflow has not run: it can be
-dispatched only once it is on the default branch.
+claim confirms at all 24 environment sizes. The inventory covers all 61
+generated properties and the one state machine, and a test keeps the properties
+complete. No production code changed and no production defect was found. The
+hosted workflow has not run: it can be dispatched only once it is on the
+default branch.
 
 Four limits were raised on the way: the runner from 300 to 540 lines, harnesses
 from 220 to 350, and other tests from 350 to 500, each because verification
