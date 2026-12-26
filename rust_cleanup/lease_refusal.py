@@ -13,15 +13,15 @@ a port the resolver, the registry, or the cleaner depends on.
 """
 
 import argparse
-import contextlib
 import dataclasses
 import enum
 import fcntl
 import os
 import select
-import sys
 import threading
 import typing as typ
+
+from rust_cleanup.lease_workload import write_diagnostic
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -178,7 +178,7 @@ def report_lease_collision(status: int) -> int:
     int
         Always ``status``.
     """
-    _say(
+    write_diagnostic(
         f"{_LAUNCHER_NAME}: refusing to start: the refusal descriptor names a "
         "build-tree lease"
     )
@@ -303,9 +303,9 @@ class RefusalChannel:
             Always ``status``.
         """
         announced = self.announce(refusal)
-        _say(f"{_LAUNCHER_NAME}: {message}")
+        write_diagnostic(f"{_LAUNCHER_NAME}: {message}")
         if not announced:
-            _say(
+            write_diagnostic(
                 f"{_LAUNCHER_NAME}: cannot write the refusal marker to the "
                 "requested descriptor"
             )
@@ -386,13 +386,3 @@ def _write_on_thread(descriptor: int, line: bytes) -> bool | None:
     thread.start()
     thread.join(_MARKER_WRITE_TIMEOUT_MS / 1000)
     return outcome[0] if outcome else None
-
-
-def _say(message: str) -> None:
-    """Write one diagnostic line, ignoring a standard error that is gone.
-
-    A closed standard error raises ``ValueError`` rather than ``OSError``, and
-    an embedding caller may close it; the refusal status must survive either.
-    """
-    with contextlib.suppress(OSError, ValueError):
-        print(message, file=sys.stderr)

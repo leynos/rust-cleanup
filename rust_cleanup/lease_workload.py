@@ -16,6 +16,8 @@ import signal
 import sys
 import typing as typ
 
+from rust_cleanup.render import shown
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -108,7 +110,7 @@ def replace_process(
 
 
 def say(message: str) -> None:
-    """Write one launcher diagnostic, ignoring a closed standard error.
+    """Write one launcher diagnostic, losing it rather than failing.
 
     Parameters
     ----------
@@ -119,5 +121,30 @@ def say(message: str) -> None:
     --------
     >>> say("starting")
     """
-    with contextlib.suppress(OSError, ValueError):
-        print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)
+    write_diagnostic(f"{_LAUNCHER_NAME}: {message}")
+
+
+def write_diagnostic(line: str) -> None:
+    """Write ``line``, which may name a path, on one line of standard error.
+
+    A closed standard error raises ``ValueError`` and a dead one ``OSError``.
+    After an ``OSError`` the text stays buffered, and the flush at exit would
+    turn the exit status into 120, so the stream is closed; the descriptor
+    stays open for a workload.
+
+    Parameters
+    ----------
+    line : str
+        Whole line to report.
+
+    Examples
+    --------
+    >>> write_diagnostic("rust-cleanup-lease: starting")
+    """
+    try:
+        print(shown(line, sys.stderr), file=sys.stderr)
+    except ValueError:
+        return
+    except OSError:
+        with contextlib.suppress(OSError, ValueError):
+            sys.stderr.close()

@@ -845,7 +845,10 @@ directory before starting anything. It reads Cargo configuration from
 working directory, then applies command-line, environment, and workspace
 defaults. A `--config` it cannot read or decide, an unresolvable workspace, or
 an unavailable registry refuses the workload before it touches the tree.
-`--print-units` shows the resolved units without running anything.
+`--print-units` shows the resolved units without running anything. It writes
+each path's own bytes, one per line, so that a script gets the real path; a
+name holding a newline cannot be told apart in that format. The launcher's
+messages show such names with backslash escapes.
 
 Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the

@@ -27,6 +27,7 @@ import contextlib
 import dataclasses
 import datetime as dt
 import os
+import sys
 import typing as typ
 from pathlib import Path
 
@@ -281,8 +282,9 @@ def main(
     except LeaseIdentityError as error:
         return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
     if args.print_units:
+        # Scripts read these, so each is the path's own bytes, never escaped.
         for unit in units:
-            print(unit)
+            sys.stdout.buffer.write(os.fsencode(unit) + b"\n")
         return 0
     if not command:
         return _refuse(
