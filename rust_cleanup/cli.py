@@ -48,6 +48,11 @@ if typ.TYPE_CHECKING:
 
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
 
+_NO_ARTEFACT_CLEANUP = (
+    "rust-cleanup: artefact cleanup is not available in this release; "
+    "only whole targets are removed"
+)
+
 
 def _report_error(error: object) -> None:
     """Write one error, which may name a path, on standard error."""
@@ -161,6 +166,7 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     selection = _select_roots(args, explicit, config)
     if isinstance(selection, int):
         return selection
+    _answer_artefact_request(args)
     run = CleanupRun(
         config=config,
         dry_run=args.dry_run,
@@ -168,6 +174,18 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
         correlation=correlation,
     )
     return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+
+
+def _answer_artefact_request(args: CliArguments) -> None:
+    """Say that a real run removes no artefact, when an option asked it to.
+
+    A dry run shows the preview instead. The configuration file and the default
+    are not requests, and ``--no-artefacts`` asks for none.
+    """
+    if args.dry_run or args.overrides.no_artefacts:
+        return
+    if args.overrides.artefacts or args.overrides.artefact_stale_after is not None:
+        print(_NO_ARTEFACT_CLEANUP, file=sys.stderr)
 
 
 def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
