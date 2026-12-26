@@ -31,6 +31,7 @@ import sys
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup import lease_custody
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
@@ -160,6 +161,20 @@ def _run(
             "cannot pass the build-tree lease to the workload",
             held=leases,
         )
+    if execution.strict:
+        _withhold(execution.channel.descriptor)
+        peer = lease_custody.offer(execution.environment, lock_directory, own)
+        if peer is None:
+            return execution.channel.report(
+                RefusalClass.DESCRIPTOR_HANDOFF,
+                "cannot establish lease custody",
+                EXIT_REFUSED,
+            )
+        with peer:
+            child = dict(execution.environment)
+            child[lease_custody.OFFER] = "v1:" + ",".join(map(str, own))
+            child[lease_custody.CONTROL] = f"v1:{peer.fileno()}"
+            return start_workload(execution.command, child)
     environment = handoff_environment(execution.environment, lock_directory, own)
     if environment is None:
         return _refuse(
@@ -268,7 +283,15 @@ def main(
     )
     if collision is not None:
         return collision
+    strict = args.lease_handoff is not None
+    unsafe_fallback = strict and args.unleased_on_refusal is not None
+    if unsafe_fallback or lease_custody.incompatible(environment, strict=strict):
+        # An inherited number could alias the refusal marker itself.
+        return RefusalChannel().report(
+            RefusalClass.DESCRIPTOR_HANDOFF, "incompatible lease handoff", EXIT_REFUSED
+        )
     execution = _Execution(
+        strict=strict,
         command=command,
         units=(),
         cwd=cwd,
@@ -327,6 +350,7 @@ class _Execution:
     environment: cabc.Mapping[str, str]
     registry: LeaseRegistry | None
     channel: RefusalChannel
+    strict: bool = False
     wait: bool = True
     unleased_journal: Path | None = None
     now: cabc.Callable[[], dt.datetime] = _utc_now

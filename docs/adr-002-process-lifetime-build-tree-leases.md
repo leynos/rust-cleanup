@@ -452,3 +452,26 @@ commands that compile nothing now starts with no lease there, when no option,
 variable or configuration names a directory. The set is closed rather than
 inferred: `install` builds in a temporary directory, and an unknown subcommand
 may build.
+
+## Proposed extension for supervised writers
+
+[Buildlimits RFC 0004](https://github.com/leynos/buildlimits/issues/138) and
+[rust-cleanup issue 70](https://github.com/leynos/rust-cleanup/issues/70)
+propose a single-use handoff for a directly invoked, trusted adapter. This
+extension awaits joint agreement. The default launcher protocol stays intact.
+
+The producer forks before replacing itself. The child retains shared locks
+while the adapter queues. A trusted supervisor places the blocked writer in a
+fresh, contained scope and sends one read-only control-group events handle with
+an `arm` packet. The custodian verifies the populated scope, creates a unique
+hard link to each registry lock, checks inode identity and synchronizes the
+directory before replying `armed`. Only this reply permits execution. A refusal
+or disconnect before arm cannot release a writer.
+
+The custodian removes its own links only on observed emptiness or kernel
+removal of the original group. An unreadable group, failed acknowledgement or
+dead custodian can leave pending links behind. The cleaner checks link counts
+after obtaining exclusive locks, so the fence survives process loss. This
+assumes a trusted supervisor, a private persistent registry supporting hard
+links, no migration or late entrants and no detached writers. The protocol
+conveys neither arbitrary paths nor permission to reclaim by age.
