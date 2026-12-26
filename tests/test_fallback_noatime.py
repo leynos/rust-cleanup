@@ -13,6 +13,7 @@ import typing as typ
 import warnings
 from pathlib import Path
 
+import artefact_trees
 import mount_entry
 import pytest
 from ext4_support import requires_git
@@ -21,6 +22,7 @@ from git_repo_support import init_repository
 from sweep_support import inert_sweep
 
 from rust_cleanup import cli, fallback, fallback_survey
+from rust_cleanup.artefact_vocabulary import PreservationReason
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -218,3 +220,25 @@ def test_a_refused_flag_leaves_the_sweep_as_it_was(
     assert outcome.filesystems[0].deleted_paths == [candidate.resolve()], (
         "the target was not handled as before"
     )
+
+
+@requires_git
+@pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
+def test_a_target_read_normally_supplies_no_group(
+    refused: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """From the sweep's checker to the inventory: renewed times are no evidence."""
+    _repository, candidate = _admitted(tmp_path)
+    for lock in (".cargo-lock", ".cargo-build-lock"):
+        (candidate / "debug" / lock).touch()
+    if refused:
+        monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, []))
+    _, renewed = _checked(candidate)
+
+    found = artefact_trees.ten_days_on(candidate, renewed=candidate in renewed)
+
+    reason = PreservationReason.ATIME_EVIDENCE_READ_REFUSED if refused else None
+    assert found.unavailable == reason, found
+    assert bool(found.preserved_groups or found.groups) is not refused, found
