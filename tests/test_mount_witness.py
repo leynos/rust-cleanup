@@ -14,6 +14,8 @@ import mount_images
 import pytest
 import workload_baseline as baseline
 
+from rust_cleanup import atime_mounts
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -24,7 +26,7 @@ OPTIONS = pytest.mark.parametrize("option", mount_images.OPTIONS)
 
 def _witness(point: Path, option: str) -> None:
     """Class the mount and run the scenarios on it."""
-    found, _ = atime.classify(point)
+    found, _ = atime_mounts.MountClassifier().classify(point)
     assert found == CLASSES[option], f"{point.name}: classed {found}"
     assert atime.RECORD["toolchains"], "no toolchain to run"
     for version in atime.RECORD["toolchains"]:
@@ -63,7 +65,7 @@ def test_bind_mount_has_its_own_class(option: str) -> None:
         mount_images.image("ext4", under) as source,
         mount_images.bind(source, option) as point,
     ):
-        found = atime.classify(source)[0]
+        found = atime_mounts.MountClassifier().classify(source).atime_class
         assert found == CLASSES[under] != CLASSES[option], f"under it: {found}"
         _witness(point, option)
 
