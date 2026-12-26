@@ -18,8 +18,8 @@ enter_percent = 95
 exit_percent = 90
 stale_after = "2m"
 
-# Artefact settings. NO EFFECT in this release, which removes only whole
-# targets; a later release will use them.
+# Artefact settings. This release removes only whole targets; these govern the
+# preview in --dry-run, and a later release's removal.
 # [cleanup.artefacts]
 # enabled = true
 # stale_after = "2d"
