@@ -16,7 +16,10 @@ from cargo_witness_profile import held
 from rust_cleanup.active_build import ProcActiveBuildDetector
 
 if typ.TYPE_CHECKING:
+    import subprocess
     from pathlib import Path
+
+    from rust_cleanup.reclaim import BuildStatus
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
 
@@ -138,6 +141,24 @@ def test_a_running_program_when_its_units_are_removed(
     assert seen == expected, f"{output}\n{support.advice(row['cargo'])}"
 
 
+def _while_waiting(
+    process: subprocess.Popen[bytes], target: Path
+) -> tuple[bool, bytes, BuildStatus]:
+    """Ask the detector once a build waits, and leave none behind on a failure.
+
+    Returns
+    -------
+    tuple[bool, bytes, BuildStatus]
+        Whether it waited, what it printed, and the verdict.
+    """
+    try:
+        waited, output = support.read_until_waiting(process)
+        return waited, output, ProcActiveBuildDetector.snapshot().detect(target)
+    except BaseException:
+        process.kill()
+        raise
+
+
 @support.ROWS
 def test_the_detector_sees_a_build_that_waits_for_held_locks(row: dict) -> None:
     """A waiting build makes the target active; held locks alone do not."""
@@ -148,12 +169,7 @@ def test_the_detector_sees_a_build_that_waits_for_held_locks(row: dict) -> None:
         with held(holding.present_locks(crate.profile())):
             alone = ProcActiveBuildDetector.snapshot().detect(target)
             process = crate.start(["build"])
-            try:
-                waited, output = support.read_until_waiting(process)
-                verdict = ProcActiveBuildDetector.snapshot().detect(target)
-            except BaseException:
-                process.kill()
-                raise
+            waited, output, verdict = _while_waiting(process, target)
         output += process.communicate(timeout=support.DEADLINE_SECONDS)[0]
 
     assert waited, output
