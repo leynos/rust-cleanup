@@ -405,6 +405,9 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   modules may be added to the `cargo-witness` path filter. Before `EP-M2` the
   branch is replayed above 2.2.2 and 1.2.3. Only the new witness module is run
   locally, on all rows.
+- (2026-12-26) Replay: `EP-M1` and `EP-M2`, at 692493b on the base 126efc9
+  (exclusive), moved onto 062ebfa, which is 1.2.3 above 2.2.2. 692493b is left
+  as it was.
 
 ## Outcomes & retrospective
 
