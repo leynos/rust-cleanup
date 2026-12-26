@@ -7,8 +7,12 @@ and makes the rendered output straightforward to pin in snapshot contracts.
 
 Every function here writes to standard output or standard error and returns
 nothing. None of them decides whether something should be deleted.
+
+A line that can hold a path passes through :func:`shown`: a print that fails on
+a file name would lose every line after it.
 """
 
+import logging
 import sys
 import typing as typ
 
@@ -16,6 +20,51 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
     from rust_cleanup.roots import RootSelection
     from rust_cleanup.run import CleanupRun
+
+
+def shown(value: object, stream: typ.IO[str]) -> str:
+    r"""Return ``value`` as one line of text that ``stream`` can write.
+
+    Unprintable characters, bytes that are not UTF-8 (lone surrogates in a file
+    name), and characters the stream cannot encode become backslash escapes. A
+    backslash is left alone, so that ordinary names print as before.
+
+    Returns
+    -------
+    str
+        The text for a person to read.
+
+    Examples
+    --------
+    >>> shown("a\nb\udcff", sys.__stderr__)
+    'a\\nb\\xff'
+    """
+    encoding = getattr(stream, "encoding", None) or "utf-8"
+    return "".join(
+        character
+        if character.isprintable() and character.encode(encoding, "ignore")
+        else character.encode("unicode_escape").decode().replace(r"\udc", r"\x")
+        for character in str(value)
+    )
+
+
+class LineFormatter(logging.Formatter):
+    """Keep a log message, which may name a path, on one writable line."""
+
+    def __init__(self, stream: typ.IO[str]) -> None:
+        """Format bare messages for ``stream``."""
+        super().__init__("%(message)s")
+        self._stream = stream
+
+    def format(self, record: logging.LogRecord) -> str:
+        """Return the record's text as :func:`shown` gives it.
+
+        Returns
+        -------
+        str
+            One line.
+        """
+        return shown(super().format(record), self._stream)
 
 
 def summary_needed(run: CleanupRun, outcome: CleanupOutcome, *, verbose: bool) -> bool:
@@ -49,7 +98,7 @@ def render_protected_targets(filesystem: FilesystemDiagnostics) -> None:
         Per-filesystem record whose protected targets are named.
     """
     for path in filesystem.protected_targets:
-        print(f"  Keeping (protected): {path}")
+        print(shown(f"  Keeping (protected): {path}", sys.stdout))
 
 
 def render_planned_deletions(filesystem: FilesystemDiagnostics) -> None:
@@ -64,7 +113,7 @@ def render_planned_deletions(filesystem: FilesystemDiagnostics) -> None:
     planned = filesystem.planned_deletions
     print(f"  Would clean (mode={mode}): {len(planned)} candidate(s)")
     for path in planned:
-        print(f"  Would delete (mode={mode}): {path}")
+        print(shown(f"  Would delete (mode={mode}): {path}", sys.stdout))
 
 
 def render_deletion_failures(filesystem: FilesystemDiagnostics) -> None:
@@ -76,7 +125,8 @@ def render_deletion_failures(filesystem: FilesystemDiagnostics) -> None:
         Per-filesystem record whose deletion failures are rendered on stderr.
     """
     for failure in filesystem.deletion_failures:
-        print(f"Error deleting {failure.path}: {failure.message}", file=sys.stderr)
+        line = f"Error deleting {failure.path}: {failure.message}"
+        print(shown(line, sys.stderr), file=sys.stderr)
 
 
 def render_filesystem(
@@ -146,9 +196,10 @@ def render_leftovers(run: CleanupRun, outcome: CleanupOutcome) -> None:
     """
     action = "Would finish" if run.dry_run else "Finished"
     for path in outcome.leftovers.removed:
-        print(f"{action} a stopped removal: {path}")
+        print(shown(f"{action} a stopped removal: {path}", sys.stdout))
     for failure in outcome.leftovers.failures:
-        print(f"Error deleting {failure.path}: {failure.message}", file=sys.stderr)
+        line = f"Error deleting {failure.path}: {failure.message}"
+        print(shown(line, sys.stderr), file=sys.stderr)
 
 
 def render_omissions(outcome: CleanupOutcome) -> None:
@@ -160,7 +211,8 @@ def render_omissions(outcome: CleanupOutcome) -> None:
         Completed sweep result whose omissions are named.
     """
     for omission in outcome.omissions:
-        print(f"  Not a target ({omission.reason}): {omission.path}")
+        line = f"  Not a target ({omission.reason}): {omission.path}"
+        print(shown(line, sys.stdout))
 
 
 def render_omission_summary(outcome: CleanupOutcome, *, verbose: bool) -> None:
@@ -208,7 +260,5 @@ def render_skipped_roots(selection: RootSelection, *, verbose: bool) -> None:
     for skipped in selection.skipped:
         if skipped.is_absent_default and not verbose:
             continue
-        print(
-            f"rust-cleanup: skipping scan root {skipped.path} ({skipped.reason})",
-            file=sys.stderr,
-        )
+        line = f"rust-cleanup: skipping scan root {skipped.path} ({skipped.reason})"
+        print(shown(line, sys.stderr), file=sys.stderr)

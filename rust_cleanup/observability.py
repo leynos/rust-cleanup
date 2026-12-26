@@ -15,6 +15,7 @@ import sys
 import typing as typ
 
 from rust_cleanup.diagnostics import PROTECT_LEASE_HELD, PROTECT_LEASE_UNKNOWN
+from rust_cleanup.render import LineFormatter
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -390,7 +391,7 @@ def configure_logging(stream: typ.IO[str] | None = None) -> None:
     """
     logger = logging.getLogger(_LIVE_LOGGER_NAME)
     handler = logging.StreamHandler(stream or sys.stderr)
-    handler.setFormatter(logging.Formatter("%(message)s"))
+    handler.setFormatter(LineFormatter(handler.stream))
     logger.handlers[:] = [handler]
     logger.setLevel(logging.INFO)
     logger.propagate = False

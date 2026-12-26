@@ -49,6 +49,11 @@ if typ.TYPE_CHECKING:
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
 
 
+def _report_error(error: object) -> None:
+    """Write one error, which may name a path, on standard error."""
+    print(f"Error: {render.shown(error, sys.stderr)}", file=sys.stderr)
+
+
 def _load_cli_config(
     config_path: Path | None,
     cli_overrides: cabc.Mapping[str, object],
@@ -68,10 +73,10 @@ def _load_cli_config(
     try:
         return load_config(config_path, cli_overrides)
     except ConfigError as error:
-        print(f"Error: invalid rust-cleanup configuration: {error}", file=sys.stderr)
+        _report_error(f"invalid rust-cleanup configuration: {error}")
         return None
     except CleanupError as error:
-        print(f"Error: {error}", file=sys.stderr)
+        _report_error(error)
         return None
 
 
@@ -97,7 +102,7 @@ def _run_cleanup(
             events.emit("lock", "finish", outcome="acquired", correlation=correlation)
             outcome = cleanup_scan_roots(roots, run)
     except (CleanupError, OSError) as error:
-        print(f"Error: {error}", file=sys.stderr)
+        _report_error(error)
         return 1
     if outcome.discovery_failed:
         print(
@@ -144,7 +149,7 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
             tuple(Path(path) for path in args.trust_output)
         )
     except ScanRootError as error:
-        print(f"Error: {error}", file=sys.stderr)
+        _report_error(error)
         return 1
     if trusted:
         return _trust_output_or_conflict(args, trusted)
@@ -228,7 +233,7 @@ def _select_roots(
             home=default_home,
         )
     except CleanupError as error:
-        print(f"Error: {error}", file=sys.stderr)
+        _report_error(error)
         return 2
     render.render_skipped_roots(selection, verbose=args.verbose)
     if selection.inspection_failed:

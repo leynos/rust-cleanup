@@ -14,6 +14,7 @@ import sys
 import typing as typ
 
 from rust_cleanup.provenance_store import ProvenanceStore
+from rust_cleanup.render import shown
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -42,10 +43,11 @@ def trust_output(paths: cabc.Sequence[Path]) -> int:
     failed = False
     for path in paths:
         if _is_recordable_directory(path) and store.enrol(path) is not None:
-            print(f"Recorded verified output: {path}")
+            print(shown(f"Recorded verified output: {path}", sys.stdout))
             continue
         failed = True
-        print(f"Error: cannot record verified output: {path}", file=sys.stderr)
+        line = f"Error: cannot record verified output: {path}"
+        print(shown(line, sys.stderr), file=sys.stderr)
     return 1 if failed else 0
 
 

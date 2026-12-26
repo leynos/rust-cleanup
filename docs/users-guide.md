@@ -419,7 +419,10 @@ mutation. Dry runs do not perform the final destructive-path checks.
 Standard output contains the cleanup summary, planned deletions, and verbose
 target details. Standard error contains filesystem decisions, warnings, and
 JSON events prefixed with `rust-cleanup-event` and a space. `--verbose`
-controls target detail; it does not enable or disable the structured events.
+controls target detail; it does not enable or disable the structured events. A
+path or message that holds unprintable characters, bytes that are not UTF-8, or
+characters the stream cannot encode is printed on one line with those shown as
+backslash escapes, such as `\n` or `\xff`; a backslash is left as it is.
 
 Filesystem diagnostics report the mount, usage before and after, previous and
 selected modes, cutoff, candidate counts, deletion failures, and recovery
