@@ -11,7 +11,6 @@ The class is a safety check on the evidence, not a list of approved filesystems.
 
 import os
 import re
-import typing as typ
 from pathlib import Path
 
 from rust_cleanup.artefact_vocabulary import (

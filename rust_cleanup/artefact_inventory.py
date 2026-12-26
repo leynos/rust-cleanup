@@ -29,6 +29,7 @@ from rust_cleanup.artefact_manifest import manifest_of
 from rust_cleanup.artefact_vocabulary import (
     CERTIFIED_LOCKS,
     FileType,
+    MountClass,
     PreservationReason,
     lock_file_shortfall,
     preserves,
@@ -40,7 +41,6 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.artefact_contracts import Member
     from rust_cleanup.artefact_manifest import Listing
-    from rust_cleanup.artefact_vocabulary import MountClass
 
 # Constants and not settings: at most this many candidates in a run, and at
 # most this many bytes of them.
