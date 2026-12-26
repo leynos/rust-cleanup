@@ -27,7 +27,9 @@ def _groups(records: trees.Records) -> dict[tuple[str, str, GroupLayout], set[st
     """
     return {
         (g.profile, g.hash, g.layout): {m.relative_path for m in g.members}
-        for g in find_groups(trees.DEVICE, records.found.values()).listings
+        for g in find_groups(
+            trees.DEVICE, records.found.values(), partial=False
+        ).listings
     }
 
 
@@ -95,7 +97,9 @@ def _is_eligible(records: trees.Records) -> bool:
     bool
         By the production age rule.
     """
-    (listing,) = find_groups(trees.DEVICE, records.found.values()).listings
+    (listing,) = find_groups(
+        trees.DEVICE, records.found.values(), partial=False
+    ).listings
     return bool(
         contracts.is_artefact_eligible(
             manifest_of(listing).use, NOW, contracts.DEFAULT_ARTEFACT_POLICY
