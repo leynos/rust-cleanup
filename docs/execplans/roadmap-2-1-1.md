@@ -86,7 +86,7 @@ The comparison base is the tip of the task 1.3.3 layer this branch sits on,
 | Test code     | `tests/`                         | 1,165 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
-| Files         | all counted paths                | 19    |
+| Files         | all counted paths                | 21    |
 
 These are the limits as last ruled (D6, D7, D13). The first estimate was about
 70 net production lines and 350 test lines; the limits leave about a third for
@@ -99,7 +99,7 @@ On 2026-12-26 the tests of the first review round took the test code from 1,009
 to 1,101 lines, taken under the desk's standing rule that review work may pass
 a test limit by up to a fifth. The second round's two tests took it to 1,162
 and the third's case to 1,165 under the same rule; production is then 172 of
-180. Correcting `docs/repository-layout.md` in that round made it the 19th file.
+180, and 174 with the module headers of D16, which also sets 21 files.
 
 - any existing test needs a changed assertion;
 - the new and frozen walks disagree on any tree for a reason other than the
@@ -343,6 +343,12 @@ Conditions of the approval:
   `docs/verification-inventory.md`, which a test now requires to list each
   property. Both limits granted by the desk on 2026-12-26: 1,009 test lines and
   18 files.
+
+- D16 (2026-12-26). Three descriptions still said that the command uses none of
+  the contract records: `docs/repository-layout.md` and the headers of
+  `artefact_contracts.py` and `artefact_vocabulary.py`. Correcting them makes
+  21 files. Granted by the desk on 2026-12-26, with the 1,165 test lines of the
+  review rounds.
 
 ## Surprises after `EP-M2`
 

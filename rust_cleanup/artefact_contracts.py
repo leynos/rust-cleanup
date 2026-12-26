@@ -1,7 +1,8 @@
 """Contracts for the combined target and artefact cleanup of design section 11.
 
 Fixed tokens are in :mod:`rust_cleanup.artefact_vocabulary`. The command uses
-neither yet: nothing here reads a filesystem, takes a lock, or deletes.
+only :class:`TargetInventory` and the reason it carries, for a target's
+activity. Nothing here reads a filesystem, takes a lock, or deletes.
 """
 
 import collections
