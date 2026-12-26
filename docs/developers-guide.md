@@ -488,9 +488,11 @@ child with cmd-mox; the witnesses run the real tools.
   with `O_NOATIME`. `read_prefix`, `opened_regular`, and `open_read` require
   the notice of a refusal; a caller to whom the time means nothing passes
   `unheeded`. `fallback_survey.checker_for` takes `on_normal_read`, which is
-  given each target whose read the kernel would not leave alone; nothing
-  collects them yet. `tests/test_fallback_noatime.py` covers it, and fails
-  rather than skips on a GitHub runner where access times do not move.
+  given each target whose read the kernel would not leave alone. The sweep
+  collects them, and the preview counts such a target as not examined, so none
+  of its groups is planned. `tests/test_fallback_noatime.py` covers it, and
+  fails rather than skips on a GitHub runner where access times do not move.
+  Its open guard is in `tests/open_guard_support.py`.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
