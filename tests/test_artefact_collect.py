@@ -1,11 +1,13 @@
 """What the collector keeps from a walk, and when it says it saw too little."""
 
+import os
 from pathlib import Path
 
 import pytest
 
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
+from rust_cleanup.holding import MARKER_NAME, marker_text
 
 HASH = "0" * 16
 
@@ -29,6 +31,31 @@ def test_the_collector_drops_the_trees_no_group_reaches(tmp_path: Path) -> None:
     paths = {member.relative_path for member in collector.members}
     assert set(kept) <= paths, sorted(paths)
     assert not set(dropped) & paths, sorted(paths)
+
+
+def test_the_collector_is_offered_marks_that_give_no_activity(
+    tmp_path: Path,
+) -> None:
+    """All but the target's own marker, and a holding directory alone."""
+    unit = tmp_path / f"debug/build/p-{HASH}"
+    held = unit / ".rust-cleanup-removing-1"
+    held.mkdir(parents=True)
+    (held / MARKER_NAME).write_bytes(marker_text(held))
+    for path in (held / "gone", unit / "CACHEDIR.TAG", tmp_path / "CACHEDIR.TAG"):
+        path.touch()
+    newest = inventory_target(tmp_path).newest_mtime
+    for path in (unit / "CACHEDIR.TAG", held / "gone", held):
+        os.utime(path, (2e9, 2e9))
+    collector = ArtefactCollector(tmp_path)
+
+    walked = inventory_target(tmp_path, collector).newest_mtime
+
+    paths = {m.relative_path for m in collector.members}
+    within = unit.relative_to(tmp_path).as_posix()
+    expected = {f"{within}/CACHEDIR.TAG", f"{within}/{held.name}"}
+    assert {p for p in paths if p.startswith(f"{within}/")} == expected, paths
+    assert "CACHEDIR.TAG" not in paths, sorted(paths)
+    assert walked == newest, "a mark counted as activity"
 
 
 @pytest.mark.parametrize(
