@@ -11,7 +11,12 @@ from pathlib import PurePosixPath
 
 from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
-from rust_cleanup.artefact_manifest import Listing, group_shape
+from rust_cleanup.artefact_manifest import (
+    ROOT_MARKER,
+    Listing,
+    barred,
+    group_shape,
+)
 from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -21,7 +26,6 @@ if typ.TYPE_CHECKING:
 
 _UNIT = re.compile(r"[0-9a-fA-F]{16}")
 _UNIT_ENTRIES = frozenset({"fingerprint", "out", "run"})
-_ROOT_MARKER = ".rustc_info.json"
 
 
 class Layout(typ.NamedTuple):
@@ -125,13 +129,8 @@ class _Target:
         PreservationReason | None
             A link, another device, or a target root of its own.
         """
-        if member.file_type is FileType.LINK:
-            return PreservationReason.MEMBER_LINK
-        if member.device != self.device:
-            return PreservationReason.MEMBER_OTHER_DEVICE
-        if self.child(member.relative_path, _ROOT_MARKER) is not None:
-            return PreservationReason.NESTED_TARGET_ROOT
-        return None
+        marked = self.child(member.relative_path, ROOT_MARKER) is not None
+        return barred(member, self.device, marked=marked)
 
     def has_fingerprint(self, directory: Member | None) -> bool:
         """Say whether a fingerprint directory holds at least one regular file.

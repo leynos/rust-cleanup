@@ -354,6 +354,10 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > output and fail, but a later ordinary build recovers without a manual clean.
 > It does not promise that no file such a build wrote is ever removed.
 
+Added 2026-12-26: the lock check cannot see a Cargo that took its locks before
+such a remover deleted the files. It goes on writing while the cleaner holds
+the new ones, so only process inspection can find it (design §11.6).
+
 **Why not a stronger promise.** No check can exclude a process that takes no
 lock. After the locks are removed, such a build can open a listed output
 without changing its metadata; the member check passes, the file is unlinked,

@@ -442,7 +442,8 @@ prints the result. A new `PreservationReason` needs a phrase there, or
 `rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
 `unknown` with the reason to keep. No command calls it yet. It is not proof of
-safety: design §11.6 says when Cargo holds no lock.
+safety: design §11.6 says when Cargo holds no lock, and what else the guard
+cannot see.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for

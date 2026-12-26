@@ -60,6 +60,18 @@ def _twisted(
             (target / profile / "native").symlink_to(target.parent)
 
 
+def _past_a_link(target: Path, group: planning.ArtefactGroup) -> bool:
+    """Say whether a legacy group's profile has a container not looked into.
+
+    Returns
+    -------
+    bool
+        Whether ``native`` is a link there.
+    """
+    legacy = group.layout is GroupLayout.LEGACY
+    return legacy and (target / group.profile / "native").is_symlink()
+
+
 def test_an_unchanged_group_is_listed_as_planning_listed_it(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
@@ -96,6 +108,9 @@ def test_an_unchanged_group_is_listed_as_planning_listed_it(
         assert len(groups) == len(units), "planning dropped a unit"
         for group in groups:
             seen = planning.checked(group, judged)
+            if _past_a_link(target, group):
+                assert seen == Reason.MEMBER_LINK, seen
+                continue
             assert isinstance(seen, CheckedGroup), seen
             assert seen.links == group.links, "other link groups"
             listed = {member.relative_path for member in seen.listing.members}
@@ -348,3 +363,31 @@ def test_only_the_guard_of_the_groups_profile_will_do(tmp_path: Path) -> None:
         pass
     with pytest.raises(RuntimeError, match="open guard"):
         revalidate(held, group, planning.invocation())
+
+
+@pytest.mark.parametrize(
+    ("made", "directory", "selected"),
+    [
+        ((GroupLayout.LEGACY, "debug"), "debug", False),
+        ((GroupLayout.LEGACY, "debug"), "debug/deps", True),
+        ((GroupLayout.LEGACY, "tri/release"), "tri", False),
+        ((GroupLayout.PER_UNIT, "debug"), "debug/build", True),
+        ((GroupLayout.PER_UNIT, "debug"), "debug/build/p", False),
+    ],
+)
+def test_a_new_target_root_above_the_members_keeps(
+    tmp_path: Path,
+    made: tuple[GroupLayout, str],
+    directory: str,
+    selected: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - a parameter of the table.
+) -> None:
+    """No member changes; the check is at least as strict as planning."""
+    target = tmp_path / "target"
+    planning.write_unit(target, *made)
+    (group,) = planning.planned(target, planning.invocation())
+    (target / directory / ".rustc_info.json").touch()
+
+    still = bool(planning.planned(target, planning.invocation()))
+
+    assert still is selected, "planning's own answer moved"
+    assert planning.checked(group) == Reason.NESTED_TARGET_ROOT, directory

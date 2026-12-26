@@ -141,3 +141,16 @@ def as_listed(group: ArtefactGroup) -> ArtefactGroup:
         digest=manifest.digest,
         last_used=manifest.use.last_used,
     )
+
+
+def one_legacy(target: Path) -> ArtefactGroup:
+    """Write one legacy unit and plan it.
+
+    Returns
+    -------
+    ArtefactGroup
+        Its group.
+    """
+    write_unit(target, GroupLayout.LEGACY)
+    (group,) = planned(target, invocation())
+    return group

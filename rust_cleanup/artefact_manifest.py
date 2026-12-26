@@ -18,7 +18,11 @@ import struct
 import typing as typ
 
 from rust_cleanup.artefact_contracts import UseEvidence, path_order
-from rust_cleanup.artefact_vocabulary import FileType, GroupLayout
+from rust_cleanup.artefact_vocabulary import (
+    FileType,
+    GroupLayout,
+    PreservationReason,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -36,6 +40,8 @@ _TYPE_BYTES = {
     FileType.OTHER: b"o",
 }
 _NANOSECONDS = 1e9
+# A directory holding it is a target of its own.
+ROOT_MARKER = ".rustc_info.json"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -254,3 +260,29 @@ def manifest_of(listing: Listing) -> Manifest:
         ),
         use=_use(listing),
     )
+
+
+def barred(member: Member, device: int, *, marked: bool) -> PreservationReason | None:
+    """Say why an entry may hold no group, whatever its type.
+
+    Planning asks this, and so does the check made again before a removal.
+
+    Parameters
+    ----------
+    member : Member
+        The entry.
+    device : int
+        The target's device.
+    marked : bool
+        Whether the entry holds a target root's marker of its own.
+
+    Returns
+    -------
+    PreservationReason | None
+        A link, another device, or a target root of its own.
+    """
+    if member.file_type is FileType.LINK:
+        return PreservationReason.MEMBER_LINK
+    if member.device != device:
+        return PreservationReason.MEMBER_OTHER_DEVICE
+    return PreservationReason.NESTED_TARGET_ROOT if marked else None
