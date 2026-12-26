@@ -499,7 +499,8 @@ Gates run one at a time, in that order, with four test workers.
 - `make test` passes.
 - Each planted fault above makes its named property fail.
 - `git diff --stat fefbda5...HEAD` shows only `tests/`, `docs/roadmap.md`,
-  `rust_cleanup/statsd_lines.py` and this plan.
+  `docs/developers-guide.md` (D10), `rust_cleanup/statsd_lines.py` and this
+  plan.
 
 ## Idempotence and recovery
 
