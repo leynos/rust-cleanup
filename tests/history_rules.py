@@ -314,6 +314,7 @@ FLOOR = frozenset({
     "recovery observed after a failed removal",
     "a failed reread",
     "a failed first reading",
+    "a dry run that planned a removal",
     "two filesystems ending differently",
     *(f"kept at planning: {reason}" for reason in _EARLY),
     *(f"arose after planning: {kind}" for kind in _LATE),
@@ -365,6 +366,7 @@ def classes(record: model.Record) -> set[str]:
             and found.selected_mode is not Mode.NORMAL,
             "a failed reread": None in record.served[number][1:],
             "a failed first reading": found.recovery_unavailable,
+            "a dry run that planned a removal": bool(found.planned_deletions),
         }
         seen.update(label for label, true in happened.items() if true)
     ends = {

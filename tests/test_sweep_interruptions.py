@@ -18,7 +18,7 @@ recorded.
 Examples within one Hypothesis run are correlated, so one run cannot promise
 every class. The property therefore runs up to eight rounds of 200 sweeps and
 stops at the first that completes the floor. Measured over 100 separate rounds,
-with no example database, the worst class was missed by 2. All eight rounds
+with no example database, the worst class was missed by 7. All eight rounds
 missing one class then has a chance far below one in a million. A lower round
 limit or example count, or a changed strategy, needs that measurement again.
 """
