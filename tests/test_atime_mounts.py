@@ -10,7 +10,11 @@ import typing as typ
 import pytest
 
 from rust_cleanup import atime_mounts
-from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
+from rust_cleanup.artefact_vocabulary import (
+    AtimeClass,
+    PreservationReason,
+    preserves,
+)
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -105,7 +109,7 @@ def test_only_a_working_class_leaves_candidates(mount_class: AtimeClass) -> None
     """``disabled`` and ``unavailable`` preserve; the other two do not."""
     working = mount_class in {AtimeClass.STRICT, AtimeClass.COALESCED}
 
-    assert atime_mounts.preserves(mount_class) is not working, mount_class
+    assert preserves(mount_class) is not working, mount_class
 
 
 def test_the_lookup_of_a_real_directory_succeeds(tmp_path: Path) -> None:
