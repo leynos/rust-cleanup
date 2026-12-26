@@ -16,6 +16,7 @@ import typing as typ
 from rust_cleanup import activity, discovery, fallback_survey, sweep_discovery
 from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.artefact_preview import PreviewPlanner
+from rust_cleanup.bounded_reads import UnreadEvidence
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
@@ -103,17 +104,24 @@ def cleanup_scan_roots(
         Aggregate counts, mode decisions, per-target records, and
         unresolved-pressure status.
     """
-    sweep = _CleanupSweep(roots, run or CleanupRun())
-    return sweep.execute()
+    unread = UnreadEvidence()
+    sweep = _CleanupSweep(roots, run or CleanupRun(), unread)
+    try:
+        return sweep.execute()
+    finally:
+        unread.warn_of_unread(sweep.warn)
 
 
 class _CleanupSweep:
     """Orchestrate one discovery, decision, and reclamation pass."""
 
-    def __init__(self, roots: cabc.Sequence[Path], run: CleanupRun) -> None:
+    def __init__(
+        self, roots: cabc.Sequence[Path], run: CleanupRun, unread: UnreadEvidence
+    ) -> None:
         """Bind the effective roots and adopt the ports of one sweep."""
         self.roots = tuple(roots)
         self.run = run
+        self.unread = unread
         self._adopt_adapters(run)
         self._adopt_run_ports(run)
         self.trace = SweepTrace(
@@ -164,7 +172,9 @@ class _CleanupSweep:
         )
         if self.fallback_checker is None:
             self.fallback_checker = fallback_survey.checker_for(
-                self.provenance, on_normal_read=self.normal_reads.append
+                self.provenance,
+                on_normal_read=self.normal_reads.append,
+                on_unread_record=self.unread,
             )
         self.enrolment = Enrolment(
             provenance=self.provenance,
