@@ -2,20 +2,18 @@
 
 import os
 import socket
-import typing as typ
+from pathlib import Path
 
 import pytest
+from cargo_resolution_support import make_workspace
 from hypothesis import given
 from hypothesis import strategies as st
-from test_lease_workflow_support import wait_for
+from test_lease_workflow_support import launcher_environment, wait_for
 
 from rust_cleanup import lease_custody
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 
 @pytest.mark.parametrize("offer", ["v1:3", "v1:1", "v1:03", "v1:9,9", "v2:7", ""])
@@ -33,14 +31,48 @@ def test_legacy_is_never_translated(raw: str) -> None:
     assert not lease_custody.incompatible(environment, strict=False), "legacy"
 
 
-def test_armed_until_scope_empties(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Transfer an events handle and lose the client before completion."""
-    registry = LeaseRegistry(tmp_path / "registry")
-    tree = tmp_path / "target"
+@pytest.fixture
+def target(tmp_path: Path) -> tuple[LeaseRegistry, Path]:
+    """Isolate a writer and its cleaner in a private registry.
+
+    Returns
+    -------
+    tuple[LeaseRegistry, Path]
+        Registry and output tree used by both participants.
+    """
+    return LeaseRegistry(tmp_path / "registry"), tmp_path / "target"
+
+
+def _offer_peer(registry: LeaseRegistry, tree: Path) -> socket.socket:
+    """Pass the lease to the custodian and drop the producer's copy.
+
+    Returns
+    -------
+    socket.socket
+        The adapter endpoint awaiting an arm packet.
+    """
     _, held = registry.acquire_shared(tree)
     assert held is not None, "producer needs a lease"
+    with held:
+        peer = lease_custody.offer({}, registry.directory, held.descriptors)
+        assert peer is not None, "control socket required"
+        peer.settimeout(10)
+        return peer
+
+
+def _arm(peer: socket.socket, events: Path) -> None:
+    """Pass the events handle and require durable custody before launch."""
+    with events.open("rb") as stream:
+        socket.send_fds(peer, [b"arm"], [stream.fileno()])
+    assert peer.recv(10) == b"armed", "the interlock must precede launch"
+
+
+def test_armed_until_scope_empties(
+    target: tuple[LeaseRegistry, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Transfer an events handle and lose the client before completion."""
+    registry, tree = target
+    tmp_path = tree.parent
     events = tmp_path / "cgroup.events"
     events.write_bytes(b"populated 1\n")
     monkeypatch.setattr(
@@ -48,14 +80,9 @@ def test_armed_until_scope_empties(
         "_scope",
         lambda fd: os.path.samestat(os.fstat(fd), events.stat()),
     )
-    peer = lease_custody.offer({}, registry.directory, held.descriptors)
-    assert peer is not None, "control socket required"
     try:
-        with peer, events.open("rb") as stream:
-            peer.settimeout(10)
-            socket.send_fds(peer, [b"arm"], [stream.fileno()])
-            assert peer.recv(10) == b"armed", "the interlock must precede launch"
-        held.release()
+        with _offer_peer(registry, tree) as peer:
+            _arm(peer, events)
         assert registry.try_exclusive(tree)[1] is None, "client loss cannot release"
     finally:
         events.write_bytes(b"populated 0\n")
@@ -63,6 +90,127 @@ def test_armed_until_scope_empties(
         lambda: registry.inspect(tree) is LeaseStatus.ACQUIRED,
         "the empty scope retained its lease",
     )
+    _assert_released(registry, tree)
+
+
+def _assert_released(registry: LeaseRegistry, tree: Path) -> None:
+    """Prove that a cleaner can take exclusive ownership after the last fence."""
     _, released = registry.try_exclusive(tree)
     assert released is not None, "completion restores exclusive access"
     released.release()
+
+
+@pytest.mark.parametrize(
+    "variable", ["RUST_CLEANUP_LEASE_FDS", lease_custody.OFFER, lease_custody.CONTROL]
+)
+@pytest.mark.parametrize("collision", [False, True])
+def test_preflight_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str, *, collision: bool
+) -> None:
+    """An incompatible handoff reports refusal only on an independent marker."""
+    marker = tmp_path / "marker"
+    with marker.open("wb") as stream, marker.open("ab") as alias:
+        token = str(alias.fileno()) if collision else ""
+        prefix = "" if variable == "RUST_CLEANUP_LEASE_FDS" else "v1:"
+        monkeypatch.setenv(variable, prefix + token)
+        status = main([
+            "--lease-handoff",
+            "v1",
+            "--refusal-fd",
+            str(stream.fileno()),
+            "--",
+            "cargo",
+            "build",
+        ])
+    assert status == EXIT_REFUSED, "a mixed or nested offer must be refused"
+    expected = b"" if collision else b"refusal=descriptor-handoff\n"
+    assert marker.read_bytes() == expected, "respect the independent marker"
+
+
+def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Root and exact-path locks reach the strict adapter once per inode."""
+    workspace = make_workspace(tmp_path / "ws")
+    env = launcher_environment(tmp_path, workspace)
+    env["CARGO_TARGET_DIR"] = str(workspace / "target" / "nested")
+    monkeypatch.chdir(workspace)
+    monkeypatch.setattr(os, "environ", env)
+    registry = LeaseRegistry(tmp_path / "registry")
+
+    def inspect(_command: object, child: dict[str, str]) -> int:
+        """Check the inheritance set at the exec boundary.
+
+        Returns
+        -------
+        int
+            A recognizable workload status.
+        """
+        raw = child[lease_custody.OFFER].removeprefix("v1:")
+        offered = tuple(map(int, raw.split(",")))
+        identities = {os.fstat(fd).st_ino for fd in offered}
+        locks = {path.stat().st_ino for path in registry.directory.glob("*.lock")}
+        assert identities == locks, "cover every registry lock"
+        assert len(identities) == len(offered), "only one descriptor per inode"
+        inherited = {
+            int(entry.name)
+            for entry in Path("/proc/self/fd").iterdir()
+            if entry.exists()
+            and entry.stat().st_ino in locks
+            and os.get_inheritable(int(entry.name))
+        }
+        assert inherited == set(offered), "no unlisted lease may survive exec"
+        return 17
+
+    monkeypatch.setattr("rust_cleanup.lease_launcher.start_workload", inspect)
+    status = main(
+        ["--lease-handoff", "v1", "--", "cargo", "build"], lease_registry=registry
+    )
+    assert status == 17, "nested output must reach the adapter"
+
+
+@pytest.mark.parametrize("packet", [b"arm", b"no", b"arm-extra"])
+def test_malformed_arm_has_no_fence(
+    target: tuple[LeaseRegistry, Path], packet: bytes
+) -> None:
+    """An invalid arm packet cannot authorize a workload or strand a fence."""
+    registry, tree = target
+    with _offer_peer(registry, tree) as peer:
+        peer.sendall(packet)
+        assert not peer.recv(10), "a missing scope must never be acknowledged"
+    assert not list(registry.directory.glob("*.pending")), "unexpected fence"
+
+
+def test_loss_after_arm_leaves_a_persistent_fence(
+    target: tuple[LeaseRegistry, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Losing an armed custodian leaves upgraded cleaners blocked."""
+    registry, tree = target
+    events = tree.parent / "events"
+    events.touch()
+    monkeypatch.setattr(lease_custody, "_scope", lambda _fd: True)
+    monkeypatch.setattr(lease_custody, "_wait_for_empty", lambda _fd: os._exit(1))
+    with _offer_peer(registry, tree) as peer:
+        _arm(peer, events)
+        assert not peer.recv(10), "the custodian must exit before checking custody"
+    fences = list(registry.directory.glob("*.pending"))
+    assert fences, "the pending link must survive loss"
+    assert registry.try_exclusive(tree)[1] is None, "an upgraded cleaner must refuse"
+    assert registry.inspect(tree) is not LeaseStatus.ACQUIRED, "inspection must agree"
+
+
+@pytest.mark.parametrize("release_order", [(0, 1), (1, 0)])
+def test_overlapping_fences(
+    target: tuple[LeaseRegistry, Path], release_order: tuple[int, int]
+) -> None:
+    """Removing either writer's links first must leave the other protected."""
+    registry, tree = target
+    _, held = registry.acquire_shared(tree)
+    assert held is not None, "two writers need the same registry lock"
+    with held:
+        batches = [
+            lease_custody._fence(registry.directory, held.descriptors) for _ in range(2)
+        ]
+    first, last = release_order
+    lease_custody._remove_fences(batches[first])
+    assert registry.try_exclusive(tree)[1] is None, "one active fence still blocks"
+    lease_custody._remove_fences(batches[last])
+    _assert_released(registry, tree)

@@ -11,6 +11,7 @@ descriptors are refused, and an unrepresentable number is ignored rather than
 aborting the launcher.
 """
 
+import itertools
 import os
 import stat
 import typing as typ
@@ -26,28 +27,43 @@ LEASE_FDS_VARIABLE = "RUST_CLEANUP_LEASE_FDS"
 # Named so the call site reads as a policy choice rather than a bare flag: the
 # workload's children must inherit the lease descriptor.
 _INHERITABLE = True
+_CLOSE_ON_EXEC = False
 
 # Standard streams are never lease descriptors, and the workload already owns
 # them.
 _FIRST_LEASE_DESCRIPTOR = 3
 
 
-def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-    """Make every lease descriptor inheritable and return its number.
+def inherited_descriptors(
+    leases: cabc.Sequence[Lease], *, strict: bool = False
+) -> tuple[int, ...] | None:
+    """Select descriptors for workload inheritance.
+
+    Strict offers pass one open description per file identity. Leave aliases
+    owned by their original leases but close them at exec. Legacy workloads
+    continue to inherit the entire batch.
 
     Returns
     -------
     tuple[int, ...] | None
         The descriptor numbers, or ``None`` when the hand-off failed.
     """
+    seen: set[tuple[int, int]] = set()
     descriptors: list[int] = []
-    for lease in leases:
-        for descriptor in lease.descriptors:
-            try:
-                os.set_inheritable(descriptor, _INHERITABLE)
-            except OSError:
-                return None
-            descriptors.append(descriptor)
+    batches = (lease.descriptors for lease in leases)
+    for descriptor in itertools.chain.from_iterable(batches):
+        try:
+            if strict:
+                info = os.fstat(descriptor)
+                identity = (info.st_dev, info.st_ino)
+                if identity in seen:
+                    os.set_inheritable(descriptor, _CLOSE_ON_EXEC)
+                    continue
+                seen.add(identity)
+            os.set_inheritable(descriptor, _INHERITABLE)
+        except OSError:
+            return None
+        descriptors.append(descriptor)
     return tuple(descriptors)
 
 
