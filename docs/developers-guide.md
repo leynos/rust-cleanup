@@ -71,10 +71,15 @@ The pins are `crosshair-tool` 0.0.118 and `z3-solver` 5.5.0.0. Each condition
 has 60 CPU seconds, each harness 600 wall-clock seconds, and the whole run
 1,500. On 2026-12-26 a whole run took 47 to 58 wall-clock seconds on a loaded
 32-core machine, and no claim took more than 7 CPU seconds. A slower machine
-takes longer. The condition and path budgets count CPU seconds, but each solver
-query also has a wall-clock limit of half the per-path timeout, about 3.9
-seconds by default. On a loaded machine a query can reach it, and the claim is
-then reported not confirmed. That fails the run; it never passes a claim.
+takes longer.
+
+Corrected on 2026-12-26: an earlier version said the budgets count CPU seconds.
+The condition and path budgets do, but each Z3 query also has a wall-clock
+limit of half the per-path timeout. The runner sets the per-path timeout to 30,
+so a query has 15 seconds; CrossHair's default would give it under four. This
+makes a load-induced failure much rarer and does not remove it. Exit status 2
+means "not established", never "wrong". A person may run the search again on an
+idle machine; the runner does not retry.
 
 Each target is searched in a CrossHair process of its own. Claims confirmed
 alone were not confirmed when their whole module was searched in one process,
