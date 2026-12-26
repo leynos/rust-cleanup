@@ -17,26 +17,7 @@ from rust_cleanup.artefact_vocabulary import GroupState, PreservationReason
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path, PurePosixPath
-
-
-def order_key(
-    group: contracts.ArtefactGroup,
-) -> tuple[float, Path, PurePosixPath, str, str]:
-    """Give the key of the planning order: oldest first, then where it is.
-
-    Parameters
-    ----------
-    group : rust_cleanup.artefact_contracts.ArtefactGroup
-        A candidate group.
-
-    Returns
-    -------
-    tuple[float, pathlib.Path, pathlib.PurePosixPath, str, str]
-        Last use, target, profile, and hash; the layout settles a tie. Paths
-        compare component by component.
-    """
-    return (group.last_used, group.target, group.profile, group.hash, group.layout)
+    from pathlib import Path
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -86,7 +67,7 @@ class UnitCandidates:
         self._marked.update(dict(inventory.preserved_groups))
         groups = [*self._held, *inventory.groups]
         self._over_limit += max(0, len(groups) - self._limit)
-        self._held = heapq.nsmallest(self._limit, groups, key=order_key)
+        self._held = heapq.nsmallest(self._limit, groups, key=contracts.order_key)
 
     def settle(self, veto: PreservationReason | None) -> SettledUnit:
         """Apply the unit's state to everything it was given.
@@ -144,7 +125,7 @@ def unit_batched(
     ()
     """
     units: dict[Path, list[contracts.ArtefactGroup]] = {}
-    for group in sorted(groups, key=order_key):
+    for group in sorted(groups, key=contracts.order_key):
         units.setdefault(unit_of[group.target], []).append(group)
     return tuple(group for batch in units.values() for group in batch)
 

@@ -156,6 +156,31 @@ class Planner:
         FilesystemPlan
             The selected policy and safe oldest-first candidate plan.
         """
+        plan = self.open_plan(identity, candidates)
+        if plan.usage_failed:
+            return plan
+        with self.lease_probe.inspection_pass():
+            judged = [(item, self.judge(item, plan.cutoff_time)) for item in candidates]
+        return record_verdicts(plan, judged)
+
+    def open_plan(
+        self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
+    ) -> FilesystemPlan:
+        """Measure usage and select the mode, judging no candidate.
+
+        Parameters
+        ----------
+        identity : FilesystemIdentity
+            Backing filesystem the plan and its mode apply to.
+        candidates : list[TargetCandidate]
+            Candidate snapshots discovered on that filesystem.
+
+        Returns
+        -------
+        FilesystemPlan
+            A plan with no candidate yet, or one that preserves them all when
+            usage cannot be measured.
+        """
         previous = self.store.mode_for(identity)
         before = measure_usage(
             self.usage_getter,
@@ -171,50 +196,67 @@ class Planner:
             else transition_mode(previous, before, self.config)
         )
         cutoff = mode_cutoff(selected, self.config)
-        cutoff_time = self.now - cutoff
         diagnostics = FilesystemDiagnostics(
             identity, before, before, previous, selected, cutoff, len(candidates)
         )
-        eligible = self._eligible_candidates(candidates, diagnostics, cutoff_time)
         return FilesystemPlan(
             diagnostics,
-            eligible,
-            cutoff_time,
+            [],
+            self.now - cutoff,
             exit_watermark(selected, self.config),
         )
 
-    def _eligible_candidates(
-        self,
-        candidates: list[TargetCandidate],
-        diagnostics: FilesystemDiagnostics,
-        cutoff_time: float,
-    ) -> list[TargetCandidate]:
-        """Filter protected candidates and sort safe stale candidates oldest first.
+    def judge(self, candidate: TargetCandidate, cutoff_time: float) -> str | None:
+        """Say why the whole-target rules keep a candidate, recording nothing.
+
+        Parameters
+        ----------
+        candidate : TargetCandidate
+            Candidate with its activity.
+        cutoff_time : float
+            Time its activity must precede.
 
         Returns
         -------
-        list[TargetCandidate]
-            Safe stale candidates in deterministic deletion order.
+        str | None
+            The fixed protection reason, or ``None`` for a candidate the plan
+            removes whole.
         """
-        eligible = []
-        with self.lease_probe.inspection_pass():
-            for candidate in candidates:
-                reason = _protection_reason(
-                    candidate, self.detector, self.lock_probe, self.lease_probe
-                )
-                if reason is not None:
-                    record_protected(diagnostics, candidate, reason)
-                elif is_eligible(candidate, cutoff_time):
-                    eligible.append(candidate)
-                else:
-                    # Protection checks passed, so the only remaining way to
-                    # be ineligible is recent activity. Record it: without this
-                    # the candidate drops through silently and a scan that kept
-                    # everything for recency reports no reason at all.
-                    record_protected(diagnostics, candidate, PROTECT_RECENT)
-        eligible.sort(key=candidate_order)
-        diagnostics.eligible = len(eligible)
-        return eligible
+        reason = _protection_reason(
+            candidate, self.detector, self.lock_probe, self.lease_probe
+        )
+        if reason is None and not is_eligible(candidate, cutoff_time):
+            # Recorded so that a scan which kept everything for recency does
+            # not report no reason at all.
+            return PROTECT_RECENT
+        return reason
+
+
+def record_verdicts(
+    plan: FilesystemPlan, judged: cabc.Iterable[tuple[TargetCandidate, str | None]]
+) -> FilesystemPlan:
+    """Record each verdict in order and sort what may be removed, oldest first.
+
+    Parameters
+    ----------
+    plan : FilesystemPlan
+        Plan from :meth:`Planner.open_plan`.
+    judged : collections.abc.Iterable[tuple[TargetCandidate, str | None]]
+        Each candidate with what :meth:`Planner.judge` said of it.
+
+    Returns
+    -------
+    FilesystemPlan
+        The same plan, with its eligible candidates.
+    """
+    for candidate, reason in judged:
+        if reason is None:
+            plan.candidates.append(candidate)
+        else:
+            record_protected(plan.diagnostics, candidate, reason)
+    plan.candidates.sort(key=candidate_order)
+    plan.diagnostics.eligible = len(plan.candidates)
+    return plan
 
 
 def _protection_reason(
