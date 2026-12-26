@@ -1,9 +1,12 @@
 """What ships for symbolic verification must agree with itself.
 
-The runner's manifest, its script block, the harness directory and the
-workflow each restate something; these checks keep them equal.
+The runner's manifest, its script block, the harness directory, the workflow
+and the verification inventory each restate something; these checks keep them
+equal.
 """
 
+import ast
+import re
 import tomllib
 from pathlib import Path
 
@@ -71,3 +74,21 @@ def test_the_workflow_runs_only_on_request_with_pinned_actions() -> None:
         len(step["uses"].rsplit("@")[-1]) == 40 for step in steps if "uses" in step
     ), "an action is not pinned by commit"
     assert steps[-1]["run"] == "make verify-contracts", "the target is not run"
+
+
+def test_the_inventory_lists_every_generated_property() -> None:
+    """A property added, renamed or removed must change its inventory row."""
+    text = (ROOT / "docs/verification-inventory.md").read_text(encoding="utf-8")
+    listed = re.findall(r"^\| `(\w+)`: `(\w+)` +\|", text, re.MULTILINE)
+    found = [
+        (path.stem.removeprefix("test_"), node.name.removeprefix("test_"))
+        for path in sorted((ROOT / "tests").rglob("test_*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and any(
+            ast.unparse(mark).partition("(")[0].endswith("given")
+            for mark in node.decorator_list
+        )
+    ]
+
+    assert sorted(listed) == sorted(found), set(listed) ^ set(found)
