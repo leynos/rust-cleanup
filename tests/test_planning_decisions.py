@@ -11,7 +11,7 @@ import typing as typ
 from pathlib import Path
 
 from conftest import make_target, synthetic_identity
-from hypothesis import event, given, settings
+from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 from legacy_activity import legacy_inspect_activity
 from pressure_strategies import ages
@@ -30,6 +30,8 @@ _TARGETS = st.lists(
     min_size=1,
     max_size=4,
 )
+# Older than every mode's cutoff.
+_STALE = 365 * 86400
 _USAGE = st.tuples(*[st.sampled_from([10.0, 80.0, 96.0])] * 2)
 
 
@@ -110,6 +112,11 @@ def _hold_to_the_ages(
 
 @settings(max_examples=30, deadline=None)
 @given(targets=_TARGETS, usage=_USAGE)
+# Eligible, recent, unknown, and tied targets, on both filesystems.
+@example(
+    targets=[(0, _STALE), (0, _STALE), (0, 0), (0, None), (1, _STALE)],
+    usage=(96.0, 80.0),
+)
 def test_a_dry_run_decides_as_the_frozen_walk_would(
     targets: list[tuple[int, int | None]], usage: tuple[float, float]
 ) -> None:
