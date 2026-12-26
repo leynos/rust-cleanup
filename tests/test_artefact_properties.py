@@ -121,7 +121,7 @@ def _old_group(layout: GroupLayout) -> trees.Records:
 
 
 def test_one_recent_source_keeps_a_group() -> None:
-    """``INV-last-use``: each source alone keeps it; each must be drawn."""
+    """``INV-last-use``: each source alone keeps it; each is tried by name."""
     drawn: set[tuple[GroupLayout, str]] = set()
     sources = [(layout, name) for layout, names in SOURCES.items() for name in names]
 
@@ -140,6 +140,10 @@ def test_one_recent_source_keeps_a_group() -> None:
         records.change(path.format(h=HASH), **{field: trees.NOW_NS - age * 10**9})
 
         assert not _is_eligible(records), f"{name} did not keep the group"
+
+    for source in sources:
+        named = example(source=source, age=0)
+        one_recent_time_keeps_a_group = named(one_recent_time_keeps_a_group)
 
     one_recent_time_keeps_a_group()
 
@@ -282,6 +286,10 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
             for listing in listings:
                 listed = {member.relative_path for member in listing.members}
                 assert listed == _independent(target, listing.roots), "lost"
+
+    for name in NAMES:
+        named = example(units={("debug", GroupLayout.PER_UNIT)}, inner=[name], mark=None)
+        a_walked_group_lists_every_member = named(a_walked_group_lists_every_member)
 
     a_walked_group_lists_every_member()
 
