@@ -203,9 +203,7 @@ class MountClassifier:
 
     def __init__(self) -> None:
         """Start with no mount looked up."""
-        self._known: dict[
-            tuple[int, int, int], tuple[MountClass, Path | None]
-        ] = {}
+        self._known: dict[tuple[int, int, int], tuple[MountClass, Path | None]] = {}
 
     def classify(self, directory: Path) -> MountClass:
         """Class the mount that holds a directory, as :meth:`locate` does.

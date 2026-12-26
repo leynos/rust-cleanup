@@ -85,6 +85,7 @@ class Records:
             OLD_NS,
             OLD_NS,
             OLD_NS,
+            nlink=1,
         )
         self.found[path] = dataclasses.replace(member, **changes)
         return path
