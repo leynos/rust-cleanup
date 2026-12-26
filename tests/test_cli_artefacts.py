@@ -139,6 +139,7 @@ _AGE = "--artefact-stale-after"
         (("", (_AGE, "7d")), _NOTICE),
         (("", (_ON, _AGE, "7d")), _NOTICE),
         (("enabled = false", (_AGE, "7d")), _NOTICE),
+        (("", (f"{_AGE}=7d",)), _NOTICE),
         (("", ()), ""),
         (('enabled = true\nstale_after = "7d"', ()), ""),
         (("", (_OFF,)), ""),
@@ -160,6 +161,21 @@ def test_a_real_run_answers_a_request_for_artefact_cleanup(
     lines = capsys.readouterr().err.splitlines(keepends=True)
     words = "".join(x for x in lines if not x.startswith("rust-cleanup-event "))
     assert words == said, f"{options} over {file_line!r}"
+
+
+@pytest.mark.usefixtures("isolate_xdg")
+def test_the_environment_supplies_no_artefact_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No variable named for an option reaches the parser."""
+    for prefix in ("", "RUST_CLEANUP_", "RUST_CLEANUP_CLEANUP_ARTEFACTS_"):
+        monkeypatch.setenv(f"{prefix}ARTEFACTS", "true")
+        monkeypatch.setenv(f"{prefix}ARTEFACT_STALE_AFTER", "7d")
+
+    used = _policy_of(_command(tmp_path, "[cleanup.artefacts]\nenabled = false"))
+
+    assert used == (False, 2), "a variable set a value"
+    assert "artefact cleanup" not in capsys.readouterr().err, "a notice"
 
 
 @pytest.mark.parametrize(
