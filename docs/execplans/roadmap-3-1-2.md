@@ -73,25 +73,26 @@ The preview's records are not an input to removal. A dry run's
 
 ### Order of one attempt
 
-Checks on the target run before the guard, so that no build waits for them:
+Steps 1 to 4 check the target and run before the guard, so that no build waits
+for them. Steps 6 to 10 run under it.
 
 1. target identity: the path still holds the planned device and inode;
 2. scope: still a real directory inside a scan root;
 3. evidence: discovery would still accept it (`run.evidence` or the sweep's
    `DeclineReasonChecker`);
-4. mount check on the target.
-
-Then the profile guard is taken, without waiting, and under it, in this order:
-
-1. the held target is the planned one (identity of the guard's descriptor);
-2. a fresh process inspection of the target;
-3. running programs of the profile (Q4);
-4. `revalidate`: the group listed again, its digest and last use equal to the
+4. mount check on the target;
+5. take the profile guard, without waiting;
+6. a fresh process inspection of the target;
+7. running programs of the profile (Q4);
+8. `revalidate`: the group listed again, its digest and last use equal to the
    plan's, still old enough, an eligible kind, no mount in the profile;
-5. the time spent so far (Q3);
-6. `remove_group`, which checks the held locks before the group and again
+9. the time spent so far (Q3);
+10. `remove_group`, which checks the held locks before the group and again
     before the first fingerprint file, and each member before its unlink;
-7. the guard is released.
+11. release the guard.
+
+A target swapped between step 1 and step 5 needs no check of its own: the
+digest holds the device and inode of every member, so step 8 refuses it.
 
 The whole-target checks of the Cargo lock probe and of target-wide activity are
 **not** run. The probe would see our own lock. The target's newest modification
@@ -120,21 +121,28 @@ fingerprint, so under the guard no admitted build reads one unseen.
 The attempt returns, with its record, whether the profile may go on. The batch
 (3.2.1) obeys it.
 
-| What happened                                             | Record      | Rest of the profile (Q2) |
-| --------------------------------------------------------- | ----------- | ------------------------ |
-| guard `busy`, `unsupported`, or `unknown`                 | `preserved` | goes on                  |
-| the group's listing, digest, age, or kind no longer holds | `preserved` | goes on                  |
-| the target's identity, scope, evidence, or mount          | `preserved` | stops                    |
-| build inspection says active or uncertain                 | `preserved` | stops                    |
-| a check fails inside the remover, nothing yet unlinked    | `preserved` | stops                    |
-| the same after an unlink, or an `OSError`                 | `failed`    | stops                    |
+| What happened                                              | Record      | Rest of the profile (Q2) |
+| ---------------------------------------------------------- | ----------- | ------------------------ |
+| guard `busy`, `unsupported`, or `unknown`                  | `preserved` | goes on                  |
+| `revalidate` gives a reason                                | `preserved` | goes on                  |
+| the target's identity, scope, evidence, or mount           | `preserved` | stops                    |
+| build inspection says active or uncertain                  | `preserved` | stops                    |
+| `remove_group` gives a reason and has removed nothing      | `preserved` | stops                    |
+| it gives a reason after a removal, `removal-failed` too    | `failed`    | stops                    |
+| an interrupt, `cancelled`; any other exception, the latter | either      | the exception goes on    |
 
 *Table 1: A busy guard preserves at once; nothing waits or retries.*
 
 Where the profile stops, the groups not attempted are recorded `preserved` with
-the reason that stopped it. An interrupt (`KeyboardInterrupt`) is not caught:
-the guard closes, no record is made, and what is on disk is what the remover
-had done.
+the reason that stopped it.
+
+An interrupt or unexpected exception is never swallowed, but partial work is
+reported first (the `cancelled-batch` contract case): the attempt hands its
+record to `ports.record` on the way out, `preserved` if nothing was removed and
+`failed` otherwise, with `cancelled` for an interrupt and `removal-failed` for
+anything else, and the exception propagates. Every attempt records exactly
+once. After an interrupt the list of removed members may name one more than was
+removed, never fewer, because the remover lists a name before unlinking it.
 
 ### Time under the guard
 
@@ -215,16 +223,26 @@ closes the common case.
 
 ### Interfaces and dependencies
 
-From 3.1.1 (owner: pd-pressure); names from its plan, signatures to be
-confirmed in writing before EP-M2:
+From 3.1.1, owned by pd-pressure and agreed in writing on 2026-12-26; not yet
+built (its EP-M2 to EP-M4):
 
-- `profile_guard.profile_guard(target, profile, …)`, a context manager giving
-  a `GuardOutcome` (result, reason, `HeldProfile`), with a way to compare the
-  opened target with a planned identity;
+- `profile_guard.profile_guard(target: Path, profile: PurePosixPath)`, a
+  context manager giving `GuardOutcome(result, reason, held)`; `held` is set
+  exactly when the result is `acquired`. `HeldProfile` has `target`, `profile`,
+  and `current()`.
 - `group_relisting.revalidate(held, group, invocation)`, giving a
-  `CheckedGroup` or the reason that keeps the group;
-- `group_removal.remove_group(checked)`, giving `Removal` (members completed,
-  and why it stopped), which catches `OSError` itself.
+  `CheckedGroup` (opaque here beyond `.group`) or a `PreservationReason`:
+  `revalidation-changed` (digest, last use, age, locks no longer current), a
+  kind's own reason, `inventory-unavailable`, or `member-other-device` for a
+  mount at or below the profile. A closed guard raises `RuntimeError`.
+- `group_removal.remove_group(checked, completed)`, giving a
+  `PreservationReason` or `None`. It appends each file's and directory's path,
+  relative to the target, before removing it, and takes it off again on
+  `OSError`; so an empty list means nothing was removed. `None` means every
+  listed file is gone. It catches `OSError` (`removal-failed`); other
+  exceptions propagate.
+- Neither takes a deadline or a cancellation argument.
+- `FileLockProbe` is never called under the guard.
 
 Owned here:
 
@@ -240,7 +258,9 @@ def attempt_group(
 ) -> Attempt: ...
 ```
 
-`planned` carries the group and its estimate. A `preserved` record has a reason
+`planned` carries the group and its estimate; `identity` comes from the planned
+candidate, as `ArtefactGroup` holds none. `AttemptPorts` includes `record`,
+called once with each attempt's disposition. A `preserved` record has a reason
 and no members; a `failed` one has both (3.1.1's D6).
 
 ## Tolerances (exception triggers)
@@ -327,9 +347,9 @@ Questions for the desk, with recommendations.
   witnesses cover every leading part of the order. **Recommendation:** let a
   later sweep remove the rest.
 - **Q6. Target checks outside the guard.** **Recommendation:** steps 1 to 4
-  run before the guard, to keep builds waiting no longer than need be; the
-  target's identity is checked again under it (step 5). The roadmap's "fail
-  closed before any mutation" holds either way.
+  run before the guard, to keep builds waiting no longer than need be. A later
+  swap of the target is refused by the digest. The roadmap's "fail closed
+  before any mutation" holds either way.
 
 ## Outcomes & retrospective
 
@@ -433,7 +453,7 @@ in the same test where it is allowed.
 
 | Invariant       | Claim                                                                                                       | Planted fault                                        |
 | --------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.  | Skip each step 1 to 9 in turn.                       |
+| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.  | Skip each step 1 to 4, 6 to 9, in turn.              |
 | `INV-used`      | A moved last use keeps the group, though still old enough.                                                  | Compare the digest only.                             |
 | `INV-last`      | While any output of the group remains, every fingerprint file remains.                                      | Remove in plain path order; continue after an error. |
 | `INV-honest`    | The record's state and members match the disk after every failure.                                          | Count the failed member; report `completed`.         |
@@ -470,4 +490,8 @@ starts.
 
 ## Revision note
 
-2026-12-26: first draft.
+2026-12-26: first draft. The same day, 3.1.1's interface was agreed in writing
+with its owner: `remove_group` fills a list given by the caller, so the attempt
+records partial work when an exception passes through; the under-guard identity
+step is gone, the digest covering it. 3.1.1 is now at `33fca88`; the replay
+takes its final head.
