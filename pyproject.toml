@@ -341,6 +341,7 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 [tool.vulture]
 # Pytest discovers fixtures and plugins; Python dispatches callable protocols.
 # RunOptions fields are consumed through **kwargs when constructing CleanupRun.
+# Hypothesis calls the state-machine methods that carry these decorators.
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
@@ -350,6 +351,7 @@ ignore_names = [
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]
+ignore_decorators = ["@rule", "@initialize"]
 min_confidence = 60
 
 [tool.mutmut]

@@ -117,7 +117,13 @@ near 780 lines.
   tests, 513 skipped, four workers). Because lint and type fixes followed the
   five-run pass, all 19 were run once more on the final code, and all failed
   with an assertion.
-- [ ] `EP-M2` state machine over several sweeps.
+- [x] (2026-12-26) `EP-M2` state machine over several sweeps. All seven planted
+  faults (the four of the pass and the three of the saved mode) failed it with
+  an assertion, five runs out of five, after the unfaulted copy passed. 1,442
+  net test lines, 2 of configuration, 5 of documentation. A failing history
+  prints as its configuration and the rules called, with each sweep's script.
+  A type fix followed the five-run pass; all seven were run once more on the
+  final code and failed with an assertion.
 - [ ] `EP-M3` documentation, roadmap checkbox, the 2.1.1 check, full gates.
 
 ## Surprises & discoveries
