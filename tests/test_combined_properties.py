@@ -101,7 +101,7 @@ def _group(
         profile=PurePosixPath(profile),
         hash=digit * 16,
         layout=layout,
-        use=contracts.UseEvidence(((0.0, 0.0),)),
+        last_used=0.0,
     )
 
 
