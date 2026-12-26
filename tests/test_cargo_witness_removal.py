@@ -8,11 +8,14 @@ import contextlib
 import re
 import typing as typ
 
+import artefact_trees as trees
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 import removal_harness as harness
 from cargo_witness_profile import lock_names
+
+from rust_cleanup import artefact_kinds as kinds
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -131,6 +134,31 @@ def test_the_protocol_removes_every_eligible_unit_completely(
     # The legacy build script unit holds a hard-linked pair: keep it covered.
     if row["layout"] == "legacy" and command == removal.BUILD:
         assert linked, "no unit held a link group"
+
+
+@COMMANDS
+@support.ROWS
+def test_real_units_are_classed_as_recorded(
+    row: dict, command: tuple[str, ...]
+) -> None:
+    """The production inventory takes the eligible units with output, only."""
+    recorded = support.EVERY_ROW["partial_removal"]
+    assert set(recorded["eligible_kinds"]) == kinds.ELIGIBLE_KINDS, "kinds differ"
+    with support.probe_crate(support.require(row["cargo"])) as crate:
+        found = _workspace(row, crate, command)
+        for unit in found:
+            names = [path.name for path in unit.fingerprint.iterdir()]
+            assert kinds.kind_of(names) == unit.kind, names
+        expected = {
+            unit.name.rsplit("-", 1)[1]
+            for unit in _eligible(row, found)
+            if any(unit.fingerprint not in path.parents for path in unit.members)
+        }
+
+        assembled = trees.ten_days_on(crate.path / "target")
+
+        kept = assembled.preserved_groups
+        assert {group.hash for group in assembled.groups} == expected, kept
 
 
 class _StoppedError(Exception):
