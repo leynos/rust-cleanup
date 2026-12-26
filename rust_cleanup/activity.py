@@ -8,8 +8,8 @@ candidate rather than guessing that it is stale.
 
 One walk serves planning, which takes an inventory of a target and may hand
 each entry to a collector, and the deletion pass, which reads activity again.
-They cannot drift apart. No file content is opened, so no access time is
-renewed.
+They cannot drift apart. No build output is opened, so no access time is
+renewed there; only a holding directory's marker is read, to recognize it.
 
 Keeping this walk apart from :mod:`rust_cleanup.discovery` leaves discovery
 responsible for deciding *what* is a candidate, and this module for measuring
@@ -164,11 +164,13 @@ def inventory_target(
         Target directory to walk.
     collect : Collector | None, default=None
         Called with the path and ``lstat`` result of the target and of every
-        entry in it, once each, except the cache marker and anything in a
-        holding directory. A call with ``None`` for the status reports that
-        something at that path could not be read: the entries are then not the
-        complete set, and they are complete only if no such call is made. The
-        walk may stop early. Its errors propagate.
+        entry in it, except the cache marker and anything in a holding
+        directory, offering each status once. A call with ``None`` for the
+        status reports that something at that path could not be read, and may
+        be a second call for a path already offered, as for a dangling link.
+        After any such call the entries are not the complete set; they are
+        complete only if none is made. The walk may stop early. Its errors
+        propagate.
 
     Returns
     -------
@@ -200,7 +202,8 @@ def inventory_getter(activity_getter: ActivityGetter | None) -> InventoryGetter:
     Parameters
     ----------
     activity_getter : ActivityGetter | None
-        A caller's own source of activity. Nothing is walked behind it.
+        A caller's own source of activity. Nothing is walked behind it. Chosen
+        by truth, as the deletion pass chooses, so a falsey one is ignored.
 
     Returns
     -------
@@ -212,7 +215,7 @@ def inventory_getter(activity_getter: ActivityGetter | None) -> InventoryGetter:
     >>> inventory_getter(lambda _path: 1.0)(Path("target")).newest_mtime
     1.0
     """
-    if activity_getter is None:
+    if not activity_getter:
         return inventory_target
 
     def answered(target: Path) -> TargetInventory:

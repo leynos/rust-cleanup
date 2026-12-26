@@ -398,16 +398,16 @@ Tests script the ports instead of patching module attributes.
   `FilesystemScopeResolver` (`sweep_discovery.py`) implement the latter two.
 - Target inventory (`activity.py`). One walk, `inventory_target`, serves
   planning and the deletion pass. Planning takes an `InventoryGetter`, which
-  `inventory_getter` makes from the run's `ActivityGetter`: with none it walks,
-  and with one it asks the adapter and walks nothing. A `Collector` is given
-  the target and every entry in it with its `lstat` result, except the cache
-  marker and anything in a holding directory, the holding directory included. A
-  call with `None` for the status means that something could not be read and
-  the entries are not the complete set. The collector's errors propagate. A
-  collector costs one extra `lstat` per file; the command supplies none yet.
-  `tests/legacy_activity.py` is a frozen copy of the earlier walk, kept until
-  roadmap 2.1.2 is merged. It shares `entered_directories` and the marker name
-  with production.
+  `inventory_getter` makes from the run's `ActivityGetter`: with none, or a
+  falsey one, it walks, and with one it asks the adapter and walks nothing. A
+  `Collector` is given the target and every entry in it with its `lstat`
+  result, except the cache marker and anything in a holding directory, the
+  holding directory included. A call with `None` for the status means that
+  something could not be read and the entries are not the complete set. The
+  collector's errors propagate. A collector costs one extra `lstat` per file;
+  the command supplies none yet. `tests/legacy_activity.py` is a frozen copy of
+  the earlier walk, kept until roadmap 2.1.2 is merged. It shares
+  `entered_directories` and the marker name with production.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;

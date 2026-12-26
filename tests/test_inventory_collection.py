@@ -5,15 +5,19 @@ could not be read and the entries are not the complete set; an error from the
 collector itself is never taken for one of those.
 """
 
+import builtins
+import io
 import os
 import typing as typ
 
 import pytest
 from activity_trees import vanish
 from conftest import make_target
+from sweep_support import inert_sweep
 
 from rust_cleanup.activity import inventory_getter, inventory_target
 from rust_cleanup.artefact_vocabulary import PreservationReason
+from rust_cleanup.holding import marker_text
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -163,3 +167,91 @@ def test_an_injected_source_is_asked_and_nothing_is_walked(
     assert found.unavailable is PreservationReason.INVENTORY_UNAVAILABLE, (
         "no groups, and said why"
     )
+
+
+def test_a_collecting_walk_opens_only_holding_markers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No build output is read, so none has its access time renewed."""
+    target = tmp_path / "target"
+    held = target / ".rust-cleanup-removing-000000000000000a"
+    half = target / ".rust-cleanup-removing-000000000000000b"
+    for directory in (held, half, target / "debug/deps"):
+        directory.mkdir(parents=True)
+    (held / ".rust-cleanup-holding").write_bytes(marker_text(held))
+    (held / "libheld.rlib").write_bytes(b"held")
+    (half / ".rust-cleanup-holding").write_bytes(marker_text(half)[:5])
+    for name in ("CACHEDIR.TAG", "debug/.cargo-lock", "debug/deps/libdemo.rlib"):
+        (target / name).write_bytes(b"cargo")
+    opened: list[str] = []
+
+    def noting(real: cabc.Callable[..., object]) -> cabc.Callable[..., object]:
+        """Wrap an opener so that it notes what it is given.
+
+        Returns
+        -------
+        collections.abc.Callable[..., object]
+            The wrapped opener.
+        """
+
+        def note(path: str | Path, *args: object, **kwargs: object) -> object:
+            """Note one path and open it.
+
+            Returns
+            -------
+            object
+                What the opener gives.
+            """
+            opened.append(os.path.relpath(path, target))
+            return real(path, *args, **kwargs)
+
+        return note
+
+    with monkeypatch.context() as patch:
+        for module, name in ((builtins, "open"), (io, "open"), (os, "open")):
+            patch.setattr(module, name, noting(getattr(module, name)))
+        inventory_target(target, lambda _path, _status: None)
+
+    assert sorted(opened) == [
+        ".rust-cleanup-removing-000000000000000a/.rust-cleanup-holding",
+        ".rust-cleanup-removing-000000000000000b/.rust-cleanup-holding",
+    ], opened
+
+
+def test_a_falsey_source_is_ignored_by_planning_and_deletion_alike(
+    tmp_path: Path,
+) -> None:
+    """Both passes choose the activity source by truth, or they disagree."""
+    asked: list[Path] = []
+
+    class Falsey:
+        """A source that says it is not there."""
+
+        def __bool__(self) -> bool:
+            """Read as absent.
+
+            Returns
+            -------
+            bool
+                Always false.
+            """
+            return False
+
+        def __call__(self, path: Path) -> float:
+            """Call every target new.
+
+            Returns
+            -------
+            float
+                The time of the sweep.
+            """
+            asked.append(path)
+            return float(10**7)
+
+    target = make_target(tmp_path / "root", "project", _STAMP)
+    outcome = inert_sweep(
+        tmp_path / "root", tmp_path, activity_getter=Falsey(), now=10**7
+    )
+
+    assert not asked, "neither pass asks it"
+    assert not target.exists(), f"stale by its own files, so removed: {outcome}"
