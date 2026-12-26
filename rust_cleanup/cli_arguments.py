@@ -15,6 +15,7 @@ option keeping its last value (with every occurrence still checked), and
 repeated ``--trust-output`` keeping every path. Cyclopts' own additions that
 would add to that grammar are switched off: there is no ``--version`` flag, no
 ``--no-<flag>`` negation, and no environment-variable configuration.
+``--no-artefacts`` is an option of its own, not a generated negation.
 Configuration files are read by
 :mod:`rust_cleanup.config_loading`, not by Cyclopts.
 """
@@ -138,7 +139,7 @@ class InvocationOptions:
 @Parameter(name="*")
 @dataclasses.dataclass(frozen=True, slots=True)
 class PolicyOverrides:
-    """Retention-policy values given on the command line.
+    """Retention-policy and artefact values given on the command line.
 
     Each field is the option of the same name with hyphens, and ``None`` means
     the option was not given.
@@ -159,6 +160,12 @@ class PolicyOverrides:
         Used-capacity percentage that recovers from critical mode.
     critical_stale_after : str | None
         Critical-mode inactivity cutoff, for example ``2m``.
+    artefacts : bool | None
+        ``True`` when ``--artefacts`` was given.
+    no_artefacts : bool | None
+        ``True`` when ``--no-artefacts`` was given.
+    artefact_stale_after : str | None
+        Artefact age limit in whole days, for example ``7d``.
     """
 
     normal_stale_after: typ.Annotated[
@@ -193,6 +200,38 @@ class PolicyOverrides:
         str | None,
         Parameter(
             help="Critical-mode inactivity cutoff, for example 2m", metavar="DURATION"
+        ),
+    ] = None
+    artefacts: typ.Annotated[
+        bool | None,
+        Parameter(
+            help=(
+                "Allow removal of old build artefacts from targets that are kept "
+                "(default). No effect yet in this release"
+            ),
+            negative=(),
+            show_default=False,
+        ),
+    ] = None
+    no_artefacts: typ.Annotated[
+        bool | None,
+        Parameter(
+            help=(
+                "Remove only whole targets; overrides the configuration file. "
+                "No effect yet in this release"
+            ),
+            negative=(),
+            show_default=False,
+        ),
+    ] = None
+    artefact_stale_after: typ.Annotated[
+        str | None,
+        Parameter(
+            help=(
+                "Whole days after which a build artefact counts as old, for "
+                "example 7d. No effect yet in this release"
+            ),
+            metavar="DURATION",
         ),
     ] = None
 
@@ -273,6 +312,25 @@ def _collect(
     )
 
 
+def _switch_error(overrides: PolicyOverrides) -> str | None:
+    """Return why the artefact switches cannot be read, if they cannot.
+
+    ``--artefacts=false`` could mean "off" or "not given", and the two switches
+    together ask for both, so neither is guessed at.
+
+    Returns
+    -------
+    str | None
+        The usage error, or ``None`` when the switches are clear.
+    """
+    switches = (overrides.artefacts, overrides.no_artefacts)
+    if False in switches:
+        return "--artefacts and --no-artefacts take no value; give the switch alone"
+    if all(switches):
+        return "--artefacts and --no-artefacts cannot be used together"
+    return None
+
+
 def parse_arguments(argv: cabc.Sequence[str] | None = None) -> CliArguments:
     """Parse ``argv``, or end the invocation for help or a usage error.
 
@@ -307,4 +365,8 @@ def parse_arguments(argv: cabc.Sequence[str] | None = None) -> CliArguments:
     if parsed is None:
         # Only the help command returns nothing; it has already printed.
         raise SystemExit(0)
-    return typ.cast("CliArguments", parsed)
+    arguments = typ.cast("CliArguments", parsed)
+    if error_text := _switch_error(arguments.overrides):
+        print(f"rust-cleanup: error: {error_text}", file=sys.stderr)
+        raise SystemExit(USAGE_ERROR_STATUS)
+    return arguments
