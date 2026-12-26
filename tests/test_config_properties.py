@@ -7,8 +7,8 @@ through the source that should supply it.
 """
 
 import dataclasses
-import tempfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
@@ -185,7 +185,7 @@ def test_the_command_line_outranks_the_file_and_the_file_the_defaults(
     layered: _Layered,
 ) -> None:
     """Each setting comes from the highest source that supplies it."""
-    with tempfile.TemporaryDirectory() as directory:
+    with TemporaryDirectory() as directory:
         path = Path(directory) / "config.toml"
         path.write_text(layered.toml, encoding="utf-8")
         config = load_config(path, layered.overrides)
