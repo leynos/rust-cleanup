@@ -472,6 +472,12 @@ changing it:
   rule covers labels: `outcome`, `mode`, and `dry_run` are exported because
   they are already validated vocabularies, and a path, a mount point, or a
   correlation token must never become one.
+- Change `tests/telemetry_vocabulary.py` together with that vocabulary. It is
+  the copy that the property tests draw from and compare with, written out so
+  that a mistake in production cannot also change what they expect.
+  `test_the_vocabulary_is_the_documented_one` fails when the two differ.
+- `render_statsd_lines` writes each accepted value in full, as the shortest
+  decimal that reads back to it, without an exponent; negative zero is `0`.
 - `statsd_lines.render_statsd_lines` is the single place a record becomes a
   series. It is pure, so the test suite pins names, values, and label sets
   without a socket. `metrics.StatsdEventSink` only encodes and applies the

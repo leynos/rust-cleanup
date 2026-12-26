@@ -51,7 +51,7 @@ excluding `docs/execplans/`.
 - Scripts, workflows, configuration: any change, stop.
 - Test files: more than 6 changed or added, stop.
 - Test code: more than 730 net lines, stop (raised from 600; D7, D8, D9).
-- Documentation: more than 5 net lines (the roadmap checkbox), stop.
+- Documentation: more than 12 net lines, stop (raised from 5; D10).
 - A property that finds behaviour differing from the design or a docstring:
   keep the shrunk case as a named test, stop on that point, and report it.
 - Three failed attempts at the same gate, stop.
@@ -234,6 +234,10 @@ bound. The D4 change writes it `0`.
   own the vocabularies they draw from, the telemetry one in
   `tests/telemetry_vocabulary.py`, shared by two modules. Date/Author:
   2026-12-26, desk (limit); journeyman (module).
+- D10. Decision: the developers' guide names the tests' own vocabulary and how
+  values are written, because a maintainer who adds a field must change both.
+  The documentation limit rises to 12 net lines for it. Date/Author:
+  2026-12-26, desk.
 
 ## Outcomes & retrospective
 
