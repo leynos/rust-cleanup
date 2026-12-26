@@ -197,6 +197,9 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   `tests/test_leftovers.py`: it refused an unreadable marker through
   `Path.open`, which the marker read no longer uses, so it now refuses through
   `os.open`. Its assertions are unchanged.
+- 2026-12-26, desk: 500 test lines against 450, and 19 files against 16, are
+  granted. Both come from review's additions: the open guard's cases and the
+  refusal case for each kind of read.
 
 ## Outcomes & retrospective
 
