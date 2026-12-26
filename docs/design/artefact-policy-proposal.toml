@@ -1,5 +1,5 @@
-# Accepted and checked. cleanup.artefacts has NO EFFECT yet: this release
-# removes only whole targets.
+# Accepted and checked. This release removes only whole targets;
+# cleanup.artefacts governs the preview in --dry-run.
 
 [cleanup.normal]
 stale_after = "2h"
