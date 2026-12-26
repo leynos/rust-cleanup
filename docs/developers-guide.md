@@ -705,6 +705,13 @@ are eligible. `tests/test_removal_interleavings.py` steps the harness in
 `tests/removal_harness.py` through the schedules of ADR 001 A3, in the default
 suite.
 
+`tests/test_cargo_witness_holding.py` witnesses the modes Cargo holds its locks
+in and for how long, what the build detector says while tests, doc tests, and
+`run` programs execute, the host profile under `--target`, and profiles whose
+builds moved to a separate build directory. It stops Cargo at gates: files that
+the crate's programs, and wrappers around `rustc` and `rustdoc`, write and wait
+on.
+
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
 opt-in. A version that reads it differently fails there.
