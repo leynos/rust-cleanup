@@ -9,8 +9,9 @@ candidate rather than guessing that it is stale.
 One walk serves planning, which takes an inventory of a target and may hand
 each entry to a collector, and the deletion pass, which reads activity again.
 They cannot drift apart. No path of the build output is opened. Only a holding
-directory's marker is read, to recognize it: an output hard-linked to a marker
-would then look more recently used, never less.
+directory's marker is read, to recognize it. That may set the access time of an
+output hard-linked to the marker to the moment of the read, never to an earlier
+one.
 
 Keeping this walk apart from :mod:`rust_cleanup.discovery` leaves discovery
 responsible for deciding *what* is a candidate, and this module for measuring
