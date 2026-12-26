@@ -286,3 +286,66 @@ def test_an_unbounded_run_keeps_each_targets_order() -> None:
 
     assert budget.finish() == (offered,), "changed"
     assert not budget.dropped, budget.dropped
+
+
+def _tied(*units: tuple[str, str, str], target: str = "t") -> TargetInventory:
+    """Assemble candidates that were all last used at one time.
+
+    Returns
+    -------
+    TargetInventory
+        One group for each profile, layout, and hash.
+    """
+    records = trees.Records()
+    for profile, layout, unit_hash in units:
+        for lock in LOCKS:
+            records.add(f"{profile}/{lock}")
+        builder = trees.legacy_unit if layout == "legacy" else trees.per_unit
+        builder(records, profile, unit_hash)
+    return trees.assembled(trees.collected(records, Path("/work") / target))
+
+
+ZERO, ONE = "0" * 16, "1" * 16
+
+
+@pytest.mark.parametrize(
+    ("units", "kept"),
+    [
+        ((("a-b", "legacy", ZERO), ("a/x", "legacy", ZERO)), ("a/x", "legacy")),
+        (
+            (("debug", "per-unit", ZERO), ("debug", "legacy", ZERO)),
+            ("debug", "legacy"),
+        ),
+        (
+            (("debug", "legacy", ONE), ("debug", "per-unit", ZERO)),
+            ("debug", "per-unit"),
+        ),
+    ],
+    ids=["profile-by-component", "layout-last", "hash-before-layout"],
+)
+def test_a_tie_in_age_is_settled_as_planning_orders(
+    units: tuple[tuple[str, str, str], ...], kept: tuple[str, str]
+) -> None:
+    """The run keeps what design §11.5 would take first."""
+    budget = inventories.GroupBudget(max_groups=1)
+
+    budget.offer(_tied(*units))
+    (found,) = budget.finish()
+
+    (group,) = found.groups
+    assert (group.profile.as_posix(), group.layout.value) == kept, group
+
+
+@pytest.mark.parametrize("order", [("a/x", "a-b"), ("a-b", "a/x")])
+def test_a_tie_between_targets_compares_their_components(
+    order: tuple[str, str],
+) -> None:
+    """As strings ``a-b`` comes first; as paths ``a/x`` does."""
+    budget = inventories.GroupBudget(max_groups=1)
+
+    for target in order:
+        budget.offer(_tied(("debug", "legacy", ZERO), target=target))
+    found = budget.finish()
+
+    (group,) = (group for inventory in found for group in inventory.groups)
+    assert group.target == Path("/work/a/x"), group.target

@@ -178,6 +178,25 @@ class ArtefactGroup:
                 raise ValueError(msg)
 
 
+def order_key(
+    group: ArtefactGroup,
+) -> tuple[float, Path, PurePosixPath, str, str]:
+    """Give the key of the planning order: oldest first, then where it is.
+
+    Parameters
+    ----------
+    group : ArtefactGroup
+        A candidate group.
+
+    Returns
+    -------
+    tuple[float, pathlib.Path, pathlib.PurePosixPath, str, str]
+        Last use, target, profile, and hash; the layout settles a tie. Paths
+        compare component by component.
+    """
+    return (group.last_used, group.target, group.profile, group.hash, group.layout)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class PreservedEntry:
     """A profile or entry that yields no group, and why."""
@@ -192,9 +211,10 @@ class TargetInventory:
 
     ``newest_mtime`` is ``None`` when activity could not be established and
     negative infinity for an empty target. ``groups`` holds candidates only:
-    ``preserved_groups`` counts by reason those that age selects and something
-    keeps, their records dropped. ``preserved`` lists entries that yield no
-    group, and ``preserved_omitted`` counts those beyond the listed ones.
+    ``preserved_groups`` counts by reason only those that age selects and
+    something keeps, their records dropped: a recent group is kept too, and is
+    not counted. ``preserved`` lists some of the entries that yield no group, and
+    ``preserved_entries`` counts all of them by reason.
     ``unusable_mounts`` names each mount whose access times kept a group, for a
     person to act on; it must not reach structured events.
     """
@@ -206,7 +226,7 @@ class TargetInventory:
     unavailable: PreservationReason | None = None
     preserved_groups: tuple[tuple[PreservationReason, int], ...] = ()
     unusable_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
-    preserved_omitted: int = 0
+    preserved_entries: tuple[tuple[PreservationReason, int], ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse candidates from an inventory that says it has no evidence.
