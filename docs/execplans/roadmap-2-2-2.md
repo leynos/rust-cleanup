@@ -9,10 +9,10 @@ Status: APPROVED (2026-12-26, at `4ac55d0`, D1 to D9) with five conditions,
 recorded as D10 to D14
 
 Branch: `roadmap-2-2-2`, a layer of a stack. It was cut from `cdbb613`, the
-accepted head of task 2.2.1. The task also needs the group inventory of task
-2.1.2, which is not below it yet: before any code, this branch is replayed
-above the accepted head of 2.1.2. The boundary of this layer is `cdbb613`,
-exclusive, until that replay.
+accepted head of task 2.2.1, and replayed on 2026-12-26 above `cafe024`, the
+commit holding the contracts of task 2.1.2's EP-M3. The boundary of this layer
+is `cafe024`, exclusive. That base lacks 2.2.1, which EP-M2 needs: the stack
+takes its final order before then.
 
 Roadmap item: `2.2.2` in `docs/roadmap.md`.
 
@@ -160,9 +160,10 @@ against the base after the replay.
   2.1.2 plan surveyed; today's costs measured; interface proposed to the owner
   of 2.1.2; plan drafted.
 - [x] (2026-12-26) Plan approved with conditions (D10 to D14).
-- [ ] EP-M0: replay above 2.1.2 (for EP-M1, above the commit with its EP-M3
-  contracts); confirm the interface against its code.
-- [ ] EP-M1: ordering, veto, and cap as a pure selection.
+- [x] (2026-12-26) EP-M0, as far as EP-M1 needs it: replayed above `cafe024`;
+  interface confirmed against the contracts and with the owner of 2.1.2.
+- [x] (2026-12-26) EP-M1: `artefact_selection.py`, 177 lines, and its tests;
+  eight gates passed; four planted faults caught three times in three.
 - [ ] EP-M2: the preview pass in the sweep.
 - [ ] EP-M3: output, the real-run notice, and help.
 - [ ] EP-M4: measurement, documents, roadmap.
@@ -247,6 +248,12 @@ Proposals, for approval.
   the stream cannot encode become backslash escapes (`\n`, `\x1b`, `\xff`). A
   backslash is left as it is, so that ordinary names print as before.
   Date/Author: 2026-12-26, desk (rule); journeyman (form).
+- D15. Decision: the run budget of 100,000 groups stays in 2.1.2's
+  `GroupBudget`, between `settle` and `unit_batched`. EP-M2 offers it each
+  settled unit's candidates; so `INV-budget`'s run limit is verified there, and
+  its per-unit limit in EP-M1. A planned group is recorded without the records
+  of preserved ones, which are only counted. Date/Author: 2026-12-26,
+  journeyman.
 - D12. Decision: with `--verbose`, one line for each target with planned groups
   comes before its groups, with their count and estimated size. The users'
   guide says how long the output can be: at most 512 group lines for each build
@@ -297,14 +304,13 @@ check `Interfaces` against the code. No other change.
 
 ### EP-M1: selection
 
-`artefact_selection.py`, pure. Input: for each reclaim unit, its state (free,
-whole-target-in-unit, lease-held, lease-unknown) and its assembled candidates.
-Output: an `OperationPlan`'s groups in unit-batched order (design §11.5: groups
-by last use, target, profile, and hash; units by their first group), the
-planned dispositions, and the preserved ones with reasons, at most 512 planned
-per unit. A group kept for its locks uses no slot. The same module holds the
-bounded set of a unit's first 512 candidates, which the preview pass fills
-target by target (D10).
+`artefact_selection.py`, pure. `UnitCandidates` takes one reclaim unit's
+targets one inventory at a time and holds the first 512 candidates in planning
+order (D10); `settle` applies the unit's state and returns the candidates and
+the preserved counts. `unit_batched` puts what the run budget kept into
+unit-batched order (design §11.5: groups by last use, target, profile, and
+hash; units by their first group), and `planned` makes the dispositions. A
+group kept for its locks uses no slot.
 
 Red first: the six `preview_cases` and handwritten ordering cases.
 
@@ -432,19 +438,23 @@ it as written, with the change of D10: a budget offer then carries at most 512
 groups of one unit. EP-M1 may start on the commit that holds the contracts of
 2.1.2's EP-M3; EP-M2 waits for its EP-M4.
 
-Owned by 2.1.2, read here:
+Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 
-- a collector for `inventory_target`, one for each target, yielding a listing;
-- `assemble` of one listing, given the invocation time and the age policy and
-  mount classes, into a `TargetInventory` of candidates, without touching any
-  run budget;
-- a run budget with `offer(inventory)` and `finish()`, as separate calls;
-- `TargetInventory`: `target`, `newest_mtime`, `unavailable`, `groups`,
-  preserved entries with reasons, and, new, preserved group counts by reason
-  and the mount point behind an access-time reason;
-- `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, last use, top-level
-  paths, and, new, `logical_bytes`;
-- groups of a profile with a missing or unlisted lock already marked.
+- `artefact_collect.ArtefactCollector(target)`, the listing, given to
+  `inventory_target`;
+- from its EP-M4,
+  `artefact_inventory.assemble(inventory, listing, now, policy, mounts)`, with
+  a keyword `renewed` saying that the fallback survey had to read normally,
+  returning a `TargetInventory` of all candidates, without a budget; `mounts`
+  is one `MountClassifier` for the invocation;
+- from the same, `GroupBudget` with `offer(inventory)` and `finish()`, which
+  adds `run-group-cap`, a reason the contracts do not hold yet;
+- `TargetInventory`, with `preserved_groups` (reason and count) and
+  `unusable_mounts` (mount point and reason, for standard output only);
+- `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`,
+  `roots` (relative to the target), `digest`, `entries`, `logical_bytes`,
+  `links`;
+- groups of a profile with a missing or unlisted lock are only counted.
 
 Owned here: planning order, `artefact_selection`, `artefact_preview`,
 `OperationPlan`'s groups, `GroupDisposition`, `GroupCounts`, the rendering, and
