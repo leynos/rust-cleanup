@@ -7,7 +7,7 @@ places of a plan.
 
 import history_facts as model
 import pressure_strategies as drawn
-from hypothesis import Phase
+from hypothesis import Phase, settings
 from hypothesis import strategies as st
 
 from rust_cleanup.config import (
@@ -41,6 +41,28 @@ CHANGES = st.sampled_from([
 ])
 # Changes whose effect on a target present from the start is otherwise rare.
 _AT_PLANNING = st.sampled_from(("lease", "lease-unknown", "unreadable", "fails"))
+
+
+def round_settings(
+    parent: settings | None = None, *, examples: int, steps: int = 50
+) -> settings:
+    """Set up one round of a floor loop.
+
+    Returns
+    -------
+    hypothesis.settings
+        The parent or loaded profile's, drawing afresh every round.
+    """
+    # Hypothesis's CI profile derandomizes, which would make every round of a
+    # loop the same draw, when rounds are run to draw different sweeps.
+    return settings(
+        parent,
+        max_examples=examples,
+        stateful_step_count=steps,
+        deadline=None,
+        derandomize=False,
+        phases=PHASES,
+    )
 
 
 def described(config: CleanupConfig) -> str:

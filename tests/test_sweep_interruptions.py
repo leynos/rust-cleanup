@@ -1,11 +1,10 @@
 """Property: one sweep stays safe and complete while its facts change.
 
-The production planner and reclaimer run over two filesystems of targets.
-Between planning and each removal, builds start, locks and leases are taken,
-files are written, paths are replaced and mounts appear; readings and removals
-fail. Three things must hold. No removal happens unless the world allows it at
-that instant (``history_world``). The whole outcome matches the design's rules
-(``history_rules``). Every target ends in exactly one place.
+The production planner and reclaimer run over two filesystems. Between planning
+and each removal, builds, locks, leases, writes, replaced paths and mounts
+arise, and readings and removals fail. No removal happens unless the world
+allows it at that instant (``history_world``), the outcome matches the design
+(``history_rules``), and every target ends in exactly one place.
 
 These are modelled interleavings: a change lands after planning or after a
 removal attempt, never between two checks of one target, and no operating
@@ -123,6 +122,22 @@ def test_built_policy_is_what_the_loader_accepts() -> None:
         assert built == loaded, f"the loader disagrees on {numbers}"
 
 
+def test_each_round_draws_afresh_under_the_ci_profile() -> None:
+    """A second round draws other examples, even from CI's profile."""
+    draws: list[int] = []
+
+    def record(value: int) -> None:
+        """Keep one draw."""
+        draws.append(value)
+
+    kept = histories.round_settings(settings.get_profile("ci"), examples=20)
+    check = kept(given(st.integers())(record))
+    check()
+    split = len(draws)
+    check()
+    assert draws[:split] != draws[split:], "both rounds drew the same examples"
+
+
 # A failure must have time to shrink to a readable history.
 @pytest.mark.timeout(300)
 def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
@@ -130,9 +145,7 @@ def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
     seen: set[str] = set()
 
     @given(sweep=_sweeps())
-    @settings(
-        max_examples=200, deadline=None, derandomize=False, phases=histories.PHASES
-    )
+    @histories.round_settings(examples=200)
     def each_sweep_satisfies_both_judges(sweep: _Sweep) -> None:
         """Judge one sweep and remember what it reached."""
         note(repr(sweep))  # Printed only for a failing sweep, one line to a fact.
@@ -152,43 +165,30 @@ def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
     assert not missing, f"never reached after {rounds} rounds: {missing}"
 
 
-def _named(*changes: tuple[int, str], reading: float | None = 96.0) -> _Sweep:
+def _named(
+    *changes: tuple[int, str],
+    readings: tuple[float, float | None] = (96.0, 96.0),
+    older_fails: bool = False,
+) -> _Sweep:
     """Build a sweep of two old targets on the first filesystem.
 
     Returns
     -------
     _Sweep
-        A critical first filesystem whose first removals do not free enough.
-    """
-    old = facts_of.Facts(facts_of.NOW - 100_000)
-    return _Sweep(
-        DEFAULT_CONFIG,
-        {facts_of.target(0, 0): old, facts_of.target(0, 1): old},
-        ([], []),
-        facts_of.Script(
-            ([96.0, reading], [0.0]),
-            tuple(facts_of.Interruption(0, place, change) for place, change in changes),
-        ),
-    )
-
-
-def _quiet(readings: list[float | None], *, older_fails: bool = False) -> _Sweep:
-    """Build an uninterrupted normal sweep of two old targets.
-
-    Returns
-    -------
-    _Sweep
-        The older target comes first.
+        Critical by default; the first target is offered first.
     """
     old = facts_of.NOW - 1_000_000
     return _Sweep(
         DEFAULT_CONFIG,
         {
             facts_of.target(0, 0): facts_of.Facts(old, fails=older_fails),
-            facts_of.target(0, 1): facts_of.Facts(old + 1),
+            facts_of.target(0, 1): facts_of.Facts(old),
         },
         ([], []),
-        facts_of.Script((readings, [0.0]), ()),
+        facts_of.Script(
+            (list(readings), [0.0]),
+            tuple(facts_of.Interruption(0, place, change) for place, change in changes),
+        ),
     )
 
 
@@ -197,21 +197,13 @@ def _quiet(readings: list[float | None], *, older_fails: bool = False) -> _Sweep
     [
         (_named((1, "build")), "arose after planning: build"),
         (_named((0, "fails")), "a failed removal followed by another attempt"),
-        (_named(reading=None), "a failed reread"),
-        (_named(reading=10.0), "a stop at recovery with candidates left"),
+        (_named(readings=(96.0, None)), "a failed reread"),
+        (_named(readings=(96.0, 10.0)), "a stop at recovery with candidates left"),
         (
-            _quiet([10.0], older_fails=True),
+            _named(readings=(10.0, 10.0), older_fails=True),
             "a failed removal followed by another attempt",
         ),
-        (_quiet([10.0, None]), "a removal"),
-    ],
-    ids=[
-        "late-build",
-        "failed-removal",
-        "failed-reread",
-        "recovery",
-        "normal-older-fails",
-        "normal-no-reread",
+        (_named(readings=(10.0, None)), "a removal"),
     ],
 )
 def test_named_history(sweep: _Sweep, expected: str) -> None:

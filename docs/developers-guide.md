@@ -398,6 +398,13 @@ alone, so keep it free of production functions and reason constants. Both
 properties fail if a class in their `FLOOR` is never reached. A changed floor,
 strategy or round limit means measuring again, as each module's docstring says.
 
+Build each round's settings with `history_strategies.round_settings`. It turns
+off `derandomize`, which Hypothesis's CI profile sets and which would make
+every round the same draw. A failure in CI prints a `@reproduce_failure` line:
+put it on `each_sweep_satisfies_both_judges` for a single sweep, or on the
+`_Reporting` class in `reach` for a history. A class never reached prints no
+such line.
+
 ### Witnessing Cargo's profile locks
 
 `CERTIFIED_LOCKS` rests on real Cargo. `docs/design/cargo-lock-matrix.json`

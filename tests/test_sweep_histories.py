@@ -1,12 +1,9 @@
 """State machine: sweeps stay safe and complete over a history of changes.
 
-One sweep is covered by ``test_sweep_interruptions``. This machine covers what
-depends on history: the saved mode, targets that a failure or a protection
-left behind and a later sweep meets again, protections that are lifted, and a
-dry run followed by a real sweep. Every sweep is held to both judges.
-
-Rules change the world between sweeps; the clock only moves forwards. As in the
-one-sweep property, the interleavings are modelled ones.
+``test_sweep_interruptions`` covers one sweep. This covers what depends on
+history: the saved mode, targets that a failure or protection left for a later
+sweep, lifted protections, and a dry run before a real sweep. Both judges hold
+every sweep; time only moves on, and the interleavings are modelled ones.
 
 **The coverage floor.** The test fails if any class in ``FLOOR`` was never
 reached across all its histories, counted from what each sweep recorded.
@@ -27,7 +24,7 @@ import pressure_strategies as drawn
 import pytest
 from history_rules import FLOOR as SWEEP_FLOOR
 from history_rules import classes, judge
-from hypothesis import event, note, settings
+from hypothesis import event, note
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
@@ -255,14 +252,7 @@ def reach(seen: set[str]) -> cabc.Callable[[], None]:
         """Run one round."""
         run_state_machine_as_test(
             _Reporting,
-            settings=settings(
-                max_examples=50,
-                stateful_step_count=20,
-                deadline=None,
-                # Each round must be a new draw, also under Hypothesis's CI profile.
-                derandomize=False,
-                phases=histories.PHASES,
-            ),
+            settings=histories.round_settings(examples=50, steps=20),
         )
 
     return run
