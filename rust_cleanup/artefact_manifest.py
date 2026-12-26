@@ -23,7 +23,7 @@ from rust_cleanup.artefact_vocabulary import FileType
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.artefact_contracts import Member
+    from rust_cleanup.artefact_contracts import Member, PreservedEntry
     from rust_cleanup.artefact_vocabulary import GroupLayout
 
 _TAG = b"rust-cleanup-manifest-v1\x00"
@@ -37,6 +37,13 @@ _TYPE_BYTES = {
     FileType.OTHER: b"o",
 }
 _NANOSECONDS = 1e9
+
+
+class Layout(typ.NamedTuple):
+    """One target's groups, and what was recognized as none."""
+
+    listings: tuple[Listing, ...]
+    preserved: tuple[PreservedEntry, ...]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

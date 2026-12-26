@@ -1,14 +1,18 @@
 """A manifest's digest and last use, and the paths that records may hold."""
 
+import builtins
 import dataclasses
 import hashlib
+import io
 import os
 import struct
 import time
 import typing as typ
+from pathlib import Path
 
 import artefact_trees as trees
 import pytest
+from fault_doubles import raises_oserror
 
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
@@ -19,7 +23,6 @@ from rust_cleanup.artefact_vocabulary import FileType, GroupLayout
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
 HASH = "0" * 16
 UNIT = f"debug/build/p/{HASH}"
@@ -47,7 +50,9 @@ def _listed(target: Path) -> Manifest:
     inventory_target(target, collector)
     assert collector.device is not None, "the target was not read"
     assert not collector.partial, "something was not read"
-    (listing,) = find_groups(collector.device, collector.members).listings
+    (listing,) = find_groups(
+        collector.device, collector.members, partial=False
+    ).listings
     return manifest_of(listing)
 
 
@@ -112,7 +117,9 @@ def _records_listing() -> Listing:
     """
     records = trees.Records()
     trees.per_unit(records, "debug", HASH)
-    (listing,) = find_groups(trees.DEVICE, records.found.values()).listings
+    (listing,) = find_groups(
+        trees.DEVICE, records.found.values(), partial=False
+    ).listings
     return listing
 
 
@@ -240,3 +247,37 @@ def test_the_order_is_by_component_and_names_keep_their_bytes() -> None:
     ordered = ("a", "a/c", "a-b", os.fsdecode(b"n\xff"), "\ue000", "\U00010000")
     assert linked == ordered, "not ordered by component"
     assert os.fsencode(linked[3]) == b"n\xff", "the bytes were not restored"
+
+
+# Every way this code could reach a file system, through ``os`` or ``pathlib``.
+_REACHING = (
+    (os, ("stat", "lstat", "open", "scandir", "listdir", "readlink")),
+    (Path, ("stat", "lstat", "open", "iterdir", "resolve", "exists")),
+    (io, ("open",)),
+    (builtins, ("open",)),
+)
+
+
+def test_grouping_and_manifests_read_no_file_system() -> None:
+    """The same records give the same answer, unchanged, from records alone."""
+    records = trees.Records()
+    trees.per_unit(records, "debug", HASH)
+    trees.legacy_unit(records, "release", HASH)
+    given = tuple(records.found.values())
+    before = tuple(map(dataclasses.astuple, given))
+
+    with pytest.MonkeyPatch.context() as patched:
+        for owner, names in _REACHING:
+            for name in names:
+                patched.setattr(owner, name, raises_oserror("a file system was read"))
+        first, second = (
+            find_groups(trees.DEVICE, given, partial=False) for _ in range(2)
+        )
+        manifests = [
+            [manifest_of(listing) for listing in layout.listings]
+            for layout in (first, second)
+        ]
+
+    assert len(first.listings) == 2, "no group was made to reduce"
+    assert (first, manifests[0]) == (second, manifests[1]), "the answer moved"
+    assert tuple(map(dataclasses.astuple, given)) == before, "a record was changed"

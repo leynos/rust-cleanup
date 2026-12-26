@@ -61,8 +61,9 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 - One planning traversal per target: groups come from the entries the 2.1.1
   walk hands to a collector. No second walk.
 - A set of entries with any call that has no status is partial: it yields no
-  group for that target.
-- `rust_cleanup/holding.py` is unchanged (the frozen walk of 2.1.1 shares it).
+  group for that target, and `find_groups` refuses it with `ValueError`.
+- `rust_cleanup/holding.py` behaves as before (the frozen walk of 2.1.1 shares
+  it); it only takes its name prefix from `artefact_vocabulary.py`.
 - `rust_cleanup/sweep.py` and `rust_cleanup/fallback_survey.py` are at the
   400-line module limit and must not grow.
 - No new dependency, no new command-line option, no configuration key.
@@ -78,7 +79,7 @@ test code counts where it lands and is credited where it leaves.
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
 | `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 900        | 1,200 | 90            | 1             | 24    |
+| `EP-M3`   | 930        | 1,200 | 90            | 1             | 24    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
 Also stop and report when:
@@ -512,6 +513,16 @@ Proposed, for approval.
   rule. The report of renewals stays with 2.2.2, as ruled. 2.2.2 also takes the
   report of evidence lost to another open error, which its preview does not
   have yet. The desk granted `EP-M2` 18 files.
+- (2026-12-26) Third review of `EP-M3` (`rc-111-execplan-3`): no acceptance
+  failure. `find_groups` now refuses a partial walk, or one without a device,
+  itself. `CACHEDIR_TAG` and `HOLDING_PREFIX` are defined in the vocabulary, so
+  `artefact_members` imports neither `cargo_layout` nor `holding`. A test shows
+  that grouping and manifests read no file system. Splitting `_Target` is
+  declined: one instance holds the grouping state of one target (its records
+  indexed by directory, and the listings and preserved entries found so far),
+  and each method reads or adds to that state, so a split would only pass it
+  between parts. Nothing the command does changes. `EP-M3` is granted up to 930
+  production lines.
 
 ## Surprises & discoveries
 
@@ -559,10 +570,12 @@ found by the tests and fixed: a link or other device at a hashed `build` entry
 kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
 400 bytes retained (`tracemalloc`, 20,000 members). Net lines after the
-reviews, without this plan: production 900, tests 1,144, documentation 38,
-configuration 1, 24 files with this plan. The desk granted up to 900 production
+reviews, without this plan: production 929, tests 1,201, documentation 42,
+configuration 1, 26 files with this plan. The desk granted up to 930 production
 lines on 2026-12-26; the excess over 820 is the rule for marks, the walk
-change, and the container bar, all of which only keep more.
+change, the container bar, and the refusal of a partial walk, all of which only
+keep more. One test line over 1,200 and two files over 24 are taken under the
+desk's standing rule, dated 2026-12-26. Nothing the command does changes.
 
 Read through on 2026-12-26: three faults that the verification plan names and
 no record showed were planted on `EP-M3`, and each fails a test: joining hashes

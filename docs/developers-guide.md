@@ -598,11 +598,15 @@ rules over generated inputs.
 
 Grouping is in four modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
-keeps what a group could hold. `find_groups` (`artefact_layout`) arranges those
-records by design §11.2; do not pass it a partial set. `manifest_of`
-(`artefact_manifest`) reduces one group to a digest and returns its last use
-with it, so compare both. `artefact_members` says which members keep a group
-whole; anything that lists a group again must apply it.
+keeps what a group could hold; its `device` and `partial` say what the walk saw.
+`find_groups` (`artefact_layout`) arranges those records by design §11.2. It
+requires the device, the records, and the keyword `partial`, and raises
+`ValueError` for a partial walk or one without a device. `manifest_of`
+(`artefact_manifest`) reduces one `Listing` to a digest and returns its last
+use with it, so compare both. `artefact_members` has `member_reason`, which
+takes the device, a group's roots, and all its members and says why they keep
+it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
+anything that lists a group again must apply `member_reason`.
 `tests/artefact_trees.py` builds records with known groups.
 
 ### Selection and pressure properties

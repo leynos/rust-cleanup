@@ -7,9 +7,12 @@ its own or a removal from one. Names are judged; nothing is opened.
 
 import typing as typ
 
-from rust_cleanup.artefact_vocabulary import FileType, PreservationReason
-from rust_cleanup.cargo_layout import CACHEDIR_TAG
-from rust_cleanup.holding import HOLDING_PREFIX
+from rust_cleanup.artefact_vocabulary import (
+    CACHEDIR_TAG,
+    HOLDING_PREFIX,
+    FileType,
+    PreservationReason,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -19,6 +22,22 @@ if typ.TYPE_CHECKING:
 # What Cargo writes into a target directory of its own.
 ROOT_MARKER = ".rustc_info.json"
 _TARGET_MARKS = frozenset({ROOT_MARKER, CACHEDIR_TAG})
+
+
+def name_of(member: Member) -> str:
+    """Give the last part of a member's path.
+
+    Parameters
+    ----------
+    member : Member
+        One collected entry.
+
+    Returns
+    -------
+    str
+        The name.
+    """
+    return member.relative_path.rpartition("/")[2]
 
 
 def marks_a_target(member: Member) -> bool:
@@ -43,7 +62,7 @@ def marks_a_target(member: Member) -> bool:
     >>> marks_a_target(tag)
     True
     """
-    name = member.relative_path.rpartition("/")[2]
+    name = name_of(member)
     if name in _TARGET_MARKS:
         return True
     return member.file_type is FileType.DIRECTORY and name.startswith(HOLDING_PREFIX)
