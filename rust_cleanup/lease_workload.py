@@ -96,7 +96,8 @@ def replace_process(
     environment : collections.abc.Mapping[str, str]
         Environment the workload receives.
     """
-    for stream in (sys.stdout, sys.stderr):
+    # A stream is ``None`` when the process was started without its descriptor.
+    for stream in filter(None, (sys.stdout, sys.stderr)):
         with contextlib.suppress(OSError, ValueError):
             stream.flush()
     previous = [
@@ -130,7 +131,9 @@ def write_diagnostic(line: str) -> None:
     A closed standard error raises ``ValueError`` and a dead one ``OSError``.
     After an ``OSError`` the text stays buffered, and the flush at exit would
     turn the exit status into 120, so the stream is closed; the descriptor
-    stays open for a workload.
+    stays open for a workload. A process started without descriptor 2 has no
+    standard error, and ``print`` would then write to standard output, which a
+    caller may be parsing, so the line is dropped.
 
     Parameters
     ----------
@@ -141,6 +144,8 @@ def write_diagnostic(line: str) -> None:
     --------
     >>> write_diagnostic("rust-cleanup-lease: starting")
     """
+    if sys.stderr is None:
+        return
     try:
         print(shown(line, sys.stderr), file=sys.stderr)
     except ValueError:

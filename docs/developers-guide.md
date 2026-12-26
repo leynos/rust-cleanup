@@ -362,8 +362,10 @@ Tests script the ports instead of patching module attributes.
   it for output that a script reads as a path, since the escapes are not
   reversible, nor for a path that is opened, compared or stored. A backslash in
   the text is left alone, for the reason in design section 7.3.
-  `observability.py` and `trust_output.py` depend on `render.py` for this.
-  `rust-cleanup-lease` does not use it yet.
+  `observability.py` and `trust_output.py` depend on `render.py` for this. The
+  messages of `rust-cleanup-lease` use it, through
+  `lease_workload.write_diagnostic`; `--print-units` does not, because scripts
+  read it, and writes each path's own bytes.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another
