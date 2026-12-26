@@ -591,12 +591,17 @@ Tests script the ports instead of patching module attributes.
   helpers shared by the marker and sidecar writers.
 - `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
   directory, returning `None` only when the answer is a definite no.
-  `mount_table.py` parses `mountinfo` bytes and performs no I/O;
-  `mount_probe.py` is the adapter that reads the table several times with
-  different read sizes and takes the union. Discovery (`scan_target_dirs`) and
-  `DeletionChecks` share the port, injected through `CleanupRun.mount_check`.
-  Tests point `mount_probe.MOUNT_TABLE` at a file written with
-  `tests/mount_support.py`, so they mount nothing. The real bind-mount case in
+  `mount_table.py` is the strict parser of `mountinfo` bytes and performs no
+  I/O. `parse_mount_points` serves `mount_probe.py`, and `parse_mount_entries`
+  serves the classifier in `atime_mounts.py` (see
+  [Access times and the baseline](#access-times-and-the-baseline)). Both refuse
+  a whole table that holds a NUL, a line with an empty or malformed file system
+  type, and a mount ID of more than 20 digits. `mount_probe.py` is the adapter
+  that reads the table several times with different read sizes and takes the
+  union. Discovery (`scan_target_dirs`) and `DeletionChecks` share the port,
+  injected through `CleanupRun.mount_check`. Tests point
+  `mount_probe.MOUNT_TABLE` at a file written with `tests/mount_support.py`, so
+  they mount nothing. The real bind-mount case in
   `tests/test_mount_namespace.py` creates an unprivileged mount namespace and
   runs only with `RUST_CLEANUP_MOUNT_ACCEPTANCE=1`.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
