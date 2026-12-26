@@ -140,7 +140,8 @@ def _crosshair(
     Raises
     ------
     UnverifiedError
-        If the deadline has passed or passes while it runs.
+        If it cannot be started, or the deadline has passed or passes while it
+        runs.
     """
     message = "stopped at the wall-clock limit"
     remaining = deadline - time.monotonic()
@@ -151,6 +152,9 @@ def _crosshair(
         try:
             result = run_within(command, timeout=remaining, context=context)
         except TimeoutError as error:
+            raise UnverifiedError(message) from error
+        except OSError as error:
+            message = f"could not start CrossHair: {error}"
             raise UnverifiedError(message) from error
     return result.exit_code, result.stdout or "", result.stderr or ""
 
