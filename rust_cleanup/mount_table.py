@@ -1,12 +1,13 @@
 """Parsing of the Linux mount table, ``/proc/self/mountinfo``.
 
-Everything here is a function of bytes: :mod:`rust_cleanup.mount_probe` does
-the reading. Paths stay bytes because a mount path need not be valid UTF-8.
+Everything here is a function of bytes: :mod:`rust_cleanup.mount_probe` and
+:mod:`rust_cleanup.atime_mounts` do the reading. Paths stay bytes because a
+mount path need not be valid UTF-8.
 
 The parser is strict on purpose. A table it cannot wholly understand, or one
-whose last line was cut off, yields ``None``, and the caller then keeps the
-target: a line skipped in silence could be the one naming a mount that deleting
-the target would descend into.
+whose last line was cut off, yields ``None``, and the caller then keeps what it
+was asking about: a line skipped in silence could be the one naming a mount that
+deleting the target would descend into.
 
 A line reads, with any number of optional fields before the single ``-``::
 
@@ -20,6 +21,7 @@ kernel escapes spaces, so an intact table never holds such a line.
 """
 
 import re
+import typing as typ
 
 # The mount ID, parent ID, device, root, mount point and mount options.
 _FIXED_FIELDS = 6
@@ -48,6 +50,48 @@ _STRAY_BACKSLASH = re.compile(rb"\\(?![0-3][0-7]{2})")
 _DELETED = b"//deleted"
 
 
+class MountEntry(typ.NamedTuple):
+    """One mount, as its line of the table gives it."""
+
+    mount_id: int
+    point: bytes
+    options: bytes
+    filesystem_type: bytes
+
+
+def parse_mount_entries(table: bytes) -> tuple[MountEntry, ...] | None:
+    r"""Return every entry of the table, in the table's order.
+
+    Parameters
+    ----------
+    table : bytes
+        The whole contents of ``mountinfo``.
+
+    Returns
+    -------
+    tuple[MountEntry, ...] | None
+        The entries, or ``None`` when the table is empty, cut short, or holds
+        a line this parser does not understand.
+
+    Examples
+    --------
+    >>> line = b"36 35 8:1 / /mnt rw,relatime - ext4 /dev/sda1 rw\n"
+    >>> parse_mount_entries(line)[0].options
+    b'rw,relatime'
+    >>> parse_mount_entries(line[:-1]) is None
+    True
+    """
+    if not table.endswith(b"\n"):
+        return None
+    entries: list[MountEntry] = []
+    for line in table[:-1].split(b"\n"):
+        entry = _entry(line)
+        if entry is None:
+            return None
+        entries.append(entry)
+    return tuple(entries)
+
+
 def parse_mount_points(table: bytes) -> frozenset[bytes] | None:
     r"""Return every mount point the table lists.
 
@@ -70,15 +114,10 @@ def parse_mount_points(table: bytes) -> frozenset[bytes] | None:
     >>> parse_mount_points(line[:-1]) is None
     True
     """
-    if not table.endswith(b"\n"):
+    entries = parse_mount_entries(table)
+    if entries is None:
         return None
-    points: set[bytes] = set()
-    for line in table[:-1].split(b"\n"):
-        point = _mount_point(line)
-        if point is None:
-            return None
-        points.add(point)
-    return frozenset(points)
+    return frozenset(entry.point for entry in entries)
 
 
 def has_mount_at_or_below(points: frozenset[bytes], directory: bytes) -> bool:
@@ -105,6 +144,24 @@ def has_mount_at_or_below(points: frozenset[bytes], directory: bytes) -> bool:
     """
     inside = directory.rstrip(b"/") + b"/"
     return any(point == directory or point.startswith(inside) for point in points)
+
+
+def _entry(line: bytes) -> MountEntry | None:
+    """Parse one line.
+
+    Returns
+    -------
+    MountEntry | None
+        The entry, or ``None`` when the line is not a whole one.
+    """
+    point = _mount_point(line)
+    if point is None:
+        return None
+    fields = line.split(b" ")
+    separator = fields.index(_SEPARATOR, _FIXED_FIELDS)
+    return MountEntry(
+        int(fields[0]), point, fields[_FIXED_FIELDS - 1], fields[separator + 1]
+    )
 
 
 def _mount_point(line: bytes) -> bytes | None:
