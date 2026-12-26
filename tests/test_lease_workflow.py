@@ -7,9 +7,11 @@ build must then finish against its own artefacts, and the released tree must
 become reclaimable once it is eligible again.
 """
 
+import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - it reaps the test-owned launcher.
 import time
 import typing as typ
+from pathlib import Path
 
 import pytest
 from test_lease_workflow_support import (
@@ -30,9 +32,6 @@ from test_lease_workflow_support import (
 from rust_cleanup.diagnostics import PROTECT_LEASE_HELD
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 
 class _WorkflowFixture(typ.NamedTuple):
@@ -195,3 +194,24 @@ def test_a_child_start_failure_releases_the_exclusive_lease(
     assert registry.inspect(unit) is LeaseStatus.ACQUIRED, (
         "a failed child start left the tree leased"
     )
+
+
+def test_sweep_after_custodian_loss(tmp_path: Path) -> None:
+    """A pending hard link protects only the affected tree after final close."""
+    fixture = _workflow_fixture(tmp_path)
+    tree = fixture.leased / "target"
+    registry = fixture.registry
+    _, lease = registry.acquire_shared(tree)
+    assert lease is not None, "the producer needs a shared lock"
+    marker = registry.directory / "lost.pending"
+    os.link(Path(f"/proc/self/fd/{lease.descriptor}").readlink(), marker)
+    lease.release()
+    assert registry.try_exclusive(tree)[1] is None, "the cleaner must refuse"
+    options = SweepOptions(registry.directory, fixture.state_path)
+    run_sweep(fixture.leased.parent, options)
+    _assert_lease_held_receipted(fixture.state_path, fixture.leased)
+    assert tree.is_dir(), "the pending tree was deleted"
+    assert not (fixture.control / "target").exists(), "control was retained"
+    marker.unlink()
+    run_sweep(fixture.leased.parent, options)
+    assert not tree.exists(), "verified completion permits ordinary reclamation"

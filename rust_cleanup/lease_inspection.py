@@ -126,6 +126,8 @@ def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
         return LeaseStatus.ACQUIRED
     if status is None or identities is None:
         return LeaseStatus.UNKNOWN
+    if status.st_nlink > 1:
+        return LeaseStatus.BUSY
     return (
         LeaseStatus.BUSY if str(status.st_ino) in identities else LeaseStatus.ACQUIRED
     )

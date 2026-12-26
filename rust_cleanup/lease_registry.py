@@ -300,6 +300,10 @@ class LeaseRegistry:
                     on_failure=self._on_unpublished,
                 )
                 status = _flock(descriptor, operation, wait=wait)
+                # Check after locking so a concurrent custodian cannot arm
+                # between the link count sample and exclusive acquisition.
+                if operation == fcntl.LOCK_EX and os.fstat(descriptor).st_nlink > 1:
+                    status = LeaseStatus.BUSY
             except BaseException:
                 os.close(descriptor)
                 _close_all(descriptors)
