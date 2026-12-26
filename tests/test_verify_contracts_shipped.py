@@ -6,10 +6,12 @@ equal.
 """
 
 import ast
+import os
 import re
 import tomllib
 from pathlib import Path
 
+import pytest
 import yaml
 
 from scripts import contract_report as report_reader
@@ -92,3 +94,55 @@ def test_the_inventory_lists_every_generated_property() -> None:
     ]
 
     assert sorted(listed) == sorted(found), set(listed) ^ set(found)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (0, (), "verified"),
+        (1, (), "REFUTED"),
+        (2, (), "NOT VERIFIED"),
+        (
+            0,
+            ("--module", "control_contracts"),
+            "verified (partial run: searched only control_contracts)",
+        ),
+    ],
+    ids=["verified", "refuted", "unverified", "partial"],
+)
+def test_the_command_takes_no_option_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    case: tuple[int, tuple[str, ...], str],
+) -> None:
+    """An inherited variable must not narrow a run or move it to another tree."""
+    status, arguments, last = case
+    inherited = {"INPUT_MODULE": "control_contracts", "INPUT_SOURCE": "/elsewhere"}
+    for name, value in inherited.items():
+        monkeypatch.setitem(os.environ, name, value)
+    searched: list[tuple[list[str], Path]] = []
+
+    def verify(
+        harnesses: tuple[report_reader.Harness, ...],
+        _limits: runner.Limits,
+        source: Path,
+    ) -> runner.Outcome:
+        """Note what would be searched.
+
+        Returns
+        -------
+        runner.Outcome
+            The status under test.
+        """
+        searched.append(([harness.path.stem for harness in harnesses], source))
+        return runner.Outcome(status, ())
+
+    monkeypatch.setattr(runner, "verify", verify)
+
+    with pytest.raises(SystemExit) as ended:
+        runner.app(arguments)
+
+    wanted = list(arguments[1:]) or [harness.path.stem for harness in runner.MANIFEST]
+    assert searched == [(wanted, ROOT)], searched
+    assert ended.value.code == status, ended.value.code
+    assert capsys.readouterr().out.splitlines()[-1] == last, "wrong last line"
