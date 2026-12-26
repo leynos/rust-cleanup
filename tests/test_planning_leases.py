@@ -16,6 +16,7 @@ from lease_support import GrantedLeases, RefusingLeases
 from proc_support import UnheldLocks
 from test_reclamation_support import ProtectEverything
 
+from rust_cleanup.activity import inventory_getter
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
@@ -56,7 +57,7 @@ def _planner(
         config=DEFAULT_CONFIG,
         store=StateStore(tmp_path / "state.json"),
         usage_getter=lambda _path: 50.0,
-        activity_getter=lambda _path: 100.0,
+        inventory_getter=inventory_getter(lambda _path: 100.0),
         detector=InactiveBuilds() if detector is None else detector,
         lock_probe=UnheldLocks(),
         lease_probe=leases,

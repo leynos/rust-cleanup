@@ -147,7 +147,11 @@ task changes. `INV-decisions` below covers that method.
   following file links, counting the marker, counting directory times, entering
   holding directories, and treating an error as empty. The listing test rejects
   a second walk.
-- [ ] 1.3.3 `EP-M2` accepted; `EP-M2` inventory walk and planner wiring.
+- [x] (2026-12-26) Branch replayed onto 1.3.3 at `fefbda5`; old head and
+  boundary recorded.
+- [x] (2026-12-26) `EP-M2` inventory walk and planner wiring. Random trees alone
+  found eight walk and collector faults in five runs of five; examples reject
+  six wiring and consumer faults.
 - [ ] `EP-M3` collector proof, measurement, documentation, roadmap checkbox.
 - [ ] Branch replayed above the task 1.3.4 layer; gates run again.
 
@@ -249,6 +253,40 @@ Conditions of the approval:
   change, so that neither outlives the other. A second entry, for one shared
   `mkdir` line, was refused; `tests/activity_trees.py` was reshaped instead.
 
+- D8 (2026-12-26). Without a collector the walk makes exactly the earlier
+  calls: `Path.stat` for each file. The plan had it read `lstat` first and
+  follow only links, but an existing test injects a failure into `Path.stat`,
+  and leaving the calls alone is the stronger equivalence. A collector costs
+  one extra `lstat` per file, which 2.1.2 may remove.
+- D9 (2026-12-26). The collector takes `os.stat_result | None`. `None` reports
+  that something at that path could not be read; the entries are the complete
+  set only if no such call is made (C2). It covers the case activity cannot
+  signal: a directory whose own status cannot be read.
+- D10 (2026-12-26). `INV-decisions` as planned could not catch its own planted
+  faults: both dry runs pass through the same planner lines. Each plan is now
+  also held against the drawn ages.
+- D11 (2026-12-26). Three existing callers of `Planner` change one keyword
+  (`planner_doubles.py`, `test_planning_queries.py`,
+  `test_planning_leases.py`); no assertion changes.
+
+- D12 (2026-12-26). After `EP-M2` the live walk and the frozen copy no longer
+  match as duplicates, so the allow entry of D7 is removed and the branch
+  changes no configuration. The removal step after 2.1.2 is then only the copy
+  and the comparisons that use it.
+
+- D13 (2026-12-26). Tolerances exceeded at the end of `EP-M2`, awaiting a
+  ruling before `EP-M3`. Against `fefbda5`: production 166 net lines (limit
+  150; 53 lines of code and 95 of docstring more than before); 13 files (limit
+  11; three existing `Planner` callers were not counted, and `EP-M3` adds about
+  four more); tests 866 net lines (limit 900), so the reuse proof takes them to
+  about 960.
+
+## Surprises after `EP-M2`
+
+- (2026-12-26) One full `make test` run failed: a workload-baseline test hit the
+  30-second timeout inside `os.mkdir` with a load average of 113. It passed
+  alone in under two seconds, and in the next full run.
+
 ## Outcomes & retrospective
 
 Not yet started.
@@ -329,7 +367,7 @@ is pinned, and nothing in production has changed.
 In `rust_cleanup/activity.py`, add:
 
 ```python
-type Collector = cabc.Callable[[Path, os.stat_result], None]
+type Collector = cabc.Callable[[Path, os.stat_result | None], None]
 
 
 def inventory_target(
@@ -343,12 +381,9 @@ It returns `TargetInventory(directory, newest_mtime)`, with
 none are extracted yet. An uncertain walk gives `newest_mtime=None`.
 `inspect_activity` returns the same walk's result as an `ActivityInspection`.
 
-Without a collector the walk makes today's calls for regular files, with one
-difference: it reads each file with `lstat` and, only for a symbolic link,
-follows it with `stat`. For any other file the two calls give the same result.
-With a collector it also reads each directory with `lstat`. A failure of that
-extra read must not change the activity: it marks only the inventory's partial
-evidence as unavailable.
+Activity is read by the same calls as before (D8). With a collector the walk
+also reads each entry's own status with `lstat`, directories included. A call
+with no status says that something could not be read (D9).
 
 Add `inventory_getter(activity_getter)`: with `None` it returns
 `inventory_target`; otherwise a function that builds `partial_inventory` from

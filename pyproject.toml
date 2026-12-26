@@ -740,9 +740,6 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/proc_inspection.py", "tests/test_proc_exit.py"]
 reason = "An import block matches by shape alone; the two modules share no behaviour."
-[[tool.duplication_gate.allow]]
-members = ["rust_cleanup/activity.py", "tests/legacy_activity.py"]
-reason = "The frozen copy of the activity walk must repeat it: the tests compare the walk with code it does not share. This entry goes when tests/legacy_activity.py is deleted after roadmap 2.1.2 is merged."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 

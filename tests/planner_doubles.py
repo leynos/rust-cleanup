@@ -18,6 +18,7 @@ from lease_support import granted_leases
 from proc_support import UnheldLocks
 
 from rust_cleanup import reclaim
+from rust_cleanup.activity import inventory_getter
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.planning import Planner
 from rust_cleanup.pressure import FilesystemIdentity
@@ -170,7 +171,9 @@ class MemorySweep:
             config=self.config,
             store=self.store,
             usage_getter=self.usage_getter,
-            activity_getter=self.host.activity_getter or _nothing_found,
+            inventory_getter=inventory_getter(
+                self.host.activity_getter or _nothing_found
+            ),
             detector=self.host.detector,
             lock_probe=self.host.lock_probe,
             lease_probe=self.host.leases,
