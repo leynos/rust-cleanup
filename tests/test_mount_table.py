@@ -195,3 +195,10 @@ def test_stacked_mounts_are_one_point() -> None:
     table = mount_line("/a/target") * 3
 
     assert parse_mount_points(table) == {b"/a/target"}, "stacking changed the set"
+
+
+def test_a_mount_id_too_long_to_be_one_is_a_malformed_table() -> None:
+    """It is refused, not raised: ``int`` itself refuses enough digits."""
+    table = b"9" * 5000 + b" 1 8:1 / /srv rw - ext4 /dev/sda1 rw\n"
+
+    assert parse_mount_points(table) is None, "the table was read"
