@@ -14,6 +14,7 @@ from cargo_fixture_support import write_fingerprint_record, write_rmeta
 from fault_doubles import raises_oserror, raises_runtime_error
 
 from rust_cleanup import fallback_survey
+from rust_cleanup.bounded_reads import DISCARD
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
 from rust_cleanup.fallback_survey import MAX_ENTRIES
 
@@ -22,7 +23,7 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.provenance_store import ProvenanceStore
 
-survey = functools.partial(fallback_survey.survey, on_atime_renewed=lambda: None)
+survey = functools.partial(fallback_survey.survey, notices=DISCARD)
 
 
 def _broken_scan(_directory: Path, limit: int | None = None) -> tuple[object, ...]:
