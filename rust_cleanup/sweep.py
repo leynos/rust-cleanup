@@ -137,9 +137,7 @@ class _CleanupSweep:
         unset = delete_leftover if run.delete_directory is None else None
         given = run.delete_leftover
         self.delete_leftover = unset if given is None else given
-        # The default checker consults the provenance store, so a verified
-        # record can substitute for exactly one missing artefact family. The
-        # store is adopted once the state store is known, so defer wiring.
+        # The default checker reads the provenance store, which is known later.
         self.fallback_checker: FallbackChecker | None = run.fallback
         self.mount_check = run.mount_check or mount_reason
 
@@ -156,15 +154,17 @@ class _CleanupSweep:
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
         """Adopt the ports that live beside the persisted mode state.
 
-        The provenance store and receipt sink sit in the state directory, so
-        they follow an injected state store, not the environment default.
+        The provenance store and receipt sink follow an injected state store.
         """
         state_directory = self.store.path.parent
         self.provenance = run.provenance or ProvenanceStore(
             state_directory / PROVENANCE_DIR_NAME
         )
         if self.fallback_checker is None:
-            self.fallback_checker = fallback_survey.checker_for(self.provenance)
+            # The renewal notice is discarded here; 2.2.2 is to record it.
+            self.fallback_checker = fallback_survey.checker_for(
+                self.provenance, on_normal_read=lambda _: None
+            )
         self.enrolment = Enrolment(
             provenance=self.provenance,
             admission=self.fallback_checker,
