@@ -305,3 +305,40 @@ def resolve_targets(
         seen.add(found.path)
         resolved.append(found)
     return resolved, tuple(unresolved)
+
+
+def identify_targets(
+    targets: cabc.Iterable[Path],
+    roots: cabc.Sequence[Path],
+    identity_getter: IdentityGetter,
+) -> tuple[list[ResolvedTarget], list[UnresolvedTarget], list[discovery.Omission]]:
+    """Identify each in-root target, preserving the ones that fail.
+
+    This step reads and writes nothing: the sweep enrols verified output after
+    it. A target that resolves outside every effective root is returned as an
+    omission instead of an error: the roots, not the walk, define what may be
+    deleted, and an operator needs to see that something was excluded.
+
+    Parameters
+    ----------
+    targets : collections.abc.Iterable[pathlib.Path]
+        Discovered target directories, in scan order.
+    roots : collections.abc.Sequence[pathlib.Path]
+        Effective scan roots.
+    identity_getter : rust_cleanup.filesystem.IdentityGetter
+        Adapter that identifies the mounted filesystem backing a path.
+
+    Returns
+    -------
+    tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
+        The identified targets, the preserved targets with their reasons, and
+        any target that escaped the effective roots.
+
+    Examples
+    --------
+    >>> identify_targets((), (), lambda path: None)
+    ([], [], [])
+    """
+    kept, escaped = confine_targets(targets, roots)
+    resolved, unresolved = resolve_targets(kept, identity_getter)
+    return resolved, list(unresolved), escaped
