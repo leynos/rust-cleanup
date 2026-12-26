@@ -5,15 +5,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1`, `EP-M2` approved; `EP-M3`, `EP-M4` approved in
-shape, to be revised before `EP-M3` is coded)
+Status: IN PROGRESS (`EP-M1` to `EP-M3` complete on this layer; `EP-M4` follows)
 
-Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer).
-That commit is the replay boundary: `git rebase --onto <new-base> 255c763`.
+Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
+branch has since been replayed above 2.2.1 (`cdbb613`), which is the replay
+boundary now: `git rebase --onto <new-base> cdbb613`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
-`EP-M1` is on branch `roadmap-2-1-2-m1`; `EP-M2` goes on top of it.
+Each milestone is one or more commits on a single line of history, in order.
 
 ## Purpose / big picture
 
@@ -44,9 +44,10 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 
 - Nothing in this task deletes, renames, truncates, or writes inside a target.
 - Whole-target decisions, reports, and counts are unchanged.
-- The grouping reads names and metadata only. It opens no file content. The one
-  existing reader that does, the fallback survey's fingerprint-record parser,
-  opens with `O_NOATIME`.
+- The grouping reads names and metadata only. It opens no file content. The
+  fallback survey does: its fingerprint-record parser opens with `O_NOATIME`.
+  Its reads of rustc output and incremental files stay plain until 1.2.3; they
+  date no group.
 - One planning traversal per target: groups come from the entries the 2.1.1
   walk hands to a collector. No second walk.
 - A set of entries with any call that has no status is partial: it yields no
@@ -65,8 +66,8 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 180        | 300   | 30            | 0             | 10    |
-| `EP-M2`   | 130        | 330   | 30            | 0             | 11    |
+| `EP-M1`   | 270        | 300   | 30            | 3             | 12    |
+| `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 820        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
@@ -411,9 +412,11 @@ Proposed, for approval.
   collector, so they missed that it dropped `doc`, `examples`, and
   `incremental` directories inside a hashed member of a profile: a partial
   group, found in review. A property over real directories now walks them.
-- (2026-12-26) The fallback reads fingerprint records only in the legacy
-  layout; a target of per-unit profiles alone is admitted on other evidence, so
-  no per-unit access time is renewed by admission today.
+- (2026-12-26) The fallback looks for fingerprint records in `.fingerprint/`
+  and for rustc output in `deps/` only, so a partially cleaned target of the
+  per-unit layout alone may not be recognized, and is then kept. Its
+  incremental files are still read plainly, which renews their access times;
+  they date no group. 1.2.3 stops the renewal.
 
 ## Progress
 
@@ -421,7 +424,7 @@ Proposed, for approval.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
 - [x] (2026-12-26) `EP-M1`: implemented and gated locally (2,038 passed, 513
   skipped); the image witnesses run only in hosted CI, on the pull request.
-- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,035 passed, 513
+- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,042 passed, 513
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [x] (2026-12-26) `EP-M3`: implemented, reviewed, review fixes made, and
   gated locally.
@@ -438,26 +441,37 @@ found by the tests and fixed: a link or other device at a hashed `build` entry
 kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
 400 bytes retained (`tracemalloc`, 20,000 members). Net lines after review:
-production 786 against 820, tests 895, documentation 15, configuration 1, 18
+production 786 against 820, tests 907, documentation 15, configuration 1, 18
 files against 17. The excess is docstrings and examples over the public names
 of three new modules.
+
+Read through on 2026-12-26: three faults that the verification plan names and
+no record showed were planted on `EP-M3`, and each fails a test: joining hashes
+across profiles (4 tests), taking last use from the first listing only (3), and
+taking the oldest fingerprint (3). The collector faults below were planted
+again with the same results. Record: `readthrough-faults.txt`.
 
 Review of `EP-M3` then found two defects, both fixed. The collector dropped
 skipped names under a hashed member at a profile (red first on the
 real-directory property), and `is_profile` took any unit name. Planted on that
 property, dropping each of the six names inside a member fails it, as does
 removing `.fingerprint` or `build` from the containers; removing `deps` or
-`native` does not, since their members carry a hash and the hashed-name rule
-keeps them. The on-disk read witness now fails, not skips, on a hosted runner.
+`native` did not, and was taken to be harmless. It is not: under a target
+triple the collector then drops what that directory holds, and a group comes
+out without it. The property compared a group only with what lay under the
+roots it had listed. It now requires every written member to be listed, and
+removing any of the four fails it. The on-disk read witness now fails, not
+skips, on a hosted runner.
 
 `EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
 `requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
 plain read moves no time, so it needs no configuration. The real-Cargo witness
 in `tests/test_atime_evidence.py` asserted the old renewal for a fallback
-target; it now requires every time to stay. On a GitHub runner the witness
-names the filesystem it ran on in the warnings summary; record it here from the
-pull request's run (locally: ext4, `relatime`). Four planted faults each fail a
-test. Net lines: production 82, tests 198, documentation 8, 9 files.
+target; it now requires every fingerprint file's time to stay. On a GitHub
+runner the witness names the filesystem it ran on in the warnings summary;
+record it here from the pull request's run (locally: ext4, `relatime`). Four
+planted faults each fail a test. Net lines: production 82, tests 198,
+documentation 8, 9 files.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
@@ -493,9 +507,10 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
   groups, and nothing under a nested target root is a member. Hypothesis over
   `artefact_trees`, both layouts and mixed; a second property over real
   directories walks containers and skipped names inside members and compares
-  each group with an independent listing of its roots; events require each
-  class of entry to be drawn, and random data alone must find the planted
-  faults (follow a link, group an orphan, cross a nested root).
+  each group with an independent listing of its roots and requires every
+  written member to be listed; events require each class of entry to be drawn,
+  and random data alone must find the planted faults (follow a link, group an
+  orphan, cross a nested root).
 - `INV-manifest` (M3): a group's digest equals that of an independent `lstat`
   listing of its members and descendants; reading a fingerprint file leaves the
   digest equal and moves last use (shown on records, and on disk after a
@@ -520,7 +535,7 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
 - `INV-preserved` (M4): each row of the table, as examples; a relaxation of the
   `disabled` or `unavailable` rule fails.
 - `INV-noatime` (M2): admission leaves fingerprint access times unchanged.
-- `INV-no-mutation` (M3, M4): grouping under an audit hook raises no
+- `INV-no-mutation` (M4): grouping under an audit hook raises no
   `os.remove`, `os.rmdir`, `os.rename`, `os.truncate`, or write-mode `open`.
 - `INV-memory` (M4): as under "Memory", over several targets.
 
