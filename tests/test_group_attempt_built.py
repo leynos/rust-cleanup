@@ -12,7 +12,7 @@ import typing as typ
 
 import pytest
 import relisting_support as planning
-from attempt_support import Disturbed
+from attempt_support import Disturbed, marked
 from attempt_support import attempt as _attempt
 
 from rust_cleanup.artefact_vocabulary import GroupLayout, GroupState
@@ -90,7 +90,7 @@ def _as_planned(group: ArtefactGroup) -> ArtefactGroup:
         (_nested, _as_planned, Reason.REVALIDATION_CHANGED),
         # A target's marker above the members, in a directory they share.
         (
-            lambda target: (target / "debug/deps/.rustc_info.json").touch(),
+            lambda target: marked(target / "debug/deps"),
             _as_planned,
             Reason.NESTED_TARGET_ROOT,
         ),

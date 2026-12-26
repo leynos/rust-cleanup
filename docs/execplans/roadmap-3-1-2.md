@@ -393,7 +393,7 @@ the desk's 20% rule. With the split the 400-line module limit forced
 (`tests/attempt_world.py`) and lint's assertion messages, part 2's tests are
 821 lines against 660, the real remover's case included: 29 past that rule. On
 2026-12-26 the desk granted 830 and had the hard-link built case kept. The
-replay onto `21a7e64` then added two built cases, 842 lines, within the 20%
+replay onto `21a7e64` then added two built cases, 843 lines, within the 20%
 rule over 830. The duplication gate matched two import blocks, recorded as
 exceptions, and the running witness's wait-and-inspect block, which now has a
 helper.
