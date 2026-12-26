@@ -136,8 +136,8 @@ count here.
 
 The warning of D24 was added by assignment after the second replay. It takes
 `sweep.py` to 399 lines of 400 and changes files outside Table 1:
-`bounded_reads.py` (372 lines), `cargo_artefacts.py` (351), `fallback.py`
-(367), `fallback_survey.py` (398), and their tests.
+`bounded_reads.py` (372 lines), `cargo_artefacts.py` (351), `fallback.py` (367),
+`fallback_survey.py` (398), and their tests.
 
 - Scope: a file not in Table 1, other than this plan, needs approval.
 - Behaviour: an existing assertion must change, other than the help snapshot
