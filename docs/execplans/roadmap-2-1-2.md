@@ -480,11 +480,11 @@ built workspace ten days on, gave exactly the eligible units with output on all
 five toolchain rows for `build`, `check`, and `doc`. Net lines: production 462
 against 470, tests 755 against 960, documentation 15, configuration 2, 14 files
 against 12: the two over are the shared record support and the witness case,
-which keeps one walk-and-assemble helper for both test modules.
-After the lead's points: the older key (paths as strings, layout before hash),
-counting only the listed entries, and ignoring `renewed` each fail a test. Net
-lines: production 478 against 485, tests 850 against 960, 15 files, the
-fifteenth being the fallback's test module.
+which keeps one walk-and-assemble helper for both test modules. After the
+lead's points: the older key (paths as strings, layout before hash), counting
+only the listed entries, and ignoring `renewed` each fail a test. Net lines:
+production 478 against 485, tests 850 against 960, 15 files, the fifteenth
+being the fallback's test module.
 
 `EP-M3`, locally: every corpus tree gave its recorded selection from the
 production grouping at its first run, so the empty grouping was shown failing
