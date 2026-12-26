@@ -16,6 +16,7 @@ from conftest import InactiveBuilds
 from lease_support import granted_leases
 from proc_support import UnheldLocks
 
+from rust_cleanup.activity import inventory_getter
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.planning import Planner
 from rust_cleanup.pressure import FilesystemIdentity
@@ -93,7 +94,7 @@ class MemorySweep:
             config=self.config,
             store=self.store,
             usage_getter=self.usage_getter,
-            activity_getter=lambda _path: None,
+            inventory_getter=inventory_getter(lambda _path: None),
             detector=InactiveBuilds(),
             lock_probe=UnheldLocks(),
             lease_probe=granted_leases(),
