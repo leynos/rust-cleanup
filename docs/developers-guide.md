@@ -63,6 +63,38 @@ before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,
 `exit_watermark`, `is_eligible`, or `is_recovered`, to a harness, or to the
 `crosshair-tool` or `z3-solver` pin. Nothing runs it on a push or a schedule.
 
+### Budgets and run time
+
+The pins are `crosshair-tool` 0.0.118 and `z3-solver` 5.5.0.0. Each condition
+has 60 CPU seconds, each harness 600 wall-clock seconds, and the whole run
+1,500. On 2026-12-26 a whole run took 47 to 57 wall-clock seconds on a loaded
+32-core machine, and no claim took more than 7 CPU seconds. A slower machine
+takes longer, but its budgets count CPU seconds.
+
+Each target is searched in a CrossHair process of its own. Claims confirmed
+alone were not confirmed when their whole module was searched in one process,
+so do not merge the processes to save time.
+
+### What the contracts do not cover
+
+Contracts over watermarks assume `0 <= px < pe <= cx < ce <= 100` and a finite
+usage from 0 to 100; `initial_mode` returns normal mode for NaN, which block
+counts cannot produce. The filesystem, `/proc`, locks, subprocesses, and the
+whole sweep are outside symbolic search.
+
+Some shapes do not search well. Write a claim around them.
+
+- A symbolic `Mode` beside a float can crash CrossHair, so harnesses name the
+  mode in code.
+- A symbolic `CleanupConfig` or `FilesystemPlan` was not confirmed, so
+  harnesses build them from numbers.
+- Some claims are confirmed only when split at a watermark, each half having
+  one outcome. These were not confirmed whole within 60 CPU seconds: entry into
+  critical over every usage, for any starting mode; "usage below `ce`, or
+  critical" from pressure mode; and "normal exactly when usage is below `pe`"
+  at the start (nor within 120). A split claim must still cover the whole usage
+  range, watermark included.
+
 ## Static analysis exceptions
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
