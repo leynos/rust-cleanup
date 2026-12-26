@@ -535,7 +535,7 @@ Proposed, for approval.
   unit's class. Files marked not to record access times are a documented limit.
 - (2026-12-26) `EP-M4` with its review repairs is 1,141 test lines of 960 and
   19 files of 17, taken under the desk's standing rule. It is 514 production
-  lines of 490, which needs the desk's approval.
+  lines; on 2026-12-26 the desk granted up to 520 for review repairs.
 
 ## Surprises & discoveries
 
