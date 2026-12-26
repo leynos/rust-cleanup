@@ -5,10 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval)
+Status: IN PROGRESS (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`603c078`.
+`56a4405`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -91,6 +91,16 @@ None yet.
   `tests/test_contract_counterexamples.py`. Rationale: the existing modules
   belong to other tasks. Date/Author: 2026-12-26, implementer.
 
+- D3. Decision: the approval conditions, all from the desk on 2026-12-26.
+  Each "Absent or normal" row is claimed over both `initial_mode` and
+  `transition_mode` from normal mode. Each claim states its outcome exactly
+  (`is Mode.X`), with the table's numbers written out, never read from
+  `DEFAULT_CONFIG`. A fault that moves one default watermark by one must be
+  refuted. The guide says why production cannot produce a NaN usage and points
+  to the line that computes it. A fallback for a gap names a generated test
+  that exists and covers it. Seeded faults run through the whole command, and
+  the counterexample names the intended claim.
+
 ## Outcomes & retrospective
 
 Not started.
@@ -116,8 +126,8 @@ function whose annotations are imported only for type checking.
 
 ## Conformance basis
 
-`docs/roadmap.md` task 1.3.2 and `docs/design-doc.md` sections 5, 6, and 9.1 at
-`d0c7569`.
+`docs/roadmap.md` task 1.3.2 and `docs/design-doc.md` sections 5, 6, and 9.1
+`56a4405`.
 
 - `REQ-boundaries`: critical retention, entry and recovery boundaries, and
   mode cutoffs are searched (`EP-M1`, with 1.3.1's claims).
@@ -146,6 +156,10 @@ Invariants, each over finite usage from 0 to 100 and finite times unless stated:
   today (`NORMAL` at entry, and `PRESSURE` from critical mode, a downgrade) is
   pinned by named examples as a record, not endorsed; production computes usage
   from integer block counts and cannot produce it.
+
+For each previous mode the table's ranges meet and cover 0 to 100 with no gap
+or overlap: absent or normal, [0, 80), [80, 95), [95, 100]; pressure, [0, 75),
+[75, 95), [95, 100]; critical, [0, 75), [75, 90), [90, 100].
 
 Axioms: those of 1.3.1, in particular that "Confirmed over all paths" is a
 statement about CrossHair's model of floats, not a proof.
