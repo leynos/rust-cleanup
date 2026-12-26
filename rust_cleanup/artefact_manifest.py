@@ -1,0 +1,201 @@
+"""Reduce one group's listing to what revalidation compares (design §11.4).
+
+A group's manifest is every member and descendant with its identity. Planning
+holds the results for every target at once, so it keeps only a digest of them,
+with counts and the link groups. Removal lists the group again, and requires an
+equal digest and a last use that has not moved.
+
+The digest is over a version tag, the number of entries, and then each entry in
+path order: a type byte, the path's bytes, a NUL, and five fixed-width
+integers. The count comes first and no path holds a NUL, so no two listings
+encode alike. It is never stored, so the tag promises no compatibility.
+"""
+
+import dataclasses
+import hashlib
+import os
+import struct
+import typing as typ
+
+from rust_cleanup.artefact_contracts import UseEvidence, path_order
+from rust_cleanup.artefact_vocabulary import FileType
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from rust_cleanup.artefact_contracts import Member
+    from rust_cleanup.artefact_vocabulary import GroupLayout
+
+_TAG = b"rust-cleanup-manifest-v1\x00"
+_COUNT = struct.Struct(">Q")
+# Device, inode, size, modification time, and change time.
+_IDENTITY = struct.Struct(">QQQqq")
+_TYPE_BYTES = {
+    FileType.FILE: b"f",
+    FileType.DIRECTORY: b"d",
+    FileType.LINK: b"l",
+    FileType.OTHER: b"o",
+}
+_NANOSECONDS = 1e9
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Listing:
+    """One group as a planning walk, or a later listing, saw it.
+
+    Attributes
+    ----------
+    profile : str
+        The profile, relative to the target.
+    hash : str
+        The group's hash.
+    layout : GroupLayout
+        The Cargo layout.
+    roots : tuple[str, ...]
+        The top-level members, relative to the target, in path order.
+    members : tuple[Member, ...]
+        Those and everything below them.
+    fingerprints : tuple[str, ...]
+        The fingerprint directories, whose immediate children date the group.
+    own : tuple[str, ...]
+        The directories of this group alone, whose ``mtime`` dates it too.
+    """
+
+    profile: str
+    hash: str
+    layout: GroupLayout
+    roots: tuple[str, ...]
+    members: tuple[Member, ...]
+    fingerprints: tuple[str, ...]
+    own: tuple[str, ...]
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Manifest:
+    """What is kept of a listing.
+
+    Attributes
+    ----------
+    digest : bytes
+        SHA-256 of every member's path, type, and identity.
+    entries : int
+        The number of members.
+    size : int
+        The logical size of what is not a directory, each inode once.
+    links : tuple[tuple[str, ...], ...]
+        Paths that share a device and inode, in path order.
+    use : UseEvidence
+        The times that date the group.
+    """
+
+    digest: bytes
+    entries: int
+    size: int
+    links: tuple[tuple[str, ...], ...]
+    use: UseEvidence
+
+
+def _ordered(members: cabc.Iterable[Member]) -> list[Member]:
+    """Put members in path order, refusing a path named twice.
+
+    Returns
+    -------
+    list[Member]
+        The members, ordered component by component.
+
+    Raises
+    ------
+    ValueError
+        If two members have one path.
+    """
+    found = sorted(members, key=lambda member: path_order(member.relative_path))
+    if len({member.relative_path for member in found}) != len(found):
+        msg = "a manifest lists each member once"
+        raise ValueError(msg)
+    return found
+
+
+def _digest(members: list[Member]) -> bytes:
+    """Hash the members' paths, types, and identities.
+
+    Returns
+    -------
+    bytes
+        The SHA-256 digest.
+    """
+    state = hashlib.sha256(_TAG + _COUNT.pack(len(members)))
+    for member in members:
+        identity = _IDENTITY.pack(
+            member.device,
+            member.inode,
+            member.size,
+            member.mtime_ns,
+            member.ctime_ns,
+        )
+        name = os.fsencode(member.relative_path)
+        state.update(_TYPE_BYTES[member.file_type] + name + b"\x00" + identity)
+    return state.digest()
+
+
+def _use(listing: Listing) -> UseEvidence:
+    """Gather the times that date a group, by ADR 001's amendment A2.
+
+    Returns
+    -------
+    UseEvidence
+        Each fingerprint child's times, and the own directories' ``mtime``.
+    """
+    fingerprints, own = set(listing.fingerprints), set(listing.own)
+    return UseEvidence(
+        tuple(
+            (member.atime_ns / _NANOSECONDS, member.mtime_ns / _NANOSECONDS)
+            for member in listing.members
+            if member.relative_path.rpartition("/")[0] in fingerprints
+        ),
+        tuple(
+            member.mtime_ns / _NANOSECONDS
+            for member in listing.members
+            if member.relative_path in own
+        ),
+    )
+
+
+def manifest_of(listing: Listing) -> Manifest:
+    """Reduce a listing to its digest, counts, link groups, and use evidence.
+
+    The digest holds no access time, so whoever compares it must compare the
+    last use too: both come from here.
+
+    Parameters
+    ----------
+    listing : Listing
+        One group's members.
+
+    Returns
+    -------
+    Manifest
+        What planning keeps and revalidation compares.
+
+    Examples
+    --------
+    >>> from rust_cleanup.artefact_vocabulary import GroupLayout
+    >>> empty = Listing("debug", "0" * 16, GroupLayout.LEGACY, (), (), (), ())
+    >>> manifest_of(empty).entries
+    0
+    """
+    members = _ordered(listing.members)
+    inodes: dict[tuple[int, int], list[Member]] = {}
+    for member in members:
+        if member.file_type is not FileType.DIRECTORY:
+            inodes.setdefault((member.device, member.inode), []).append(member)
+    return Manifest(
+        digest=_digest(members),
+        entries=len(members),
+        size=sum(named[0].size for named in inodes.values()),
+        links=tuple(
+            tuple(member.relative_path for member in named)
+            for named in inodes.values()
+            if len(named) > 1
+        ),
+        use=_use(listing),
+    )

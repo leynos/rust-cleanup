@@ -414,10 +414,23 @@ Proposed, for approval.
   skipped); the image witnesses run only in hosted CI, on the pull request.
 - [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,042 passed, 513
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
-- [ ] `EP-M3`.
+- [ ] `EP-M3`: implemented and gated locally (2,125 passed, 513 skipped); over
+  its production limit, awaiting a ruling.
 - [ ] `EP-M4`, roadmap checkbox.
 
 ## Outcomes & retrospective
+
+`EP-M3`, locally: every corpus tree gave its recorded selection from the
+production grouping at its first run, so the empty grouping was shown failing
+afterwards, as a planted fault, not red first. Fourteen planted faults each
+fail a test; leaving the entry count out of the digest failed none until the
+encoding was pinned, because every entry delimits itself. Two defects were
+found by the tests and fixed: a link or other device at a hashed `build` entry
+kept that entry but still grouped the rest of its hash, and a per-unit package
+whose only unit was a link was called an unrecognized name. A `Member` costs
+400 bytes retained (`tracemalloc`, 20,000 members). Net lines: production 775
+against 700, tests 779, documentation 15, 17 files. The excess is docstrings
+and examples over the public names of three new modules.
 
 `EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
 `requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a

@@ -1,0 +1,144 @@
+"""Properties of grouping and last use over generated targets."""
+
+import artefact_trees as trees
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from rust_cleanup import artefact_contracts as contracts
+from rust_cleanup.artefact_layout import find_groups
+from rust_cleanup.artefact_manifest import manifest_of
+from rust_cleanup.artefact_vocabulary import GroupLayout
+
+HASH = "0" * 16
+NOW = trees.NOW_NS / 1e9
+
+
+def _groups(records: trees.Records) -> dict[tuple[str, str, GroupLayout], set[str]]:
+    """Group records.
+
+    Returns
+    -------
+    dict[tuple[str, str, GroupLayout], set[str]]
+        Each group's members, by profile, hash, and layout.
+    """
+    return {
+        (g.profile, g.hash, g.layout): {m.relative_path for m in g.members}
+        for g in find_groups(trees.DEVICE, records.found.values()).listings
+    }
+
+
+def test_every_group_holds_exactly_what_it_was_built_from() -> None:
+    """``INV-confined``: nothing outside a unit's positions is its member.
+
+    Orphans, other names, a nested root, and a layout too deep lie beside every
+    unit; each ruin must have been drawn.
+    """
+    drawn: set[str] = set()
+
+    @settings(max_examples=200, deadline=None)
+    @given(units=trees.units())
+    def check(units: list[trees.Unit]) -> None:
+        """Compare what is found with what was built."""
+        built = trees.build(units)
+        drawn.update(built.kept)
+
+        assert _groups(built.records) == built.groups, "not what was built"
+
+    check()
+
+    assert drawn == set(trees.DEFECTS), f"never drawn: {set(trees.DEFECTS) - drawn}"
+
+
+# Every place a use of a group can show, by layout; ``{h}`` is its hash.
+SOURCES = {
+    GroupLayout.LEGACY: {
+        "child-atime": ("debug/.fingerprint/p-{h}/lib-p", "atime_ns"),
+        "child-mtime": ("debug/.fingerprint/p-{h}/lib-p.json", "mtime_ns"),
+        "fingerprint-mtime": ("debug/.fingerprint/p-{h}", "mtime_ns"),
+        "second-fingerprint": ("debug/.fingerprint/q-{h}/bin-p", "atime_ns"),
+    },
+    GroupLayout.PER_UNIT: {
+        "child-atime": ("debug/build/p/{h}/fingerprint/lib-p", "atime_ns"),
+        "child-mtime": ("debug/build/p/{h}/fingerprint/lib-p", "mtime_ns"),
+        "fingerprint-mtime": ("debug/build/p/{h}/fingerprint", "mtime_ns"),
+        "unit-mtime": ("debug/build/p/{h}", "mtime_ns"),
+        "out-mtime": ("debug/build/p/{h}/out", "mtime_ns"),
+        "run-mtime": ("debug/build/p/{h}/run", "mtime_ns"),
+    },
+}
+# Times that say nothing about one group.
+SILENT = {
+    GroupLayout.LEGACY: (
+        f"debug/deps/libp-{HASH}.rlib",
+        f"debug/build/p-{HASH}",
+        f"debug/build/p-{HASH}/out/generated",
+    ),
+    GroupLayout.PER_UNIT: (f"debug/build/p/{HASH}/out/libp.rlib",),
+}
+
+
+def _is_eligible(records: trees.Records) -> bool:
+    """Say whether the one group is old enough to select.
+
+    Returns
+    -------
+    bool
+        By the production age rule.
+    """
+    (listing,) = find_groups(trees.DEVICE, records.found.values()).listings
+    return bool(
+        contracts.is_artefact_eligible(
+            manifest_of(listing).use, NOW, contracts.DEFAULT_ARTEFACT_POLICY
+        )
+    )
+
+
+def _old_group(layout: GroupLayout) -> trees.Records:
+    """Build one group that nothing has used for thirty days.
+
+    Returns
+    -------
+    trees.Records
+        The records; a legacy group has two fingerprints.
+    """
+    records = trees.Records()
+    if layout is GroupLayout.LEGACY:
+        trees.legacy_unit(records, "debug", HASH)
+        records.add(f"debug/.fingerprint/q-{HASH}/bin-p")
+    else:
+        trees.per_unit(records, "debug", HASH)
+    return records
+
+
+def test_one_recent_source_keeps_a_group() -> None:
+    """``INV-last-use``: each source alone keeps it; each must be drawn."""
+    drawn: set[tuple[GroupLayout, str]] = set()
+    sources = [(layout, name) for layout, names in SOURCES.items() for name in names]
+
+    @settings(max_examples=150, deadline=None)
+    @given(source=st.sampled_from(sources), age=st.integers(0, 2 * 86400 - 1))
+    def check(source: tuple[GroupLayout, str], age: int) -> None:
+        """Make one time recent."""
+        layout, name = source
+        drawn.add(source)
+        records = _old_group(layout)
+        assert _is_eligible(records), "an old group was kept"
+
+        path, field = SOURCES[layout][name]
+        records.change(path.format(h=HASH), **{field: trees.NOW_NS - age * 10**9})
+
+        assert not _is_eligible(records), f"{name} did not keep the group"
+
+    check()
+
+    assert drawn == set(sources), f"never drawn: {set(sources) - drawn}"
+
+
+def test_times_outside_the_evidence_keep_nothing() -> None:
+    """Legacy outputs and what lies below ``out`` date no group."""
+    for layout, paths in SILENT.items():
+        for path in paths:
+            records = _old_group(layout)
+            records.change(path, atime_ns=trees.NOW_NS, mtime_ns=trees.NOW_NS)
+
+            assert _is_eligible(records), f"{path} kept the group"
