@@ -13,7 +13,9 @@
 A claim confirmed once may not be confirmed again with another number of
 variables, so ``make spread-contracts`` runs this before a claim is relied on:
 see "When a claim counts" in the developers' guide. It exits as
-``scripts/verify_contracts.py`` does, and searches with that runner.
+``scripts/verify_contracts.py`` does, takes its claims from that runner's
+``MANIFEST`` and environment, and judges them with
+:mod:`scripts.contract_report`.
 """
 
 import concurrent.futures

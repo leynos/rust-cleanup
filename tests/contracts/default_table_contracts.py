@@ -2,6 +2,8 @@
 
 The numbers here are the table's, not read from ``DEFAULT_CONFIG``: the table
 is the oracle, so a changed default must be refuted.
+``scripts/verify_contracts.py``, behind ``make verify-contracts``, searches
+these claims.
 """
 
 from rust_cleanup.config import DEFAULT_CONFIG
