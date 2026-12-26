@@ -15,6 +15,7 @@ import dataclasses
 import itertools
 import typing as typ
 
+from rust_cleanup import filesystem, plans, pressure, reclaim
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
 from rust_cleanup.artefact_contracts import GroupDisposition, TargetInventory
@@ -40,11 +41,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
-    from rust_cleanup import filesystem, plans, pressure, reclaim
     from rust_cleanup.run import CleanupRun
-
-    # Each candidate with what the whole-target rules said of it.
-    type _Judged = dict[Path, tuple[reclaim.TargetCandidate, str | None]]
 
 # What a candidate's verdict says of its whole unit, strongest first.
 _UNIT_STATES = {
@@ -89,19 +86,24 @@ class ArtefactPreview:
     disabled_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
 
 
-def _unit_of(target: Path) -> Path:
-    """Name the reclaim unit of a target, or the target where it has none.
+@dataclasses.dataclass(slots=True)
+class _Unit:
+    """What is known of one reclaim unit while its targets are judged."""
+
+    waiting: int = 0
+    found: UnitCandidates = dataclasses.field(default_factory=UnitCandidates)
+    states: set[str | None] = dataclasses.field(default_factory=set)
+
+
+def _veto(states: set[str | None]) -> PreservationReason | None:
+    """Say why a unit is withheld, given what was said of each of its targets.
 
     Returns
     -------
-    pathlib.Path
-        A unit that cannot be named is also one whose lease cannot be
-        inspected, so its verdict withholds it.
+    PreservationReason | None
+        The strongest reason, or ``None`` for a free unit.
     """
-    try:
-        return reclaim_unit(target)
-    except LeaseIdentityError:
-        return target
+    return next((why for state, why in _UNIT_STATES.items() if state in states), None)
 
 
 class PreviewPlanner:
@@ -162,67 +164,83 @@ class PreviewPlanner:
             The plan of whole targets alone.
         """
         plan = self._planner.open_plan(identity, candidates)
-        units: dict[Path, list[reclaim.TargetCandidate]] = {}
+        if plan.usage_failed:
+            return self._unmeasured(plan, candidates)
+        units: collections.defaultdict[Path, _Unit] = collections.defaultdict(_Unit)
         for candidate in candidates:
-            unit = self._units[candidate.path] = _unit_of(candidate.path)
-            units.setdefault(unit, []).append(candidate)
+            unit = candidate.path
+            # One that cannot be named has a lease that cannot be inspected.
+            with contextlib.suppress(LeaseIdentityError):
+                unit = reclaim_unit(candidate.path)
+            self._units[candidate.path] = unit
+            units[unit].waiting += 1
         self._filesystems.append([candidate.path for candidate in candidates])
         renewed = {path.resolve(strict=False) for path in self._normal_reads}
-        verdicts: _Judged = {}
-        passing = (
-            contextlib.nullcontext()
-            if plan.usage_failed
-            else self._planner.lease_probe.inspection_pass()
-        )
-        with passing:
-            for members in units.values():
-                self._examine_unit(plan, members, renewed, verdicts)
-        if plan.usage_failed:
-            return plan
-        return record_verdicts(plan, [verdicts[item.path] for item in candidates])
+        judged = []
+        # In candidate order, as ``Planner`` judges, so warnings keep theirs.
+        with self._planner.lease_probe.inspection_pass():
+            for snapshot in candidates:
+                unit = units[self._units[snapshot.path]]
+                judged.append(self._examine(plan, snapshot, renewed, unit))
+                unit.waiting -= 1
+                if not unit.waiting:
+                    self._offer(unit.found.settle(_veto(unit.states)))
+        return record_verdicts(plan, judged)
 
-    def _examine_unit(
-        self,
-        plan: plans.FilesystemPlan,
-        members: list[reclaim.TargetCandidate],
-        renewed: set[Path],
-        verdicts: _Judged,
-    ) -> None:
-        """Walk and judge one unit's targets, then offer what it may plan."""
-        found = UnitCandidates()
-        states: set[str | None] = set()
-        for snapshot in members:
-            listing = ArtefactCollector(snapshot.path)
-            inventory = self._take(listing)
-            candidate = dataclasses.replace(
-                snapshot, last_activity=inventory.newest_mtime
-            )
-            if plan.usage_failed:
-                # Nothing is removed where usage is unknown, so nothing is planned.
-                self._unexamined[PreservationReason.INVENTORY_UNAVAILABLE] += 1
-                continue
-            verdict = self._planner.judge(candidate, plan.cutoff_time)
-            verdicts[candidate.path] = candidate, verdict
-            states.add(verdict)
-            if verdict is not None:
-                listing.renewed = candidate.path in renewed
-                self._assemble(inventory, listing, found)
-        veto = next(
-            (why for state, why in _UNIT_STATES.items() if state in states), None
-        )
-        self._offer(found.settle(veto))
-
-    def _take(self, listing: ArtefactCollector) -> TargetInventory:
-        """Walk the listing's target once, or ask the caller's adapter.
+    def _unmeasured(
+        self, plan: plans.FilesystemPlan, candidates: list[reclaim.TargetCandidate]
+    ) -> plans.FilesystemPlan:
+        """Walk each target before recording it; where usage is unknown, plan none.
 
         Returns
         -------
-        TargetInventory
-            Its activity. An adapter fills no listing.
+        plans.FilesystemPlan
+            The plan that keeps every candidate, each with its activity.
         """
-        if self._adapted:
-            return self._planner.inventory_getter(listing.target)
-        return inventory_target(listing.target, listing)
+        walked = [
+            dataclasses.replace(
+                item,
+                last_activity=self._planner.inventory_getter(item.path).newest_mtime,
+            )
+            for item in candidates
+        ]
+        self._unexamined[PreservationReason.INVENTORY_UNAVAILABLE] += len(walked)
+        return plans.unmeasurable_plan(
+            plan.diagnostics.identity,
+            plan.diagnostics.previous_mode,
+            walked,
+            self._planner.config,
+        )
+
+    def _examine(
+        self,
+        plan: plans.FilesystemPlan,
+        snapshot: reclaim.TargetCandidate,
+        renewed: set[Path],
+        unit: _Unit,
+    ) -> tuple[reclaim.TargetCandidate, str | None]:
+        """Walk and judge one target, collecting its groups if it is kept.
+
+        Returns
+        -------
+        tuple[reclaim.TargetCandidate, str | None]
+            The candidate with its activity, and what the whole-target rules
+            said of it.
+        """
+        listing = ArtefactCollector(snapshot.path)
+        # One walk, or the caller's adapter, which fills no listing.
+        inventory = (
+            self._planner.inventory_getter(snapshot.path)
+            if self._adapted
+            else inventory_target(snapshot.path, listing)
+        )
+        candidate = dataclasses.replace(snapshot, last_activity=inventory.newest_mtime)
+        verdict = self._planner.judge(candidate, plan.cutoff_time)
+        unit.states.add(verdict)
+        if verdict is not None:
+            listing.renewed = candidate.path in renewed
+            self._assemble(inventory, listing, unit.found)
+        return candidate, verdict
 
     def _assemble(
         self,

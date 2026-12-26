@@ -9,6 +9,7 @@ partially cleaned target, which is admission and not planning (design §11.4).
 import collections
 import dataclasses
 import json
+import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the probe.
 import sys
 import time
@@ -19,17 +20,21 @@ from conftest import make_target as make_marked
 from ext4_support import requires_git
 from fallback_support import partial_target
 from git_repo_support import init_repository
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
+from lease_support import GrantedLeases
 from removal_support import make_target
 from sweep_support import inert_sweep
 
 from rust_cleanup.artefact_contracts import ArtefactPolicy
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, marker_text
+from rust_cleanup.reclaim import BuildStatus, LeaseStatus
 
 if typ.TYPE_CHECKING:
     import pytest
+
+    from rust_cleanup import CleanupOutcome
 
 _PROBE = Path(__file__).with_name("listing_probe.py")
 # What admission lists in a partial target today, with no activity walk.
@@ -105,36 +110,139 @@ def test_planning_lists_each_target_directory_once(tmp_path: Path) -> None:
     assert admitted == _ADMISSION, "admission of a partial target is as it was"
 
 
-@settings(max_examples=25, deadline=None)
+class _Told(GrantedLeases):
+    """Build and lease probes that answer as told, and say what they were asked."""
+
+    def __init__(self, states: dict[Path, str], said: list[str]) -> None:
+        """Bind each target's state and the warning sink."""
+        super().__init__()
+        self.states, self.said = states, said
+
+    def detect(self, path: Path) -> BuildStatus:
+        """Answer for a build.
+
+        Returns
+        -------
+        BuildStatus
+            ``ACTIVE`` for a target told to be building.
+        """
+        self.said.append(f"build {path}")
+        building = self.states[path] == "build"
+        return BuildStatus.ACTIVE if building else BuildStatus.FREE
+
+    def inspect(self, path: Path) -> LeaseStatus:
+        """Answer for a lease.
+
+        Returns
+        -------
+        LeaseStatus
+            What the target was told to report.
+        """
+        self.said.append(f"lease {path}")
+        told = {"held": LeaseStatus.BUSY, "unknown": LeaseStatus.UNKNOWN}
+        return told.get(self.states[path], LeaseStatus.ACQUIRED)
+
+
+_STATES = ["free", "build", "held", "unknown", "blind"]
+# The last reads a path that is not there, so it raises ``OSError``.
+_USAGE = {
+    "low": lambda _path: 1.0,
+    "high": lambda _path: 99.0,
+    "none": lambda path: os.statvfs(path / "absent").f_blocks,
+}
+
+
+def _planted(
+    tmp_path: Path, targets: list[tuple[bool, bool, str]]
+) -> tuple[dict[Path, str], list[Path]]:
+    """Make each target, given as stale, sharing a unit, and its state.
+
+    Returns
+    -------
+    tuple[dict[pathlib.Path, str], list[pathlib.Path]]
+        Each target's state, and the directories left unreadable.
+    """
+    states, sealed = {}, []
+    for number, (stale, shared, state) in enumerate(targets):
+        parent = tmp_path / ("target" if shared else "apart")
+        made = make_marked(parent, str(number), 1.0 if stale else time.time())
+        states[made] = state
+        if state == "blind":
+            sealed.append(made / "sealed")
+            sealed[-1].mkdir(mode=0)
+    return states, sealed
+
+
+def _swept(
+    roots: tuple[Path, ...], states: dict[Path, str], **options: object
+) -> tuple[CleanupOutcome, list[str]]:
+    """Return one dry run's outcome, ``artefacts`` apart, and what was said.
+
+    Each project is its own scan root, never a target itself, so the order of
+    the roots interleaves the units.
+
+    Returns
+    -------
+    tuple[rust_cleanup.CleanupOutcome, list[str]]
+        The outcome, then the warnings and probe questions in order.
+    """
+    said: list[str] = []
+    told = _Told(states, said)
+    outcome = inert_sweep(
+        roots,
+        roots[0].parent,
+        dry_run=True,
+        activity_getter=None,
+        active_build_detector=told,
+        lease_guard=told,
+        warn=said.append,
+        **options,
+    )
+    return dataclasses.replace(outcome, artefacts=None), said
+
+
+@settings(max_examples=40, deadline=None)
 @given(
-    targets=st.lists(st.tuples(st.booleans(), st.booleans()), max_size=4),
-    usage=st.sampled_from([1.0, 99.0]),
+    targets=st.lists(
+        st.tuples(st.booleans(), st.booleans(), st.sampled_from(_STATES)), max_size=4
+    ),
+    order=st.permutations(range(4)),
+    usage=st.sampled_from(sorted(_USAGE)),
+)
+@example(targets=[(False, False, "free")] * 2, order=(0, 1, 2, 3), usage="none")
+@example(
+    targets=[(True, True, "free"), (True, False, "build"), (True, True, "held")],
+    order=(0, 1, 2, 3),
+    usage="low",
 )
 def test_the_preview_pass_plans_the_same_whole_targets(
     tmp_path_factory: pytest.TempPathFactory,
-    targets: list[tuple[bool, bool]],
-    usage: float,
+    targets: list[tuple[bool, bool, str]],
+    order: list[int],
+    usage: str,
 ) -> None:
-    """Whether a target is stale, and shares a unit: the plans are equal."""
+    """``artefacts`` apart, the outcome and the warnings are equal."""
     tmp_path = tmp_path_factory.mktemp("plans")
-    (tmp_path / "root").mkdir()
-    for number, (stale, shared) in enumerate(targets):
-        parent = tmp_path / "root" / ("target" if shared else "apart")
-        make_marked(parent, str(number), 1.0 if stale else time.time())
+    states, sealed = _planted(tmp_path, targets)
+    found = list(states)
+    roots = tuple(found[index].parent for index in order if index < len(found))
+    now = time.time()
+    try:
+        previewed, plain = (
+            _swept(
+                roots or (tmp_path,),
+                states,
+                usage_getter=_USAGE[usage],
+                now=now,
+                config=dataclasses.replace(
+                    DEFAULT_CONFIG, artefacts=ArtefactPolicy(enabled=enabled)
+                ),
+            )
+            for enabled in (True, False)
+        )
+    finally:
+        for directory in sealed:
+            directory.chmod(0o700)
 
-    plans = [
-        inert_sweep(
-            tmp_path / "root",
-            tmp_path,
-            dry_run=True,
-            activity_getter=None,
-            usage_getter=lambda _path: usage,
-            now=time.time(),
-            config=dataclasses.replace(
-                DEFAULT_CONFIG, artefacts=ArtefactPolicy(enabled=enabled)
-            ),
-        ).filesystems
-        for enabled in (True, False)
-    ]
-
-    assert plans[0] == plans[1], targets
+    assert plain[0].scanned == len(targets), "every target is found"
+    assert previewed == plain, targets
