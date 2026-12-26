@@ -52,9 +52,9 @@ _LOGGER_NAME = "rust_cleanup"
 # fixture, so a test never inherits the host's lease registry.
 pytest_plugins = [
     "cli_support",
-    "hypothesis_support",
     "isolation_support",
     "metrics_support",
+    "hypothesis_support",
     "refusal_support",
     "scan_root_support",
     "xdg_support",
