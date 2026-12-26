@@ -7,9 +7,8 @@ be kept up to date as work proceeds.
 
 Status: COMPLETE
 
-Branch: `roadmap-1-2-3-r1`. The work was made on `roadmap-1-2-3` from `d6b17ec`
-(2.2.2 `EP-M2`) and replayed above the final head of 2.2.2, `23e0698`, which is
-the replay boundary now: `git rebase --onto <new-base> 23e0698`.
+Branch: `roadmap-1-2-3`, a layer of a stack over task 2.2.2. Its boundary is
+`eca0873`, exclusive.
 
 Roadmap item: `1.2.3` in `docs/roadmap.md`.
 
@@ -64,8 +63,8 @@ configuration, manifests, `/proc`, and the provenance store, which uses
 `opened_regular`.
 
 The guard against a later silent reader has two parts. `read_prefix`,
-`opened_regular` and the four `cargo_artefacts` readers take the notice as a
-required argument; a caller outside a target passes `unheeded` by name. And a
+`opened_regular` and the four `cargo_artefacts` readers take the notices as a
+required argument; a caller outside a target passes `DISCARD` by name. And a
 test records every `open` of a file below a target, through `os.open` (a name
 relative to `dir_fd` included), `io.open` and `builtins.open`, in a dry run and
 in a real run, each over two kept partial targets, one that the real run
@@ -200,6 +199,13 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 - 2026-12-26, desk: 500 test lines against 450, and 19 files against 16, are
   granted. Both come from review's additions: the open guard's cases and the
   refusal case for each kind of read.
+
+- 2026-12-26: replayed above 2.2.2's warning for unread files, which now
+  covers all the survey's reads. `ReadNotices` carries both notices, `unread`
+  and `renewed`, and a caller outside a target passes `DISCARD`, or `unheeded`
+  to `open_read`. A session's cache file that does not exist is not counted.
+  The open guard moved to `tests/test_noatime_guard.py` and the warning's cases
+  to `tests/test_unread_evidence.py`, to keep each module within 400 lines.
 
 ## Outcomes & retrospective
 
