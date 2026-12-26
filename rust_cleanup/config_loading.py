@@ -11,6 +11,7 @@ import tomllib
 import typing as typ
 
 from rust_cleanup import xdg
+from rust_cleanup.artefact_config import artefact_policy
 from rust_cleanup.config import (
     DEFAULT_CONFIG,
     CleanupConfig,
@@ -147,7 +148,7 @@ def _merged_settings(
         "critical_stale_after": "stale_after",
     }
     _apply_toml_sections(settings, cleanup_data, sections, keys)
-    unknown_sections = set(cleanup_data) - set(sections)
+    unknown_sections = set(cleanup_data) - set(sections) - {"artefacts"}
     if unknown_sections:
         msg = f"unknown [cleanup] section(s): {', '.join(sorted(unknown_sections))}"
         raise ConfigError(msg)
@@ -276,6 +277,9 @@ def load_config(
             ),
         ),
         scan=scan_policy(config_data, default_home),
+        artefacts=artefact_policy(
+            _cleanup_data(config_data), cli_overrides or {}, path
+        ),
     )
     if config.pressure.exit_percent >= config.pressure.enter_percent:
         msg = "pressure.exit_percent must be lower than pressure.enter_percent"

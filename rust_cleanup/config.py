@@ -10,6 +10,12 @@ import dataclasses
 import re
 import typing as typ
 
+from rust_cleanup.artefact_contracts import (
+    DEFAULT_ARTEFACT_POLICY,
+    SECONDS_PER_DAY,
+    ArtefactPolicy,
+)
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -79,12 +85,15 @@ class CleanupConfig:
         Policy applied while critical mode is selected.
     scan : ScanPolicy
         Scan-root policy from the configuration file.
+    artefacts : ArtefactPolicy
+        Artefact settings. Nothing removes artefacts in this release.
     """
 
     normal: RetentionPolicy
     pressure: PressurePolicy
     critical: PressurePolicy
     scan: ScanPolicy = ScanPolicy()
+    artefacts: ArtefactPolicy = DEFAULT_ARTEFACT_POLICY
 
 
 DEFAULT_CONFIG = CleanupConfig(
@@ -93,16 +102,45 @@ DEFAULT_CONFIG = CleanupConfig(
     critical=PressurePolicy(stale_after=2 * 60, enter_percent=95, exit_percent=90),
 )
 CUTOFF_SECONDS = DEFAULT_CONFIG.normal.stale_after
-_DURATION_PATTERN = re.compile(r"^(?P<amount>[0-9]+)(?P<unit>[smh])$")
+_DURATION_PATTERN = re.compile(r"^(?P<amount>[0-9]+)(?P<unit>[smhd])$")
+
+
+def bounded_seconds(seconds: int) -> int:
+    """Refuse a duration too long for the sweep's arithmetic.
+
+    Planning subtracts a cutoff from the clock, a float, so the seconds must
+    convert to one.
+
+    Parameters
+    ----------
+    seconds : int
+        A positive number of seconds.
+
+    Returns
+    -------
+    int
+        The same number.
+
+    Raises
+    ------
+    ConfigError
+        If the number cannot be converted to a float.
+    """
+    try:
+        float(seconds)
+    except OverflowError as error:
+        msg = "invalid duration; the number is too large"
+        raise ConfigError(msg) from error
+    return seconds
 
 
 def parse_duration(text: str) -> int:
-    """Parse a positive duration expressed in seconds, minutes, or hours.
+    """Parse a positive duration in seconds, minutes, hours, or days.
 
     Parameters
     ----------
     text : str
-        A positive integer followed by ``s``, ``m``, or ``h``.
+        A positive integer followed by ``s``, ``m``, ``h``, or ``d``.
 
     Returns
     -------
@@ -112,14 +150,20 @@ def parse_duration(text: str) -> int:
     Raises
     ------
     ConfigError
-        If the duration is not a positive, supported duration.
+        If the duration is not a positive, supported duration, or is too large.
     """
     match = _DURATION_PATTERN.fullmatch(text)
     if match is None:
-        msg = f"invalid duration {text!r}; use a positive integer with s, m, or h"
+        msg = f"invalid duration {text!r}; use a positive integer with s, m, h, or d"
         raise ConfigError(msg)
-    amount = int(match["amount"])
+    try:
+        amount = int(match["amount"])
+    except ValueError as error:
+        # More digits than Python will read.
+        msg = "invalid duration; the number is too large"
+        raise ConfigError(msg) from error
     if amount <= 0:
         msg = f"invalid duration {text!r}; duration must be positive"
         raise ConfigError(msg)
-    return amount * {"s": 1, "m": 60, "h": 60 * 60}[match["unit"]]
+    scale = {"s": 1, "m": 60, "h": 60 * 60, "d": SECONDS_PER_DAY}
+    return bounded_seconds(amount * scale[match["unit"]])
