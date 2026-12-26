@@ -542,6 +542,15 @@ exception text. Human diagnostics can contain mount points, target paths, and
 error messages; the privacy boundary applies to structured events, not the
 complete stderr stream.[^telemetry]
 
+A file name can hold any byte but NUL and a slash, and Python refuses to print
+one that is not UTF-8 to a strict stream. Every human line of the command that
+can name a path therefore shows unprintable characters, undecodable bytes, and
+characters the stream cannot encode as backslash escapes, so that a name can
+neither end a report early nor pass for several lines. A backslash itself is
+not escaped. This keeps ordinary output unchanged, at the cost that a name
+holding a literal backslash and `n` looks like one holding a newline. The lines
+are for people; a script needs the path's own bytes.
+
 #### Metrics export
 
 The journal records are the telemetry contract; publishing them to a metrics
