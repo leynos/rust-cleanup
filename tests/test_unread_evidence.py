@@ -39,12 +39,12 @@ def _warnings(repository: Path, tmp_path: Path) -> list[str]:
 
 @requires_git
 @pytest.mark.parametrize(
-    ("code", "warned"),
+    "failure",
     [(errno.EACCES, True), (errno.EIO, True), (errno.EPERM, False)],
     ids=["EACCES", "EIO", "refused-flag"],
 )
 @pytest.mark.parametrize(
-    ("family", "suffix"),
+    "read",
     [
         ("metadata", ".json"),
         ("metadata", ".rmeta"),
@@ -54,14 +54,13 @@ def _warnings(repository: Path, tmp_path: Path) -> list[str]:
     ids=["record", "metadata", "dep-info", "incremental"],
 )
 def test_a_sweep_counts_the_files_it_could_not_read(
-    family: str,
-    suffix: str,
-    code: int,
-    warned: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    read: tuple[str, str],
+    failure: tuple[int, bool],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Once for each target, however often it was asked about; never for EPERM."""
+    (family, suffix), (code, warned) = read, failure
     repository = init_repository(tmp_path / "repo")
     candidate = old_partial_target(repository, "target", family)
     asked: list[Path] = []
@@ -69,11 +68,13 @@ def test_a_sweep_counts_the_files_it_could_not_read(
 
     found = _warnings(repository, tmp_path)
 
-    count = len({path for path in asked if path.exists()})
-    assert count, "nothing was refused"
-    said = f"could not read {count} file(s) of Cargo output"
-    expected = [f"Warning: {said} under {candidate.resolve()}; they are no evidence"]
-    assert found == (expected if warned else []), found
+    refused = {path for path in asked if path.exists()}
+    assert refused, "nothing was refused"
+    warning = (
+        f"Warning: could not read {len(refused)} file(s) of Cargo output "
+        f"under {candidate.resolve()}; they are no evidence"
+    )
+    assert found == ([warning] if warned else []), found
 
 
 @requires_git
