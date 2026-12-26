@@ -6,8 +6,12 @@ equal.
 """
 
 import ast
+import json
 import os
 import re
+import shutil
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - drives the script.
+import sys
 import tomllib
 from pathlib import Path
 
@@ -168,3 +172,83 @@ def test_only_the_interpreters_own_crosshair_is_run(
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert any("could not start" in line for line in outcome.lines), outcome.lines
+
+
+def _double(directory: Path, told: str) -> None:
+    """Write a ``crosshair`` for the manifest; its first real claim says ``told``."""
+    answers, spoilt = {}, runner.MANIFEST[1].targets[0].function
+    for harness in runner.MANIFEST:
+        listed = [{"name": t.function, "checked": True} for t in harness.targets]
+        answers[harness.path.stem] = (json.dumps({"targets": listed}), 0)
+        for target in harness.targets:
+            said, key = "info: Confirmed over all paths.", "post:"
+            if report_reader.Expect.REFUTED in target.expect:
+                said = "error: false when calling it"
+            elif report_reader.Expect.UNMET in target.expect:
+                said, key = "info: Unable to meet precondition.", "pre:"
+            said = told if target.function == spoilt else said
+            lines = report_reader.claim_lines(harness.path, key)[target.function]
+            printed = "".join(f"{harness.path}:{n}: {said}\n" for n in lines)
+            name = f"{harness.path.stem}.{target.function}"
+            answers[name] = (printed, int(said.startswith("error")))
+    (directory / "crosshair").write_text(
+        f"#!{sys.executable}\nimport sys\nout, status = {answers!r}[sys.argv[-1]]\n"
+        "sys.stdout.write(out)\nsys.exit(status)\n",
+        encoding="utf-8",
+    )
+    (directory / "crosshair").chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("info: Confirmed over all paths.", 0, "verified"),
+        ("error: false when calling it", 1, "REFUTED"),
+        ("info: Not confirmed.", 2, "NOT VERIFIED"),
+        ("--module=no", 2, "Unknown harness in ['no']"),
+    ],
+)
+def test_the_script_exits_with_its_verdict(
+    tmp_path: Path, case: tuple[str, int, str]
+) -> None:
+    """A process gives the status and last line, the double beside its interpreter.
+
+    The launcher redirects ``sysconfig`` and runs the script as ``__main__``;
+    the shebang and the real lookup of CrossHair are left out.
+    """
+    told, status, last = case
+    _double(tmp_path, told)
+    launcher = (
+        f"import runpy,sys,sysconfig;sysconfig.get_path=lambda _:{str(tmp_path)!r};"
+        "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
+    )
+    script, options = str(ROOT / "scripts/verify_contracts.py"), [told] * ("--" in told)
+    ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
+        [sys.executable, "-c", launcher, script, *options],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    said = ended.stderr if options else ended.stdout
+    assert (ended.returncode, said.splitlines()[-1]) == (status, last), said
+
+
+@pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
+def test_make_passes_the_script_nothing_from_the_environment() -> None:
+    """An exported variable must not reach the script's command line."""
+    ours = ("MAKEFLAGS", "VERIFY_PYTHON", "UV_GATE")
+    env = {name: value for name, value in os.environ.items() if name not in ours}
+    env |= {"MODULE": "control_contracts", "SOURCE": "/elsewhere", "CLAIM": "a.b"}
+    planned = subprocess.run(
+        ["make", "-n", "--no-print-directory", "verify-contracts"],  # ruff: ignore[start-process-with-partial-path] - make comes from PATH.
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        env=env,
+        text=True,
+    ).stdout
+
+    run = "scripts/uv_gate.py run --python 3.14 -- python scripts/verify_contracts.py\n"
+    assert planned.endswith(run), planned
