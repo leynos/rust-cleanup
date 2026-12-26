@@ -93,7 +93,8 @@ def _load_toml(path: Path) -> cabc.Mapping[str, object]:
             contents: object = tomllib.load(config_file)
     except FileNotFoundError:
         return {}
-    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+    # ValueError covers bad TOML, bad UTF-8, and integers too long to read.
+    except (OSError, ValueError) as error:
         msg = f"failed to read configuration {path}: {error}"
         raise ConfigError(msg) from error
     return require_table(contents, "configuration root")
