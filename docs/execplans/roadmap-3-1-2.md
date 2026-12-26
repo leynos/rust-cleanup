@@ -6,14 +6,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` may start; `EP-M2` waits for 3.1.1's
-finished modules.
+corrections, all recorded below). `EP-M1` and the first part of `EP-M2` are
+done; the group attempt is not yet written.
 
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
-head `1a425b3`). The exclusive boundary of this layer is `33fca88`. It will be
-replayed: implementation needs 3.1.1 complete and, below it, tasks 2.2.2 and
-1.3.5, which the roadmap requires.
+head `1a425b3`), and later onto 3.1.1's last planned commit (`21a7e64`), which
+is the exclusive boundary of this layer. It will be replayed again as the
+layers below merge: 3.1.1 and, below it, tasks 2.2.2 and 1.3.5, which the
+roadmap requires.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -315,7 +316,7 @@ inspection and the links together 0.045 s and 0.09 s.
 
 From 3.1.1, owned by pd-pressure, as agreed in writing on 2026-12-26 and kept in
 `evidence/roadmap-3-1-1/interface-agreed-with-3-1-2.md` in the scratch
-directory; not yet built (its EP-M2 to EP-M4):
+directory; built by its `EP-M2` to `EP-M4`:
 
 - `profile_guard.profile_guard(target: Path, profile: PurePosixPath)`, a
   context manager giving `GuardOutcome(result, reason, held)`; `held` is set

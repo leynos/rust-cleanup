@@ -14,7 +14,16 @@ import pytest
 ROOT = Path(__file__).parents[1]
 PACKAGE = "rust_cleanup"
 # Modules built ahead of their first caller. Name each as it arrives.
-UNCONNECTED = (f"{PACKAGE}.running_programs",)
+UNCONNECTED = tuple(
+    f"{PACKAGE}.{name}"
+    for name in (
+        "anchored",
+        "group_removal",
+        "group_relisting",
+        "profile_guard",
+        "running_programs",
+    )
+)
 ENTRY_POINTS = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"][
     "scripts"
 ]
