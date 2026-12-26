@@ -159,6 +159,10 @@ MANIFEST = (
         (
             Target("eligibility_of_special_ages", _THREE),
             Target("recovery_needs_a_reading", _ONE),
+            Target("older_than_the_cutoff", _ONE),
+            Target("not_older_than_the_cutoff", _ONE),
+            Target("endless_and_unordered_activity", _ONE),
+            Target("endless_and_unordered_cutoffs", _ONE),
         ),
     ),
 )
