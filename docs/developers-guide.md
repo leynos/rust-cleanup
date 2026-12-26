@@ -589,8 +589,8 @@ Tests script the ports instead of patching module attributes.
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
 tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
 (`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
-plans must both use it, so add no other. The command uses only
-`TargetInventory`, for a target's activity, and no group contract yet.
+plans must both use it, so add no other. A dry run uses
+them for its preview; nothing removes a group.
 `activity.partial_inventory` translates a whole-target inspection into an
 inventory without groups, so the contracts do not depend on the adapter.
 `tests/test_combined_contracts.py` fails when the contract cases disagree with
@@ -598,7 +598,7 @@ the code, and `tests/test_combined_design.py` when the proposed policy file or
 design §11 does, so change them together. `tests/test_combined_properties.py`
 holds the rules over generated inputs.
 
-Grouping is in six modules, which nothing in the command calls yet.
+Grouping is in six modules, which the dry-run preview calls.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
 keeps what a group could hold; its `device` and `partial` say what the walk saw.
 `find_groups` (`artefact_layout`) arranges those records by design §11.2. It
@@ -626,6 +626,13 @@ counts all of those by reason. `preserved_groups` counts by reason the groups
 that age selects and a mark keeps, and those over the run's budget.
 `unusable_mounts` names each mount whose access times kept a group, for a
 person to act on. `tests/artefact_trees.py` builds records with known groups.
+
+In a dry run with the strategy enabled the sweep plans through
+`artefact_preview.PreviewPlanner`, which plans whole targets as `Planner` does
+and collects groups on the same walk. `artefact_selection` settles a reclaim
+unit's state and orders what the run's budget keeps, and `render_artefacts`
+prints the result. A new `PreservationReason` needs a phrase there, or
+`tests/test_artefact_preview_output.py` fails.
 
 ### Selection and pressure properties
 
@@ -729,7 +736,7 @@ cmd-mox; the witnesses run the real tools.
   `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
   so every caller says what it does with the notice.
   `fallback_survey.checker_for` passes the same notice on as `on_normal_read`,
-  with the target's path; the sweep discards it until roadmap task 2.2.2. Any
+  with the target's path; the sweep collects those paths for the preview. Any
   other open error leaves the record unread, so the target needs its other
   evidence. `tests/test_fallback_noatime.py` covers it, and fails rather than
   skips on a GitHub runner where access times do not move.
