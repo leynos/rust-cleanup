@@ -16,12 +16,14 @@ import signal
 import sys
 import typing as typ
 
-from rust_cleanup.render import shown
+from rust_cleanup.lease_streams import (
+    keep_standard_descriptors_open,
+    write_diagnostic,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-_INHERITED = True
 EXIT_NOT_EXECUTABLE = 126
 EXIT_NOT_FOUND = 127
 
@@ -39,7 +41,9 @@ def start_workload(
     """Become ``command``, returning only when it cannot be started.
 
     Every inheritable descriptor passes to the workload, so the caller must
-    have made non-inheritable any that must stay behind.
+    have made non-inheritable any that must stay behind. Before the exec,
+    any of descriptors 0, 1, and 2 that would close at it is given to the
+    null device in this process.
 
     Parameters
     ----------
@@ -65,6 +69,7 @@ def start_workload(
     >>> start_workload(["no-such-workload"], {"PATH": "/nonexistent"})
     127
     """
+    keep_standard_descriptors_open()
     try:
         return replace_process(command, environment)
     except FileNotFoundError:
@@ -101,7 +106,6 @@ def replace_process(
     for stream in filter(None, (sys.stdout, sys.stderr)):
         with contextlib.suppress(OSError, ValueError):
             stream.flush()
-    _keep_standard_descriptors_open()
     previous = [
         (number, signal.signal(number, signal.SIG_DFL)) for number in _IGNORED_BY_PYTHON
     ]
@@ -110,40 +114,6 @@ def replace_process(
     finally:
         for number, handler in previous:
             signal.signal(number, handler)
-
-
-def _keep_standard_descriptors_open() -> None:
-    """Give the null device to any of 0, 1, and 2 that would close at exec.
-
-    CPython can hold a file of its own, closing at exec, under a number the
-    process was started without. It is left alone until now, when only the
-    workload remains to use the number.
-    """
-    for number in range(3):
-        if not os.get_inheritable(number):
-            null = os.open(os.devnull, os.O_RDWR)
-            os.dup2(null, number)
-            os.close(null)
-
-
-def fill_standard_descriptors() -> None:
-    """Give each missing one of descriptors 0, 1, and 2 to the null device.
-
-    The next open takes the lowest free number, so a lease lock could become a
-    workload's standard error: its errors would be written into the lock file,
-    and closing that stream would release the lease. Call this before anything
-    is opened. The descriptors stay open for the workload.
-
-    Examples
-    --------
-    >>> fill_standard_descriptors()
-    """
-    for number in range(3):
-        try:
-            os.fstat(number)
-        except OSError:
-            # Every lower number is taken by now, so the open returns this one.
-            os.set_inheritable(os.open(os.devnull, os.O_RDWR), _INHERITED)
 
 
 def say(message: str) -> None:
@@ -159,33 +129,3 @@ def say(message: str) -> None:
     >>> say("starting")
     """
     write_diagnostic(f"{_LAUNCHER_NAME}: {message}")
-
-
-def write_diagnostic(line: str) -> None:
-    """Write ``line``, which may name a path, on one line of standard error.
-
-    A closed standard error raises ``ValueError`` and a dead one ``OSError``.
-    After an ``OSError`` the text stays buffered, and the flush at exit would
-    turn the exit status into 120, so the stream is closed; the descriptor
-    stays open for a workload. A process started without descriptor 2 has no
-    standard error, and ``print`` would then write to standard output, which a
-    caller may be parsing, so the line is dropped.
-
-    Parameters
-    ----------
-    line : str
-        Whole line to report.
-
-    Examples
-    --------
-    >>> write_diagnostic("rust-cleanup-lease: starting")
-    """
-    if sys.stderr is None:
-        return
-    try:
-        print(shown(line, sys.stderr), file=sys.stderr)
-    except ValueError:
-        return
-    except OSError:
-        with contextlib.suppress(OSError, ValueError):
-            sys.stderr.close()

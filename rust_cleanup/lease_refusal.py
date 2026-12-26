@@ -21,7 +21,7 @@ import select
 import threading
 import typing as typ
 
-from rust_cleanup.lease_workload import write_diagnostic
+from rust_cleanup.lease_streams import write_diagnostic
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc

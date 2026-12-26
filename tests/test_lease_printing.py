@@ -1,6 +1,8 @@
 """``rust-cleanup-lease`` prints names that are not UTF-8, under strict output."""
 
 import contextlib
+import io
+import itertools
 import json
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the installed launcher without a shell.
@@ -10,9 +12,19 @@ from pathlib import Path
 
 import cargo_resolution_support as cargo
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from rust_cleanup.lease_streams import write_units
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+
+# Every non-empty choice of the standard descriptors to start without.
+_CLOSING = ("0<&-", "1>&-", "2>&-")
+_SUBSETS = [s for n in (1, 2, 3) for s in itertools.combinations((0, 1, 2), n)]
+# The bytes of a name that can stand on one line: any but NUL and newline.
+_NAMES = st.lists(st.integers(1, 255).filter(lambda byte: byte != 10)).map(bytes)
 
 # A workspace name that is not UTF-8, and its stub ``cargo``, which records
 # whether a cleaner could take the tree while it runs.
@@ -118,6 +130,17 @@ def test_print_units_writes_each_paths_own_bytes(tmp_path: Path) -> None:
     assert os.fsencode(tree) in done.stdout.split(b"\n"), done.stdout
 
 
+@given(names=st.lists(_NAMES))
+def test_units_are_written_as_their_own_bytes(names: list[bytes]) -> None:
+    """One line each, in order, with nothing escaped."""
+    stream = io.BytesIO()
+
+    write_units([os.fsdecode(name) for name in names], stream)
+
+    printed = stream.getvalue()
+    assert printed == b"".join(name + b"\n" for name in names), printed
+
+
 def test_a_refusal_is_one_line_and_keeps_its_status_unwritten(tmp_path: Path) -> None:
     """A dead standard error changes nothing a caller can act on."""
     words = ("--", *_refused_build(tmp_path))
@@ -168,13 +191,9 @@ def test_without_standard_error_nothing_reaches_standard_output(
 
 
 @pytest.mark.parametrize("unleased", [False, True], ids=["leased", "unleased"])
-@pytest.mark.parametrize(
-    ("closing", "missing"),
-    [("0<&-", (0,)), ("1>&-", (1,)), ("2>&-", (2,)), ("0<&- 1>&- 2>&-", (0, 1, 2))],
-    ids=["input", "output", "error", "all"],
-)
+@pytest.mark.parametrize("missing", _SUBSETS, ids=str)
 def test_a_workload_never_gets_a_lock_as_a_standard_descriptor(
-    tmp_path: Path, closing: str, missing: tuple[int, ...], *, unleased: bool
+    tmp_path: Path, missing: tuple[int, ...], *, unleased: bool
 ) -> None:
     """A missing one is the null device, and the lease is held elsewhere."""
     words = (
@@ -182,6 +201,7 @@ def test_a_workload_never_gets_a_lock_as_a_standard_descriptor(
         if unleased
         else ("--", "cargo", "build")
     )
+    closing = " ".join(_CLOSING[number] for number in missing)
     under = ("/bin/sh", "-c", f'exec "$@" {closing}', "sh")
 
     done = _launch(tmp_path, *words, under=under)

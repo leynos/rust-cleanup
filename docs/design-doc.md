@@ -1445,6 +1445,10 @@ refuses. A held tree is never started unleased
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
+A missing standard input, output, or error becomes `/dev/null` before any lock
+file is opened, so that no lease is held on a standard descriptor. A message is
+dropped when standard error is absent, and is never sent to standard output.
+
 ### 12.3. Cleanup-side exclusive leases
 
 Planning inspects the kernel lock table without writing registry state and
