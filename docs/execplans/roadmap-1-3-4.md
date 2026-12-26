@@ -97,7 +97,20 @@ about 30% contingency.
   two TOML keys swapped (precedence property); a bad state entry skipped, and
   earlier modes kept (state property). Neither module has an `@example`, so all
   six are found by random data alone. Every source was drawn for every setting.
-- [ ] `EP-M2` telemetry properties and the `home` example, with planted faults.
+- [x] (2026-12-26) `EP-M2` telemetry properties and the `home` example. All
+  eleven planted faults were caught in three of three runs: booleans accepted
+  as counters, upper bound made strict, unknown names accepted and the mode
+  vocabulary removed (emitter property); field-name `or` made `and`, boolean
+  check removed, bound and finiteness check removed (refusal property); six
+  decimals, upper bound made strict, and the former exponent branch (read-back
+  property); and the `home` function not called.
+- [x] (2026-12-26) The same faults with every `@example` line removed (D6), each
+  with an empty example database. Nine of the ten property faults were caught
+  in three of three runs, among them the unknown numeric field in both the
+  emitter and the renderer. The renderer's strict upper bound was not reliably
+  found: none of three runs in one round and two of three in the next. Its
+  explicit `float(10**12)` example, and the `10**12` example on the counter
+  property, are what hold that bound.
 - [ ] `EP-M3` roadmap checkbox, outcomes, full gates.
 
 ## Surprises & discoveries
@@ -248,15 +261,15 @@ seconds. Not covered: rejected spellings, which the named examples sample;
 non-ASCII digits; amounts too long for `int` to read.
 
 `INV-precedence`, in the same module. A composite strategy first chooses, for
-each setting, a source: default, TOML, or command line with or without a
-different TOML value beneath it. It then builds an effective policy that obeys
-the ordering rules, holding the default settings at their defaults, so no
-example is filtered out. The oracle is that effective policy. It writes a real
-TOML file and calls `load_config`. Non-vacuity: `event()` counts show each
-source for each setting. Planted faults: command-line values applied before the
-TOML values; one TOML key mapped to another setting. Not covered: invalid
-merged policies (named examples); invalid shadowed values (D5); `[scan]`; how
-the command line builds the override mapping; choice of the configuration file.
+each setting, a source: default, TOML, or command line with or without a second
+TOML value beneath it. It then builds an effective policy that obeys the
+ordering rules, holding the default settings at their defaults, so no example
+is filtered out. The oracle is that effective policy. It writes a real TOML
+file and calls `load_config`. Non-vacuity: `event()` counts show each source
+for each setting. Planted faults: command-line values applied before the TOML
+values; one TOML key mapped to another setting. Not covered: invalid merged
+policies (named examples); invalid shadowed values (D5); `[scan]`; how the
+command line builds the override mapping; choice of the configuration file.
 
 `INV-state`, in `tests/test_state_properties.py`. It draws one to five valid
 entries, and one bad value (null, boolean, number, list, object, or a string
@@ -273,12 +286,12 @@ name, a value and a label "kept" or "refused" fixed by the strategy that made
 it: counters in range, at `10**12` and one past it, negative, non-finite,
 boolean, text and structured; `dry_run` with booleans and others; `outcome`,
 `mode` and `correlation` with vocabulary and other text; unknown names with any
-value. Several fields go into one record. A kept float is within `0.0005` of
-the input. Planted faults: booleans accepted as counters; upper bound `<`
-instead of `<=`; unknown names accepted; mode vocabulary check removed. Not
-covered: unknown operation or lifecycle (named example); fields named
-`operation` or `lifecycle`, which Python rejects; subclasses of the scalar
-types; the logging sink.
+value. Several fields go into one record. A kept float is within `0.0006` of
+the input: three places, plus the spacing of floats near `10**12`. Planted
+faults: booleans accepted as counters; upper bound `<` instead of `<=`; unknown
+names accepted; mode vocabulary check removed. Not covered: unknown operation
+or lifecycle (named example); fields named `operation` or `lifecycle`, which
+Python rejects; subclasses of the scalar types; the logging sink.
 
 `INV-render`, in `tests/test_statsd_properties.py`. A generated finish record
 of accepted fields is rendered; then refused additions are merged in: unknown

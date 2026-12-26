@@ -11,7 +11,7 @@ import math
 import typing as typ
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from rust_cleanup.observability import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
@@ -325,6 +325,8 @@ def test_the_dry_run_flag_is_written_as_its_boolean_value(
     )
 
 
+@example(10**12)
+@example(10**12 + 1)
 @given(st.integers())
 def test_render_never_emits_a_negative_or_oversized_counter(value: int) -> None:
     """Any integer outside the vocabulary bound is dropped, never written.
