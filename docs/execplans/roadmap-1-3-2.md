@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`4b0f928`.
+`3b4e6d0`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -50,10 +50,12 @@ lines.
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
-- Other tests: more than 250 net lines in all, of which the spread's tests no
+- Other tests: more than 290 net lines in all, of which the spread's tests no
   more than 185 (D6). Raised on 2026-12-26 from 90, and 130 more for the
   spread's tests: first to 225 and 160 for the test that proves the `--claim`
-  change, then by 25 for the tests of what the spread says and of `CLAIM`.
+  change, then by 25 for the tests of what the spread says and of `CLAIM`, then
+  by 20 granted, and 17 more taken, for the test that starts the spread as a
+  process.
 - `scripts/`: more than 225 net lines (raised from 45, which allowed for
   manifest entries only; D6; and on 2026-12-26 by 25 for the spread's verdict
   line and versions).
@@ -94,6 +96,8 @@ lines.
 - [x] (2026-12-26) The spread takes `CLAIM` from Make's command line only,
   prints the versions, and ends on `qualified`, `REFUTED` or `NOT QUALIFIED`,
   with the count when narrowed. An exported `CLAIM` had narrowed it silently.
+- [x] (2026-12-26) The spread is also started as a process, for a confirmed
+  claim and a counterexample, as the runner is one layer below.
 
 ## Surprises & discoveries
 

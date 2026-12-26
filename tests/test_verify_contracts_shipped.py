@@ -3,7 +3,8 @@
 The runner's manifest, its script block, the harness directory, the workflow
 and the verification inventory each restate something; these checks keep them
 equal. They also start the runner as a process, with its own CrossHair double,
-and check what ``make verify-contracts`` passes to it.
+and check what ``make verify-contracts`` passes to it. The spread script is
+started as a process the same way.
 """
 
 import ast
@@ -180,9 +181,9 @@ def _double(
 
 
 def _start(
-    double: Path, *options: str, root: Path = ROOT
+    double: Path, *options: str, root: Path = ROOT, script: str = "verify_contracts"
 ) -> subprocess.CompletedProcess[str]:
-    """Run the runner as ``__main__`` in a process that finds ``double``'s CrossHair.
+    """Run a script as ``__main__`` in a process that finds ``double``'s CrossHair.
 
     Returns
     -------
@@ -193,7 +194,7 @@ def _start(
         f"import runpy,sys,sysconfig;sysconfig.get_path=lambda _:{str(double)!r};"
         "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
     )
-    path = str(root / "scripts/verify_contracts.py")
+    path = str(root / f"scripts/{script}.py")
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
         [sys.executable, "-c", launcher, path, *options],
         check=False,
@@ -256,6 +257,29 @@ def test_an_unknown_harness_is_not_verified(tmp_path: Path) -> None:
 
     said = ended.stderr.splitlines()[-1]
     assert (ended.returncode, said) == (2, "Unknown harness in ['no']"), said
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("info: Confirmed over all paths.", 0, "qualified"),
+        ("error: false when calling it", 1, "REFUTED"),
+    ],
+)
+def test_the_spread_exits_with_its_verdict(
+    tmp_path: Path, case: tuple[str, int, str]
+) -> None:
+    """The spread's process gives its status and last line, for one claim."""
+    told, status, word = case
+    _double(tmp_path, told)
+    spoilt = runner.MANIFEST[1]
+    claim = f"{spoilt.path.stem}.{spoilt.targets[0].function}"
+
+    ended = _start(tmp_path, "--claim", claim, script="spread_contracts")
+
+    last = ended.stdout.splitlines()[-1]
+    assert (ended.returncode, last.split(" (")[0]) == (status, word), ended.stderr
+    assert "partial run: 1 of " in last, last
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
