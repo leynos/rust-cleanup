@@ -371,7 +371,7 @@ limits around deletion have risen on every task.
 desk, because part 1's tests took 403 of the 600.
 
 Stop and report when: a limit is reached; a witness disagrees with Table 3 or
-3; 3.1.1's interfaces cannot express Table 2; an existing assertion must
+4; 3.1.1's interfaces cannot express Table 2; an existing assertion must
 change; any command path would need the new code; a gate fails three times.
 
 ## Risks
