@@ -284,6 +284,30 @@ def test_a_claim_count_that_drifts_from_the_harness_fails(
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
 
 
+def test_each_target_is_searched_on_its_own(
+    cmd_mox: CmdMox, harness: report_reader.Harness
+) -> None:
+    """One claim's search changes the next one's in the same CrossHair process."""
+    asked: list[str] = []
+
+    def answer(invocation: Invocation) -> tuple[str, str, int]:
+        """List the targets, or confirm whatever is searched.
+
+        Returns
+        -------
+        tuple[str, str, int]
+            Standard output, standard error, and the status.
+        """
+        if "--list_targets" in invocation.args:
+            return _listing(), "", 0
+        asked.append(invocation.args[-1])
+        return _printed(harness.path), "", 1
+
+    _run_against(cmd_mox, harness, answer)
+
+    assert asked == ["demo.held", "demo.control"], asked
+
+
 @settings(max_examples=60)
 @given(
     verdicts=st.lists(

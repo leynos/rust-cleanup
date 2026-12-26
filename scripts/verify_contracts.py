@@ -60,6 +60,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESSES = ROOT / "tests" / "contracts"
 # CPU seconds, so a slower machine explores as much as a faster one in the end.
 PER_CONDITION = 60
+_BUDGET = f"--per_condition_timeout={PER_CONDITION}"
 CROSSHAIR = Program("crosshair")
 CATALOGUE = ProgramCatalogue(
     projects=(
@@ -162,7 +163,11 @@ def _crosshair(
 def _search(
     harness: Harness, source: Path, deadline: float
 ) -> dict[int, tuple[Verdict, str]]:
-    """List a harness's targets and then check their contracts.
+    """List a harness's targets and then check each one's contracts.
+
+    Each target has a CrossHair process to itself: in a shared one, the search
+    of one claim changes how the next ones go, and claims that are confirmed
+    alone are not.
 
     Returns
     -------
@@ -183,24 +188,27 @@ def _search(
     search_path = os.pathsep.join((str(source), str(harness.path.parent)))
     context = ExecutionContext(env={"PYTHONPATH": search_path}, cwd=source)
 
-    def check(*options: str) -> tuple[int, str, str]:
-        """Run ``crosshair check`` over this harness.
+    def check(name: str, *options: str) -> tuple[int, str, str]:
+        """Run ``crosshair check`` over this harness or one of its functions.
 
         Returns
         -------
         tuple[int, str, str]
             Exit status, standard output, and standard error.
         """
-        arguments = ("check", *options, "--analysis_kind=PEP316", harness.path.stem)
+        arguments = ("check", *options, "--analysis_kind=PEP316", name)
         return _crosshair(arguments, context, deadline)
 
-    status, stdout, stderr = check("--list_targets", "--json")
+    status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
     if status != 0:
         message = f"could not list targets:\n{stderr[-2000:]}"
         raise UnverifiedError(message)
     check_targets(harness, stdout)
-    budget = f"--per_condition_timeout={PER_CONDITION}"
-    return read_report(harness, *check("--report_all", budget))
+    reports: dict[int, tuple[Verdict, str]] = {}
+    for target in harness.targets:
+        name = f"{harness.path.stem}.{target.function}"
+        reports |= read_report(harness, *check(name, "--report_all", _BUDGET))
+    return reports
 
 
 def verify(
