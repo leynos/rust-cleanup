@@ -4,6 +4,7 @@ import contextlib
 import errno
 import fcntl
 import os
+import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - a child to inherit descriptors.
 import sys
 import typing as typ
@@ -11,15 +12,19 @@ from unittest import mock
 
 import profile_guard_support as guarded
 import pytest
+import relisting_support as planning
 from fault_support import open_descriptors
 
 from rust_cleanup import anchored, atime_mounts
 from rust_cleanup.artefact_vocabulary import GuardResult
+from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.group_relisting import revalidate
 from rust_cleanup.profile_guard import HeldProfile, profile_guard
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
 
 # The calls an acquisition makes, each a place an interrupt can arrive.
 _CALLS = (
@@ -320,3 +325,42 @@ def test_a_name_on_another_device_is_not_the_held_file(
         monkeypatch.setattr(anchored, "stat_at", elsewhere)
 
         assert not outcome.held.current(), "another device passed"
+
+
+def test_a_guard_on_another_target_is_refused(tmp_path: Path) -> None:
+    """A profile of the same name is another profile."""
+    group = planning.one_legacy(tmp_path / "target")
+    planning.one_legacy(tmp_path / "other")
+
+    with (
+        profile_guard(tmp_path / "other", group.profile) as other,
+        pytest.raises(ValueError, match="other"),
+    ):
+        revalidate(typ.cast("HeldProfile", other.held), group, planning.invocation())
+
+
+def test_a_profile_moved_away_is_not_revalidated(tmp_path: Path) -> None:
+    """The members are unchanged, at another path."""
+    target = tmp_path / "target"
+    group = planning.one_legacy(target)
+
+    with planning.guarded(group) as held:
+        (target / "debug").rename(target / "elsewhere")
+
+        seen = revalidate(held, group, planning.invocation())
+
+    assert seen == Reason.REVALIDATION_CHANGED, "removable where it went"
+
+
+@pytest.mark.parametrize("container", ["deps", "build", "native"])
+def test_a_container_linked_after_planning_refuses(
+    tmp_path: Path, container: str
+) -> None:
+    """The group had nothing in it, and its members could now lie there unread."""
+    target = tmp_path / "target"
+    group = planning.one_legacy(target)
+    shutil.rmtree(target / "debug" / container)
+    group = planning.planned(target, planning.invocation())[0]
+    (target / "debug" / container).symlink_to(tmp_path)
+
+    assert planning.checked(group) == Reason.MEMBER_LINK, container

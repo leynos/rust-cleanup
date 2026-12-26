@@ -355,9 +355,50 @@ the new code; a gate fails three times.
   The first `EP-M2` fault run passed every fault for this reason; the run now
   includes a case that fails unless the copy is what is imported.
 
-- (2026-12-26) Review found that `current()` stayed true for a profile moved
-  away, so it now walks target and profile again. It also found limits of the
-  guard that no lock can close; design §11.6 lists them.
+- (2026-12-26) Review of `EP-M2` and `EP-M3` found two gaps, fixed before
+  `EP-M4`. `current()` stayed true for a profile moved away, so it now walks
+  target and profile again. A target root marker above the members changed no
+  member, so `revalidate` now asks planning's `barred` of every directory from
+  below the target down to the roots. Planning records a marked `deps` or
+  `build` as preserved and still groups what is in it; `revalidate` refuses
+  such a group.
+- (2026-12-26) Two planted changes to the guard are equivalent, and no test can
+  catch them: without `O_NONBLOCK`, opening a FIFO for reading and writing does
+  not block; and `listing.roots != group.roots` is implied by the digest, which
+  covers every root.
+
+### Where each of planning's refusals is asked again
+
+The list the review showed to be missing. "Target checks" are the ones 3.1.2
+repeats on the whole target before and between groups.
+
+| Planning refuses                            | Asked again                                                   |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| lease held or unknown, whole target in unit | 3.1.2's target checks                                         |
+| active build, Cargo lock                    | the guard (locks); 3.1.2's process inspection                 |
+| inventory unavailable                       | `revalidate`: a listing that fails                            |
+| atime evidence read refused                 | nowhere: it gives no group, and the listing reads no file     |
+| atime class of the mount                    | 3.1.2's target checks                                         |
+| link, other device, nested target root      | `revalidate`: members by the listing, above them by `barred`  |
+| unrecognized or ambiguous entry, orphan     | `revalidate`: it changes the members, roots, or digest        |
+| unsupported layout                          | `revalidate`: losing what makes a profile changes the listing |
+| fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
+| unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
+| not stale                                   | `revalidate`: last use and eligibility                        |
+| group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
+
+Planning now asks the same of the containers: a link, another device, or a mark
+in one keeps the legacy groups of the profile, so the two agree.
+
+- (2026-12-26) With `deps` a link, planning selects a legacy group by its
+  visible outputs, and removing them with the fingerprint would orphan the rest
+  for ever. `revalidate` now refuses a legacy group unless every container it
+  could lie in may be looked into; an absent one is allowed.
+- (2026-12-26) Lines of the review's fix, granted by the desk: 113 net
+  production lines against 70, about half of them the docstrings lint requires,
+  and `barred` moved to `artefact_manifest` so that planning and `revalidate`
+  ask one rule; then 20 production and 40 test lines for the containers.
+
 - (2026-12-27) Delivered as three stacked pull requests: the lock witnesses and
   guard, the second listing, and the remover. This branch's layers were
   replayed onto 1.2.3 at `2ca5e1c`, where ADR 001 already had an A4, so this
