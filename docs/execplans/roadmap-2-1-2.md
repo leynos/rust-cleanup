@@ -66,7 +66,7 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 310        | 300   | 30            | 3             | 16    |
+| `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
@@ -381,8 +381,17 @@ Proposed, for approval.
 - (2026-12-26) Second review of `EP-M1` (`rc-109-execplan-2`): an empty file
   system type parsed, and its mount was classed. A type is now required. The
   desk raised `EP-M1`'s limits to 310 production lines and 16 files. The
-  milestone is 363 test lines of 300 and 18 files of 16, taken under the desk's
-  standing rule.
+  milestone was then 363 test lines of 300, just past the desk's standing rule
+  of 20%, and 18 files of 16; both were granted with the third review.
+- (2026-12-26) Third review of `EP-M1` (`rc-109-execplan-3`): a NUL inside a
+  type hid an overlay. The parser now refuses any table holding a NUL, and a
+  type holding a raw tab or an escape the kernel does not write there (it
+  writes those for blank, tab, newline, backslash, and from about Linux 6.1
+  `#`). Other control bytes are accepted in a type and in super options:
+  whoever mounts chooses a FUSE subtype or a btrfs subvolume name, refusing the
+  table would stop all cleanup while it is mounted, and such a type is not
+  `overlay` in any case. The desk raised `EP-M1`'s limits, dated 2026-12-26, to
+  315 production lines, 430 test lines, and 18 files.
 
 ## Surprises & discoveries
 
@@ -415,8 +424,10 @@ filter of `mount-witness.yml` names the three production files the change adds
 to what the witnesses depend on: the classifier and its two imports. Two
 reviews then added the read-only, overlay, cache, parsing, and empty-type
 repairs, with seven planted faults for the first and properties over generated
-tables for the second. Net lines at the end: production 302, tests 363,
-documentation 17, configuration 3, 18 files with this plan.
+tables for the second, and a third the refusal of a NUL and of odd types. Net
+lines from `git diff --numstat 39eed7b`, additions minus deletions: production
+305, tests 422, documentation 20, configuration 3. This plan's lines are left
+out of those; the 18 files include it.
 
 ## Conformance basis
 
