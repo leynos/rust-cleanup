@@ -81,7 +81,7 @@ class Facts(typ.NamedTuple):
 _MISMATCHES = ("none", "device", "inode", "generation")
 
 
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=200)
 @given(
     exists=st.booleans(),
     facts=st.tuples(
