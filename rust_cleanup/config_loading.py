@@ -6,7 +6,6 @@ lookup that locates the default file, here leaves :mod:`rust_cleanup.config` a
 small, data-only model that the sweep consumes directly.
 """
 
-import collections.abc as cabc
 import os
 import tomllib
 import typing as typ
@@ -18,14 +17,18 @@ from rust_cleanup.config import (
     ConfigError,
     PressurePolicy,
     RetentionPolicy,
-    parse_duration,
+)
+from rust_cleanup.config_values import (
+    duration_or_seconds,
+    percent_value,
+    reject_unknown_keys,
+    require_table,
 )
 from rust_cleanup.scan_config import scan_policy
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
-
-_MAX_PERCENT = 100
 
 
 def default_config_path(environment: cabc.Mapping[str, str] | None = None) -> Path:
@@ -71,79 +74,6 @@ def default_home(environment: cabc.Mapping[str, str] | None = None) -> Path:
     return xdg.user_home(values)
 
 
-def _require_mapping(value: object, context: str) -> cabc.Mapping[str, object]:
-    """Return a TOML mapping or raise a clear configuration error.
-
-    Returns
-    -------
-    collections.abc.Mapping[str, object]
-        The validated TOML table.
-
-    Raises
-    ------
-    ConfigError
-        If the value is not a TOML table.
-    """
-    if not isinstance(value, cabc.Mapping):
-        msg = f"{context} must be a TOML table"
-        raise ConfigError(msg)
-    # TOML parsing supplies string keys; the guard establishes table shape.
-    return typ.cast("cabc.Mapping[str, object]", value)
-
-
-def _duration_value(value: object, name: str) -> int:
-    """Validate and parse a TOML duration setting.
-
-    Returns
-    -------
-    int
-        The duration in seconds.
-
-    Raises
-    ------
-    ConfigError
-        If the setting is not a valid duration string.
-    """
-    if not isinstance(value, str):
-        msg = f"{name} must be a duration string"
-        raise ConfigError(msg)
-    return parse_duration(value)
-
-
-def _percent_value(value: object, name: str) -> int:
-    """Validate a percentage setting.
-
-    Returns
-    -------
-    int
-        The validated percentage.
-
-    Raises
-    ------
-    ConfigError
-        If the setting is not an integer percentage.
-    """
-    if not _is_percentage(value):
-        msg = f"{name} must be an integer percentage from 0 through 100"
-        raise ConfigError(msg)
-    return value
-
-
-def _is_percentage(value: object) -> typ.TypeGuard[int]:
-    """Return whether a value is an ordinary integer percentage.
-
-    Returns
-    -------
-    typing.TypeGuard[int]
-        Whether the value is an integer from zero through 100.
-    """
-    return (
-        not isinstance(value, bool)
-        and isinstance(value, int)
-        and 0 <= value <= _MAX_PERCENT
-    )
-
-
 def _load_toml(path: Path) -> cabc.Mapping[str, object]:
     """Load one optional TOML file, returning an empty mapping when absent.
 
@@ -165,7 +95,7 @@ def _load_toml(path: Path) -> cabc.Mapping[str, object]:
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         msg = f"failed to read configuration {path}: {error}"
         raise ConfigError(msg) from error
-    return _require_mapping(contents, "configuration root")
+    return require_table(contents, "configuration root")
 
 
 def _merged_settings(
@@ -246,7 +176,7 @@ def _cleanup_data(
             f"unknown configuration section(s): {', '.join(sorted(unknown_root_keys))}"
         )
         raise ConfigError(msg)
-    return _require_mapping(config_data.get("cleanup", {}), "[cleanup]")
+    return require_table(config_data.get("cleanup", {}), "[cleanup]")
 
 
 def _apply_cli_overrides(
@@ -269,32 +199,12 @@ def _apply_toml_sections(
 ) -> None:
     """Overlay validated per-mode TOML tables onto default settings."""
     for section, setting_names in sections.items():
-        section_data = _require_mapping(
+        section_data = require_table(
             cleanup_data.get(section, {}), f"[cleanup.{section}]"
         )
-        _validate_toml_section_keys(section, section_data, setting_names, keys)
+        allowed = {keys[name] for name in setting_names}
+        reject_unknown_keys(section_data, allowed, f"[cleanup.{section}]")
         _overlay_toml_section_settings(settings, section_data, setting_names, keys)
-
-
-def _validate_toml_section_keys(
-    section: str,
-    section_data: cabc.Mapping[str, object],
-    setting_names: tuple[str, ...],
-    keys: cabc.Mapping[str, str],
-) -> None:
-    """Reject keys outside the selected TOML section's setting set.
-
-    Raises
-    ------
-    ConfigError
-        If a section contains an unknown setting.
-    """
-    allowed_keys = {keys[name] for name in setting_names}
-    unknown_keys = set(section_data) - allowed_keys
-    if unknown_keys:
-        names = ", ".join(sorted(unknown_keys))
-        msg = f"unknown setting(s) in [cleanup.{section}]: {names}"
-        raise ConfigError(msg)
 
 
 def _overlay_toml_section_settings(
@@ -308,27 +218,6 @@ def _overlay_toml_section_settings(
         toml_key = keys[setting_name]
         if toml_key in section_data:
             settings[setting_name] = section_data[toml_key]
-
-
-def _override_duration(value: object, name: str) -> int:
-    """Parse a duration supplied by either TOML or the CLI.
-
-    Returns
-    -------
-    int
-        The validated duration in seconds.
-
-    Raises
-    ------
-    ConfigError
-        If the value is not a positive supported duration.
-    """
-    if isinstance(value, int) and not isinstance(value, bool):
-        if value <= 0:
-            msg = f"{name} must be positive"
-            raise ConfigError(msg)
-        return value
-    return _duration_value(value, name)
 
 
 def load_config(
@@ -360,29 +249,29 @@ def load_config(
     settings = _merged_settings(config_data, cli_overrides)
     config = CleanupConfig(
         normal=RetentionPolicy(
-            stale_after=_override_duration(
+            stale_after=duration_or_seconds(
                 settings["normal_stale_after"], "normal.stale_after"
             )
         ),
         pressure=PressurePolicy(
-            stale_after=_override_duration(
+            stale_after=duration_or_seconds(
                 settings["pressure_stale_after"], "pressure.stale_after"
             ),
-            enter_percent=_percent_value(
+            enter_percent=percent_value(
                 settings["pressure_enter_percent"], "pressure.enter_percent"
             ),
-            exit_percent=_percent_value(
+            exit_percent=percent_value(
                 settings["pressure_exit_percent"], "pressure.exit_percent"
             ),
         ),
         critical=PressurePolicy(
-            stale_after=_override_duration(
+            stale_after=duration_or_seconds(
                 settings["critical_stale_after"], "critical.stale_after"
             ),
-            enter_percent=_percent_value(
+            enter_percent=percent_value(
                 settings["critical_enter_percent"], "critical.enter_percent"
             ),
-            exit_percent=_percent_value(
+            exit_percent=percent_value(
                 settings["critical_exit_percent"], "critical.exit_percent"
             ),
         ),

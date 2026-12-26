@@ -130,7 +130,9 @@ Stop and report to the team lead when any of these is reached.
 - [x] (2026-12-26) Branch and boundary recorded; code, design, and contracts
   surveyed; Cyclopts switch behaviour probed; plan drafted.
 - [x] (2026-12-26) Plan approved with conditions, recorded as D9 to D14.
-- [ ] EP-M0: value validators moved to `config_values.py`.
+- [x] (2026-12-26) EP-M0: value validators moved to `config_values.py`; every
+  test passes unedited. `config_loading.py` is 289 lines and `config_values.py`
+  133.
 - [ ] EP-M1: `d` durations and `[cleanup.artefacts]` loading.
 - [ ] EP-M2: command-line switches, help, and behaviour tests.
 - [ ] EP-M3: documents and example.
