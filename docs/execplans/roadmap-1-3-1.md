@@ -343,13 +343,28 @@ which then confirmed ten times of ten alone at load 70 to 112. Without `-v`,
 alternating the default with `--per_path_timeout=30` gave 30 confirmed of 30 at
 load 19 to 30.
 
-- Supported: every unconfirmed result seen with `-v` came with Z3 returning
-  "unknown: timeout".
+- The solver's clock explains some `-v` runs, not this failure: every
+  unconfirmed result seen with `-v` came with Z3 returning "unknown: timeout",
+  but see below.
 - Not shown: that 30 helps under heavy load, since no comparison was made
   there.
 - Against: with `-v` on, which itself changes the queries, one query of
   `below_entry_from_normal` ran past 15 seconds at load 23. That claim is the
   weak one.
+
+### Unexplained, 2026-12-26: three claims fail together
+
+With `--per_path_timeout=30`, `initial_is_not_critical_below`,
+`below_entry_from_normal` and `normal_again_from_critical` were not confirmed
+in five whole runs of five on the 1.3.2 branch (load 13 to 38), and in two runs
+of `INPUT_MODULE=pressure_contracts make verify-contracts` there (load 20 and
+54). Each confirmed alone with
+`crosshair check … --per_path_timeout=30 pressure_contracts.<claim>` run as a
+plain subprocess. Hours later the same committed tree confirmed all 14 pressure
+claims, and a whole run on this branch at `e574917` confirmed all 18 (load 57).
+The cause is not known: not load, not the worktree, not the extra harness. This
+task is not qualified until it is, and the five whole runs then start again
+from none.
 
 ### Whole runs, shared process and one process per target
 
