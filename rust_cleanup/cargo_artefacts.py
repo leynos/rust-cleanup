@@ -210,7 +210,7 @@ def has_fingerprint_record(
     profile : pathlib.Path
         Profile directory whose freshness database is inspected.
     on_atime_renewed : collections.abc.Callable[[], object]
-        Called when the kernel refuses that, and the read renews the time.
+        Called when the kernel refuses that and a plain open is needed.
 
     Returns
     -------
