@@ -200,6 +200,30 @@ def _double(directory: Path, told: str) -> None:
     (directory / "crosshair").chmod(0o755)
 
 
+def _start(
+    double: Path, script: str, *options: str
+) -> subprocess.CompletedProcess[str]:
+    """Run a script as ``__main__`` in a process that finds ``double``'s CrossHair.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        How the process ended.
+    """
+    launcher = (
+        f"import runpy,sys,sysconfig;sysconfig.get_path=lambda _:{str(double)!r};"
+        "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
+    )
+    path = str(ROOT / f"scripts/{script}.py")
+    return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
+        [sys.executable, "-c", launcher, path, *options],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -219,21 +243,34 @@ def test_the_script_exits_with_its_verdict(
     """
     told, status, last = case
     _double(tmp_path, told)
-    launcher = (
-        f"import runpy,sys,sysconfig;sysconfig.get_path=lambda _:{str(tmp_path)!r};"
-        "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
-    )
-    script, options = str(ROOT / "scripts/verify_contracts.py"), [told] * ("--" in told)
-    ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
-        [sys.executable, "-c", launcher, script, *options],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
+    options = [told] * ("--" in told)
+    ended = _start(tmp_path, "verify_contracts", *options)
 
     said = ended.stderr if options else ended.stdout
     assert (ended.returncode, said.splitlines()[-1]) == (status, last), said
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("info: Confirmed over all paths.", 0, "qualified"),
+        ("error: false when calling it", 1, "REFUTED"),
+    ],
+)
+def test_the_spread_exits_with_its_verdict(
+    tmp_path: Path, case: tuple[str, int, str]
+) -> None:
+    """The spread's process gives its status and last line, for one claim."""
+    told, status, word = case
+    _double(tmp_path, told)
+    spoilt = runner.MANIFEST[1]
+    claim = f"{spoilt.path.stem}.{spoilt.targets[0].function}"
+
+    ended = _start(tmp_path, "spread_contracts", "--claim", claim)
+
+    last = ended.stdout.splitlines()[-1]
+    assert (ended.returncode, last.split(" (")[0]) == (status, word), ended.stderr
+    assert "partial run: 1 of " in last, last
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
