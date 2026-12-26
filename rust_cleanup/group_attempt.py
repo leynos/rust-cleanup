@@ -248,6 +248,8 @@ def attempt_group(
 ) -> Attempt:
     """Attempt one planned group and record what became of it.
 
+    The caller must hold the unit's lease and have applied the whole-target veto.
+
     Parameters
     ----------
     planned : contracts.GroupDisposition
@@ -274,12 +276,9 @@ def attempt_group(
         # The last name may be listed and not removed: record it only if gone.
         if completed and not _gone(planned.group.target, completed[-1]):
             completed.pop()
-        interrupted = isinstance(error, KeyboardInterrupt)
-        reason = (
-            PreservationReason.CANCELLED
-            if interrupted
-            else PreservationReason.REMOVAL_FAILED
-        )
+        reason = PreservationReason.REMOVAL_FAILED
+        if isinstance(error, KeyboardInterrupt):
+            reason = PreservationReason.CANCELLED
         ports.record(_left(planned, reason, completed))
         raise
     ports.record(attempt.record)
