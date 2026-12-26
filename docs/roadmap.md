@@ -174,7 +174,7 @@ and behavioural checks required inside later implementation tasks.
     field/value combinations exercise telemetry vocabulary, numeric bounds,
     booleans, non-finite values, and structured-payload rejection. Use independent
     or metamorphic assertions and preserve named examples and real I/O checks.
-- [ ] 1.3.5. Generate bounded histories against the existing whole-target
+- [x] 1.3.5. Generate bounded histories against the existing whole-target
   planner and reclaimer through their injected adapters.
 
   - Requires 1.3.3 and 1.3.4.

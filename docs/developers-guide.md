@@ -55,7 +55,10 @@ lease launcher's exec out of the test process
 keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
 `active_build_detector`, `usage_getter`, `identity_getter`, `events`,
 `correlation`). These are runtime entry points and typed-dictionary keys;
-removing them changes test behaviour. Other test helpers remain checked.
+removing them changes test behaviour. Methods decorated with `@rule` or
+`@initialize` are also excepted, because Hypothesis calls them by way of those
+decorators; an undecorated unused method beside them is still reported. Other
+test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
@@ -385,6 +388,22 @@ readings and ages on and beside each boundary. `tests/planner_doubles.py`
 builds the production `Planner` and `Reclaimer` over in-memory ports. Use both
 for a property over pressure, ordering or reclamation; a property that needs a
 lock, build or filesystem answer to vary should inject its own port instead.
+
+### Histories of the sweep
+
+`tests/history_world.py` runs the real planner and reclaimer over facts that
+change during and between sweeps, and checks each removal at the instant it is
+made. `tests/history_rules.py` predicts each sweep's outcome from the design
+alone, so keep it free of production functions and reason constants. Both
+properties fail if a class in their `FLOOR` is never reached. A changed floor,
+strategy or round limit means measuring again, as each module's docstring says.
+
+Build each round's settings with `history_strategies.round_settings`. It turns
+off `derandomize`, which Hypothesis's CI profile sets and which would make
+every round the same draw. A failure in CI prints a `@reproduce_failure` line:
+put it on `each_sweep_satisfies_both_judges` for a single sweep, or on the
+`_Reporting` class in `reach` for a history. A class never reached prints no
+such line.
 
 ### Witnessing Cargo's profile locks
 
