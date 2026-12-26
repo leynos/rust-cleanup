@@ -29,8 +29,8 @@ class Outcome:
     mode: Mode
     saved: Mode | None
     kept: dict[Path, str] = dataclasses.field(default_factory=dict)
-    deleted: list[Path] = dataclasses.field(default_factory=list)
-    failed: list[Path] = dataclasses.field(default_factory=list)
+    offered: list[Path] = dataclasses.field(default_factory=list)
+    attempts: list[tuple[Path, bool]] = dataclasses.field(default_factory=list)
     unprocessed: list[tuple[Path, str]] = dataclasses.field(default_factory=list)
     planned: list[Path] = dataclasses.field(default_factory=list)
     recovered: bool = True
@@ -104,9 +104,10 @@ def _attempt(outcome: Outcome, record: model.Record, number: int, place: int) ->
     for item in record.script.interruptions:
         if (item.filesystem, item.position) == (number, place):
             facts = model.changed(facts, item.change, record.now)
+    outcome.offered.append(path)
     reason = _before_removal(facts, seen)
     if reason is None:
-        (outcome.failed if facts.fails else outcome.deleted).append(path)
+        outcome.attempts.append((path, not facts.fails))
         return True
     outcome.kept[path] = reason
     outcome.uncertain += (
@@ -200,8 +201,8 @@ def _observed(record: model.Record, number: int) -> Outcome:
         found.selected_mode,
         record.saved[number],
         {item.path: item.reason for item in found.protected_details},
-        list(found.deleted_paths),
-        [item.path for item in found.deletion_failures],
+        [path for path in record.offered if model.owner(path) == number],
+        [call for call in record.calls if model.owner(call[0]) == number],
         [(item.path, item.decision) for item in found.unprocessed],
         list(found.planned_deletions),
         found.exit_reached,
@@ -276,16 +277,16 @@ def judge(config: CleanupConfig, record: model.Record) -> list[str]:
     return differences
 
 
-# The reason each kind of change after planning is reported with.
+# For each kind of change after planning: the fact it sets, then its reasons.
 _LATE = {
-    "build": ("active-build",),
-    "lock": ("cargo-lock",),
-    "lease": ("lease-held", "lease-unknown"),
-    "activity": ("revalidation-changed", "unknown-activity"),
-    "replaced": ("path-replaced",),
-    "evidence": ("evidence-lost",),
-    "scope": ("evidence-lost",),
-    "mount": ("mount-point", "mount-unknown"),
+    "build": ("build", "active-build"),
+    "lock": ("lock", "cargo-lock"),
+    "lease": ("lease", "lease-held", "lease-unknown"),
+    "activity": ("mtime", "revalidation-changed", "unknown-activity"),
+    "replaced": ("inode", "path-replaced"),
+    "evidence": ("evidence", "evidence-lost"),
+    "scope": ("scope", "evidence-lost"),
+    "mount": ("mount", "mount-point", "mount-unknown"),
 }
 _KIND = {
     "build-uncertain": "build",
@@ -321,11 +322,37 @@ FLOOR = frozenset({
 })
 
 
+def _late_class(
+    record: model.Record, at: tuple[int, int], path: Path, reason: str | None
+) -> set[str]:
+    """Name the protection that arose after planning on one offered target.
+
+    Returns
+    -------
+    set[str]
+        Labels drawn from ``FLOOR``.
+    """
+    start = facts = record.before[path]
+    kinds = set()
+    for item in record.script.interruptions:
+        if (item.filesystem, item.position) == at:
+            facts = model.changed(facts, item.change, record.now)
+            kinds.add(_KIND.get(item.change, item.change))
+    # Lost evidence is reported before scope, with the same reason.
+    if facts.evidence is not None:
+        kinds.discard("scope")
+    plain = model.Facts(start.mtime, inode=start.inode)
+    return {
+        f"arose after planning: {kind}"
+        for kind, (name, *expected) in _LATE.items()
+        if kind in kinds
+        and reason in expected
+        and getattr(start, name) == getattr(plain, name) != getattr(facts, name)
+    }
+
+
 def classes(record: model.Record) -> set[str]:
     """Name what a sweep's own record shows to have happened.
-
-    An interruption counts only when its target was offered for removal and was
-    then reported as kept for the reason that change gives.
 
     Returns
     -------
@@ -333,12 +360,6 @@ def classes(record: model.Record) -> set[str]:
         Labels drawn from ``FLOOR``.
     """
     seen: set[str] = set()
-    offered: collections.Counter[int] = collections.Counter()
-    at: dict[tuple[int, int], Path] = {}
-    for path in record.offered:
-        number = model.owner(path)
-        at[number, offered[number]] = path
-        offered[number] += 1
     reasons = {
         item.path: item.reason
         for found in record.diagnostics.values()
@@ -349,11 +370,10 @@ def classes(record: model.Record) -> set[str]:
         for path, reason in reasons.items()
         if path not in record.offered and reason in _EARLY
     )
-    for item in record.script.interruptions:
-        path = at.get((item.filesystem, item.position))
-        kind = _KIND.get(item.change, item.change)
-        if path is not None and reasons.get(path) in _LATE.get(kind, ()):
-            seen.add(f"arose after planning: {kind}")
+    for number in record.diagnostics:
+        at = [path for path in record.offered if model.owner(path) == number]
+        for place, path in enumerate(at):
+            seen |= _late_class(record, (number, place), path, reasons.get(path))
     for number, found in record.diagnostics.items():
         mine = [done for path, done in record.calls if model.owner(path) == number]
         stops = {item.decision for item in found.unprocessed}

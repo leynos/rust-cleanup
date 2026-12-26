@@ -55,15 +55,15 @@ replayed onto. Count with
 `git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
 additions minus deletions.
 
-- Test code: more than 1,520 net lines (raised from 1,300; D7, D10, D12).
-- Files: more than 11.
+- Test code: more than 1,620 net lines (raised from 1,300; D7, D10, D12,
+  D13).
+- Files: more than 11, or 12 with `pressure_strategies.py` (D14).
 - Documentation: more than 40 net lines.
 - Production code or lock file: any change. Configuration: more than 4 lines,
   all in `[tool.vulture]` (D10).
 - Attempts: three failed attempts at one gate.
-- Run time: any new test over 5 seconds on a loaded machine (see
-  `Run time under load`) and not brought under it by halving its example count
-  without losing an event class.
+- Run time: a new test that typically takes more than 5 seconds on a loaded
+  machine, or ever more than 10 (D13).
 
 Count before committing each milestone. If the lines so far plus the estimate
 for what remains exceed the limit, stop before writing more.
@@ -100,8 +100,9 @@ near 780 lines.
   deleted. Severity: medium. Likelihood: high. Mitigation: facts default to
   unremarkable and a history begins with stale targets on both filesystems.
 - Risk: the coverage floor fails by chance. Severity: medium. Likelihood: low.
-  Mitigation: measure each class's frequency over 200 runs and set the example
-  count so the chance of missing the rarest is below one in a million.
+  Mitigation: record which classes each of at least 200 rounds misses and set
+  the round limit so the bound on a run missing any of them is below one in a
+  million.
 - Risk: task 2.1.1 changes `Planner`. Severity: low. Likelihood: certain.
   Mitigation: see `Overlap with roadmap 2.1.1`.
 
@@ -145,8 +146,35 @@ near 780 lines.
   a failed reading followed by a sweep that used the mode saved before it. Both
   are counted from the sweeps' records. Over 100 rounds each the worst class
   was missed by 2 (one sweep) and 26 (machine).
+- [x] (2026-12-26) Six findings of the plan assessment on the pull request,
+  each confirmed against the code and fixed. The second judge now compares the
+  one sequence of targets offered and of removals attempted. A protection
+  arising after planning counts only when the interruption changed an
+  unremarkable fact, and the two held-mode classes only when the held mode
+  selected a target the reading alone would not. The first judge checks for a
+  failed reading in every mode. Histories use a stopped clock and build their
+  configurations without the loader's file read. The machine records an event
+  for each class.
+- [x] (2026-12-26) Measured again. One sweep: 203 rounds, 22 classes, worst
+  missed by 15; bound 1.6e-7 at 8 rounds. Machine: 228 rounds, 28 classes,
+  worst missed by 45; bound 4.5e-7 at 12 rounds. Each bound is the sum over the
+  classes of `p**rounds`, where `p` is the class's one-sided Clopper-Pearson
+  upper limit at a joint 95%. It assumes that rounds are independent draws with
+  the same miss rates, and it covers the measured strategies and code only.
+- [x] (2026-12-26) On the final code all 21 one-sweep and 7 machine faults
+  failed with an assertion, and so did the two faults from the assessment
+  (attempts reversed, an extra reread in normal mode), five runs each.
 
 ## Surprises & discoveries
+
+- (2026-12-26) Under CI Hypothesis loads its `ci` profile, which sets
+  `derandomize`, so every round of the floor loops was the same draw. The extra
+  rounds did nothing there and no false-failure figure applied. Both floor
+  checks now set `derandomize=False`.
+
+- (2026-12-26) The tests as first published passed, five runs of five, with a
+  fault that reverses a normal sweep of two targets whose older removal fails:
+  deletions and failures were compared as two lists.
 
 - (2026-12-25) When the first usage reading fails, the filesystem's diagnostics
   keep `exit_reached` true and set `recovery_unavailable`, so the sweep does
@@ -227,6 +255,12 @@ near 780 lines.
   neither judge reads those lists: they read the facts as the sweep started and
   the ports' own record, which production is never given.
 
+- D13 (2026-12-26): after the plan assessment the desk raised the test limit
+  to 1,620 and accepted 10 seconds under load for a new test.
+- D14 (2026-12-26): building configurations in memory copied the drawing in
+  `pressure_strategies.py`, which the duplication gate rejects. That drawing is
+  now one strategy, `thresholds`, used by both. It makes a twelfth file.
+
 - D12 (2026-12-26): this layer lands below 2.1.1, so the check against 2.1.1
   belongs there. The desk raised the test limit to 1,520.
 
@@ -245,9 +279,9 @@ near 780 lines.
 
 One property searches single sweeps whose facts change between planning and
 removal, and one state machine searches histories of sweeps. No production
-defect was found. Against the constraints at the end: 1,484 net test lines of
-1,520, 2 lines of configuration of 4, 11 files of 11, documentation within 40
-lines, and no change under `rust_cleanup/`.
+defect was found. Against the constraints at the end: 1,616 net test lines of
+1,620, 2 lines of configuration of 4, 12 files, documentation within 40 lines,
+and no change under `rust_cleanup/`.
 
 The estimate of 1,030 test lines was low by nearly half; the two judges and the
 coverage floor took most of the difference. A floor of classes that span sweeps
@@ -336,10 +370,10 @@ State machine rules:
    interruptions, each a fact change at a position in a plan, applied after
    planning or after the deletion attempt before that position.
 
-Bounds: 2 filesystems, 4 targets each, 20 steps a history, 50 histories, 4
-interruptions a sweep, readings from 0 to 100 or failed. The one-sweep property
-uses the same world and `sweep`, with targets and facts drawn at once and 200
-examples.
+Bounds: 2 filesystems, 4 targets each, 20 steps a history, 50 histories, two to
+six interruptions a sweep, readings from 0 to 100 or failed. The one-sweep
+property uses the same world and `sweep`, with targets and facts drawn at once
+and 200 examples.
 
 ### How the model stays independent
 
@@ -452,10 +486,10 @@ Every history is in memory, with `deadline=None`. Task 1.3.3's in-memory
 properties took under 1 second each on a quiet machine and under 2 seconds at a
 load of about 30 on 32 processors, for up to 300 examples of up to four sweeps.
 The machine here has at most 50 histories of 20 steps. Each new test must take
-under 5 seconds, measured with `--durations` at a load of at least 30, which
-leaves six times that before the 30-second timeout; the load observed while
-planning reached 63. No health check is suppressed; if one trips, the generator
-is made cheaper.
+typically under 5 seconds and never over 10, measured with `--durations` at a
+load of at least 30, which leaves three times that before the 30-second
+timeout; the load observed while planning reached 63. No health check is
+suppressed; if one trips, the generator is made cheaper.
 
 ## Plan of work
 

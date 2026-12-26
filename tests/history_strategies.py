@@ -5,21 +5,21 @@ old and unremarkable, most readings are high, and interruptions name the first
 places of a plan.
 """
 
-import typing as typ
-
 import history_facts as model
 import pressure_strategies as drawn
 from hypothesis import Phase
 from hypothesis import strategies as st
 
-from rust_cleanup.config import DEFAULT_CONFIG
-
-if typ.TYPE_CHECKING:
-    from rust_cleanup.config import CleanupConfig
+from rust_cleanup.config import (
+    DEFAULT_CONFIG,
+    CleanupConfig,
+    PressurePolicy,
+    RetentionPolicy,
+)
 
 # Without the ``explain`` phase a failing history shrinks in far less time.
 PHASES = tuple(phase for phase in Phase if phase is not Phase.explain)
-_USUAL = 8
+_USUAL = 5
 # Each kind of change is equally likely, whatever its number of variants, and a
 # failing removal twice as likely: it is what leads on to a second attempt.
 _WEIGHTED = {
@@ -60,15 +60,35 @@ def described(config: CleanupConfig) -> str:
     )
 
 
+def policy(
+    pressure: tuple[int, int, int], critical: tuple[int, int, int]
+) -> CleanupConfig:
+    """Build in memory what ``drawn.load_policy`` reads a file for.
+
+    Returns
+    -------
+    CleanupConfig
+        Each mode's entry percentage, exit percentage and cutoff seconds; the
+        normal cutoff is the other two added together.
+    """
+    low, high = (
+        PressurePolicy(stale_after=cutoff, enter_percent=enter, exit_percent=leave)
+        for enter, leave, cutoff in (pressure, critical)
+    )
+    normal = RetentionPolicy(stale_after=pressure[2] + critical[2])
+    return CleanupConfig(normal, low, high)
+
+
 def configs() -> st.SearchStrategy[CleanupConfig]:
-    """Draw the default configuration or any other the loader accepts.
+    """Draw the default configuration or any other valid one.
 
     Returns
     -------
     hypothesis.strategies.SearchStrategy[CleanupConfig]
         Valid configurations.
     """
-    return st.one_of(st.just(DEFAULT_CONFIG), drawn.configs())
+    built = drawn.thresholds().map(lambda pair: policy(*pair))
+    return st.one_of(st.just(DEFAULT_CONFIG), built)
 
 
 @st.composite
@@ -101,7 +121,7 @@ def readings(config: CleanupConfig) -> st.SearchStrategy[list[float | None]]:
     low = st.floats(0.0, float(config.pressure.exit_percent))
 
     def reading(*usual: st.SearchStrategy[float]) -> st.SearchStrategy[float | None]:
-        """Draw one of ``usual``, failing about one time in nine.
+        """Draw one of ``usual``, failing about one time in six.
 
         Returns
         -------
@@ -114,7 +134,9 @@ def readings(config: CleanupConfig) -> st.SearchStrategy[list[float | None]]:
 
     # A high first reading gives a pressure mode; low rereads end it.
     rereads = st.lists(reading(high, usage, low), min_size=4, max_size=4)
-    return st.tuples(reading(high, high, usage), rereads).map(
+    # Between a mode's two marks, only a saved mode keeps the sweep in it.
+    latching = st.floats(config.pressure.exit_percent, config.pressure.enter_percent)
+    return st.tuples(reading(high, usage, latching), rereads).map(
         lambda drawn_: [drawn_[0], *drawn_[1]]
     )
 

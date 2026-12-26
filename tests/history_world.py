@@ -268,11 +268,10 @@ class _Ports:
             return [(True, "removed with usage or activity unknown")]
         mode = drawn.latched_mode([*self.record.histories[number], first], config)
         recent = self.world.now - mtime <= drawn.stale_after(mode, config)
-        if mode is Mode.NORMAL:
-            return [(recent, "removed too recent")]
-        policy = config.critical if mode is Mode.CRITICAL else config.pressure
+        policy = {Mode.PRESSURE: config.pressure, Mode.CRITICAL: config.critical}
+        # A failed reading stops every mode; only a pressure mode can recover.
         done = any(
-            reading is None or reading < policy.exit_percent
+            reading is None or (mode in policy and reading < policy[mode].exit_percent)
             for reading in self.record.served[number]
         )
         return [

@@ -55,8 +55,10 @@ def load_policy(
 
 
 @st.composite
-def configs(draw: st.DrawFn) -> CleanupConfig:
-    """Draw any configuration the loader accepts, without rejecting draws.
+def thresholds(
+    draw: st.DrawFn,
+) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """Draw any thresholds the loader accepts, without rejecting draws.
 
     Each exit percentage lies below its own entry, and the critical entry lies
     above the pressure entry. The critical exit is otherwise free, so it may
@@ -64,16 +66,27 @@ def configs(draw: st.DrawFn) -> CleanupConfig:
 
     Returns
     -------
-    CleanupConfig
-        A valid configuration.
+    tuple[tuple[int, int, int], tuple[int, int, int]]
+        The pressure and critical arguments of :func:`load_policy`.
     """
     critical_enter = draw(st.integers(2, 100))
     pressure_enter = draw(st.integers(1, critical_enter - 1))
     cutoff = st.integers(1, _LONGEST_CUTOFF)
-    return load_policy(
+    return (
         (pressure_enter, draw(st.integers(0, pressure_enter - 1)), draw(cutoff)),
         (critical_enter, draw(st.integers(0, critical_enter - 1)), draw(cutoff)),
     )
+
+
+def configs() -> st.SearchStrategy[CleanupConfig]:
+    """Draw any configuration the loader accepts, as the loader builds it.
+
+    Returns
+    -------
+    hypothesis.strategies.SearchStrategy[CleanupConfig]
+        Valid configurations.
+    """
+    return thresholds().map(lambda pair: load_policy(*pair))
 
 
 def watermarks(config: CleanupConfig) -> tuple[int, ...]:
