@@ -167,13 +167,10 @@ def test_whatever_the_listing_says_some_things_never_go(
 ) -> None:
     """The whole group is refused before anything is removed."""
     with held_guard(profile.parent) as held:
-        checked = _as_listed(removal.listed(held), **changes)
-        before = tree(profile.parent)
-
-        answer = removal.remove(checked)
+        answer, unchanged = removal.refused(_as_listed(removal.listed(held), **changes))
 
     assert answer == (Reason.REVALIDATION_CHANGED, []), answer
-    assert tree(profile.parent) == before, "something changed"
+    assert unchanged, "something changed"
 
 
 def test_a_closed_guard_removes_nothing(profile: Path) -> None:

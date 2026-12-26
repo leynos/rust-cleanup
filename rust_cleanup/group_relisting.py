@@ -10,8 +10,7 @@ The listing is compared with what planning kept: the top-level members, the
 digest of every member's identity, and the last use, which the digest does not
 hold. An equal digest speaks for the members only. What planning asked of the
 directories above them is asked again here; the plan lists where each of its
-other reasons is asked. The mount's access time class is not asked here: the
-caller's target checks ask it.
+other reasons is asked, the mount's access time class being the caller's.
 """
 
 import dataclasses

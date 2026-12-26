@@ -19,6 +19,7 @@ from pathlib import PurePosixPath
 from rust_cleanup import anchored, lease_lock
 from rust_cleanup.artefact_collect import file_type
 from rust_cleanup.artefact_contracts import path_order
+from rust_cleanup.artefact_members import member_reason
 from rust_cleanup.artefact_vocabulary import FileType, PreservationReason
 from rust_cleanup.group_relisting import barred_above
 
@@ -115,8 +116,29 @@ def _link_groups(checked: CheckedGroup) -> list[list[Member]]:
     return list(groups.values())
 
 
+def _handle(
+    directory: PurePosixPath, parents: dict[PurePosixPath, int], opened: list[int]
+) -> int:
+    """Open a directory from its parent's handle, keeping each only once.
+
+    Returns
+    -------
+    int
+        Its handle; ``parents`` holds those opened so far.
+    """
+    for step in (*reversed(directory.parents), directory):
+        if step not in parents:
+            name = PurePosixPath(step.name)
+            parents[step] = anchored.open_below(parents[step.parent], name, opened)
+    return parents[directory]
+
+
 def _places(checked: CheckedGroup, opened: list[int]) -> dict[str, _Place]:
     """Open every member's parent before anything is removed.
+
+    One handle stays open for each directory on the way, so a group with more
+    directories than the process may open is kept. Cargo writes none such of an
+    eligible kind.
 
     Returns
     -------
@@ -131,15 +153,17 @@ def _places(checked: CheckedGroup, opened: list[int]) -> dict[str, _Place]:
     held = checked.held
     parents = {PurePosixPath(): held.directory}
     places = {}
-    for member in checked.listing.members:
+    members, device = checked.listing.members, os.fstat(held.directory).st_dev
+    tops = [m for m in members if m.relative_path in checked.group.roots]
+    _require(holds=member_reason(device, tops, members) is None)
+    for member in members:
         if not _may_go(checked, member):
             raise _StoppedError(PreservationReason.REVALIDATION_CHANGED)
         path = PurePosixPath(member.relative_path).relative_to(held.profile)
-        if path.parent not in parents:
-            parents[path.parent] = anchored.open_below(
-                held.directory, path.parent, opened
-            )
-        places[member.relative_path] = parents[path.parent], path.name
+        places[member.relative_path] = (
+            _handle(path.parent, parents, opened),
+            path.name,
+        )
     return places
 
 

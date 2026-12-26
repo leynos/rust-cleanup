@@ -6,18 +6,18 @@ import os
 import typing as typ
 from pathlib import Path, PurePosixPath
 
-from profile_guard_support import REQUIRED
+from profile_guard_support import REQUIRED, tree
 
 from rust_cleanup.artefact_contracts import ArtefactGroup
 from rust_cleanup.artefact_manifest import manifest_of
 from rust_cleanup.artefact_vocabulary import GroupLayout
+from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_relisting import CheckedGroup, relist
 from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.artefact_vocabulary import PreservationReason
     from rust_cleanup.profile_guard import HeldProfile
 
 DEBUG = PurePosixPath("debug")
@@ -78,17 +78,30 @@ def gone(completed: list[PurePosixPath], root: str = "debug/unit") -> list[str]:
     ]
 
 
-def remove(checked: CheckedGroup) -> tuple[PreservationReason | None, list[str]]:
+def remove(checked: CheckedGroup) -> tuple[Reason | None, list[str]]:
     """Remove, and name what went below the unit.
 
     Returns
     -------
-    tuple[PreservationReason | None, list[str]]
+    tuple[Reason | None, list[str]]
         The answer and the names.
     """
     completed: list[PurePosixPath] = []
     reason = remove_group(checked, completed)
     return reason, gone(completed)
+
+
+def refused(checked: CheckedGroup) -> tuple[tuple[Reason | None, list[str]], bool]:
+    """Try to remove, and say whether the target is as it was.
+
+    Returns
+    -------
+    tuple[tuple[Reason | None, list[str]], bool]
+        The answer and the names that went, and whether nothing changed.
+    """
+    before = tree(checked.held.target)
+    answer = remove(checked)
+    return answer, tree(checked.held.target) == before
 
 
 def contents(directory: int, names: cabc.Iterable[str]) -> dict[str, bytes]:
