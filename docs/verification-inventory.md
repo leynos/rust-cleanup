@@ -95,7 +95,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `artefact_properties`: `the_groups_are_those_built`                                                   | Groups hold exactly the members they were built from, under ruined units and barred containers                 | Over six units; three profiles; two ways at once on one container              |
 | `artefact_properties`: `one_recent_time_keeps_a_group`                                                | Each source of last use, made recent alone, keeps its group                                                    | One group; ages under two days; several recent sources                         |
 | `artefact_properties`: `a_walked_group_lists_every_member`                                            | A walked group lists every written member and all below its roots                                              | Over three units; two profiles; links and other devices                        |
-| `artefact_budget_properties`: `the_budget_keeps_the_oldest_that_fit` | After each offer the oldest run that fits both limits is kept, and losses counted | Four targets of four; equal last use ties by hash only |
+| `artefact_budget_properties`: `the_budget_keeps_the_oldest_that_fit`                                  | After each offer the oldest run that fits both limits is kept, and losses counted                              | Four targets of four; equal last use ties by hash only                         |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

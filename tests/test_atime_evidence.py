@@ -18,6 +18,7 @@ import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 
+from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup import atime_mounts, cli
 from rust_cleanup.artefact_vocabulary import AtimeClass
 
