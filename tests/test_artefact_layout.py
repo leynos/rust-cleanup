@@ -232,6 +232,17 @@ def test_a_nested_target_root_is_not_searched(root: str) -> None:
     assert preserved[root] == "nested-target-root", preserved
 
 
+def test_a_build_entry_without_a_unit_name_makes_no_profile() -> None:
+    """Design §11.2 asks for at least one per-unit group, under a hash."""
+    records = trees.Records()
+    records.add("debug/build/p/not-a-hash/fingerprint/lib-p")
+
+    hashes, preserved = _found(records)
+
+    assert not hashes, preserved
+    assert preserved == {"debug": "unsupported-layout"}, preserved
+
+
 def test_one_hash_in_two_layouts_is_two_groups() -> None:
     """A hash never joins across layouts."""
     records = trees.Records()
