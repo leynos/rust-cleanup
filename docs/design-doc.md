@@ -1600,3 +1600,11 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 [^hypothesis-stateful]: [Hypothesis stateful testing guidance](https://hypothesis.readthedocs.io/en/latest/stateful.html),
                         including when ordinary generated sequences suffice,
                         consulted 2026-11-12.
+
+## Supervised lease custody
+
+The
+[proposed supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#proposed-extension-for-supervised-writers)
+separates process membership from registry ownership. The producer owns the
+locks and durable fence. The supervisor owns placement and launch gating. The
+cleaner still requires an exclusive lock and refuses linked locks.

@@ -43,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="print the resolved managed units and exit without running",
     )
+    parser.add_argument(
+        "--lease-handoff",
+        choices=("v1",),
+        help="use a directly invoked, verified RFC 0004 adapter only",
+    )
     # A marker promises that the workload did not start, which running it
     # unleased would break, so a caller chooses one or the other.
     on_refusal = parser.add_mutually_exclusive_group()
