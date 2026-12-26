@@ -9,10 +9,7 @@ import dataclasses
 import enum
 import json
 import re
-import typing as typ
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
+from pathlib import Path
 
 VERIFIED, REFUTED, UNVERIFIED = 0, 1, 2
 _REPORT = re.compile(
@@ -139,21 +136,22 @@ def check_targets(harness: Harness, listing: str) -> None:
         raise UnverifiedError(message)
 
 
-def _read_line(line: str) -> tuple[int, Verdict]:
+def _read_line(path: Path, line: str) -> tuple[int, Verdict]:
     """Read one line of a report.
 
     Returns
     -------
     tuple[int, Verdict]
-        The source line CrossHair names and what it said of it.
+        The line of ``path`` CrossHair names and what it said of it.
 
     Raises
     ------
     UnverifiedError
-        If the line has no known meaning.
+        If the line has no known meaning, or is about another file.
     """
     match = _REPORT.match(line)
-    if match is not None:
+    # A line number is only evidence about the file it was read from.
+    if match is not None and Path(match["path"]).resolve() == path.resolve():
         verdict = _SAID.get((match["kind"], match["said"]))
         if match["kind"] == "error" and match["said"].startswith("false when calling"):
             verdict = Verdict.REFUTED
@@ -194,7 +192,7 @@ def read_report(
     claims = {number: [number] for number in claim_lines(harness.path)[function]}
     reports: dict[int, tuple[Verdict, str]] = {}
     for line in filter(None, answer[1].splitlines()):
-        number, verdict = _read_line(line)
+        number, verdict = _read_line(harness.path, line)
         reached = preconditions if verdict is Verdict.UNMET else claims
         numbers = reached.get(number, claims.get(number, []))
         if not numbers or reports.keys() & set(numbers):
