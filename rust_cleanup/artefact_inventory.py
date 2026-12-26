@@ -31,15 +31,16 @@ from rust_cleanup.artefact_vocabulary import (
     FileType,
     PreservationReason,
     lock_file_shortfall,
+    preserves,
 )
-from rust_cleanup.atime_mounts import preserves
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
-    from rust_cleanup.artefact_collect import ArtefactCollector
+    from rust_cleanup.artefact_contracts import Member
     from rust_cleanup.artefact_manifest import Listing
-    from rust_cleanup.atime_mounts import MountClassifier
+    from rust_cleanup.artefact_vocabulary import MountClass
 
 # Constants and not settings: at most this many candidates in a run, and at
 # most this many bytes of them.
@@ -47,9 +48,39 @@ MAX_RUN_GROUPS = 100_000
 MAX_RUN_GROUP_BYTES = 90_000_000
 # Entries that yield no group, listed for one target; all are counted.
 MAX_TARGET_PRESERVED = 64
-# What a record is charged besides its paths (measured: 431 to 711 bytes with
-# them, for names of ordinary length).
+# Estimates measured on CPython, not exact sizes. What a record is charged
+# besides what varies (431 to 711 bytes with it, for names of ordinary length).
 _RECORD_BYTES = 400
+# What each distinct profile of a run is charged, besides four times its name:
+# the path object keeps the name whole, folded, and in parts.
+_PROFILE_BYTES = 600
+
+
+class MountLookup(typ.Protocol):
+    """What the assembler asks about a fingerprint directory's mount."""
+
+    def locate(self, directory: Path) -> tuple[MountClass, Path | None]:
+        """Class the mount holding ``directory``, and say where it is mounted."""
+
+
+class WalkResult(typ.Protocol):
+    """What the assembler reads of the walk of a target."""
+
+    @property
+    def device(self) -> int | None:
+        """The target's device, or ``None`` when nothing was walked."""
+
+    @property
+    def members(self) -> cabc.Sequence[Member]:
+        """The entries that grouping may use."""
+
+    @property
+    def partial(self) -> bool:
+        """Whether anything could not be read."""
+
+    @property
+    def renewed(self) -> bool:
+        """Whether a fingerprint record had to be read normally."""
 
 
 class Invocation(typ.NamedTuple):
@@ -57,14 +88,14 @@ class Invocation(typ.NamedTuple):
 
     now: float
     policy: ArtefactPolicy
-    mounts: MountClassifier
+    mounts: MountLookup
 
 
 class _Judge:
     """One target's verdicts, with what they counted."""
 
     def __init__(
-        self, target: Path, listing: ArtefactCollector, invocation: Invocation
+        self, target: Path, listing: WalkResult, invocation: Invocation
     ) -> None:
         """Judge the groups of ``target``."""
         self.target = target
@@ -148,7 +179,7 @@ class _Judge:
 
 
 def _unavailable(
-    inventory: TargetInventory, listing: ArtefactCollector
+    inventory: TargetInventory, listing: WalkResult
 ) -> PreservationReason | None:
     """Say why a target's evidence supplies no group at all.
 
@@ -166,7 +197,7 @@ def _unavailable(
 
 
 def assemble(
-    inventory: TargetInventory, listing: ArtefactCollector, invocation: Invocation
+    inventory: TargetInventory, listing: WalkResult, invocation: Invocation
 ) -> TargetInventory:
     """Add a target's candidates to its activity, touching no run budget.
 
@@ -175,7 +206,7 @@ def assemble(
     inventory : TargetInventory
         What ``inventory_target`` gave for the target. Its mark of unavailable
         evidence, there for want of groups, is replaced by what this finds.
-    listing : ArtefactCollector
+    listing : WalkResult
         The collector that the same walk filled. Set its ``renewed`` first if a
         fingerprint record had to be read normally.
     invocation : Invocation
@@ -215,25 +246,39 @@ class _Offered(typ.NamedTuple):
 
 
 def _charge(group: ArtefactGroup) -> int:
-    """Charge a record the bytes it is taken to retain.
+    """Charge a record the bytes it is taken to retain, its profile apart.
 
     Returns
     -------
     int
         A fixed part, the size of each path it holds, and of the tuples that
-        hold its link groups and their names.
+        hold its roots, its link groups and their names.
     """
     linked = (path for names in group.links for path in names)
     held = sum(map(sys.getsizeof, (*group.roots, *linked)))
-    links = sum(map(sys.getsizeof, (group.links, *group.links)))
-    return _RECORD_BYTES + held + links
+    tuples = sum(map(sys.getsizeof, (group.roots, group.links, *group.links)))
+    return _RECORD_BYTES + held + tuples
+
+
+def _profile_charge(profile: PurePosixPath) -> int:
+    """Charge a profile, which its groups share, what it is taken to retain.
+
+    Returns
+    -------
+    int
+        A fixed part and four times the size of its name.
+    """
+    return _PROFILE_BYTES + 4 * sys.getsizeof(str(profile))
 
 
 class GroupBudget:
     """Bound one run's candidates, keeping the oldest whichever target has them.
 
-    Offer each assembled inventory, then take them all back from :meth:`finish`.
-    A target that is to be removed whole needs no offer.
+    A budget serves one run: offer each assembled inventory, then take them all
+    back from :meth:`finish`, once. A target that is to be removed whole needs no
+    offer. The bytes it counts are an estimate measured on CPython. What it
+    keeps is the longest run of the oldest offered that both limits allow, in
+    whatever order they were offered.
 
     Attributes
     ----------
@@ -255,6 +300,10 @@ class GroupBudget:
         self._bytes = 0
         self._offered: list[TargetInventory] = []
         self._kept: list[_Offered] = []
+        # How many kept candidates share each profile, charged once.
+        self._profiles: collections.Counter[tuple[int, PurePosixPath]] = (
+            collections.Counter()
+        )
         self._left_out: collections.Counter[int] = collections.Counter()
         # The oldest candidate left out: nothing as new as it is taken again.
         self._cutoff: tuple[float, Path, PurePosixPath, str, str] | None = None
@@ -281,6 +330,9 @@ class GroupBudget:
                 continue
             heapq.heappush_max(self._kept, _Offered(key, index, position, group))
             self._bytes += _charge(group)
+            if not self._profiles[index, group.profile]:
+                self._bytes += _profile_charge(group.profile)
+            self._profiles[index, group.profile] += 1
             self._trim()
 
     def _trim(self) -> None:
@@ -288,6 +340,11 @@ class GroupBudget:
         while len(self._kept) > self._max_groups or self._bytes > self._max_bytes:
             newest = heapq.heappop_max(self._kept)
             self._bytes -= _charge(newest.group)
+            shared = newest.target, newest.group.profile
+            self._profiles[shared] -= 1
+            if not self._profiles[shared]:
+                del self._profiles[shared]
+                self._bytes -= _profile_charge(newest.group.profile)
             self._left_out[newest.target] += 1
             self._cutoff = newest.age_key
 
@@ -316,4 +373,5 @@ class GroupBudget:
                 )
             )
         self._kept, self._offered, self._bytes = [], [], 0
+        self._profiles.clear()
         return tuple(results)
