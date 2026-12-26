@@ -102,7 +102,7 @@ against the base after the replay.
 | ------------------------------------------------ | ------- | -------- | ----- |
 | `rust_cleanup/artefact_selection.py` (new)       | 0       | 150      | 200   |
 | `rust_cleanup/artefact_preview.py` (new)         | 0       | 220      | 300   |
-| `rust_cleanup/render_artefacts.py` (new)         | 0       | 130      | 180   |
+| `rust_cleanup/render_artefacts.py` (new)         | 0       | 130      | 210   |
 | `rust_cleanup/planning.py`                       | 255     | 285      | 320   |
 | `rust_cleanup/sweep.py`                          | 400     | 395      | 400   |
 | `rust_cleanup/sweep_discovery.py`                | 307     | 335      | 360   |
@@ -174,7 +174,10 @@ against the base after the replay.
   on the outcome and nothing prints it yet.
 - [x] (2026-12-26) EP-M3: output, the real-run notice, and help. The preview is
   printed after today's lines, from `render_artefacts.py`.
-- [ ] EP-M4: measurement, documents, roadmap.
+- [ ] EP-M4: measurement, documents, roadmap. Done: the users' guide, design
+  §§11, 11.3 and 11.8, the developers' guide, the example and policy comments.
+  Left: the measurement, which needs a module outside Table 1 (asked), and the
+  roadmap checkbox.
 
 ## Surprises & discoveries
 
