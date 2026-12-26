@@ -1,12 +1,14 @@
 """Behaviour of the opt-in producer and its durable deletion interlock."""
 
+import contextlib
 import os
 import socket
+import tempfile
 from pathlib import Path
 
+import hypothesis as hyp
 import pytest
 from cargo_resolution_support import make_workspace
-from hypothesis import given
 from hypothesis import strategies as st
 from test_lease_workflow_support import launcher_environment, wait_for
 
@@ -23,7 +25,7 @@ def test_nested_offers_refused(monkeypatch: pytest.MonkeyPatch, offer: str) -> N
     assert main(["--", "/usr/bin/false"]) == EXIT_REFUSED, "nested launch"
 
 
-@given(st.text())
+@hyp.given(st.text())
 def test_legacy_is_never_translated(raw: str) -> None:
     """No number list alone establishes the v1 custody agreement."""
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
@@ -240,3 +242,42 @@ def test_failed_offer_releases_before_diagnostic(
     assert any("cannot establish lease custody" in line for line in diagnostics), (
         "exercise the custody diagnostic before the launcher's final cleanup"
     )
+
+
+def _check_fence_access(registry: LeaseRegistry, tree: Path, pending: set[int]) -> None:
+    """Compare the cleaner's real lock attempt with outstanding owner identities."""
+    if pending:
+        assert registry.try_exclusive(tree)[1] is None, "another fence survives"
+    else:
+        _assert_released(registry, tree)
+
+
+@hyp.given(losses=st.lists(st.booleans(), min_size=2, max_size=6), data=st.data())
+@hyp.settings(max_examples=40)
+def test_generated_fence_history(losses: list[bool], data: st.DataObject) -> None:
+    """Exclusive access follows the last link even when custodians disappear."""
+    with tempfile.TemporaryDirectory() as temporary, contextlib.ExitStack() as owners:
+        root = Path(temporary)
+        registry = LeaseRegistry(root / "registry")
+        tree = root / "target"
+        holders = []
+        for _ in losses:
+            _, lease = registry.acquire_shared(tree, wait=False)
+            assert lease is not None, "writers may overlap"
+            holders.append(owners.enter_context(lease))
+        fences = [
+            lease_custody._fence(registry.directory, holder.descriptors)
+            for holder in holders
+        ]
+        pending = set(range(len(holders)))
+        for index in data.draw(st.permutations(range(len(holders)))):
+            if not losses[index]:
+                lease_custody._remove_fences(fences[index])
+                pending.remove(index)
+            # A lost custodian closes its descriptors without removing links.
+            holders[index].release()
+            _check_fence_access(registry, tree, pending)
+        for index in data.draw(st.permutations(sorted(pending))):
+            lease_custody._remove_fences(fences[index])
+            pending.remove(index)
+            _check_fence_access(registry, tree, pending)
