@@ -254,12 +254,14 @@ would keep every profile for ever: `systemd` and `(sd-pam)` always refuse.
 all, which only keeps more.)
 
 Limits, stated in A5 and later the users' guide: a process of any user that
-refuses and names itself relatively or falsely; one the table does not show;
-one in another mount namespace, which shows its own path; a program started
-after the check, since `exec` takes no lock; a script or a program elsewhere
-that only reads or loads files here; a hard link run from outside; and a
-process whose first thread has exited while others run. Any user can keep a
-directory by naming a process after it, which loses nothing.
+refuses and names itself relatively or falsely; one whose first argument is
+refused too, as under `hidepid=1`, where counting it would keep every directory
+for ever; one the table does not show, as under `hidepid=2` or 4; one in
+another mount namespace, which shows its own path; a program started after the
+check, since `exec` takes no lock; a script or a program elsewhere that only
+reads or loads files here; a hard link run from outside; and a process whose
+first thread has exited while others run. Any user can keep a directory by
+naming a process after it, which loses nothing.
 
 Cost measured on 2026-12-26 (load average 66, 32 CPUs, about 430 processes):
 reading every link takes 0.02 s at the median and 0.04 s at worst; the build

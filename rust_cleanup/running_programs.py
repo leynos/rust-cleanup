@@ -82,7 +82,8 @@ def _named_below(
     not dumpable even to its own user; the first argument can still be read. A
     relative one says nothing about where the program lies, and counting every
     refusal would keep every directory for ever. Any process may name itself
-    after a directory, which only keeps it.
+    after a directory, which only keeps it. A process whose first argument is
+    refused too says nothing.
 
     Returns
     -------
@@ -91,7 +92,8 @@ def _named_below(
     """
     try:
         arguments = reader.read_path(process / "cmdline")
-    except _GONE:
+    # ``hidepid=1`` lists other users' processes and refuses all below them.
+    except (*_GONE, PermissionError):
         return False
     except OSError:
         return True
