@@ -5,11 +5,12 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions;
-reopened on 2026-12-26 by the finding about the environment)
+Status: COMPLETE (approved by the desk on 2026-12-25, with conditions; reopened
+and completed on 2026-12-26). One thing is open: the hosted workflow has not
+run.
 
-Branch: `roadmap-1-3-1`, stacked on `roadmap-1-2-2`. Its exclusive boundary is
-`cdaf30d`, the head of the roadmap 1.3.5 layer: every commit after it belongs
+Branch: `roadmap-1-3-1`, stacked on `roadmap-1-3-5`. Its exclusive boundary is
+`4da6d7b`, the head of the roadmap 1.3.5 layer: every commit after it belongs
 to this task. The trials were made at `a83bf20`; the inventory was brought up
 to date on 2026-12-26 with the rows of 1.3.3, 1.3.4 and 1.3.5.
 
@@ -67,7 +68,7 @@ what to do if it regresses.
 ## Tolerances (exception triggers)
 
 Count against the stack boundary with
-`git diff --numstat f68e5e9...HEAD -- . ':(exclude)docs/execplans/'`. Net lines
+`git diff --numstat 4da6d7b...HEAD -- . ':(exclude)docs/execplans/'`. Net lines
 are additions minus deletions. `uv.lock` is generated and is checked by package
 name instead.
 
