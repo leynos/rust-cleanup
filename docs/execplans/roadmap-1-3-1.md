@@ -375,7 +375,7 @@ Table: outcome by number of environment variables, nothing else changed.
 | 67, 79, 82, 83, 84, 87, 91, 99 | not confirmed, 60 s up |
 
 Removing different unrelated variables had the same effect. The length of
-values and disabling address space layout randomisation did not change the
+values and disabling address space layout randomization did not change the
 outcome. The inference, not yet shown, is that CrossHair's search order depends
 on the Python heap layout. Earlier "alone" runs used the calling shell's
 environment with `PYTHONPATH` set, not the environment `make` gives the runner.
