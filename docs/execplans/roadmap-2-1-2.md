@@ -429,6 +429,12 @@ Proposed, for approval.
   `renewed` mark, but the command assembles no inventory there either, so the
   sweep must keep the record when it first does. Only `EPERM` is retried. The
   claim of unchanged times is for the fingerprint-record parser alone.
+- (2026-12-26) A container that may not be looked into was recorded and then
+  grouped from. A marked one put members of a nested target root into groups; a
+  link hid a group's outputs, so that removing the rest would have orphaned
+  them. Ruled: a group is planned only when every place its members can lie was
+  read, as design §11.2 now says. Limits for the fix, counted apart: 60
+  production and 120 test lines.
 
 ## Surprises & discoveries
 
