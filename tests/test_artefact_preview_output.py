@@ -227,6 +227,21 @@ def _held(tree: Path) -> dict[Path, tuple[int, int, int]]:
     return {p: (s.st_size, s.st_mtime_ns, s.st_atime_ns) for p, s in found.items()}
 
 
+def _reads_move_times(directory: Path) -> bool:
+    """Read an old file made for the purpose, and say whether its time moved.
+
+    Returns
+    -------
+    bool
+        ``False`` on a ``noatime`` mount, for one.
+    """
+    probe = directory / "atime-control"
+    probe.write_bytes(b"x")
+    os.utime(probe, (1, 1))
+    probe.read_bytes()
+    return probe.stat().st_atime_ns > 10**9
+
+
 @pytest.mark.usefixtures("isolate_xdg")
 def test_the_preview_writes_and_reads_no_file_of_a_group(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -240,5 +255,7 @@ def test_the_preview_writes_and_reads_no_file_of_a_group(
 
     assert "Planned group, not removed" in capsys.readouterr().out, "no preview"
     assert _held(target / "debug") == before, "a file was written or read"
+    if not _reads_move_times(tmp_path):
+        pytest.skip("a read moves no access time here, so none could be seen")
     next(target.rglob("lib-p")).read_bytes()
     assert _held(target / "debug") != before, "the control: a read shows"
