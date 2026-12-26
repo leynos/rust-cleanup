@@ -315,7 +315,7 @@ def test_group_refuses_top_level_paths_that_are_unsafe_or_out_of_order(
 def test_disposition_rejects_contradictions(
     state: str, reason: str | None, members: int
 ) -> None:
-    """Only preserved groups carry a reason; only attempts remove members."""
+    """A preserved group needs a reason, one done none; only attempts remove."""
     with pytest.raises(ValueError, match="disposition"):
         contracts.GroupDisposition(
             _group("/t"),
