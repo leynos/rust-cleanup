@@ -1,4 +1,9 @@
-"""The spread searches each claim at every size and believes only all of them."""
+"""The spread searches each claim at every size and believes only all of them.
+
+These cover ``scripts/spread_contracts.py``, with ``crosshair`` doubled as in
+``tests/crosshair_double.py``, and how ``make spread-contracts`` passes it a
+claim.
+"""
 
 import dataclasses
 import os

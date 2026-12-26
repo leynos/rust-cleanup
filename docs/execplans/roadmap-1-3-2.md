@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`3b4e6d0`.
+`214af2e`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -50,12 +50,13 @@ lines.
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
-- Other tests: more than 290 net lines in all, of which the spread's tests no
-  more than 185 (D6). Raised on 2026-12-26 from 90, and 130 more for the
+- Other tests: more than 295 net lines in all, of which the spread's tests no
+  more than 190 (D6). Raised on 2026-12-26 from 90, and 130 more for the
   spread's tests: first to 225 and 160 for the test that proves the `--claim`
   change, then by 25 for the tests of what the spread says and of `CLAIM`, then
   by 20 granted, and 17 more taken, for the test that starts the spread as a
-  process.
+  process. Module docstrings a review asked for then took the two to 295 and
+  190.
 - `scripts/`: more than 225 net lines (raised from 45, which allowed for
   manifest entries only; D6; and on 2026-12-26 by 25 for the spread's verdict
   line and versions).

@@ -3,7 +3,8 @@
 The runner's manifest, its script block, the harness directory, the workflow
 and the verification inventory each restate something; these checks keep them
 equal. They also start the runner as a process, with its own CrossHair double,
-and check what ``make verify-contracts`` passes to it.
+and check what ``make verify-contracts`` passes to it. The spread script is
+started as a process the same way.
 """
 
 import ast
