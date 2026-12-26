@@ -459,7 +459,7 @@ Proposed, for approval.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
 - [x] (2026-12-26) `EP-M1`: implemented, repaired after review, and gated
   locally; the image witnesses run only in hosted CI, on the pull request.
-- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,042 passed, 513
+- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,274 passed, 513
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
