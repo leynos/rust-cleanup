@@ -66,7 +66,7 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 300        | 300   | 30            | 3             | 12    |
+| `EP-M1`   | 310        | 300   | 30            | 3             | 16    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
@@ -378,6 +378,11 @@ Proposed, for approval.
   real-directory case no longer derives its class from the rules under test;
   the image witnesses check classes. `EP-M1`'s production limit is 300 lines,
   approved; it ends at 299.
+- (2026-12-26) Second review of `EP-M1` (`rc-109-execplan-2`): an empty file
+  system type parsed, and its mount was classed. A type is now required. The
+  desk raised `EP-M1`'s limits to 310 production lines and 16 files. The
+  milestone is 358 test lines of 300 and 18 files of 16, taken under the desk's
+  standing rule.
 
 ## Surprises & discoveries
 
@@ -392,8 +397,8 @@ Proposed, for approval.
 
 - [x] (2026-12-26) Plan drafted.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
-- [x] (2026-12-26) `EP-M1`: implemented and gated locally (2,038 passed, 513
-  skipped); the image witnesses run only in hosted CI, on the pull request.
+- [x] (2026-12-26) `EP-M1`: implemented, repaired after review, and gated
+  locally; the image witnesses run only in hosted CI, on the pull request.
 - [ ] `EP-M2`.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
@@ -407,8 +412,11 @@ cache). A second, looser parser of `mountinfo` was replaced by the one
 `mount_table` owns: an odd path of an unrelated mount made the looser one
 preserve everything with a misleading reason (four cases, red first). The path
 filter of `mount-witness.yml` names the three production files the change adds
-to what the witnesses depend on: the classifier and its two imports. Net lines:
-production 267, tests 165, documentation 5, configuration 3, 11 files.
+to what the witnesses depend on: the classifier and its two imports. Two
+reviews then added the read-only, overlay, cache, parsing, and empty-type
+repairs, with seven planted faults for the first and properties over generated
+tables for the second. Net lines at the end: production 302, tests 358,
+documentation 17, configuration 3, 18 files with this plan.
 
 ## Conformance basis
 
