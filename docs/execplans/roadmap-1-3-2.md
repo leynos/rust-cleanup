@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`8ed82e1`.
+`e2e5b34`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -145,7 +145,8 @@ functions directly, because their annotated types are imported only for type
 checking; the guide gives the wrapper it needs. Repeated runs in one
 environment had passed for evidence until claims from 1.3.1 were seen to depend
 on the environment; claims are now judged across 24 sizes, by a target this
-task added.
+task added. On the head replayed above the 1.3.5 layer, `make spread-contracts`
+qualified all 31 targets at all 24 sizes, in 476 s at load 17.
 
 ## Context and orientation
 
