@@ -32,7 +32,6 @@ import sys
 import sysconfig
 import tempfile
 import time
-from importlib import metadata
 from pathlib import Path
 
 import cyclopts
@@ -61,6 +60,7 @@ from scripts.contract_report import (
     check_targets,
     describe,
     read_report,
+    versions,
 )
 from tests.checked_run import run_within
 
@@ -379,10 +379,7 @@ def run(
     if len(chosen) != len(set(module or (h.path.stem for h in MANIFEST))):
         print(f"Unknown harness in {module}", file=sys.stderr)
         return UNVERIFIED
-    versions = " ".join(
-        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
-    )
-    print(f"Python {sys.version.split()[0]} {versions}")
+    print(versions())
     print(
         f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
         f"wall clock: module {module_limit} s, run {run_limit} s"
