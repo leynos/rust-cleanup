@@ -139,8 +139,7 @@ def test_a_named_path_is_found_in_other_spellings(
 _DETOURS = st.lists(st.sampled_from([".", "", "x/..", "x/./../y/.."]), max_size=3)
 
 
-# Each example writes files, whose speed is the disk's business.
-@settings(deadline=None, max_examples=50)
+@settings(max_examples=50)
 @given(
     detours=st.tuples(_DETOURS, _DETOURS, _DETOURS),
     parents=st.lists(st.sampled_from(["one", "two"]), max_size=3),

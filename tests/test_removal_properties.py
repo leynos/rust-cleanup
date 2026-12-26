@@ -48,9 +48,8 @@ def _markers(draw: st.DrawFn) -> tuple[str, bytes]:
     return name, content
 
 
-# Each example does real file work, so wall-clock deadlines would only flake.
 @given(drawn=_markers())
-@settings(deadline=None, max_examples=60)
+@settings(max_examples=60)
 def test_only_a_complete_marker_under_the_prefix_is_ours(
     drawn: tuple[str, bytes],
 ) -> None:
@@ -149,7 +148,7 @@ def _assert_whole(target: Path, before: set[str], layout: dict[str, list[str]]) 
 
 
 @given(layout=_ENTRIES, data=st.data())
-@settings(deadline=None, max_examples=25)
+@settings(max_examples=25)
 def test_a_removal_stopped_anywhere_can_be_finished(
     layout: dict[str, list[str]], data: st.DataObject
 ) -> None:
@@ -186,7 +185,7 @@ _GENERATED_PATHS = st.lists(
     layout=st.sampled_from(sorted(LAYOUTS)),
     paths=_GENERATED_PATHS,
 )
-@settings(deadline=None, max_examples=40)
+@settings(max_examples=40)
 def test_making_room_leaves_any_generated_output_whole(
     triple: str, profile: str, layout: str, paths: list[str]
 ) -> None:
@@ -214,7 +213,7 @@ def test_making_room_leaves_any_generated_output_whole(
     arrangement=st.sampled_from(["below-the-root", "the-root", "mounted"]),
     half=st.sampled_from([None, b"", b"rust-cleanup hold"]),
 )
-@settings(deadline=None, max_examples=40)
+@settings(max_examples=40)
 def test_the_leftover_sweep_takes_only_what_is_recognized(
     layout: dict[str, list[str]],
     data: st.DataObject,

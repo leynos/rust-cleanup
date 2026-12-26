@@ -262,7 +262,6 @@ def test_a_symlinked_root_dedupes_against_its_target(home: Path) -> None:
 )
 @settings(
     max_examples=50,
-    deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )
 def test_selection_is_ordered_deduplicated_and_containment_free(

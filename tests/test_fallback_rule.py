@@ -321,7 +321,7 @@ def test_every_token_is_a_bounded_lowercase_token(token: str) -> None:
 _VETO_FLAG_NAMES = tuple(name for name, _token in VETO_FLAGS)
 
 
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=200)
 @given(
     git=st.sampled_from([GIT_ABSENT, GIT_IGNORED, GIT_OWNED, "unrecognized"]),
     family_count=st.integers(min_value=0, max_value=len(ALL_FAMILIES)),
