@@ -31,7 +31,7 @@ import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import lease_custody
+from rust_cleanup import lease_batch, lease_custody
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
@@ -44,11 +44,10 @@ from rust_cleanup.lease_policy import lease_units_for
 from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
-    names_a_lease,
     refuse_lease_collision,
     report_lease_collision,
 )
-from rust_cleanup.lease_registry import Lease, LeaseRegistry
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
 from rust_cleanup.lease_streams import fill_standard_descriptors, write_units
 from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
@@ -57,6 +56,8 @@ from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+
+    from rust_cleanup.lease_registry import Lease
 
 EXIT_REFUSED = 2
 
@@ -73,62 +74,6 @@ def _utc_now() -> dt.datetime:
         An aware timestamp.
     """
     return dt.datetime.now(dt.UTC)
-
-
-def _acquire_all(
-    registry: LeaseRegistry,
-    units: cabc.Sequence[Path],
-    *,
-    wait: bool,
-    marker: int | None = None,
-) -> tuple[LeaseStatus, list[Lease], bool]:
-    """Acquire every unit's shared lease in order, releasing partial success.
-
-    A partial acquisition is released before its outcome is reported, so its
-    descriptor identities are gone by then. The marker is therefore checked
-    against each newly acquired lease while it is still open, and a collision
-    releases everything and reports ``ACQUIRED`` with no lease, so the caller
-    refuses without writing into a lock file.
-
-    Parameters
-    ----------
-    registry : LeaseRegistry
-        Registry the leases are taken from.
-    units : collections.abc.Sequence[pathlib.Path]
-        Managed units in acquisition order.
-    wait : bool
-        Whether to wait for an exclusive holder instead of refusing.
-    marker : int | None, default=None
-        Refusal-marker descriptor to check against each acquired lease.
-
-    Returns
-    -------
-    tuple[LeaseStatus, list[Lease], bool]
-        The outcome, the held leases, and whether the marker named a lease. A
-        failed or colliding outcome holds none.
-    """
-    held: list[Lease] = []
-    try:
-        for unit in units:
-            status, lease = registry.acquire_shared(unit, wait=wait)
-            if status is not LeaseStatus.ACQUIRED or lease is None:
-                _release(held)
-                return status, [], False
-            if names_a_lease(marker, lease.descriptors):
-                lease.release()
-                _release(held)
-                return LeaseStatus.ACQUIRED, [], True
-            held.append(lease)
-    except BaseException:
-        _release(held)
-        raise
-    return LeaseStatus.ACQUIRED, held, False
-
-
-def _release(held: cabc.Sequence[Lease]) -> None:
-    """Release every lease in reverse acquisition order."""
-    for lease in reversed(held):
-        lease.release()
 
 
 def _run(
@@ -220,7 +165,7 @@ def _refuse(
     """
     journal = execution.unleased_journal
     if journal is None or not execution.command:
-        _release(held)
+        lease_batch.release_all(held)
         # Typed so that static analysis can follow the call to the channel.
         channel: RefusalChannel = execution.channel
         return channel.report(refusal, message, EXIT_REFUSED)
@@ -252,6 +197,73 @@ def _describe(status: LeaseStatus) -> tuple[RefusalClass, str]:
     return (RefusalClass.REGISTRY_UNAVAILABLE, f"{registry} or unsupported")
 
 
+def _preflight(
+    environment: cabc.Mapping[str, str],
+    channel: RefusalChannel,
+    *,
+    strict: bool,
+    unleased_on_refusal: Path | None,
+) -> int | None:
+    """Reject descriptor collisions and incompatible custody before leasing.
+
+    Returns
+    -------
+    int | None
+        The refusal status when preflight rejects the launch, or ``None``.
+
+    Examples
+    --------
+    A normal launch with no inherited offers passes this check and returns
+    ``None``. A strict launch with a legacy lease offer returns the refusal
+    status before any registry descriptor is opened.
+    """
+    collision = refuse_lease_collision(
+        channel.descriptor, listed_descriptors(environment), EXIT_REFUSED
+    )
+    if collision is not None:
+        return collision
+    unsafe_fallback = strict and unleased_on_refusal is not None
+    if unsafe_fallback or lease_custody.incompatible(environment, strict=strict):
+        # An inherited number could alias the refusal marker itself.
+        return RefusalChannel().report(
+            RefusalClass.DESCRIPTOR_HANDOFF,
+            "incompatible lease handoff",
+            EXIT_REFUSED,
+        )
+    return None
+
+
+def _resolve_and_run(execution: _Execution, *, print_units: bool) -> int:
+    """Resolve output units and either print them or start the invocation.
+
+    Returns
+    -------
+    int
+        The workload, refusal or unit-listing exit status.
+
+    Examples
+    --------
+    With ``print_units=True``, the resolved paths are printed and the workload
+    is not started. Otherwise, an empty workload is refused before acquisition.
+    """
+    try:
+        units = lease_units_for(execution.cwd, execution.command, execution.environment)
+    except LeaseIdentityError as error:
+        return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
+    if print_units:
+        # There is no stream to write to when descriptor 1 was closed.
+        if sys.stdout:
+            write_units(units, sys.stdout.buffer)
+        return 0
+    if not execution.command:
+        return _refuse(
+            execution,
+            RefusalClass.UNRESOLVED,
+            "no workload command was given",
+        )
+    return _execute(dataclasses.replace(execution, units=units))
+
+
 def main(
     argv: cabc.Sequence[str] | None = None,
     *,
@@ -278,18 +290,15 @@ def main(
     channel = RefusalChannel(args.refusal_fd)
     cwd = Path.cwd()
     environment = dict(os.environ)
-    collision = refuse_lease_collision(
-        channel.descriptor, listed_descriptors(environment), EXIT_REFUSED
-    )
-    if collision is not None:
-        return collision
     strict = args.lease_handoff is not None
-    unsafe_fallback = strict and args.unleased_on_refusal is not None
-    if unsafe_fallback or lease_custody.incompatible(environment, strict=strict):
-        # An inherited number could alias the refusal marker itself.
-        return RefusalChannel().report(
-            RefusalClass.DESCRIPTOR_HANDOFF, "incompatible lease handoff", EXIT_REFUSED
-        )
+    refusal = _preflight(
+        environment,
+        channel,
+        strict=strict,
+        unleased_on_refusal=args.unleased_on_refusal,
+    )
+    if refusal is not None:
+        return refusal
     execution = _Execution(
         strict=strict,
         command=command,
@@ -302,20 +311,7 @@ def main(
         # Printing units starts nothing, so there is nothing to run unleased.
         unleased_journal=None if args.print_units else args.unleased_on_refusal,
     )
-    try:
-        units = lease_units_for(cwd, command, environment)
-    except LeaseIdentityError as error:
-        return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
-    if args.print_units:
-        # There is no stream to write to when descriptor 1 was closed.
-        if sys.stdout:
-            write_units(units, sys.stdout.buffer)
-        return 0
-    if not command:
-        return _refuse(
-            execution, RefusalClass.UNRESOLVED, "no workload command was given"
-        )
-    return _execute(dataclasses.replace(execution, units=units))
+    return _resolve_and_run(execution, print_units=args.print_units)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -365,7 +361,7 @@ def _execute(execution: _Execution) -> int:
         A refusal or start-failure status. A started workload does not return.
     """
     registry = execution.registry or LeaseRegistry()
-    status, leases, collided = _acquire_all(
+    status, leases, collided = lease_batch.acquire_all(
         registry,
         execution.units,
         wait=execution.wait,
@@ -395,4 +391,4 @@ def _execute(execution: _Execution) -> int:
             )
         return _run(execution, leases, registry.directory)
     finally:
-        _release(leases)
+        lease_batch.release_all(leases)
