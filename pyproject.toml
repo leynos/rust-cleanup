@@ -755,3 +755,6 @@ reason = "An import block matches by shape alone: both import the pressure funct
 [[tool.duplication_gate.allow]]
 members = ["tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "Imports and the doubled report messages match by shape: both script the same CrossHair output against different harnesses."
+[[tool.duplication_gate.allow]]
+unit = "tests/contracts/default_table_contracts.py"
+reason = "Each claim is one row of the design's table, searched on its own; the rows differ only in their numbers and outcome."

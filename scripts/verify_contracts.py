@@ -120,6 +120,20 @@ MANIFEST = (
         ),
     ),
     Harness(
+        HARNESSES / "default_table_contracts.py",
+        (
+            Target("entry_below_80", _ONE),
+            Target("entry_from_80_below_95", _ONE),
+            Target("entry_from_95", _ONE),
+            Target("pressure_below_75", _ONE),
+            Target("pressure_from_75_below_95", _ONE),
+            Target("pressure_from_95", _ONE),
+            Target("critical_from_90", _ONE),
+            Target("critical_from_75_below_90", _ONE),
+            Target("critical_below_75", _ONE),
+        ),
+    ),
+    Harness(
         HARNESSES / "pressure_contracts.py",
         (
             Target("initial_is_critical_at_watermark", _ONE),
