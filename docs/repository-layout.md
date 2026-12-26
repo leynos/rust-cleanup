@@ -22,6 +22,8 @@ of an option.
   record is used.
 - `pressure.py`, `planning.py`, `plans.py`, and `state.py` select and persist
   filesystem pressure policy.
+- `atime_mounts.py` classes whether the mount holding a directory records
+  access times, for the unimplemented combined cleanup.
 - `active_build.py`, `proc_inspection.py`, `proc_exit.py`,
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,
   `path_resolution.py`, and `cargo_locks.py` protect live build output.

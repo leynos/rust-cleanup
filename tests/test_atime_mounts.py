@@ -95,18 +95,17 @@ def test_only_a_working_class_leaves_candidates(mount_class: AtimeClass) -> None
     assert atime_mounts.preserves(mount_class) is not working, mount_class
 
 
-def test_a_real_directory_is_classed_from_both_sources(tmp_path: Path) -> None:
-    """Whatever this mount is, its class is the one its flags give."""
-    flags = os.statvfs(tmp_path).f_flag
-    expected = AtimeClass.STRICT
-    if flags & os.ST_RELATIME:
-        expected = AtimeClass.COALESCED
-    if flags & os.ST_NOATIME:
-        expected = AtimeClass.DISABLED
+def test_a_real_directory_is_looked_up(tmp_path: Path) -> None:
+    """Its sources are read, matched, and agree; the witnesses check the class."""
+    failed = {
+        PreservationReason.ATIME_UNREADABLE,
+        PreservationReason.ATIME_MOUNT_UNMATCHED,
+        PreservationReason.ATIME_SOURCES_DISAGREE,
+    }
 
     found = atime_mounts.MountClassifier().classify(tmp_path)
 
-    assert found.atime_class == expected, f"classed {found}"
+    assert found.reason not in failed, f"classed {found}"
 
 
 def _open_descriptors() -> int:
