@@ -127,6 +127,40 @@ def test_a_failing_target_hides_no_other(
     assert last in text, text
 
 
+def test_each_target_is_searched_on_its_own_with_the_path_limit(
+    cmd_mox: CmdMox, trio: report_reader.Harness
+) -> None:
+    """One process a target, and Z3 given longer than the default allows it.
+
+    The default gives a query about four wall-clock seconds, which a loaded
+    machine can spend.
+    """
+    commands: list[list[str]] = []
+
+    def answer(invocation: Invocation) -> tuple[str, str, int]:
+        """List the targets, or confirm whatever is searched.
+
+        Returns
+        -------
+        tuple[str, str, int]
+            Standard output, standard error, and the status.
+        """
+        commands.append(invocation.args)
+        if "--list_targets" in invocation.args:
+            return _listing(), "", 0
+        name = invocation.args[-1].removeprefix("trio.")
+        return _line(trio, name, CONFIRMED), "", 1
+
+    cmd_mox.stub("crosshair").runs(answer)
+    cmd_mox.replay()
+
+    runner.verify((trio,), runner.Limits())
+
+    asked = [command[-1] for command in commands[1:]]
+    assert asked == ["trio.one", "trio.two", "trio.three"], commands
+    assert all("--per_path_timeout=30" in command for command in commands), commands
+
+
 def test_a_counterexample_outranks_an_unverified_module(
     cmd_mox: CmdMox, trio: report_reader.Harness
 ) -> None:
