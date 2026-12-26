@@ -23,7 +23,6 @@ from rust_cleanup.planning import Planner
 from rust_cleanup.pressure import FilesystemIdentity
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.state import StateStore
-from rust_cleanup.timing import DEFAULT_MONOTONIC
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -73,6 +72,17 @@ def _same_directory(_path: Path) -> reclaim.FileIdentity:
         The identity every candidate here carries.
     """
     return _DIRECTORY
+
+
+def _stopped_clock() -> float:
+    """Read a monotonic clock that is held in memory.
+
+    Returns
+    -------
+    float
+        Always the same instant, so every span lasts no time.
+    """
+    return 0.0
 
 
 def _nothing_found(_path: Path) -> None:
@@ -204,7 +214,7 @@ class MemorySweep:
             scope_resolver=host.scope_resolver,
             events=EventEmitter(),
             correlation="property",
-            monotonic=DEFAULT_MONOTONIC,
+            monotonic=_stopped_clock,
             warn=lambda _message: None,
             mount_check=host.mount_check,
         )
