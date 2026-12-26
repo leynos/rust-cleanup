@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: all three milestones complete (approved 2026-12-25); replay pending
+Status: COMPLETE (approved 2026-12-25; replayed above 1.3.2)
 
 Branch: `roadmap-2-1-1`, a layer of a stack: `roadmap-1-2-2`, then tasks 1.3.1
 to 1.3.4, then this task.
@@ -14,8 +14,9 @@ Roadmap item: `2.1.1` in `docs/roadmap.md`.
 
 `EP-M1` is tests only and is built on `f68e5e9`, the tip of the 1.2.2 layer.
 `EP-M2` waits until the ordering and isolation properties of 1.3.3 (its
-`EP-M2`) are accepted. Before publication the branch is replayed above 1.3.4
-and every gate runs again.
+`EP-M2`) are accepted. The finished branch is `roadmap-2-1-1-r1`, replayed
+above 1.3.2 (`4945bff`), which is the replay boundary now:
+`git rebase --onto <new-base> 4945bff`.
 
 ## Purpose / big picture
 
@@ -157,7 +158,10 @@ task changes. `INV-decisions` below covers that method.
   checkbox. The corpus selections are rebuilt from one walk's entries with the
   tree removed; walks that hand over no directories, or that renew access times
   first, each fail seven of the twelve trees.
-- [ ] Branch replayed above the task 1.3.4 layer; gates run again.
+- [x] (2026-12-26) Branch replayed above 1.3.2 (`4945bff`); gates and planted
+  faults run again. One conflict, in `tests/planner_doubles.py`: its sweep
+  double now takes a host, and passes it through `inventory_getter`. The two
+  properties of this task gained rows in `docs/verification-inventory.md`.
 
 ## Surprises & discoveries
 
@@ -339,9 +343,8 @@ decides deletion were less than half of the outcome.
   11.7, at commit `f68e5e9`.
 - ADR 001, `docs/adr-001-combined-target-and-artefact-cleanup.md`, at the same
   commit.
-- Prerequisites: 1.1.2, 1.2.2, and 1.3.3 are complete on this branch. 1.3.2 is
-  pending, so the roadmap checkbox of 2.1.1 holds only once the branch has been
-  replayed above 1.3.2.
+- Prerequisites: 1.1.2, 1.2.2, 1.3.2, and 1.3.3 are complete below this
+  branch.
 
 | Requirement (roadmap success text)                 | Milestone | Evidence         |
 | -------------------------------------------------- | --------- | ---------------- |
