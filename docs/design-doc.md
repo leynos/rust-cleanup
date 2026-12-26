@@ -1211,11 +1211,13 @@ member's identity includes its change time. Members of one unit that share an
 inode form a link group, checked in full before its first unlink; its later
 names are then checked without the change time, which leaves a window from the
 group check to the last unlink. Groups form among outputs only: a unit in which
-any fingerprint file shares an inode with another member is preserved whole.
-Held locks are compared by the device and inode of the descriptor held, before
-each group and again before the first of its fingerprint files. A member's
-parent directories are opened one component at a time without following links,
-and the member is checked and unlinked by its final name there.
+any fingerprint file has another name, in the unit or anywhere else, is
+preserved whole. The link count of its status is judged, since a read through
+that name would renew the access time that dates the unit. Held locks are
+compared by the device and inode of the descriptor held, before each group and
+again before the first of its fingerprint files. A member's parent directories
+are opened one component at a time without following links, and the member is
+checked and unlinked by its final name there.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial
@@ -1347,6 +1349,14 @@ read: newer than a past time, which keeps the group longer, but older than a
 future one, which the age rule treats as age zero (section 11.3) and so would
 have kept until then.
 
+Some things keep no access time although the mount says it does, and the
+classifier cannot see them. A file or directory marked not to record access
+times (`chattr +A`) looks unused, so its age rests on modification times alone;
+finding the mark would take an open and an `ioctl` for each inode. Such a group
+in use is held by Cargo's lock, and one judged old too early costs a rebuild.
+Partial cleanup is best left off for such trees. A read-only btrfs subvolume
+records none either, but nothing can be removed there.
+
 There must be one ordinary root-discovery pass and at most one ordinary
 planning traversal of each accepted target. Metadata and process rereads for
 guards are measured separately, not hidden to claim a single I/O operation. No
@@ -1395,6 +1405,11 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
   `member-link`, and `member-other-device`;
 - `unwitnessed-kind` (split debug information and build script run units among
   them), `no-output`, `shared-fingerprint`, and `run-group-cap`.
+
+A group that age selects is counted under one reason, the first of: the guard's
+lock files of its profile; `shared-fingerprint`; `unwitnessed-kind`;
+`no-output`; then the access-time class of its mount. A group that age leaves
+is not counted.
 
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns

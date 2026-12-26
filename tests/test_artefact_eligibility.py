@@ -99,7 +99,14 @@ def _shared(source: str, other: str) -> cabc.Callable[[trees.Records], None]:
     collections.abc.Callable[[trees.Records], None]
         The change.
     """
-    return lambda records: records.change(other, inode=records.found[source].inode)
+
+    def change(records: trees.Records) -> None:
+        """Share the inode, and count its names."""
+        inode = records.found[source].inode
+        records.change(source, nlink=2)
+        records.change(other, inode=inode, nlink=2)
+
+    return change
 
 
 def _without_a_lock(records: trees.Records) -> None:
