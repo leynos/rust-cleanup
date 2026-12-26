@@ -481,9 +481,19 @@ proof tooling: the selection is a sort, a filter, and a count.
 Every step is an edit and a test run. Each milestone is a commit. The replay is
 recorded with its old head and boundary before it starts.
 
-At the next replay onto a base that holds pull request 104, which sets the
-Hypothesis deadline once for the suite, remove the `deadline=None` from
-`test_the_preview_pass_plans_the_same_whole_targets`.
+EP-M3's output is on branch `roadmap-2-2-2-out`, from `3f0eb02`, over two
+commits borrowed from main unchanged:
+
+| On main                      | Copy on the branch | What it brings         |
+| ---------------------------- | ------------------ | ---------------------- |
+| `bc17fae` (pull request 101) | `55d5a16`          | `render.shown`         |
+| `697ffdd` (pull request 104) | `228b692`          | one Hypothesis profile |
+
+*Table 5: Borrowed commits.*
+
+They are not this task's. When the stack is replayed onto main, drop them with
+`git rebase --onto`, using `228b692` as the exclusive old boundary of the
+commits above them and `3f0eb02` as the head of the commits below.
 
 ## Interfaces and dependencies
 

@@ -201,7 +201,7 @@ def _swept(
     return dataclasses.replace(outcome, artefacts=None), said
 
 
-@settings(max_examples=40, deadline=None)
+@settings(max_examples=40)
 @given(
     targets=st.lists(
         st.tuples(st.booleans(), st.booleans(), st.sampled_from(_STATES)), max_size=4
