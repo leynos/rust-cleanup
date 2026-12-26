@@ -1,5 +1,9 @@
 """Contracts over the pure pressure decisions.
 
+Claims about the functions of ``rust_cleanup.pressure`` that choose a mode and
+what follows from it. ``scripts/verify_contracts.py``, behind
+``make verify-contracts``, searches them.
+
 Every annotated type is imported at run time: CrossHair silently skips a
 function whose annotations it cannot resolve. A configuration is built from
 integers, and the previous mode is named in the code, because symbolic
