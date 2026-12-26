@@ -20,7 +20,6 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.config import CleanupConfig
 
-_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86_400}
 # The largest number of seconds Python can turn into a float, which planning
 # does when it subtracts a cutoff from the clock.
 _LONGEST = 2**1024 - 2**970 - 1
@@ -50,15 +49,6 @@ def _load(
         path = Path(directory) / "config.toml"
         path.write_text(text, encoding="utf-8")
         return load_config(path, overrides)
-
-
-@example(amount=7, padding="")
-@given(amount=st.integers(1, 10**9), padding=st.sampled_from(["", "0", "000"]))
-def test_every_unit_has_its_own_scale(amount: int, padding: str) -> None:
-    """A day is 86,400 seconds and the older units keep their meaning."""
-    for unit, seconds in _SECONDS.items():
-        parsed = parse_duration(f"{padding}{amount}{unit}")
-        assert parsed == amount * seconds, f"{unit} was scaled wrongly"
 
 
 def test_seven_days_is_the_stated_number_of_seconds() -> None:

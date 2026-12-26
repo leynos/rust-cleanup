@@ -5,13 +5,18 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (2026-12-26, at `068eb02`, with the conditions in D9 to D14);
-in progress
+Status: COMPLETE (approved 2026-12-26 at `068eb02`, with the conditions in D9
+to D14; replayed and closed the same day)
 
 Branch: `roadmap-2-2-1`, a layer of a stack. It was cut from `255c763`, the
 accepted head of task 2.1.1, which sits on task 1.3.3 (`fefbda5`). It will be
 replayed above task 1.3.4 later. The boundary of this layer is therefore
 `255c763`, exclusive.
+
+On 2026-12-26 it was replayed, as local branch `roadmap-2-2-1-r1` and published
+as `roadmap-2-2-1`, onto `ace1a16`, the accepted end of task 2.1.1, which now
+sits above 1.3.4. The exclusive boundary of this layer is `ace1a16`; the old
+head was `cdbb613`.
 
 Roadmap item: `2.2.1` in `docs/roadmap.md`.
 
@@ -92,10 +97,17 @@ Stop and report to the team lead when any of these is reached.
 
 *Table 1: Estimates and limits, in lines.*
 
+The desk added one file during the work: `tests/test_cli_config_errors.py`, 30
+lines, for the over-long integer (see `Progress`).
+
+2026-12-26: `docs/verification-inventory.md` is also outside Table 1. It did
+not list these properties when the plan was drafted, and its test requires a
+row for each. Taken under the desk's rule for up to 20% over on files.
+
 - Scope: a change to any file not in Table 1 (other than this plan) needs
   approval.
 - Behaviour: an existing test must change its expectation, other than the three
-  named in `Plan of work`.
+  and the one approved later that are named in `Plan of work`.
 - Interface: a public name other than those in `Interfaces and dependencies`
   must change or be added.
 - Gates: a gate still fails after two attempts to fix it, or the duplication
@@ -104,10 +116,10 @@ Stop and report to the team lead when any of these is reached.
 ## Risks
 
 - Risk: the settings read as if partial cleanup already runs. Severity: high.
-  Likelihood: medium. Mitigation: both `--artefacts` and
-  `--artefact-stale-after` say "No effect yet" in their help; the users' guide
-  and the example file say the same; a test runs the command on a target with
-  long-unused artefacts and checks that they survive.
+  Likelihood: medium. Mitigation: all three options say "No effect yet" in
+  their help; the users' guide and the example file say the same; a test runs
+  the command on a target with long-unused artefacts and checks that they
+  survive.
 - Risk: the move of value validators out of `config_loading.py` changes an
   error message. Severity: medium. Likelihood: low. Mitigation: it is its own
   milestone, with no other change, and the present tests must pass unedited.
@@ -154,31 +166,38 @@ Stop and report to the team lead when any of these is reached.
   value keeps the last, as other repeated options do.
 - [x] (2026-12-26) EP-M3: users' guide, design §11.3, developers' guide, policy
   file, and example.
-- [ ] EP-M4: replay above 1.3.4, extend its properties, tick the roadmap.
+- [x] (2026-12-26) EP-M4: replayed onto `ace1a16` with no conflict; the range
+  diff shows all seven commits unchanged. The two properties of 1.3.4 cover `d`
+  and the artefact settings; the duplicate scale test left
+  `test_artefact_config.py`. The verification inventory has its rows (65
+  generated properties), and roadmap 2.2.1 is ticked. Ten planted faults were
+  each caught 3 of 3 times. The new precedence property first caught the file
+  outranking `--no-artefacts` only 2 of 3 times, so the value the command line
+  shadows is now always the opposite one.
 
 ## Surprises & discoveries
 
-- Observation: `rust_cleanup/config_loading.py` is exactly 400 lines.
-  Evidence: `wc -l`. Impact: nothing can be added to it until something moves
+- Observation: `rust_cleanup/config_loading.py` was exactly 400 lines.
+  Evidence: `wc -l`. Impact: nothing could be added to it until something moved
   out, hence EP-M0.
 - Observation: Cyclopts accepts `--artefacts=false` for a switch declared with
   no negative form, and returns `False`. Evidence: a probe against the locked
   Cyclopts; the same probe gave `True, True` for both switches together.
   Impact: the parser must decide both cases itself (D3, D4).
-- Observation: a duration with more than 4,300 digits raises `ValueError`, not
-  `ConfigError`, so the command prints a traceback and exits 1. Evidence:
+- Observation: a duration with more than 4,300 digits raised `ValueError`, not
+  `ConfigError`, so the command printed a traceback and exited 1. Evidence:
   `parse_duration("1" * 5000 + "s")`. Impact: D6.
 - Observation: the file also accepts a bare positive integer, meaning seconds,
   for the mode `stale_after` settings, although the users' guide asks for a
-  suffix. Evidence: `_override_duration`. Impact: unchanged for those; refused
+  suffix. Evidence: `duration_or_seconds`. Impact: unchanged for those; refused
   for the artefact age (D2).
-- Observation: the contracts already hold the policy type,
+- Observation: the contracts already held the policy type,
   `ArtefactPolicy(enabled=True, stale_after_days=2)`, and nine worked limit
-  cases that no code resolves yet. Impact: this task fills
+  cases that no code resolved. Impact: this task filled
   `CleanupConfig.artefacts` with that type and runs the nine cases through the
-  loader and the command.
-- Observation: `tests/test_combined_design.py` asserts that the proposed policy
-  file is refused. Impact: that assertion reverses here.
+  loader.
+- Observation: `tests/test_combined_design.py` asserted that the proposed
+  policy file was refused. Impact: that assertion is reversed here.
 
 ## Decision log
 
@@ -256,63 +275,69 @@ D1 to D8 were approved with the plan. D9 to D14 are the desk's conditions.
 
 ## Outcomes & retrospective
 
-None yet.
+The settings are accepted, checked, and documented, and have no effect until
+partial cleanup lands. Production and test files stayed within Table 1's
+limits. One behaviour of existing settings changed: an integer too long to read
+is a configuration error and no longer a traceback.
 
 ## Context and orientation
 
 Paths are relative to the repository root.
 
 - `rust_cleanup/config.py` holds the data model: `ConfigError`,
-  `RetentionPolicy`, `PressurePolicy`, `CleanupConfig`, `DEFAULT_CONFIG`, and
-  `parse_duration`, whose pattern accepts `s`, `m`, and `h`.
+  `RetentionPolicy`, `PressurePolicy`, `CleanupConfig`, `DEFAULT_CONFIG`,
+  `bounded_seconds`, and `parse_duration`, whose pattern accepts `s`, `m`, `h`,
+  and `d`.
 - `rust_cleanup/config_loading.py` reads the TOML file, overlays defaults, file
   values, then command-line values, and only then validates the merged
   settings. It also holds the XDG path helpers. It refuses unknown root and
   `[cleanup]` sections and unknown keys.
+- `rust_cleanup/config_values.py` checks single values and tables.
+- `rust_cleanup/artefact_config.py` resolves `[cleanup.artefacts]` and its
+  three options.
 - `rust_cleanup/scan_config.py` validates the `[scan]` table and is the pattern
   for a table with its own module.
 - `rust_cleanup/cli_arguments.py` owns the Cyclopts grammar. Each field of
   `PolicyOverrides` is named after its option, `None` means "not given", and
   `rust_cleanup/cli.py` passes the fields to `load_config` by name. Any field
-  that is not `None` conflicts with `--trust-output`, so the new switches must
-  default to `None`, not `False`.
+  that is not `None` conflicts with `--trust-output`, so the switches default to
+  `None`, not `False`.
 - `rust_cleanup/artefact_contracts.py` defines `ArtefactPolicy` and
-  `SECONDS_PER_DAY = 86_400`. It reads no file and needs no change.
+  `SECONDS_PER_DAY = 86_400`. It reads no file and did not change.
 - `docs/design/combined-sweep-cases.json` holds `limit_cases`: mode, mode TTL,
   command-line value, file value, and expected days.
-- `docs/design/artefact-policy-proposal.toml` is the proposed table.
+- `docs/design/artefact-policy-proposal.toml` shows the table.
 
 ## Plan of work
 
 ### EP-M0: move the value validators (no behaviour change)
 
-Create `rust_cleanup/config_values.py` with `require_table`, `duration_value`,
+Done. `rust_cleanup/config_values.py` took `require_table`, `duration_value`,
 `percent_value`, `duration_or_seconds`, and a new
-`reject_unknown_keys(table, allowed, where)`, moved from `config_loading.py`,
-which then imports them. The error texts stay exactly as they are. No test
-changes. Acceptance: all gates pass and `git diff` touches only the two modules.
+`reject_unknown_keys(table, allowed, where)` from `config_loading.py`, which
+imports those it uses. The error texts did not change, and no test did. Apart
+from this plan, the commit touches only the two modules.
 
 ### EP-M1: day durations and the artefact table
 
-Red first: write the tests of `INV-unit`, `INV-days`, `INV-mode`,
-`INV-precedence`, and the file half of `INV-fail-closed`, and watch them fail.
+Done. The tests of `INV-unit`, `INV-days`, `INV-mode`, `INV-precedence`, and
+the file half of `INV-fail-closed` were written first and seen to fail. Then:
 
-Then:
-
-1. In `config.py`, add `d` (86,400) to the pattern and the factors, turn a
+1. `config.py` gained `d` (86,400) in the pattern and the factors, turns a
    number too long to read, or a result over the bound of D9, into
-   `ConfigError`, apply the same bound to the bare integer in
-   `config_values.py`, name `d` in the error text, and add
-   `artefacts: ArtefactPolicy = DEFAULT_ARTEFACT_POLICY` to `CleanupConfig`.
-2. In a new `rust_cleanup/artefact_config.py`, add `artefact_policy`, which
-   takes the `[cleanup]` table and the command-line values. It validates the
-   file's table in full (D1), then each given command-line value, then applies
+   `ConfigError`, names `d` in the error text, and holds
+   `artefacts: ArtefactPolicy = DEFAULT_ARTEFACT_POLICY` in `CleanupConfig`.
+   `config_values.py` applies the same bound to the bare integer.
+2. A new `rust_cleanup/artefact_config.py` holds `artefact_policy`, which takes
+   the `[cleanup]` table and the command-line values. It validates the file's
+   table in full (D1), then each given command-line value, then applies
    precedence. Errors name their source, `[cleanup.artefacts] stale_after` or
    `--artefact-stale-after`, and for a wrong unit read, for example:
-   `artefact age '48h' must be a whole number of days such as 2d or 7d; shorter
-   units are refused because access times are only accurate to about a day`.
-3. In `config_loading.py`, exclude `artefacts` from the unknown-section check
-   and pass the policy to `CleanupConfig`.
+   `artefact age '48h' must be a whole number of days such as 2d or 7d; other
+   units and bare numbers are refused because access times are only accurate to
+   about a day`.
+3. `config_loading.py` excludes `artefacts` from the unknown-section check and
+   passes the policy to `CleanupConfig`.
 
 Existing tests that change expectation, the only ones allowed:
 `test_policy_file_shows_the_contract_defaults` (the file now loads and yields
@@ -324,9 +349,8 @@ because D5 accepts `10d`.
 
 ### EP-M2: the switches
 
-Red first: the tests in `tests/test_cli_artefacts.py` and the snapshot.
-
-Add to `PolicyOverrides`:
+Done, with the tests in `tests/test_cli_artefacts.py` and the snapshot written
+first. `PolicyOverrides` gained:
 
 | Field and option                                          | Help text                                                                                                |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -360,30 +384,31 @@ while disabled is still checked. The mode TTLs take no part.
 
 ### EP-M3: documents
 
+Done:
+
 - Users' guide: `d` in the duration paragraph; a short subsection on the
   artefact settings that opens with the fact that this release removes only
   whole targets; Table 3 in the user's terms; the three options in the command
   reference; the D1 difference in the paragraph on invalid values.
 - Design §11.3: the settings are accepted now and have no effect until partial
-  cleanup lands; record D1 to D4. §11.3 is otherwise unchanged.
-- Developers' guide: the new module, and the rule that a switch field defaults
-  to `None`.
-- `artefact-policy-proposal.toml`: replace "the current release does not accept"
-  with "accepted, and has no effect yet".
-- `examples/config.toml`: add the commented table with the same warning.
+  cleanup lands; it records D1 to D4 and the bound of D9.
+- Developers' guide: the loader's modules, and the rule that a switch field
+  defaults to `None`.
+- `artefact-policy-proposal.toml`: "accepted and checked", with no effect yet.
+- `examples/config.toml`: the commented table with the same warning.
 
 ### EP-M4: replay and close
 
 Replay the commits after `255c763` above the accepted 1.3.4 layer, run every
 gate, extend the two properties of 1.3.4 named below, and tick roadmap 2.2.1.
-If 1.3.4 is already below the base when implementation starts, the extensions
-move into EP-M1.
+Implementation started without 1.3.4 below it, so the extensions belong here.
 
 The extended properties of 1.3.4, both in `tests/test_config_properties.py`:
 
 - `test_each_larger_unit_is_sixty_of_the_next` gains `d`. A day is not sixty
   hours, so it is renamed `test_every_unit_has_its_own_scale`, with the literal
-  `"d": 86_400` in its table.
+  `"d": 86_400` in its table. `tests/test_artefact_config.py` already has a
+  test of that name and claim; keep one.
 - `test_the_command_line_outranks_the_file_and_the_file_the_defaults` gains the
   two artefact settings, with literal defaults `True` and `2`, and draws `d`
   among the mode durations.
@@ -436,13 +461,13 @@ read back from the code under test.
 
 *Table 5: Invariants.*
 
-Non-vacuity: each invariant must fail against a planted fault before it counts,
-run three times with the harness used for 1.3.4. The faults: scale `d` by
-3,600; accept `48h` for the artefact age; take the default limit from the
-selected mode's TTL; let the file outrank `--no-artefacts`; skip file
-validation when the command line supplies the value; load configuration after
-the sweep (for `INV-fail-closed`, make the loader's error a warning). No
-removal code exists for `INV-inert`, so its fault is a few planted lines in
+Non-vacuity: each invariant failed against a planted fault, three times in
+three, in a copy of the package, with the harness used for 1.3.4. The faults:
+scale `d` by 3,600; accept `48h` for the artefact age; take the default limit
+from the selected mode's TTL; let the file outrank `--no-artefacts`; skip file
+validation when the command line supplies the value; make the loader's error a
+warning, so that the sweep runs (`INV-fail-closed`); and drop the bound of D9.
+No removal code exists for `INV-inert`, so its fault is a few planted lines in
 `cli.py` that unlink the old files when the strategy is enabled.
 
 No proof tooling is warranted: the logic is a finite table and a linear unit
@@ -487,6 +512,8 @@ artefacts: bool | None
 no_artefacts: bool | None
 artefact_stale_after: str | None
 ```
+
+`config_values.py` offers the five helpers named in EP-M0.
 
 `load_config` keeps its signature. A library caller that passes both
 `artefacts` and `no_artefacts` gets `ConfigError`. No new dependency.
