@@ -50,3 +50,17 @@ def test_the_age_comparison_at_its_edges(
     decided = is_eligible(target, cutoff)
 
     assert decided is eligible, f"{last_activity} against {cutoff} gave {decided}"
+
+
+@pytest.mark.parametrize(
+    ("previous", "expected"),
+    [
+        pytest.param(Mode.NORMAL, Mode.NORMAL, id="unordered-at-entry"),
+        pytest.param(Mode.CRITICAL, Mode.PRESSURE, id="unordered-from-critical"),
+    ],
+)
+def test_an_unordered_usage_as_it_behaves_today(previous: Mode, expected: Mode) -> None:
+    """A record of what NaN does, not an endorsement: production cannot make one."""
+    decided = transition_mode(previous, float("nan"), DEFAULT_CONFIG)
+
+    assert decided is expected, f"{previous} at NaN gave {decided}"
