@@ -1236,17 +1236,19 @@ is known disabled or cannot be established; whole-target policy is unaffected.
 
 Establish atime capability once per mount that holds a candidate fingerprint
 directory, without opening fingerprint contents. This is a safety check, not an
-approval list. Open the fingerprint directory and read `mnt_id` from
-`/proc/self/fdinfo/<fd>`, then find the entry of `/proc/self/mountinfo` whose
-field 1, the mount ID, equals it. Exactly one entry must match. The key is not
-`st_dev`, which is shared by bind mounts and anonymous for btrfs subvolumes.
-Take the class from that entry's options (`noatime`, a per-mount `ro`, or a
-superblock `ro` is disabled, else `relatime` is coalesced, else strict) and
-again from `os.fstatvfs` on the same descriptor (`ST_NOATIME` or `ST_RDONLY` is
-disabled, else `ST_RELATIME` is coalesced, else strict). An entry of filesystem
-type `overlay` is not classed: a read renews no access time of a file held only
-in a lower layer, and no attempt is made to tell the layers apart. The result
-is:
+approval list, and its answer is meaningful only on the file system types the
+profile guard of section 11.6 accepts: a FUSE or network mount need not keep
+access times as its flags say. Open the fingerprint directory and read `mnt_id`
+from `/proc/self/fdinfo/<fd>`, then find the entry of `/proc/self/mountinfo`
+whose field 1, the mount ID, equals it. Exactly one entry must match. The key
+is not `st_dev`, which is shared by bind mounts and anonymous for btrfs
+subvolumes. Take the class from that entry's options (`noatime`, a per-mount
+`ro`, or a superblock `ro` is disabled, else `relatime` is coalesced, else
+strict) and again from `os.fstatvfs` on the same descriptor (`ST_NOATIME` or
+`ST_RDONLY` is disabled, else `ST_RELATIME` is coalesced, else strict). An
+entry of filesystem type `overlay` is not classed: a read renews no access time
+of a file held only in a lower layer, and no attempt is made to tell the layers
+apart. The result is:
 
 - `disabled` when both sources say disabled: preserve partial candidates and
   report it, so the user can remount read-write with `relatime` or

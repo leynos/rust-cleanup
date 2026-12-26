@@ -257,6 +257,8 @@ implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
   - Requires 2.1.2 and 2.2.1.
   - See
     [design §§11.5 and 11.8](design-doc.md#115-disjoint-planning-and-common-recovery).
+  - Known limit until the guard of 3.1.1 is connected: the preview may announce
+    a group on a file system type that the guard would refuse.
   - Success: a recent target can show old groups; a whole-target plan contains
     no descendants. Preview writes no payload or mode state, passes stable
     rendering snapshots, and cannot silently request an unavailable mutating
