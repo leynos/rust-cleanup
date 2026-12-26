@@ -353,11 +353,11 @@ Proposed, for approval.
   claimed; the classifier answers `unavailable` for every failure and closes
   its descriptor on every path; `EP-M2` leaves the fallback's whole-target
   result unchanged.
-- (2026-12-26) `EP-M1` is 232 production lines against a tolerance of 180,
-  and one configuration line against 0 (`mount-witness.yml` filters by path and
-  must name the new module). Both await a ruling. The excess is the docstrings
-  and examples of five public names; no behaviour was added to the test
-  classifier beyond one lookup per mount.
+- (2026-12-26) `EP-M1` limits widened to 240 production lines, 3 of
+  configuration, and 12 files; `EP-M2` to 10 of configuration. `EP-M1`'s
+  classifier must share the strict byte parser of `mount_table` rather than
+  keep a looser one. It ends at 267 production lines, above the 240, because
+  that reuse adds an entry record and its documented function there.
 - P5. A partial walk withholds every group of the target, not only those under
   the unread path. It is simpler to prove and only keeps more.
 
@@ -377,9 +377,8 @@ Proposed, for approval.
 
 - [x] (2026-12-26) Plan drafted.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
-- [ ] `EP-M1`: implemented and gated locally (2,031 passed, 513 skipped); the
-  image witnesses run only in hosted CI, on the pull request; two tolerance
-  exceptions await a ruling.
+- [x] (2026-12-26) `EP-M1`: implemented and gated locally (2,038 passed, 513
+  skipped); the image witnesses run only in hosted CI, on the pull request.
 - [ ] `EP-M2`.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
@@ -389,8 +388,12 @@ Proposed, for approval.
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
 treated as usable, parse errors escaping, a descriptor left open, no per-mount
-cache). Net lines: production 232, tests 108, documentation 5, configuration 1,
-10 files.
+cache). A second, looser parser of `mountinfo` was replaced by the one
+`mount_table` owns: an odd path of an unrelated mount made the looser one
+preserve everything with a misleading reason (four cases, red first). The path
+filter of `mount-witness.yml` names the three production files the change adds
+to what the witnesses depend on: the classifier and its two imports. Net lines:
+production 267, tests 165, documentation 5, configuration 3, 11 files.
 
 ## Conformance basis
 

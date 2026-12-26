@@ -5,6 +5,7 @@ import typing as typ
 
 from rust_cleanup import atime_mounts
 from rust_cleanup.atime_mounts import MOUNTINFO
+from rust_cleanup.mount_table import parse_mount_entries
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -28,8 +29,9 @@ def filesystem_type(directory: Path) -> str:
         wanted = atime_mounts.mount_id(descriptor)
     finally:
         os.close(descriptor)
-    found = atime_mounts.mount_entry(wanted, MOUNTINFO.read_text("utf-8"))
-    if found is None:
+    entries = parse_mount_entries(MOUNTINFO.read_bytes()) or ()
+    found = [entry for entry in entries if entry.mount_id == wanted]
+    if len(found) != 1:
         msg = f"no single mountinfo entry for mount {wanted}"
         raise ValueError(msg)
-    return found[found.index("-") + 1]
+    return found[0].filesystem_type.decode()
