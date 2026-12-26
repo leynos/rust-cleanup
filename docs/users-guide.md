@@ -845,13 +845,18 @@ directory before starting anything. It reads Cargo configuration from
 working directory, then applies command-line, environment, and workspace
 defaults. A `--config` it cannot read or decide, an unresolvable workspace, or
 an unavailable registry refuses the workload before it touches the tree.
-`--print-units` shows the resolved units without running anything.
+`--print-units` shows the resolved units without running anything. It writes
+each path's own bytes, one per line, so that a script gets the real path; a
+name holding a newline cannot be told apart in that format. The launcher's
+messages show such names with backslash escapes.
 
 Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the
 build, death by signal is reported as such, and the exit status, terminal, and
-open descriptors are the ones the workload would have had if started directly.
-An executable that cannot be found or run is reported as 127 or 126.
+open descriptors are the ones the workload would have had if started directly,
+except that a missing standard input, output, or error is `/dev/null`, so that
+a lease lock never takes its number. An executable that cannot be found or run
+is reported as 127 or 126.
 
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
@@ -997,6 +1002,10 @@ The reason is cut to 200 printable ASCII characters. The line holds no command
 line, but a reason can quote a configured path or alias name. The launcher
 creates the file and its directory, and does not rotate it. If it cannot write
 the line in full, it says so and runs the workload anyway.
+
+With standard error closed or unwritable, the launcher's messages are dropped,
+and are never sent to standard output. An unleased start still builds, and a
+refusal still exits 2.
 
 A held tree is not a reason to run unleased. The launcher still waits for a
 cleaner, including one whose registry it cannot otherwise use, and with

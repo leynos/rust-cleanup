@@ -306,8 +306,16 @@ Tests script the ports instead of patching module attributes.
   `RefusalClass` values, the bounded `refusal=<class>` line, the `--refusal-fd`
   argument check, and the lease-file collision check. `lease_workload.py` execs
   the workload and maps a start failure to its shell-style status.
-  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
-  shared by the marker and sidecar writers.
+  `lease_streams.py` owns the launcher's standard streams: it gives a missing
+  descriptor 0, 1, or 2 to the null device, keeps the three open across the
+  exec, writes diagnostics, and writes the `--print-units` bytes. `main` fills
+  the missing descriptors before it opens anything, because the next open takes
+  the lowest free number, and a lease lock opened as standard error would be
+  written into and released by the workload. `lease_refusal.py` and
+  `lease_workload.py` write through `lease_streams.write_diagnostic`, and
+  `lease_streams.py` depends on `render.py`. `atomic_publish.py` owns the
+  temporary-write and exclusive-link helpers shared by the marker and sidecar
+  writers.
 - `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
   directory, returning `None` only when the answer is a definite no.
   `mount_table.py` parses `mountinfo` bytes and performs no I/O;
@@ -370,8 +378,10 @@ Tests script the ports instead of patching module attributes.
   it for output that a script reads as a path, since the escapes are not
   reversible, nor for a path that is opened, compared or stored. A backslash in
   the text is left alone, for the reason in design section 7.3.
-  `observability.py` and `trust_output.py` depend on `render.py` for this.
-  `rust-cleanup-lease` does not use it yet.
+  `observability.py` and `trust_output.py` depend on `render.py` for this. The
+  messages of `rust-cleanup-lease` use it, through
+  `lease_streams.write_diagnostic`; `--print-units` does not, because scripts
+  read it, and writes each path's own bytes.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another

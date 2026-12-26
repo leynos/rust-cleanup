@@ -96,3 +96,5 @@ def _never_replace_the_test_process(monkeypatch: pytest.MonkeyPatch) -> None:
     from rust_cleanup import lease_workload
 
     monkeypatch.setattr(lease_workload, "replace_process", _run_as_child)
+    # The step before the exec rewires descriptors 0-2, which here are pytest's.
+    monkeypatch.setattr(lease_workload, "keep_standard_descriptors_open", lambda: None)

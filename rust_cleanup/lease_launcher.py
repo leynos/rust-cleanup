@@ -27,6 +27,7 @@ import contextlib
 import dataclasses
 import datetime as dt
 import os
+import sys
 import typing as typ
 from pathlib import Path
 
@@ -48,6 +49,7 @@ from rust_cleanup.lease_refusal import (
 )
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
+from rust_cleanup.lease_streams import fill_standard_descriptors, write_units
 from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
 from rust_cleanup.lease_workload import start_workload
 from rust_cleanup.reclaim import LeaseStatus
@@ -255,6 +257,7 @@ def main(
         A refusal or start-failure status. A started workload replaces this
         process, so its status is the process's own.
     """
+    fill_standard_descriptors()
     args = build_parser().parse_args(argv)
     command = command_words(args.command)
     channel = RefusalChannel(args.refusal_fd)
@@ -281,8 +284,9 @@ def main(
     except LeaseIdentityError as error:
         return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
     if args.print_units:
-        for unit in units:
-            print(unit)
+        # There is no stream to write to when descriptor 1 was closed.
+        if sys.stdout:
+            write_units(units, sys.stdout.buffer)
         return 0
     if not command:
         return _refuse(
