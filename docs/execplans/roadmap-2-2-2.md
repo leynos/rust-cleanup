@@ -5,14 +5,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (2026-12-26, at `4ac55d0`, D1 to D9) with five conditions,
-recorded as D10 to D14
+Status: COMPLETE (2026-12-26; accepted at `6545e50`). Approved at `4ac55d0` (D1
+to D9) with five conditions, recorded as D10 to D14.
 
-Branch: `roadmap-2-2-2`, a layer of a stack. It was cut from `cdbb613`, the
-accepted head of task 2.2.1, and replayed on 2026-12-26 above `cafe024`, the
-commit holding the contracts of task 2.1.2's EP-M3. The boundary of this layer
-is `cafe024`, exclusive. That base lacks 2.2.1, which EP-M2 needs: the stack
-takes its final order before then.
+Branch: `roadmap-2-2-2`, a layer of a stack, continued on `roadmap-2-2-2-out`.
+It was cut from `cdbb613`, the accepted head of task 2.2.1, replayed above
+`cafe024` (the contracts of task 2.1.2's EP-M3), and then above `126efc9`
+(2.1.2's EP-M4, over 2.2.1). The boundary of this layer is `126efc9`, exclusive.
 
 Roadmap item: `2.2.2` in `docs/roadmap.md`.
 
@@ -83,8 +82,10 @@ are wrapped above only for this document.
   `enabled = false`, the output is exactly today's.
 - At most one planning traversal of each target. A target planned for whole
   removal never yields a group.
-- A dry run writes no mode state and renews no access time of a fingerprint
-  file.
+- A dry run writes no mode state, and the preview writes no file in a target and
+  reads none of a group's files. Where admission has to read a fingerprint
+  record normally, as it did before this task, that record's access time is
+  renewed and its target is not examined.
 - Structured events carry no path, and this task adds no event or field (D5).
 - Two-value unpacking of `CleanupOutcome` and its target counters keep their
   meaning.
@@ -124,6 +125,12 @@ against the base after the replay.
 
 *Table 1: Estimates and limits, in lines.*
 
+Added by approval during EP-M4: `tests/preview_baseline.py`, limit 235, 185
+lines at the end. `render_artefacts.py` rose from 180 to 210 and the listing
+test from +110 to +170, each by approval. The borrowed commits of Table 5
+change other files, `render.py` (264 lines) among them; their lines do not
+count here.
+
 - Scope: a file not in Table 1, other than this plan, needs approval.
 - Behaviour: an existing assertion must change, other than the help snapshot
   and the three help lines.
@@ -136,8 +143,8 @@ against the base after the replay.
 
 - Risk: the preview reads as work done, or as a promise. Severity: high.
   Likelihood: medium. Mitigation: the heading says that nothing is removed by
-  this release; the words "removed", "deleted", and "freed" never describe a
-  group; "could" and "would keep" throughout; snapshot tests pin the words.
+  this release; no line says that a group was removed, deleted, or freed;
+  "could" and "would keep" throughout; snapshot tests pin the words.
 - Risk: groups of targets planned whole, the oldest of all, fill the run's
   group budget and hide the groups of kept targets. Severity: high. Likelihood:
   high if the inventory is assembled during the walk. Mitigation: a target
@@ -175,6 +182,8 @@ against the base after the replay.
 - [x] (2026-12-26) EP-M3: output, the real-run notice, and help. The preview is
   printed after today's lines, from `render_artefacts.py`.
 - [x] (2026-12-26) EP-M4: measurement, documents, roadmap checkbox.
+- [x] (2026-12-26) Accepted at `6545e50`. Plan read against the final code; a
+  dry-run test of a group's files added, five faults planted and caught.
 
 ## Surprises & discoveries
 
@@ -210,7 +219,7 @@ against the base after the replay.
 
 ## Decision log
 
-Proposals, for approval.
+D1 to D9 were approved with the plan; the rest were decided as recorded.
 
 - D1. Decision: the group plan is computed in planning, per filesystem, only in
   a dry run with the strategy enabled. For each filesystem the mode is chosen
@@ -325,9 +334,31 @@ Proposals, for approval.
   it, and the test's purpose, that telemetry never displaces the summary, is
   kept. Date/Author: 2026-12-26, desk.
 
+- D23. Decision: the preview is measured by its own script,
+  `tests/preview_baseline.py`, not by a subcommand or a changed generator of
+  `make baseline`. Rationale: the existing workload matches no group, and
+  changing it would break comparison with the recorded figures. Date/Author:
+  2026-12-26, desk.
+
 ## Outcomes & retrospective
 
-None yet.
+Delivered: a dry run lists what a later release could remove from the targets
+it keeps, and a real run is as it was. Nothing removes a group. The success
+criteria are met as Table 3 shows, within the limits of `Cost`.
+
+What review and measurement found that the tests first written did not:
+
+- The first EP-M2 changed whole-target results where usage could not be
+  measured. The comparison test drew only readable usage; it now draws every
+  state and compares the outcome, the warnings, and the probe questions.
+- That test also passed at first with nothing scanned, its roots being targets.
+  It now asserts the number found.
+- The interleaved measurement does not show the record bound in peak memory:
+  the records are small against the rest of the run, so the plan states the
+  traced figure and the arithmetic instead.
+- The read of this plan against the code, after acceptance, found two controls
+  and three planted faults claimed and not there. The dry-run test of files was
+  added and the faults planted.
 
 ## Context and orientation
 
@@ -335,9 +366,10 @@ None yet.
   `Planner.snapshot` (which walks every target once through `inventory_target`
   and keeps only the newest modification time), then plans and reclaims each
   filesystem.
-- `rust_cleanup/planning.py`: `Planner.plan` measures usage, chooses the mode,
-  and filters candidates by activity, build, Cargo lock, and lease; what
-  remains and is older than the cutoff is planned whole.
+- `rust_cleanup/planning.py`: `Planner.plan` measures usage and chooses the
+  mode (`open_plan`), then judges each candidate (`judge`), filtering
+  candidates by activity, build, Cargo lock, and lease; what remains and is
+  older than the cutoff is planned whole.
 - `rust_cleanup/reclamation.py` records a dry run's plan and deletes in a real
   one.
 - `rust_cleanup/render.py` prints; the library prints nothing.
@@ -353,10 +385,12 @@ None yet.
 
 ## Plan of work
 
+All five milestones are done.
+
 ### EP-M0: replay and agree
 
-Replay this branch above the accepted head of 2.1.2, record the boundary, and
-check `Interfaces` against the code. No other change.
+The branch was replayed above 2.1.2, the boundary recorded, and `Interfaces`
+checked against the code.
 
 ### EP-M1: selection
 
@@ -366,51 +400,45 @@ order (D10); `settle` applies the unit's state and returns the candidates and
 the preserved counts. `unit_batched` puts what the run budget kept into
 unit-batched order (design §11.5: groups by last use, target, profile, and
 hash; units by their first group), and `planned` makes the dispositions. A
-group kept for its locks uses no slot.
-
-Red first: the six `preview_cases` and handwritten ordering cases.
+group kept for its locks uses no slot. The tests take the six `preview_cases`
+and handwritten ordering cases.
 
 ### EP-M2: the preview pass
 
-Split `Planner.plan` into choosing the mode and judging one candidate, with no
-change in behaviour. `artefact_preview.py` offers the same `snapshot` and
-`plan` as `Planner`: `snapshot` groups resolved targets without walking them;
-`plan` follows D1 and returns the same `FilesystemPlan`. The sweep uses it when
-the run is a dry run and the policy is enabled. With an injected
-`activity_getter` it still runs but walks nothing (D17), so every kept target
-is reported as not examined. The outcome gains
+`Planner.plan` was split into `open_plan`, `judge`, and `record_verdicts`, with
+no change in behaviour. `artefact_preview.PreviewPlanner` offers the same
+`snapshot` and `plan` as `Planner`: `snapshot` groups resolved targets without
+walking them; `plan` follows D1 and returns the same `FilesystemPlan`. The
+sweep uses it when the run is a dry run and the policy is enabled. With an
+injected `activity_getter` it still runs but walks nothing (D17), so every kept
+target is reported as not examined. The outcome gained
 `artefacts: ArtefactPreview | None`.
-
-Red first: the listing counts, the whole-plan comparison, and the veto and
-budget tests. Add to EP-M1's ordering test the same hash in both layouts of one
-profile, which are two groups: nothing covers that last tie-break yet (asked at
-EP-M1's acceptance).
 
 ### EP-M3: output
 
 `render_artefacts.py` prints the block shown above from the outcome, after
-everything printed today. Reasons are fixed phrases, one for each
-`PreservationReason`, sorted by count, then phrase. `cli.py` prints the line of
-D3 and D14. Names go through `render.shown` (D11), from the branch
-`fix-unprintable-names`, which EP-M3 needs in its base. The three help texts
-change from "No effect yet in this release" to "Shown by --dry-run; no artefact
-is removed by this release".
-
-Red first: snapshots and literal-line tests.
+everything printed before. Reasons are fixed phrases, one for each
+`PreservationReason`, sorted by count, then phrase. `cli.py` calls the renderer
+(D21) and prints the line of D3 and D14. Each line goes through `render.shown`
+(D11), borrowed from main (Table 5). The three help texts changed from "No
+effect yet in this release": `--artefacts` and `--artefact-stale-after` say
+"Shown by --dry-run; no artefact is removed by this release", and
+`--no-artefacts` says "Remove only whole targets, and preview no artefacts;
+overrides the configuration file".
 
 ### EP-M4: measurement and documents
 
-Extend `make baseline`'s generator so that each target holds 40 units with
-hashed names, and add a dry-run measurement with and without the preview.
-Include one run whose candidates interleave many units, so that many units are
-open at once, and give its peak memory beside the ordinary run's. Update the
-users' guide, design §§11.3 and 11.8, the developers' guide, the example file,
-and the roadmap checkbox.
+`tests/preview_baseline.py` generates 300 targets of 40 units over 25 build
+trees and runs four cases (D23): the preview off; on; on with a veto at the end
+of each tree; and the same with the trees' targets interleaved on the command
+line, so that all trees are open at once. The users' guide, design §§11.3 and
+11.8, the developers' guide, the example file, the policy proposal, and the
+roadmap checkbox were updated.
 
 ## Cost
 
-Measured 2026-12-26 on this base: 300 generated targets of 250 files, on a
-32-CPU XFS machine at load average 34 to 37, five repeats each, CPU seconds
+Measured 2026-12-26 on the plan's base: 300 generated targets of 250 files, on
+a 32-CPU XFS machine at load average 34 to 37, five repeats each, CPU seconds
 because wall time on this host varies sevenfold (2.1.1's finding).
 
 | Figure (median)                              | Value  |
@@ -448,7 +476,8 @@ hook, which sees more events with the preview on.
 
 The limits hold: listings are equal (14,426 in every case), the preview takes
 1.76 times the CPU time, its peak is 9 MiB higher, and a real run of the
-default workload lists 1001 directories, as recorded before.
+default workload lists 1001 directories, as recorded before (checked once; the
+figure is not recorded again).
 
 The interleaved peak hardly differs because these records are small against the
 rest of the run. Traced with `tracemalloc` at the point of most records, 11,000
@@ -481,26 +510,30 @@ Expected values are written by hand from a tree the test builds, never computed
 by the code under test. Every claim that something does not happen has a
 control in the same test that shows it can.
 
-| Invariant      | Claim                                                                                                                | Control                                                                                                                            | Planted fault                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `INV-recent`   | A recent target's old groups are planned; its young ones are not.                                                    | The young group is planned when the age is made to include it.                                                                     | Judge groups by the target's activity.                                      |
-| `INV-disjoint` | No group of a target planned whole is planned or counted.                                                            | The same target, made recent, yields its groups.                                                                                   | Assemble before the whole decision.                                         |
-| `INV-veto`     | A unit with a whole target, a held or unknown lease, or a build plans none.                                          | The same unit, free, plans them.                                                                                                   | Ignore the unit's state.                                                    |
-| `INV-budget`   | Withheld and whole targets take no budget. A unit over 512 keeps its first 512; over the run limit, the oldest stay. | With lowered limits: a kept unit's groups survive older vetoed ones; a unit one over its limit; two full units over the run limit. | Offer before the veto; keep the newest of a unit; keep the newest of a run. |
-| `INV-names`    | A printed name stays on one line and never raises: a newline, an escape sequence, and bytes that are not UTF-8.      | A plain name prints as it is.                                                                                                      | Print the name unescaped.                                                   |
-| `INV-order`    | Unit-batched order; 512 a unit; lock shortfall uses no slot.                                                         | The preview cases.                                                                                                                 | Global order; count shortfalls against the cap.                             |
-| `INV-walk`     | One listing of each directory, preview or not.                                                                       | The probe counts listings, so a second walk shows.                                                                                 | Walk again to assemble.                                                     |
-| `INV-real-run` | A real run collects nothing and prints today's lines, plus D3 and D14 when asked.                                    | The dry run of the same tree does collect.                                                                                         | Collect whenever enabled.                                                   |
-| `INV-output`   | Today's lines are unchanged and first; `--no-artefacts` prints only them.                                            | With the preview, more lines follow.                                                                                               | Print the preview first.                                                    |
-| `INV-events`   | The same events and fields with the preview on or off; no path in any.                                               | The same paths appear on standard output.                                                                                          | Add a counter field to the sweep event.                                     |
-| `INV-no-write` | No state file, and no fingerprint access time moves.                                                                 | A plain read moves one on this mount, or the test fails in CI.                                                                     | Read a fingerprint file while assembling.                                   |
+| Invariant      | Claim                                                                                                                   | Control                                                                                                                 | Planted fault                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `INV-recent`   | A recent target's old groups are planned; its young ones are not.                                                       | The young group is planned when the age is made to include it.                                                          | Judge groups by the target's activity.                                      |
+| `INV-disjoint` | No group of a target planned whole is planned or counted.                                                               | The same target, made recent, yields its groups.                                                                        | Assemble before the whole decision.                                         |
+| `INV-veto`     | A unit with a whole target, a held or unknown lease, or a build plans none.                                             | For a lease or a build, the same unit, free, plans them.                                                                | Ignore the unit's state.                                                    |
+| `INV-budget`   | Withheld and whole targets take no budget. A unit over its limit keeps its oldest; over the run limit, the oldest stay. | Lowered limits: a kept group survives an older vetoed one and displaces a younger kept one; a unit over a limit of two. | Offer before the veto; keep the newest of a unit; keep the newest of a run. |
+| `INV-names`    | A printed name stays on one line and never raises: a newline, an escape sequence, and bytes that are not UTF-8.         | A plain name prints as it is (the verbose snapshot).                                                                    | Print the line unescaped.                                                   |
+| `INV-order`    | Unit-batched order; 512 a unit; lock shortfall uses no slot.                                                            | The preview cases.                                                                                                      | Global order; count shortfalls against the cap.                             |
+| `INV-walk`     | One listing of each directory, preview or not.                                                                          | The probe counts listings, so a second walk shows.                                                                      | Walk again to assemble.                                                     |
+| `INV-real-run` | A real run collects nothing and prints today's lines, plus D3 and D14 when asked.                                       | The dry run of the same tree does collect.                                                                              | Collect whenever enabled.                                                   |
+| `INV-output`   | Today's lines are unchanged and first; `--no-artefacts` prints only them.                                               | With the preview, more lines follow.                                                                                    | Print the preview first.                                                    |
+| `INV-events`   | The same events and fields with the preview on or off; no path in any.                                                  | Events are emitted; the mount test finds no path of the tree in them.                                                   | Add the preview's flag to a field of the sweep event.                       |
+| `INV-no-write` | No state file; no file of a group written or read.                                                                      | Reading one of the files afterwards shows in the same comparison.                                                       | Read, or touch, a group's files while assembling.                           |
 
 *Table 4: Invariants.*
 
-Each fault is planted in a copy of the package and must be caught three times
-in three. A test compares the whole targets planned by the preview pass and by
-the present planner on generated trees; it is not an oracle for groups. No
-proof tooling: the selection is a sort, a filter, and a count.
+Each planted fault was caught three times in three. They were planted in a copy
+of the package, except EP-M2's, which were planted in place and restored. The
+faults of `INV-names` and `INV-output`, the run limit's, and those of the
+dry-run test of files were planted after acceptance, when the read of this plan
+found them missing. The comparison test (`tests/test_planning_listings.py`)
+compares, with the preview on and off, the outcome apart from `artefacts`, the
+warnings, and the probe questions, on generated trees; it is not an oracle for
+groups. No proof tooling: the selection is a sort, a filter, and a count.
 
 ## Conformance basis
 
@@ -512,8 +545,8 @@ proof tooling: the selection is a sort, a filter, and a count.
 
 ## Idempotence and recovery
 
-Every step is an edit and a test run. Each milestone is a commit. The replay is
-recorded with its old head and boundary before it starts.
+Every step is an edit and a test run. Each milestone is a commit. Each replay
+was recorded with its old head and boundary before it started.
 
 EP-M3's output is on branch `roadmap-2-2-2-out`, from `3f0eb02`, over two
 commits borrowed from main unchanged:
@@ -531,10 +564,9 @@ commits above them and `3f0eb02` as the head of the commits below.
 
 ## Interfaces and dependencies
 
-Proposed to the owner of 2.1.2 on 2026-12-26. The desk has asked them to take
-it as written, with the change of D10: a budget offer then carries at most 512
-groups of one unit. EP-M1 may start on the commit that holds the contracts of
-2.1.2's EP-M3; EP-M2 waits for its EP-M4.
+Agreed with the owner of 2.1.2 on 2026-12-26, with the change of D10: a budget
+offer carries at most 512 groups of one unit. EP-M1 started on the commit that
+held the contracts of 2.1.2's EP-M3, and EP-M2 on its EP-M4.
 
 Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 
@@ -559,23 +591,23 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 
 ### Calls EP-M2 makes into 2.1.2
 
-Checked on 2026-12-26 against 2.1.2's EP-M4 and updated to 2d5e352, not yet
-accepted. The tests are to be written in `tests/test_artefact_preview.py`,
-through the sweep.
+Checked on 2026-12-26 against 2.1.2's EP-M4. The tests are in
+`tests/test_artefact_preview.py`, through the sweep, unless a row says
+otherwise.
 
-| Call or field                                                           | Test that shows it                                                                                          |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ArtefactCollector(target)` as `inventory_target`'s collector           | The probe lists each directory once, with the preview on or off (`INV-walk`).                               |
-| `collector.renewed`, set from `checker_for(..., on_normal_read=)`       | A fallback target whose no-atime open is refused is not examined, for that reason; its neighbour is.        |
-| `Invocation(now, policy, mounts)`, one `MountClassifier` a run          | A group at exactly the age limit is planned, one a second younger is not; each mount is looked up once.     |
-| `assemble(inventory, listing, invocation)`, for kept targets only       | A target planned whole is never assembled (`INV-disjoint`); an unreadable entry makes one not examined.     |
-| `unavailable`                                                           | `inventory-unavailable` and `atime-evidence-read-refused` are counted apart; the exit status is unchanged.  |
-| `groups`                                                                | An old group of a recent target is planned, with its `logical_bytes` as the estimate (`INV-recent`).        |
-| `preserved_groups`                                                      | A profile short of a lock counts its old groups only, and takes no place among the 512.                     |
-| `preserved`, `preserved_entries`                                        | A target with 70 unrecognized entries reports 70.                                                           |
-| `unusable_mounts`                                                       | A `noatime` table names the mount on standard output and in no event.                                       |
-| `GroupBudget(max_groups=...)`, `offer` per target of a settled unit     | A vetoed unit's older groups take no place; the oldest of two units stay (`INV-budget`).                    |
-| `finish()`: inventories in offer order, `run-group-cap` in their counts | The count of groups over the limit appears once: it is read from the returned counts, and `dropped` is not. |
+| Call or field                                                           | Test that shows it                                                                                                                           |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ArtefactCollector(target)` as `inventory_target`'s collector           | The probe lists each directory once, with the preview on or off (`INV-walk`, in the listing test).                                           |
+| `collector.renewed`, set from `checker_for(..., on_normal_read=)`       | A fallback target whose no-atime open is refused is not examined, for that reason; its neighbour is.                                         |
+| `Invocation(now, policy, mounts)`, one `MountClassifier` a run          | A group just over a day old is planned at an age of one day and not at the default. One lookup for each mount is tested with the classifier. |
+| `assemble(inventory, listing, invocation)`, for kept targets only       | A target planned whole is never assembled (`INV-disjoint`); an unreadable entry makes one not examined.                                      |
+| `unavailable`                                                           | `inventory-unavailable` and `atime-evidence-read-refused` are counted apart; the exit status is unchanged.                                   |
+| `groups`                                                                | An old group of a recent target is planned, with its `logical_bytes` as the estimate (`INV-recent`).                                         |
+| `preserved_groups`                                                      | A profile short of a lock counts its old group. That it takes no place is in the selection tests.                                            |
+| `preserved`, `preserved_entries`                                        | A target with 70 unrecognized entries reports 70.                                                                                            |
+| `unusable_mounts`                                                       | A `noatime` table gives the mount in the preview and in no event; the output snapshot prints it.                                             |
+| `GroupBudget(max_groups=...)`, `offer` per target of a settled unit     | A vetoed unit's older groups take no place; the oldest of two units stay (`INV-budget`).                                                     |
+| `finish()`: inventories in offer order, `run-group-cap` in their counts | The count of groups over the limit appears once: it is read from the returned counts, and `dropped` is not.                                  |
 
 *Table: what EP-M2 calls, and the test that would expose a mismatch.*
 
@@ -583,7 +615,7 @@ The preview offers the budget an inventory of its own for each target, holding
 only the settled candidates, so the counts `finish` returns for it are the run
 cap's alone and nothing is counted twice.
 
-The check found these, to be settled in this task:
+The check found these, and this task settled them:
 
 - `on_normal_read` receives the candidate as discovery spelt it, so the preview
   matches it to targets by canonical path; `_resolve_targets` moved to
@@ -593,19 +625,20 @@ The check found these, to be settled in this task:
   count for each reason, and `disabled_mounts` carries (mount, reason) pairs. A
   mount that cannot be located is given as the target.
 - "Targets not examined" needs a count for each of its two reasons.
-- EP-M3 needs phrases for `unwitnessed-kind`, `no-output`, and
+- EP-M3 wrote phrases for `unwitnessed-kind`, `no-output`, and
   `shared-fingerprint`.
 
 And one order for both: `GroupBudget` broke ties of last use differently from
-`order_key`. The key moves to `artefact_contracts.py`, as written here, and the
-budget uses it (desk, 2026-12-26). EP-M2 deletes `order_key` from
-`artefact_selection.py` and imports that one; EP-M1's ordering tests stay and
+`order_key`. The key moved to `artefact_contracts.py`, as written here, and the
+budget uses it (desk, 2026-12-26). EP-M2 deleted `order_key` from
+`artefact_selection.py` and imported that one; EP-M1's ordering tests stay and
 cover both. A reason is shown with one count, and the mounts it concerns are
 named beside it.
 
-Owned here: planning order, `artefact_selection`, `artefact_preview`,
-`OperationPlan`'s groups, `GroupDisposition`, `GroupCounts`, the rendering, and
-`CleanupOutcome.artefacts`:
+Owned here: planning order, `artefact_selection`, `artefact_preview`, the
+rendering, and `CleanupOutcome.artefacts`. The preview makes `GroupDisposition`
+records; it builds no `OperationPlan` and no `GroupCounts`, which wait for
+removal.
 
 ```python
 @dataclasses.dataclass(frozen=True, slots=True)
