@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`7cf6b4c`.
+`4ed56fb`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -50,8 +50,9 @@ lines.
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
-- Other tests: more than 90 net lines, and 130 more for the spread's tests
-  (D6).
+- Other tests: more than 225 net lines in all, of which the spread's tests no
+  more than 160 (D6). Raised on 2026-12-26 from 90, and 130 more for the
+  spread's tests, for the test that proves the `--claim` change.
 - `scripts/`: more than 200 net lines (raised from 45, which allowed for
   manifest entries only; D6).
 - Documentation: more than 80 net lines.
@@ -80,6 +81,11 @@ lines.
   at all 24 sizes; three seeded age comparisons each caught.
 - [x] (2026-12-26) `EP-M3` named examples, domains, gaps with fallbacks, the
   `diffbehavior` procedure, and the roadmap checkbox.
+- [x] (2026-12-26) Replayed onto the fixes to the runner (1.3.1 plan, D22). The
+  spread takes `--claim` and reads no `INPUT_` variable. On the replayed code
+  `make verify-contracts` confirmed 33 claims and `make spread-contracts` with
+  one `CLAIM` qualified it at 24 sizes; CrossHair's environment and arguments
+  are unchanged, so the whole spread was not repeated.
 
 ## Surprises & discoveries
 
@@ -91,9 +97,9 @@ lines.
 - `make spread-contracts` gave the same result as the script used before it:
   31 targets qualified at 24 sizes, in 545 s at load 21.
 
-Table: seeded faults, each run through `make verify-contracts` with
-`INPUT_SOURCE`, after a clean run; each exited 1 with a counterexample naming
-the claim.
+Table: seeded faults, each run against a copy of the tree after a clean run;
+each gave a counterexample naming the claim. The runner now takes that copy as
+`--source`, and only the script, not Make, exits 1 for it.
 
 | Fault                        | Claims refuted                                           | Example |
 | ---------------------------- | -------------------------------------------------------- | ------- |

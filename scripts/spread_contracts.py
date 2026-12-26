@@ -110,7 +110,8 @@ def spread(harnesses: tuple[Harness, ...], claims: list[str] | None) -> runner.O
     return runner.Outcome(worst, tuple(lines))
 
 
-app = cyclopts.App(config=cyclopts.config.Env("INPUT_", command=False))
+# No configuration from the environment, for the runner's reason.
+app = cyclopts.App()
 
 
 @app.default
