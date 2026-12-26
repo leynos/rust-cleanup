@@ -242,7 +242,7 @@ This step answers whether operators can understand the eventual mutation scope
 from one CLI invocation. It informs the destructive slice while keeping its
 implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
 
-- [ ] 2.2.1. Implement artefact configuration and CLI overrides with whole-day
+- [x] 2.2.1. Implement artefact configuration and CLI overrides with whole-day
   limits and additive day-duration parsing.
   - Requires 1.1.2, 1.3.4, and 2.1.1.
   - See
