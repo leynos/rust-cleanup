@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: IN PROGRESS (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`e574917`.
+`0a4c481`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -71,14 +71,29 @@ lines.
 ## Progress
 
 - [x] (2026-12-26) Draft.
-- [ ] `EP-M1` default-threshold table claims.
+- [x] (2026-12-26) `EP-M1` default-threshold table claims: confirmed five
+  times of five alone, and in a clean whole run (27 claims, 79 s, load 57).
 - [ ] `EP-M2` eligibility and special-timestamp claims.
 - [ ] `EP-M3` regression examples, domains, gaps, `diffbehavior` procedure,
   roadmap checkbox.
 
 ## Surprises & discoveries
 
-None yet.
+- Three of 1.3.1's pressure claims were not confirmed in five whole runs on
+  this branch and confirmed in later ones. The cause is unknown and is recorded
+  in the 1.3.1 plan. It does not involve the default-table claims.
+
+Table: seeded faults, each run through `make verify-contracts` with
+`INPUT_SOURCE`, after a clean run; each exited 1 with a counterexample naming
+the claim.
+
+| Fault                        | Claims refuted                                           | Example |
+| ---------------------------- | -------------------------------------------------------- | ------- |
+| pressure entry `>=` to `>`   | `entry_from_80_below_95`                                 | 80.0    |
+| critical entry `>=` to `>`   | `entry_from_95`, `pressure_from_95`                      | 95.0    |
+| pressure exit `<` to `<=`    | `pressure_from_75_below_95`, `critical_from_75_below_90` | 75.0    |
+| critical exit `>=` to `>`    | `critical_from_90`                                       | 90.0    |
+| default pressure exit 75, 74 | `pressure_below_75`, `critical_below_75`                 | 74.0    |
 
 ## Decision log
 
