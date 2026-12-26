@@ -152,7 +152,8 @@ Stop and report to the team lead when any of these is reached.
   the age; a configuration error that lets the sweep run; no upper bound; and
   old files removed from kept targets. A switch repeated with and without a
   value keeps the last, as other repeated options do.
-- [ ] EP-M3: documents and example.
+- [x] (2026-12-26) EP-M3: users' guide, design §11.3, developers' guide, policy
+  file, and example.
 - [ ] EP-M4: replay above 1.3.4, extend its properties, tick the roadmap.
 
 ## Surprises & discoveries
