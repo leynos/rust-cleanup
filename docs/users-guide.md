@@ -1249,7 +1249,7 @@ must tell the two apart.
 
 The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
 requires a directly invoked adapter and supervisor verified together against
-[the proposed contract](adr-002-process-lifetime-build-tree-leases.md#proposed-extension-for-supervised-writers).
+[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#proposed-extension-for-supervised-writers).
 Use only in isolated tests with a verified pin, a known output tree and
 contained uncached work. Never pass this option to Cargo, a legacy adapter, a
 shell or a shared cache. The launcher cannot identify an incompatible
@@ -1259,6 +1259,7 @@ Upgrade cleaners first so all participants respect pending links. Install the
 matching supervisor and adapter before enabling the option. To roll back, stop
 new launches, drain every writer and verify no pending links remain before
 restoring legacy cleaners. A crash can strand a `.pending` link. Keep cleanup
-blocked until an operator verifies all associated scopes and writers have
-ended. Remove only the reviewed pending link, never its lock. Legacy
-process-lifetime leases remain the default for participating processes.
+blocked even if the kernel lock is released. Wait until an operator verifies
+all associated scopes and writers have ended. Remove only the reviewed pending
+link, never its lock. Legacy process-lifetime leases remain the default for
+participating processes.

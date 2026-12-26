@@ -4,13 +4,14 @@ import contextlib
 import errno
 import fcntl
 import os
+import re
 import socket
 import time
 import typing as typ
 import uuid
 from pathlib import Path
 
-from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE
+from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE, listed_descriptors
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -19,6 +20,24 @@ OFFER = "BUILD_RESOURCE_LEASE_FDS"
 CONTROL = "BUILD_RESOURCE_LEASE_CONTROL"
 _MAX_LOCKS = 16
 _FIRST_FD = 3
+
+
+def marker_conflicts(environment: cabc.Mapping[str, str]) -> tuple[int, ...]:
+    """Collect possible lease and control numbers before reporting refusal.
+
+    Parse even malformed envelopes conservatively. No descriptor collected
+    here is trusted for custody or closed by the launcher.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Candidate aliases to exclude from refusal-marker writes.
+    """
+    fields = [environment.get(name, "") for name in (OFFER, CONTROL)]
+    numbers = re.findall(r"[0-9]+", ",".join(fields))
+    return listed_descriptors(environment) + listed_descriptors({
+        LEASE_FDS_VARIABLE: ",".join(numbers)
+    })
 
 
 def incompatible(environment: cabc.Mapping[str, str], *, strict: bool) -> bool:
