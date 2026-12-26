@@ -4,7 +4,8 @@
 is Cyclopts. The public exports in `__init__.py` preserve the imported API.
 `cli.py` implements the installed `rust-cleanup` command, and
 `cli_arguments.py` holds its Cyclopts grammar, imported only when a command
-runs.
+runs, and `cli_converters.py` the option types that must see every occurrence
+of an option.
 
 - `scan_config.py`, `scan_root_expressions.py`, `roots.py`, and `xdg.py` resolve
   configuration and scan roots.
