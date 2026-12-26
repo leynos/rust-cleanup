@@ -38,6 +38,10 @@ the command changes. A maintainer can see this by running `make test`, where
 new tests compare the new planning with a frozen copy of today's walk and count
 the directory listings.
 
+"Once" is about planning, not admission: a target admitted through the
+partial-output fallback is also surveyed by discovery, which lists it again, as
+before (design §11.4).
+
 This is the first production change of the combined-cleanup feature.
 
 ## Constraints
@@ -51,7 +55,16 @@ This is the first production change of the combined-cleanup feature.
   target.
 - A caller's injected `activity_getter` keeps working. No second walk of the
   host is made behind it (design §11.4).
-- No file content is opened by the inventory, so it cannot renew an access time.
+- The inventory opens no file of a target's build output, so it renews no access
+  time there. (Reworded 2026-12-26; this first said that no file content is
+  opened, which was too broad.) The one thing it reads, as the walk before it
+  did, is rust-cleanup's own holding marker, `.rust-cleanup-holding`, and only
+  in a directory whose name starts with `.rust-cleanup-removing-`, to tell
+  whether the directory is held content. No Cargo file is opened. A valid
+  holding directory is not offered to the collector; a half-marked one is
+  entered, so its marker is offered after that read. A read can only move an
+  access time forward, so whatever judges age by it keeps something longer and
+  never takes it for older.
 - No new dependency, no new command-line option, no change to a persisted
   format, and no change to reporting.
 - `rust_cleanup/sweep.py` is at the 400-line module limit and must not grow.
@@ -67,7 +80,7 @@ The comparison base is the tip of the task 1.3.3 layer this branch sits on,
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
 | Production    | `rust_cleanup/`                  | 180   |
-| Test code     | `tests/`                         | 1,000 |
+| Test code     | `tests/`                         | 1,101 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
 | Files         | all counted paths                | 17    |
@@ -78,6 +91,10 @@ review. Earlier tasks in this repository overran test limits repeatedly (1.1.2,
 1.2.1, and 1.2.2, the last from 1,800 to 2,600 lines), mostly from checks that
 review asked for, so the test limit is the generous one. Also stop and report
 when:
+
+On 2026-12-26 the tests of the first review round took the test code from 1,009
+to 1,101 lines, taken under the desk's standing rule that review work may pass
+a test limit by up to a fifth.
 
 - any existing test needs a changed assertion;
 - the new and frozen walks disagree on any tree for a reason other than the
@@ -163,6 +180,11 @@ task changes. `INV-decisions` below covers that method.
   One conflict, in `tests/planner_doubles.py`: its sweep double now takes a
   host, and passes it through `inventory_getter`. The two properties of this
   task gained rows in `docs/verification-inventory.md`.
+- [x] (2026-12-26) First review round: the access-time constraint reworded and
+  tested (the collecting walk opens only holding markers); a falsey injected
+  activity source now ignored by planning as by deletion; the collector's
+  "once" and the opening summary qualified. Against `0152338`: production 169
+  net lines, tests 1,101, documentation 29, 18 files.
 
 ## Surprises & discoveries
 
@@ -531,8 +553,9 @@ These are exercised by pytest; no BDD runner is added.
   those cases are run whatever is drawn. Planted fault: the planner reads the
   walk's time of the wrong target, or drops unknown.
 - `INV-adapter`. With an injected `activity_getter`, planning calls it once per
-  target, lists nothing in the target, and supplies no groups. Method:
-  examples, and the listing count.
+  target, lists nothing in the target, and supplies no groups. A falsey one is
+  ignored by planning and deletion alike. Method: examples, a sweep with a
+  falsey source, and the listing count.
 - `INV-revalidate`. An unchanged old target is deleted, with production defaults
   for both reads. Method: one real sweep over a temporary target. Planted
   fault: the planning value is rounded.
