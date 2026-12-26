@@ -8,7 +8,13 @@
 #     "z3-solver==5.5.0.0",
 # ]
 # ///
-"""Qualify contracts: see "When a claim counts" in the developers' guide."""
+"""Qualify contracts by searching each at many sizes of environment.
+
+A claim confirmed once may not be confirmed again with another number of
+variables, so ``make spread-contracts`` runs this before a claim is relied on:
+see "When a claim counts" in the developers' guide. It exits as
+``scripts/verify_contracts.py`` does, and searches with that runner.
+"""
 
 import concurrent.futures
 import dataclasses
