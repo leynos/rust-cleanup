@@ -152,6 +152,19 @@ def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
     return MountClass(listed)
 
 
+def _point(wanted: int, mountinfo: bytes) -> Path | None:
+    """Find where one mount is mounted.
+
+    Returns
+    -------
+    Path | None
+        Its mount point, if one entry of a readable table names it.
+    """
+    entries = parse_mount_entries(mountinfo) or ()
+    points = [entry.point for entry in entries if entry.mount_id == wanted]
+    return Path(os.fsdecode(points[0])) if len(points) == 1 else None
+
+
 class MountClassifier:
     """Class directories, looking each mount up once.
 
@@ -166,10 +179,10 @@ class MountClassifier:
 
     def __init__(self) -> None:
         """Start with no mount looked up."""
-        self._known: dict[int, MountClass] = {}
+        self._known: dict[int, tuple[MountClass, Path | None]] = {}
 
     def classify(self, directory: Path) -> MountClass:
-        """Class the mount that holds a directory.
+        """Class the mount that holds a directory, as :meth:`locate` does.
 
         Parameters
         ----------
@@ -182,6 +195,21 @@ class MountClassifier:
             ``unavailable`` with ``atime-unreadable`` for any failure to open,
             read, or parse; nothing is raised for one.
         """
+        return self.locate(directory)[0]
+
+    def locate(self, directory: Path) -> tuple[MountClass, Path | None]:
+        """Class the mount that holds a directory, and say where it is mounted.
+
+        Parameters
+        ----------
+        directory : pathlib.Path
+            As :meth:`classify` takes it.
+
+        Returns
+        -------
+        tuple[MountClass, pathlib.Path | None]
+            The class, and the mount point when one entry names the mount.
+        """
         try:
             descriptor = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
@@ -189,15 +217,15 @@ class MountClassifier:
             finally:
                 os.close(descriptor)
         except OSError, ValueError, IndexError:
-            return _UNREADABLE
+            return _UNREADABLE, None
 
-    def _classify_descriptor(self, descriptor: int) -> MountClass:
+    def _classify_descriptor(self, descriptor: int) -> tuple[MountClass, Path | None]:
         """Look up the mount of an open directory, unless it is known.
 
         Returns
         -------
-        MountClass
-            What the two sources give.
+        tuple[MountClass, pathlib.Path | None]
+            What the two sources give, and the mount point.
         """
         wanted = mount_id(descriptor)
         if wanted not in self._known:
@@ -206,5 +234,6 @@ class MountClassifier:
             # under it can leave this mount unseen or seen twice, which gives
             # "unmatched" and keeps. There, a mount unseen would be deleted into.
             table = MOUNTINFO.read_bytes()
-            self._known[wanted] = classify_sources(wanted, table, flags)
+            found = classify_sources(wanted, table, flags)
+            self._known[wanted] = found, _point(wanted, table)
         return self._known[wanted]
