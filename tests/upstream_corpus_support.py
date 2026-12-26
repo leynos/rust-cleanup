@@ -111,7 +111,7 @@ def selected_from(device: int, members: cabc.Iterable[Member], now: float) -> se
     policy = contracts.ArtefactPolicy(stale_after_days=CORPUS["stale_after_days"])
     return {
         root
-        for listing in find_groups(device, members).listings
+        for listing in find_groups(device, members, partial=False).listings
         if contracts.is_artefact_eligible(manifest_of(listing).use, now, policy)
         for root in listing.roots
     }
