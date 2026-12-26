@@ -167,16 +167,28 @@ def environment(search_path: str, launch: crosshair_process.Launch) -> dict[str,
     return passed | FIXED | {"PYTHONPATH": search_path}
 
 
-def _check_arguments(name: str, *options: str) -> tuple[str, ...]:
-    """Build the arguments of ``crosshair check`` over a module or a function.
+def search_path(harness: Harness | ParsedHarness, source: Path) -> str:
+    """Give the ``PYTHONPATH`` of a search over ``harness``.
+
+    Returns
+    -------
+    str
+        The production source, then the harness's own directory.
+    """
+    return os.pathsep.join((str(source), str(harness.path.parent)))
+
+
+def claim_arguments(name: str, *options: str) -> tuple[str, ...]:
+    """Give the ``crosshair`` arguments that check ``name``.
 
     Returns
     -------
     tuple[str, ...]
-        The arguments.
+        The arguments, with the budgets of a claim unless options are given.
     """
     limit = f"--per_path_timeout={PER_PATH}"
-    return ("check", *options, limit, "--analysis_kind=PEP316", name)
+    chosen = options or ("--report_all", _BUDGET)
+    return ("check", *chosen, limit, "--analysis_kind=PEP316", name)
 
 
 def _commands(
@@ -191,9 +203,9 @@ def _commands(
         function, by ``module.function``.
     """
     module = harness.path.stem
-    listing = _check_arguments(module, "--list_targets", "--json")
+    listing = claim_arguments(module, "--list_targets", "--json")
     names = (f"{module}.{target.function}" for target in harness.targets)
-    checks = {name: _check_arguments(name, "--report_all", _BUDGET) for name in names}
+    checks = {name: claim_arguments(name) for name in names}
     return listing, checks
 
 
@@ -231,9 +243,8 @@ def _search(
         The verdict and report line for each postcondition's source line, and
         a line for each target whose search gave none.
     """
-    search_path = os.pathsep.join((str(source), str(harness.path.parent)))
     setting = crosshair_process.Setting(
-        source, environment(search_path, launch), deadline
+        source, environment(search_path(harness, source), launch), deadline
     )
     run_one = functools.partial(
         crosshair_process.run_crosshair, setting=setting, launch=launch
