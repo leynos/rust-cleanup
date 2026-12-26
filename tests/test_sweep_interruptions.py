@@ -175,14 +175,15 @@ def _named(
     Returns
     -------
     _Sweep
-        Critical by default; the first target is offered first.
+        Critical by default. The first target is the older, past every cutoff
+        as the second is, so it is offered first.
     """
     old = facts_of.NOW - 1_000_000
     return _Sweep(
         DEFAULT_CONFIG,
         {
             facts_of.target(0, 0): facts_of.Facts(old, fails=older_fails),
-            facts_of.target(0, 1): facts_of.Facts(old),
+            facts_of.target(0, 1): facts_of.Facts(old + 1000),
         },
         ([], []),
         facts_of.Script(
@@ -204,6 +205,14 @@ def _named(
             "a failed removal followed by another attempt",
         ),
         (_named(readings=(10.0, None)), "a removal"),
+    ],
+    ids=[
+        "late-build",
+        "failed-removal",
+        "failed-reread",
+        "recovery",
+        "normal-older-fails",
+        "normal-no-reread",
     ],
 )
 def test_named_history(sweep: _Sweep, expected: str) -> None:
