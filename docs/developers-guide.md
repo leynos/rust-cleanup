@@ -628,9 +628,12 @@ whose access times kept a group, for a person to act on.
 
 In a dry run with the strategy enabled the sweep plans through
 `artefact_preview.PreviewPlanner`, which plans whole targets as `Planner` does
-and collects groups on the same walk. `artefact_selection` settles a reclaim
-unit's state and orders what the run's budget keeps, and `render_artefacts`
-prints the result. A new `PreservationReason` needs a phrase there, or
+and collects groups on the same walk; it judges candidates with
+`Planner.open_plan`, `Planner.judge`, and `planning.record_verdicts`.
+`artefact_selection` settles a reclaim unit's state, keeps each unit's groups
+together (`unit_batched`), and records what the run's budget keeps (`planned`).
+`render_artefacts.render_preview` prints the result, and requires the keyword
+`verbose`. A new `PreservationReason` needs a phrase there, or
 `tests/test_artefact_preview_output.py` fails.
 
 ### Selection and pressure properties
