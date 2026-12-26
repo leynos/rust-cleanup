@@ -11,6 +11,7 @@ The magic constants are duplicated here rather than imported, so a change to
 the production constant cannot make both sides agree by construction.
 """
 
+import functools
 import json
 import os
 import typing as typ
@@ -39,16 +40,20 @@ from rust_cleanup.cargo_artefacts import (
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+# These cases are about what counts as evidence, so renewals are discarded.
+has_record = functools.partial(
+    cargo_artefacts.has_fingerprint_record, on_atime_renewed=lambda: None
+)
+families_of = functools.partial(profile_families, on_atime_renewed=lambda: None)
+
 
 def test_a_fingerprint_record_is_recognized_by_its_keys(tmp_path: Path) -> None:
     """A fingerprint record is accepted only when every Cargo key is present."""
     profile = tmp_path / "debug"
     write_fingerprint_record(profile)
 
-    assert cargo_artefacts.has_fingerprint_record(profile), (
-        "a valid fingerprint record was not recognized"
-    )
-    assert profile_families(profile) == {FAMILY_FINGERPRINT}, (
+    assert has_record(profile), "a valid fingerprint record was not recognized"
+    assert families_of(profile) == {FAMILY_FINGERPRINT}, (
         "the fingerprint family was not the only family found"
     )
 
@@ -74,9 +79,7 @@ def test_a_fingerprint_record_missing_a_key_is_not_evidence(
     }
     (record_dir / "lib-demo.json").write_text(json.dumps(document))
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
-        f"a record without {missing!r} was accepted"
-    )
+    assert not has_record(profile), f"a record without {missing!r} was accepted"
 
 
 def test_a_truncated_fingerprint_record_is_not_evidence(tmp_path: Path) -> None:
@@ -86,9 +89,7 @@ def test_a_truncated_fingerprint_record_is_not_evidence(tmp_path: Path) -> None:
 
     record.write_text(record.read_text()[:20], encoding="utf-8")
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
-        "a truncated fingerprint record was accepted"
-    )
+    assert not has_record(profile), "a truncated fingerprint record was accepted"
 
 
 def test_a_rustc_metadata_file_is_recognized_by_its_magic(tmp_path: Path) -> None:
@@ -99,7 +100,7 @@ def test_a_rustc_metadata_file_is_recognized_by_its_magic(tmp_path: Path) -> Non
     assert cargo_artefacts.has_rustc_output(profile), (
         "a real rustc metadata file was not recognized"
     )
-    assert profile_families(profile) == {FAMILY_RUSTC_OUTPUT}, (
+    assert families_of(profile) == {FAMILY_RUSTC_OUTPUT}, (
         "the metadata family was not the only family found"
     )
 
@@ -169,7 +170,7 @@ def test_an_incremental_session_is_recognized_by_the_cache_magic(
     assert cargo_artefacts.has_incremental_session(profile), (
         "a real incremental session was not recognized"
     )
-    assert profile_families(profile) == {FAMILY_INCREMENTAL}, (
+    assert families_of(profile) == {FAMILY_INCREMENTAL}, (
         "the incremental family was not the only family found"
     )
 
@@ -207,7 +208,7 @@ def test_a_generic_lookalike_profile_has_no_families(tmp_path: Path) -> None:
         (profile / name).mkdir(parents=True)
     (profile / "deps" / "notes.txt").write_text("source, not output", encoding="utf-8")
 
-    assert profile_families(profile) == frozenset(), (
+    assert families_of(profile) == frozenset(), (
         "a generic lookalike supplied Cargo evidence"
     )
 
@@ -217,9 +218,7 @@ def test_absent_subdirectories_contribute_no_families(tmp_path: Path) -> None:
     profile = tmp_path / "debug"
     profile.mkdir()
 
-    assert profile_families(profile) == frozenset(), (
-        "an empty profile supplied evidence"
-    )
+    assert families_of(profile) == frozenset(), "an empty profile supplied evidence"
 
 
 def test_two_families_in_one_profile_are_both_reported(tmp_path: Path) -> None:
@@ -228,7 +227,7 @@ def test_two_families_in_one_profile_are_both_reported(tmp_path: Path) -> None:
     write_fingerprint_record(profile)
     write_rmeta(profile)
 
-    assert profile_families(profile) == {
+    assert families_of(profile) == {
         FAMILY_FINGERPRINT,
         FAMILY_RUSTC_OUTPUT,
     }, "both families in one profile were not reported"
@@ -243,9 +242,7 @@ def test_a_symlinked_record_file_is_not_followed(tmp_path: Path) -> None:
     record_dir.mkdir(parents=True)
     (record_dir / "lib-demo.json").symlink_to(outside)
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
-        "a symlinked fingerprint record supplied evidence"
-    )
+    assert not has_record(profile), "a symlinked fingerprint record supplied evidence"
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses file permission bits")
@@ -263,9 +260,7 @@ def test_an_unreadable_record_supplies_no_evidence_but_an_unlistable_one_raises(
     record = write_fingerprint_record(profile)
     record.chmod(0o000)
     try:
-        assert not cargo_artefacts.has_fingerprint_record(profile), (
-            "an unreadable record supplied evidence"
-        )
+        assert not has_record(profile), "an unreadable record supplied evidence"
     finally:
         record.chmod(0o600)
 
@@ -273,7 +268,7 @@ def test_an_unreadable_record_supplies_no_evidence_but_an_unlistable_one_raises(
     record_dir.chmod(0o000)
     try:
         with pytest.raises(PermissionError):
-            cargo_artefacts.has_fingerprint_record(profile)
+            has_record(profile)
     finally:
         record_dir.chmod(0o700)
 
@@ -312,9 +307,7 @@ def test_a_deeply_nested_fingerprint_document_is_rejected(tmp_path: Path) -> Non
     nested = "[" * 100_000 + "]" * 100_000
     (record_dir / "lib-demo.json").write_text(nested, encoding="utf-8")
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
-        "a deeply nested document was accepted"
-    )
+    assert not has_record(profile), "a deeply nested document was accepted"
 
 
 def test_an_empty_fingerprint_document_is_not_evidence() -> None:
@@ -347,9 +340,7 @@ def test_a_record_exactly_at_the_cap_is_accepted(tmp_path: Path) -> None:
     padding = " " * (cargo_artefacts.MAX_FINGERPRINT_BYTES - len(base))
     (record_dir / "lib-demo.json").write_text(base + padding, encoding="utf-8")
 
-    assert cargo_artefacts.has_fingerprint_record(profile), (
-        "a record exactly at the cap was rejected"
-    )
+    assert has_record(profile), "a record exactly at the cap was rejected"
 
 
 def test_a_record_over_the_cap_is_rejected(tmp_path: Path) -> None:
@@ -361,6 +352,4 @@ def test_a_record_over_the_cap_is_rejected(tmp_path: Path) -> None:
     padding = " " * (cargo_artefacts.MAX_FINGERPRINT_BYTES - len(base) + 1)
     (record_dir / "lib-demo.json").write_text(base + padding, encoding="utf-8")
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
-        "an over-cap record was accepted"
-    )
+    assert not has_record(profile), "an over-cap record was accepted"
