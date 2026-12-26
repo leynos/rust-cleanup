@@ -130,7 +130,8 @@ under review, so the runner and its tests carry about 30% contingency.
 - [x] (2026-12-25) Plan approved by the desk; `origin/main` `07d81e9` merged.
 - [x] (2026-12-25) `EP-M1` pinned tooling and a runner that cannot pass
   vacuously.
-- [ ] `EP-M2` qualified contracts for the six targets, with budgets.
+- [x] (2026-12-26) `EP-M2` qualified contracts for the six targets, with
+  budgets.
 - [ ] `EP-M3` inventory document, guides, design section 9.1, roadmap checkbox.
 
 ## Surprises & discoveries
@@ -178,6 +179,16 @@ All from trials on 2026-12-25 with the versions above, against `a83bf20`.
   the behaviour is right, the branch and docstrings are stale, and seven
   surviving mutants sit in it. This task changes no production code.
 
+- Observation: a claim confirmed alone may not be confirmed when its module is
+  searched in one process. Evidence: `below_entry_from_normal` confirmed five
+  times of five on its own and none of five in whole runs; one of those runs,
+  233 s against about 110 s, lost two more claims. With one process per target,
+  five whole runs of five confirmed all 18 required claims in 47 to 57 s at
+  load 36 to 59 on 32 cores. Impact: D15. That CrossHair's choice of float
+  model carries between claims is the likely cause and is not proven.
+- Observation: a `crosshair` that could not be started ended the runner in a
+  traceback with exit status 1, which means "counterexample". It is found by a
+  test now and exits 2.
 - Observation: CrossHair reports "Unable to meet precondition" at the line of
   the precondition, not of the postcondition. Evidence: the first real run
   exited 2 on the control with an unsatisfiable precondition, because the
@@ -300,6 +311,31 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   lines before the inventory test, and the tests that would have to go (hung
   solver, spent run limit, pin drift) are what stops the runner passing without
   evidence. Date/Author: 2026-12-25, desk.
+
+- D15. Decision: the runner searches each target in a CrossHair process of its
+  own, listing targets once per module. Rationale: the whole-module results
+  above; qualification holds only under the conditions it was measured in. No
+  budget was raised and no claim changed. Date/Author: 2026-12-26, implementer.
+
+### Qualification record
+
+Every required claim was confirmed five times of five at 60 CPU seconds, alone
+on 2026-12-25 and 2026-12-26 (load 10 to 98 on 32 cores; 0.4 to 6.5 CPU seconds
+each), and then in five whole runs. No claim passed narrowly: the largest used
+about a ninth of its budget. The hosted workflow has not yet been run.
+
+Table: seeded faults, each refuted with exit status 1.
+
+| Fault (`>=` or `<` weakened) | Refuted claim                                   | Counterexample    |
+| ---------------------------- | ----------------------------------------------- | ----------------- |
+| critical entry, `>=` to `>`  | critical at watermark, and entry from two modes | usage equal to ce |
+| pressure entry, `>=` to `>`  | `initial_is_not_normal_at_watermark`            | usage 1.0, pe 1   |
+| eligibility, `<` to `<=`     | `eligibility_of_special_ages`, equal age        | `(0.0, 0.0)`      |
+| recovery, `<` to `<=`        | `recovery_needs_a_reading`                      | usage 0, mark 0   |
+
+The claims that confirm only when split, with their unsplit results, are listed
+in the developers' guide. The unsplit result for entry into critical at the
+start was measured in a whole-module run, before D15.
 
 ## Outcomes & retrospective
 
