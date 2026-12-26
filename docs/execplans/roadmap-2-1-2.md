@@ -5,8 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` and `EP-M2` complete on this layer; `EP-M3` and
-`EP-M4` follow)
+Status: IN PROGRESS (`EP-M1` to `EP-M3` complete on this layer; `EP-M4` follows)
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
 branch has since been replayed above the final 2.2.1 (`0d17701`), which is the
@@ -442,17 +441,27 @@ found by the tests and fixed: a link or other device at a hashed `build` entry
 kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
 400 bytes retained (`tracemalloc`, 20,000 members). Net lines after review:
-production 786 against 820, tests 895, documentation 15, configuration 1, 18
+production 786 against 820, tests 907, documentation 15, configuration 1, 18
 files against 17. The excess is docstrings and examples over the public names
 of three new modules.
+
+Read through on 2026-12-26: three faults that the verification plan names and
+no record showed were planted on `EP-M3`, and each fails a test: joining hashes
+across profiles (4 tests), taking last use from the first listing only (3), and
+taking the oldest fingerprint (3). The collector faults below were planted
+again with the same results. Record: `readthrough-faults.txt`.
 
 Review of `EP-M3` then found two defects, both fixed. The collector dropped
 skipped names under a hashed member at a profile (red first on the
 real-directory property), and `is_profile` took any unit name. Planted on that
 property, dropping each of the six names inside a member fails it, as does
 removing `.fingerprint` or `build` from the containers; removing `deps` or
-`native` does not, since their members carry a hash and the hashed-name rule
-keeps them. The on-disk read witness now fails, not skips, on a hosted runner.
+`native` did not, and was taken to be harmless. It is not: under a target
+triple the collector then drops what that directory holds, and a group comes
+out without it. The property compared a group only with what lay under the
+roots it had listed. It now requires every written member to be listed, and
+removing any of the four fails it. The on-disk read witness now fails, not
+skips, on a hosted runner.
 
 `EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
 `requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
@@ -498,9 +507,10 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
   groups, and nothing under a nested target root is a member. Hypothesis over
   `artefact_trees`, both layouts and mixed; a second property over real
   directories walks containers and skipped names inside members and compares
-  each group with an independent listing of its roots; events require each
-  class of entry to be drawn, and random data alone must find the planted
-  faults (follow a link, group an orphan, cross a nested root).
+  each group with an independent listing of its roots and requires every
+  written member to be listed; events require each class of entry to be drawn,
+  and random data alone must find the planted faults (follow a link, group an
+  orphan, cross a nested root).
 - `INV-manifest` (M3): a group's digest equals that of an independent `lstat`
   listing of its members and descendants; reading a fingerprint file leaves the
   digest equal and moves last use (shown on records, and on disk after a
