@@ -149,10 +149,10 @@ to `fallback_git.py`, a small adapter of its own.
 
 Acceptance: a dry run over a fallback-admitted target leaves every fingerprint
 access time unchanged, except that of a file with another name, whose group is
-kept, on a mount where a plain read moves
-them (the test skips otherwise, and the control shows the plain read does); with
-`os.open` made to refuse the flag, the callback is given the target. Roadmap
-1.2.3 stays open until the mount witness confirms it.
+kept, on a mount where a plain read moves them (the test skips otherwise, and
+the control shows the plain read does); with `os.open` made to refuse the flag,
+the callback is given the target. Roadmap 1.2.3 stays open until the mount
+witness confirms it.
 
 ### `EP-M3` Profiles, groups, and their listings
 
@@ -558,14 +558,14 @@ Proposed, for approval.
   lines; on 2026-12-26 the desk granted up to 520 for review repairs.
 - (2026-12-26) Second review of `EP-M4` (`rc-112-execplan-2`), ruled at the
   desk. A plain read through a file's other name stays: it sets the access time
-  to the moment of the read, so once that name goes the group is kept for a full
-  age limit from then. The acceptance wording says so, and a case shows it over
-  records. Where the mount is `relatime`, a future time is not moved at all,
-  and the group is kept longer still. The budget now charges each profile name
-  once for each target; `preserves` and `MountClass` moved to the vocabulary;
-  the assembler asks through two protocols. `target / directory` stays outside
-  the port, and the sizer is not injected. The desk granted up to 580
-  production lines, 1,350 test lines, and two more files.
+  to the moment of the read, so once that name goes the group is kept for a
+  full age limit from then. The acceptance wording says so, and a case shows it
+  over records. Where the mount is `relatime`, a future time is not moved at
+  all, and the group is kept longer still. The budget now charges each profile
+  name once for each target; `preserves` and `MountClass` moved to the
+  vocabulary; the assembler asks through two protocols. `target / directory`
+  stays outside the port, and the sizer is not injected. The desk granted up to
+  580 production lines, 1,350 test lines, and two more files.
 
 ## Surprises & discoveries
 
