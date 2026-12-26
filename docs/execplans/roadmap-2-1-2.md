@@ -381,7 +381,7 @@ Proposed, for approval.
 - (2026-12-26) Second review of `EP-M1` (`rc-109-execplan-2`): an empty file
   system type parsed, and its mount was classed. A type is now required. The
   desk raised `EP-M1`'s limits to 310 production lines and 16 files. The
-  milestone is 358 test lines of 300 and 18 files of 16, taken under the desk's
+  milestone is 363 test lines of 300 and 18 files of 16, taken under the desk's
   standing rule.
 
 ## Surprises & discoveries
@@ -415,7 +415,7 @@ filter of `mount-witness.yml` names the three production files the change adds
 to what the witnesses depend on: the classifier and its two imports. Two
 reviews then added the read-only, overlay, cache, parsing, and empty-type
 repairs, with seven planted faults for the first and properties over generated
-tables for the second. Net lines at the end: production 302, tests 358,
+tables for the second. Net lines at the end: production 302, tests 363,
 documentation 17, configuration 3, 18 files with this plan.
 
 ## Conformance basis
