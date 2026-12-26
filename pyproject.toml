@@ -330,8 +330,6 @@ strict = true
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
 from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
-revalidate = "revalidate in rust_cleanup/group_relisting.py is what the composition of roadmap 3.1.2 calls; no production code does yet. Exercised by tests/test_group_relisting.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
-remove_group = "remove_group in rust_cleanup/group_removal.py is what the composition of roadmap 3.1.2 calls; no production code does yet. Exercised by tests/test_group_removal.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"
@@ -409,9 +407,6 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/cargo_locks.py", "rust_cleanup/lease_unleased_locks.py"]
 reason = "Both modules open and flock files, so they import the same standard-library names; the import block holds no duplicated algorithm."
-[[tool.duplication_gate.allow]]
-members = ["rust_cleanup/lease_unleased.py", "tests/test_sweep_enrolment.py"]
-reason = "An import block matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_observability_secrecy.py", "tests/test_observability_sweep.py"]
 reason = "Telemetry scenarios each construct fresh sinks and sweeps, then assert distinct lifecycle, secrecy, aggregation, or timing contracts. Imported locations: tests/test_observability_secrecy.py:41-52, tests/test_observability_sweep.py:32-43. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
@@ -751,6 +746,13 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/proc_inspection.py", "tests/test_proc_exit.py"]
 reason = "An import block matches by shape alone; the two modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
+reason = "An import block matches by shape alone; the modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_attempt.py", "rust_cleanup/planning.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 
@@ -779,8 +781,8 @@ reason = "The examples are the inputs that refuted a contract, kept apart from t
 members = ["scripts/verify_contracts.py", "scripts/spread_contracts.py"]
 reason = "Each script declares its own uv metadata, which must be in the file it describes."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/lease_unleased.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
-reason = "An import block matches by shape alone; the four modules share no behaviour."
+members = ["rust_cleanup/lease_unleased.py", "tests/attempt_support.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+reason = "An import block matches by shape alone; the five modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/durability.py", "tests/test_group_containers.py"]
 reason = "One call to Path.rmdir, in unrelated code."

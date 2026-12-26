@@ -6,15 +6,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` and the first part of `EP-M2` are
-done; the group attempt is not yet written.
+corrections, all recorded below). `EP-M1` may start; `EP-M2` waits for 3.1.1's
+finished modules.
 
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
-head `1a425b3`), later onto `21a7e64`, and on 2026-12-27 onto the head of
-3.1.1's third part (`b1ac266`), which is the exclusive boundary of this layer.
-It will be replayed again as the layers below merge: 3.1.1 and, below it, tasks
-2.2.2 and 1.3.5, which the roadmap requires.
+head `1a425b3`), then onto its `EP-M3` (`19ceeea`) and `EP-M4` (`d54ac01`). The
+exclusive boundary of this layer is `d54ac01`. It will be replayed:
+implementation needs 3.1.1 complete and, below it, tasks 2.2.2 and 1.3.5, which
+the roadmap requires.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -175,9 +175,10 @@ the whole target. The batch (3.2.1) obeys it.
 | it gives a reason after a removal, `removal-failed` too     | `failed`    | the profile           |
 | an interrupt, `cancelled`; any other exception, the latter  | either      | the exception goes on |
 
-*Table 2: A busy guard preserves at once; nothing waits or retries. A guard's
-answer is the profile's: a running build is about to use these groups, and A3
-ends work there.*
+*Table 2: An exception out of the remover with nothing removed therefore gives
+`preserved` with `removal-failed`. A busy guard preserves at once; nothing
+waits or retries. A guard's answer is the profile's: a running build is about
+to use these groups, and A3 ends work there.*
 
 Where the profile or the target stops, its groups not attempted are recorded
 `preserved` with the reason that stopped it. A profile whose checks and listing
@@ -316,7 +317,7 @@ inspection and the links together 0.045 s and 0.09 s.
 
 From 3.1.1, owned by pd-pressure, as agreed in writing on 2026-12-26 and kept in
 `evidence/roadmap-3-1-1/interface-agreed-with-3-1-2.md` in the scratch
-directory; built by its `EP-M2` to `EP-M4`:
+directory; not yet built (its EP-M2 to EP-M4):
 
 - `profile_guard.profile_guard(target: Path, profile: PurePosixPath)`, a
   context manager giving `GuardOutcome(result, reason, held)`; `held` is set
@@ -374,6 +375,20 @@ limits around deletion have risen on every task.
 desk, because part 1's tests took 403 of the 600. Its real-Cargo witness
 modules have a separate limit of 140 lines. The desk's 20% rule holds for both.
 
+2026-12-26: the desk raised `EP-M2`'s production limit to 390 and part 2's test
+limit to 650. The attempt and the docstrings lint requires came to 280 lines,
+and testing it both over stand-in ports and against the production guard and
+second listing came to 648. The real-Cargo witness keeps its 140. The desk then
+set the test limit at 660, with the helper both built-target callers share,
+`tests/attempt_support.py`, counted in it. The case that exchanges the whole
+target, asked for after the desk read the module, took the tests past 660 under
+the desk's 20% rule. With the split the 400-line module limit forced
+(`tests/attempt_world.py`) and lint's assertion messages, part 2's tests are
+821 lines against 660, the real remover's case included: 29 past that rule, and
+put to the desk. The duplication gate matched two import blocks, recorded as
+exceptions, and the running witness's wait-and-inspect block, which now has a
+helper.
+
 Stop and report when: a limit is reached; a witness disagrees with Table 3 or
 4; 3.1.1's interfaces cannot express Table 2; an existing assertion must
 change; any command path would need the new code; a gate fails three times.
@@ -412,13 +427,14 @@ change; any command path would need the new code; a gate fails three times.
   times.
 - [x] (2026-12-27) Replayed onto `b1ac266` (old boundary `21a7e64`, old head
   `69d35a2`). 3.1.1's amendment takes A5, so this task's is A6.
-- [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
-  3.1.1's interfaces exist in code. With it: `INV-unlocked`, witnessed with
-  real Cargo on every certified row for each way of Table 1; `INV-atime`; and
-  the rows that name 3.1.2 in 3.1.1's list of where each of planning's reasons
-  to refuse is asked again. The witnesses assert the attempt's answer,
-  `active-build`, and not which step gave it, so that a mended detector changes
-  nothing.
+- [x] (2026-12-26) `EP-M2`, part 2: the group attempt, on 3.1.1's `EP-M4`,
+  with its `remove_group` as the remover. `INV-unlocked` is witnessed with real
+  Cargo (30 cases: six ways, five rows) and `INV-atime` has its case. Every
+  planted fault was caught three times in three, each after a passing control.
+  Of 3.1.1's "Where each of planning's refusals is asked again", the attempt
+  answers for active build (its process inspection) and the access-time class
+  (step 4). The row "lease held or unknown, whole target in unit" is not
+  answered here: the build-tree lease is 3.2.1's, around the attempts.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
@@ -458,6 +474,19 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
 - **Q5.** A later sweep may remove the rest of a part-removed group whose
   fingerprint is whole.
 - **Q6.** Steps 1 to 4 run before the guard.
+
+- 2026-12-26, journeyman, `EP-M2` part 2. The attempt asks the four target
+  questions of `DeletionChecks`' ports itself, so that no existing module
+  changes. A replaced, out of scope or no longer accepted target is
+  `revalidation-changed`; a mount on it `member-other-device`; unreadable mounts
+  `inventory-unavailable`. The hold time runs from the guard's acquisition.
+  The access-time class is asked of the profile directory; a mount below it is
+  `revalidate`'s to find.
+- 2026-12-26: the move onto 3.1.1's `EP-M3` (`19ceeea`), with no conflict. The
+  boundary of this layer is now `19ceeea`.
+- 2026-12-26: replayed onto `EP-M4` (`d54ac01`). One conflict, in
+  `pyproject.toml`'s duplication exceptions; both sides kept. `revalidate` and
+  `remove_group` have their caller, so their dead-code entries are gone.
 
 ## Outcomes & retrospective
 

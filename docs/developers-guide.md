@@ -227,10 +227,7 @@ contention, or why importing `CompletedProcess` is harmless.
 
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `revalidate` in
-`rust_cleanup.group_relisting` and `remove_group` in
-`rust_cleanup.group_removal`, which only tests call until the composition of
-roadmap task 3.1.2 does; remove those entries then. It also records `_fields_`,
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It also records `_fields_`,
 which `ctypes` reads from a structure's class body to define its layout.
 `df12-skylos prune` lists entries that no longer hide anything, and
 `df12-skylos prune --write` removes them.
@@ -448,6 +445,9 @@ Tests script the ports instead of patching module attributes.
   `tests/test_unreached_modules.py` follows the imports of every console entry
   point and fails if one reaches it. Name there each module built ahead of its
   first caller.
+- `attempt_group` (`group_attempt.py`) attempts one planned group and says what
+  its outcome stops. Its ports default to the production guard, second listing
+  and running-program check; give it the remover and the record.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
