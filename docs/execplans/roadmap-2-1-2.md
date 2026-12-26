@@ -5,15 +5,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1`, `EP-M2` approved; `EP-M3`, `EP-M4` approved in
-shape, to be revised before `EP-M3` is coded)
+Status: IN PROGRESS (`EP-M1` complete on this layer; `EP-M2` to `EP-M4` follow)
 
-Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer).
-That commit is the replay boundary: `git rebase --onto <new-base> 255c763`.
+Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
+branch has since been replayed above 2.2.1 (`cdbb613`), which is the replay
+boundary now: `git rebase --onto <new-base> cdbb613`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
-`EP-M1` is on branch `roadmap-2-1-2-m1`; `EP-M2` goes on top of it.
+Each milestone is one or more commits on a single line of history, in order.
 
 ## Purpose / big picture
 
@@ -44,9 +44,10 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 
 - Nothing in this task deletes, renames, truncates, or writes inside a target.
 - Whole-target decisions, reports, and counts are unchanged.
-- The grouping reads names and metadata only. It opens no file content. The one
-  existing reader that does, the fallback survey's fingerprint-record parser,
-  opens with `O_NOATIME`.
+- The grouping reads names and metadata only. It opens no file content. The
+  fallback survey does: its fingerprint-record parser is to open with
+  `O_NOATIME` (`EP-M2`). Its reads of rustc output and incremental files stay
+  plain until 1.2.3; they date no group.
 - One planning traversal per target: groups come from the entries the 2.1.1
   walk hands to a collector. No second walk.
 - A set of entries with any call that has no status is partial: it yields no
@@ -65,8 +66,8 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 180        | 300   | 30            | 0             | 10    |
-| `EP-M2`   | 130        | 330   | 30            | 0             | 11    |
+| `EP-M1`   | 240        | 300   | 30            | 3             | 12    |
+| `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
@@ -369,9 +370,11 @@ Proposed, for approval.
 ## Surprises & discoveries
 
 - (2026-12-26) The recorded corpus selections include output-less groups (P2).
-- (2026-12-26) The fallback reads fingerprint records only in the legacy
-  layout; a target of per-unit profiles alone is admitted on other evidence, so
-  no per-unit access time is renewed by admission today.
+- (2026-12-26) The fallback looks for fingerprint records in `.fingerprint/`
+  and for rustc output in `deps/` only, so a partially cleaned target of the
+  per-unit layout alone may not be recognized, and is then kept. Its
+  incremental files are still read plainly, which renews their access times;
+  they date no group. 1.2.3 stops the renewal.
 
 ## Progress
 
@@ -441,7 +444,7 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
 - `INV-preserved` (M4): each row of the table, as examples; a relaxation of the
   `disabled` or `unavailable` rule fails.
 - `INV-noatime` (M2): admission leaves fingerprint access times unchanged.
-- `INV-no-mutation` (M3, M4): grouping under an audit hook raises no
+- `INV-no-mutation` (M4): grouping under an audit hook raises no
   `os.remove`, `os.rmdir`, `os.rename`, `os.truncate`, or write-mode `open`.
 - `INV-memory` (M4): as under "Memory", over several targets.
 
