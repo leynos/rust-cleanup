@@ -68,8 +68,8 @@ test code counts where it lands and is credited where it leaves.
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
 | `EP-M1`   | 270        | 300   | 30            | 3             | 12    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 820        | 1,200 | 90            | 0             | 17    |
-| `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
+| `EP-M3`   | 820        | 1,200 | 90            | 0             | 18    |
+| `EP-M4`   | 485        | 960   | 80            | 3             | 12    |
 
 Also stop and report when:
 
@@ -424,6 +424,13 @@ Proposed, for approval.
   preserved. Link paths are charged to a candidate along with its top-level
   paths, so that the byte limit covers them.
 
+- (2026-12-26) `EP-M3` accepted at `8ef9e10`, 18 files granted. For `EP-M4`:
+  counts of all preserved entries by reason replace the number omitted; one
+  order key, taken from 2.2.2, lives in `artefact_contracts`, with 15 more
+  production lines; and a test runs from the sweep's checker to the inventory.
+  Nothing in the command sets `renewed` yet: 2.2.2 wires `checker_for`'s
+  `on_normal_read` to it and tests that where it does so.
+
 ## Surprises & discoveries
 
 - (2026-12-26) `inventory_target` marks every inventory unavailable for want of
@@ -468,6 +475,10 @@ five toolchain rows for `build`, `check`, and `doc`. Net lines: production 462
 against 470, tests 755 against 960, documentation 15, configuration 2, 14 files
 against 12: the two over are the shared record support and the witness case,
 which keeps one walk-and-assemble helper for both test modules.
+After the lead's points: the older key (paths as strings, layout before hash),
+counting only the listed entries, and ignoring `renewed` each fail a test. Net
+lines: production 478 against 485, tests 850 against 960, 15 files, the
+fifteenth being the fallback's test module.
 
 `EP-M3`, locally: every corpus tree gave its recorded selection from the
 production grouping at its first run, so the empty grouping was shown failing
@@ -614,7 +625,7 @@ New modules: `atime_mounts`, `artefact_collect`, `artefact_layout`,
 `artefact_contracts`, `artefact_vocabulary` (four reason codes). No dependency
 is added.
 
-For 2.2.2, the first consumer:
+For 2.2.2, the first consumer (names as built):
 
 - `ArtefactCollector(target)`, given to `inventory_target`; it is the target's
   listing;
@@ -622,14 +633,19 @@ For 2.2.2, the first consumer:
   `TargetInventory` with its candidates, touching no budget; `Invocation` holds
   `now`, `policy`, and `mounts`, and a caller whose survey needed a normal read
   sets `listing.renewed` first;
-- `GroupBudget` (`EP-M4`) with `offer(inventory)` and `finish()`, apart from
-  assembly, so that a target removed whole takes no budget; the caller keeps at
-  most 512 groups for a reclaim unit before offering, and the run's 100,000 is
-  a backstop that keeps the oldest;
+- `order_key(group)` in `artefact_contracts`: last use, target, profile, hash,
+  then layout, the planning order of design §11.5, which the budget uses;
+- `GroupBudget` (`EP-M4`) with `offer(inventory)`, `finish()`, which returns the
+  inventories in offer order with `run-group-cap` added to each one's
+  `preserved_groups`, and `dropped`, apart from assembly, so that a target
+  removed whole takes no budget; the caller keeps at most 512 groups for a
+  reclaim unit before offering, and the run's 100,000 is a backstop that keeps
+  the oldest;
 - `TargetInventory`: `target`, `newest_mtime`, `unavailable`, `groups`
-  (candidates only), `preserved` (at most 64 entries) with `preserved_omitted`,
-  `preserved_groups` (counts by reason), and `unusable_mounts` (mount point and
-  reason, never in events);
+  (candidates only), `preserved` (at most 64 entries), `preserved_entries`
+  (counts of every preserved entry by reason), `preserved_groups` (counts by
+  reason of the groups that age selects and a mark keeps), and
+  `unusable_mounts` (mount point and reason, never in events);
 - `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`, `roots`,
   `digest`, `entries`, `logical_bytes`, `links`;
 - groups of a profile with a missing or unlisted lock are preserved, and counted

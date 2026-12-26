@@ -364,8 +364,10 @@ def assembled(
     return inventories.assemble(inventory, collector, invocation)
 
 
-def ten_days_on(target: Path) -> TargetInventory:
+def ten_days_on(target: Path, *, renewed: bool = False) -> TargetInventory:
     """Walk and assemble a real target as if ten days had passed.
+
+    ``renewed`` is what the fallback survey noted of its reads.
 
     Returns
     -------
@@ -374,6 +376,7 @@ def ten_days_on(target: Path) -> TargetInventory:
     """
     collector = ArtefactCollector(target)
     inventory = inventory_target(target, collector)
+    collector.renewed = renewed
     later = time.time() + 10 * DAY_NS / 1e9
     invocation = inventories.Invocation(later, ArtefactPolicy(), WORKING)
     return inventories.assemble(inventory, collector, invocation)
