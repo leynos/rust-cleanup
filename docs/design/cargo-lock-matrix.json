@@ -109,6 +109,32 @@
         "stderr"
       ]
     },
+    "modes_while_compiling": {
+      ".cargo-build-lock": "exclusive",
+      ".cargo-lock": "shared",
+      ".cargo-artifact-lock": "exclusive"
+    },
+    "locks_while_programs_run": "free",
+    "detector_while_programs_run": {
+      "unit-test": "ACTIVE",
+      "doctest": "ACTIVE",
+      "run": "FREE"
+    },
+    "target_build_waits_for_host_locks": [
+      "build",
+      "check",
+      "test --no-run"
+    ],
+    "moved_build_directory": {
+      "writes_old_units": false,
+      "former_target_blocked_by": [
+        ".cargo-build-lock"
+      ],
+      "waits_for_held_set": {
+        "ordinary": true,
+        "moved": true
+      }
+    },
     "separate_build_dir": {
       "target_profile": [".cargo-lock", ".cargo-artifact-lock"],
       "build_profile": [".cargo-build-lock"]

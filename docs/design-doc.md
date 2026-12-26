@@ -1125,6 +1125,27 @@ On every certified row:
   a unit file in the profile; after it, it is not. It says nothing for a
   profile with no uplifted output.
 
+While it compiles, Cargo holds `.cargo-build-lock` and, where it exists,
+`.cargo-artifact-lock` exclusively, and `.cargo-lock` shared, so the guard must
+take every lock exclusively. While a test binary, a doc test, or a `cargo run`
+program executes, and while `rustdoc` compiles doc tests, every profile lock is
+free: the guard cannot protect them. For tests and doc tests the `cargo`
+process remains, and process inspection reports the target active. Under `run`
+Cargo replaces itself with the program, and the detector reports the target
+free. That is observed, not wanted. A group holds no uplifted binary, which has
+no hash, but such a program may load a profile's libraries while it runs: a
+limit, which only the age rule narrows. Holding the host profile's locks also
+stops `build`, `check`, and `test --no-run` with `--target`, which write build
+scripts and procedural macros there.
+
+The guard accepts a profile only on `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`,
+`f2fs`, `bcachefs`, `zfs`, `tmpfs`, or `overlay`. Elsewhere it answers
+`unsupported`, because a lock there may exclude nobody: Cargo takes none on
+NFS. No check of the type can see a local filesystem that is exported and
+written by a client on another host, or a container's overlay that the host
+writes through its upper directory, where the two sides lock different inodes.
+Both are limits.
+
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
 and check cancellation between groups. The protocol must not remove or replace

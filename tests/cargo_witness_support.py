@@ -177,6 +177,7 @@ class Crate:
     path: Path
     toolchain: Toolchain
     build_dir: str = "target"
+    target_dir: str = "target"
 
     @classmethod
     def create(
@@ -238,7 +239,7 @@ class Crate:
             "RUSTC": str(self.toolchain.rustc),
             "RUSTDOC": str(self.toolchain.rustc.with_name("rustdoc")),
             "PATH": f"{self.toolchain.cargo.parent}{os.pathsep}{os.environ['PATH']}",
-            "CARGO_TARGET_DIR": str(self.path / "target"),
+            "CARGO_TARGET_DIR": str(self.path / self.target_dir),
             "CARGO_BUILD_BUILD_DIR": str(self.path / self.build_dir),
             "CARGO_BUILD_RUSTC_WRAPPER": "",
             "CARGO_TERM_COLOR": "never",

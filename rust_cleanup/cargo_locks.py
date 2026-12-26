@@ -1,10 +1,11 @@
 """Probe Cargo's advisory build lock without disturbing the build.
 
-Cargo holds an exclusive ``flock`` on ``.cargo-lock`` inside a profile directory
-for the whole lifetime of a build. Taking a non-blocking lock on the same file
-therefore answers "is a build writing here right now?" without signalling a
-process or modifying anything: the probe closes its descriptor immediately,
-which releases the probe's own lock.
+Cargo holds a ``flock`` on ``.cargo-lock`` inside a profile directory while it
+compiles, shared on the certified releases, and not while tests or ``run``
+binaries execute. Asking for an exclusive lock on the same file without
+blocking, which either mode refuses, therefore answers "is a build writing here
+right now?" without signalling a process or modifying anything: the probe closes
+its descriptor immediately, which releases the probe's own lock.
 
 The probe is pessimistic about *inspection failure* but optimistic about
 *unavailability*. A filesystem without advisory locks cannot host a held Cargo

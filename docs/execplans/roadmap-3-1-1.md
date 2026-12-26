@@ -107,18 +107,17 @@ logs in the scratch sidecar, `evidence/roadmap-3-1-1/`) found the following on
 1.96.0, 1.97.1, 1.98.1, 1.99.1, and 1.100.1. `EP-M1` makes each a committed
 witness before any code relies on it.
 
-| Moment                             | `.cargo-build-lock` | `.cargo-lock` | `.cargo-artifact-lock`  |
-| ---------------------------------- | ------------------- | ------------- | ----------------------- |
-| build script runs in `test`, `run` | exclusive           | shared        | exclusive               |
-| the same in `doc`                  | exclusive           | shared        | exclusive               |
-| the same in `check`                | exclusive           | shared        | absent in a new profile |
-| test binary runs (`cargo test`)    | free                | free          | free                    |
-| doc test runs (`cargo test`)       | free                | free          | free                    |
-| the binary of `cargo run` runs     | free                | free          | free                    |
+| Moment                                | `.cargo-build-lock` | `.cargo-lock` | `.cargo-artifact-lock` |
+| ------------------------------------- | ------------------- | ------------- | ---------------------- |
+| compiling in `build`, `test`, `run`   | exclusive           | shared        | exclusive              |
+| the same, and `rustdoc`, in `doc`     | exclusive           | shared        | exclusive              |
+| the same in `check`, in a new profile | exclusive           | shared        | absent                 |
+| `rustdoc` compiles doc tests (`test`) | free                | free          | free                   |
+| test binary and doc test run          | free                | free          | free                   |
+| the binary of `cargo run` runs        | free                | free          | free                   |
 
-*Table 1: Lock state seen by another open file description. A build script
-stands for the compile phase; `build` itself was not probed for modes, and
-`EP-M1` adds it.*
+*Table 1: Lock state seen by another open file description, witnessed on every
+certified row by `tests/test_cargo_witness_holding.py`.*
 
 A second probe (1.96.0, 1.99.1, 1.100.1; `build` and `check`) held only the
 host profile's locks, `target/debug`, and ran the command with `--target`: each
@@ -134,11 +133,11 @@ Three consequences.
    program.** Doc tests compile against the profile's libraries after Cargo has
    released every lock. For tests and doc tests the `cargo` process remains, so
    the fresh process inspection sees the build. Under `run` Cargo replaces
-   itself with the program, and the detector answers free (observed by the
-   desk with the released detector). A group holds no uplifted binary, which
-   has no hash, but the program may load libraries of the profile while it
-   runs: a limit, which only the age rule narrows. The guard must never be
-   treated as sufficient alone.
+   itself with the program, and the detector answers free (observed by the desk
+   with the released detector). A group holds no uplifted binary, which has no
+   hash, but the program may load libraries of the profile while it runs: a
+   limit, which only the age rule narrows. The guard must never be treated as
+   sufficient alone.
 3. `cargo clean` without `-p` waits for nothing (A3); the held-lock check is
    what notices it.
 
@@ -277,7 +276,7 @@ this file. JSON under `docs/design/` counts as documentation.
 
 | Milestone | Production: estimate, limit | Tests: estimate, limit | Documentation | Files |
 | --------- | --------------------------- | ---------------------- | ------------- | ----- |
-| `EP-M1`   | 5, 15                       | 340, 460               | 110, 150      | 10    |
+| `EP-M1`   | 5, 15                       | 340, 560               | 110, 180      | 10    |
 | `EP-M2`   | 300, 400                    | 450, 600               | 50, 80        | 11    |
 | `EP-M3`   | 260, 350                    | 420, 560               | 40, 70        | 10    |
 | `EP-M4`   | 230, 310                    | 200, 320               | 50, 80        | 10    |
@@ -323,8 +322,10 @@ the new code; a gate fails three times.
 ## Progress
 
 - [x] (2026-12-26) Reconnaissance, lock probes, and this draft.
-- [ ] Plan approved by the desk, with Q1 to Q3 answered.
-- [ ] `EP-M1` witnesses.
+- [x] (2026-12-26) Plan approved by the desk, with Q1 to Q3 answered.
+- [x] (2026-12-26) `EP-M1` witnesses: 90 cases pass on the five rows; seven
+  seeded faults fail.
+- [ ] `EP-M1` amendment of D11.
 - [ ] `EP-M2` profile guard.
 - [ ] `EP-M3` second listing and revalidation.
 - [ ] `EP-M4` confined remover.
@@ -338,6 +339,11 @@ the new code; a gate fails three times.
   binaries execute (Table 1).
 - (2026-12-26) The committed witnesses never held the host profile alone during
   a `--target` build.
+- (2026-12-26) A writer whose build directory is a former target waits for
+  `.cargo-build-lock` alone; neither other lock stops it. A guard that took
+  only the names Cargo's target profile takes would miss it.
+- (2026-12-26) A build moved to a separate build directory also waits for the
+  held set in the old profile, and writes no unit there.
 
 ## Decision log
 
@@ -373,13 +379,13 @@ All dated 2026-12-26, journeyman, proposed.
 The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 
 - D11 (Q1). The requirement to preserve a moved profile is dropped, on evidence
-  only. The amendment to ADR 001, the design, and the roadmap is the last commit
-  of `EP-M1`, dated, saying what was relaxed and why, after the witnesses pass
-  on every certified row; if one disagrees, work stops. Besides the two
-  proposed, they cover the reverse case (a former target directory now only a
-  build directory: the held set stops `check`, `build`, and `test --no-run`)
-  and alternation (both forms wait for the held set, or the moved one writes
-  nothing in the profile).
+  only. The amendment to ADR 001, the design, and the roadmap is the last
+  commit of `EP-M1`, dated, saying what was relaxed and why, after the
+  witnesses pass on every certified row; if one disagrees, work stops. Besides
+  the two proposed, they cover the reverse case (a former target directory now
+  only a build directory: the held set stops `check`, `build`, and
+  `test --no-run`) and alternation (both forms wait for the held set, or the
+  moved one writes nothing in the profile).
 - D12 (Q2). The allow-list and `guard-filesystem-unsupported`. Limits to state
   in the design now, and in the users' guide in 3.2: no type check can see a
   local filesystem exported to and written by another host, or a container's
@@ -465,18 +471,22 @@ command imports none of the new modules, and that Table 3 holds.
 
 No production change but one docstring.
 
-| Test (in `tests/test_cargo_witness_holding.py`)                  | Stated fault it must catch                    |
-| ---------------------------------------------------------------- | --------------------------------------------- |
-| `test_modes_held_while_compiling` (build script, `rustc`, `doc`) | the matrix records `.cargo-lock` as exclusive |
-| `test_nothing_is_held_while_tests_and_run_execute`               | the matrix records a lock held during a test  |
-| `test_host_profile_locks_stop_a_target_build`                    | hold nothing in the host profile              |
-| `test_no_unit_is_written_after_a_build_directory_move` (Q1)      | the second build does not move the build dir  |
+| Test (in `tests/test_cargo_witness_holding.py`)                          | Stated fault, seeded in a copy of the matrix                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `test_locks_and_detector_while_cargo_works`                              | `.cargo-lock` recorded exclusive; a lock recorded held while tests run; the detector misstated |
+| `test_host_profile_locks_stop_a_target_build`                            | control `nothing`: unheld, the host profile is written                                         |
+| `test_units_written_after_a_build_directory_move`                        | a moved build recorded as writing units; control `ordinary` writes them                        |
+| `test_builds_succeed_with_the_old_units_removed`                         | none seeded: it asserts that real builds succeed                                               |
+| `test_held_locks_stop_a_writer_whose_build_directory_is_a_former_target` | the lock that alone blocks it recorded as none                                                 |
+| `test_alternating_builds_each_meet_the_held_set`                         | the moved form recorded as not waiting                                                         |
 
-Plus a small probe crate in `tests/cargo_witness_probe.py`, new fields in the
-matrix, design §11.6 (Table 1 and its consequences), the developers' guide,
-and, if Q1 is accepted, a dated note to ADR 001 and the roadmap entry.
-Recovery: revert. Remaining: everything else. Red first: each test against a
-matrix without the new fields.
+All 90 cases passed on the five certified rows on 2026-12-26. On 1.100.1 each
+seeded fault failed its test with an assertion, after the unfaulted copy
+passed. The gates are files that the crate's build script, tests and binary,
+and wrappers around `rustc` and `rustdoc`, write and wait on; their support is
+`tests/cargo_witness_holding.py`. Also: the matrix fields, design §11.6, the
+developers' guide, one docstring, and, last, the dated amendment of D11.
+Recovery: revert. Remaining: everything else.
 
 ### `EP-M2` The profile guard
 
