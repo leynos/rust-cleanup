@@ -1,4 +1,10 @@
-"""Controls that every run must reject, or the search itself is not working."""
+"""Controls that every run must reject, or the search itself is not working.
+
+``scripts/verify_contracts.py`` searches them beside the real claims, and its
+``MANIFEST`` requires one to be refuted and the other to have an unmet
+precondition. A run of this module in which either comes to anything else is
+not verified.
+"""
 
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.pressure import Mode, initial_mode

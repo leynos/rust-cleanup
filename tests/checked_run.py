@@ -1,7 +1,9 @@
 """Run one catalogued command under a deadline, for tests and verification.
 
 cuprum 0.1.0 neither raises for a non-zero exit nor takes a deadline, so both
-are here.
+are here. ``scripts/verify_contracts.py`` runs CrossHair with ``run_within``;
+the workload baseline, the mount images and the upstream corpus tests use
+``run_checked``.
 """
 
 import asyncio

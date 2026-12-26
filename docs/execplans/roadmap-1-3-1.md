@@ -80,9 +80,10 @@ name instead.
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 410 net lines (raised
   from 220; D11, D14, D20).
-- Test code elsewhere under `tests/`: more than 980 net lines (raised from
+- Test code elsewhere under `tests/`: more than 1,000 net lines (raised from
   350; D14, D17, D20, D22, and on 2026-12-26 by D23 and then, for the tests
-  that start the script as a process, to 980).
+  that start the script as a process, to 980, and for the module docstrings a
+  review asked for, to 1,000).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,

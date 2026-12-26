@@ -1,7 +1,8 @@
 """Read CrossHair's reports and judge what each postcondition came to.
 
-Nothing here runs a process. :mod:`scripts.verify_contracts` does that, and
-takes anything this module cannot recognize as not verified.
+Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
+each report here, and takes anything this module cannot recognize as not
+verified.
 """
 
 import ast
