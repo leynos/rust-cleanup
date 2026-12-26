@@ -378,6 +378,14 @@ the code, and `tests/test_combined_design.py` when the proposed policy file or
 design §11 does, so change them together. `tests/test_combined_properties.py`
 holds the rules over generated inputs.
 
+### Selection and pressure properties
+
+`tests/pressure_strategies.py` draws configurations through `load_config`, and
+readings and ages on and beside each boundary. `tests/planner_doubles.py`
+builds the production `Planner` and `Reclaimer` over in-memory ports. Use both
+for a property over pressure, ordering or reclamation; a property that needs a
+lock, build or filesystem answer to vary should inject its own port instead.
+
 ### Witnessing Cargo's profile locks
 
 `CERTIFIED_LOCKS` rests on real Cargo. `docs/design/cargo-lock-matrix.json`
