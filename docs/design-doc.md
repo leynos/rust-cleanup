@@ -850,8 +850,11 @@ root keeps every legacy group of its profile, with that reason, and such a
 `.fingerprint` yields none, while per-unit groups, which lie only under
 `build`, are affected only by it.
 
-A group is also kept whole when anything strictly inside one of its roots is
-named `.rustc_info.json` or `CACHEDIR.TAG`, or is a directory with the holding
+A `.fingerprint`, `build`, `deps`, or `native` that directly holds one of the
+following is barred in the same way, as Cargo puts none there; a
+`<target>/<triple>` with its `CACHEDIR.TAG` stays usable. A group is also kept
+whole when anything strictly inside one of its roots is named
+`.rustc_info.json` or `CACHEDIR.TAG`, or is a directory with the holding
 prefix, at any depth: it is a target of its own, or the remains of removing
 one, and is reported as a nested target root. Names are judged; nothing is
 opened.
