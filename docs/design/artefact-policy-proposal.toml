@@ -1,5 +1,5 @@
-# PROPOSED: the current release does not accept cleanup.artefacts or d units.
-# This is a design contract, not an installable configuration example.
+# Accepted and checked. cleanup.artefacts has NO EFFECT yet: this release
+# removes only whole targets.
 
 [cleanup.normal]
 stale_after = "2h"
