@@ -1,0 +1,177 @@
+"""Property: one sweep stays safe and complete while its facts change.
+
+The production planner and reclaimer run over two filesystems of targets.
+Between planning and each removal, builds start, locks and leases are taken,
+files are written, paths are replaced and mounts appear; readings and removals
+fail. Three things must hold. No removal happens unless the world allows it at
+that instant (``history_world``). The whole outcome matches the design's rules
+(``history_rules``). Every target ends in exactly one place.
+
+These are modelled interleavings: a change lands after planning or after a
+removal attempt, never between two checks of one target, and no operating
+system race is exercised.
+
+**The coverage floor.** The property fails if any class in
+``history_rules.FLOOR`` was never reached, counted from what each sweep
+recorded.
+
+Examples within one Hypothesis run are correlated, so one run cannot promise
+every class. The property therefore runs up to eight rounds of 200 sweeps and
+stops at the first that completes the floor. Measured over 100 separate rounds,
+with no example database, the worst class was missed by 2. All eight rounds
+missing one class then has a chance far below one in a million. A lower round
+limit or example count, or a changed strategy, needs that measurement again.
+"""
+
+import dataclasses
+import typing as typ
+
+import history_facts as facts_of
+import history_rules as rules
+import history_strategies as histories
+import history_world as world
+import pytest
+from hypothesis import event, given, note, settings
+from hypothesis import strategies as st
+
+from rust_cleanup.config import DEFAULT_CONFIG
+
+# Each round is an independent Hypothesis run of 200 sweeps; see the floor above.
+_ROUNDS = 8
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Sweep:
+    """One generated sweep: a world and what the sweep is told."""
+
+    config: typ.Any
+    targets: dict[typ.Any, facts_of.Facts]
+    saved_from: tuple[list[float], list[float]]
+    script: facts_of.Script
+
+    def __repr__(self) -> str:
+        """Show the history one line to a fact, for a maintainer reading it.
+
+        Returns
+        -------
+        str
+            The configuration, saved modes, targets and script.
+        """
+        lines = [
+            histories.described(self.config),
+            f"earlier readings {self.saved_from}",
+            *(f"{path} {facts}" for path, facts in self.targets.items()),
+            f"readings {self.script.readings}, dry_run={self.script.dry_run}",
+            *(str(item) for item in self.script.interruptions),
+        ]
+        return "_Sweep(\n    " + "\n    ".join(lines) + "\n)"
+
+
+@st.composite
+def _sweeps(draw: st.DrawFn) -> _Sweep:
+    """Draw two to four targets on each filesystem and one script.
+
+    Returns
+    -------
+    _Sweep
+        Both filesystems have targets, so there are usually two plans.
+    """
+    config = draw(histories.configs())
+    facts = histories.target_facts(config)
+    targets = {
+        facts_of.target(number, place): draw(facts)
+        for number, least in enumerate((2, 2))
+        for place in range(draw(st.integers(least, 4)))
+    }
+    # A saved mode is the one a single earlier reading at its entry would leave.
+    earlier = st.sampled_from((
+        [],
+        [0.0],
+        [float(config.pressure.enter_percent)],
+        [float(config.critical.enter_percent)],
+    ))
+    return _Sweep(
+        config,
+        targets,
+        (draw(earlier), draw(earlier)),
+        draw(
+            histories.scripts(config, dry_run=st.sampled_from((False,) * 7 + (True,)))
+        ),
+    )
+
+
+def _run(sweep: _Sweep) -> set[str]:
+    """Run one sweep under both judges.
+
+    Returns
+    -------
+    set[str]
+        The classes the sweep's record shows.
+    """
+    model = world.World(sweep.config, sweep.targets, sweep.saved_from)
+    record = model.sweep(sweep.script)
+    differences = record.violations + rules.judge(sweep.config, record)
+    assert not differences, "\n".join(differences)
+    return rules.classes(record)
+
+
+# A failure must have time to shrink to a readable history.
+@pytest.mark.timeout(300)
+def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
+    """Every generated sweep satisfies both judges, and every class occurs."""
+    seen: set[str] = set()
+
+    @given(sweep=_sweeps())
+    @settings(max_examples=200, deadline=None, phases=histories.PHASES)
+    def check(sweep: _Sweep) -> None:
+        """Judge one sweep and remember what it reached."""
+        note(repr(sweep))  # Printed only for a failing sweep, one line to a fact.
+        found = _run(sweep)
+        seen.update(found)
+        for label in sorted(found):
+            event(label)
+
+    # A broken rule raises out of its round at once; only a missing class leads
+    # to another.
+    rounds = 0
+    while rounds < _ROUNDS and not seen >= rules.FLOOR:
+        check()
+        rounds += 1
+
+    missing = sorted(rules.FLOOR - seen)
+    assert not missing, f"never reached after {rounds} rounds: {missing}"
+
+
+def _named(*changes: tuple[int, str], reading: float | None = 96.0) -> _Sweep:
+    """Build a sweep of two old targets on the first filesystem.
+
+    Returns
+    -------
+    _Sweep
+        A critical first filesystem whose first removals do not free enough.
+    """
+    old = facts_of.Facts(facts_of.NOW - 100_000)
+    return _Sweep(
+        DEFAULT_CONFIG,
+        {facts_of.target(0, 0): old, facts_of.target(0, 1): old},
+        ([], []),
+        facts_of.Script(
+            ([96.0, reading], [0.0]),
+            tuple(facts_of.Interruption(0, place, change) for place, change in changes),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("sweep", "expected"),
+    [
+        (_named((1, "build")), "arose after planning: build"),
+        (_named((0, "fails")), "a failed removal followed by another attempt"),
+        (_named(reading=None), "a failed reread"),
+        (_named(reading=10.0), "a stop at recovery with candidates left"),
+    ],
+    ids=["late-build", "failed-removal", "failed-reread", "recovery"],
+)
+def test_named_history(sweep: _Sweep, expected: str) -> None:
+    """Fixed histories reach what their names say and satisfy both judges."""
+    assert expected in _run(sweep), f"not reached: {expected}"
