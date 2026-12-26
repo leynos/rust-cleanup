@@ -188,8 +188,10 @@ inode compared with its name's.
 *Table 2: Every outcome but `acquired` closes all descriptors and keeps the
 group.*
 
-`HeldProfile.current()` is true only while every held name still leads to the
-held descriptor and the set of lock names is the set seen at acquisition.
+`HeldProfile.current()` is true only while target and profile, walked again
+without following links, still lead to the held directory, every held name
+still leads to the held descriptor, and the set of lock names is the set seen
+at acquisition.
 
 ### Coexistence with the build-tree lease
 
@@ -224,22 +226,25 @@ an unsupported lock as free; nothing here changes it.
 
 ### Listing a group again (the use of 2.1.2's digest and last use)
 
-`revalidate(held, group, invocation)` works only from the held profile handle:
+`revalidate(held, group, invocation)` works only from the held handles:
 
-1. For the legacy layout, read the names in `.fingerprint`, `build`, `deps`,
+1. Keep the group unless the guard is current, nothing is mounted at or below
+   the profile, and every directory above its roots, with every container of a
+   legacy profile, passes planning's `barred` (`barred_above`).
+2. For the legacy layout, read the names in `.fingerprint`, `build`, `deps`,
    `native`, and the profile root, and take those with the group's hash. They
    must be exactly `group.roots`; a new or missing one keeps the group. For the
    per-unit layout the root is the unit directory.
-2. Walk each root by handle, following no link, into `Member` records relative
+3. Walk each root by handle, following no link, into `Member` records relative
    to the target, as the planning collector makes them. No file is opened, so
    no access time of a file moves. Listing can move a directory's, and no
    directory's access time is evidence for a unit that is planned.
-3. Derive the fingerprint and own directories from the layout with the same
-   function planning uses, and call `manifest_of`.
-4. Keep the group unless all hold: the digest equals `group.digest`; the last
+4. Derive the fingerprint and own directories with `group_shape`, which
+   planning uses too, and call `manifest_of`.
+5. Keep the group unless all hold: the digest equals `group.digest`; the last
    use equals `group.last_used`; `is_artefact_eligible` still says yes at the
-   invocation's captured time; `unit_reason` gives nothing; the profile's mount
-   check gives nothing.
+   invocation's captured time; `member_reason` and `unit_reason` give nothing;
+   no fingerprint file has a second name.
 
 The result is a `CheckedGroup`: the held profile, the fresh listing, and its
 link groups. `remove_group` accepts nothing else, and refuses one whose guard
@@ -252,14 +257,15 @@ last recorded one moves nothing; the age limit's whole days are what cover it.
 
 ### Removal
 
-`remove_group(held_group)` follows A3 as `tests/removal_harness.py` does today:
-`current()` before the group and again before the first fingerprint file; each
-link group checked in full before its first unlink, later names without the
-change time; each member checked and unlinked by its final name in a parent
-handle opened component by component; directories after files, deepest first,
-only the unit's own; lock names refused whatever the listing says. It returns
-the completed members and, if it stopped, why. The harness is deleted and its
-tests run against the production remover, so there is one implementation.
+`remove_group(checked, completed)` follows A3. Before anything goes it asks
+`current()` and `barred_above`, and refuses a listing that `member_reason`
+keeps, a lock name, or anything outside the group's roots. It opens each
+directory once, from its parent's handle, checks each link group in full before
+its first unlink (later names without the change time), checks and unlinks each
+member by its final name, asks `current()` again before each link group of the
+fingerprint, and removes the listed directories after the files, deepest first.
+The harness that showed A3 is deleted and its cases run against this remover,
+so there is one implementation.
 
 ## Constraints
 
@@ -271,7 +277,8 @@ tests run against the production remover, so there is one implementation.
   `FileLockProbe`'s behaviour.
 - No new dependency, option, or configuration key. Linux only, as the certified
   matrix is. At most 400 lines in a module and four parameters in a function.
-- Do not touch `tests/contracts/`, `scripts/`, workflows, or tool pins.
+- Do not touch `tests/contracts/`, `scripts/`, workflows, or tool pins. The
+  approval excepts the path filter of the `cargo-witness` workflow.
 - British English, Oxford spelling; no host, user, or private repository names.
 
 ## Tolerances (exception triggers)
@@ -371,11 +378,12 @@ the new code; a gate fails three times.
 ### Where each of planning's refusals is asked again
 
 The list the review showed to be missing. "Target checks" are the ones 3.1.2
-repeats on the whole target before and between groups.
+repeats on the whole target before and between groups. The build-tree lease is
+taken outside the guard, once a batch, by 3.2.1.
 
 | Planning refuses                            | Asked again                                                   |
 | ------------------------------------------- | ------------------------------------------------------------- |
-| lease held or unknown, whole target in unit | 3.1.2's target checks                                         |
+| lease held or unknown, whole target in unit | 3.2.1's build-tree lease, once a batch (ADR 001); also 4.1.1  |
 | active build, Cargo lock                    | the guard (locks); 3.1.2's process inspection                 |
 | inventory unavailable                       | `revalidate`: a listing that fails                            |
 | atime evidence read refused                 | nowhere: it gives no group, and the listing reads no file     |
@@ -387,6 +395,7 @@ repeats on the whole target before and between groups.
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
 | nested target, cache marker, or holding     | `revalidate` lists and refuses all three; the remover too     |
+| fingerprint file with a second name         | `revalidate`: the link count of each such file                |
 | non-file in a fingerprint directory         | `revalidate`: `unit_reason`                                   |
 | not stale                                   | `revalidate`: last use and eligibility                        |
 | group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
@@ -506,6 +515,10 @@ in one keeps the legacy groups of the profile, so the two agree.
 ## Decision log
 
 All dated 2026-12-26, journeyman, proposed.
+
+- Rulings on limits after `EP-M3`: 18 files granted for `EP-M4`, and 21 then
+  accepted; for review work, test lines and files up to 20% over a limit may be
+  taken with a dated note, while production lines are asked about first.
 
 - D1. Take `.cargo-build-lock`, `.cargo-lock`, then `.cargo-artifact-lock`.
   Deterministic, and the conditional one is looked for under the required two.
@@ -692,12 +705,6 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 
 ## Outcomes & retrospective
 
-`EP-M4` (2026-12-26): the harness is gone and no command reaches the guard, the
-listing, or the remover. 324 production lines of 450, 752 test lines added of
-950 (200 net of 700). 21 files against 18 granted: taken under the desk's rule
-for review work, for the helpers the duplication gate asked to be shared and
-the exceptions it records in `pyproject.toml`.
-
 `EP-M1` (2026-12-26): the witnesses agree on every certified row, and the
 requirement to preserve a moved profile is dropped. Production changed by one
 docstring. 423 test lines of 560.
@@ -706,9 +713,28 @@ docstring. 423 test lines of 560.
 Decision log. The guard takes every certified lock of one profile without
 waiting, and no command calls it. Its release of descriptors is one call into C.
 
+`EP-M3` (2026-12-26): accepted at 19ceeea, within the raised limits. Review of
+`EP-M2` and `EP-M3` then found that a profile moved away, a new target root
+above the members, and a linked container each passed; all are refused since
+f93da17.
+
+`EP-M4` (2026-12-26): accepted at d54ac01. The harness is gone and no command
+reaches the guard, the listing, or the remover. 341 production lines added of
+450, 765 test lines added of 950 (213 net of 700). 23 files against 18 granted:
+helpers the duplication gate asked to be shared, the exceptions it records in
+`pyproject.toml`, the plan, and the follow-up on the walk above the roots.
+
+Follow-up (21a7e64): nested trees at any depth, linked fingerprint files, and
+one directory handle for each directory. The whole layer above 062ebfa adds
+1,462 production lines and 2,821 test lines over 42 files.
+
+Lessons: the estimates were low by about a half again, mostly docstrings; the
+gaps review found were questions planning asks that the second look did not,
+and a list of them (above) is what made them visible.
+
 ## Context and orientation
 
-Read at `126efc9`; the published base is `b4fd483`.
+The starting point, at `126efc9`; the published base is `b4fd483`:
 
 - `rust_cleanup/artefact_vocabulary.py`: `CERTIFIED_LOCKS`, `LockSet`,
   `lock_file_shortfall`, `GuardResult`, `PreservationReason`.
@@ -723,8 +749,8 @@ Read at `126efc9`; the published base is `b4fd483`.
 - `rust_cleanup/artefact_collect.py`: the planning walk's records.
 - `rust_cleanup/cargo_locks.py`: the whole-target probe; its error sets.
 - `rust_cleanup/lease_registry.py`, `reclamation.py`: the build-tree lease.
-- `tests/removal_harness.py`, `tests/test_removal_interleavings.py`: A3 one
-  step at a time.
+- `tests/removal_harness.py` (deleted in `EP-M4`),
+  `tests/test_removal_interleavings.py`: A3 one step at a time.
 - `tests/cargo_witness_support.py`: pinned toolchains, `witness`, `held`.
 
 Gates, one after another:
@@ -745,20 +771,22 @@ Agreed with the author of the 3.1.2 plan on 2026-12-26.
   artefact_inventory.Invocation) -> CheckedGroup | PreservationReason`
   (`EP-M3`). `CheckedGroup` holds the group, the guard and the fresh listing,
   and is opaque beyond `.group`. Reasons: `revalidation-changed` (digest, last
-  use, age, locks not current), those of `unit_reason`,
+  use, age, locks not current, an entry gone), those of `barred`,
+  `member_reason`, and `unit_reason`, `shared-fingerprint`,
   `inventory-unavailable`, and `member-other-device` for a mount at or below
-  the profile. A closed guard raises `RuntimeError`.
+  the profile. A closed guard raises `RuntimeError`, and a guard on another
+  profile `ValueError`.
 - `remove_group(checked, completed)`, with `completed: list[PurePosixPath]`,
-  returning `PreservationReason | None` (`EP-M4`; it replaces the `Removal`
-  result named below). The caller owns the list, of target-relative files and
-  directories. A name is appended before its `unlink` or `rmdir` and popped on
-  `OSError`, so an empty list means nothing was removed and the group is
-  preserved with the reason, and a non-empty one with a reason means `failed`;
-  after an interrupt it may name one more than went, never fewer. `None` means
-  every listed file is gone; a directory left because it holds unlisted content
-  is no failure. Reasons: `revalidation-changed`, `removal-failed`. `OSError`
-  is caught; `KeyboardInterrupt` and the rest propagate, and the guard's
-  context manager releases.
+  returning `PreservationReason | None` (`EP-M4`). The caller owns the list, of
+  target-relative files and directories. A name is appended before its `unlink`
+  or `rmdir` and popped on `OSError`, so an empty list means nothing was
+  removed and the group is preserved with the reason, and a non-empty one with
+  a reason means `failed`; after an interrupt it may name one more than went,
+  never fewer. `None` means every listed file is gone; a directory left because
+  it holds unlisted content is no failure. Reasons: `revalidation-changed`,
+  `shared-fingerprint`, `removal-failed`. `OSError` is caught;
+  `KeyboardInterrupt` and the rest propagate, and the guard's context manager
+  releases.
 - One name is appended, removed, and only then is the next appended. On a
   normal return every entry of `completed` was removed; when an exception
   passes through, every entry but the last was, and the last may or may not
@@ -862,7 +890,7 @@ Remaining after it: removal. Recovery: revert; nothing calls it.
 ### `EP-M4` The confined remover
 
 `group_removal`: `_link_groups`, `_unchanged`, `_remove_link_group`,
-`_remove_directories`, `remove_group`, `Removal`.
+`_remove_directories`, `remove_group`.
 
 | Test                                                             | Stated fault                                |
 | ---------------------------------------------------------------- | ------------------------------------------- |
@@ -926,11 +954,14 @@ remover cannot be excluded, and A3 states the guarantee.
 
 Each milestone is edits, tests, and a commit; revert the commit to undo it. The
 probes and witnesses work below `build/` and delete their crates. The replay is
-recorded with its old head and the boundary `126efc9` before it starts.
+recorded with its old head and boundary before it starts.
 
 ## Revision note
 
 2026-12-26: first draft.
+
+2026-12-26: read through against the code at 21a7e64. Design, Interfaces,
+Outcomes, and the replay boundary brought up to date.
 
 2026-12-27: the changes asked for by assessment are recorded in the Decision
 log. Progress, Outcomes, and the bases brought up to date.
