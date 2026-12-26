@@ -116,8 +116,14 @@ def check_targets(harness: Harness, listing: str) -> None:
     Raises
     ------
     UnverifiedError
-        If a declared target is skipped or an undeclared one is offered.
+        If the harness's claims differ from the manifest, a declared target is
+        skipped, or an undeclared one is offered.
     """
+    counted = {name: len(lines) for name, lines in claim_lines(harness.path).items()}
+    stated = {target.function: len(target.expect) for target in harness.targets}
+    if counted != stated:
+        message = f"manifest declares {stated}, the harness states {counted}"
+        raise UnverifiedError(message)
     try:
         targets = json.loads(listing)["targets"]
         checked = {t["name"].rsplit(".", 1)[-1] for t in targets if t["checked"]}
@@ -158,9 +164,9 @@ def _read_line(line: str) -> tuple[int, Verdict]:
 
 
 def read_report(
-    harness: Harness, status: int, stdout: str, stderr: str
+    harness: Harness, function: str, answer: tuple[int, str, str]
 ) -> dict[int, tuple[Verdict, str]]:
-    """Read a ``check`` report, refusing whatever it does not recognize.
+    """Read the report on one target, refusing whatever it does not recognize.
 
     Returns
     -------
@@ -170,22 +176,21 @@ def read_report(
     Raises
     ------
     UnverifiedError
-        If CrossHair failed, or reported a line twice or one with no claim.
+        If CrossHair failed, or reported a line twice or one with no claim of
+        ``function``.
     """
-    if status not in {0, 1} or "Traceback" in stderr:
-        message = f"CrossHair failed with status {status}:\n{stderr[-2000:]}"
+    if answer[0] not in {0, 1} or "Traceback" in answer[2]:
+        message = f"CrossHair failed with status {answer[0]}:\n{answer[2][-2000:]}"
         raise UnverifiedError(message)
-    claimed = claim_lines(harness.path)
     # An unmet precondition is reported at its own line and leaves every claim
-    # of that function unreached.
-    preconditions = {
-        number: claimed.get(function, [])
-        for function, numbers in claim_lines(harness.path, "pre:").items()
-        for number in numbers
-    }
-    claims = {number: [number] for found in claimed.values() for number in found}
+    # of the function unreached.
+    preconditions = dict.fromkeys(
+        claim_lines(harness.path, "pre:").get(function, []),
+        claim_lines(harness.path)[function],
+    )
+    claims = {number: [number] for number in claim_lines(harness.path)[function]}
     reports: dict[int, tuple[Verdict, str]] = {}
-    for line in filter(None, stdout.splitlines()):
+    for line in filter(None, answer[1].splitlines()):
         number, verdict = _read_line(line)
         reached = preconditions if verdict is Verdict.UNMET else claims
         numbers = reached.get(number, claims.get(number, []))

@@ -42,6 +42,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.contract_report import (
+    REFUTED,
     UNVERIFIED,
     VERIFIED,
     Expect,
@@ -50,7 +51,6 @@ from scripts.contract_report import (
     UnverifiedError,
     Verdict,
     check_targets,
-    claim_lines,
     describe,
     read_report,
 )
@@ -162,7 +162,7 @@ def _crosshair(
 
 def _search(
     harness: Harness, source: Path, deadline: float
-) -> dict[int, tuple[Verdict, str]]:
+) -> tuple[dict[int, tuple[Verdict, str]], list[str]]:
     """List a harness's targets and then check each one's contracts.
 
     Each target has a CrossHair process to itself: in a shared one, the search
@@ -171,20 +171,16 @@ def _search(
 
     Returns
     -------
-    dict[int, tuple[Verdict, str]]
-        The verdict and report line for each postcondition's source line.
+    tuple[dict[int, tuple[Verdict, str]], list[str]]
+        The verdict and report line for each postcondition's source line, and
+        a line for each target whose search gave none.
 
     Raises
     ------
     UnverifiedError
-        If the harness's claims differ from the manifest, or CrossHair's
-        answer cannot be taken as verification.
+        If the harness's claims differ from the manifest, or its targets
+        cannot be listed.
     """
-    counted = {name: len(lines) for name, lines in claim_lines(harness.path).items()}
-    declared = {target.function: len(target.expect) for target in harness.targets}
-    if counted != declared:
-        message = f"manifest declares {declared}, the harness states {counted}"
-        raise UnverifiedError(message)
     search_path = os.pathsep.join((str(source), str(harness.path.parent)))
     context = ExecutionContext(env={"PYTHONPATH": search_path}, cwd=source)
 
@@ -205,10 +201,15 @@ def _search(
         raise UnverifiedError(message)
     check_targets(harness, stdout)
     reports: dict[int, tuple[Verdict, str]] = {}
+    faults: list[str] = []
     for target in harness.targets:
         name = f"{harness.path.stem}.{target.function}"
-        reports |= read_report(harness, *check(name, "--report_all", _BUDGET))
-    return reports
+        try:
+            said = check(name, "--report_all", _BUDGET)
+            reports |= read_report(harness, target.function, said)
+        except UnverifiedError as fault:
+            faults.append(f"not verified: {name}: {fault}")
+    return reports, faults
 
 
 def verify(
@@ -228,7 +229,9 @@ def verify(
     Returns
     -------
     Outcome
-        The worst status of any module, and one line per claim or fault.
+        ``REFUTED`` if any required claim has a counterexample, else
+        ``UNVERIFIED`` if anything went unverified, else ``VERIFIED``; and one
+        line per claim or fault.
     """
     run_ends = time.monotonic() + limits.run
     lines: list[str] = []
@@ -236,13 +239,16 @@ def verify(
     for harness in harnesses:
         deadline = min(run_ends, time.monotonic() + limits.module)
         try:
-            described, status = describe(harness, _search(harness, source, deadline))
+            reports, faults = _search(harness, source, deadline)
+            described, status = describe(harness, reports)
         except UnverifiedError as fault:
-            described = [f"not verified: {harness.path.stem}: {fault}"]
+            described, status = [], UNVERIFIED
+            faults = [f"not verified: {harness.path.stem}: {fault}"]
+        if faults and status == VERIFIED:
             status = UNVERIFIED
-        lines += described
+        lines += described + faults
         statuses.append(status)
-    worst = UNVERIFIED if UNVERIFIED in statuses else max(statuses)
+    worst = REFUTED if REFUTED in statuses else max(statuses)
     return Outcome(worst, tuple(lines))
 
 

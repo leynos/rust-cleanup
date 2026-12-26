@@ -742,6 +742,7 @@ members = ["rust_cleanup/proc_inspection.py", "tests/test_proc_exit.py"]
 reason = "An import block matches by shape alone; the two modules share no behaviour."
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
+
 [[tool.duplication_gate.allow]]
 unit = "tests/contracts/control_contracts.py"
 reason = "Each control is a separate claim CrossHair searches on its own; they share only the call into production they exist to reach."
@@ -751,3 +752,6 @@ reason = "Each harness function is one claim CrossHair searches on its own, with
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/planning.py", "tests/contracts/pressure_contracts.py"]
 reason = "An import block matches by shape alone: both import the pressure functions; they share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
+reason = "Imports and the doubled report messages match by shape: both script the same CrossHair output against different harnesses."
