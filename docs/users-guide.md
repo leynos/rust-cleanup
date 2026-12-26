@@ -853,8 +853,10 @@ messages show such names with backslash escapes.
 Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the
 build, death by signal is reported as such, and the exit status, terminal, and
-open descriptors are the ones the workload would have had if started directly.
-An executable that cannot be found or run is reported as 127 or 126.
+open descriptors are the ones the workload would have had if started directly,
+except that a missing standard input, output, or error is `/dev/null`, so that
+a lease lock never takes its number. An executable that cannot be found or run
+is reported as 127 or 126.
 
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until

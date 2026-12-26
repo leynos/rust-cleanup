@@ -50,7 +50,7 @@ from rust_cleanup.lease_refusal import (
 from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
 from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
-from rust_cleanup.lease_workload import start_workload
+from rust_cleanup.lease_workload import fill_standard_descriptors, start_workload
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -256,6 +256,7 @@ def main(
         A refusal or start-failure status. A started workload replaces this
         process, so its status is the process's own.
     """
+    fill_standard_descriptors()
     args = build_parser().parse_args(argv)
     command = command_words(args.command)
     channel = RefusalChannel(args.refusal_fd)
@@ -283,7 +284,8 @@ def main(
         return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
     if args.print_units:
         # Scripts read these, so each is the path's own bytes, never escaped.
-        for unit in units:
+        # There is no stream to write to when descriptor 1 was closed.
+        for unit in units if sys.stdout else ():
             sys.stdout.buffer.write(os.fsencode(unit) + b"\n")
         return 0
     if not command:

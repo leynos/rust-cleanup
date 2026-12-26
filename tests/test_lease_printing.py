@@ -1,6 +1,7 @@
 """``rust-cleanup-lease`` prints names that are not UTF-8, under strict output."""
 
 import contextlib
+import json
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the installed launcher without a shell.
 import sys
@@ -17,7 +18,13 @@ if typ.TYPE_CHECKING:
 # whether a cleaner could take the tree while it runs.
 NAME = os.fsdecode(b"a\xffb")
 _STUB = """#!{python}
+import json, os
 from pathlib import Path
+
+# Read before anything else is opened.
+held = [f"/proc/self/fd/{{n}}" for n in range(3)]
+held = [os.readlink(link) if os.path.lexists(link) else None for link in held]
+Path({state!r}, "descriptors").write_text(json.dumps(held))
 from rust_cleanup.lease_registry import LeaseRegistry
 
 tried = LeaseRegistry(Path({state!r}, "rust-cleanup", "leases")).try_exclusive(
@@ -158,3 +165,37 @@ def test_without_standard_error_nothing_reaches_standard_output(
     assert not built.stdout, built.stdout
     assert (refused.returncode, built.returncode) == (2, 0), "a status changed"
     assert (tmp_path / "state" / "seen").read_text("utf-8") == "BUSY", "not held"
+
+
+@pytest.mark.parametrize("unleased", [False, True], ids=["leased", "unleased"])
+@pytest.mark.parametrize(
+    ("closing", "missing"),
+    [("0<&-", (0,)), ("1>&-", (1,)), ("2>&-", (2,)), ("0<&- 1>&- 2>&-", (0, 1, 2))],
+    ids=["input", "output", "error", "all"],
+)
+def test_a_workload_never_gets_a_lock_as_a_standard_descriptor(
+    tmp_path: Path, closing: str, missing: tuple[int, ...], *, unleased: bool
+) -> None:
+    """A missing one is the null device, and the lease is held elsewhere."""
+    words = (
+        (*_UNLEASED, *_refused_build(tmp_path))
+        if unleased
+        else ("--", "cargo", "build")
+    )
+    under = ("/bin/sh", "-c", f'exec "$@" {closing}', "sh")
+
+    done = _launch(tmp_path, *words, under=under)
+
+    assert done.returncode == 0, done.stderr
+    held = json.loads((tmp_path / "state" / "descriptors").read_text("utf-8"))
+    assert [held[number] for number in missing] == ["/dev/null"] * len(missing), held
+    assert (tmp_path / "state" / "seen").read_text("utf-8") == "BUSY", "not held"
+
+
+def test_print_units_with_no_standard_output_says_nothing(tmp_path: Path) -> None:
+    """There is nowhere to write the units, which is not a failure."""
+    under = ("/bin/sh", "-c", 'exec "$@" 1>&-', "sh")
+
+    done = _launch(tmp_path, "--print-units", "--", "cargo", "build", under=under)
+
+    assert done.returncode == 0, done.stderr
