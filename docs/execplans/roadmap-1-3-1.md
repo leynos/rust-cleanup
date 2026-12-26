@@ -325,6 +325,18 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   Rationale: review showed that one failing target discarded its module's
   reports, counterexamples included. Date/Author: 2026-12-26, desk.
 
+- D17. Decision: 18 files, 580 lines under `scripts/`, and 700 lines of tests
+  outside `tests/contracts/`. Rationale: the runner fix and its tests, a module
+  of their own under the 400-line cap, and the repository-layout sentence.
+  Date/Author: 2026-12-26, desk.
+- Observation (2026-12-26): a later whole run left three claims not confirmed,
+  at load about 110 on 32 cores. Each confirmed ten times of ten alone at load
+  70 to 112. Z3's per-query limit is wall-clock (half the per-path timeout),
+  and with CrossHair's `-v` every unconfirmed claim showed Z3 returning
+  "unknown: timeout". Without `-v`, alternating the default with
+  `--per_path_timeout=30` gave 30 confirmed of 30 at load 19 to 30, so whether
+  a longer limit helps under load is not shown.
+
 ### Whole runs, shared process and one process per target
 
 The five whole runs that searched each module in one process all exited 2:
