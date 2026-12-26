@@ -19,6 +19,7 @@ import pytest
 from cargo_fixture_support import write_incremental_session
 from ext4_support import requires_git
 from fallback_support import partial_target
+from fault_doubles import raises_oserror
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -169,7 +170,9 @@ def _checked(candidate: Path) -> tuple[str | None, set[Path]]:
         Its decline token and the targets it noted.
     """
     renewed: set[Path] = set()
-    check = fallback_survey.checker_for(None, on_normal_read=renewed.add)
+    check = fallback_survey.checker_for(
+        None, on_normal_read=renewed.add, on_unread_record=lambda *_: None
+    )
     return check(candidate), renewed
 
 
@@ -309,3 +312,43 @@ def test_a_target_read_normally_supplies_no_group(
     reason = PreservationReason.ATIME_EVIDENCE_READ_REFUSED if refused else None
     assert found.unavailable == reason, found
     assert bool(found.preserved_groups or found.groups) is not refused, found
+
+
+@requires_git
+@pytest.mark.parametrize(
+    ("code", "warned"),
+    [(errno.EACCES, True), (errno.EIO, True), (errno.EPERM, False)],
+    ids=["EACCES", "EIO", "refused-flag"],
+)
+def test_a_sweep_counts_the_records_it_could_not_read(
+    code: int,
+    warned: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Once for each target, however often it was asked about; never for EPERM."""
+    repository, candidate = _admitted(tmp_path)
+    records = len(_records(candidate))
+    warnings_given: list[str] = []
+    monkeypatch.setattr(os, "open", _open_refusing(code, []))
+
+    inert_sweep(repository, tmp_path, dry_run=True, warn=warnings_given.append)
+
+    found = [text for text in warnings_given if "could not read" in text]
+    said = f"could not read {records} fingerprint record(s)"
+    expected = [f"Warning: {said} under {candidate.resolve()}; they are no evidence"]
+    assert found == (expected if warned else []), warnings_given
+
+
+def test_a_read_that_fails_is_reported_as_unread(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file that opens and then cannot be read is missing evidence too."""
+    record = tmp_path / "record"
+    record.write_bytes(b"{}")
+    unread: list[Path] = []
+    notices = bounded_reads.ReadNotices(lambda: None, unread.append)
+    monkeypatch.setattr(os, "read", raises_oserror("cannot read"))
+
+    assert bounded_reads.read_prefix(record, 16, notices) is None, "read"
+    assert unread == [record], unread

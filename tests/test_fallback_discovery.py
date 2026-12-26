@@ -21,6 +21,7 @@ from fallback_support import accepted, build_candidate, track_a_descendant
 from fallback_support import omission_reason as _omission_reason
 from git_repo_support import init_repository, linked_worktree, skip_inside_repository
 
+from rust_cleanup.bounded_reads import DISCARD
 from rust_cleanup.discovery import fallback_check, scan_target_dirs
 from rust_cleanup.fallback_survey import survey
 
@@ -238,7 +239,7 @@ def test_the_survey_reports_every_family_it_found(tmp_path: Path) -> None:
         repository, "fingerprint", "metadata", "incremental", "dep-info"
     )
 
-    observation = survey(candidate, on_atime_renewed=lambda: None)
+    observation = survey(candidate, notices=DISCARD)
 
     assert observation.families == {"fingerprint", "rustc-output", "incremental"}, (
         f"the survey reported the wrong families: {sorted(observation.families)}"
