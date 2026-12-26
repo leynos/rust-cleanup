@@ -44,6 +44,11 @@ def _identity(target: Path) -> reclaim.FileIdentity:
     return reclaim.FileIdentity(found.st_dev, found.st_ino)
 
 
+def marked(directory: Path) -> None:
+    """Give a directory below a target the marker of a target of its own."""
+    (directory / ".rustc_info.json").touch()
+
+
 def stub(**answers: object) -> typ.Any:  # ruff: ignore[any-type] - stands in for any port's object.
     """Make an object with these attributes, for a port that wants one.
 
