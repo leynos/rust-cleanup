@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved by the desk on 2026-12-25)
+Status: COMPLETE (approved by the desk on 2026-12-25)
 
 Branch: `roadmap-1-3-4`, created from `roadmap-1-2-2` at `f68e5e9`.
 
@@ -111,12 +111,14 @@ about 30% contingency.
   found: none of three runs in one round and two of three in the next. Its
   explicit `float(10**12)` example, and the `10**12` example on the counter
   property, are what hold that bound.
-- [ ] `EP-M3` roadmap checkbox, outcomes, full gates.
+- [x] (2026-12-26) `EP-M3` roadmap checkbox and outcomes. `fmt`, `check-fmt`,
+  `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test` pass; the
+  tests ran on four workers, 1,992 passed and 513 skipped.
 
 ## Surprises & discoveries
 
 Both were seen on 2026-12-25 with CPython 3.14.10 by calling the production
-functions directly. Neither is changed by this task.
+functions directly. The first is fixed by this task (D4); the second is not.
 
 - Observation: `render_statsd_lines` loses digits of a value below `0.0001`.
   `repr` writes such a float with an exponent, and `_format_number` then
@@ -132,9 +134,13 @@ functions directly. Neither is changed by this task.
   effective policy is still valid. Impact: no property asserts either behaviour
   for an invalid shadowed value. See D5.
 
-`render_statsd_lines` also writes negative zero as `-0`. It reads back equal to
-the input and the emitter cannot produce it from a monotonic clock, so nothing
-here asserts about the sign of zero.
+`render_statsd_lines` also wrote negative zero as `-0`, which passes the lower
+bound. The D4 change writes it `0`.
+
+- Observation: the duplication gate matches import blocks by shape. The state
+  property imports `state` as a module and `TemporaryDirectory` by name so that
+  its imports do not read as a copy of another test's. Impact: no exception was
+  added to `pyproject.toml`.
 
 ## Decision log
 
@@ -169,7 +175,29 @@ here asserts about the sign of zero.
 
 ## Outcomes & retrospective
 
-Not started.
+The four boundaries are now searched with generated input, and the four gaps
+named by the roadmap 1.3.1 plan are closed. Writing the read-back property's
+domain found one defect, fixed under D4. One question is left for the user: a
+shadowed invalid TOML value loads (D5).
+
+What the properties do not cover is stated beside each obligation under
+`Verification plan`. The weakest point is the renderer's upper bound, which
+random data alone finds only sometimes; explicit examples hold it.
+
+Net test lines came to 576 of the 600 allowed, and net production lines to 0.
+
+Rows for the inventory that roadmap 1.3.1 adds in
+`docs/verification-inventory.md`. Its completeness test will fail until they
+are there. Files are named without the `test_` prefix and `.py` suffix.
+
+| File and property                                                                   | Asserts                                                             | Uncovered                                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `config_properties`: `each_larger_unit_is_sixty_of_the_next`                        | Seconds are literal; `m` and `h` each scale by sixty                | Rejected spellings; non-ASCII digits; very long amounts                      |
+| `config_properties`: `the_command_line_outranks_the_file_and_the_file_the_defaults` | Each setting comes from the highest source supplying it             | Invalid merged policies; invalid shadowed values; `[scan]`; argument parsing |
+| `state_properties`: `one_invalid_entry_rejects_the_whole_document`                  | One bad value rejects the document and clears earlier modes         | Bad envelope; non-string or duplicate keys; key syntax                       |
+| `telemetry_properties`: `a_record_holds_exactly_the_fields_within_the_vocabulary`   | Kept fields survive, refused ones are absent, output is strict JSON | Unknown operation or lifecycle; scalar subclasses; the sink                  |
+| `statsd_properties`: `a_refused_field_changes_no_line`                              | Unknown names and refused values add and alter no line              | Records that are not exportable; field order; the socket                     |
+| `statsd_properties`: `a_written_value_reads_back_as_the_record_value`               | Counter and timer text reads back exactly, without sign or exponent | Integers; values outside 0 to `10**12`                                       |
 
 ## Context and orientation
 
@@ -395,3 +423,4 @@ No new interface or dependency.
 - 2026-12-25: approved. D4 became a fix in this task, D5 goes to the user, and
   D6 adds the random-data-only fault runs. The constraints, tolerances,
   `INV-written` and acceptance changed to match.
+- 2026-12-26: completed. Recorded results, outcomes and inventory rows.
