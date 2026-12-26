@@ -85,9 +85,11 @@ are wrapped above only for this document.
 - At most one planning traversal of each target. A target planned for whole
   removal never yields a group.
 - A dry run writes no mode state, and the preview writes no file in a target and
-  reads none of a group's files. Where admission has to read a fingerprint
-  record normally, as it did before this task, that record's access time is
-  renewed and its target is not examined.
+  reads none of a group's files. Where admission has to read one of a target's
+  evidence files normally, because the kernel refuses to leave its access time
+  alone, that time is renewed and the target is not examined. Before 1.2.3 this
+  was so for the fingerprint record only; other evidence files were read
+  plainly.
 - Structured events carry no path, and this task adds no event or field (D5).
 - Two-value unpacking of `CleanupOutcome` and its target counters keep their
   meaning.
