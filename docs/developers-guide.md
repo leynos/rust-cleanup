@@ -596,7 +596,7 @@ fails when the contract cases disagree with the code, and
 does, so change them together. `tests/test_combined_properties.py` holds the
 rules over generated inputs.
 
-Grouping is in four modules, which nothing in the command calls yet.
+Grouping is in six modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
 keeps what a group could hold; its `device` and `partial` say what the walk saw.
 `find_groups` (`artefact_layout`) arranges those records by design §11.2. It
@@ -607,6 +607,12 @@ use with it, so compare both. `artefact_members` has `member_reason`, which
 takes the device, a group's roots, and all its members and says why they keep
 it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
 anything that lists a group again must apply `member_reason`.
+`assemble` (`artefact_inventory`) marks what is kept
+(`artefact_kinds` holds the rules on a unit's own files) and records only
+candidates, and `GroupBudget` bounds them over a run; set the collector's
+`renewed` first when the fallback survey had to read a record normally. A new
+unit kind becomes eligible only with a real-Cargo witness, in
+`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
 `tests/artefact_trees.py` builds records with known groups.
 
 `artefact_vocabulary` also holds the names of Cargo's layout (`CONTAINERS`,
