@@ -90,7 +90,13 @@ about 30% contingency.
   all three cases, then passed. `_format_number` also returned exact, unsigned,
   exponent-free text for 400,000 floats across the accepted range, among them
   `5e-324` (326 characters) and `float(10**12)`. Net production lines: 0.
-- [ ] `EP-M1` configuration and state properties, with planted faults.
+- [x] (2026-12-25) `EP-M1` configuration and state properties. Each planted
+  fault was caught in three of three runs, each with an empty example database,
+  against copies that passed unchanged: minutes worth 61 seconds and hours
+  worth 60 (scaling property); command-line values applied before the file, and
+  two TOML keys swapped (precedence property); a bad state entry skipped, and
+  earlier modes kept (state property). Neither module has an `@example`, so all
+  six are found by random data alone. Every source was drawn for every setting.
 - [ ] `EP-M2` telemetry properties and the `home` example, with planted faults.
 - [ ] `EP-M3` roadmap checkbox, outcomes, full gates.
 
