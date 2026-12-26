@@ -1214,6 +1214,13 @@ would create the partly removed group that this section treats as a reported
 failure. The build-tree lease is released before the next batch, so the sweep
 never holds two partial-cleanup build-tree leases at once.
 
+Known limit of the process checks (2026-12-26). A Cargo whose lock files were
+removed under it, as by `cargo clean`, is not stopped by the guard, and only
+looking at processes can find it. Started elsewhere with `--manifest-path=` or
+a relative `--manifest-path`, it is seen by neither check between running a
+compiler and running a program of the profile. ADR 001 A3's promise then
+applies: a later build recovers.
+
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's
 added wait per invocation is at most
@@ -1284,6 +1291,12 @@ is strict). The result is:
 - `unavailable` otherwise (no match, disagreeing sources, or an unreadable
   `fdinfo`, `mountinfo`, or `statvfs`): preserve partial candidates and report
   why.
+
+Amended 2026-12-26 (roadmap 3.1.2): the class is established once per mount for
+planning, and again before each removal, by a new classifier, because a mount
+can be remounted while a run is in progress. Anything but a usable class then
+keeps the group and ends work in that target. A real remount during a run has
+not been tried.
 
 Human-readable output names the mount, the reason, and what to change;
 structured events carry no mount path. The reason codes are `atime-disabled`,

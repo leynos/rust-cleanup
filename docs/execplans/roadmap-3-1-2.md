@@ -101,8 +101,9 @@ digest holds the device and inode of every member, so step 8 refuses it.
 **Step 4 asks the access-time class afresh.** `revalidate` does not ask it, and
 the invocation's `MountClassifier` answers from its first look. The attempt
 makes a new one each time and classes the fingerprint directory; anything but a
-usable class preserves with the class's reason and stops the profile. So a
-remount to `noatime` in mid-run stops the target. Design section 11 says to
+usable class preserves with the class's reason and stops the target. So a
+remount to `noatime` in mid-run stops the target. The unit test fakes the
+second answer; a real remount has not been tried. Design section 11 says to
 establish the class "once per mount"; `EP-M2` dates an amendment there: once
 for planning, and again for each removal.
 
@@ -156,31 +157,32 @@ fingerprint, so under the guard no admitted build reads one unseen.
 
 ### What one group's outcome means for the rest
 
-The attempt returns, with its record, whether the profile may go on. The batch
-(3.2.1) obeys it.
+The attempt returns, with its record, what it stops: nothing, the profile, or
+the whole target. The batch (3.2.1) obeys it.
 
-| What happened                                               | Record      | Rest of the profile   |
+| What happened                                               | Record      | Stops                 |
 | ----------------------------------------------------------- | ----------- | --------------------- |
-| guard `busy`, `unsupported`, or `unknown`                   | `preserved` | stops                 |
-| `revalidate` gives the group's own reason, locks current    | `preserved` | goes on               |
-| `revalidate` gives a mount, or the held locks have changed  | `preserved` | stops                 |
-| the target's identity, scope, evidence, mount, or atime     | `preserved` | stops                 |
-| build inspection says active or uncertain                   | `preserved` | stops                 |
-| a running program lies under the profile                    | `preserved` | stops                 |
-| step 9: checks and listing took too long, `batch-hold-time` | `preserved` | stops                 |
-| `remove_group` gives a reason and has removed nothing       | `preserved` | stops                 |
-| it gives a reason after a removal, `removal-failed` too     | `failed`    | stops                 |
+| guard `busy`, `unsupported`, or `unknown`                   | `preserved` | the profile           |
+| `revalidate` gives the group's own reason, locks current    | `preserved` | nothing               |
+| `revalidate` gives a mount, or the held locks have changed  | `preserved` | the profile           |
+| the target's identity, scope, evidence, or mount            | `preserved` | the target            |
+| the access-time class, asked afresh, is not usable          | `preserved` | the target            |
+| build inspection says active or uncertain                   | `preserved` | the target            |
+| a running program lies under the profile                    | `preserved` | the profile           |
+| step 9: checks and listing took too long, `batch-hold-time` | `preserved` | the profile           |
+| `remove_group` gives a reason and has removed nothing       | `preserved` | the profile           |
+| it gives a reason after a removal, `removal-failed` too     | `failed`    | the profile           |
 | an interrupt, `cancelled`; any other exception, the latter  | either      | the exception goes on |
 
 *Table 2: A busy guard preserves at once; nothing waits or retries. A guard's
 answer is the profile's: a running build is about to use these groups, and A3
 ends work there.*
 
-Where the profile stops, the groups not attempted are recorded `preserved` with
-the reason that stopped it. A profile whose checks and listing take longer than
-`BATCH_MAX_HOLD_SECONDS` is therefore kept, after holding its locks once, and
-is reported as `batch-hold-time`; without the stop it would hold them that long
-for every group and remove nothing.
+Where the profile or the target stops, its groups not attempted are recorded
+`preserved` with the reason that stopped it. A profile whose checks and listing
+take longer than `BATCH_MAX_HOLD_SECONDS` is therefore kept, after holding its
+locks once, and is reported as `batch-hold-time`; without the stop it would
+hold them that long for every group and remove nothing.
 
 An interrupt or unexpected exception is never swallowed, but partial work is
 reported first (the `cancelled-batch` contract case): the attempt hands its
@@ -305,7 +307,7 @@ inspection and the links together 0.045 s and 0.09 s.
 ### Modules
 
 - `rust_cleanup/group_attempt.py`: `attempt_group`, `AttemptPorts`, `Attempt`
-  (the `GroupDisposition` and whether the profile may go on).
+  (the `GroupDisposition` and what it stops, Table 2).
 - `rust_cleanup/running_programs.py`: `runs_within(directory, proc_root)`, as
   step 7 describes.
 
@@ -339,7 +341,7 @@ Owned here:
 @dataclasses.dataclass(frozen=True, slots=True)
 class Attempt:
     record: GroupDisposition
-    profile_may_go_on: bool
+    stops: Stops  # NOTHING, PROFILE, or TARGET
 
 
 def attempt_group(
@@ -368,7 +370,8 @@ limits around deletion have risen on every task.
 *Table 5: Limits, in lines.*
 
 2026-12-26: `EP-M2` part 2 has its own test limit of 420 lines, set by the
-desk, because part 1's tests took 403 of the 600.
+desk, because part 1's tests took 403 of the 600. Its real-Cargo witness
+modules have a separate limit of 140 lines. The desk's 20% rule holds for both.
 
 Stop and report when: a limit is reached; a witness disagrees with Table 3 or
 4; 3.1.1's interfaces cannot express Table 2; an existing assertion must
@@ -410,7 +413,9 @@ change; any command path would need the new code; a gate fails three times.
   3.1.1's interfaces exist in code. With it: `INV-unlocked`, witnessed with
   real Cargo on every certified row for each way of Table 1; `INV-atime`; and
   the rows that name 3.1.2 in 3.1.1's list of where each of planning's reasons
-  to refuse is asked again.
+  to refuse is asked again. The witnesses assert the attempt's answer,
+  `active-build`, and not which step gave it, so that a mended detector changes
+  nothing.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
