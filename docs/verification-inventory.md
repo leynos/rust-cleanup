@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 76 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 80 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -84,6 +84,10 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `sweep_interruptions`: `each_sweep_satisfies_both_judges`                                             | Removals are allowed at their instant; the outcome matches the design; each target ends in exactly one account | Changes between two checks of one target; real races, locks, leases and mounts    |
 | `inventory_equivalence`: `the_walk_agrees_with_the_frozen_walk`                                       | Activity, unknown included, equals the frozen walk's; a complete set holds each entry once                     | Over six entries; deeper trees; concurrent change; superuser refusals             |
 | `planning_decisions`: `a_dry_run_decides_as_the_frozen_walk_would`                                    | Dry-run decisions equal the frozen walk's and follow the drawn ages                                            | Real runs; over four targets or two filesystems; locks, leases, builds            |
+| `hypothesis_profile`: `check`                                                                         | A property's example may take longer than Hypothesis's default deadline                                        | Other profile settings; deadlines a test sets itself                              |
+| `planning_listings`: `the_preview_pass_plans_the_same_whole_targets`                                  | With and without artefacts the outcome and the warnings are equal                                              | Real runs; real locks and leases; more targets than drawn                         |
+| `render_properties`: `any_text_becomes_one_writable_line`                                             | The stream accepts the result, which holds nothing unprintable                                                 | Encodings beyond the three drawn                                                  |
+| `render_properties`: `only_what_cannot_be_written_is_changed`                                         | Each character stays, backslashes too, or becomes its own escape                                               | Encodings beyond the three drawn                                                  |
 | `atime_mount_properties`: `no_mount_path_changes_the_class`                                           | Escaped paths, odd bytes and all, leave the class                                                              | Two entries; other fields fixed                                                   |
 | `atime_mount_properties`: `arbitrary_tables_never_raise`                                              | Nothing raises; named lines reach each class                                                                   | Over 200 bytes; one changed field                                                 |
 | `atime_mount_properties`: `the_class_is_the_one_the_table_of_cases_gives`                             | Both sources give one row's class, or none                                                                     | `strictatime` with `ro`; unbindable                                               |
