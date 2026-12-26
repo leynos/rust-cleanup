@@ -1,5 +1,6 @@
 """What a run's budget keeps, over generated offers (``INV-memory``)."""
 
+from itertools import starmap
 from pathlib import Path, PurePosixPath
 
 from hypothesis import example, given, settings
@@ -74,7 +75,7 @@ def test_the_budget_keeps_the_oldest_that_fit(
     offers: list[list[tuple[int, int, int]]], max_groups: int, max_bytes: int
 ) -> None:
     """After each offer, whatever the order, and each target's loss counted."""
-    offered = [_inventory(number, drawn) for number, drawn in enumerate(offers)]
+    offered = list(starmap(_inventory, enumerate(offers)))
     for count in range(1, len(offered) + 1):
         budget = inventories.GroupBudget(max_groups, max_bytes)
         for inventory in offered[:count]:
