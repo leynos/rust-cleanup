@@ -50,7 +50,7 @@ excluding `docs/execplans/`.
 - Production code: anything beyond the D4 change, or over 6 net lines, stop.
 - Scripts, workflows, configuration: any change, stop.
 - Test files: more than 6 changed or added, stop.
-- Test code: more than 700 net lines, stop (raised from 600; D7, D8).
+- Test code: more than 730 net lines, stop (raised from 600; D7, D8, D9).
 - Documentation: more than 5 net lines (the roadmap checkbox), stop.
 - A property that finds behaviour differing from the design or a docstring:
   keep the shrunk case as a named test, stop on that point, and report it.
@@ -132,6 +132,15 @@ about 30% contingency.
   `TemporaryDirectory` by name; no exception was added. All eight gates pass,
   1,998 passed and 513 skipped on four workers, and the six configuration and
   state faults were each caught 3 of 3 times again.
+- [x] (2026-12-26) Second assessment: two gaps. The unknown-name filter used
+  production `FIELDS`, which nothing pinned, and the read-back property counted
+  two lines without saying which series they were. A pass over every assertion
+  found one more of the first kind: the state property took its mode names from
+  `Mode`. Three planted faults (`FIELDS` gains `path`; the timer line replaced
+  by a second `deleted` counter; `Mode` gains a member) each passed the earlier
+  tests 0 of 3 times caught, and are now caught 3 of 3 times. The refusal
+  property also identifies each series by name and type. All eight gates pass,
+  2,000 passed and 513 skipped on four workers. Net test lines: 702.
 - [x] (2026-12-26) The assessment of the pull request found two acceptance
   gaps: the precedence oracle called the parser it was judging, and a refused
   label was compared with an absent one and never with `unset`. Both are fixed.
@@ -221,6 +230,10 @@ bound. The D4 change writes it `0`.
 
 - D8. Decision: the test limit is 700 net lines, for the assessment fixes.
   Date/Author: 2026-12-26, desk.
+- D9. Decision: the test limit is 730 net lines. The telemetry and state tests
+  own the vocabularies they draw from, the telemetry one in
+  `tests/telemetry_vocabulary.py`, shared by two modules. Date/Author:
+  2026-12-26, desk (limit); journeyman (module).
 
 ## Outcomes & retrospective
 
@@ -233,7 +246,7 @@ What the properties do not cover is stated beside each obligation under
 `Verification plan`. The weakest point is the renderer's upper bound, which
 random data alone finds only sometimes; explicit examples hold it.
 
-Net test lines came to 658 of the 700 allowed, and net production lines to 0.
+Net test lines came to 702 of the 730 allowed, and net production lines to 0.
 Boundary `@example` lines exist for the duration amount, the emitter's fields,
 the refusal property and the written value; the composite precedence and state
 strategies have none.
@@ -370,12 +383,12 @@ it: counters in range, at `10**12` and one past it, negative, non-finite,
 boolean, text and structured; `dry_run` with booleans and others; `outcome`,
 `mode` and `correlation` with vocabulary and other text; unknown names with any
 value. Several fields go into one record. `operation` and `lifecycle` are drawn
-and asserted, and one named test pins every vocabulary set literally, because
-the strategies draw from them. A kept float is within `0.0006` of the input:
-three places, plus the spacing of floats near `10**12`. Planted faults:
-booleans accepted as counters; upper bound `<` instead of `<=`; unknown names
-accepted; mode vocabulary check removed. Not covered: unknown operation or
-lifecycle (named example); fields named `operation` or `lifecycle`, which
+and asserted. The vocabulary is written out in `tests/telemetry_vocabulary.py`,
+and one named test pins production to it. A kept float is within `0.0006` of
+the input: three places, plus the spacing of floats near `10**12`. Planted
+faults: booleans accepted as counters; upper bound `<` instead of `<=`; unknown
+names accepted; mode vocabulary check removed. Not covered: unknown operation
+or lifecycle (named example); fields named `operation` or `lifecycle`, which
 Python rejects; subclasses of the scalar types; the logging sink.
 
 `INV-render`, in `tests/test_statsd_properties.py`. A generated finish record
@@ -399,6 +412,26 @@ Examples include `0.1234567`, `5e-324`, `-0.0` and `float(10**12)`. The two
 `@example` values `10**12` and `10**12 + 1` join the existing counter property.
 Planted faults: format with six decimals; upper bound `<`; the former exponent
 branch. Not covered: integers, whose text is `str`.
+
+### Where expected values come from
+
+For each assertion: which name imported from `rust_cleanup` does its expected
+value, filter or drawn population depend on, and what pins that name? Names
+that are only the code under test are not listed as dependencies.
+
+| Property          | Code under test               | Expected values, filters and populations                                  | Pinned by                                    |
+| ----------------- | ----------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
+| Unit scaling      | `parse_duration`              | Literal units and factors in the module                                   | No other import                              |
+| Precedence        | `load_config`                 | Literal setting names, defaults, units and ranges                         | No other import                              |
+| One invalid entry | `StateStore.load`, `mode_for` | Literal mode names, version 1 and `"malformed"`; `FilesystemIdentity`     | `test_the_mode_names_are_the_persisted_ones` |
+| Emitted record    | `EventEmitter.emit`           | Vocabulary and bounds as literals                                         | `test_the_vocabulary_is_the_documented_one`  |
+| Refused field     | `render_statsd_lines`         | Vocabulary literals; series named by full name and type; literal tags     | The same test, for the vocabulary            |
+| Written value     | `render_statsd_lines`         | Literal names and types of the `deleted` counter and the `duration` timer | No other import                              |
+
+`FilesystemIdentity` only builds the lookup key. That the lookup can succeed is
+shown by the property itself, which first finds a mode from the valid document.
+`Mode` is imported only by the test that pins its values. `FIELDS`, the names
+the emitter accepts, is pinned to the union of the three kinds.
 
 The default-roots gap gets one example in `tests/test_scan_root_lazy_home.py`:
 `select_scan_roots` with `home` as a function returns both built-in roots under

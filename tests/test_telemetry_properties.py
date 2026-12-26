@@ -13,8 +13,7 @@ import pytest
 from conftest import RecordingSink
 from hypothesis import event, example, given
 from hypothesis import strategies as st
-
-from rust_cleanup.observability import (
+from telemetry_vocabulary import (
     BOOLEAN_FIELDS,
     COUNTER_FIELDS,
     FIELDS,
@@ -23,8 +22,10 @@ from rust_cleanup.observability import (
     OPERATIONS,
     OUTCOMES,
     TOKEN_FIELDS,
-    EventEmitter,
 )
+
+from rust_cleanup import observability
+from rust_cleanup.observability import EventEmitter
 
 # Explicit alphabets are cheaper from a cold Hypothesis store: they need no
 # UTF-8 codec table, which takes a second or more to build.
@@ -148,30 +149,12 @@ def test_a_record_holds_exactly_the_fields_within_the_vocabulary(
 
 
 def test_the_vocabulary_is_the_documented_one() -> None:
-    """Pin every set the properties draw on, so that none can drift unseen."""
-    # ruff: ignore[split-static-string] - a word list reads better here.
-    assert set(OPERATIONS) == set(
-        "invocation sweep discovery lock state_load state_save deletion "
-        "active_build_inspection filesystem_decision recovery_watermark "
-        "unresolved_pressure sidecar_publication".split()
-    ), "the operations drifted"
-    assert set(LIFECYCLES) == {"start", "finish"}, "the lifecycles drifted"
-    assert set(MODES) == {"normal", "pressure", "critical"}, "the modes drifted"
-    # ruff: ignore[split-static-string] - a word list reads better here.
-    assert set(OUTCOMES) == set(
-        "completed failed acquired contended loaded absent malformed saved clean "
-        "uncertain complete incomplete reached not_reached skipped unresolved".split()
-    ), "the outcomes drifted"
-    # ruff: ignore[split-static-string] - a word list reads better here.
-    assert set(COUNTER_FIELDS) == set(
-        "duration_ms scanned protected eligible deleted failed holdings "
-        "filesystems unknown_activity unidentified omitted roots retry_rounds "
-        "uncertain_inspections retried_processes unsettled_processes "
-        "protected_active_build protected_changed protected_lease_held "
-        "protected_lease_unknown protected_path_replaced".split()
-    ), "the counters drifted"
-    # ruff: ignore[split-static-string] - a word list reads better here.
-    assert set(TOKEN_FIELDS) == set(
-        "operation lifecycle outcome correlation mode".split()
-    ), "the tokens drifted"
-    assert set(BOOLEAN_FIELDS) == {"dry_run"}, "the flags drifted"
+    """Pin production to the sets every expected value and strategy uses."""
+    assert set(observability.OPERATIONS) == OPERATIONS, "the operations drifted"
+    assert set(observability.LIFECYCLES) == LIFECYCLES, "the lifecycles drifted"
+    assert set(observability.MODES) == MODES, "the modes drifted"
+    assert set(observability.OUTCOMES) == OUTCOMES, "the outcomes drifted"
+    assert set(observability.COUNTER_FIELDS) == COUNTER_FIELDS, "the counters drifted"
+    assert set(observability.TOKEN_FIELDS) == TOKEN_FIELDS, "the tokens drifted"
+    assert set(observability.BOOLEAN_FIELDS) == BOOLEAN_FIELDS, "the flags drifted"
+    assert set(observability.FIELDS) == FIELDS, "the accepted names drifted"
