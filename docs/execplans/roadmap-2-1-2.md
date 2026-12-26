@@ -5,14 +5,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT
+Status: IN PROGRESS (`EP-M1`, `EP-M2` approved; `EP-M3`, `EP-M4` approved in
+shape, to be revised before `EP-M3` is coded)
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer).
 That commit is the replay boundary: `git rebase --onto <new-base> 255c763`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
-No code is written until the plan is approved.
+`EP-M1` is on branch `roadmap-2-1-2-m1`; `EP-M2` goes on top of it.
 
 ## Purpose / big picture
 
@@ -279,6 +280,19 @@ Proposed, for approval.
   files the design says grouping does not open.
 - P4. `Member.relative_path` becomes a string, for the memory bound. The type
   is unused by the command, so no compatibility layer.
+- (2026-12-26) P1, P2, P3, and P5 approved; P4 approved on condition that the
+  plan says where a relative path is checked. Conditions on `EP-M1` and
+  `EP-M2`: CI fails if the `INV-noatime` test skipped there, and its control
+  runs in the same test; fall back only on `EPERM`; a filesystem that ignores
+  the flag makes times newer, which keeps the group, and no detection is
+  claimed; the classifier answers `unavailable` for every failure and closes
+  its descriptor on every path; `EP-M2` leaves the fallback's whole-target
+  result unchanged.
+- (2026-12-26) `EP-M1` is 232 production lines against a tolerance of 180,
+  and one configuration line against 0 (`mount-witness.yml` filters by path and
+  must name the new module). Both await a ruling. The excess is the docstrings
+  and examples of five public names; no behaviour was added to the test
+  classifier beyond one lookup per mount.
 - P5. A partial walk withholds every group of the target, not only those under
   the unread path. It is simpler to prove and only keeps more.
 
@@ -292,15 +306,21 @@ Proposed, for approval.
 ## Progress
 
 - [x] (2026-12-26) Plan drafted.
-- [ ] Plan approved.
-- [ ] `EP-M1`.
+- [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
+- [ ] `EP-M1`: implemented and gated locally (2,031 passed, 513 skipped); the
+  image witnesses run only in hosted CI, on the pull request; two tolerance
+  exceptions await a ruling.
 - [ ] `EP-M2`.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
 
 ## Outcomes & retrospective
 
-Not yet started.
+`EP-M1`, locally: the crafted cases failed on import before the module existed.
+Five planted faults each fail a test (a `disabled` or an `unavailable` mount
+treated as usable, parse errors escaping, a descriptor left open, no per-mount
+cache). Net lines: production 232, tests 108, documentation 5, configuration 1,
+10 files.
 
 ## Conformance basis
 
