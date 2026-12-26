@@ -485,6 +485,14 @@ Proposed, for approval.
   new module `artefact_members`. The partial-walk outcome is tested through the
   assembler in `EP-M4`. The corpus test that was not seen to fail first is an
   accepted deviation.
+- (2026-12-26) A container that directly holds a mark is barred too, by the
+  same rule as a member, ruled at the desk. Builds with the certified
+  toolchains put `CACHEDIR.TAG` only at the target and at `<target>/<triple>`,
+  which stays usable.
+- (2026-12-26) `EP-M3` is granted 24 files with this plan. The four added by
+  its review are `activity.py`, `artefact_members.py`,
+  `test_inventory_equivalence.py`, and `repository-layout.md`. The earlier
+  count of 19 was 20, having left the plan out.
 - (2026-12-26) Third review of `EP-M2` (`rc-110-execplan-3`): no acceptance
   failure, and three pre-merge rows. The silent defaults for the renewal notice
   are gone, the retry is a named open strategy, and a property covers the errno
