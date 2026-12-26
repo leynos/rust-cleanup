@@ -123,7 +123,7 @@ come after the guard is held. Probed on 1.101.0 for how that Cargo was started
 | elsewhere, a relative `--manifest-path`  | free      | yes    |
 | elsewhere, `--target-dir=` the project's | active    | yes    |
 
-*Table 6: What answers for an unlocked Cargo held in its build script. "Yes":
+*Table 1: What answers for an unlocked Cargo held in its build script. "Yes":
 the build script runs from the profile, so step 7 finds it.*
 
 Where step 6 says free, step 7 answers only while that Cargo runs a program
@@ -172,7 +172,7 @@ The attempt returns, with its record, whether the profile may go on. The batch
 | it gives a reason after a removal, `removal-failed` too     | `failed`    | stops                 |
 | an interrupt, `cancelled`; any other exception, the latter  | either      | the exception goes on |
 
-*Table 1: A busy guard preserves at once; nothing waits or retries. A guard's
+*Table 2: A busy guard preserves at once; nothing waits or retries. A guard's
 answer is the profile's: a running build is about to use these groups, and A3
 ends work there.*
 
@@ -229,7 +229,7 @@ unlink or `rmdir` for every n and then building.
 | with part of the fingerprint left | no output              | preserved, `no-output` or unwitnessed kind |
 | with all files gone               | empty unit directories | preserved, counted as an unknown entry     |
 
-*Table 2: Fingerprint files are reached only when every output is gone. The
+*Table 3: Fingerprint files are reached only when every output is gone. The
 later-sweep column is this plan's reading of `artefact_kinds` and
 `artefact_layout`; EP-M3 writes each row as a test with a handwritten result.*
 
@@ -257,7 +257,7 @@ and 1.100.1) started programs, then unlinked every file under
 | `cargo run` binary                  | code and loaded dylib; respawn  | a later `dlopen` of the dylib by path                |
 | test binary from `deps` or unit dir | code and loaded dylib; its test | `current_exe()` gains "(deleted)"; respawn; `dlopen` |
 
-*Table 3: Unlinking takes a name away, not a mapping. The next build succeeded
+*Table 4: Unlinking takes a name away, not a mapping. The next build succeeded
 in every case.*
 
 So removal cannot change or crash code already loaded. It can make a later open
@@ -365,13 +365,13 @@ limits around deletion have risen on every task.
 | `EP-M3`   | 20, 60                      | 360, 520               | 40                   |
 | `EP-M4`   | 0, 20                       | 220, 350               | 120                  |
 
-*Table 4: Limits, in lines.*
+*Table 5: Limits, in lines.*
 
 2026-12-26: `EP-M2` part 2 has its own test limit of 420 lines, set by the
 desk, because part 1's tests took 403 of the 600.
 
-Stop and report when: a limit is reached; a witness disagrees with Table 2 or
-3; 3.1.1's interfaces cannot express Table 1; an existing assertion must
+Stop and report when: a limit is reached; a witness disagrees with Table 3 or
+3; 3.1.1's interfaces cannot express Table 2; an existing assertion must
 change; any command path would need the new code; a gate fails three times.
 
 ## Risks
@@ -408,7 +408,7 @@ change; any command path would need the new code; a gate fails three times.
   times.
 - [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
   3.1.1's interfaces exist in code. With it: `INV-unlocked`, witnessed with
-  real Cargo on every certified row for each way of Table 6; `INV-atime`; and
+  real Cargo on every certified row for each way of Table 1; `INV-atime`; and
   the rows that name 3.1.2 in 3.1.1's list of where each of planning's reasons
   to refuse is asked again.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
@@ -427,7 +427,7 @@ change; any command path would need the new code; a gate fails three times.
 - (2026-12-26) The build detector, as released, reads `--manifest-path` only
   when its value is a separate absolute argument. Cargo started elsewhere with
   `--manifest-path=…` or a relative one, and held in `build.rs`, is reported
-  free (Table 6). With its locks in place the lock probe still keeps the
+  free (Table 1). With its locks in place the lock probe still keeps the
   target. Not changed here; reported to the desk.
 
 ## Decision log
@@ -493,7 +493,7 @@ caught three times in three, after the unfaulted copy passes.
 ### `EP-M1` Witness what a running program and a waiting build meet
 
 No production code. `tests/test_cargo_witness_running.py` commits the probe as
-witnesses on every certified row, with Table 3's results written by hand and
+witnesses on every certified row, with Table 4's results written by hand and
 recorded in `docs/design/cargo-lock-matrix.json`; and shows that the production
 detector reports a target active while a `cargo build` waits for a held profile
 lock. End state: the facts the design rests on are held by tests. Recovery:
@@ -502,7 +502,7 @@ revert.
 ### `EP-M2` The group attempt
 
 `group_attempt.py`, `running_programs.py`, and ADR 001 A5. Tests in
-`tests/test_group_attempt.py` over built trees, one for each row of Table 1,
+`tests/test_group_attempt.py` over built trees, one for each row of Table 2,
 and the unreachability test: the import graph, read from the source of every
 module reachable from each entry of `[project.scripts]` (every `import`
 statement, those inside functions included, and every string that names one),
@@ -513,7 +513,7 @@ failures part way and the properties.
 ### `EP-M3` Failures, later sweeps, and survival
 
 `tests/test_group_attempt_failures.py`: `OSError` at the n-th unlink and
-`rmdir`, for every n, both layouts; the record, the files left, and Table 2's
+`rmdir`, for every n, both layouts; the record, the files left, and Table 3's
 next inventory, all by hand. `tests/test_group_survival_properties.py`: drawn
 targets, groups, links, and changes between plan and attempt.
 
@@ -577,7 +577,7 @@ in the same test where it is allowed.
 | `INV-nowait`    | A held lock preserves at once.                                                                                                                          | Take the lock without `LOCK_NB`.                              |
 | `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                             | Import `group_attempt` inside a function of the sweep.        |
 
-*Table 5: Invariants and the faults that must be caught.*
+*Table 6: Invariants and the faults that must be caught.*
 
 Skipping a step must be caught by a test that reaches only that step: each case
 disturbs one thing and leaves the rest sound, and asserts the reason, so that
@@ -600,7 +600,7 @@ starts.
 
 ## Revision note
 
-2026-12-26: approval recorded: Table 1's stops, the list of removed members,
+2026-12-26: approval recorded: Table 2's stops, the list of removed members,
 step 7's rules and cost, the remains left for good, the unreachability test,
 `EP-M4`'s time, and the move onto `33fca88`.
 
