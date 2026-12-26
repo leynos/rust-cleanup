@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE (approved by the desk on 2026-12-25, with conditions)
+Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions;
+reopened on 2026-12-26 by the finding about the environment)
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-2-2`. Its exclusive boundary is
 `f68e5e9`: every commit after it belongs to this task. The trials and the
@@ -69,15 +70,15 @@ Count against the stack boundary with
 are additions minus deletions. `uv.lock` is generated and is checked by package
 name instead.
 
-- Files: more than 21, stop and escalate (D19).
+- Files: more than 21, stop and escalate (D20).
 - Production code under `rust_cleanup/`: any change, stop and escalate.
 - Runner code under `scripts/`: more than 540 net lines (raised from 300; D8,
   D10).
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 350 net lines (raised
-  from 220; D11, D14).
+  from 220; D11, D14; 410 since D20).
 - Test code elsewhere under `tests/`: more than 500 net lines (raised from
-  350; D14; 760 since D19).
+  350; D14; 760 since D20).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -333,8 +334,17 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   not a fix. A person may rerun a run that exits 2 on an idle machine; the
   runner never retries. Date/Author: 2026-12-26, desk.
 - D19. Decision: the runner starts CrossHair with `env -i` and a fixed set of
-  variables, so that one checkout gives one answer. Other tests may be 760
-  lines and 21 files may change. Date/Author: 2026-12-26, desk.
+  variables. Rationale: one checkout then gives one answer. Date/Author:
+  2026-12-26, desk.
+- D20. Decision: a claim qualifies when it confirms at all of 24 environment
+  sizes; this replaces five repeated runs. Harnesses may be 410 lines. The
+  sizes were first twenty, all even; 67, 79, 83 and 87 were added before the
+  result was judged, so that parity or alignment could not hide. Date/Author:
+  2026-12-26, desk.
+- D21. Decision: a claim that fails the spread is split into parts that cover
+  exactly the same inputs; one still failing after a second split stops being
+  required, with a generated property as fallback. Date/Author: 2026-12-26,
+  desk.
 
 ### Correction, 2026-12-26: the solver's limit is wall-clock
 
@@ -346,9 +356,9 @@ which then confirmed ten times of ten alone at load 70 to 112. Without `-v`,
 alternating the default with `--per_path_timeout=30` gave 30 confirmed of 30 at
 load 19 to 30.
 
-- The solver's clock explains some `-v` runs, not this failure: every
+- The solver's clock is not the cause of the failure described below. Every
   unconfirmed result seen with `-v` came with Z3 returning "unknown: timeout",
-  but see the entry on the process environment.
+  but `-v` itself changes the queries.
 - Not shown: that 30 helps under heavy load, since no comparison was made
   there.
 - Against: with `-v` on, which itself changes the queries, one query of
@@ -383,8 +393,46 @@ outcome. The inference, not yet shown, is that CrossHair's search order depends
 on the Python heap layout. Earlier "alone" runs used the calling shell's
 environment with `PYTHONPATH` set, not the environment `make` gives the runner.
 
-This task is not qualified. Repeated runs in one environment are one sample;
-qualification needs each claim confirmed across a spread of environments.
+The cause is not known. Excluded: machine load (failures at load 13 to 40,
+passes at 57 to 110), the path limit (failures with 30), the length of
+environment values, and the way the runner starts the process. Unshown
+hypothesis: CrossHair names some solver terms after object addresses, so
+whatever moves the heap steers the search; the three claims flipping together
+would follow. Reporting this upstream is the user's decision.
+
+Repeated runs in one environment are one sample. See D19 to D21.
+
+### Spread, fault and coverage record
+
+The spread searches each required claim with 6, 10, 14 and so on to 82
+environment variables, and with 67, 79, 83 and 87 (24 sizes; 6 is what the
+runner gives), stopping at the first failure. Unsplit, 13 of 16 pressure and
+retention targets passed; `initial_is_not_critical_below` and
+`below_entry_from_normal` failed at 46 and `normal_again_from_critical` at 6.
+Split, all 18 targets (20 claims) confirmed at all 24 sizes, none taking more
+than 14 seconds.
+
+Table: the split claims. Each keeps `0 <= px < pe <= cx < ce <= 100`, and the
+parts of a row meet and do not overlap.
+
+| Old claim and domain                              | Parts                                                                                                       |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| start: `0 <= usage < ce`, not critical            | `initial_is_normal_below` (`usage < pe`, normal); `initial_is_not_critical_between` (`pe <= usage < ce`)    |
+| from normal: `0 <= usage < ce`, not critical      | `below_both_from_normal` (`usage < pe`); `between_entries_from_normal` (`pe <= usage < ce`)                 |
+| from critical: all usage, normal iff `usage < px` | `below_exit_from_critical` (`usage < px`, normal); `from_exit_up_from_critical` (`px <= usage <= 100`, not) |
+
+Table: one planted fault per new part, each through `make verify-contracts`.
+
+| Fault                                   | Claims refuted                                                   |
+| --------------------------------------- | ---------------------------------------------------------------- |
+| from normal, critical below `pe`        | `below_both_from_normal`                                         |
+| from normal, critical from `pe` to `ce` | `between_entries_from_normal`                                    |
+| start, critical from `pe` to `ce`       | `initial_is_not_critical_between`, `between_entries_from_normal` |
+| from critical, pressure below `px`      | `below_exit_from_critical`                                       |
+| from critical, normal from `px` up      | `from_exit_up_from_critical`                                     |
+
+The third fault cannot be caught by one claim alone: normal mode takes its next
+mode from `initial_mode`.
 
 ### Whole runs, shared process and one process per target
 
@@ -433,12 +481,12 @@ start was measured in a whole-module run, before D15.
 
 ## Outcomes & retrospective
 
-`make verify-contracts` confirms 18 required claims over the six targets and
-rejects both controls, five whole runs of five, in under a minute on a loaded
-32-core machine. The inventory covers all 48 generated properties, and a test
-keeps it complete. No production code changed and no production defect was
-found. The hosted workflow has not run: it can be dispatched only once it is on
-the default branch.
+`make verify-contracts` confirms 20 required claims over the six targets and
+rejects both controls, in about a minute on a loaded 32-core machine, and each
+claim confirms at all 24 environment sizes. The inventory covers all 48
+generated properties, and a test keeps it complete. No production code changed
+and no production defect was found. The hosted workflow has not run: it can be
+dispatched only once it is on the default branch.
 
 Four limits were raised on the way: the runner from 300 to 540 lines, harnesses
 from 220 to 350, and other tests from 350 to 500, each because verification

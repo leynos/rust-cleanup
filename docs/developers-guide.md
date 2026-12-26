@@ -80,10 +80,33 @@ Each target is searched in a CrossHair process of its own. Claims confirmed
 alone were seen not to confirm when their whole module was searched in one
 process, so do not merge the processes to save time.
 
-The runner starts CrossHair with a fixed set of variables and none of the
-caller's others, because their number can decide whether a claim is confirmed.
+### When a claim counts
+
 "Not confirmed" means that the search gave up, not that a counterexample
-exists. Do not raise limits or add retries.
+exists. Exit status 2 means "not established", never "wrong".
+
+The number of environment variables a CrossHair process has can decide whether
+it confirms a claim. The cause is not known. Three claims failed together
+within a run and confirmed together at other times, from the same code. Ruled
+out are machine load, the path limit, the length of environment values, and the
+way the runner starts the process: the same process run by hand behaved the
+same. The runner therefore starts CrossHair with a fixed set of variables
+(`PATH`, `HOME`, `TMPDIR`, `LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none
+of the caller's others, so that one checkout gives the same answer to everyone.
+That makes a result repeatable, not robust.
+
+A claim therefore counts only after it has been confirmed with each of 24
+environment sizes: 6 to 82 variables in steps of four, and 67, 79, 83 and 87,
+made up with variables that nothing reads. Repeated runs in one environment are
+one sample. Do this when a claim, the code under it or a pinned tool changes;
+it is not a gate. A claim that fails at any size is restated over parts that
+cover exactly the same inputs, and measured again.
+
+If a run leaves a claim unconfirmed, do not raise limits or add retries. First
+record the `argv`, working directory, environment variable names, load,
+`/proc/pressure` and memory figures, then search the claim again by hand with
+`crosshair check -v`. Environment values can hold credentials, so do not copy
+them into reports.
 
 ### What the contracts do not cover
 
@@ -98,12 +121,11 @@ Some shapes do not search well. Write a claim around them.
   mode in code.
 - A symbolic `CleanupConfig` or `FilesystemPlan` was not confirmed, so
   harnesses build them from numbers.
-- Some claims are confirmed only when split at a watermark, each half having
-  one outcome. These were not confirmed whole within 60 CPU seconds: entry into
-  critical over every usage, for any starting mode; "usage below `ce`, or
-  critical" from pressure mode; and "normal exactly when usage is below `pe`"
-  at the start (nor within 120). A split claim must still cover the whole usage
-  range, watermark included.
+- Some claims are confirmed dependably only when split at a watermark, each
+  part having one outcome. These are entry into critical, for any starting
+  mode; "normal exactly when usage is below `pe`" at the start; and "normal
+  again only below `px`" from critical mode. The parts must still cover the
+  whole usage range, watermarks included.
 
 ## Static analysis exceptions
 

@@ -49,13 +49,13 @@ def initial_is_critical_at_watermark(
     return initial_mode(usage, _config(pe, px, ce, cx))
 
 
-def initial_is_not_critical_below(
+def initial_is_not_critical_between(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
-    """Claim that nothing below the critical watermark starts critical.
+    """Claim that the pressure range does not start critical.
 
     pre: 0 <= px < pe <= cx < ce <= 100
-    pre: 0.0 <= usage < ce
+    pre: pe <= usage < ce
     post: __return__ is not Mode.CRITICAL
 
     Returns
@@ -100,10 +100,13 @@ def initial_is_not_normal_at_watermark(
 
 # Entry into critical is claimed in two halves that meet at its watermark and
 # cover every usage: ``ce`` and above (`*_at_watermark`, `entry_from_*`) and
-# below it (`*_not_critical_below`, `below_entry_*`). From critical mode the
-# halves meet at ``cx`` instead (`critical_is_held`, `critical_is_dropped`).
-# The normal threshold is split the same way at ``pe``.
-# Unsplit, these claims were not confirmed.
+# below it. From critical mode the halves meet at ``cx`` instead
+# (`critical_is_held`, `critical_is_dropped`). The normal threshold is split the
+# same way at ``pe``. Where CrossHair did not dependably confirm a claim over
+# its whole range, it is stated over the parts of it: below ``ce`` as below
+# ``pe`` (`initial_is_normal_below`, `below_both_from_normal`) and from ``pe``
+# (`*_between*`), and "normal again only below ``px``" as below ``px`` and from
+# ``px`` (`*_exit_*`).
 def entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that normal mode enters critical at its watermark.
 
@@ -149,11 +152,28 @@ def critical_is_held(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
 
 
-def below_entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
-    """Claim that normal mode stays out of critical below its watermark.
+def below_both_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that normal mode stays out of critical below ``pe``.
 
     pre: 0 <= px < pe <= cx < ce <= 100
-    pre: 0.0 <= usage < ce
+    pre: 0.0 <= usage < pe
+    post: __return__ is not Mode.CRITICAL
+
+    Returns
+    -------
+    Mode
+        The next mode.
+    """
+    return transition_mode(Mode.NORMAL, usage, _config(pe, px, ce, cx))
+
+
+def between_entries_from_normal(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
+    """Claim that normal mode stays out of critical from ``pe`` up.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: pe <= usage < ce
     post: __return__ is not Mode.CRITICAL
 
     Returns
@@ -211,14 +231,29 @@ def normal_again_from_pressure(
     return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
 
 
-def normal_again_from_critical(
-    usage: float, pe: int, px: int, ce: int, cx: int
-) -> Mode:
-    """Claim that critical mode is normal again only below ``px``.
+def below_exit_from_critical(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that critical mode is normal again below ``px``.
 
     pre: 0 <= px < pe <= cx < ce <= 100
-    pre: 0.0 <= usage <= 100.0
-    post: (__return__ is Mode.NORMAL) == (usage < px)
+    pre: 0.0 <= usage < px
+    post: __return__ is Mode.NORMAL
+
+    Returns
+    -------
+    Mode
+        The next mode.
+    """
+    return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
+
+
+def from_exit_up_from_critical(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
+    """Claim that critical mode is not normal from ``px`` up.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: px <= usage <= 100.0
+    post: __return__ is not Mode.NORMAL
 
     Returns
     -------
