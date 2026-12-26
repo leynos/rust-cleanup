@@ -8,8 +8,8 @@ be kept up to date as work proceeds.
 Status: IN PROGRESS (`EP-M1` complete on this layer; `EP-M2` to `EP-M4` follow)
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
-branch has since been replayed above 2.2.1 (`cdbb613`), which is the replay
-boundary now: `git rebase --onto <new-base> cdbb613`.
+branch has since been replayed above the final 2.2.1 (`0d17701`), which is the
+replay boundary of its first layer: `git rebase --onto <new-base> 0d17701`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
