@@ -6,7 +6,10 @@ removes anything; the command does not call it yet.
 
 The listing is compared with what planning kept: the top-level members, the
 digest of every member's identity, and the last use, which the digest does not
-hold. An equal digest means every check of grouping would answer as it did.
+hold. An equal digest speaks for the members only. What planning asked of the
+directories above them is asked again here; the plan lists where each of its
+other reasons is asked. The mount's access time class is not asked here: the
+caller's target checks ask it.
 """
 
 import dataclasses
@@ -19,7 +22,13 @@ from rust_cleanup import anchored, atime_mounts, lease_lock, mount_table
 from rust_cleanup.artefact_collect import CONTAINERS, HASHED, file_type
 from rust_cleanup.artefact_contracts import Member, is_artefact_eligible, path_order
 from rust_cleanup.artefact_kinds import unit_reason
-from rust_cleanup.artefact_manifest import Listing, group_shape, manifest_of
+from rust_cleanup.artefact_manifest import (
+    Listing,
+    barred,
+    group_shape,
+    manifest_of,
+)
+from rust_cleanup.artefact_members import ROOT_MARKER
 from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -114,8 +123,8 @@ def _root_names(held: HeldProfile, group: ArtefactGroup) -> tuple[str, ...]:
     """Find the top-level members a group has now, relative to the profile.
 
     A legacy group's are whatever carries its hash in the profile and its
-    containers; a container that is a link or a mount is passed over, as
-    planning passes it over. A per-unit group's is its unit directory.
+    containers, each of which ``barred_above`` has passed. A per-unit group's
+    is its unit directory.
 
     Returns
     -------
@@ -125,19 +134,15 @@ def _root_names(held: HeldProfile, group: ArtefactGroup) -> tuple[str, ...]:
     if group.layout is GroupLayout.PER_UNIT:
         prefix = f"{group.profile.as_posix()}/"
         return tuple(root.removeprefix(prefix) for root in group.roots)
-    device = os.fstat(held.directory).st_dev
     found = []
     for container in ("", *CONTAINERS):
-        if container:
-            try:
-                status = anchored.stat_at(held.directory, container)
-            except FileNotFoundError:
-                continue
-            if not stat.S_ISDIR(status.st_mode) or status.st_dev != device:
-                continue
+        try:
+            names = _names_below(held, container)
+        except FileNotFoundError, NotADirectoryError:
+            continue
         found.extend(
             f"{container}/{name}" if container else name
-            for name in _names_below(held, container)
+            for name in names
             if (match := HASHED.fullmatch(name)) and match[1] == group.hash
         )
     return tuple(found)
@@ -228,6 +233,63 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
     return None
 
 
+def barred_above(held: HeldProfile, group: ArtefactGroup) -> PreservationReason | None:
+    """Ask planning's question of every place a group's members can lie.
+
+    Each directory from below the target down to the roots, and each container
+    of a legacy profile, may have become a link, a mount, or a target of its
+    own, which no member's identity shows.
+
+    Parameters
+    ----------
+    held : HeldProfile
+        The guard on the group's profile.
+    group : ArtefactGroup
+        What planning kept.
+
+    Returns
+    -------
+    PreservationReason | None
+        The first reason found, from the top down.
+
+    Raises
+    ------
+    OSError
+        If a directory cannot be read.
+    """  # ruff: ignore[extraneous-docstring-exception] - the handle reads raise it.
+    above = {
+        parent
+        for root in group.roots
+        for parent in PurePosixPath(root).parents
+        if parent.parts
+    }
+    if group.layout is GroupLayout.LEGACY:
+        above |= {group.profile / name for name in CONTAINERS}
+    opened: list[int] = []
+    try:
+        top = anchored.open_directory(held.target, opened)
+        device = os.fstat(top).st_dev
+        for path in sorted(above, key=lambda path: path.parts):
+            parent = top
+            if path.parent.parts:
+                parent = anchored.open_below(top, path.parent, opened)
+            if path.name not in anchored.names_at(parent):
+                continue
+            status = anchored.stat_at(parent, path.name)
+            entry = _record(path.as_posix(), status)
+            if reason := barred(entry, device, marked=False):
+                return reason
+            if not stat.S_ISDIR(status.st_mode):
+                continue
+            inside = anchored.open_below(top, path, opened)
+            marked = ROOT_MARKER in anchored.names_at(inside)
+            if reason := barred(entry, device, marked=marked):
+                return reason
+        return None
+    finally:
+        lease_lock.close_all(opened)
+
+
 def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationReason:
     """List a group again, if the profile is still fit to be read.
 
@@ -241,7 +303,7 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
     if reason := _mount_reason(held):
         return reason
     try:
-        return relist(held, group)
+        return barred_above(held, group) or relist(held, group)
     except FileNotFoundError:
         return PreservationReason.REVALIDATION_CHANGED
     except OSError:

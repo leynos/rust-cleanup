@@ -10,7 +10,7 @@ import typing as typ
 from pathlib import PurePosixPath
 
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
-from rust_cleanup.artefact_manifest import Layout, Listing
+from rust_cleanup.artefact_manifest import Layout, Listing, barred
 from rust_cleanup.artefact_members import (
     ROOT_MARKER,
     marks_a_target,
@@ -119,13 +119,8 @@ class _Target:
         PreservationReason | None
             A link, another device, or a target root of its own.
         """
-        if member.file_type is FileType.LINK:
-            return PreservationReason.MEMBER_LINK
-        if member.device != self.device:
-            return PreservationReason.MEMBER_OTHER_DEVICE
-        if self.child(member.relative_path, ROOT_MARKER) is not None:
-            return PreservationReason.NESTED_TARGET_ROOT
-        return None
+        marked = self.child(member.relative_path, ROOT_MARKER) is not None
+        return barred(member, self.device, marked=marked)
 
     def has_fingerprint(self, directory: Member | None) -> bool:
         """Say whether a fingerprint directory holds at least one regular file.
