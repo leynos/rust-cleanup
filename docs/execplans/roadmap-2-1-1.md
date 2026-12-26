@@ -5,15 +5,17 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT
+Status: APPROVED (2026-12-25); in progress
 
 Branch: `roadmap-2-1-1`, a layer of a stack: `roadmap-1-2-2`, then tasks 1.3.1
 to 1.3.4, then this task.
 
 Roadmap item: `2.1.1` in `docs/roadmap.md`.
 
-No code is written until the plan is approved and the layers named under "What
-this needs from 1.3.2 and 1.3.3" are in this branch.
+`EP-M1` is tests only and is built on `f68e5e9`, the tip of the 1.2.2 layer.
+`EP-M2` waits until the ordering and isolation properties of 1.3.3 (its
+`EP-M2`) are accepted. Before publication the branch is replayed above 1.3.4
+and every gate runs again.
 
 ## Purpose / big picture
 
@@ -64,9 +66,9 @@ excluding this file.
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
 | Production    | `rust_cleanup/`                  | 150   |
-| Test code     | `tests/`                         | 500   |
+| Test code     | `tests/`                         | 900   |
 | Documentation | `docs/`, `README.md`             | 60    |
-| Configuration | `Makefile`, `pyproject.toml`, CI | 0     |
+| Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
 | Files         | all counted paths                | 11    |
 
 The estimate is about 70 net production lines and 350 test lines; the limits
@@ -138,11 +140,16 @@ task changes. `INV-decisions` below covers that method.
 ## Progress
 
 - [x] (2026-12-25) Plan drafted.
-- [ ] Plan approved.
-- [ ] Branch rebased onto the task 1.3.4 layer; base recorded.
-- [ ] `EP-M1` frozen walk, differential property, and listing count on the base.
-- [ ] `EP-M2` inventory walk and planner wiring.
+- [x] (2026-12-25) Plan approved, with P1 to P5 and the conditions below.
+- [x] (2026-12-25) `EP-M1` frozen walk, differential property, and listing count
+  on the base. Random trees alone (200 examples, no named ones) found each of
+  the six walk faults in five runs of five: following directory links, not
+  following file links, counting the marker, counting directory times, entering
+  holding directories, and treating an error as empty. The listing test rejects
+  a second walk.
+- [ ] 1.3.3 `EP-M2` accepted; `EP-M2` inventory walk and planner wiring.
 - [ ] `EP-M3` collector proof, measurement, documentation, roadmap checkbox.
+- [ ] Branch replayed above the task 1.3.4 layer; gates run again.
 
 ## Surprises & discoveries
 
@@ -154,9 +161,39 @@ task changes. `INV-decisions` below covers that method.
   for activity. A target recognized by its marker or layout is walked once,
   because discovery does not descend into what it accepts.
 
+- (2026-12-25) The listing counts are higher than "twice": with an activity
+  source that reads nothing, a dry run still lists most directories of a
+  fallback-admitted target twice, and its top directory three times. The
+  activity walk adds exactly one listing to each, and `INV-listings` pins both.
+
+- (2026-12-26) The full local `cargo-witness` run for `EP-M1` did not pass: 461
+  passed, 2 skipped, 2 failed. Both failures,
+  `test_every_prefix_the_protocol_leaves_is_recovered[1.99.1-build]` and
+  `[1.100.1-build]`, hit the 600-second test timeout inside their loop of real
+  builds on a loaded machine; no assertion failed. It is not one of the commit
+  gates, `EP-M1` changes nothing under `rust_cleanup/`, and CI runs the target
+  per toolchain.
+
 ## Decision log
 
-Proposed, for approval.
+P1 to P5 were approved on 2026-12-25. For P5, design §11.4 and the roadmap's
+"one ordinary planning traversal" must both say that the fallback survey is
+admission, so that nobody reads the claim as covering it (`EP-M3`).
+
+Conditions of the approval:
+
+- C1. An exception from a collector propagates. The walk calls the collector
+  outside every `try` that handles `OSError`, so it never reads as unknown
+  activity; a test uses a collector that raises `OSError`.
+- C2. When activity becomes unknown partway, a caller can tell that the entries
+  the collector was given are not the complete set. The docstring states it and
+  `INV-collect` covers it.
+- C3. The record says which planted faults random data alone finds, without the
+  named examples. Following directory links, counting the marker, and treating
+  an error as empty must be among them.
+- C4. `make baseline` runs only in separate worktrees made with `git donkey`,
+  base and head one after the other, never together. No tracked file is
+  restored in the working checkout.
 
 - P1. One traversal. The inventory walk lives in `rust_cleanup/activity.py`, and
   `inspect_activity` becomes that walk with no collector, so planning and the
@@ -180,9 +217,37 @@ Proposed, for approval.
   the planning traversal, and is left as it is. Folding it into the inventory
   would move an admission decision, with its own reads and safety rules, into
   this behaviour-preserving change. `INV-listings` includes a fallback-admitted
-  target and requires its count to be what it is at the base. **For the
-  approver:** if "one planning traversal" is meant to cover the survey, that is
-  a separate task.
+  target and requires its count to be what it is at the base. It was ruled that
+  the claim does not cover the survey.
+
+- D6 (2026-12-25). The test limit is raised from 500 to 900 net lines; the file
+  limit stays at 11. The first estimate was low: the `EP-M1` files alone came
+  to about 440 lines. The walk decides what is deleted, so the tests are kept
+  rather than cut. Existing helpers are reused before new ones are written
+  (`planner_doubles.py`, `deletion_support.py`, `sweep_events.py`,
+  `upstream_corpus_support.py`). If the estimate below passes 900, work stops
+  for a ruling.
+
+  | Test file (`tests/`)                       | Estimate | Milestone     |
+  | ------------------------------------------ | -------- | ------------- |
+  | `legacy_activity.py` (deleted after 2.1.2) | 55       | `EP-M1`       |
+  | `activity_trees.py`                        | 200      | `EP-M1`       |
+  | `test_inventory_equivalence.py`            | 90       | `EP-M1`, `M2` |
+  | `listing_probe.py`                         | 50       | `EP-M1`       |
+  | `test_planning_listings.py`                | 80       | `EP-M1`       |
+  | collector and adapter tests                | 130      | `EP-M2`       |
+  | decision and revalidation tests            | 130      | `EP-M2`       |
+  | reuse proof over the corpus                | 90       | `EP-M3`       |
+  | changes to existing callers                | 15       | `EP-M2`       |
+  | Total                                      | 840      |               |
+
+- D7 (2026-12-25). The configuration limit is raised from 0 to 3 lines, for one
+  duplication allow entry: `rust_cleanup/activity.py` with
+  `tests/legacy_activity.py`, whose repetition is the point of the frozen walk.
+  Removal step, after 2.1.2 is merged: delete `tests/legacy_activity.py`, the
+  comparisons that use it, and the allow entry in `pyproject.toml` in one
+  change, so that neither outlives the other. A second entry, for one shared
+  `mkdir` line, was refused; `tests/activity_trees.py` was reshaped instead.
 
 ## Outcomes & retrospective
 
@@ -319,9 +384,10 @@ one session on one machine:
 make baseline
 ```
 
-It appends to `docs/design/cleanup-baseline.json`. Copy the file aside first,
-keep the two records in the evidence directory, and restore the file: these are
-observations for the review, not part of the change.
+It appends to `docs/design/cleanup-baseline.json`, so run it in two further
+worktrees, one at the base and one at the head, one after the other (C4). Keep
+the two records in the evidence directory: they are observations for the
+review, not part of the change.
 
 ## Validation and acceptance
 
