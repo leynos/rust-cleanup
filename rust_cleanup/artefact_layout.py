@@ -10,8 +10,13 @@ import typing as typ
 from pathlib import PurePosixPath
 
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
-from rust_cleanup.artefact_manifest import Listing
-from rust_cleanup.artefact_members import ROOT_MARKER, marks_a_target, member_reason
+from rust_cleanup.artefact_manifest import Layout, Listing
+from rust_cleanup.artefact_members import (
+    ROOT_MARKER,
+    marks_a_target,
+    member_reason,
+    name_of,
+)
 from rust_cleanup.artefact_vocabulary import (
     CONTAINERS,
     HASHED,
@@ -27,24 +32,6 @@ if typ.TYPE_CHECKING:
 
 _UNIT = re.compile(r"[0-9a-fA-F]{16}")
 _UNIT_ENTRIES = frozenset({"fingerprint", "out", "run"})
-
-
-class Layout(typ.NamedTuple):
-    """One target's groups, and what was recognized as none."""
-
-    listings: tuple[Listing, ...]
-    preserved: tuple[PreservedEntry, ...]
-
-
-def _name(member: Member) -> str:
-    """Give the last part of a member's path.
-
-    Returns
-    -------
-    str
-        The name.
-    """
-    return member.relative_path.rpartition("/")[2]
 
 
 class _Found(typ.NamedTuple):
@@ -254,7 +241,7 @@ class _Target:
         self.add(
             _Found(
                 profile,
-                _name(unit),
+                name_of(unit),
                 GroupLayout.PER_UNIT,
                 [unit],
                 [fingerprint],
@@ -270,7 +257,7 @@ class _Target:
         A hashed child stays with its hash even when it must be kept, so that
         the rest of that legacy group is kept with it.
         """
-        legacy = HASHED.fullmatch(_name(entry))
+        legacy = HASHED.fullmatch(name_of(entry))
         units, reason = self.holds_units(entry), self.barred(entry)
         if legacy:
             if units:
@@ -363,27 +350,39 @@ class _Target:
             self.keep(entry, PreservationReason.UNSUPPORTED_LAYOUT)
 
 
-def find_groups(device: int, members: cabc.Iterable[Member]) -> Layout:
+def find_groups(
+    device: int | None, members: cabc.Iterable[Member], *, partial: bool
+) -> Layout:
     """Arrange one target's entries into groups, by design §11.2.
 
     Parameters
     ----------
-    device : int
-        The target's own device.
+    device : int | None
+        The target's own device, as the walk gave it.
     members : collections.abc.Iterable[Member]
-        Every relevant entry of the target, relative to it. The caller must
-        refuse a partial set, which can show a group without all its members.
+        Every relevant entry of the target, relative to it.
+    partial : bool
+        Whether the walk could not read everything.
 
     Returns
     -------
     Layout
         The groups' listings, and the preserved entries with their reasons.
 
+    Raises
+    ------
+    ValueError
+        If the walk was partial, which can show a group without all its
+        members, or gave no device.
+
     Examples
     --------
-    >>> find_groups(1, ())
+    >>> find_groups(1, (), partial=False)
     Layout(listings=(), preserved=())
     """
+    if partial or device is None:
+        msg = "a walk that is partial, or has no device, supplies no group"
+        raise ValueError(msg)
     target = _Target(device, members)
     for _, entry in target.entries(""):
         if entry.file_type is FileType.FILE:

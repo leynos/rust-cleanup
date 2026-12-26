@@ -20,7 +20,9 @@ def _found(records: trees.Records) -> tuple[set[str], dict[str, str]]:
     tuple[set[str], dict[str, str]]
         The groups' hashes, and each preserved path with its reason.
     """
-    layout = artefact_layout.find_groups(trees.DEVICE, records.found.values())
+    layout = artefact_layout.find_groups(
+        trees.DEVICE, records.found.values(), partial=False
+    )
     return (
         {listing.hash for listing in layout.listings},
         {str(entry.relative_path): str(entry.reason) for entry in layout.preserved},
@@ -293,7 +295,9 @@ def test_one_hash_in_two_layouts_is_two_groups() -> None:
 
     layouts = [
         g.layout
-        for g in artefact_layout.find_groups(1, records.found.values()).listings
+        for g in artefact_layout.find_groups(
+            1, records.found.values(), partial=False
+        ).listings
     ]
 
     assert sorted(layouts) == sorted(GroupLayout), layouts
@@ -352,3 +356,20 @@ def test_a_target_triple_keeps_its_cache_marker() -> None:
     hashes, preserved = _found(records)
 
     assert hashes == {HASH}, preserved
+
+
+@pytest.mark.parametrize(
+    ("device", "partial"),
+    [(trees.DEVICE, True), (None, False)],
+    ids=["partial-walk", "no-device"],
+)
+def test_a_walk_that_cannot_vouch_for_its_entries_is_refused(
+    device: int | None,
+    partial: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+) -> None:
+    """Either could show a group without all its members."""
+    records = trees.Records()
+    trees.per_unit(records, "debug", "0" * 16)
+
+    with pytest.raises(ValueError, match="supplies no group"):
+        artefact_layout.find_groups(device, records.found.values(), partial=partial)
