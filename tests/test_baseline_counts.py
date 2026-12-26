@@ -10,10 +10,11 @@ import typing as typ
 
 import baseline_share
 import mount_entry
+import preview_baseline
 import pytest
 import workload_baseline as baseline
 
-from rust_cleanup import atime_mounts
+from rust_cleanup import atime_mounts, cli
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -347,3 +348,32 @@ def test_a_measurement_is_appended_to_the_record(
     kept = {"note": "kept", "records": [{"revision": "old"}, added]}
     assert record.read_text("utf-8") == json.dumps(kept, indent=2) + "\n", "record"
     assert capsys.readouterr().out == json.dumps(added, indent=2) + "\n", "printed"
+
+
+@pytest.mark.usefixtures("isolate_xdg")
+@pytest.mark.parametrize(
+    "expected",
+    [
+        ("off", "Would delete 0 of 6 target directories\n"),
+        ("preview", "a later release could remove: 90, in 6 kept target(s)"),
+        ("vetoed", "60: a whole target in this build tree is to be removed"),
+        ("vetoed-interleaved", "60: a whole target in this build tree"),
+    ],
+)
+def test_the_preview_workload_plans_and_drops_as_it_says(
+    expected: tuple[str, str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A veto at a tree's last target drops the records of the others."""
+    case, line = expected
+    monkeypatch.setattr(preview_baseline, "BUILD_TREES", 2)
+    vetoed = case.startswith("vetoed")
+    preview_baseline.generate(tmp_path, 6, 15, vetoed=vetoed)
+
+    assert cli.main(preview_baseline.command(tmp_path, case)) == 0, "it failed"
+
+    said = capsys.readouterr().out
+    assert line in said, said
+    assert ("Artefact preview" in said) is (case != "off"), said
