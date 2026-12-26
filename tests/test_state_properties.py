@@ -18,7 +18,9 @@ from rust_cleanup.pressure import FilesystemIdentity, Mode
 
 type _Entries = list[tuple[tuple[str, int], object]]
 
-_MODE_NAMES = [mode.value for mode in Mode]
+# Written out here, so that what counts as a bad value does not move with the
+# code under test. ``test_the_mode_names_are_the_persisted_ones`` pins them.
+_MODE_NAMES = ["normal", "pressure", "critical"]
 _IDENTITIES = st.tuples(
     st.text(alphabet="abcxyz019 -_", min_size=1, max_size=8).map(
         lambda name: f"/srv/{name}"
@@ -99,8 +101,13 @@ def test_one_invalid_entry_rejects_the_whole_document(
         _write(store.path, broken)
         result = store.load(warnings.append)
 
-    assert result is state.StateLoadResult.MALFORMED, f"loaded {broken!r}"
+    assert result.value == "malformed", f"loaded {broken!r}"
     assert len(warnings) == 1, f"warned {len(warnings)} times"
     assert [store.mode_for(identity) for identity in identities] == [None] * len(
         identities
     ), f"a mode survived {broken!r}"
+
+
+def test_the_mode_names_are_the_persisted_ones() -> None:
+    """A mode added or renamed would change which documents are bad."""
+    assert [mode.value for mode in Mode] == _MODE_NAMES, "the modes drifted"

@@ -6,8 +6,8 @@ so nothing relies on the emitter having filtered them first.
 
 from hypothesis import example, given
 from hypothesis import strategies as st
+from telemetry_vocabulary import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
 
-from rust_cleanup.observability import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
 from rust_cleanup.statsd_lines import render_statsd_lines
 
 _LABELS = ("outcome", "mode", "dry_run")
@@ -49,16 +49,34 @@ _REFUSED_LABELS = st.one_of(
 )
 
 
-def _numbers(lines: list[str]) -> dict[str, float]:
-    """Read each line's series name and number back.
+def _series(lines: list[str]) -> dict[tuple[str, str], str]:
+    """Identify each line by its full series name and StatsD type.
 
     Returns
     -------
-    dict[str, float]
-        Numbers keyed by the last segment of the metric name.
+    dict[tuple[str, str], str]
+        Written number keyed by name and type, one entry for each line.
     """
-    heads = (line.split("|", 1)[0].split(":") for line in lines)
-    return {name.rsplit(".", 1)[1]: float(text) for name, text in heads}
+    series: dict[tuple[str, str], str] = {}
+    for line in lines:
+        head, kind = line.split("|")[:2]
+        name, text = head.split(":")
+        series[name, kind] = text
+    assert len(series) == len(lines), f"a series was written twice: {lines}"
+    return series
+
+
+def _timer_or_counter(operation: object, field: str) -> tuple[str, str]:
+    """Name the series a numeric field belongs to.
+
+    Returns
+    -------
+    tuple[str, str]
+        The duration timer, or the counter named after the field.
+    """
+    if field == "duration_ms":
+        return f"rust_cleanup.{operation}.duration", "ms"
+    return f"rust_cleanup.{operation}.{field}", "c"
 
 
 @example(
@@ -87,12 +105,14 @@ def test_a_refused_field_changes_no_line(
     lines = render_statsd_lines(record)
     # Two empty or stripped outputs would also compare equal, so the accepted
     # record's own values, names and labels must be there first.
-    expected = {name: value for name, value in record.items() if name in COUNTER_FIELDS}
-    assert _numbers(lines[1:]) == {
-        "duration" if name == "duration_ms" else name: value
-        for name, value in expected.items()
-    }, f"{record!r} was not written whole"
     operation = record["operation"]
+    expected = {
+        _timer_or_counter(operation, name): value
+        for name, value in record.items()
+        if name in COUNTER_FIELDS
+    }
+    written = {key: float(text) for key, text in _series(lines[1:]).items()}
+    assert written == expected, f"{record!r} was not written whole"
     assert lines[0].startswith(f"rust_cleanup.{operation}.span:1|c|"), "no span"
     tags = "|#" + ",".join(
         f"{name}:{str(record.get(name, 'unset')).lower()}" for name in _LABELS
@@ -117,9 +137,11 @@ def test_a_written_value_reads_back_as_the_record_value(value: float) -> None:
         "duration_ms": value,
     })
 
-    written = [line.split(":", 1)[1].split("|", 1)[0] for line in lines[1:]]
-    assert len(written) == 2, f"{value!r} was not exported twice"
-    for text in written:
+    written = _series(lines[1:])
+    counter = ("rust_cleanup.sweep.deleted", "c")
+    timer = ("rust_cleanup.sweep.duration", "ms")
+    assert set(written) == {counter, timer}, f"{value!r} was exported as {lines}"
+    for text in written.values():
         # ruff: ignore[float-equality-comparison] - exact read-back is the claim.
         assert float(text) == value, f"{value!r} was written {text}"
         assert not set(text) & set("eE+-"), f"{value!r} was written {text}"
