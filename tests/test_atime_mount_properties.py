@@ -113,6 +113,20 @@ def test_the_class_is_the_one_the_table_of_cases_gives(
 
 
 @settings(derandomize=True)
+@given(row=st.sampled_from(_ROWS), data=st.data())
+def test_a_nul_anywhere_makes_a_table_unusable(row: tuple, data: st.DataObject) -> None:
+    """The kernel writes none, so a table holding one is not its table."""
+    options, super_options, flags, _ = row
+    table = _line(b"/srv", options, (b"ext4", super_options + b",errors=x"))
+    at = data.draw(st.integers(0, len(table)))
+    table = table[:at] + b"\0" + table[at:]
+
+    found = classify_sources(36, table, flags).atime_class
+
+    assert found is AtimeClass.UNAVAILABLE, table
+
+
+@settings(derandomize=True)
 @given(
     short=st.text(string.digits, min_size=1, max_size=20),
     long=st.text(string.digits, min_size=21, max_size=60),

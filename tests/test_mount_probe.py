@@ -63,7 +63,11 @@ def test_every_pass_reads_with_its_own_size(
 
 
 @pytest.mark.parametrize("failing", range(PASSES))
-@pytest.mark.parametrize("damage", [None, b"not a mount table\n"], ids=["io", "torn"])
+@pytest.mark.parametrize(
+    "damage",
+    [None, b"not a mount table\n", mount_line("/") + b"\0\n"],
+    ids=["io", "torn", "nul"],
+)
 def test_one_unusable_pass_leaves_the_question_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: int, damage: bytes | None
 ) -> None:

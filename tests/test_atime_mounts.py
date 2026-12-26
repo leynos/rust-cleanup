@@ -74,12 +74,24 @@ def test_a_mount_is_classed_from_its_own_entry(
     [
         (b"36 1 8:1 /\n", UNREADABLE),
         (b"36 1 8:1 / /srv rw -  overlay rw\n", UNREADABLE),
+        (b"36 1 8:1 / /srv rw - over\x00lay overlay rw\n", UNREADABLE),
+        (b"36 1 8:1 / /srv rw,\x00 - ext4 /dev/sda1 rw\n", UNREADABLE),
+        (b"36 1 8:1 / /srv rw - ext4 /dev/sda1 rw,no\x00atime\n", UNREADABLE),
+        (b"36 1 8:1 / /srv rw - over\\154ay overlay rw\n", UNREADABLE),
         (
             TABLE + TABLE,
             (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_MOUNT_UNMATCHED),
         ),
     ],
-    ids=["short-entry", "no-type", "two-entries"],
+    ids=[
+        "short-entry",
+        "no-type",
+        "nul-type",
+        "nul-options",
+        "nul-super",
+        "stray-escape",
+        "two-entries",
+    ],
 )
 def test_an_entry_that_cannot_be_used(
     table: bytes, expected: tuple[object, object]
