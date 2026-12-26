@@ -758,3 +758,6 @@ reason = "Imports and the doubled report messages match by shape: both script th
 [[tool.duplication_gate.allow]]
 unit = "tests/contracts/default_table_contracts.py"
 reason = "Each claim is one row of the design's table, searched on its own; the rows differ only in their numbers and outcome."
+[[tool.duplication_gate.allow]]
+unit = "tests/contracts/retention_contracts.py"
+reason = "Each claim is searched on its own; they share only the question to production and differ in precondition and outcome."
