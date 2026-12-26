@@ -2,8 +2,8 @@
 
 A group's manifest is every member and descendant with its identity. Planning
 holds the results for every target at once, so it keeps only a digest of them,
-with counts and the link groups. Removal lists the group again, and requires an
-equal digest and a last use that has not moved.
+with counts, a logical size, and the link groups. Removal lists the group again,
+and requires an equal digest and a last use that has not moved.
 
 The digest is over a version tag, the number of entries, and then each entry in
 path order: a type byte, the path's bytes, a NUL, and five fixed-width
@@ -80,8 +80,9 @@ class Manifest:
         SHA-256 of every member's path, type, and identity.
     entries : int
         The number of members.
-    size : int
-        The logical size of what is not a directory, each inode once.
+    logical_bytes : int
+        The sizes of the regular files, each inode once: an estimate, not what
+        removal would free.
     links : tuple[tuple[str, ...], ...]
         Paths that share a device and inode, in path order.
     use : UseEvidence
@@ -90,7 +91,7 @@ class Manifest:
 
     digest: bytes
     entries: int
-    size: int
+    logical_bytes: int
     links: tuple[tuple[str, ...], ...]
     use: UseEvidence
 
@@ -191,7 +192,11 @@ def manifest_of(listing: Listing) -> Manifest:
     return Manifest(
         digest=_digest(members),
         entries=len(members),
-        size=sum(named[0].size for named in inodes.values()),
+        logical_bytes=sum(
+            named[0].size
+            for named in inodes.values()
+            if named[0].file_type is FileType.FILE
+        ),
         links=tuple(
             tuple(member.relative_path for member in named)
             for named in inodes.values()
