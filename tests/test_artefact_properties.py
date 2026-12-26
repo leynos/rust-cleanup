@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 import artefact_trees as trees
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from rust_cleanup import artefact_contracts as contracts
@@ -166,8 +166,14 @@ MEMBERS = {
 }
 
 
-def _written(target: Path, unit: tuple[str, GroupLayout], inner: list[str]) -> None:
-    """Write one unit, with a chain of named directories inside each member."""
+def _written(target: Path, unit: tuple[str, GroupLayout], inner: list[str]) -> set[str]:
+    """Write one unit, with a chain of named directories inside each member.
+
+    Returns
+    -------
+    set[str]
+        The members written, relative to the target.
+    """
     profile, layout = unit
     number = str(list(GroupLayout).index(layout)) * 16
     for member in MEMBERS[layout]:
@@ -175,6 +181,7 @@ def _written(target: Path, unit: tuple[str, GroupLayout], inner: list[str]) -> N
         directory.joinpath(*inner).mkdir(parents=True, exist_ok=True)
         (directory / "lib-p").touch()
         (directory.joinpath(*inner) / "file").touch()
+    return {member.format(p=profile, h=number) for member in MEMBERS[layout]}
 
 
 def _independent(target: Path, roots: tuple[str, ...]) -> set[str]:
@@ -204,16 +211,20 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
         units=st.sets(unit, min_size=1, max_size=3),
         inner=st.lists(st.sampled_from(NAMES), min_size=1, max_size=3),
     )
+    @example(units={("tri/release", GroupLayout.LEGACY)}, inner=["doc"])
     def check(units: set[tuple[str, GroupLayout]], inner: list[str]) -> None:
         """Walk what was written and compare each group with its roots."""
         drawn.update(inner)
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory)
+            made = set[str]()
             for written in units:
-                _written(target, written, inner)
+                made |= _written(target, written, inner)
             listings = trees.walked(target).listings
 
             assert {(g.profile, g.layout) for g in listings} == units, "a group"
+            listed = {m.relative_path for g in listings for m in g.members}
+            assert made <= listed, "written and in no group"
             for listing in listings:
                 listed = {member.relative_path for member in listing.members}
                 assert listed == _independent(target, listing.roots), "lost"
