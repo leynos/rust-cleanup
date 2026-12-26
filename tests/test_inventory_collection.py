@@ -255,3 +255,64 @@ def test_a_falsey_source_is_ignored_by_planning_and_deletion_alike(
 
     assert not asked, "neither pass asks it"
     assert not target.exists(), f"stale by its own files, so removed: {outcome}"
+
+
+def test_a_source_whose_truth_changes_serves_both_passes(tmp_path: Path) -> None:
+    """The source is chosen once, so planning and deletion cannot differ."""
+    asked: list[Path] = []
+
+    class Fickle:
+        """A source that says it is there only the first time."""
+
+        truths = iter((True,))
+
+        def __bool__(self) -> bool:
+            """Answer true once.
+
+            Returns
+            -------
+            bool
+                Whether this is the first time of asking.
+            """
+            return next(self.truths, False)
+
+        def __call__(self, path: Path) -> float:
+            """Call every target ancient.
+
+            Returns
+            -------
+            float
+                The epoch.
+            """
+            asked.append(path)
+            return 0.0
+
+    target = make_target(tmp_path / "root", "project", float(10**7))
+    outcome = inert_sweep(
+        tmp_path / "root", tmp_path, activity_getter=Fickle(), now=10**7
+    )
+
+    assert asked[:2] == [target, target], "asked to plan, and again to delete"
+    assert not target.exists(), f"stale by the source, so removed: {outcome}"
+
+
+def test_a_marker_linked_to_an_output_never_makes_it_look_older(
+    tmp_path: Path,
+) -> None:
+    """Reading the marker may renew that inode's access time, never age it."""
+    target = tmp_path / "target"
+    half = target / ".rust-cleanup-removing-000000000000000a"
+    output = target / "debug/deps/libdemo.rlib"
+    half.mkdir(parents=True)
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"cargo")
+    os.utime(output, (_STAMP, _STAMP))
+    (half / ".rust-cleanup-holding").hardlink_to(output)
+    given: dict[Path, os.stat_result | None] = {}
+
+    inventory_target(target, given.__setitem__)
+
+    status = given[output]
+    assert status is not None, "the output is offered"
+    assert status.st_atime >= _STAMP, "never older than before the walk"
+    assert status.st_mtime == _STAMP, "a read does not count as activity"
