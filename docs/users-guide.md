@@ -353,11 +353,15 @@ every mode; the modes' own `stale_after` values do not change it.
 | both switches                        | any                   | usage error, status 2 |
 | `--artefacts=false` or the other one | any                   | usage error, status 2 |
 
+A switch may be repeated. An explicit `=false` anywhere is an error, even when
+the bare switch is also given.
+
 `--artefact-stale-after DURATION` outranks the file's `stale_after`. It does
-not turn the strategy on. An invalid value in this table stops the command with
-status 2 even when an option overrides it, and `--no-artefacts` does not skip
-the check: correct or remove the line the message names. Releases before this
-one refuse the table as unknown.
+not turn the strategy on. Given more than once, every value must be valid, and
+the last one wins. An invalid value in this table stops the command with status
+2 even when an option overrides it, and `--no-artefacts` does not skip the
+check: correct or remove the line the message names. Releases before this one
+refuse the table as unknown.
 
 The names use the spelling `artefact`, not `artifact`.
 
