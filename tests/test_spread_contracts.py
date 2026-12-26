@@ -2,6 +2,8 @@
 
 import dataclasses
 import os
+import shutil
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - drives make's dry run.
 import typing as typ
 
 import pytest
@@ -131,27 +133,52 @@ def test_a_run_that_searched_nothing_is_not_verified(
     assert "no claim chosen" in capsys.readouterr().err, "nothing was said"
 
 
-def test_the_command_takes_no_claim_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch,
+def test_the_command_says_what_it_did(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An inherited variable must not narrow what is qualified."""
-    monkeypatch.setitem(os.environ, "INPUT_CLAIM", "solo.one")
+    """No inherited claim is taken, and a narrowed run is not read as a whole one."""
+    one = "pressure_contracts.critical_is_held"
+    monkeypatch.setitem(os.environ, "INPUT_CLAIM", one)
     asked: list[list[str] | None] = []
 
-    def note(_harnesses: object, claims: list[str] | None) -> spread.runner.Outcome:
-        """Record the choice of claims.
+    codes = {True: report_reader.VERIFIED, False: report_reader.REFUTED}
 
-        Returns
-        -------
-        spread.runner.Outcome
-            A clean result.
-        """
-        asked.append(claims)
-        return spread.runner.Outcome(report_reader.VERIFIED, ())
-
-    monkeypatch.setattr(spread, "spread", note)
-    for arguments in ([], ["--claim", "solo.one"]):
+    monkeypatch.setattr(
+        spread,
+        "spread",
+        lambda _, claims: (
+            asked.append(claims) or spread.runner.Outcome(codes[claims is None], ())
+        ),
+    )
+    said = []
+    for arguments in ([], ["--claim", one]):
         with pytest.raises(SystemExit):
             spread.app(arguments)
+        said.append(capsys.readouterr().out.splitlines())
 
-    assert asked == [None, ["solo.one"]], asked
+    total = len(spread.required_claims(spread.runner.MANIFEST))
+    assert asked == [None, [one]], asked
+    assert said[0][-1] == "qualified", said[0]
+    assert said[1][-1] == f"REFUTED (partial run: 1 of {total} claims)", said[1]
+    assert said[0][0].startswith("Python "), said[0]
+    assert "crosshair-tool 0." in said[0][0], said[0]
+
+
+@pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
+def test_make_takes_a_claim_from_its_command_line_only() -> None:
+    """Make imports the caller's variables, and an inherited one must not narrow."""
+    env = {k: v for k, v in os.environ.items() if k != "MAKEFLAGS"} | {"CLAIM": "a.b"}
+    planned = [
+        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed words.
+            ["make", "-n", "spread-contracts", *given],  # ruff: ignore[start-process-with-partial-path] - make comes from PATH.
+            cwd=spread.runner.ROOT,
+            check=True,
+            capture_output=True,
+            env=env,
+            text=True,
+        ).stdout
+        for given in ((), ("CLAIM=c.d",))
+    ]
+
+    assert "--claim" not in planned[0], planned[0]
+    assert '--claim "c.d"' in planned[1], planned[1]

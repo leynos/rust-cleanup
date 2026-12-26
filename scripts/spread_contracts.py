@@ -39,6 +39,7 @@ from scripts.contract_report import (
     UnverifiedError,
     describe,
     read_report,
+    versions,
 )
 
 # Numbers of variables; four odd ones, lest parity or alignment hide an effect.
@@ -80,6 +81,24 @@ def _first_failure(harness: Harness, target: Target) -> tuple[int, str]:
     return VERIFIED, f"qualified: {name} slowest {slowest:.1f} s"
 
 
+def required_claims(
+    harnesses: tuple[Harness, ...],
+) -> dict[str, tuple[Harness, Target]]:
+    """Name the targets whose every claim must be confirmed.
+
+    Returns
+    -------
+    dict[str, tuple[Harness, Target]]
+        Each by its ``module.function`` name.
+    """
+    return {
+        f"{harness.path.stem}.{target.function}": (harness, target)
+        for harness in harnesses
+        for target in harness.targets
+        if set(target.expect) == {Expect.CONFIRMED}
+    }
+
+
 def spread(harnesses: tuple[Harness, ...], claims: list[str] | None) -> runner.Outcome:
     """Spread the required targets of ``harnesses``, or those named in ``claims``.
 
@@ -88,12 +107,7 @@ def spread(harnesses: tuple[Harness, ...], claims: list[str] | None) -> runner.O
     runner.Outcome
         The worst status, and a line for each claim.
     """
-    required = {
-        f"{harness.path.stem}.{target.function}": (harness, target)
-        for harness in harnesses
-        for target in harness.targets
-        if set(target.expect) == {Expect.CONFIRMED}
-    }
+    required = required_claims(harnesses)
     chosen = list(required) if claims is None else claims
     if unknown := sorted(set(chosen) - set(required)):
         print(f"not a required claim: {unknown}", file=sys.stderr)
@@ -129,8 +143,15 @@ def run(*, claim: list[str] | None = None) -> int:
     int
         0 if all qualify, 1 for a counterexample, 2 for anything else.
     """
+    print(versions())
     print(f"sizes: {' '.join(map(str, SIZES))}")
-    return spread(runner.MANIFEST, claim).status
+    status = spread(runner.MANIFEST, claim).status
+    required = set(required_claims(runner.MANIFEST))
+    searched = required if claim is None else required & set(claim)
+    part = f" (partial run: {len(searched)} of {len(required)} claims)"
+    last = {VERIFIED: "qualified", REFUTED: "REFUTED", UNVERIFIED: "NOT QUALIFIED"}
+    print(last[status] + (part if searched < required else ""))
+    return status
 
 
 if __name__ == "__main__":

@@ -50,11 +50,13 @@ lines.
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
-- Other tests: more than 225 net lines in all, of which the spread's tests no
-  more than 160 (D6). Raised on 2026-12-26 from 90, and 130 more for the
-  spread's tests, for the test that proves the `--claim` change.
-- `scripts/`: more than 200 net lines (raised from 45, which allowed for
-  manifest entries only; D6).
+- Other tests: more than 250 net lines in all, of which the spread's tests no
+  more than 185 (D6). Raised on 2026-12-26 from 90, and 130 more for the
+  spread's tests: first to 225 and 160 for the test that proves the `--claim`
+  change, then by 25 for the tests of what the spread says and of `CLAIM`.
+- `scripts/`: more than 225 net lines (raised from 45, which allowed for
+  manifest entries only; D6; and on 2026-12-26 by 25 for the spread's verdict
+  line and versions).
 - Documentation: more than 80 net lines.
 - Configuration: more than 25 net lines (raised from 10; D6).
 - A whole `make verify-contracts` run longer than 300 wall-clock seconds, stop.
@@ -89,6 +91,9 @@ lines.
 - [x] (2026-12-26) Replayed onto the second round of runner fixes (1.3.1
   plan, D23). `make verify-contracts` confirmed 33 claims, and one claim was
   spread again. What CrossHair is given is unchanged.
+- [x] (2026-12-26) The spread takes `CLAIM` from Make's command line only,
+  prints the versions, and ends on `qualified`, `REFUTED` or `NOT QUALIFIED`,
+  with the count when narrowed. An exported `CLAIM` had narrowed it silently.
 
 ## Surprises & discoveries
 
