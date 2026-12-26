@@ -34,10 +34,12 @@ After this task the library can say, for one target, which groups it holds,
 when each was last used, and why each thing it will not touch is kept. It
 deletes nothing. The command's behaviour changes in one respect: admitting a
 partially cleaned target no longer renews the access times of its fingerprint
-files, where the kernel accepts `O_NOATIME`, and a record that fails to open
-with any other error than `EPERM` now supplies no evidence. A maintainer sees
-it work by running `make test`, where the library reproduces the selections
-recorded in `docs/design/upstream-corpus.json`.
+files, and a record that fails to open with any other error than `EPERM` now
+supplies no evidence. The times can still change where the kernel refuses
+`O_NOATIME`, where a filesystem ignores it, and where a plain read reaches the
+file through another name. A maintainer sees it work by running `make test`,
+where the library reproduces the selections recorded in
+`docs/design/upstream-corpus.json`.
 
 Cargo has two layouts, and both are in scope. The *legacy* layout keeps
 `<profile>/.fingerprint/<name>-<hash>/` beside outputs of the same hash in
