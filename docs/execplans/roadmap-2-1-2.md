@@ -70,7 +70,7 @@ test code counts where it lands and is credited where it leaves.
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
 | `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 820        | 1,200 | 90            | 0             | 17    |
+| `EP-M3`   | 900        | 1,200 | 90            | 1             | 24    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
 Also stop and report when:
@@ -483,6 +483,11 @@ Proposed, for approval.
   its review are `activity.py`, `artefact_members.py`,
   `test_inventory_equivalence.py`, and `repository-layout.md`. The earlier
   count of 19 was 20, having left the plan out.
+- (2026-12-26) Second review of `EP-M3` (`rc-111-execplan-2`), ruled at the
+  desk. The layout's names moved to `artefact_vocabulary.py`, so grouping no
+  longer imports the collector and each rule has one home. `find_groups` says
+  that refusing a partial set is its caller's work. `EP-M3` is granted up to
+  900 production lines.
 
 ## Surprises & discoveries
 
@@ -519,10 +524,11 @@ encoding was pinned, because every entry delimits itself. Two defects were
 found by the tests and fixed: a link or other device at a hashed `build` entry
 kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
-400 bytes retained (`tracemalloc`, 20,000 members). Net lines after review:
-production 786 against 820, tests 907, documentation 15, configuration 1, 18
-files against 17. The excess is docstrings and examples over the public names
-of three new modules.
+400 bytes retained (`tracemalloc`, 20,000 members). Net lines after the
+reviews, without this plan: production 900, tests 1,135, documentation 38,
+configuration 1, 24 files with this plan. The desk granted up to 900
+production lines on 2026-12-26; the excess over 820 is the rule for marks, the
+walk change, and the container bar, all of which only keep more.
 
 Read through on 2026-12-26: three faults that the verification plan names and
 no record showed were planted on `EP-M3`, and each fails a test: joining hashes
