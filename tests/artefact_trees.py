@@ -23,13 +23,13 @@ from rust_cleanup.artefact_vocabulary import (
     AtimeClass,
     FileType,
     GroupLayout,
+    MountClass,
     PreservationReason,
 )
-from rust_cleanup.atime_mounts import MountClass
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_layout import Layout
-    from rust_cleanup.atime_mounts import MountClassifier
+    from rust_cleanup.artefact_inventory import MountLookup
 
 DEVICE = 1
 TARGET = Path("/work/target")
@@ -305,12 +305,12 @@ def mounts(
     found: MountClass,
     point: Path | None = POINT,
     asked: list[Path] | None = None,
-) -> MountClassifier:
+) -> MountLookup:
     """Stand in for a classifier that answers one class for every directory.
 
     Returns
     -------
-    MountClassifier
+    MountLookup
         It notes in ``asked`` each directory it is asked about.
     """
 
@@ -326,7 +326,7 @@ def mounts(
             asked.append(directory)
         return found, point
 
-    return typ.cast("MountClassifier", types.SimpleNamespace(locate=locate))
+    return typ.cast("MountLookup", types.SimpleNamespace(locate=locate))
 
 
 WORKING = mounts(MountClass(AtimeClass.COALESCED))
@@ -348,7 +348,7 @@ def collected(records: Records, target: Path = TARGET) -> ArtefactCollector:
 
 def assembled(
     collector: ArtefactCollector,
-    classifier: MountClassifier = WORKING,
+    classifier: MountLookup = WORKING,
     newest: float | None = 0.0,
 ) -> TargetInventory:
     """Assemble a collector's target at the trees' time.

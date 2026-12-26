@@ -125,7 +125,7 @@ def test_noatime_leaves_a_group_that_is_only_read_looking_unused() -> None:
     design = (atime.ROOT / "docs/design-doc.md").read_text("utf-8")
     bullet = design.split("- `disabled` when both sources")[1].split("\n- ")[0]
 
-    assert atime_mounts.preserves(AtimeClass.DISABLED), (
+    assert vocabulary.preserves(AtimeClass.DISABLED), (
         "a disabled mount no longer preserves"
     )
     assert "preserve partial candidates" in " ".join(bullet.split()), "design §11.7"
@@ -230,7 +230,7 @@ def _require_moving_times(
 ) -> None:
     """Skip where no read moves a time, so "unchanged" would show nothing."""
     found, _ = atime_mounts.MountClassifier().classify(support.WORK)
-    if atime_mounts.preserves(found):
+    if vocabulary.preserves(found):
         _cannot_witness(f"access times cannot be shown to move on a {found} mount")
     if not _a_read_advances_atime(support.WORK, read):
         _cannot_witness("a read on this mount did not advance an access time")
