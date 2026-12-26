@@ -133,7 +133,10 @@ Stop and report to the team lead when any of these is reached.
 - [x] (2026-12-26) EP-M0: value validators moved to `config_values.py`; every
   test passes unedited. `config_loading.py` is 289 lines and `config_values.py`
   133.
-- [ ] EP-M1: `d` durations and `[cleanup.artefacts]` loading.
+- [x] (2026-12-26) EP-M1: `d` durations and `[cleanup.artefacts]` loading. The
+  new tests failed first. The duplication gate matched the import block of the
+  new module against `config.py`, so it imports `artefact_contracts` as a
+  module; no exception was added.
 - [ ] EP-M2: command-line switches, help, and behaviour tests.
 - [ ] EP-M3: documents and example.
 - [ ] EP-M4: replay above 1.3.4, extend its properties, tick the roadmap.
@@ -300,7 +303,9 @@ Existing tests that change expectation, the only ones allowed:
 `test_policy_file_shows_the_contract_defaults` (the file now loads and yields
 the defaults), and `test_limit_case_data_is_consistent_about_precedence`
 (replaced by a test that resolves each case through `load_config`). The third
-is the help snapshot, in EP-M2.
+is the help snapshot, in EP-M2. A fourth, approved on 2026-12-26:
+`test_parse_duration_rejects_unsafe_values` lists `10w` where it listed `10d`,
+because D5 accepts `10d`.
 
 ### EP-M2: the switches
 
@@ -448,6 +453,9 @@ The replay is recorded with its old head and boundary before it starts.
 
 ```python
 # rust_cleanup/config.py
+def bounded_seconds(seconds: int) -> int: ...  # D9, approved
+
+
 class CleanupConfig:
     ...
     artefacts: ArtefactPolicy = DEFAULT_ARTEFACT_POLICY

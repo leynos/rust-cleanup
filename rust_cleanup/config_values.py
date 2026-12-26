@@ -8,7 +8,7 @@ at fault. Precedence between sources is not decided here: that belongs to
 import collections.abc as cabc
 import typing as typ
 
-from rust_cleanup.config import ConfigError, parse_duration
+from rust_cleanup.config import ConfigError, bounded_seconds, parse_duration
 
 _MAX_PERCENT = 100
 
@@ -103,7 +103,7 @@ def duration_or_seconds(value: object, name: str) -> int:
         if value <= 0:
             msg = f"{name} must be positive"
             raise ConfigError(msg)
-        return value
+        return bounded_seconds(value)
     return duration_value(value, name)
 
 
