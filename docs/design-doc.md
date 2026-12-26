@@ -896,6 +896,19 @@ Derive the legacy newest-mtime result from that traversal. Equivalence against
 empty targets, and uncertainty. Partial cleanup applies stricter no-link rules
 without silently changing whole-target activity semantics.
 
+As of roadmap 2.1.1, planning takes each accepted target's activity from such
+an inventory, which lists every directory once and can hand each entry to a
+collector. No collector is supplied yet, so no profiles, groups, or member
+records are collected. The collector is not offered a holding directory or
+anything in it, and it costs one extra `lstat` per file. It is told when
+something could not be read, so that a partial set of entries is never taken
+for a complete one.
+
+"One ordinary planning traversal" per target does not cover admission. A target
+admitted through the partial-output fallback is also surveyed, and listed
+again, to decide whether it is build output at all; that survey is part of
+discovery and is not planning.
+
 Retain compact group manifests and top-level member records, not arbitrary file
 contents or a second serialized cache. Directory members need a streaming
 metadata manifest so changed descendants can invalidate their planned removal.
@@ -913,7 +926,7 @@ than retaining a second copy of every directory tree.
 
 [`artefact_contracts`](../rust_cleanup/artefact_contracts.py) is the one
 representation of these records, their fixed vocabularies, defaults, and
-bounds; the command does not use it yet.
+bounds; the command uses only `TargetInventory` so far.
 
 These are planned domain and adapter boundaries, not a new generic cleanup
 framework. Reuse or extract the existing Cargo profile enumeration,

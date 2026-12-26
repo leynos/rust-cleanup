@@ -13,6 +13,7 @@ from conftest import InactiveBuilds, build_run, make_target, synthetic_identity
 from lease_support import granted_leases
 
 from rust_cleanup import cleanup_scan_roots
+from rust_cleanup.activity import inventory_getter, newest_mtime
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.filesystem import ResolvedTarget
 from rust_cleanup.planning import Planner
@@ -32,7 +33,7 @@ def test_planning_probes_locks_but_writes_no_state(tmp_path: Path) -> None:
         config=DEFAULT_CONFIG,
         store=store,
         usage_getter=lambda _path: 50.0,
-        activity_getter=lambda _path: 100.0,
+        inventory_getter=inventory_getter(lambda _path: 100.0),
         detector=InactiveBuilds(),
         lock_probe=lock,
         lease_probe=granted_leases(),
@@ -49,6 +50,29 @@ def test_planning_probes_locks_but_writes_no_state(tmp_path: Path) -> None:
     assert lock.holds_lock.called, "the injected lock probe was not consulted"
     store.set_mode.assert_not_called()
     store.save.assert_not_called()
+
+
+def test_the_planner_takes_its_activity_from_the_inventory(tmp_path: Path) -> None:
+    """A candidate carries what the inventory walk read from its tree."""
+    stamp = 5000.0
+    target = make_target(tmp_path, "project", stamp)
+    identity = synthetic_identity(tmp_path)
+    planner = Planner(
+        config=DEFAULT_CONFIG,
+        store=mock.Mock(spec=StateStore),
+        usage_getter=lambda _path: 50.0,
+        inventory_getter=inventory_getter(newest_mtime),
+        detector=InactiveBuilds(),
+        lock_probe=mock.Mock(),
+        lease_probe=granted_leases(),
+        now=10000.0,
+        warn=lambda _message: None,
+    )
+
+    snapshot = planner.snapshot([ResolvedTarget(target, identity)])
+
+    (candidate,) = snapshot.grouped[identity]
+    assert candidate.last_activity == stamp, "read from the tree"
 
 
 def test_a_sweep_uses_the_injected_lock_probe(tmp_path: Path) -> None:

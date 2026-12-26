@@ -1,7 +1,8 @@
 """Fixed vocabularies of the combined cleanup in design section 11.
 
 The records and plans that carry them are in
-:mod:`rust_cleanup.artefact_contracts`. The command uses neither yet.
+:mod:`rust_cleanup.artefact_contracts`. The command uses only
+:class:`PreservationReason` so far, to say why an inventory lists no groups.
 """
 
 import dataclasses

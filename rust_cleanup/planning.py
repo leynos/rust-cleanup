@@ -48,14 +48,11 @@ from rust_cleanup.usage import measure_usage
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.activity import InventoryGetter
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.filesystem import ResolvedTarget, UsageGetter
-    from rust_cleanup.reclaim import (
-        ActiveBuildDetector,
-        ActivityGetter,
-        LeaseInspector,
-    )
+    from rust_cleanup.reclaim import ActiveBuildDetector, LeaseInspector
     from rust_cleanup.state import StateStore
 
 
@@ -90,8 +87,9 @@ class Planner:
         Persisted hysteresis state, supplying the previous mode.
     usage_getter : UsageGetter
         Measures the used capacity of a filesystem.
-    activity_getter : ActivityGetter
-        Reports the newest modification time under a candidate path.
+    inventory_getter : InventoryGetter
+        Takes a candidate's inventory, which carries its newest modification
+        time.
     detector : ActiveBuildDetector
         Protects targets owned by live build work.
     lock_probe : LockProbe
@@ -109,7 +107,7 @@ class Planner:
     config: CleanupConfig
     store: StateStore
     usage_getter: UsageGetter
-    activity_getter: ActivityGetter
+    inventory_getter: InventoryGetter
     detector: ActiveBuildDetector
     lock_probe: LockProbe
     lease_probe: LeaseInspector
@@ -134,7 +132,7 @@ class Planner:
             candidate = TargetCandidate(
                 target.path,
                 target.filesystem,
-                self.activity_getter(target.path),
+                self.inventory_getter(target.path).newest_mtime,
                 target.identity,
             )
             grouped.setdefault(candidate.filesystem, []).append(candidate)
