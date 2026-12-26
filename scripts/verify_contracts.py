@@ -18,6 +18,11 @@ verified.
 
 Exit status: 0 when every required claim is confirmed and every control is
 rejected, 1 for a counterexample, 2 for anything unverified or broken.
+
+The claims are in ``tests/contracts/`` and ``MANIFEST`` lists them;
+:mod:`scripts.contract_report` judges what CrossHair prints, and
+``tests/checked_run.py`` runs it under a deadline. ``make verify-contracts``
+and the "Verify contracts" workflow run this script.
 """
 
 import dataclasses
