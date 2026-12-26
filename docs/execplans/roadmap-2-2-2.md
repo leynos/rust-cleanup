@@ -8,11 +8,9 @@ be kept up to date as work proceeds.
 Status: COMPLETE (2026-12-26; accepted at `6545e50`). Approved at `4ac55d0` (D1
 to D9) with five conditions, recorded as D10 to D14.
 
-Branch: `roadmap-2-2-2`, a layer of a stack. It was cut from `cdbb613`, the
-accepted head of task 2.2.1, replayed above `cafe024` (the contracts of task
-2.1.2's EP-M3), and then above `126efc9` (2.1.2's EP-M4, over 2.2.1), and on
-2026-12-26 above `26b8c2b` (the reviewed head of that EP-M4) and its later plan
-commit `23e6126`. The boundary of this layer is `23e6126`, exclusive.
+Branch: `roadmap-2-2-2`, a layer of a stack. Its boundary is
+`23e6126465a81f89eeb54d4d71291c989586c011`, exclusive: the head of task 2.1.2's
+EP-M4, over 2.2.1.
 
 Roadmap item: `2.2.2` in `docs/roadmap.md`.
 

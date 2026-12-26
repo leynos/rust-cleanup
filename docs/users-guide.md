@@ -268,8 +268,11 @@ removed. A dry run's preview counts a target whose record was read normally as
 not examined.
 
 A record that cannot be opened or read for any other reason gives no evidence,
-which can only stop its target being admitted. Each sweep then warns on
-standard error, once for each such target, naming it and counting the records.
+which can only stop its target being admitted. That includes a record that a
+build running at the same time removed between being listed and being opened,
+so a single such warning beside an active build is no sign of a fault. Each
+sweep then warns on standard error, once for each such target, naming it and
+counting the records.
 
 A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see
