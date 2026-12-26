@@ -27,6 +27,8 @@ engineering references.
 
 ## Decisions and implementation planning
 
+- [Proposed RFC 0001](rfcs/rfc-0001-cleaner-plugins.md) proposes plugins that
+  clean other kinds of disposable data in the same sweep; it is not implemented.
 - [Draft roadmap](roadmap.md) sequences combined target and artefact cleanup
   through compatibility, preview, mutation, pressure, and deployment gates.
 - [Accepted ADR 003](adr-003-statsd-metrics-export.md) records the choice to
