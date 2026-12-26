@@ -83,7 +83,8 @@ for them. Steps 6 to 10 run under it.
 2. scope: still a real directory inside a scan root;
 3. evidence: discovery would still accept it (`run.evidence` or the sweep's
    `DeclineReasonChecker`);
-4. mount check on the target;
+4. mount check on the target, and the access-time class of the profile's mount,
+   asked of a new classifier;
 5. take the profile guard, without waiting;
 6. a fresh process inspection of the target;
 7. running programs of the profile (Q4);
@@ -96,6 +97,40 @@ for them. Steps 6 to 10 run under it.
 
 A target swapped between step 1 and step 5 needs no check of its own: the
 digest holds the device and inode of every member, so step 8 refuses it.
+
+**Step 4 asks the access-time class afresh.** `revalidate` does not ask it, and
+the invocation's `MountClassifier` answers from its first look. The attempt
+makes a new one each time and classes the fingerprint directory; anything but a
+usable class preserves with the class's reason and stops the profile. So a
+remount to `noatime` in mid-run stops the target. Design section 11 says to
+establish the class "once per mount"; `EP-M2` dates an amendment there: once
+for planning, and again for each removal.
+
+**Step 6 answers for a Cargo that the locks do not show.** With `cargo build`
+held in `build.rs`, `cargo clean` and a second build to the end leave the first
+Cargo alive, its locks on unlinked files. The guard is then acquired, and the
+first Cargo later writes into the profile (found in the review of 3.1.1, on
+1.99.1 and 1.101.0). Only looking at processes can stop this, and the look must
+come after the guard is held. Probed on 1.101.0 for how that Cargo was started
+(2026-12-26, `unlocked_cargo_probe.py` in the scratch directory):
+
+| Started                                  | Step 6    | Step 7 |
+| ---------------------------------------- | --------- | ------ |
+| in the project                           | active    | yes    |
+| its working directory since deleted      | uncertain | yes    |
+| elsewhere, `--manifest-path` and a path  | active    | yes    |
+| elsewhere, `--manifest-path=` and a path | free      | yes    |
+| elsewhere, a relative `--manifest-path`  | free      | yes    |
+| elsewhere, `--target-dir=` the project's | active    | yes    |
+
+*Table 6: What answers for an unlocked Cargo held in its build script. "Yes":
+the build script runs from the profile, so step 7 finds it.*
+
+Where step 6 says free, step 7 answers only while that Cargo runs a program
+from the profile; while it runs `rustc`, step 6 sees the compiler's working
+directory. Between the two jobs neither sees it. That Cargo takes, in effect,
+no lock, so ADR 001 A3's promise is what bounds the harm: a later build
+recovers.
 
 The whole-target checks of the Cargo lock probe and of target-wide activity are
 **not** run. The probe would see our own lock. The target's newest modification
@@ -129,7 +164,7 @@ The attempt returns, with its record, whether the profile may go on. The batch
 | guard `busy`, `unsupported`, or `unknown`                   | `preserved` | stops                 |
 | `revalidate` gives the group's own reason, locks current    | `preserved` | goes on               |
 | `revalidate` gives a mount, or the held locks have changed  | `preserved` | stops                 |
-| the target's identity, scope, evidence, or mount            | `preserved` | stops                 |
+| the target's identity, scope, evidence, mount, or atime     | `preserved` | stops                 |
 | build inspection says active or uncertain                   | `preserved` | stops                 |
 | a running program lies under the profile                    | `preserved` | stops                 |
 | step 9: checks and listing took too long, `batch-hold-time` | `preserved` | stops                 |
@@ -372,7 +407,10 @@ change; any command path would need the new code; a gate fails three times.
   error (296 links read, 84 refused) and an empty directory answered no 20
   times.
 - [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
-  3.1.1's interfaces exist in code.
+  3.1.1's interfaces exist in code. With it: `INV-unlocked`, witnessed with
+  real Cargo on every certified row for each way of Table 6; `INV-atime`; and
+  the rows that name 3.1.2 in 3.1.1's list of where each of planning's reasons
+  to refuse is asked again.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
@@ -385,6 +423,12 @@ change; any command path would need the new code; a gate fails three times.
   which no group holds; it survived, and could start itself again.
 - (2026-12-26) All five certified rows gave the results first probed on 1.99.1
   and 1.100.1, so the matrix records them once, under `every_row`.
+
+- (2026-12-26) The build detector, as released, reads `--manifest-path` only
+  when its value is a separate absolute argument. Cargo started elsewhere with
+  `--manifest-path=…` or a relative one, and held in `build.rs`, is reported
+  free (Table 6). With its locks in place the lock probe still keeps the
+  target. Not changed here; reported to the desk.
 
 ## Decision log
 
@@ -528,6 +572,8 @@ in the same test where it is allowed.
 | `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.                                                     | Unlink by path; follow a link when listing.                   |
 | `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                        | Take roots by name prefix instead of by hash.                 |
 | `INV-running`   | A profile with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, keeps nothing. | Do not look; look before the guard; compare by string prefix. |
+| `INV-unlocked`  | A Cargo alive with unlinked locks gives `active-build`, however it was started; the processes are read while the guard is held.                         | Look before the guard; skip step 6; skip step 7.              |
+| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                       | Use the invocation's classifier.                              |
 | `INV-nowait`    | A held lock preserves at once.                                                                                                                          | Take the lock without `LOCK_NB`.                              |
 | `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                             | Import `group_attempt` inside a function of the sweep.        |
 
