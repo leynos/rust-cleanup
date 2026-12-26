@@ -546,6 +546,9 @@ Proposed, for approval.
   vocabulary; the assembler asks through two protocols. `target / directory`
   stays outside the port, and the sizer is not injected. The desk granted up to
   580 production lines, 1,350 test lines, and two more files.
+- (2026-12-26) `EP-M4` with the second review's repairs is 577 production lines
+  of 580, 1,315 test lines of 1,350, and 23 files of 21, the excess of files
+  taken under the desk's standing rule.
 
 ## Surprises & discoveries
 
