@@ -474,14 +474,19 @@ directory, so that whole-target removal can use it too. Nothing calls it yet.
 Roadmap 3.1.2 is to call it under the guard, before a group is removed.
 
 It answers yes when the process table cannot be listed, the directory cannot be
-resolved, or a process of the cleaner's own user cannot be looked at. The
-kernel refuses the executable link of a process that is not dumpable, even to
-its own user; such a process counts only when its first argument is an absolute
-path below the directory, because counting every refusal would preserve every
-profile on a host whose own services refuse. It misses:
+resolved, or looking at a process fails unexpectedly. The kernel refuses the
+executable link of another user's process, and of a process that is not
+dumpable even to its own user. Such a process counts only when its first
+argument is an absolute path below the directory, because counting every
+refusal would preserve every profile on any host. So a program that another
+user started by its absolute path counts, as a service may be; one typed
+relatively, as after `sudo target/debug/tool`, does not. Any user can keep a
+directory from being cleaned by naming a process after it. That is acceptable:
+nothing is lost, only kept. The check misses:
 
-- another user's process;
-- one of our own that refuses the link and names itself relatively;
+- a process of any user that refuses the link and names itself relatively or
+  falsely;
+- a process that the process table does not show, as under `hidepid`;
 - a process in another mount namespace, which shows its own path;
 - a process whose first thread has exited while others run;
 - a program started after the check, since `exec` takes no lock;

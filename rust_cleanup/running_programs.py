@@ -3,7 +3,7 @@
 A build lock stops Cargo, not what Cargo started. A running test binary or
 binary built here can lose files it has yet to open, so whoever is about to
 remove a directory's contents asks first. The answer leans towards ``True``:
-what cannot be looked at, other than another user's program, counts.
+what cannot be looked at counts.
 
 The kernel names an executable by its path, and after an unlink adds
 ``" (deleted)"`` to the last component. Paths are compared by whole components,
@@ -12,7 +12,6 @@ really named that way needs no special case.
 """
 
 import os
-import typing as typ
 from pathlib import Path
 
 from rust_cleanup.proc_reader import KERNEL, ProcReader
@@ -39,7 +38,7 @@ def runs_within(
     -------
     bool
         ``True`` also when the table cannot be listed, the directory cannot be
-        resolved, or a process of our own cannot be looked at.
+        resolved, or looking at a process fails unexpectedly.
     """
     try:
         real = reader.resolve_path(directory)
@@ -79,10 +78,11 @@ def _named_below(
 ) -> bool:
     """Judge a process whose link the kernel refuses by its first argument.
 
-    A process that is not dumpable refuses even its own user. For another user's
-    process nothing is read. A relative first argument says nothing about where
-    the program lies; some of the host's own services refuse the link, so
-    counting every refusal would keep every directory for ever.
+    The kernel refuses the link of another user's process, and of one that is
+    not dumpable even to its own user; the first argument can still be read. A
+    relative one says nothing about where the program lies, and counting every
+    refusal would keep every directory for ever. Any process may name itself
+    after a directory, which only keeps it.
 
     Returns
     -------
@@ -90,9 +90,6 @@ def _named_below(
         Whether the first argument is an absolute path below the directory.
     """
     try:
-        owner = typ.cast("os.stat_result", reader.look_up(process)).st_uid
-        if owner != os.geteuid():
-            return False
         arguments = reader.read_path(process / "cmdline")
     except _GONE:
         return False

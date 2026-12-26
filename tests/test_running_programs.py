@@ -9,8 +9,10 @@ import dataclasses
 import errno
 import os
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import] - a copy of sleep.
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - test programs.
+import sys
 import typing as typ
+from pathlib import Path
 
 import pytest
 
@@ -19,7 +21,6 @@ from rust_cleanup.running_programs import runs_within
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     from rust_cleanup.proc_reader import ProcReader
 
@@ -150,7 +151,7 @@ def test_a_first_argument_through_a_link_is_followed(table: Table) -> None:
         ("", False),
     ],
 )
-def test_a_refused_link_of_our_own_is_judged_by_argv0(
+def test_a_refused_link_is_judged_by_argv0(
     table: Table, error: int, argv0: str, *, expected: bool
 ) -> None:
     """Only an absolute first argument below the directory counts."""
@@ -163,19 +164,17 @@ def test_a_refused_link_of_our_own_is_judged_by_argv0(
     assert found is expected, "wrong verdict from argv0"
 
 
-def test_a_refused_link_of_another_user_is_passed_over(table: Table) -> None:
-    """Nothing is read from a process that is not ours."""
+def test_a_refused_link_is_judged_whoever_owns_the_process(table: Table) -> None:
+    """Another user's program, started by its absolute path, keeps the profile."""
     table.process("/unread", str(table.profile / "tool"))
     stranger = os.stat_result((0o40555, 0, 0, 2, os.geteuid() + 1, 0, 0, 0, 0, 0))
     reader = _refusing(errno.EACCES)._replace(look_up=lambda _path: stranger)
 
-    assert not runs_within(table.profile, table.proc, reader), "another user's was read"
+    assert runs_within(table.profile, table.proc, reader), "passed over by owner"
 
 
 @pytest.mark.parametrize("gone", [FileNotFoundError, ProcessLookupError])
-@pytest.mark.parametrize(
-    "read", ["open_directory", "read_link", "look_up", "read_path"]
-)
+@pytest.mark.parametrize("read", ["open_directory", "read_link", "read_path"])
 def test_a_process_that_exits_part_way_is_passed_over(
     table: Table, gone: type[OSError], read: str
 ) -> None:
@@ -254,3 +253,43 @@ def test_a_real_program_is_seen_until_it_ends(table: Table, where: str) -> None:
 
     assert (linked, unlinked) == (inside, inside), "linked, then unlinked"
     assert not runs_within(table.profile), "an ended program still counts"
+
+
+def test_the_host_table_answers_no_for_an_empty_directory(table: Table) -> None:
+    """No ordinary process here, of any user, fails in a way that counts."""
+    assert not runs_within(table.profile), "a process of the host counted"
+
+
+# Stops being dumpable, so that even its own user is refused the link.
+_UNDUMPABLE = (
+    "import ctypes, sys, time\n"
+    "ctypes.CDLL(None).prctl(4, 0)\n"
+    "print('ready', flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+@pytest.mark.parametrize("where", ["debug", "debug-old"])
+def test_a_real_process_that_refuses_its_link_is_judged_by_name(
+    table: Table, where: str
+) -> None:
+    """The kernel refuses the link; the absolute first argument still shows."""
+    name = table.profile.parent / where / "tool"
+    with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - our interpreter.
+        [str(name), "-c", _UNDUMPABLE],
+        executable=sys.executable,
+        stdout=subprocess.PIPE,
+    ) as process:
+        try:
+            assert process.stdout is not None, "no pipe"
+            assert process.stdout.readline() == b"ready\n", "the child failed"
+            try:
+                Path(f"/proc/{process.pid}/exe").readlink()
+            except PermissionError:
+                found = runs_within(table.profile)
+            else:
+                pytest.skip("this user may read any process's link")
+        finally:
+            process.kill()
+
+    assert found is (where == "debug"), "judged by the wrong path"
