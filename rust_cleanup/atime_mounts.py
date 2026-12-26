@@ -161,9 +161,13 @@ def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
 
 
 class MountClassifier:
-    """Class directories, looking each mount up once.
+    """Class directories, looking a mount up once while it stays the same.
 
-    Make one for each invocation: a mount can be remounted between runs.
+    A mount is taken to be the same while its ID, the directory's device, and
+    fresh ``statvfs`` flags all are. A lookup is an observation and reserves
+    nothing: a mount can change between it and the use of its class, and a new
+    one can be given the same ID, device, and flags. Make one classifier for
+    each invocation.
 
     Examples
     --------
@@ -174,7 +178,7 @@ class MountClassifier:
 
     def __init__(self) -> None:
         """Start with no mount looked up."""
-        self._known: dict[int, MountClass] = {}
+        self._known: dict[tuple[int, int, int], MountClass] = {}
 
     def classify(self, directory: Path) -> MountClass:
         """Class the mount that holds a directory.
@@ -200,7 +204,7 @@ class MountClassifier:
             return _UNREADABLE
 
     def _classify_descriptor(self, descriptor: int) -> MountClass:
-        """Look up the mount of an open directory, unless it is known.
+        """Look up the mount of an open directory, unless it is unchanged.
 
         Returns
         -------
@@ -208,11 +212,12 @@ class MountClassifier:
             What the two sources give.
         """
         wanted = mount_id(descriptor)
-        if wanted not in self._known:
-            flags = os.fstatvfs(descriptor).f_flag
+        flags = os.fstatvfs(descriptor).f_flag
+        key = wanted, os.fstat(descriptor).st_dev, flags
+        if key not in self._known:
             # One read, unlike mount_probe's several: a table that changed
             # under it can leave this mount unseen or seen twice, which gives
             # "unmatched" and keeps. There, a mount unseen would be deleted into.
             table = MOUNTINFO.read_bytes()
-            self._known[wanted] = classify_sources(wanted, table, flags)
-        return self._known[wanted]
+            self._known[key] = classify_sources(wanted, table, flags)
+        return self._known[key]
