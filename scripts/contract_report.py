@@ -168,6 +168,9 @@ def read_report(
 ) -> dict[int, tuple[Verdict, str]]:
     """Read the report on one target, refusing whatever it does not recognize.
 
+    A healthy CrossHair writes nothing to standard error, and exits 1 when it
+    reports a counterexample and 0 otherwise, so anything else is a failure.
+
     Returns
     -------
     dict[int, tuple[Verdict, str]]
@@ -179,9 +182,9 @@ def read_report(
         If CrossHair failed, or reported a line twice or one with no claim of
         ``function``.
     """
-    if answer[0] not in {0, 1} or "Traceback" in answer[2]:
-        message = f"CrossHair failed with status {answer[0]}:\n{answer[2][-2000:]}"
-        raise UnverifiedError(message)
+    failed = f"CrossHair failed with status {answer[0]}:\n{answer[2][-2000:]}"
+    if answer[0] not in {0, 1} or answer[2]:
+        raise UnverifiedError(failed)
     # An unmet precondition is reported at its own line and leaves every claim
     # of the function unreached.
     preconditions = dict.fromkeys(
@@ -198,6 +201,8 @@ def read_report(
             message = f"unrecognized report: {line}"
             raise UnverifiedError(message)
         reports |= dict.fromkeys(numbers, (verdict, line))
+    if answer[0] != any(said is Verdict.REFUTED for said, _ in reports.values()):
+        raise UnverifiedError(failed)
     return reports
 
 

@@ -54,7 +54,19 @@ reported "Confirmed over all paths" and every control is rejected, 1 for a
 counterexample, and 2 for anything unverified: an inconclusive or missing
 report, a skipped target, a tool failure, or a wall-clock limit reached. A
 counterexample gives 1 even when something else went unverified. A target whose
-search fails is named and the rest are still searched.
+search fails is named and the rest are still searched. CrossHair is silent on
+standard error when it works and exits 1 only to report a counterexample, so a
+process that does otherwise leaves its target unverified.
+
+Those statuses are the script's. `make verify-contracts` only fails or passes,
+because Make exits 2 for any failing recipe, so read the last line: `verified`,
+`REFUTED` or `NOT VERIFIED`. A run narrowed with `--module` says that it was
+partial and names what it searched.
+
+The script takes its options from the command line only. This departs from the
+[scripting standards](scripting-standards.md), which ask for `INPUT_`
+variables: an inherited `INPUT_MODULE` or `INPUT_SOURCE` would narrow the run,
+or search another tree, and it would still report `verified`.
 
 A new contract needs an entry in the runner's `MANIFEST`. A harness module
 imports every annotated type at run time, because CrossHair silently skips a
@@ -83,17 +95,18 @@ process, so do not merge the processes to save time.
 ### When a claim counts
 
 "Not confirmed" means that the search gave up, not that a counterexample
-exists. Exit status 2 means "not established", never "wrong".
+exists. The script's exit status 2 means "not established", never "wrong".
 
 The number of environment variables a CrossHair process has can decide whether
 it confirms a claim. The cause is not known. Three claims failed together
 within a run and confirmed together at other times, from the same code. Ruled
 out are machine load, the path limit, the length of environment values, and the
 way the runner starts the process: the same process run by hand behaved the
-same. The runner therefore starts CrossHair with a fixed set of variables
-(`PATH`, `HOME`, `TMPDIR`, `LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none
-of the caller's others, so that one checkout gives the same answer to everyone.
-That makes a result repeatable, not robust.
+same. The runner therefore starts CrossHair with six named variables (`PATH`,
+`HOME`, `TMPDIR`, `LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none of the
+caller's others, which removes the difference in number that was seen to
+matter. The values of `PATH`, `HOME` and `TMPDIR` are still the caller's. With
+the cause unknown, this does not promise the same answer everywhere.
 
 A claim therefore counts only after it has been confirmed with each of 24
 environment sizes: 6 to 82 variables in steps of four, and 67, 79, 83 and 87,
