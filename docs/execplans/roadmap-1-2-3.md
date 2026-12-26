@@ -70,7 +70,9 @@ relative to `dir_fd` included), `io.open` and `builtins.open`, in a dry run and
 in a real run, each over two kept partial targets, one that the real run
 removes, and a marked one. It requires `O_NOATIME` of each open but the lock
 files', and that it saw a fingerprint record, a `.rmeta`, a `.d` (only read in
-a target with no `.rmeta`), an incremental file and the holding marker.
+a target with no `.rmeta`), an incremental file and the holding marker. That
+the notice reaches the recorder is shown for each kind of read by refusing the
+flag for that kind alone, and for the marker by its still being recognized.
 
 ## Limit: Cargo's per-unit layout
 
@@ -133,7 +135,8 @@ It is named `test_cargo_witness_*`, so `make cargo-witness` and the
 
 Limits: `EPERM` for another user's file is simulated by refusing the flag in
 `os.open`, since that needs a second user. A filesystem that accepts the flag
-and ignores it is not detected. The witness covers the mount it runs on.
+and ignores it is not detected. The witness covers the mount it runs on, and
+runs dry runs; on a real run only the guard on synthetic trees speaks.
 
 ## Conformance basis
 
@@ -147,8 +150,15 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 
 - [x] 2026-12-26: probe, opens listed, plan written.
 - [x] 2026-12-26: `EP-M1`. Net lines: production 24, tests 360, documentation
-  16, configuration 4; 17 files.
+      16, configuration
+  4; 17 files. The 17th file was granted at review.
 - [x] 2026-12-26: review fixes to the open guard and the developers' guide.
+- [x] 2026-12-26: read through against the code. No test failed when a rustc
+  output or incremental read stopped passing the notice on; each now has a
+  case, and each fails when its read passes `unheeded`. Net lines since
+  `d6b17ec`: production 24, tests 500, documentation 19, configuration 4; 19
+  files, over the limits of 450 test lines and 16 files through review's
+  additions.
 - [x] 2026-12-26: the new witness passed on the five certified toolchains;
   `make cargo-witness` selected for 1.99.1 (94 passed) and 1.100.1 (106 passed,
   2 skipped); `make atime-witness` (20 passed). A whole `make cargo-witness`
@@ -170,6 +180,8 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   the consequence passing at `d6b17ec` showed otherwise. The one read that
   could, the fingerprint record, already asked for `O_NOATIME`.
 
+- The witness was shown failing on the production code of `d6b17ec`, on all
+  five toolchains.
 - At review on 2026-12-26 the open guard was found to miss `builtins.open` and
   names relative to `dir_fd`. Each now has a case in which a reader in the test
   opens that way and is noted as renewing.
