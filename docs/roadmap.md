@@ -127,7 +127,7 @@ before combined-cleanup refactors. See design-doc.md §9.1. These explicit
 baseline assurance tasks span several components; they do not replace the unit
 and behavioural checks required inside later implementation tasks.
 
-- [ ] 1.3.1. Inventory existing property coverage and qualify a reproducible,
+- [x] 1.3.1. Inventory existing property coverage and qualify a reproducible,
   bounded verification runner on the project's Python baseline.
 
   - See [design §9.1](design-doc.md#91-planned-validation-of-existing-code).
