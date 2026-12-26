@@ -22,7 +22,9 @@ rejected, 1 for a counterexample, 2 for anything unverified or broken.
 
 import dataclasses
 import os
+import shutil
 import sys
+import tempfile
 import time
 from importlib import metadata
 from pathlib import Path
@@ -66,12 +68,16 @@ PER_CONDITION = 60
 # cure: a query can still run out of time and leave its claim unconfirmed.
 PER_PATH = 30
 _BUDGET = f"--per_condition_timeout={PER_CONDITION}"
-CROSSHAIR = Program("crosshair")
+# All that CrossHair is given. How many variables a process has can decide
+# whether a claim is confirmed, so none of the caller's others reach it.
+PASSED = ("PATH", "HOME", "TMPDIR")
+FIXED = {"LANG": "C.UTF-8", "PYTHONHASHSEED": "0"}
+ENV = Program("env")
 CATALOGUE = ProgramCatalogue(
     projects=(
         ProjectSettings(
             name="verify-contracts",
-            programs=(CROSSHAIR,),
+            programs=(ENV,),
             documentation_locations=("docs/developers-guide.md",),
             noise_rules=(),
         ),
@@ -133,8 +139,20 @@ MANIFEST = (
 )
 
 
+def environment(search_path: str) -> dict[str, str]:
+    """Give the variables of a search, the same number for every caller.
+
+    Returns
+    -------
+    dict[str, str]
+        The environment CrossHair is started with.
+    """
+    passed = {name: os.environ.get(name, tempfile.gettempdir()) for name in PASSED}
+    return passed | FIXED | {"PYTHONPATH": search_path}
+
+
 def _crosshair(
-    arguments: tuple[str, ...], context: ExecutionContext, deadline: float
+    arguments: tuple[str, ...], source: Path, search_path: str, deadline: float
 ) -> tuple[int, str, str]:
     """Run CrossHair, stopping it at the wall-clock deadline.
 
@@ -153,8 +171,14 @@ def _crosshair(
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise UnverifiedError(message)
+    crosshair = shutil.which("crosshair")
+    if crosshair is None:
+        message = "could not start CrossHair: not found on PATH"
+        raise UnverifiedError(message)
+    given = (f"{name}={value}" for name, value in environment(search_path).items())
+    context = ExecutionContext(cwd=source)
     with scoped(allowlist=CATALOGUE.allowlist):
-        command = sh.make(CROSSHAIR, catalogue=CATALOGUE)(*arguments)
+        command = sh.make(ENV, catalogue=CATALOGUE)("-i", *given, crosshair, *arguments)
         try:
             result = run_within(command, timeout=remaining, context=context)
         except TimeoutError as error:
@@ -187,7 +211,6 @@ def _search(
         cannot be listed.
     """
     search_path = os.pathsep.join((str(source), str(harness.path.parent)))
-    context = ExecutionContext(env={"PYTHONPATH": search_path}, cwd=source)
 
     def check(name: str, *options: str) -> tuple[int, str, str]:
         """Run ``crosshair check`` over this harness or one of its functions.
@@ -199,7 +222,7 @@ def _search(
         """
         limit = f"--per_path_timeout={PER_PATH}"
         arguments = ("check", *options, limit, "--analysis_kind=PEP316", name)
-        return _crosshair(arguments, context, deadline)
+        return _crosshair(arguments, source, search_path, deadline)
 
     status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
     if status != 0:
