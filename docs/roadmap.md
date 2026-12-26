@@ -290,7 +290,7 @@ cleanup. See design-doc.md §11.6.
     removing it, keep A3's witnessed removal order, remove only units of an
     eligible kind, remove link groups as A3 states, select no unit whose
     manifest lists no output, preserve a unit whose fingerprint file shares an
-    inode, preserve a profile whose builds moved to a separate build directory,
+    inode,
     and decide whether a failed record carries a reason.
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.

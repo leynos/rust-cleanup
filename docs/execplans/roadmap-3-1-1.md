@@ -325,7 +325,8 @@ the new code; a gate fails three times.
 - [x] (2026-12-26) Plan approved by the desk, with Q1 to Q3 answered.
 - [x] (2026-12-26) `EP-M1` witnesses: 90 cases pass on the five rows; seven
   seeded faults fail.
-- [ ] `EP-M1` amendment of D11.
+- [x] (2026-12-26) `EP-M1` amendment of D11: ADR 001 A4, design §11.6, and the
+  roadmap entry.
 - [ ] `EP-M2` profile guard.
 - [ ] `EP-M3` second listing and revalidation.
 - [ ] `EP-M4` confined remover.
@@ -414,7 +415,9 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 
 ## Outcomes & retrospective
 
-None yet.
+`EP-M1` (2026-12-26): the witnesses agree on every certified row, and the
+requirement to preserve a moved profile is dropped. Production changed by one
+docstring. 423 test lines of 560.
 
 ## Context and orientation
 
@@ -449,18 +452,18 @@ Design §§11.4, 11.6, 11.9, and 12; ADR 001 with A1 to A3; ADR 002; roadmap
 `build-starts-after-planning`, `unknown-lock-protocol`,
 `guard-state-unreadable`.
 
-| Requirement                                             | Milestone     |
-| ------------------------------------------------------- | ------------- |
-| Only acquired leases authorize mutation                 | M2, M3, M4    |
-| Busy, unsupported, unknown preserve                     | M2            |
-| Failed multi-lock acquisition releases earlier locks    | M2            |
-| Cancellation leaves no lock held or replacement created | M2, M4        |
-| Handle-relative, component by component, no links       | M2, M3, M4    |
-| Held locks checked before each group and fingerprint    | M2, M4        |
-| Each member checked; witnessed order; link groups       | M4            |
-| Eligible kind, output listed, shared fingerprint        | M3            |
-| Moved build directory                                   | Q1 (M1 or M3) |
-| Failed record's reason                                  | M4 (D6)       |
+| Requirement                                             | Milestone  |
+| ------------------------------------------------------- | ---------- |
+| Only acquired leases authorize mutation                 | M2, M3, M4 |
+| Busy, unsupported, unknown preserve                     | M2         |
+| Failed multi-lock acquisition releases earlier locks    | M2         |
+| Cancellation leaves no lock held or replacement created | M2, M4     |
+| Handle-relative, component by component, no links       | M2, M3, M4 |
+| Held locks checked before each group and fingerprint    | M2, M4     |
+| Each member checked; witnessed order; link groups       | M4         |
+| Eligible kind, output listed, shared fingerprint        | M3         |
+| Moved build directory (dropped by A4)                   | M1         |
+| Failed record's reason                                  | M4 (D6)    |
 
 ## Milestones
 
@@ -528,7 +531,6 @@ Remaining after it: the second listing and removal.
 | a mount below the profile keeps                                      | the mount check is removed                      |
 | revalidation moves no access time                                    | a fingerprint file is read                      |
 | `FileLockProbe` is never called under the guard                      | the whole-target check list is reused unchanged |
-| (only if Q1 is refused) a moved profile keeps                        | the inode signal is removed                     |
 
 Remaining after it: removal. Recovery: revert; nothing calls it.
 

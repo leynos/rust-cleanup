@@ -1118,12 +1118,12 @@ On every certified row:
 - With a separate `build.build-dir`, neither directory's profile has the
   required set. Such setups get no partial cleanup for now.
 - A profile built the ordinary way and then moved to a separate build directory
-  keeps `.cargo-build-lock`, so its lock names still pass. Names cannot show
-  this. Roadmap 3.1.1 must preserve such a profile by another signal, and
-  preserve the profile when it cannot establish one. One candidate, witnessed
-  for a binary only: before the move, the uplifted binary is the same inode as
-  a unit file in the profile; after it, it is not. It says nothing for a
-  profile with no uplifted output.
+  keeps `.cargo-build-lock`, so its lock names still pass. It is judged like
+  any other
+  ([ADR 001, A4](adr-001-combined-target-and-artefact-cleanup.md#a4-a-profile-whose-builds-moved-is-judged-like-any-other)):
+  builds through the new directory write no unit there, wait for the held set,
+  and succeed with its units removed. A former target used only as a build
+  directory is stopped by the held `.cargo-build-lock`.
 
 While it compiles, Cargo holds `.cargo-build-lock` and, where it exists,
 `.cargo-artifact-lock` exclusively, and `.cargo-lock` shared, so the guard must
