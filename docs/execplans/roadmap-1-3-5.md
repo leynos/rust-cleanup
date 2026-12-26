@@ -55,10 +55,11 @@ replayed onto. Count with
 `git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
 additions minus deletions.
 
-- Test code: more than 1,300 net lines.
+- Test code: more than 1,450 net lines (raised from 1,300; D7).
 - Files: more than 11.
 - Documentation: more than 40 net lines.
-- Production code, configuration or lock file: any change.
+- Production code or lock file: any change. Configuration: more than 4 lines,
+  all in `[tool.vulture]` (D10).
 - Attempts: three failed attempts at one gate.
 - Run time: any new test over 5 seconds on a loaded machine (see
   `Run time under load`) and not brought under it by halving its example count
@@ -108,7 +109,14 @@ near 780 lines.
 
 - [x] (2026-12-25) Reconnaissance and draft plan.
 - [x] (2026-12-26) Plan approved by the desk; branch replayed onto `4709722`.
-- [ ] `EP-M1` world, reference rules and the one-sweep property.
+- [x] (2026-12-26) `EP-M1` world, reference rules and the one-sweep property.
+  All 19 planted faults failed the property with an assertion, five runs out of
+  five, with no `@example`; the unfaulted copy passed first in the same run. A
+  planted violation failed in the first round; an unreachable class was
+  reported after all eight. 1,219 net test lines. All eight gates passed (1,993
+  tests, 513 skipped, four workers). Because lint and type fixes followed the
+  five-run pass, all 19 were run once more on the final code, and all failed
+  with an assertion.
 - [ ] `EP-M2` state machine over several sweeps.
 - [ ] `EP-M3` documentation, roadmap checkbox, the 2.1.1 check, full gates.
 
@@ -123,6 +131,11 @@ near 780 lines.
   reached by 9% of examples was missed by 3 runs of 40, far more often than
   independent draws would allow. A single run of any practical size cannot
   promise the floor.
+
+- (2026-12-26) At a load average of about 90, one fault run failed on
+  Hypothesis's `too_slow` health check after a single input took 135 seconds to
+  generate; a repeat passed through normally in 16 seconds. It is taken as a
+  host stall. No health check is suppressed.
 
 ## Decision log
 
@@ -163,6 +176,26 @@ near 780 lines.
   lint fixes still owed (no `assert` in support modules, one complexity and one
   local-variable limit) are expected to bring it to about 1,380. Work stopped;
   awaiting the desk.
+
+- D7 (2026-12-26): the desk raised the test limit to 1,450 and dropped
+  nothing. Conditions: the rounds serve class coverage only; the world module
+  is split by responsibility (`history_facts.py` holds the plain data,
+  `history_world.py` the ports and the first judge), a twelfth file being
+  allowed; the judges return described differences and the tests assert them;
+  each fault run uses a new directory and confirms the unfaulted copy first;
+  nothing is killed by pattern.
+- D8 (2026-12-26): `EP-M1` and `EP-M2` are committed separately. The machine
+  module is the only file `EP-M2` adds, so `EP-M1` needs no invented state.
+- D9 (2026-12-26): production receives a copy of each candidate list, and
+  neither judge reads those lists: they read the facts as the sweep started and
+  the ports' own record, which production is never given.
+
+- D10 (2026-12-26): Vulture reports the machine's rule methods as unused. The
+  desk approved `ignore_decorators` in `[tool.vulture]`, in place of four names
+  that would have hidden any helper so named. With the pinned Vulture 2.16 it
+  matches `@rule` and `@initialize` with their arguments, and an undecorated
+  unused method in the same class is still reported. The test limit may reach
+  1,480 if needed.
 
 ## Outcomes & retrospective
 
