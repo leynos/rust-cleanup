@@ -189,7 +189,7 @@ def test_members_that_share_an_inode_are_a_link_group(tmp_path: Path) -> None:
 
     shared = (f"{UNIT}/out/again.rlib", f"{UNIT}/out/deep/libp.rlib")
     assert listed.links == (shared,), listed.links
-    assert listed.size == 12, "three files of four bytes"
+    assert listed.logical_bytes == 12, "three files of four bytes"
 
 
 def test_a_path_named_twice_is_refused() -> None:

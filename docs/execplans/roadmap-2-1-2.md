@@ -392,6 +392,12 @@ Proposed, for approval.
   amends one roadmap sentence and design §11.4.
 - P7. At most 100,000 candidate groups and 90 MB in a run, constants and not
   settings, keeping the oldest, with the new reason `run-group-cap`.
+- (2026-12-26) `EP-M1` accepted at 267 production lines (limit now 270) and 3
+  of configuration. `EP-M3` may take 1 of configuration, to name
+  `artefact_contracts.py` in the witness path filter.
+- (2026-12-26) The interface 2.2.2 reads is agreed (below); 2.2.1 goes below
+  2.1.2 in the stack. It adds 20 production lines to `EP-M3`'s limit, 40 to
+  `EP-M4`'s, and 60 to `EP-M4`'s tests.
 - (2026-12-26) The revised plan approved, with conditions now written above:
   last use recomputed at revalidation and returned with the digest; type,
   count, and version tag in the encoding; the oldest candidates kept and the
@@ -542,6 +548,24 @@ New modules: `atime_mounts`, `artefact_collect`, `artefact_layout`,
 `bounded_reads`, `cargo_artefacts`, `fallback`, `fallback_survey`,
 `artefact_contracts`, `artefact_vocabulary` (four reason codes). No dependency
 is added.
+
+For 2.2.2, the first consumer:
+
+- `ArtefactCollector(target)`, given to `inventory_target`; it is the target's
+  listing;
+- `assemble(inventory, listing, now, policy, mounts)` (`EP-M4`) returns that
+  `TargetInventory` with its candidates, touching no budget;
+- `GroupBudget` (`EP-M4`) with `offer(inventory)` and `finish()`, apart from
+  assembly, so that a target removed whole takes no budget; the caller keeps at
+  most 512 groups for a reclaim unit before offering, and the run's 100,000 is
+  a backstop that keeps the oldest;
+- `TargetInventory`: `target`, `newest_mtime`, `unavailable`, `groups`
+  (candidates only), `preserved`, `preserved_groups` (counts by reason), and
+  `unusable_mounts` (mount point and reason, never in events);
+- `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`, `roots`,
+  `digest`, `entries`, `logical_bytes`, `links`;
+- groups of a profile with a missing or unlisted lock are preserved, and counted
+  under `guard-lock-missing` or `guard-lock-unlisted`.
 
 ## Artefacts and notes
 

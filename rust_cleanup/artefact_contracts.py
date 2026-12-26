@@ -147,7 +147,7 @@ class ArtefactGroup:
 
     ``roots`` are the group's top-level members, relative to the target, in
     path order. Their descendants belong to it too: ``digest``, ``entries``,
-    ``size``, and ``links`` cover them all, as
+    ``logical_bytes``, and ``links`` cover them all, as
     :func:`rust_cleanup.artefact_manifest.manifest_of` gives them.
     """
 
@@ -159,7 +159,7 @@ class ArtefactGroup:
     roots: tuple[str, ...] = ()
     digest: bytes = b""
     entries: int = 0
-    size: int = 0
+    logical_bytes: int = 0
     links: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
@@ -191,7 +191,10 @@ class TargetInventory:
     """One target's whole activity and whatever partial evidence it supplied.
 
     ``newest_mtime`` is ``None`` when activity could not be established and
-    negative infinity for an empty target.
+    negative infinity for an empty target. ``groups`` holds candidates only:
+    ``preserved_groups`` counts the others by reason, their records dropped.
+    ``unusable_mounts`` names each mount whose access times kept a group, for a
+    person to act on; it must not reach structured events.
     """
 
     target: Path
@@ -199,6 +202,8 @@ class TargetInventory:
     groups: tuple[ArtefactGroup, ...] = ()
     preserved: tuple[PreservedEntry, ...] = ()
     unavailable: PreservationReason | None = None
+    preserved_groups: tuple[tuple[PreservationReason, int], ...] = ()
+    unusable_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse candidates from an inventory that says it has no evidence.
