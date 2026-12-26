@@ -35,7 +35,6 @@ from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
     inherited_descriptors,
-    listed_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_lock_targets import Workload
@@ -96,7 +95,7 @@ def _run(
     int
         A refusal or start-failure status. A started workload does not return.
     """
-    own = inherited_descriptors(leases)
+    own = inherited_descriptors(leases, strict=execution.strict)
     if own is None:
         return _refuse(
             execution,
@@ -216,14 +215,13 @@ def _preflight(
     status before any registry descriptor is opened.
     """
     collision = refuse_lease_collision(
-        channel.descriptor, listed_descriptors(environment), EXIT_REFUSED
+        channel.descriptor, lease_custody.marker_conflicts(environment), EXIT_REFUSED
     )
     if collision is not None:
         return collision
     unsafe_fallback = strict and unleased_on_refusal is not None
     if unsafe_fallback or lease_custody.incompatible(environment, strict=strict):
-        # An inherited number could alias the refusal marker itself.
-        return RefusalChannel().report(
+        return channel.report(
             RefusalClass.DESCRIPTOR_HANDOFF,
             "incompatible lease handoff",
             EXIT_REFUSED,
