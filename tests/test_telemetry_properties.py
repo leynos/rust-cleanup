@@ -22,8 +22,8 @@ from rust_cleanup.observability import (
     EventEmitter,
 )
 
-# Explicit alphabets: the Unicode tables behind ``from_regex`` and bare
-# ``text`` take over a second to build from cold, which trips ``too_slow``.
+# Explicit alphabets are cheaper from a cold Hypothesis store: they need no
+# UTF-8 codec table, which takes a second or more to build.
 _PRINTABLE = st.text(alphabet=string.printable, max_size=8)
 _STRUCTURED = st.one_of(
     st.lists(st.integers(), max_size=2),
