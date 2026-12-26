@@ -52,7 +52,9 @@ because verdicts depend on the interpreter.
 `scripts/verify_contracts.py` exits 0 only when every required claim is
 reported "Confirmed over all paths" and every control is rejected, 1 for a
 counterexample, and 2 for anything unverified: an inconclusive or missing
-report, a skipped target, a tool failure, or a wall-clock limit reached.
+report, a skipped target, a tool failure, or a wall-clock limit reached. A
+counterexample gives 1 even when something else went unverified. A target whose
+search fails is named and the rest are still searched.
 
 A new contract needs an entry in the runner's `MANIFEST`. A harness module
 imports every annotated type at run time, because CrossHair silently skips a
@@ -67,7 +69,7 @@ before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,
 
 The pins are `crosshair-tool` 0.0.118 and `z3-solver` 5.5.0.0. Each condition
 has 60 CPU seconds, each harness 600 wall-clock seconds, and the whole run
-1,500. On 2026-12-26 a whole run took 47 to 57 wall-clock seconds on a loaded
+1,500. On 2026-12-26 a whole run took 47 to 58 wall-clock seconds on a loaded
 32-core machine, and no claim took more than 7 CPU seconds. A slower machine
 takes longer, but its budgets count CPU seconds.
 
