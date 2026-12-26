@@ -15,8 +15,8 @@ Roadmap item: `2.1.1` in `docs/roadmap.md`.
 `EP-M1` is tests only and is built on `f68e5e9`, the tip of the 1.2.2 layer.
 `EP-M2` waits until the ordering and isolation properties of 1.3.3 (its
 `EP-M2`) are accepted. The finished branch is `roadmap-2-1-1-r1`, replayed
-above 1.3.2 (`4945bff`), which is the replay boundary now:
-`git rebase --onto <new-base> 4945bff`.
+above 1.3.2 (`0152338`), which is the replay boundary now:
+`git rebase --onto <new-base> 0152338`.
 
 ## Purpose / big picture
 
@@ -159,9 +159,10 @@ task changes. `INV-decisions` below covers that method.
   tree removed; walks that hand over no directories, or that renew access times
   first, each fail seven of the twelve trees.
 - [x] (2026-12-26) Branch replayed above 1.3.2 (`4945bff`); gates and planted
-  faults run again. One conflict, in `tests/planner_doubles.py`: its sweep
-  double now takes a host, and passes it through `inventory_getter`. The two
-  properties of this task gained rows in `docs/verification-inventory.md`.
+  faults run again, then moved onto `0152338`, which changes documents only.
+  One conflict, in `tests/planner_doubles.py`: its sweep double now takes a
+  host, and passes it through `inventory_getter`. The two properties of this
+  task gained rows in `docs/verification-inventory.md`.
 
 ## Surprises & discoveries
 
@@ -298,11 +299,12 @@ Conditions of the approval:
   `CACHEDIR_TAG` with production. `rust_cleanup/holding.py` is therefore not to
   be changed in 2.1.1; a need to change it stops the work.
 
-- D15 (2026-12-26). After the replay, against `4945bff`: production 166, tests
-  1,009 (limit 1,000), documentation 29 (limit 60), 18 files (limit 17). The
-  read-through's named example adds the lines, and the eighteenth file is
+- D15 (2026-12-26). After the replay, against the 1.3.2 layer: production 166,
+  tests 1,009 (limit 1,000), documentation 29 (limit 60), 18 files (limit 17).
+  The read-through's named example adds the lines, and the eighteenth file is
   `docs/verification-inventory.md`, which a test now requires to list each
-  property. Awaiting the desk's ruling.
+  property. Both limits granted by the desk on 2026-12-26: 1,009 test lines and
+  18 files.
 
 ## Surprises after `EP-M2`
 
