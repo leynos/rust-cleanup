@@ -1,5 +1,6 @@
 """Profiles to guard, and ways to disturb an acquisition."""
 
+import contextlib
 import os
 import typing as typ
 from pathlib import Path, PurePosixPath
@@ -7,11 +8,14 @@ from pathlib import Path, PurePosixPath
 from cargo_witness_holding import lock_state
 
 from rust_cleanup import atime_mounts
+from rust_cleanup.profile_guard import profile_guard
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     import pytest
+
+    from rust_cleanup.profile_guard import HeldProfile
 
 DEBUG = PurePosixPath("debug")
 REQUIRED = (".cargo-build-lock", ".cargo-lock")
@@ -107,3 +111,30 @@ def mounted_as(
         "utf-8",
     )
     monkeypatch.setattr(atime_mounts, "MOUNTINFO", table)
+
+
+@contextlib.contextmanager
+def held_guard(
+    target: Path, profile: PurePosixPath = DEBUG
+) -> cabc.Generator[HeldProfile]:
+    """Hold the guard of one profile.
+
+    Yields
+    ------
+    HeldProfile
+        The held profile.
+
+    Raises
+    ------
+    RuntimeError
+        If the guard cannot be had.
+    """
+    with profile_guard(target, profile) as outcome:
+        if outcome.held is None:
+            raise RuntimeError(outcome.reason)
+        yield outcome.held
+
+
+def moved_away(profile: Path) -> None:
+    """Move a profile elsewhere, locks and all."""
+    profile.rename(profile.parent / "elsewhere")

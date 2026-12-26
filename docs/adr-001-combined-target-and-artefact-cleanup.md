@@ -434,8 +434,8 @@ Real-Cargo witnesses show that `clean` waits for none of the profile locks
 tested, that the held-lock check catches both a full and an interrupted clean,
 and which kinds recover (`tests/test_cargo_witness_clean.py` and
 `tests/test_cargo_witness_removal.py`). `tests/test_removal_interleavings.py`
-runs the schedules above one step at a time. The harness is not the guard,
-which roadmap 3.1.1 implements and tests.
+runs the schedules above one step at a time, against the guard and remover of
+roadmap 3.1.1.
 
 ### A4: a fingerprint file with another name
 
