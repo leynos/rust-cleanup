@@ -25,7 +25,7 @@ import stat
 import typing as typ
 
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.bounded_reads import Entry, scan_entries
+from rust_cleanup.bounded_reads import Entry, scan_entries, unheeded
 from rust_cleanup.fallback import (
     GIT_IGNORED,
     FallbackObservation,
@@ -74,7 +74,7 @@ class _Survey:
     unreadable: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
-    on_atime_renewed: cabc.Callable[[], object] = cargo_artefacts.unheeded
+    on_atime_renewed: cabc.Callable[[], object] = unheeded
 
     @property
     def vetoed(self) -> bool:
@@ -268,7 +268,7 @@ def survey(
     *,
     ownership: GitOwnership | None = None,
     records: ProvenanceStore | None = None,
-    on_atime_renewed: cabc.Callable[[], object] = cargo_artefacts.unheeded,
+    on_atime_renewed: cabc.Callable[[], object] = unheeded,
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
@@ -319,7 +319,7 @@ def survey(
 
 def checker_for(
     store: ProvenanceStore | None,
-    on_normal_read: cabc.Callable[[Path], object] = cargo_artefacts.unheeded,
+    on_normal_read: cabc.Callable[[Path], object] = unheeded,
 ) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 

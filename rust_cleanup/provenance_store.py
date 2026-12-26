@@ -19,7 +19,7 @@ import typing as typ
 from pathlib import Path
 
 from rust_cleanup.atomic_publish import open_temporary, write_all
-from rust_cleanup.bounded_reads import opened_regular
+from rust_cleanup.bounded_reads import opened_regular, unheeded
 from rust_cleanup.lease_sidecar import digest
 from rust_cleanup.private_directory import (
     is_trusted_private_directory,
@@ -196,7 +196,7 @@ class ProvenanceStore:
         except OSError, RuntimeError:
             return None
         path = self.directory / _record_name(canonical)
-        with opened_regular(path) as descriptor:
+        with opened_regular(path, unheeded) as descriptor:
             if descriptor is None:
                 return None
             try:

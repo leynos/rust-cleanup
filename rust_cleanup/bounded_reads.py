@@ -94,9 +94,13 @@ def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]
         return tuple(collected)
 
 
+def unheeded(*_: object) -> None:
+    """Take no notice that reading a file renewed its access time."""
+
+
 @contextlib.contextmanager
 def opened_regular(
-    path: Path, on_atime_renewed: cabc.Callable[[], object] | None = None
+    path: Path, on_atime_renewed: cabc.Callable[[], object]
 ) -> cabc.Generator[int | None]:
     """Open ``path`` as a bounded, no-follow regular-file descriptor.
 
@@ -108,9 +112,8 @@ def opened_regular(
     ----------
     path : pathlib.Path
         File whose descriptor is opened.
-    on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
-        Given to ask that reading leave the access time alone; see
-        :func:`_open_read`.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        As for :func:`open_read`.
 
     Yields
     ------
@@ -118,7 +121,7 @@ def opened_regular(
         A read-only descriptor for a regular file, or ``None``.
     """
     try:
-        descriptor = _open_read(path, on_atime_renewed)
+        descriptor = open_read(path, on_atime_renewed)
     except OSError:
         yield None
         return
@@ -134,14 +137,22 @@ def opened_regular(
         _close_quietly(descriptor)
 
 
-def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -> int:
-    """Open a file for reading, without renewing its access time if asked.
+def open_read(path: Path, on_atime_renewed: cabc.Callable[[], object]) -> int:
+    """Open a file for reading without renewing its access time.
 
     Linux allows ``O_NOATIME`` to the file's owner and to a privileged process,
     and refuses it to others with ``EPERM``. The file is then opened normally
     and ``on_atime_renewed`` is called. Any other error is raised. A filesystem
     that accepts the flag and ignores it leaves newer times, which only keeps
     more; that is not detected.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        File to open; a link is not followed.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        Called when the kernel refuses the flag. A caller to whom the time
+        means nothing passes :func:`unheeded`.
 
     Returns
     -------
@@ -154,20 +165,19 @@ def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -
         If the file cannot be opened.
     """
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    if on_atime_renewed is not None:
-        try:
-            return os.open(path, flags | os.O_NOATIME)
-        except OSError as error:
-            if error.errno != errno.EPERM:
-                raise
-            on_atime_renewed()
+    try:
+        return os.open(path, flags | os.O_NOATIME)
+    except OSError as error:
+        if error.errno != errno.EPERM:
+            raise
+        on_atime_renewed()
     return os.open(path, flags)
 
 
 def read_prefix(
     path: Path,
     limit: int,
-    on_atime_renewed: cabc.Callable[[], object] | None = None,
+    on_atime_renewed: cabc.Callable[[], object],
 ) -> bytes | None:
     """Read at most ``limit`` bytes from a regular file without following links.
 
@@ -177,9 +187,8 @@ def read_prefix(
         File whose opening bytes are read.
     limit : int
         Maximum number of bytes to read.
-    on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
-        Given to ask that reading leave the access time alone, and called if the
-        kernel refuses, so that the read renews it.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        As for :func:`open_read`.
 
     Returns
     -------

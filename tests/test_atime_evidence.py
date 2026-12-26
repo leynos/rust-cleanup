@@ -255,10 +255,7 @@ def test_what_a_dry_run_does_to_access_times(
     fallback: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - a parameter of the case.
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A marked target and a fallback one keep their access times.
-
-    Roadmap 1.2.3 stays open until this has passed on a real mount.
-    """
+    """A marked target and a fallback one keep their fingerprint access times."""
     version = atime.RECORD["toolchains"][0]
     with support.probe_crate(support.require(version)) as crate:
         _require_moving_times()
