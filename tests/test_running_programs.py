@@ -293,3 +293,49 @@ def test_a_real_process_that_refuses_its_link_is_judged_by_name(
             process.kill()
 
     assert found is (where == "debug"), "judged by the wrong path"
+
+
+def _hidden(entry: Path) -> ProcReader:
+    """Refuse ``entry`` and all below it, as ``hidepid=1`` does to a stranger.
+
+    Returns
+    -------
+    ProcReader
+        The ordinary reads of every other process.
+    """
+    refuse = _raising(PermissionError(errno.EPERM, "Operation not permitted"))
+
+    def open_directory(path: str | Path, parent: int | None) -> int:
+        """Open any other directory.
+
+        Returns
+        -------
+        int
+            The descriptor.
+        """
+        return refuse() if path == entry else KERNEL.open_directory(path, parent)
+
+    def read_path(path: Path) -> bytes:
+        """Read any other process's file.
+
+        Returns
+        -------
+        bytes
+            Its content.
+        """
+        return refuse() if path.parent == entry else KERNEL.read_path(path)
+
+    return KERNEL._replace(open_directory=open_directory, read_path=read_path)
+
+
+@pytest.mark.parametrize("where", ["debug", "debug-old"])
+def test_a_process_refused_altogether_leaves_the_others_to_decide(
+    table: Table, where: str
+) -> None:
+    """Nothing can be read of it, so it is not evidence of a program here."""
+    table.process("/unread", "/unread", pid=1)
+    table.process(table.profile.parent / where / "tool", pid=2)
+
+    found = runs_within(table.profile, table.proc, _hidden(table.proc / "1"))
+
+    assert found is (where == "debug"), "the refused process decided"

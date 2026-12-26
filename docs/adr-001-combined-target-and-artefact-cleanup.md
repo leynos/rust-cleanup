@@ -486,7 +486,10 @@ nothing is lost, only kept. The check misses:
 
 - a process of any user that refuses the link and names itself relatively or
   falsely;
-- a process that the process table does not show, as under `hidepid`;
+- a process whose first argument the kernel refuses as well, as another user's
+  is under `hidepid=1` (`noaccess`);
+- a process that the process table does not show, as another user's is under
+  `hidepid=2` (`invisible`) or `hidepid=4` (`ptraceable`);
 - a process in another mount namespace, which shows its own path;
 - a process whose first thread has exited while others run;
 - a program started after the check, since `exec` takes no lock;
