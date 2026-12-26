@@ -73,12 +73,13 @@ def test_a_mount_is_classed_from_its_own_entry(
     ("table", "expected"),
     [
         (b"36 1 8:1 /\n", UNREADABLE),
+        (b"36 1 8:1 / /srv rw -  overlay rw\n", UNREADABLE),
         (
             TABLE + TABLE,
             (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_MOUNT_UNMATCHED),
         ),
     ],
-    ids=["short-entry", "two-entries"],
+    ids=["short-entry", "no-type", "two-entries"],
 )
 def test_an_entry_that_cannot_be_used(
     table: bytes, expected: tuple[object, object]
@@ -95,8 +96,8 @@ def test_only_a_working_class_leaves_candidates(mount_class: AtimeClass) -> None
     assert atime_mounts.preserves(mount_class) is not working, mount_class
 
 
-def test_a_real_directory_is_looked_up(tmp_path: Path) -> None:
-    """Its sources are read, matched, and agree; the witnesses check the class."""
+def test_the_lookup_of_a_real_directory_succeeds(tmp_path: Path) -> None:
+    """Only that: sources read, matched, and agreed. Witnesses check classes."""
     failed = {
         PreservationReason.ATIME_UNREADABLE,
         PreservationReason.ATIME_MOUNT_UNMATCHED,
