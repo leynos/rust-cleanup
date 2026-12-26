@@ -530,11 +530,12 @@ Tests script the ports instead of patching module attributes.
   partially cleaned output. `fallback.py` holds the pure decision over
   `FallbackObservation` and the fixed tokens; `fallback_check` is the default
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
-  walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
-  `.fingerprint`, `deps`, or `incremental`), and returns the observation;
-  `checker_for(store)` composes it with a provenance store. Discovery applies
-  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`, and
-  never surveys a target the base rule accepts.
+  walk (`MAX_ENTRIES`), asks Git through `fallback_git.git_view`, finds
+  profiles by shape (a directory holding `.fingerprint`, `deps`, or
+  `incremental`), and returns the observation; `checker_for(store)` composes it
+  with a provenance store. Discovery applies the fallback only to the base
+  tokens in `cargo_layout.RECONSIDERABLE`, and never surveys a target the base
+  rule accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -707,8 +708,10 @@ cmd-mox; the witnesses run the real tools.
 - The fallback survey reads fingerprint records with `O_NOATIME`
   (`bounded_reads`). `fallback_survey.checker_for` takes `on_normal_read`,
   which is given each target whose read the kernel would not leave alone;
-  nothing collects them yet. `tests/test_fallback_noatime.py` covers it, and
-  fails rather than skips on a GitHub runner where access times do not move.
+  nothing collects them yet. Any other open error leaves the record unread, so
+  the target needs its other evidence. `tests/test_fallback_noatime.py` covers
+  it, and fails rather than skips on a GitHub runner where access times do not
+  move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.

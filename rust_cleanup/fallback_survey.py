@@ -30,9 +30,9 @@ from rust_cleanup.fallback import (
     GIT_IGNORED,
     FallbackObservation,
     decline,
-    git_view,
     veto_reason,
 )
+from rust_cleanup.fallback_git import git_view
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
 from rust_cleanup.holding import is_holding
 from rust_cleanup.provenance import revalidate

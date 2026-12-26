@@ -126,18 +126,20 @@ that treats `disabled` or `unavailable` as usable fails a test.
 
 `rust_cleanup/bounded_reads.py` opens with `O_NOATIME` when asked, and on
 `EPERM` opens normally and says so. Any other error leaves the record unread,
-which declines the target and so keeps it, although a plain open might have
-admitted it. `cargo_artefacts.has_fingerprint_record` asks, and
+so it gives no evidence: the target is admitted only on its other evidence,
+although a plain open might have found enough.
+`cargo_artefacts.has_fingerprint_record` asks, and
 `fallback_survey.checker_for` hands "a normal read was needed" to a callback
 with the target's path. Nothing in the sweep records it yet; 2.2.2 does (see
 the Decision log). To stay within the module limit, `_git_view_at` moves from
-`fallback_survey.py` to `fallback.py`.
+`fallback_survey.py` to `fallback_git.py`, a small adapter of its own.
 
-Acceptance: a dry run over a fallback-admitted target leaves every fingerprint
-access time unchanged, on a mount where a plain read moves them (the test skips
-otherwise, and the control shows the plain read does); with `os.open` made to
-refuse the flag, the callback is given the target. Roadmap 1.2.3 stays open
-until the mount witness confirms it.
+Acceptance: a dry run over a fallback-admitted target leaves unchanged the
+access time of every record read as fingerprint evidence (an output sharing a
+record's inode is the known exception), on a mount where a plain read moves
+them (the test skips otherwise, and the control shows the plain read does); with
+`os.open` made to refuse the flag, the callback is given the target. Roadmap
+1.2.3 stays open until the mount witness confirms it.
 
 ### `EP-M3` Profiles, groups, and their listings
 
@@ -370,7 +372,7 @@ Proposed, for approval.
   the read ends that, so the group ages out from then); the classifier answers
   `unavailable` for every failure and closes its descriptor on every path;
   `EP-M2` leaves the fallback's whole-target result unchanged, except where
-  another open error now declines a target.
+  another open error now takes away a record's evidence.
 - (2026-12-26) `EP-M1` limits widened to 240 production lines, 3 of
   configuration, and 12 files; `EP-M2` to 10 of configuration. `EP-M1`'s
   classifier must share the strict byte parser of `mount_table` rather than
@@ -424,6 +426,11 @@ Proposed, for approval.
   refuses every such type, so nothing is removed there. Overlay needed its own
   rule because the guard accepts it. Until 2.2.2's preview is joined to the
   guard, it may announce a group on such a mount that the guard would refuse.
+- (2026-12-26) Second review of `EP-M2` (`rc-110-execplan-2`): an open error
+  other than `EPERM` was said to decline the target; it only takes the record's
+  evidence away, and a case with other evidence present now shows it.
+  `git_view` moved out of the value-only `fallback.py` into `fallback_git.py`.
+  The desk granted up to 30 production lines and 3 files over `EP-M2`'s limits.
 
 ## Surprises & discoveries
 
@@ -522,7 +529,8 @@ include it.
 - `INV-partial` (M3): one call without status anywhere gives no group.
 - `INV-preserved` (M4): each row of the table, as examples; a relaxation of the
   `disabled` or `unavailable` rule fails.
-- `INV-noatime` (M2): admission leaves fingerprint access times unchanged.
+- `INV-noatime` (M2): admission leaves unchanged the access times of the
+  records it reads as fingerprint evidence.
 - `INV-no-mutation` (M4): grouping under an audit hook raises no
   `os.remove`, `os.rmdir`, `os.rename`, `os.truncate`, or write-mode `open`.
 - `INV-memory` (M4): as under "Memory", over several targets.
