@@ -51,6 +51,7 @@ class PreservationReason(enum.StrEnum):
     GUARD_UNKNOWN = "guard-unknown"
     ATIME_DISABLED = "atime-disabled"
     ATIME_MOUNT_UNMATCHED = "atime-mount-unmatched"
+    ATIME_OVERLAY = "atime-overlay"
     ATIME_SOURCES_DISAGREE = "atime-sources-disagree"
     ATIME_UNREADABLE = "atime-unreadable"
     ATIME_EVIDENCE_READ_REFUSED = "atime-evidence-read-refused"

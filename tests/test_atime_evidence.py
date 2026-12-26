@@ -1,6 +1,6 @@
-"""Check the mount classifier and, on request, the access-time record.
+"""Check the access-time record and, on request, witness it.
 
-The default tests use crafted ``mountinfo`` tables. With
+The default tests read the record and a copied tree. With
 ``RUST_CLEANUP_CARGO_WITNESS`` set, real Cargo runs on the mount that holds the
 checkout.
 """
@@ -18,7 +18,8 @@ import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 
-from rust_cleanup import cli
+from rust_cleanup import atime_mounts, cli
+from rust_cleanup.artefact_vocabulary import AtimeClass
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -27,31 +28,6 @@ if typ.TYPE_CHECKING:
 
 H = "0123456789abcdef"
 _LIBRARY = "debug/lib-probe/lib-probe"
-
-# A noatime bind of a filesystem mounted relatime: field 6 is per mount, the
-# trailing options belong to the superblock.
-TABLE = (
-    "36 1 8:1 / /srv rw,relatime shared:1 - ext4 /dev/sda1 rw\n"
-    "90 36 8:1 /x /mnt rw,noatime - ext4 /dev/sda1 rw,relatime\n"
-    "91 36 8:2 / /strict rw - xfs /dev/sdb rw\n"
-)
-
-
-@pytest.mark.parametrize(
-    ("mount_id", "flags", "expected"),
-    [
-        (36, os.ST_RELATIME, ("coalesced", "")),
-        (90, os.ST_NOATIME, ("disabled", "atime-disabled")),
-        (91, 0, ("strict", "")),
-        (90, os.ST_RELATIME, ("unavailable", "atime-sources-disagree")),
-        (92, 0, ("unavailable", "atime-mount-unmatched")),
-    ],
-)
-def test_a_mount_is_classed_from_its_own_entry(
-    mount_id: int, flags: int, expected: tuple[str, str]
-) -> None:
-    """The per-mount options and ``statvfs`` must agree."""
-    assert atime.classify_sources(mount_id, TABLE, flags) == expected, "class"
 
 
 def test_the_record_covers_every_class_and_scenario() -> None:
@@ -145,15 +121,13 @@ def test_an_own_directory_alone_can_keep_a_unit(
 
 
 def test_noatime_leaves_a_group_that_is_only_read_looking_unused() -> None:
-    """Neither rule sees a read or a no-op build, so the class must preserve.
-
-    This covers the test-side classifier and the wording of design §11.7 only:
-    no production classifier exists yet, and roadmap 2.1.2 tests the real one.
-    """
+    """Neither rule sees a read or a no-op build, so the class must preserve."""
     design = (atime.ROOT / "docs/design-doc.md").read_text("utf-8")
     bullet = design.split("- `disabled` when both sources")[1].split("\n- ")[0]
 
-    assert atime.preserves("disabled"), "a disabled mount no longer preserves"
+    assert atime_mounts.preserves(AtimeClass.DISABLED), (
+        "a disabled mount no longer preserves"
+    )
     assert "preserve partial candidates" in " ".join(bullet.split()), "design §11.7"
     for scenario in ("read", "build", "check", "test"):
         seen = atime.RECORD["classes"]["disabled"][scenario]
@@ -171,8 +145,8 @@ def test_the_checkout_mount_behaves_as_recorded(version: str) -> None:
     """Whatever class the checkout is on, Cargo does there what is recorded."""
     toolchain = support.require(version)
     support.WORK.mkdir(parents=True, exist_ok=True)
-    found, reason = atime.classify(support.WORK)
-    if found == "unavailable":
+    found, reason = atime_mounts.MountClassifier().classify(support.WORK)
+    if found == AtimeClass.UNAVAILABLE:
         _cannot_witness(f"the mount cannot be classed: {reason}")
 
     atime.check_records(support.WORK, toolchain, found)
@@ -240,7 +214,11 @@ def test_the_control_fails_a_required_witness_where_nothing_moves(
 ) -> None:
     """A mount classed as moving times is not believed until a read moves one."""
     monkeypatch.setenv(support.MODE_VARIABLE, "required")
-    monkeypatch.setattr(atime, "classify", lambda _: ("coalesced", ""))
+    monkeypatch.setattr(
+        atime_mounts.MountClassifier,
+        "classify",
+        lambda *_: atime_mounts.MountClass(AtimeClass.COALESCED),
+    )
     monkeypatch.setattr(support, "WORK", tmp_path)
 
     with pytest.raises(pytest.fail.Exception, match="did not advance"):
@@ -251,8 +229,8 @@ def _require_moving_times(
     read: cabc.Callable[[Path], object] = Path.read_bytes,
 ) -> None:
     """Skip where no read moves a time, so "unchanged" would show nothing."""
-    found, _ = atime.classify(support.WORK)
-    if found not in {"strict", "coalesced"}:
+    found, _ = atime_mounts.MountClassifier().classify(support.WORK)
+    if atime_mounts.preserves(found):
         _cannot_witness(f"access times cannot be shown to move on a {found} mount")
     if not _a_read_advances_atime(support.WORK, read):
         _cannot_witness("a read on this mount did not advance an access time")

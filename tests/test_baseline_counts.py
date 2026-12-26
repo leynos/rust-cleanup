@@ -13,6 +13,8 @@ import mount_entry
 import pytest
 import workload_baseline as baseline
 
+from rust_cleanup import atime_mounts
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -270,7 +272,7 @@ def test_the_filesystem_is_found_by_mount_id(
     """A device number that no entry lists, as on a subvolume, is no matter."""
     descriptor = os.open(tmp_path, os.O_DIRECTORY)
     try:
-        wanted = mount_entry.mount_id(descriptor)
+        wanted = atime_mounts.mount_id(descriptor)
     finally:
         os.close(descriptor)
     table = tmp_path / "mountinfo"
