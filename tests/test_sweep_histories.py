@@ -12,10 +12,10 @@ one-sweep property, the interleavings are modelled ones.
 reached across all its histories, counted from what each sweep recorded.
 
 The test runs up to twelve rounds of 50 histories of 20 steps, stopping at the
-first that completes the floor. Measured over 100 separate rounds, the worst
-class was missed by 26. All twelve rounds missing one class then has a chance
-far below one in a million. A lower round limit, example or step count, or a
-changed rule or floor, needs that measurement again.
+first that completes the floor. Over 228 rounds, with a joint 95% upper limit
+on each class's miss rate and rounds taken as independent, the chance that a
+whole run misses any class is under 5e-7. A lower round limit, example or step
+count, or a changed rule, strategy or floor, needs that measurement again.
 """
 
 import typing as typ
@@ -27,7 +27,7 @@ import pressure_strategies as drawn
 import pytest
 from history_rules import FLOOR as SWEEP_FLOOR
 from history_rules import classes, judge
-from hypothesis import note, settings
+from hypothesis import event, note, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
@@ -61,7 +61,7 @@ FLOOR = SWEEP_FLOOR | {
 _ROUNDS = 12
 _PER_FILESYSTEM = 4
 _CHANGE = st.one_of(
-    histories.CHANGES, st.just("lift"), st.sampled_from(("replaced", "unreadable"))
+    histories.CHANGES, st.just("lift"), st.just("replaced"), st.just("unreadable")
 )
 
 
@@ -170,17 +170,24 @@ class _Histories(RuleBasedStateMachine):
         record = self.model.sweep(script)
         differences = record.violations + judge(self.model.config, record)
         assert not differences, "\n".join(differences)
-        self.reached.update(classes(record))
+        found = classes(record) | self._history_classes(record)
         if record.diagnostics:
             if self.after_dry_run and not script.dry_run:
-                self.reached.add(_DRY_THEN_REAL)
+                found.add(_DRY_THEN_REAL)
             self.after_dry_run = script.dry_run
-        self._note_history(record)
+        self.reached.update(found)
+        for label in sorted(found):
+            event(label)
 
-    def _note_history(self, record: facts_of.Record) -> None:
-        """Name what this sweep owes to earlier ones, by their readings."""
-        config = self.model.config
-        removed = [path for path, done in record.calls if done]
+    def _history_classes(self, record: facts_of.Record) -> set[str]:
+        """Name what this sweep owes to earlier ones, by their readings.
+
+        Returns
+        -------
+        set[str]
+            Labels drawn from ``FLOOR``.
+        """
+        removed = {path for path, done in record.calls if done}
         happened = [
             (_KEPT_THEN_REMOVED, not self.kept.isdisjoint(removed)),
             (_REPLACED_REMOVED, any(record.before[p].inode > 1 for p in removed)),
@@ -189,31 +196,45 @@ class _Histories(RuleBasedStateMachine):
             if not record.script.dry_run:
                 self.kept.update(item.path for item in found.protected_details)
                 self.kept.update(record.offered)
-            served, history = record.served[number], record.histories[number]
-            saved = self.unread.pop(number, Mode.NORMAL)
-            happened.append((
-                _AFTER_FAILURE,
-                None is not served[0]
-                and found.previous_mode is saved is not Mode.NORMAL,
-            ))
-            mode = alone = Mode.NORMAL
-            if served[0] is not None:
-                mode = drawn.latched_mode([*history, served[0]], config)
-                alone = drawn.latched_mode([served[0]], config)
-            if mode is not alone:
-                young = drawn.stale_after(alone, config)
-                dropped = any(
-                    facts_of.owner(p) == number
-                    and record.now - (record.before[p].mtime or 0) <= young
-                    for p in removed
-                )
-                happened += [
-                    (_KEPT_CRITICAL, mode is Mode.CRITICAL),
-                    (_LATCH_REMOVED, dropped),
-                ]
-            if None in served:
-                self.unread[number] = drawn.latched_mode(history, config)
-        self.reached.update(label for label, true in happened if true)
+            happened += self._latch_classes(record, number, removed)
+        return {label for label, true in happened if true}
+
+    def _latch_classes(
+        self, record: facts_of.Record, number: int, removed: set[Path]
+    ) -> list[tuple[str, bool]]:
+        """Name what a mode held from earlier readings changed on a filesystem.
+
+        It changed something only if the sweep selected a target that its own
+        first reading would not have selected.
+
+        Returns
+        -------
+        list[tuple[str, bool]]
+            Each label with whether this sweep shows it.
+        """
+        config = self.model.config
+        found, served = record.diagnostics[number], record.served[number]
+        history = record.histories[number]
+        saved = self.unread.pop(number, Mode.NORMAL)
+        if None in served:
+            self.unread[number] = drawn.latched_mode(history, config)
+        if served[0] is None:
+            return []
+        mode = drawn.latched_mode([*history, served[0]], config)
+        alone = drawn.latched_mode([served[0]], config)
+        young = drawn.stale_after(alone, config)
+        widened = {
+            p
+            for p in (*record.offered, *found.planned_deletions)
+            if facts_of.owner(p) == number
+            and record.now - (record.before[p].mtime or 0) <= young
+        }
+        after = found.previous_mode is saved is not Mode.NORMAL
+        return [
+            (_KEPT_CRITICAL, alone is not mode is Mode.CRITICAL),
+            (_AFTER_FAILURE, after and bool(widened)),
+            (_LATCH_REMOVED, not widened.isdisjoint(removed)),
+        ]
 
 
 def reach(seen: set[str]) -> cabc.Callable[[], None]:
@@ -238,6 +259,8 @@ def reach(seen: set[str]) -> cabc.Callable[[], None]:
                 max_examples=50,
                 stateful_step_count=20,
                 deadline=None,
+                # Each round must be a new draw, also under Hypothesis's CI profile.
+                derandomize=False,
                 phases=histories.PHASES,
             ),
         )
