@@ -135,17 +135,13 @@ def run_within(
 ) -> CommandResult:
     """Run ``command`` and give how it ended, whatever its exit status.
 
-    The deadline is the one :func:`run_checked` describes.
+    The deadline is the one :func:`run_checked` describes: a run still going
+    or being read at it ends in ``TimeoutError``.
 
     Returns
     -------
     CommandResult
         The exit status and what the command printed.
-
-    Raises
-    ------
-    TimeoutError
-        If it was still running or being read at the deadline.
     """
     running = command.run(capture=not echo, echo=echo, context=context)
     return _run_loop(_within(running, timeout))
