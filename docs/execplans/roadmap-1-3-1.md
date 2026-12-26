@@ -319,6 +319,30 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   above; qualification holds only under the conditions it was measured in. No
   budget was raised and no claim changed. Date/Author: 2026-12-26, implementer.
 
+- D16. Decision: a target whose search fails is named and the others are still
+  searched; a counterexample for a required claim gives status 1 even when
+  something else went unverified; a process is heard only about its own target.
+  Rationale: review showed that one failing target discarded its module's
+  reports, counterexamples included. Date/Author: 2026-12-26, desk.
+
+### Whole runs, shared process and one process per target
+
+The five whole runs that searched each module in one process all exited 2:
+115.8, 113.5, 114.5, 232.7 and 106.6 wall-clock seconds, each leaving
+`below_entry_from_normal` not confirmed, and the fourth also
+`initial_is_critical_at_watermark` and `normal_again_from_critical`. With one
+process per target, five whole runs exited 0 in 53.3, 47.4, 57.1, 56.6 and 54.2
+seconds, and one more after D16 in 58.3. A run with a seeded fault took 110
+seconds. The limits (600 seconds a module, 1,500 the run, 40 minutes the
+workflow job) leave room for the worst seen, 233 seconds.
+
+That one claim's search affects the next one's in a shared process is a
+hypothesis. The new runs support it without proving it. A check on 2026-12-26
+did not reproduce the failure: `below_entry_from_normal` confirmed three times
+of three both alone (3 to 4 seconds) and named after its seven neighbours in
+one process. Those eight shared claims took 82 to 140 seconds, several times
+their sum alone, so sharing does change the search.
+
 ### Qualification record
 
 Every required claim was confirmed five times of five at 60 CPU seconds, alone
@@ -334,6 +358,13 @@ Table: seeded faults, each refuted with exit status 1.
 | pressure entry, `>=` to `>`  | `initial_is_not_normal_at_watermark`            | usage 1.0, pe 1   |
 | eligibility, `<` to `<=`     | `eligibility_of_special_ages`, equal age        | `(0.0, 0.0)`      |
 | recovery, `<` to `<=`        | `recovery_needs_a_reading`                      | usage 0, mark 0   |
+
+The pressure-entry fault was also run through `make verify-contracts`, after a
+clean run confirmed the claim: the runner exited 1 with a counterexample naming
+`initial_is_not_normal_at_watermark`. In that run
+`initial_is_not_critical_below`, which the fault does not affect, was not
+confirmed, so an unconfirmed claim beside a counterexample is not evidence
+about the fault.
 
 The claims that confirm only when split, with their unsplit results, are listed
 in the developers' guide. The unsplit result for entry into critical at the

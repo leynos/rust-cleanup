@@ -125,6 +125,22 @@ def _run_against(
     return runner.verify((harness,), limits or runner.Limits())
 
 
+def _share(printed: str, name: str) -> str:
+    """Keep of a whole-module report what a process for ``name`` would print.
+
+    Returns
+    -------
+    str
+        The report without the other target's lines.
+    """
+    others = (CONTROL, PRE) if name == "demo.held" else (FIRST, SECOND)
+    return "".join(
+        line
+        for line in printed.splitlines(keepends=True)
+        if not any(f".py:{number}:" in line for number in others)
+    )
+
+
 def _verify(
     cmd_mox: CmdMox,
     harness: report_reader.Harness,
@@ -152,7 +168,7 @@ def _verify(
         """
         if "--list_targets" in invocation.args:
             return listed, "", 0
-        return stdout, stderr, status
+        return _share(stdout, invocation.args[-1]), stderr, status
 
     outcome = _run_against(cmd_mox, harness, scripted)
     cmd_mox.verify()
@@ -301,7 +317,7 @@ def test_each_target_is_searched_on_its_own(
         if "--list_targets" in invocation.args:
             return _listing(), "", 0
         asked.append(invocation.args[-1])
-        return _printed(harness.path), "", 1
+        return _share(_printed(harness.path), asked[-1]), "", 1
 
     _run_against(cmd_mox, harness, answer)
 
