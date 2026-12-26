@@ -513,6 +513,12 @@ the crate's programs, and wrappers around `rustc` and `rustdoc`, write and wait
 on. `tests/test_cargo_witness_guard.py` shows a build waiting while the
 production guard is held.
 
+`tests/test_cargo_witness_running.py` records what a program that `run` or
+`test` started loses when the files below `deps` and `build` are unlinked: a
+guard stops Cargo, not what Cargo started. The same program with nothing
+removed is the control. It also shows that the build detector reports a target
+active while a build waits for held locks.
+
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
 opt-in. A version that reads it differently fails there.

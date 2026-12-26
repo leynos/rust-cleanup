@@ -350,7 +350,10 @@ change; any command path would need the new code; a gate fails three times.
 - [x] (2026-12-26) Reconnaissance, inspection timing, running-program probe,
   and this draft.
 - [x] (2026-12-26) Approved, with Q1 to Q6 and seven corrections.
-- [ ] `EP-M1` witness what a running program and a waiting build meet.
+- [x] (2026-12-26) `EP-M1` witness what a running program and a waiting build
+  meet: 25 cases over the five certified rows, 93 s. Seven wrong records, each
+  seeded in a copy of the matrix on 1.100.1, each failed its witness on an
+  assertion. No production code; about 165 lines of tests.
 - [ ] `EP-M2` the group attempt and its preservation cases.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
@@ -362,6 +365,8 @@ change; any command path would need the new code; a gate fails three times.
   to a day old.
 - (2026-12-26) Under `cargo run` the running binary is the profile-root copy,
   which no group holds; it survived, and could start itself again.
+- (2026-12-26) All five certified rows gave the results first probed on 1.99.1
+  and 1.100.1, so the matrix records them once, under `every_row`.
 
 ## Decision log
 
