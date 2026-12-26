@@ -83,7 +83,7 @@ The comparison base is the tip of the task 1.3.3 layer this branch sits on,
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
 | Production    | `rust_cleanup/`                  | 180   |
-| Test code     | `tests/`                         | 1,165 |
+| Test code     | `tests/`                         | 1,190 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
 | Files         | all counted paths                | 21    |
@@ -348,7 +348,8 @@ Conditions of the approval:
   the contract records: `docs/repository-layout.md` and the headers of
   `artefact_contracts.py` and `artefact_vocabulary.py`. Correcting them makes
   21 files. Granted by the desk on 2026-12-26, with the 1,165 test lines of the
-  review rounds.
+  review rounds; the test of a link's own status, asked for by a pre-merge
+  check the same day, makes them 1,190.
 
 ## Surprises after `EP-M2`
 
