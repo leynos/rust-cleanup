@@ -217,8 +217,8 @@ class PolicyOverrides:
         bool | None,
         Parameter(
             help=(
-                "Remove only whole targets; overrides the configuration file. "
-                "Shown by --dry-run; no artefact is removed by this release"
+                "Remove only whole targets, and preview no artefacts; "
+                "overrides the configuration file"
             ),
             negative=(),
             show_default=False,

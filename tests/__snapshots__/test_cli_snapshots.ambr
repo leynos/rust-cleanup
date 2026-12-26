@@ -34,9 +34,9 @@
     --artefacts: Allow removal of old build artefacts from targets that are kept 
   (default). Shown
     by --dry-run; no artefact is removed by this release
-    --no-artefacts: Remove only whole targets; overrides the configuration file. 
-  Shown by --dry-run;
-    no artefact is removed by this release
+    --no-artefacts: Remove only whole targets, and preview no artefacts; overrides
+  the configuration
+    file
     --artefact-stale-after DURATION: Whole days after which a build artefact 
   counts as old, for example 7d. Shown by 
     --dry-run; no artefact is removed by this release
