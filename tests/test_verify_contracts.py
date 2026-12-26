@@ -4,6 +4,9 @@ CrossHair exits 0 for a claim it could not confirm, for one whose precondition
 it could not meet, and for a target it skipped, and exits 1 both for a
 counterexample and for its own crash. Each report below is in the shape
 crosshair-tool 0.0.118 prints.
+
+These cover ``scripts/verify_contracts.py`` and ``scripts/contract_report.py``
+with ``crosshair`` doubled; see ``tests/crosshair_double.py``.
 """
 
 import dataclasses

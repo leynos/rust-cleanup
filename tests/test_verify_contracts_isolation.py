@@ -1,7 +1,9 @@
 """One target's search must neither hide another's result nor speak for it.
 
 Each target has a CrossHair process to itself, so a process can fail, or hang,
-beside others that found something.
+beside others that found something. These also cover what a report and a run
+must show before they are believed. Companion to
+``tests/test_verify_contracts.py``.
 """
 
 import dataclasses

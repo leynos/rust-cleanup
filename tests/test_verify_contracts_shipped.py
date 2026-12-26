@@ -2,7 +2,8 @@
 
 The runner's manifest, its script block, the harness directory, the workflow
 and the verification inventory each restate something; these checks keep them
-equal.
+equal. They also start the runner as a process, with its own CrossHair double,
+and check what ``make verify-contracts`` passes to it.
 """
 
 import ast
