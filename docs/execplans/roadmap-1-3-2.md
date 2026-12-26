@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: IN PROGRESS (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`56a4405`.
+`e574917`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -45,10 +45,10 @@ Count with
 lines.
 
 - Files: more than 8, stop.
-- `tests/contracts/`: more than 180 net lines. The nearest history, 1.3.1,
-  needed about 24 lines a claim, and this plan adds up to 16 claims in grouped
-  shapes; it was twice raised (220 to 320 to 350), so the figure is stated with
-  that in mind.
+- `tests/contracts/`: more than 240 net lines (raised from 180; D4). The
+  nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
+  to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
+  the figure is stated with that in mind.
 - Other tests: more than 90 net lines.
 - `scripts/`: more than 45 net lines (manifest entries only).
 - Documentation: more than 80 net lines.
@@ -100,6 +100,12 @@ None yet.
   to the line that computes it. A fallback for a gap names a generated test
   that exists and covers it. Seeded faults run through the whole command, and
   the counterexample names the intended claim.
+
+- D4. Decision: the `tests/contracts/` limit is 240 net lines. Rationale: the
+  nine default-table claims took 143, each function needing its own docstring,
+  and the eligibility and special-time claims of `EP-M2` need about 60 more.
+  The first estimate did not allow enough for docstrings. Date/Author:
+  2026-12-26, desk.
 
 ## Outcomes & retrospective
 
