@@ -296,17 +296,20 @@ def test_a_source_whose_truth_changes_serves_both_passes(tmp_path: Path) -> None
     assert not target.exists(), f"stale by the source, so removed: {outcome}"
 
 
-def test_a_marker_linked_to_an_output_never_makes_it_look_older(
-    tmp_path: Path,
+@pytest.mark.parametrize("ahead", [None, 10**8], ids=["past", "future"])
+def test_a_marker_linked_to_an_output_never_dates_it_before_the_read(
+    tmp_path: Path, ahead: int | None
 ) -> None:
-    """Reading the marker may renew that inode's access time, never age it."""
+    """Reading a marker leaves the shared access time alone or sets it to now."""
     target = tmp_path / "target"
     half = target / ".rust-cleanup-removing-000000000000000a"
     output = target / "debug/deps/libdemo.rlib"
     half.mkdir(parents=True)
     output.parent.mkdir(parents=True)
     output.write_bytes(b"cargo")
-    os.utime(output, (_STAMP, _STAMP))
+    begun = int(output.stat().st_mtime)
+    stamp = _STAMP if ahead is None else begun + ahead
+    os.utime(output, (stamp, stamp))
     (half / ".rust-cleanup-holding").hardlink_to(output)
     given: dict[Path, os.stat_result | None] = {}
 
@@ -314,5 +317,5 @@ def test_a_marker_linked_to_an_output_never_makes_it_look_older(
 
     status = given[output]
     assert status is not None, "the output is offered"
-    assert status.st_atime >= _STAMP, "never older than before the walk"
-    assert status.st_mtime == _STAMP, "a read does not count as activity"
+    assert status.st_atime >= min(stamp, begun), "as it was, or the present"
+    assert status.st_mtime == stamp, "a read does not count as activity"
