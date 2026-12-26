@@ -441,6 +441,12 @@ Proposed, for approval.
   refuses every such type, so nothing is removed there. Overlay needed its own
   rule because the guard accepts it. Until 2.2.2's preview is joined to the
   guard, it may announce a group on such a mount that the guard would refuse.
+- (2026-12-26) A container that may not be looked into was recorded and then
+  grouped from. A marked one put members of a nested target root into groups; a
+  link hid a group's outputs, so that removing the rest would have orphaned
+  them. Ruled: a group is planned only when every place its members can lie was
+  read, as design §11.2 now says. Limits for the fix, counted apart: 60
+  production and 120 test lines.
 
 ## Surprises & discoveries
 
