@@ -80,8 +80,9 @@ name instead.
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 410 net lines (raised
   from 220; D11, D14, D20).
-- Test code elsewhere under `tests/`: more than 900 net lines (raised from
-  350; D14, D17, D20, D22, and on 2026-12-26 by D23).
+- Test code elsewhere under `tests/`: more than 980 net lines (raised from
+  350; D14, D17, D20, D22, and on 2026-12-26 by D23 and then, for the tests
+  that start the script as a process, to 980).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -160,6 +161,11 @@ under review, so the runner and its tests carry about 30% contingency.
   `Mode` from the pressure harness gave status 2, a last line beginning
   `NOT VERIFIED`, and the skipped targets by name. Each run was narrowed with
   `--module pressure_contracts`, so the line also says that it was partial.
+- [x] (2026-12-26) Tests added for the command as a process: its real exit
+  status and last standard-output line for each verdict and for an unknown
+  `--module`, and `make -n` showing that nothing from the environment reaches
+  its command line. With the status dropped at the script's exit, the three
+  cases that expect a non-zero status failed.
 
 ## Surprises & discoveries
 
