@@ -16,6 +16,15 @@ class GroupLayout(enum.StrEnum):
     PER_UNIT = "per-unit"
 
 
+class FileType(enum.StrEnum):
+    """What an entry is, read without following a link."""
+
+    FILE = "file"
+    DIRECTORY = "directory"
+    LINK = "link"
+    OTHER = "other"
+
+
 class GuardResult(enum.StrEnum):
     """Outcome of asking for the profile mutation guard."""
 

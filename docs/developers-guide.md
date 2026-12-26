@@ -562,6 +562,14 @@ fails when the contract cases disagree with the code, and
 does, so change them together. `tests/test_combined_properties.py` holds the
 rules over generated inputs.
 
+Grouping is in three modules, which nothing in the command calls yet.
+`ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
+keeps what a group could hold. `find_groups` (`artefact_layout`) arranges those
+records by design §11.2; do not pass it a partial set. `manifest_of`
+(`artefact_manifest`) reduces one group to a digest and returns its last use
+with it, so compare both. `tests/artefact_trees.py` builds records with known
+groups.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
@@ -624,7 +632,7 @@ the newest row. To certify a version, add it to `observed` and
 `docs/design/upstream-corpus.json` records trees, what cargo-sweep 0.8.0
 selects from them, what design §11.2 selects, and a label for each difference.
 `tests/test_upstream_corpus.py` checks the native side and the labels in the
-default suite, with a test-local grouping that roadmap 2.1.2 replaces.
+default suite, selecting with the production grouping.
 
 - `make cargo-sweep-pinned` downloads the crate, checks its SHA-256, and builds
   it below `build/cargo-sweep/`. It prints what it installs and leaves any
