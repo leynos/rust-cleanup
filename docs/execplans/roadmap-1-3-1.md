@@ -345,26 +345,43 @@ load 19 to 30.
 
 - The solver's clock explains some `-v` runs, not this failure: every
   unconfirmed result seen with `-v` came with Z3 returning "unknown: timeout",
-  but see below.
+  but see the entry on the process environment.
 - Not shown: that 30 helps under heavy load, since no comparison was made
   there.
 - Against: with `-v` on, which itself changes the queries, one query of
   `below_entry_from_normal` ran past 15 seconds at load 23. That claim is the
   weak one.
 
-### Unexplained, 2026-12-26: three claims fail together
+### 2026-12-26: the outcome depends on the process environment
 
 With `--per_path_timeout=30`, `initial_is_not_critical_below`,
 `below_entry_from_normal` and `normal_again_from_critical` were not confirmed
-in five whole runs of five on the 1.3.2 branch (load 13 to 38), and in two runs
-of `INPUT_MODULE=pressure_contracts make verify-contracts` there (load 20 and
-54). Each confirmed alone with
-`crosshair check … --per_path_timeout=30 pressure_contracts.<claim>` run as a
-plain subprocess. Hours later the same committed tree confirmed all 14 pressure
-claims, and a whole run on this branch at `e574917` confirmed all 18 (load 57).
-The cause is not known: not load, not the worktree, not the extra harness. This
-task is not qualified until it is, and the five whole runs then start again
-from none.
+together in eight whole runs on the 1.3.2 branch, and were confirmed at other
+times from the same committed tree. The environment, `argv` and working
+directory of a failing CrossHair process were copied from `/proc` and replayed
+by hand for `below_entry_from_normal`:
+
+```text
+.tools/verify-venv/bin/python .tools/verify-venv/bin/crosshair check \
+  --report_all --per_condition_timeout=60 --per_path_timeout=30 \
+  --analysis_kind=PEP316 pressure_contracts.below_entry_from_normal
+```
+
+Table: outcome by number of environment variables, nothing else changed.
+
+| Variables                      | Outcome                |
+| ------------------------------ | ---------------------- |
+| 73, 74, 75, 76, 77             | confirmed, 4 to 6 s    |
+| 67, 79, 82, 83, 84, 87, 91, 99 | not confirmed, 60 s up |
+
+Removing different unrelated variables had the same effect. The length of
+values and disabling address space layout randomization did not change the
+outcome. The inference, not yet shown, is that CrossHair's search order depends
+on the Python heap layout. Earlier "alone" runs used the calling shell's
+environment with `PYTHONPATH` set, not the environment `make` gives the runner.
+
+This task is not qualified. Repeated runs in one environment are one sample;
+qualification needs each claim confirmed across a spread of environments.
 
 ### Whole runs, shared process and one process per target
 
