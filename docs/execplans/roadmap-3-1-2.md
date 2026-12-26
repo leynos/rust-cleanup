@@ -6,8 +6,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
-`EP-M4` are not started.
+corrections, all recorded below). all four
+milestones are done.
 
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
@@ -506,7 +506,9 @@ change; any command path would need the new code; a gate fails three times.
   old head `128293f`). The survival property takes its row in the verification
   inventory, 89 `@given` functions in all, and the later sweep passes
   `assemble` the `renewed` keyword.
-- [ ] `EP-M4` real-Cargo stages, documents, roadmap.
+- [x] (2026-12-26) `EP-M4` real-Cargo stages, documents, roadmap: every unit
+  planning selects, on five certified rows and three commands, let finish and
+  stopped before each removal; 15 cases passed in 644 s with four workers.
 
 ## Surprises & discoveries
 
@@ -620,8 +622,7 @@ guard, the inspections, 3.1.1's second listing and remover, and ends in one
 record and a stop. No command reaches it, and a test holds that. The witnesses
 for a running program, a waiting build, and an unlocked Cargo are committed.
 `EP-M3` then showed each failure part way, what a later sweep does with the
-remains, and what survives. Not yet shown: builds after a stopped attempt
-(`EP-M4`). `INV-unreached` and Table 2 are covered; the rest of Table 6 that
+remains, and what survives. `EP-M4` showed that Cargo recovers after an attempt stopped at any step. `INV-unreached` and Table 2 are covered; the rest of Table 6 that
 belongs to the attempt's order has its planted faults. Test line estimates ran
 well under the result: the limit was raised four times.
 
@@ -704,6 +705,11 @@ Time: on this host under a load of 66 the existing removal witness takes 409 s
 for one row, 225 s of it the three prefix tests, which stop at every n. The new
 module does the like once more, so at most about 4 minutes a row here. CI's
 whole witness job takes under 2 minutes a row, within its 30. Every n is kept.
+
+Measured (2026-12-26, four workers, seconds for build, check, doc): 1.96.0 231,
+84, 101; 1.97.1 192, 151, 64; 1.98.1 256, 72, 48; 1.99.1 172, 106, 45; 1.100.1
+314, 154, 82. That is more than estimated: up to 550 s of one worker a row.
+The slowest case had about half of its 600 s limit left.
 
 ## Concrete steps
 
