@@ -192,7 +192,9 @@ class TargetInventory:
 
     ``newest_mtime`` is ``None`` when activity could not be established and
     negative infinity for an empty target. ``groups`` holds candidates only:
-    ``preserved_groups`` counts the others by reason, their records dropped.
+    ``preserved_groups`` counts by reason those that age selects and something
+    keeps, their records dropped. ``preserved`` lists entries that yield no
+    group, and ``preserved_omitted`` counts those beyond the listed ones.
     ``unusable_mounts`` names each mount whose access times kept a group, for a
     person to act on; it must not reach structured events.
     """
@@ -204,6 +206,7 @@ class TargetInventory:
     unavailable: PreservationReason | None = None
     preserved_groups: tuple[tuple[PreservationReason, int], ...] = ()
     unusable_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
+    preserved_omitted: int = 0
 
     def __post_init__(self) -> None:
         """Refuse candidates from an inventory that says it has no evidence.
