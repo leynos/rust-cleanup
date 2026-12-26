@@ -18,7 +18,7 @@ import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import render
+from rust_cleanup import render, render_artefacts
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
 from rust_cleanup.errors import CleanupError
@@ -116,6 +116,8 @@ def _run_cleanup(
         )
         return 1
     render.render_outcome(run, outcome, verbose=verbose)
+    if outcome.artefacts is not None:
+        render_artefacts.render_preview(outcome.artefacts, verbose=verbose)
     return UNRESOLVED_PRESSURE_EXIT_STATUS if outcome.unresolved_pressure else 0
 
 
