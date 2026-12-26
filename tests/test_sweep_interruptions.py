@@ -123,7 +123,7 @@ def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
 
     @given(sweep=_sweeps())
     @settings(max_examples=200, deadline=None, phases=histories.PHASES)
-    def check(sweep: _Sweep) -> None:
+    def each_sweep_satisfies_both_judges(sweep: _Sweep) -> None:
         """Judge one sweep and remember what it reached."""
         note(repr(sweep))  # Printed only for a failing sweep, one line to a fact.
         found = _run(sweep)
@@ -135,7 +135,7 @@ def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
     # to another.
     rounds = 0
     while rounds < _ROUNDS and not seen >= rules.FLOOR:
-        check()
+        each_sweep_satisfies_both_judges()
         rounds += 1
 
     missing = sorted(rules.FLOOR - seen)

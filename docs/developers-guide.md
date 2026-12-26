@@ -389,6 +389,15 @@ builds the production `Planner` and `Reclaimer` over in-memory ports. Use both
 for a property over pressure, ordering or reclamation; a property that needs a
 lock, build or filesystem answer to vary should inject its own port instead.
 
+### Histories of the sweep
+
+`tests/history_world.py` runs the real planner and reclaimer over facts that
+change during and between sweeps, and checks each removal at the instant it is
+made. `tests/history_rules.py` predicts each sweep's outcome from the design
+alone, so keep it free of production functions and reason constants. Both
+properties fail if a class in their `FLOOR` is never reached. A changed floor,
+strategy or round limit means measuring again, as each module's docstring says.
+
 ### Witnessing Cargo's profile locks
 
 `CERTIFIED_LOCKS` rests on real Cargo. `docs/design/cargo-lock-matrix.json`

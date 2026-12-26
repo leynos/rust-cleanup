@@ -5,11 +5,12 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved at `19c04f5`, before the replay)
+Status: COMPLETE (approved at `19c04f5`, before the replays); the 2.1.1 check
+is owed
 
-Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb` and replayed
-onto `4709722`, which is now the comparison base. History stays linear: nothing
-is merged into it.
+Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb`, replayed
+onto `4709722` and `fefbda5`, and then onto `roadmap-1-3-4` at `4678347`, which
+is now the comparison base. History stays linear: nothing is merged into it.
 
 Roadmap item: `1.3.5` in `docs/roadmap.md`.
 
@@ -136,7 +137,12 @@ near 780 lines.
   added to the one-sweep list; each failed it five times out of five. All 21
   one-sweep faults and, five times each, all seven machine faults failed on
   this code with an assertion. 1,479 net test lines.
-- [ ] `EP-M3` documentation, roadmap checkbox, the 2.1.1 check, full gates.
+- [x] (2026-12-26) Replayed onto `4678347`; `git range-diff` showed all five
+  commits unchanged, and both new "Metrics export" bullets are kept.
+- [x] (2026-12-26) `EP-M3` documentation: the design section 9 table, the
+  developers' guide, the roadmap checkbox and the inventory rows below.
+- [ ] The 2.1.1 check. Owed: the desk asked for it to wait until the order in
+  which the two branches land is known.
 
 ## Surprises & discoveries
 
@@ -232,7 +238,36 @@ near 780 lines.
 
 ## Outcomes & retrospective
 
-Not yet started.
+One property searches single sweeps whose facts change between planning and
+removal, and one state machine searches histories of sweeps. No production
+defect was found. Against the constraints at the end: 1,479 net test lines of
+1,480, 2 lines of configuration of 4, 11 files of 11, documentation within 40
+lines, and no change under `rust_cleanup/`.
+
+The estimate of 1,030 test lines was low by nearly half; the two judges and the
+coverage floor took most of the difference. A floor of classes that span sweeps
+is only as good as the generator: the first machine could not reach two of them
+at all, which counting showed and a passing run had not.
+
+What neither covers: changes between two checks of one target, every real
+operating-system race, real lock, lease and mount behaviour, discovery, the
+state file and the orchestrator's ordering.
+
+Row for the inventory that roadmap 1.3.1 adds in
+`docs/verification-inventory.md`. Its completeness test reads every `@given`
+function, nested ones included, so this row is required once 1.3.1 is below.
+The state machine is not a `@given` function, and a table row for it would fail
+that test: describe it in prose, and change the inventory's statement that
+there is no `RuleBasedStateMachine`.
+
+| File and property                                         | Asserts                                                                                                        | Uncovered                                                                      |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `sweep_interruptions`: `each_sweep_satisfies_both_judges` | Removals are allowed at their instant; the outcome matches the design; each target ends in exactly one account | Changes between two checks of one target; real races, locks, leases and mounts |
+
+Prose for the machine: `test_sweep_histories.py` holds one
+`RuleBasedStateMachine`, which applies the same two judges to every sweep of a
+history, including the saved mode carried between sweeps. It leaves uncovered
+what the row above does, and the loading and saving of the state file.
 
 ## Context and orientation
 
