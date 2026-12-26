@@ -281,9 +281,16 @@ def walked(target: Path) -> Layout:
     -------
     Layout
         What the grouping found, from the collector's records.
+
+    Raises
+    ------
+    AssertionError
+        If anything could not be read.
     """
     collector = ArtefactCollector(target)
     inventory_target(target, collector)
     # The walk lists the target itself first, which gives the device.
-    assert not collector.partial, "a partial walk supplies no group"
+    if collector.partial:
+        msg = "a partial walk supplies no group"
+        raise AssertionError(msg)
     return find_groups(typ.cast("int", collector.device), collector.members)
