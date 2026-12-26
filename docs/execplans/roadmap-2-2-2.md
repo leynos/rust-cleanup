@@ -62,10 +62,10 @@ targets.
   Old groups a later release could remove: 1, in 1 kept target(s)
   Estimated size of those files: 1.4 MiB (not a measure of space freed)
   Old groups it would keep, by reason: 8
-    5: a build holds this build tree
+    5: a build is using this build tree
     3: access times are not recorded (on /mnt/cache)
-  Targets not examined: 1 (part of it could not be read); their groups are not
-  counted above
+  Targets not examined: 1 (part of it, or its disk usage, could not be read);
+  their groups are not counted above
   Entries not recognized as groups, and kept: 0
 ```
 
@@ -172,8 +172,8 @@ against the base after the replay.
   first review repaired. `artefact_preview.py`, 297 lines; `sweep.py` 392;
   fourteen planted faults caught three times in three. The preview is carried
   on the outcome and nothing prints it yet.
-- [ ] EP-M3: output, the real-run notice, and help. Done: the notice and the
-  help texts, which promise a preview that the output step has still to print.
+- [x] (2026-12-26) EP-M3: output, the real-run notice, and help. The preview is
+  printed after today's lines, from `render_artefacts.py`.
 - [ ] EP-M4: measurement, documents, roadmap.
 
 ## Surprises & discoveries
@@ -313,6 +313,17 @@ Proposals, for approval.
   same with the preview on or off. Cost: several units can be open at once,
   each holding up to 512 group records (D10). Date/Author: 2026-12-26,
   journeyman.
+- D20. Decision: with more than one reason for targets not examined, the line
+  gives each with its count, largest first: `3 (2: ...; 1: ...)`. With one
+  reason the count before it says enough. Date/Author: 2026-12-26, journeyman.
+- D21. Decision: `cli.py` calls `render_preview` after `render_outcome`, so that
+  `render_artefacts.py` can use `render.shown` without an import cycle, and
+  `render.py` does not change. Date/Author: 2026-12-26, journeyman.
+- D22. Decision: one assertion of `tests/test_observability_cli.py`, that the
+  dry run's summary is the last line, becomes: the summary appears exactly once
+  and is the line before the preview's heading. Rationale: the preview follows
+  it, and the test's purpose, that telemetry never displaces the summary, is
+  kept. Date/Author: 2026-12-26, desk.
 
 ## Outcomes & retrospective
 
