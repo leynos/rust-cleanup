@@ -211,7 +211,7 @@ planner. See design-doc.md §11.4.
     adapters retain their documented behaviour; instrumentation shows one
     ordinary planning traversal per accepted target. The fallback survey of a
     partially cleaned target is admission, not planning, and is not counted.
-- [ ] 2.1.2. Extract profile-local fingerprint groups and conservative age
+- [x] 2.1.2. Extract profile-local fingerprint groups and conservative age
   evidence from that inventory.
   - Requires 2.1.1.
   - See
