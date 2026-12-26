@@ -345,7 +345,10 @@ fresh interpreter.
 Cyclopts converts only the last occurrence of a repeated scalar option. An
 option whose conversion can fail needs `n_tokens=-1` and a converter that
 checks every token, as the percentages have, plus an explicit `metavar` to keep
-`...` out of the help.
+`...` out of the help. Such types live in `rust_cleanup/cli_converters.py`,
+which holds only what makes Cyclopts keep and check every occurrence; defaults,
+precedence and file values stay in the loader. Reuse an existing type before
+adding another.
 
 The loader is split by concern. `config_loading.py` decides precedence between
 sources, `config_values.py` checks single values and tables, `scan_config.py`

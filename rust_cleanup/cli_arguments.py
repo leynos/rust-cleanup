@@ -28,65 +28,12 @@ from pathlib import Path  # ruff: ignore[typing-only-standard-library-import] - 
 import cyclopts
 from cyclopts import App, Parameter
 
+from rust_cleanup.cli_converters import Percent  # ruff: ignore[typing-only-first-party-import] - Cyclopts reads the annotations at run time.
+
 USAGE_ERROR_STATUS = 2
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-
-    from cyclopts import Token
-
-
-def _decimal_percent(_target: object, tokens: cabc.Sequence[Token]) -> int:
-    """Convert a percentage option, checking every occurrence of it.
-
-    Each occurrence must be a decimal integer exactly as Python's ``int`` reads
-    one, and the last one wins. Cyclopts' own integer coercion also accepts
-    ``1.5`` (rounding it) and ``0x10``, and a percentage that silently changes
-    value is worse than one that is refused.
-
-    Parameters
-    ----------
-    _target : object
-        The annotated type; unused because the target is always ``int``.
-    tokens : collections.abc.Sequence[cyclopts.Token]
-        The value of every occurrence of the option, in order.
-
-    Returns
-    -------
-    int
-        The last percentage given.
-
-    Raises
-    ------
-    cyclopts.CoercionError
-        If any occurrence is not a decimal integer. It carries that token, so
-        the usage error names the option and shows the refused text.
-
-    Examples
-    --------
-    >>> class _Token:
-    ...     def __init__(self, value):
-    ...         self.value = value
-    >>> _decimal_percent(int, [_Token("60"), _Token("7_0")])
-    70
-    """
-    values: list[int] = []
-    for token in tokens:
-        try:
-            values.append(int(token.value))
-        except ValueError as error:
-            raise cyclopts.CoercionError(msg=str(error), token=token) from error
-    return values[-1]
-
-
-# Cyclopts drops all but the last occurrence of a scalar option before it
-# converts, so an earlier bad value would never be seen. ``n_tokens=-1`` makes
-# it keep every occurrence while each one still takes a single word. That also
-# appends ``...`` to the help's type name, so the name is given explicitly.
-type _Percent = typ.Annotated[
-    int | None,
-    Parameter(converter=_decimal_percent, n_tokens=-1, metavar="INT"),
-]
 
 
 @Parameter(name="*")
@@ -175,11 +122,11 @@ class PolicyOverrides:
         ),
     ] = None
     pressure_enter_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that enters pressure mode"),
     ] = None
     pressure_exit_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that recovers from pressure mode"),
     ] = None
     pressure_stale_after: typ.Annotated[
@@ -189,11 +136,11 @@ class PolicyOverrides:
         ),
     ] = None
     critical_enter_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that enters critical mode"),
     ] = None
     critical_exit_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that recovers from critical mode"),
     ] = None
     critical_stale_after: typ.Annotated[

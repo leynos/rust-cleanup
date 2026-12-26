@@ -95,6 +95,8 @@ Stop and report to the team lead when any of these is reached.
 | `docs/design/artefact-policy-proposal.toml`   | as found  | ±6             | ±12   |
 | `examples/config.toml`                        | 18        | 27             | 32    |
 | `docs/roadmap.md`                             | as found  | 1 line         | 1     |
+| `rust_cleanup/cli_converters.py` (review)     | 0         | 110            | 120   |
+| `docs/repository-layout.md` (review)          | as found  | +2             | +4    |
 
 *Table 1: Estimates and limits, in lines.*
 
@@ -104,6 +106,12 @@ lines, for the over-long integer (see `Progress`).
 2026-12-26: `docs/verification-inventory.md` is also outside Table 1. It did
 not list these properties when the plan was drafted, and its test requires a
 row for each. Taken under the desk's rule for up to 20% over on files.
+
+2026-12-26: the pull request review needs more of the parser than its limit of
+390 lines holds, and lint stops any module at 400. The desk granted a new
+module, `rust_cleanup/cli_converters.py`, with a limit of 120; the last two
+rows of Table 1 record it. It was moved there first, with no change of
+behaviour.
 
 - Scope: a change to any file not in Table 1 (other than this plan) needs
   approval.
