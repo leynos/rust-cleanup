@@ -238,7 +238,7 @@ def test_the_survey_reports_every_family_it_found(tmp_path: Path) -> None:
         repository, "fingerprint", "metadata", "incremental", "dep-info"
     )
 
-    observation = survey(candidate)
+    observation = survey(candidate, on_atime_renewed=lambda: None)
 
     assert observation.families == {"fingerprint", "rustc-output", "incremental"}, (
         f"the survey reported the wrong families: {sorted(observation.families)}"
