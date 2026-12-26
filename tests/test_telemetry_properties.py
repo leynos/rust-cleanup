@@ -15,10 +15,14 @@ from hypothesis import event, example, given
 from hypothesis import strategies as st
 
 from rust_cleanup.observability import (
+    BOOLEAN_FIELDS,
     COUNTER_FIELDS,
     FIELDS,
+    LIFECYCLES,
     MODES,
+    OPERATIONS,
     OUTCOMES,
+    TOKEN_FIELDS,
     EventEmitter,
 )
 
@@ -101,11 +105,23 @@ _FIELD_CASES = st.one_of(
 )
 
 
-@example(cases=[("deleted", 10**12, True), ("failed", 10**12 + 1, False)])
-@example(cases=[("deleted", True, False), ("duration_ms", float("nan"), False)])
-@given(cases=st.lists(_FIELD_CASES, max_size=8, unique_by=operator.itemgetter(0)))
+@example(
+    cases=[("deleted", 10**12, True), ("failed", 10**12 + 1, False)],
+    operation="sweep",
+    lifecycle="finish",
+)
+@example(
+    cases=[("deleted", True, False), ("duration_ms", float("nan"), False)],
+    operation="lock",
+    lifecycle="start",
+)
+@given(
+    cases=st.lists(_FIELD_CASES, max_size=8, unique_by=operator.itemgetter(0)),
+    operation=st.sampled_from(["sweep", "deletion", "lock"]),
+    lifecycle=st.sampled_from(["start", "finish"]),
+)
 def test_a_record_holds_exactly_the_fields_within_the_vocabulary(
-    cases: list[tuple[str, object, bool]],
+    cases: list[tuple[str, object, bool]], operation: str, lifecycle: str
 ) -> None:
     """Every refused field is absent and every kept field keeps its value."""
     for name, _, kept in cases:
@@ -113,12 +129,15 @@ def test_a_record_holds_exactly_the_fields_within_the_vocabulary(
     sink = RecordingSink()
 
     EventEmitter(sink=sink).emit(
-        "sweep", "finish", **{name: value for name, value, _ in cases}
+        operation, lifecycle, **{name: value for name, value, _ in cases}
     )
 
     (record,) = sink.records
     expected = {name: value for name, value, kept in cases if kept}
     assert set(record) == {"operation", "lifecycle", *expected}, f"from {cases!r}"
+    assert (record["operation"], record["lifecycle"]) == (operation, lifecycle), (
+        "renamed"
+    )
     for name, value in expected.items():
         if isinstance(value, float):
             # Three places, plus the float spacing near the upper bound.
@@ -126,3 +145,33 @@ def test_a_record_holds_exactly_the_fields_within_the_vocabulary(
         else:
             assert record[name] == value, f"{name} changed"
     json.dumps(record, allow_nan=False)
+
+
+def test_the_vocabulary_is_the_documented_one() -> None:
+    """Pin every set the properties draw on, so that none can drift unseen."""
+    # ruff: ignore[split-static-string] - a word list reads better here.
+    assert set(OPERATIONS) == set(
+        "invocation sweep discovery lock state_load state_save deletion "
+        "active_build_inspection filesystem_decision recovery_watermark "
+        "unresolved_pressure sidecar_publication".split()
+    ), "the operations drifted"
+    assert set(LIFECYCLES) == {"start", "finish"}, "the lifecycles drifted"
+    assert set(MODES) == {"normal", "pressure", "critical"}, "the modes drifted"
+    # ruff: ignore[split-static-string] - a word list reads better here.
+    assert set(OUTCOMES) == set(
+        "completed failed acquired contended loaded absent malformed saved clean "
+        "uncertain complete incomplete reached not_reached skipped unresolved".split()
+    ), "the outcomes drifted"
+    # ruff: ignore[split-static-string] - a word list reads better here.
+    assert set(COUNTER_FIELDS) == set(
+        "duration_ms scanned protected eligible deleted failed holdings "
+        "filesystems unknown_activity unidentified omitted roots retry_rounds "
+        "uncertain_inspections retried_processes unsettled_processes "
+        "protected_active_build protected_changed protected_lease_held "
+        "protected_lease_unknown protected_path_replaced".split()
+    ), "the counters drifted"
+    # ruff: ignore[split-static-string] - a word list reads better here.
+    assert set(TOKEN_FIELDS) == set(
+        "operation lifecycle outcome correlation mode".split()
+    ), "the tokens drifted"
+    assert set(BOOLEAN_FIELDS) == {"dry_run"}, "the flags drifted"

@@ -50,7 +50,7 @@ excluding `docs/execplans/`.
 - Production code: anything beyond the D4 change, or over 6 net lines, stop.
 - Scripts, workflows, configuration: any change, stop.
 - Test files: more than 6 changed or added, stop.
-- Test code: more than 660 net lines, stop (raised from 600; D7).
+- Test code: more than 700 net lines, stop (raised from 600; D7, D8).
 - Documentation: more than 5 net lines (the roadmap checkbox), stop.
 - A property that finds behaviour differing from the design or a docstring:
   keep the shrunk case as a named test, stop on that point, and report it.
@@ -89,9 +89,10 @@ about 30% contingency.
 - [x] (2026-12-25) Reconnaissance and draft plan.
 - [x] (2026-12-25) Plan approved by the desk at `8845f38`.
 - [x] (2026-12-25) D4 fixed. `test_a_tiny_value_keeps_every_digit` failed on
-  all three cases, then passed. `_format_number` also returned exact, unsigned,
-  exponent-free text for 400,000 floats across the accepted range, among them
-  `5e-324` (326 characters) and `float(10**12)`. Net production lines: 0.
+  all three cases, then passed. `_format_number` also returned unsigned,
+  exponent-free text that reads back to the value for 400,000 floats across the
+  accepted range, among them `5e-324` (326 characters) and `float(10**12)`. Net
+  production lines: 0.
 - [x] (2026-12-25) `EP-M1` configuration and state properties. Each planted
   fault was caught in three of three runs, each with an empty example database,
   against copies that passed unchanged: minutes worth 61 seconds and hours
@@ -131,6 +132,20 @@ about 30% contingency.
   `TemporaryDirectory` by name; no exception was added. All eight gates pass,
   1,998 passed and 513 skipped on four workers, and the six configuration and
   state faults were each caught 3 of 3 times again.
+- [x] (2026-12-26) The assessment of the pull request found two acceptance
+  gaps: the precedence oracle called the parser it was judging, and a refused
+  label was compared with an absent one and never with `unset`. Both are fixed.
+  So are the same flaw in the defaults (taken from `DEFAULT_CONFIG`) and in the
+  scaling property (two parser outputs compared), and `operation`, `lifecycle`,
+  every line's labels and the metric names are now asserted. A named test pins
+  the vocabulary. Eight faults each passed the previous tests (0 of 3 runs) and
+  are caught by these (3 of 3): minutes worth 61 seconds, seen by the
+  precedence property; a shared clamp of long durations; a changed default;
+  `unset` spelt `none`; operation and lifecycle swapped; labels only on the
+  first line; a fixed operation in counter names; and an added outcome. The
+  seven property faults among them were also caught 6 of 6 times without
+  examples. All earlier faults were run again: caught 3 of 3, and 6 of 6
+  without examples, except the renderer's strict upper bound, 3 of 6 this time.
 
 ## Surprises & discoveries
 
@@ -204,6 +219,9 @@ bound. The D4 change writes it `0`.
 - D7. Decision: the test limit is 660 net lines. Rationale: 600 left the second
   milestone 18 spare lines. Date/Author: 2026-12-26, desk.
 
+- D8. Decision: the test limit is 700 net lines, for the assessment fixes.
+  Date/Author: 2026-12-26, desk.
+
 ## Outcomes & retrospective
 
 The four boundaries are now searched with generated input, and the four gaps
@@ -215,7 +233,7 @@ What the properties do not cover is stated beside each obligation under
 `Verification plan`. The weakest point is the renderer's upper bound, which
 random data alone finds only sometimes; explicit examples hold it.
 
-Net test lines came to 616 of the 660 allowed, and net production lines to 0.
+Net test lines came to 658 of the 700 allowed, and net production lines to 0.
 Boundary `@example` lines exist for the duration amount, the emitter's fields,
 the refusal property and the written value; the composite precedence and state
 strategies have none.
@@ -231,7 +249,7 @@ are there. Files are named without the `test_` prefix and `.py` suffix.
 | `state_properties`: `one_invalid_entry_rejects_the_whole_document`                  | One bad value rejects the document and clears earlier modes              | Bad envelope; non-string or duplicate keys; key syntax                       |
 | `telemetry_properties`: `a_record_holds_exactly_the_fields_within_the_vocabulary`   | Kept fields survive, refused ones are absent, output is strict JSON      | Unknown operation or lifecycle; scalar subclasses; the sink                  |
 | `statsd_properties`: `a_refused_field_changes_no_line`                              | Accepted numbers and labels are written; refused additions alter no line | Records that are not exportable; field order; the socket                     |
-| `statsd_properties`: `a_written_value_reads_back_as_the_record_value`               | Counter and timer text reads back exactly, without sign or exponent      | Integers; values outside 0 to `10**12`                                       |
+| `statsd_properties`: `a_written_value_reads_back_as_the_record_value`               | Counter and timer text reads back to the value, without sign or exponent | Integers; values outside 0 to `10**12`                                       |
 
 ## Context and orientation
 
@@ -317,21 +335,24 @@ Each property runs in ordinary pytest under `make test`. "Planted fault" names
 the change made in a copy of `rust_cleanup/` that the property must reject.
 
 `INV-duration`, in `tests/test_config_properties.py`. The amount is drawn from
-1 to `10**9` with up to three leading zeros. The oracle compares two spellings
-of the same time. Planted faults: minutes worth 61 seconds; hours worth 60
-seconds. Not covered: rejected spellings, which the named examples sample;
-non-ASCII digits; amounts too long for `int` to read.
+1 to `10**9` with up to three leading zeros. The oracle is the unit factors 1,
+60 and 3,600, written out in the test. Planted faults: minutes worth 61
+seconds; hours worth 60 seconds; long durations clamped. Not covered: rejected
+spellings, which the named examples sample; non-ASCII digits; amounts too long
+for `int` to read.
 
 `INV-precedence`, in the same module. A composite strategy first chooses, for
 each setting, a source: default, TOML, or command line with or without a second
 TOML value beneath it. It then builds an effective policy that obeys the
 ordering rules, holding the default settings at their defaults, so no example
-is filtered out. The oracle is that effective policy. It writes a real TOML
-file and calls `load_config`. Non-vacuity: `event()` counts show each source
-for each setting. Planted faults: command-line values applied before the TOML
-values; one TOML key mapped to another setting. Not covered: invalid merged
-policies (named examples); invalid shadowed values (D5); `[scan]`; how the
-command line builds the override mapping; choice of the configuration file.
+is filtered out. The oracle is that effective policy, with expected seconds
+worked out from the drawn amount and unit and the defaults written out, so
+nothing expected comes from the code under test. It writes a real TOML file and
+calls `load_config`. Non-vacuity: `event()` counts show each source for each
+setting. Planted faults: command-line values applied before the TOML values;
+one TOML key mapped to another setting. Not covered: invalid merged policies
+(named examples); invalid shadowed values (D5); `[scan]`; how the command line
+builds the override mapping; choice of the configuration file.
 
 `INV-state`, in `tests/test_state_properties.py`. It draws one to five valid
 entries, and one bad value (null, boolean, number, list, object, or a string
@@ -348,24 +369,28 @@ name, a value and a label "kept" or "refused" fixed by the strategy that made
 it: counters in range, at `10**12` and one past it, negative, non-finite,
 boolean, text and structured; `dry_run` with booleans and others; `outcome`,
 `mode` and `correlation` with vocabulary and other text; unknown names with any
-value. Several fields go into one record. A kept float is within `0.0006` of
-the input: three places, plus the spacing of floats near `10**12`. Planted
-faults: booleans accepted as counters; upper bound `<` instead of `<=`; unknown
-names accepted; mode vocabulary check removed. Not covered: unknown operation
-or lifecycle (named example); fields named `operation` or `lifecycle`, which
+value. Several fields go into one record. `operation` and `lifecycle` are drawn
+and asserted, and one named test pins every vocabulary set literally, because
+the strategies draw from them. A kept float is within `0.0006` of the input:
+three places, plus the spacing of floats near `10**12`. Planted faults:
+booleans accepted as counters; upper bound `<` instead of `<=`; unknown names
+accepted; mode vocabulary check removed. Not covered: unknown operation or
+lifecycle (named example); fields named `operation` or `lifecycle`, which
 Python rejects; subclasses of the scalar types; the logging sink.
 
 `INV-render`, in `tests/test_statsd_properties.py`. A generated finish record
 of accepted fields is rendered; then refused additions are merged in: unknown
 field names with bounded numbers, and known counters with negative, oversized,
 non-finite, boolean, textual or structured values. The two outputs must be
-equal. Refused label values must give the same output as an absent label. The
-accepted record's own numbers and labels are first read back from its lines, so
-two empty outputs cannot compare equal; further planted faults render nothing,
-drop counters and drop labels. Planted faults: `or` changed to `and` in the
-field-name test; the boolean check removed; the finiteness and bound check
-removed. Not covered: records that are not finish records or name an unknown
-operation (named examples); order of fields; the socket sink.
+equal. Every line of the accepted record must carry its operation in the metric
+name and the three labels, with `unset` written out for an absent one, so a
+refused label is shown to read `unset`. The accepted record's own numbers and
+labels are first read back from its lines, so two empty outputs cannot compare
+equal; further planted faults render nothing, drop counters and drop labels.
+Planted faults: `or` changed to `and` in the field-name test; the boolean check
+removed; the finiteness and bound check removed. Not covered: records that are
+not finish records or name an unknown operation (named examples); order of
+fields; the socket sink.
 
 `INV-written`, in the same module. A finite float from 0 to `10**12`,
 subnormals included, is written as a counter and as the duration; `float()` of
