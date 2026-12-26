@@ -327,7 +327,8 @@ the new code; a gate fails three times.
   seeded faults fail.
 - [x] (2026-12-26) `EP-M1` amendment of D11: ADR 001 A5 (drafted as A4), design §11.6, and the
   roadmap entry.
-- [ ] `EP-M2` profile guard.
+- [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88; the
+  replay above 2.2.2 and 1.2.3 comes before `EP-M3`.
 - [ ] `EP-M3` second listing and revalidation.
 - [ ] `EP-M4` confined remover.
 
@@ -345,6 +346,10 @@ the new code; a gate fails three times.
   only the names Cargo's target profile takes would miss it.
 - (2026-12-26) A build moved to a separate build directory also waits for the
   held set in the old profile, and writes no unit there.
+- (2026-12-26) The environment holds an editable install of the worktree, so a
+  fault planted in a copy is not imported unless the copy leads `PYTHONPATH`.
+  The first `EP-M2` fault run passed every fault for this reason; the run now
+  includes a case that fails unless the copy is what is imported.
 
 ## Decision log
 
@@ -415,6 +420,26 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-26) Replay: `EP-M1` and `EP-M2`, at 692493b on the base 126efc9
   (exclusive), moved onto 062ebfa, which is 1.2.3 above 2.2.2. 692493b is left
   as it was.
+- (2026-12-26) `EP-M2`: the errno sets of `cargo_locks` are now public
+  (`HELD_ERRNOS`, `UNAVAILABLE_ERRNOS`), so that the guard and the probe read
+  `flock` errors alike; the probe's behaviour is unchanged.
+- (2026-12-26) `EP-M2`: `anchored` gives every descriptor it opens to a list
+  the caller closes, as `open_directory(path, opened)` and
+  `open_below(parent, relative, opened)`, so that an interrupt between two
+  components leaves nothing open.
+- (2026-12-26) `EP-M2` faults, each planted alone in a copy and each failing
+  the guard's tests after an unfaulted copy passed (71 cases, five of them real
+  Cargo): an unsupported `flock` taken as acquired (3 failed), `LOCK_SH` (6), a
+  refusal keeping earlier descriptors (31), acquisition outside the context
+  manager (1), `O_CREAT` (3), `O_TRUNC` (18), the conditional lock looked for
+  first (1), `current()` comparing names only (6), an inheritable descriptor
+  (1), the profile opened by joined path (8), no device check (1), no file
+  system check (1), and release before yield (8, real-Cargo rows among them).
+- (2026-12-26) The desk raised `EP-M2`'s limits to 520 production and 750 test
+  lines, and granted 13 files for 11. Measured against 33fca88: production 486,
+  tests 747, 13 files. The cause: the estimates were about 1.6 times low in
+  both columns, mostly docstrings that lint requires, on the tests' nested
+  functions too.
 
 ## Outcomes & retrospective
 
@@ -446,6 +471,44 @@ Base `126efc9`.
 Gates, one after another:
 `make fmt check-fmt lint typecheck markdownlint nixie audit test`, and
 `make cargo-witness` for witness changes.
+
+## Interfaces
+
+Agreed with the author of the 3.1.2 plan on 2026-12-26.
+
+- `profile_guard(target: Path, profile: PurePosixPath)`, a context manager
+  giving
+  `GuardOutcome(result: GuardResult, reason: PreservationReason | None,
+  held: HeldProfile | None)`.
+  `held` is set only when `acquired`, `reason` only otherwise. `HeldProfile`
+  has `target`, `profile`, and `current()` (`EP-M2`).
+- `revalidate(held, group: ArtefactGroup, invocation:
+  artefact_inventory.Invocation) -> CheckedGroup | PreservationReason`
+  (`EP-M3`). `CheckedGroup` holds the group, the guard and the fresh listing,
+  and is opaque beyond `.group`. Reasons: `revalidation-changed` (digest, last
+  use, age, locks not current), those of `unit_reason`,
+  `inventory-unavailable`, and `member-other-device` for a mount at or below
+  the profile. A closed guard raises `RuntimeError`.
+- `remove_group(checked, completed)`, with `completed: list[PurePosixPath]`,
+  returning `PreservationReason | None` (`EP-M4`; it replaces the `Removal`
+  result named below). The caller owns the list, of target-relative files and
+  directories. A name is appended before its `unlink` or `rmdir` and popped on
+  `OSError`, so an empty list means nothing was removed and the group is
+  preserved with the reason, and a non-empty one with a reason means `failed`;
+  after an interrupt it may name one more than went, never fewer. `None` means
+  every listed file is gone; a directory left because it holds unlisted content
+  is no failure. Reasons: `revalidation-changed`, `removal-failed`. `OSError`
+  is caught; `KeyboardInterrupt` and the rest propagate, and the guard's
+  context manager releases.
+- One name is appended, removed, and only then is the next appended. On a
+  normal return every entry of `completed` was removed; when an exception
+  passes through, every entry but the last was, and the last may or may not
+  have been. `EP-M4` tests this.
+- No time or cancellation argument; only `invocation.now`.
+- The caller does not call `FileLockProbe` under the guard. The guard does not
+  protect a running test, doc test, or `run` program. `ArtefactGroup` carries
+  no target identity: take it from the candidate. 3.1.2 tests that a `cargo`
+  waiting on the guard is seen by the next inspection.
 
 ## Conformance basis
 
