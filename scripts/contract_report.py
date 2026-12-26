@@ -2,7 +2,8 @@
 
 Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
 each report here, and takes anything this module cannot recognize as not
-verified.
+verified. :mod:`scripts.spread_contracts` reads its reports here too, and both
+print the line from ``versions``.
 """
 
 import ast
@@ -10,6 +11,8 @@ import dataclasses
 import enum
 import json
 import re
+import sys
+from importlib import metadata
 from pathlib import Path
 
 VERIFIED, REFUTED, UNVERIFIED = 0, 1, 2
@@ -232,3 +235,17 @@ def describe(
             if verdict is Verdict.REFUTED:
                 lines.append(f"    {said}")
     return lines, status_of(claims)
+
+
+def versions() -> str:
+    """Name what a verdict depends on: the interpreter and the two tools.
+
+    Returns
+    -------
+    str
+        One line of versions.
+    """
+    tools = " ".join(
+        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
+    )
+    return f"Python {sys.version.split()[0]} {tools}"

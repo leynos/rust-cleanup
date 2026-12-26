@@ -22,7 +22,8 @@ rejected, 1 for a counterexample, 2 for anything unverified or broken.
 The claims are in ``tests/contracts/`` and ``MANIFEST`` lists them;
 :mod:`scripts.contract_report` judges what CrossHair prints, and
 ``tests/checked_run.py`` runs it under a deadline. ``make verify-contracts``
-and the "Verify contracts" workflow run this script.
+and the "Verify contracts" workflow run this script;
+:mod:`scripts.spread_contracts` searches through it.
 """
 
 import dataclasses
@@ -32,7 +33,6 @@ import sys
 import sysconfig
 import tempfile
 import time
-from importlib import metadata
 from pathlib import Path
 
 import cyclopts
@@ -61,6 +61,7 @@ from scripts.contract_report import (
     check_targets,
     describe,
     read_report,
+    versions,
 )
 from tests.checked_run import run_within
 
@@ -120,6 +121,20 @@ MANIFEST = (
         ),
     ),
     Harness(
+        HARNESSES / "default_table_contracts.py",
+        (
+            Target("entry_below_80", _ONE),
+            Target("entry_from_80_below_95", _ONE),
+            Target("entry_from_95", _ONE),
+            Target("pressure_below_75", _ONE),
+            Target("pressure_from_75_below_95", _ONE),
+            Target("pressure_from_95", _ONE),
+            Target("critical_from_90", _ONE),
+            Target("critical_from_75_below_90", _ONE),
+            Target("critical_below_75", _ONE),
+        ),
+    ),
+    Harness(
         HARNESSES / "pressure_contracts.py",
         (
             Target("initial_is_critical_at_watermark", _ONE),
@@ -145,6 +160,10 @@ MANIFEST = (
         (
             Target("eligibility_of_special_ages", _THREE),
             Target("recovery_needs_a_reading", _ONE),
+            Target("older_than_the_cutoff", _ONE),
+            Target("not_older_than_the_cutoff", _ONE),
+            Target("endless_and_unordered_activity", _ONE),
+            Target("endless_and_unordered_cutoffs", _ONE),
         ),
     ),
 )
@@ -162,8 +181,11 @@ def environment(search_path: str) -> dict[str, str]:
     return passed | FIXED | {"PYTHONPATH": search_path}
 
 
-def _crosshair(
-    arguments: tuple[str, ...], source: Path, search_path: str, deadline: float
+def run_crosshair(
+    arguments: tuple[str, ...],
+    source: Path,
+    variables: dict[str, str],
+    deadline: float,
 ) -> tuple[int, str, str]:
     """Run CrossHair, stopping it at the wall-clock deadline.
 
@@ -186,7 +208,7 @@ def _crosshair(
     if crosshair is None:
         message = "could not start CrossHair: not installed with this interpreter"
         raise UnverifiedError(message)
-    given = (f"{name}={value}" for name, value in environment(search_path).items())
+    given = (f"{name}={value}" for name, value in variables.items())
     context = ExecutionContext(cwd=source)
     with scoped(allowlist=CATALOGUE.allowlist):
         command = sh.make(ENV, catalogue=CATALOGUE)("-i", *given, crosshair, *arguments)
@@ -198,6 +220,30 @@ def _crosshair(
             message = f"could not start CrossHair: {error}"
             raise UnverifiedError(message) from error
     return result.exit_code, result.stdout or "", result.stderr or ""
+
+
+def search_path(harness: Harness, source: Path) -> str:
+    """Give the ``PYTHONPATH`` of a search over ``harness``.
+
+    Returns
+    -------
+    str
+        The production source, then the harness's own directory.
+    """
+    return os.pathsep.join((str(source), str(harness.path.parent)))
+
+
+def claim_arguments(name: str, *options: str) -> tuple[str, ...]:
+    """Give the ``crosshair`` arguments that check ``name``.
+
+    Returns
+    -------
+    tuple[str, ...]
+        The arguments, with the budgets of a claim unless options are given.
+    """
+    limit = f"--per_path_timeout={PER_PATH}"
+    chosen = options or ("--report_all", _BUDGET)
+    return ("check", *chosen, limit, "--analysis_kind=PEP316", name)
 
 
 def _search(
@@ -221,7 +267,7 @@ def _search(
         If the harness's claims differ from the manifest, or its targets
         cannot be listed.
     """
-    search_path = os.pathsep.join((str(source), str(harness.path.parent)))
+    variables = environment(search_path(harness, source))
 
     def check(name: str, *options: str) -> tuple[int, str, str]:
         """Run ``crosshair check`` over this harness or one of its functions.
@@ -231,9 +277,8 @@ def _search(
         tuple[int, str, str]
             Exit status, standard output, and standard error.
         """
-        limit = f"--per_path_timeout={PER_PATH}"
-        arguments = ("check", *options, limit, "--analysis_kind=PEP316", name)
-        return _crosshair(arguments, source, search_path, deadline)
+        arguments = claim_arguments(name, *options)
+        return run_crosshair(arguments, source, variables, deadline)
 
     status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
     if status != 0 or stderr:
@@ -245,7 +290,7 @@ def _search(
     for target in harness.targets:
         name = f"{harness.path.stem}.{target.function}"
         try:
-            said = check(name, "--report_all", _BUDGET)
+            said = check(name)
             reports |= read_report(harness, target.function, said)
         except UnverifiedError as fault:
             faults.append(f"not verified: {name}: {fault}")
@@ -335,10 +380,7 @@ def run(
     if len(chosen) != len(set(module or (h.path.stem for h in MANIFEST))):
         print(f"Unknown harness in {module}", file=sys.stderr)
         return UNVERIFIED
-    versions = " ".join(
-        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
-    )
-    print(f"Python {sys.version.split()[0]} {versions}")
+    print(versions())
     print(
         f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
         f"wall clock: module {module_limit} s, run {run_limit} s"

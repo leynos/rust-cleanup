@@ -1,0 +1,301 @@
+# 1.3.2 Contracts and searches over the pure cleanup predicates
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
+
+Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
+`214af2e`.
+
+Roadmap item: `1.3.2` in `docs/roadmap.md`.
+
+## Purpose / big picture
+
+Roadmap task 1.3.1 gave the project `make verify-contracts`, which runs
+CrossHair (a tool that executes Python with symbolic values and asks a solver
+for inputs that break a stated claim) over claims written in harness modules
+under `tests/contracts/`. It qualified the runner with enough claims to show
+that each of six decision functions can be searched. After this task the claims
+also cover what the roadmap asks for: the shipped default thresholds row by
+row, both sides of the eligibility comparison, and special timestamps. A
+maintainer who weakens any of these boundaries sees a named claim refuted with
+a concrete input, and a named pytest example fails without running CrossHair.
+The cleaner's behaviour does not change.
+
+## Constraints
+
+- No change under `rust_cleanup/`.
+- Claims call the production functions; no copy or model of one.
+- No new dependency. The pins from 1.3.1 stay.
+- A claim is required only if it is confirmed at 60 CPU seconds at all 24
+  environment sizes of the 1.3.1 plan (its D20). A budget is never raised to
+  rescue one; it is split at a boundary, or recorded as inconclusive with a
+  named generated test as its fallback.
+- Do not edit `tests/test_config_and_pressure.py`,
+  `tests/test_pressure_cleanup.py`, `tests/test_scan_roots.py`,
+  `tests/test_state*.py`, or the statsd tests; other tasks own them.
+- The repository is public: no host names, user names, or home paths.
+
+## Tolerances (exception triggers)
+
+Count with
+`git diff --numstat <boundary>…HEAD -- . ':(exclude)docs/execplans/'`, net
+lines.
+
+- Files: more than 12, stop (raised from 8 by three new files; D6; and on
+  2026-12-26 from 11, for the shipped-claim tests, which the process test and
+  the module docstrings a review asked for had touched).
+- `tests/contracts/`: more than 280 net lines (raised from 180; D4, D5). The
+  nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
+  to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
+  the figure is stated with that in mind.
+- Other tests: more than 295 net lines in all, of which the spread's tests no
+  more than 190 (D6). Raised on 2026-12-26 from 90, and 130 more for the
+  spread's tests: first to 225 and 160 for the test that proves the `--claim`
+  change, then by 25 for the tests of what the spread says and of `CLAIM`, then
+  by 20 granted, and 17 more taken, for the test that starts the spread as a
+  process. Module docstrings a review asked for then took the two to 295 and
+  190. The 190 counts `tests/test_spread_contracts.py`; the spread's process
+  test shares a helper with the runner's in
+  `tests/test_verify_contracts_shipped.py` and counts in the total.
+- `scripts/`: more than 225 net lines (raised from 45, which allowed for
+  manifest entries only; D6; and on 2026-12-26 by 25 for the spread's verdict
+  line and versions).
+- Documentation: more than 80 net lines.
+- Configuration: more than 25 net lines (raised from 10; D6).
+- A whole `make verify-contracts` run longer than 300 wall-clock seconds, stop.
+- Three failed attempts at one gate, or a claim that shows the code disagreeing
+  with the design, stop and report.
+
+## Risks
+
+- Risk: claims over the default configuration repeat what pytest examples
+  already sample. Severity: low. Likelihood: certain. They differ in covering
+  every finite usage in each range, not the sampled points.
+- Risk: the hosted workflow has never run, because a dispatched workflow must
+  first exist on the default branch. Severity: medium. Likelihood: medium that
+  a claim is slower there. Mitigation: the largest claim so far used a ninth of
+  its budget; dispatch it once 1.3.1 lands and record the result.
+- Risk: 1.3.1 changes under review. Mitigation: replay from the boundary.
+
+## Progress
+
+- [x] (2026-12-26) Draft.
+- [x] (2026-12-26) `EP-M1` default-threshold table claims: confirmed at all
+  24 environment sizes, and in a clean whole run.
+- [x] (2026-12-26) `EP-M2` eligibility and special-timestamp claims: confirmed
+  at all 24 sizes; three seeded age comparisons each caught.
+- [x] (2026-12-26) `EP-M3` named examples, domains, gaps with fallbacks, the
+  `diffbehavior` procedure, and the roadmap checkbox.
+- [x] (2026-12-26) Replayed onto the fixes to the runner (1.3.1 plan, D22). The
+  spread takes `--claim` and reads no `INPUT_` variable. On the replayed code
+  `make verify-contracts` confirmed 33 claims and `make spread-contracts` with
+  one `CLAIM` qualified it at 24 sizes; CrossHair's environment and arguments
+  are unchanged, so the whole spread was not repeated.
+- [x] (2026-12-26) Replayed onto the second round of runner fixes (1.3.1
+  plan, D23). `make verify-contracts` confirmed 33 claims, and one claim was
+  spread again. What CrossHair is given is unchanged.
+- [x] (2026-12-26) The spread takes `CLAIM` from Make's command line only,
+  prints the versions, and ends on `qualified`, `REFUTED` or `NOT QUALIFIED`,
+  with the count when narrowed. An exported `CLAIM` had narrowed it silently.
+- [x] (2026-12-26) The spread is also started as a process, for a confirmed
+  claim and a counterexample, as the runner is one layer below.
+- [x] (2026-12-26) The whole `make spread-contracts` on the replayed code, at
+  `4945bff`: all 31 claim functions qualified at all 24 sizes, four searches at
+  a time, in 455 s at a load of 10 to 17, none taking more than 10.7 s. Python
+  3.14.10, CrossHair 0.0.118, Z3 5.5.0.0; status 0, last line `qualified`. This
+  includes the claims of roadmap 1.3.1.
+
+## Surprises & discoveries
+
+- The environment a search is given can decide its verdict; see the 1.3.1
+  plan. Repeated runs in one environment were therefore not evidence, and
+  `EP-M1` and `EP-M2` were judged again by the spread: all 31 targets confirmed
+  at all 24 sizes, none taking more than 10 seconds. The clean whole run
+  confirmed 33 claims in 77 s at load 18.
+- `make spread-contracts` gave the same result as the script used before it:
+  31 targets qualified at 24 sizes, in 545 s at load 21.
+
+Table: seeded faults, each run against a copy of the tree after a clean run;
+each gave a counterexample naming the claim. The runner now takes that copy as
+`--source`, and only the script, not Make, exits 1 for it.
+
+| Fault                        | Claims refuted                                           | Example |
+| ---------------------------- | -------------------------------------------------------- | ------- |
+| pressure entry `>=` to `>`   | `entry_from_80_below_95`                                 | 80.0    |
+| critical entry `>=` to `>`   | `entry_from_95`, `pressure_from_95`                      | 95.0    |
+| pressure exit `<` to `<=`    | `pressure_from_75_below_95`, `critical_from_75_below_90` | 75.0    |
+| critical exit `>=` to `>`    | `critical_from_90`                                       | 90.0    |
+| default pressure exit 75, 74 | `pressure_below_75`, `critical_below_75`                 | 74.0    |
+
+Table: each default watermark moved by one, each way, on the code at `4945bff`,
+searching `default_table_contracts` with `--source` naming the altered copy.
+All eight runs gave status 1 and `REFUTED`.
+
+| Default moved      | Claims refuted                                           | Example |
+| ------------------ | -------------------------------------------------------- | ------- |
+| pressure entry, 79 | `entry_below_80`                                         | 79.0    |
+| pressure entry, 81 | `entry_from_80_below_95`                                 | 80.0    |
+| pressure exit, 74  | `pressure_below_75`, `critical_below_75`                 | 74.0    |
+| pressure exit, 76  | `pressure_from_75_below_95`, `critical_from_75_below_90` | 75.0    |
+| critical entry, 94 | `entry_from_80_below_95`, `pressure_from_75_below_95`    | 94.0    |
+| critical entry, 96 | `entry_from_95`, `pressure_from_95`                      | 95.0    |
+| critical exit, 89  | `critical_from_75_below_90`                              | 89.0    |
+| critical exit, 91  | `critical_from_90`                                       | 90.0    |
+
+Table: seeded faults in the age comparison, run the same way. "All five" are
+the two below with the special-time claims and `eligibility_of_special_ages`.
+
+| Fault                   | Claims refuted                                                                                                                | Example      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `<` to `<=`             | `not_older_than_the_cutoff`, `endless_and_unordered_activity`, `endless_and_unordered_cutoffs`, `eligibility_of_special_ages` | `(0.0, 0.0)` |
+| `<` to `>`              | all five, `older_than_the_cutoff` among them                                                                                  | `(0.0, 1.0)` |
+| `a < b` to `not a >= b` | `endless_and_unordered_activity`, `endless_and_unordered_cutoffs`                                                             | `0.0`        |
+
+## Decision log
+
+- D1. Decision: the default table is a new harness,
+  `tests/contracts/default_table_contracts.py`, one claim for each row of the
+  table in design section 5. Rationale: the table is an oracle written
+  independently of the code, and a row has one outcome, the shape that
+  confirms. Date/Author: 2026-12-26, implementer.
+- D2. Decision: regression examples go in a new file,
+  `tests/test_contract_counterexamples.py`. Rationale: the existing modules
+  belong to other tasks. Date/Author: 2026-12-26, implementer.
+
+- D3. Decision: the approval conditions, all from the desk on 2026-12-26.
+  Each "Absent or normal" row is claimed over both `initial_mode` and
+  `transition_mode` from normal mode. Each claim states its outcome exactly
+  (`is Mode.X`), with the table's numbers written out, never read from
+  `DEFAULT_CONFIG`. A fault that moves one default watermark by one must be
+  refuted. The guide says why production cannot produce a NaN usage and points
+  to the line that computes it. A fallback for a gap names a generated test
+  that exists and covers it. Seeded faults run through the whole command, and
+  the counterexample names the intended claim.
+
+- D4. Decision: the `tests/contracts/` limit is 240 net lines. Rationale: the
+  nine default-table claims took 143, each function needing its own docstring,
+  and the eligibility and special-time claims of `EP-M2` need about 60 more.
+  The first estimate did not allow enough for docstrings. Date/Author:
+  2026-12-26, desk. Later note: D5 raised it to 280.
+- D5. Decision: claims are judged by the spread of environment sizes, not by
+  five repeated runs, and the harness limit is 280 net lines. Date/Author:
+  2026-12-26, desk.
+- D6. Decision: the spread is in the repository as
+  `scripts/spread_contracts.py` and `make spread-contracts`. Limits for it: 160
+  script lines, 130 test lines, 200 script lines in all, and 25 of
+  configuration, and three new files. It changes text in the developers' guide
+  that 1.3.1 added, to be said in the pull request. Date/Author: 2026-12-26,
+  desk.
+
+## Outcomes & retrospective
+
+The shipped thresholds are claimed row by row, age eligibility on both sides of
+its comparison and at the special times, and the eight inputs that refuted the
+seeded faults are kept as ordinary tests, five at the watermarks and three at
+the age comparison. Each was seen to fail under its fault and pass without it.
+`diffbehavior` cannot be run on the production functions directly, because
+their annotated types are imported only for type checking; the guide gives the
+wrapper it needs. Repeated runs in one environment had passed for evidence
+until claims from 1.3.1 were seen to depend on the environment; claims are now
+judged across 24 sizes, by a target this task added. On the head replayed above
+the 1.3.5 layer, at `4945bff`, `make spread-contracts` qualified all 31 targets
+at all 24 sizes, in 455 s at a load of 10 to 17.
+
+## Context and orientation
+
+The functions are in `rust_cleanup/pressure.py` (`initial_mode`,
+`transition_mode`, `mode_cutoff`, `exit_watermark`), `rust_cleanup/reclaim.py`
+(`is_eligible`), and `rust_cleanup/plans.py` (`is_recovered`). The default
+configuration is `DEFAULT_CONFIG` in `rust_cleanup/config.py`: enter pressure
+at 80, leave below 75; enter critical at 95, leave below 90. Planning computes
+a cutoff time as "now minus the mode's age", and a target is eligible when its
+last activity is strictly older.
+
+`tests/contracts/` already holds claims for watermark inclusivity and recovery
+over symbolic watermarks, for the cutoff and watermark lookups over symbolic
+values, for unknown, equal, and empty-target (`-inf`) ages, and for recovery
+including the failed-reading veto. Critical-mode retention, the mode cutoffs,
+and usage-failure recovery are therefore already claimed; this task does not
+restate them. Each claim is a function with `pre:` and `post:` docstring lines,
+listed in `MANIFEST` in `scripts/verify_contracts.py`. CrossHair skips a
+function whose annotations are imported only for type checking.
+
+## Conformance basis
+
+`docs/roadmap.md` task 1.3.2 and `docs/design-doc.md` sections 5, 6, and 9.1,
+as they stood when the plan was drafted.
+
+- `REQ-boundaries`: critical retention, entry and recovery boundaries, and
+  mode cutoffs are searched (`EP-M1`, with 1.3.1's claims).
+- `REQ-ages`: unknown and equal ages, and special timestamps (`EP-M2`).
+- `REQ-domains`: validated input domains are documented (`EP-M3`).
+- `REQ-regressions`: counterexamples are kept as named tests (`EP-M3`).
+- `REQ-diff`: `diffbehavior` is the stated check for later pure refactors
+  (`EP-M3`).
+- `REQ-gaps`: unsupported searches name a generated-test fallback (`EP-M3`).
+
+## Verification plan
+
+Invariants, each over finite usage from 0 to 100 and finite times unless stated:
+
+- `INV-default-table`: with `DEFAULT_CONFIG`, `initial_mode` and
+  `transition_mode` give the row of design section 5. Method: nine CrossHair
+  claims. Non-vacuity: each precondition is a non-empty range; a seeded fault
+  at 80, 75, 95, and 90 in turn refutes a named claim.
+- `INV-older-only`: a known activity is eligible exactly when it is strictly
+  below the cutoff. Method: two claims, one each side. Negative control: `<=`
+  for `<` refutes the upper one; `>` for `<` refutes both.
+- `INV-special-times`: activity `+inf` or NaN is never eligible, and nothing is
+  eligible before a `-inf` or NaN cutoff. Method: claims with the value named
+  in code and the other side symbolic.
+- `INV-nan-usage`: NaN usage is outside every claim's domain. The behaviour
+  today (`NORMAL` at entry, and `PRESSURE` from critical mode, a downgrade) is
+  pinned by named examples as a record, not endorsed; production computes usage
+  from integer block counts and cannot produce it.
+
+For each previous mode the table's ranges meet and cover 0 to 100 with no gap
+or overlap: absent or normal, [0, 80), [80, 95), [95, 100]; pressure, [0, 75),
+[75, 95), [95, 100]; critical, [0, 75), [75, 90), [90, 100].
+
+Axioms: those of 1.3.1, in particular that "Confirmed over all paths" is a
+statement about CrossHair's model of floats, not a proof.
+
+Regression examples: for each seeded fault's counterexample, one named pytest
+case in the new file, seen to fail under the fault and pass without it.
+
+Acceptance scenario (proposed; exercised by the runner and the new examples):
+
+```gherkin
+Feature: Boundary claims
+  Scenario: A weakened default watermark is caught
+    Given a copy of the package where pressure entry excludes its watermark
+    When the contracts are verified against that copy
+    Then a default-table claim is refuted with usage 80
+```
+
+## Plan of work
+
+All three milestones are done. The text below is the plan as approved; D5 and
+D6 record what later changed, and the guide gives `diffbehavior` a wrapper
+module, not the production functions themselves.
+
+`EP-M1`: add the default-table harness and its manifest entries; run each claim
+at all 24 environment sizes; seed the four faults with `--source`. End state:
+`make verify-contracts` confirms every required claim.
+
+`EP-M2`: add the eligibility halves and special-time claims to
+`retention_contracts.py`, qualified and faulted the same way.
+
+`EP-M3`: add the named examples; in `docs/developers-guide.md` record domains,
+special timestamps, gaps with fallbacks, and the command
+`crosshair diffbehavior --per_condition_timeout=60 old.function new.function`
+for comparing a refactored pure function with a copy of the old one, noting
+that "no differences found" is bounded evidence; tick 1.3.2.
+
+Every milestone ends with the repository gates, run one at a time:
+`make fmt check-fmt lint typecheck test markdownlint nixie audit`, then
+`make verify-contracts`.

@@ -60,7 +60,7 @@ PYLINT = $(UV_ENV) $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --
 
 .PHONY: help all atime-witness baseline audit cargo-sweep-pinned cargo-witness cargo-witness-toolchains mount-witness sweep-witness clean build lint lint-python fmt check-fmt \
         check-python-sources \
-        markdownlint nixie spelling test typecheck verify-contracts dead-code duplication install-nose lint-actions validate $(TOOLS) $(VENV_TOOLS)
+        markdownlint nixie spelling test typecheck verify-contracts spread-contracts dead-code duplication install-nose lint-actions validate $(TOOLS) $(VENV_TOOLS)
 
 .DEFAULT_GOAL := all
 # Shared build caches require sequential gates even when make receives -j.
@@ -201,6 +201,11 @@ VERIFY_ENV = $(UV_ENV) UV_PROJECT_ENVIRONMENT=.tools/verify-venv
 verify-contracts: ## Search the symbolic contracts with CrossHair
 	$(VERIFY_ENV) $(UV_GATE) prepare --group dev --python $(VERIFY_PYTHON)
 	$(VERIFY_ENV) $(UV_GATE) run --python $(VERIFY_PYTHON) -- python scripts/verify_contracts.py
+
+# Not a gate: run when a claim, the code under it or a pinned tool changes.
+spread-contracts: ## Qualify contracts at many environment sizes (make ... CLAIM=...)
+	$(VERIFY_ENV) $(UV_GATE) prepare --group dev --python $(VERIFY_PYTHON)
+	$(VERIFY_ENV) $(UV_GATE) run --python $(VERIFY_PYTHON) -- python scripts/spread_contracts.py $(if $(findstring command line,$(origin CLAIM)),$(if $(CLAIM),--claim "$(CLAIM)"))
 
 validate: ## Validate the Makefile
 	mbake validate Makefile

@@ -755,3 +755,18 @@ reason = "An import block matches by shape alone: both import the pressure funct
 [[tool.duplication_gate.allow]]
 members = ["tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "Imports and the doubled report messages match by shape: both script the same CrossHair output against different harnesses."
+[[tool.duplication_gate.allow]]
+unit = "tests/contracts/default_table_contracts.py"
+reason = "Each claim is one row of the design's table, searched on its own; the rows differ only in their numbers and outcome."
+[[tool.duplication_gate.allow]]
+unit = "tests/contracts/retention_contracts.py"
+reason = "Each claim is searched on its own; they share only the question to production and differ in precondition and outcome."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_config_and_pressure.py::test_transition_mode_obeys_all_hysteresis_boundaries", "tests/test_contract_counterexamples.py::test_the_default_table_at_a_watermark"]
+reason = "The examples are the inputs that refuted a contract, kept apart from the table test so that each names what it caught."
+[[tool.duplication_gate.allow]]
+members = ["scripts/verify_contracts.py", "scripts/spread_contracts.py"]
+reason = "Each script declares its own uv metadata, which must be in the file it describes."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_spread_contracts.py", "tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
+reason = "An import and marker block matches by shape; each module arms the same crosshair double."
