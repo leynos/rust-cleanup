@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved by the desk on 2026-12-25, with conditions)
+Status: COMPLETE (approved by the desk on 2026-12-25, with conditions)
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-2-2`. Its exclusive boundary is
 `f68e5e9`: every commit after it belongs to this task. The trials and the
@@ -132,7 +132,9 @@ under review, so the runner and its tests carry about 30% contingency.
   vacuously.
 - [x] (2026-12-26) `EP-M2` qualified contracts for the six targets, with
   budgets.
-- [ ] `EP-M3` inventory document, guides, design section 9.1, roadmap checkbox.
+- [x] (2026-12-26) `EP-M3` inventory document, guides, design section 9.1,
+  roadmap checkbox. `docs/repository-layout.md` is left as it is: a change
+  there would pass the 16-file limit.
 
 ## Surprises & discoveries
 
@@ -339,7 +341,19 @@ start was measured in a whole-module run, before D15.
 
 ## Outcomes & retrospective
 
-Not started.
+`make verify-contracts` confirms 18 required claims over the six targets and
+rejects both controls, five whole runs of five, in under a minute on a loaded
+32-core machine. The inventory covers all 48 generated properties, and a test
+keeps it complete. No production code changed and no production defect was
+found. The hosted workflow has not run: it can be dispatched only once it is on
+the default branch.
+
+Four limits were raised on the way: the runner from 300 to 540 lines, harnesses
+from 220 to 350, and other tests from 350 to 500, each because verification
+grew and the estimates left too little for docstrings and lint. Two lessons
+apply to later tasks. Qualify a claim under the conditions the runner will use:
+claims confirmed alone failed in a shared process. And read a gate's exit
+status, not a log's tail: one commit went in failing lint.
 
 ## Context and orientation
 
@@ -593,100 +607,10 @@ PYTHONPATH=<checkout>:<harness dir> crosshair check <module> \
   `cuprum>=0.1.0,<0.2`, `cmd-mox>=0.2.0,<0.3`. Both publish CPython 3.14 wheels
   for Linux; CrossHair also publishes them for macOS and Windows.
 
-## Appendix: property inventory at `a83bf20`
+## Appendices
 
-There are 43 `@given` functions and no `RuleBasedStateMachine`. "Uncovered"
-means outside what the property generates; named tests may cover some of it.
-
-Table: Existing properties, their assertions, and uncovered domains. Test files
-are under `tests/` and are named without the `test_` prefix and `.py` suffix.
-
-| File and property                                                           | Asserts                                                              | Uncovered                                                                |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `config_and_pressure`: `transition_mode_always_produces_a_valid_mode`       | Every result is a mode with a positive cutoff, over usage sequences  | Which mode; custom thresholds; usage outside 0 to 100                    |
-| `scan_roots`: `selection_is_ordered_deduplicated_and_containment_free`      | No duplicate or nested roots; exactly the outermost set              | Three fixed shapes; order unasserted; links; explicit roots; lazy `home` |
-| `state`: `state_round_trip_preserves_every_generated_identity`              | Each saved identity keeps its mode; an unsaved one has none          | Malformed or partly invalid documents; odd path characters; empty map    |
-| `pressure_cleanup`: `oldest_first_order_is_monotonic...`                    | Deletion order follows activity time                                 | Ties; unknown activity; input order; several filesystems; other modes    |
-| `unresolved_pressure_state`: `a_sweep_saves_its_mode_unless...`             | Deletions, unresolved flag, and saved mode follow the rereads        | Non-critical starts; custom thresholds; more than four targets; dry run  |
-| `fallback_rule`: `acceptance_matches_the_documented_predicate`              | Accepts exactly on the predicate; reason is a known token            | Families only as prefixes; reason order when several vetoes hold         |
-| `provenance_properties`: `revalidation_reports_the_first_differing_fact`    | Reason and match flag follow scripted facts                          | One record; scripted resolve and identity; several mismatches at once    |
-| `mount_table`: `every_escaped_mount_point_is_read_back`                     | Parsed set equals the generated mount points                         | More than six lines; fields other than the mount point                   |
-| `mount_table`: `containment_is_by_whole_path_components`                    | Containment equals component-prefix test                             | Root `/`; several points at once; the empty set                          |
-| `mount_table`: `a_cut_off_table_never_passes_as_whole`                      | A cut inside a line returns `None`                                   | Cuts at line ends assert nothing                                         |
-| `mount_table`: `arbitrary_bytes_never_raise`                                | Result is `None` or absolute points                                  | Over 200 bytes; near-valid lines are unlikely                            |
-| `lease_inspection_properties`: `where_the_bytes_are_split_never_changes...` | Parsed inodes do not depend on chunking                              | Malformed lines; over 40 entries                                         |
-| `lease_inspection_properties`: `the_answer_is_exactly_what...delivered`     | Union of inodes over all passes                                      | Failing passes                                                           |
-| `lease_inspection_properties`: `the_answer_is_none_exactly_when...`         | `None` exactly when some pass fails                                  | The content of a successful answer                                       |
-| `lease_inspection_properties`: `a_table_that_shrinks_after...`              | A shrinking table loses and invents nothing                          | Growth; change within one read                                           |
-| `lease_identity`: `lease_units_cover_every_ancestor...`                     | Targets and ancestors, once each, byte order, input-order free       | Links; odd names; paths that exist                                       |
-| `lease_identity`: `reclaim_unit_is_the_outermost_generated_marker`          | Result is the outermost shaped ancestor                              | Ancestors above the temporary root; links; unreadable directories        |
-| `lease_registry_properties`: `generated_acquisitions_match...`              | Lock table agrees with a holder model                                | One unit; no other processes; over 12 operations                         |
-| `lease_unleased_properties`: `a_start_holds_shared_locks_or_nothing`        | Busy keeps nothing; acquired holds every tree shared                 | Waiting on an exclusive holder; races; descriptor limits                 |
-| `cargo_command`: `the_parser_agrees_with_the_reference`                     | Subcommand and `-C` readings match a reference, or both refuse       | Long options; over four words; `--`                                      |
-| `cargo_config_option_properties`: `the_highest_source_wins...`              | Target directory precedence; `--config` never narrows the lease      | Build directory separately; several configuration files; relative forms  |
-| `cli_arguments`: `a_percentage_is_accepted_exactly_when...`                 | The option accepts what `int` accepts                                | Range and cross-option checks; other options                             |
-| `path_matching`: `ownership_matches_the_replaced_rule`                      | Detector answers as the earlier rule did                             | An oracle of equivalence, not of correctness; fixed tree                 |
-| `proc_exit`: `one_thread_that_may_still_run_keeps_it_uncertain`             | Uncertain unless every other thread has ended                        | Leader variation; unreadable records; over five threads                  |
-| `proc_exit_races`: `a_departure_never_hides_a_thread...`                    | Verdict follows what was seen ending                                 | Arrivals; reused IDs; departures at other instants                       |
-| `proc_exit_retry_properties`: `without_memory_only_the_threads_decide`      | `ENDED` exactly when every thread has, whatever `cwd` reads          | Unreadable records; races; memory present; over six threads              |
-| `proc_exit_retry_properties`: `retries_only_drop_processes_and_stop...`     | Fixed pauses, subset and order kept, report counts, no early give-up | A raising look; over six processes; real time                            |
-| `combined_properties`: `lock_shortfall_over_generated_profiles`             | Missing outranks unlisted; conditional locks change nothing          | Lock sets other than those the strategy draws                            |
-| `combined_properties`: `eligibility_boundary_and_monotonicity`              | Age at the limit is eligible; a newer use never helps                | Several evidence pairs; non-finite times; future times                   |
-| `combined_properties`: `last_use_is_the_latest_of_all_the_evidence`         | `last_used` is the maximum                                           | No evidence; non-integer times                                           |
-| `combined_properties`: `plan_never_holds_a_group_under_a_whole_target`      | Construction fails exactly on nesting                                | Several filesystems; names beyond `a`, `ab`, `b`                         |
-| `combined_properties`: `counts_are_derived_from_dispositions`               | Counts equal a direct tally                                          | Duplicate identities; over eight records                                 |
-| `harness_removal_properties`: `removal_keeps_its_invariants`                | Changed files survive; outputs first; shared fingerprints refused    | Two intruders; change inside a group's window                            |
-| `removal_properties`: `only_a_complete_marker_under_the_prefix_is_ours`     | Holding exactly on prefix and marker bytes                           | Links; unreadable markers                                                |
-| `removal_properties`: `a_removal_stopped_anywhere_can_be_finished`          | Entries whole or absent; syncs precede deletion; rerun finishes      | Two stops; real power loss                                               |
-| `removal_properties`: `making_room_leaves_any_generated_output_whole`       | `OUT_DIR` unchanged, fingerprint removed                             | Links; files other than the generated ones                               |
-| `removal_properties`: `the_leftover_sweep_takes_only_what_is_recognized`    | Unmarked kept; mounts keep all; recognized leftovers finished        | Concurrent change; several scan roots                                    |
-| `statsd_endpoint`: `any_valid_port_and_colon_free_host_constructs`          | Values are stored unchanged                                          | Hosts with colons; control characters                                    |
-| `statsd_endpoint`: `any_port_outside_the_range_is_rejected`                 | Raises `ValueError`                                                  | Non-integer ports                                                        |
-| `statsd_endpoint`: `a_bare_host_round_trips_through_the_parser`             | `collector:<port>` parses back                                       | Other hosts; bracketed addresses; malformed text                         |
-| `statsd_lines`: `render_never_emits_a_negative_or_oversized_counter`        | A counter is written exactly when in range                           | The `deleted` field only                                                 |
-| `statsd_lines`: `render_never_emits_a_non_finite_timer`                     | A timer is written exactly when finite and in range                  | Non-float values                                                         |
-| `statsd_lines`: `an_out_of_vocabulary_label_is_always_replaced_by_unset`    | Unknown `outcome` and `mode` become the sentinel                     | `dry_run`; empty or non-string labels                                    |
-
-No existing property searches custom thresholds, asserts the hysteresis table,
-or reaches `exit_watermark`, `is_eligible` with `None` or `-inf`, or
-`is_recovered` directly. Those are the gaps 1.3.2 and 1.3.3 work on.
-
-## Appendix: what mutation testing says about the inventory
-
-A sample of 223 mutants of `roots.py` and `statsd_lines.py` (mutmut 3.10.0,
-whole test suite, 2026-12-25) left 25 survivors. A survivor is a changed
-program that no selected test rejected. Each was classified by reading the
-change; the cases marked as trialled were also run.
-
-Table: Surviving mutants by cause. Numbers are mutmut's mutant numbers.
-
-| Survivors                                               | Count | Class                 | Reason                                                                     |
-| ------------------------------------------------------- | ----- | --------------------- | -------------------------------------------------------------------------- |
-| `_resolve` 1                                            | 1     | Equivalent            | `strict=None` behaves as `strict=False`                                    |
-| `_format_number` 8, 9, 13, 18, 19                       | 5     | Equivalent            | `repr` of a float has no `E` or `X` and always has a point or exponent     |
-| `_label_value` 11, 13                                   | 2     | Equivalent            | The default vocabulary is unreachable: only `outcome` and `mode` get there |
-| `_classify` 15 to 21                                    | 7     | Unreachable on 3.14   | All in the `RuntimeError` branch (trialled: no such exception)             |
-| `_candidate_roots` 3, 6, 16; `select_scan_roots` 15, 18 | 5     | Equivalent to callers | They change `builtin` on nested skips; only absent roots consult it        |
-| `_field_line` 1 (`or` to `and`)                         | 1     | Gap                   | No test sends a numeric field outside the vocabulary                       |
-| `_bounded_number` 9 (`<=` to `<`)                       | 1     | Gap                   | No test sends exactly `10**12`                                             |
-| `_format_number` 3, 10                                  | 2     | Gap                   | No test checks the written text of a float with over six decimals          |
-| `_candidate_roots` 9                                    | 1     | Gap                   | No test selects default roots with `home` as a function, as the CLI does   |
-
-So 5 survivors are gaps, 13 are equivalent (5 of them only as far as current
-callers go: `SkippedRoot.builtin` is a documented attribute that a direct
-assertion would pin), and 7 are in code that cannot run.
-
-For the properties:
-
-- `render_never_emits_a_negative_or_oversized_counter` draws `st.integers()`,
-  which is unlikely to hit the bound. Add `@example(10**12)` and
-  `@example(10**12 + 1)`.
-- `render_never_emits_a_non_finite_timer` asserts that a line is written, not
-  what it says. Assert that the written number reads back as the input.
-- No property varies the field name, so nothing states that an unknown numeric
-  field is dropped. This is the most serious gap: that rule stops a forged
-  record widening the series. It belongs to 1.3.4.
-- The `home` gap is in no property's domain; an example test is enough.
+The property inventory and the classification of surviving mutants moved to
+`docs/verification-inventory.md` in `EP-M3`.
 
 ## Revision note
 
@@ -698,3 +622,5 @@ For the properties:
   Tolerances rose to 16 files, 40 lines, and three lock packages.
 - 2026-12-25: `EP-M1` done. The runner is two modules with a 450-line limit
   (D8); harness lint exemptions recorded (D9).
+- 2026-12-26: replayed onto `roadmap-1-2-2`; `EP-M2` and `EP-M3` done. One
+  CrossHair process per target (D15); limits raised (D14).
