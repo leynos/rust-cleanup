@@ -172,7 +172,10 @@ against the base after the replay.
   first review repaired. `artefact_preview.py`, 297 lines; `sweep.py` 392;
   fourteen planted faults caught three times in three. The preview is carried
   on the outcome and nothing prints it yet.
-- [ ] EP-M3: output, the real-run notice, and help.
+- [ ] EP-M3: output, the real-run notice, and help. Done: the notice and the
+      help
+  texts, which promise the preview that the output step still has to print.
+  Left: the output, which needs `render.shown` in the base.
 - [ ] EP-M4: measurement, documents, roadmap.
 
 ## Surprises & discoveries
