@@ -60,6 +60,11 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESSES = ROOT / "tests" / "contracts"
 # CPU seconds, so a slower machine explores as much as a faster one in the end.
 PER_CONDITION = 60
+# Z3's limit on each query is wall-clock, unlike CrossHair's other budgets, and
+# is half of this value. The default, the square root of PER_CONDITION, gives a
+# query under four seconds, which a loaded machine can spend. A margin, not a
+# cure: a query can still run out of time and leave its claim unconfirmed.
+PER_PATH = 30
 _BUDGET = f"--per_condition_timeout={PER_CONDITION}"
 CROSSHAIR = Program("crosshair")
 CATALOGUE = ProgramCatalogue(
@@ -192,7 +197,8 @@ def _search(
         tuple[int, str, str]
             Exit status, standard output, and standard error.
         """
-        arguments = ("check", *options, "--analysis_kind=PEP316", name)
+        limit = f"--per_path_timeout={PER_PATH}"
+        arguments = ("check", *options, limit, "--analysis_kind=PEP316", name)
         return _crosshair(arguments, context, deadline)
 
     status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
@@ -290,7 +296,7 @@ def run(
     )
     print(f"Python {sys.version.split()[0]} {versions}")
     print(
-        f"per condition {PER_CONDITION} CPU s; "
+        f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
         f"wall clock: module {module_limit} s, run {run_limit} s"
     )
     outcome = verify(chosen, Limits(module_limit, run_limit), source.resolve())
