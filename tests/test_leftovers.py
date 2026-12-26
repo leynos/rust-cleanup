@@ -2,7 +2,6 @@
 
 import errno
 import os
-import typing as typ
 from pathlib import Path
 
 import pytest
@@ -26,9 +25,6 @@ from rust_cleanup.leftovers import (
     may_take_emptied_target,
 )
 from rust_cleanup.removal import delete_directory
-
-if typ.TYPE_CHECKING:
-    import collections.abc as cabc
 
 RECENT = 9999.0
 
@@ -186,26 +182,26 @@ def test_an_unreadable_marker_is_a_failure_of_its_own(
     """A holding directory that cannot be read is not called replaced."""
     target = _stopped(tmp_path, monkeypatch, "rename", 3)
     (holding,) = held(target)
-    real = typ.cast("cabc.Callable[..., typ.IO[bytes]]", Path.open)
+    real = os.open
 
-    def refuse(path: Path, *args: str) -> typ.IO[bytes]:
-        """Refuse to read a marker.
+    def refuse(path: Path, flags: int, *rest: int, **named: int) -> int:
+        """Refuse to open a marker.
 
         Returns
         -------
-        typing.IO[bytes]
-            Any other file.
+        int
+            Any other file's descriptor.
 
         Raises
         ------
         PermissionError
             For a marker.
         """
-        if path.name == MARKER_NAME:
+        if Path(path).name == MARKER_NAME:
             raise PermissionError(errno.EACCES, "unreadable")
-        return real(path, *args)
+        return real(path, flags, *rest, **named)
 
-    monkeypatch.setattr(Path, "open", refuse)
+    monkeypatch.setattr(os, "open", refuse)
 
     finished = finish_leftovers(leftover_request(tmp_path, holding))
 

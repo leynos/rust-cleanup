@@ -110,12 +110,16 @@ class ReadNotices(typ.NamedTuple):
     unread: cabc.Callable[[Path], object]
 
 
+def unheeded(*_: object) -> None:
+    """Take no notice of what reading a file cost."""
+
+
 # For a caller that has nothing to report either way.
-DISCARD = ReadNotices(renewed=lambda: None, unread=lambda _path: None)
+DISCARD = ReadNotices(renewed=unheeded, unread=unheeded)
 
 
 class UnreadEvidence:
-    """Gather, over one sweep, the records of each target that went unread.
+    """Gather, over one sweep, each target's files of evidence that went unread.
 
     Examples
     --------
@@ -124,7 +128,7 @@ class UnreadEvidence:
     >>> found(Path("t"), Path("t/a"))
     >>> found(Path("t"), Path("t/a"))
     >>> found.warn_of_unread(print)
-    Warning: could not read 1 fingerprint record(s) under t; they are no evidence
+    Warning: could not read 1 file(s) of Cargo output under t; they are no evidence
     """
 
     def __init__(self) -> None:
@@ -132,22 +136,20 @@ class UnreadEvidence:
         self._missed: dict[Path, set[Path]] = {}
 
     def __call__(self, target: Path, record: Path) -> None:
-        """Note that ``record`` of ``target`` could not be read."""
+        """Note that ``record``, a file of ``target`` could not be read."""
         self._missed.setdefault(target, set()).add(record)
 
     def warn_of_unread(self, warn: cabc.Callable[[str], object]) -> None:
-        """Warn once for each target, with how many of its records went unread."""
+        """Warn once for each target, with how many of its files went unread."""
         for target, records in sorted(self._missed.items()):
             warn(
-                f"Warning: could not read {len(records)} fingerprint record(s) "
+                f"Warning: could not read {len(records)} file(s) of Cargo output "
                 f"under {target}; they are no evidence"
             )
 
 
 @contextlib.contextmanager
-def opened_regular(
-    path: Path, notices: ReadNotices | None = None
-) -> cabc.Generator[int | None]:
+def opened_regular(path: Path, notices: ReadNotices) -> cabc.Generator[int | None]:
     """Open ``path`` as a bounded, no-follow regular-file descriptor.
 
     A link, an absent entry, a special file, or an unreadable file all yield
@@ -158,9 +160,9 @@ def opened_regular(
     ----------
     path : pathlib.Path
         File whose descriptor is opened.
-    notices : ReadNotices | None, default=None
-        Given to ask that reading leave the access time alone, and to hear what
-        that cost; see :func:`open_without_renewal`.
+    notices : ReadNotices
+        Told what leaving the access time alone cost, and of a file not read;
+        see :func:`open_read`.
 
     Yields
     ------
@@ -168,9 +170,9 @@ def opened_regular(
         A read-only descriptor for a regular file, or ``None``.
     """
     try:
-        descriptor = _open_read(path, notices)
+        descriptor = open_read(path, notices.renewed)
     except OSError:
-        _miss(path, notices)
+        notices.unread(path)
         yield None
         return
     try:
@@ -179,7 +181,7 @@ def opened_regular(
         except OSError:
             # An inspection failure is an unreadable entry, not an exception:
             # every caller treats ``None`` as absent evidence.
-            _miss(path, notices)
+            notices.unread(path)
             is_regular = False
         yield descriptor if is_regular else None
     finally:
@@ -200,6 +202,14 @@ def open_without_renewal(
     had a past time, but can bring a future one back, so its group can age out
     sooner.
 
+    Parameters
+    ----------
+    path : pathlib.Path
+        File to open; a link is not followed.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        Called when the kernel refuses the flag. A caller to whom the time
+        means nothing passes :func:`unheeded`.
+
     Returns
     -------
     int
@@ -219,14 +229,16 @@ def open_without_renewal(
     return os.open(path, flags)
 
 
-def _miss(path: Path, notices: ReadNotices | None) -> None:
-    """Tell a caller who asked that ``path`` could not be read."""
-    if notices is not None:
-        notices.unread(path)
+def open_read(path: Path, on_atime_renewed: cabc.Callable[[], object]) -> int:
+    """Open a file for reading without renewing its access time.
 
-
-def _open_read(path: Path, notices: ReadNotices | None) -> int:
-    """Open a file for reading, by the strategy the caller asked for.
+    Parameters
+    ----------
+    path : pathlib.Path
+        File to open; a link is not followed.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        Called when the kernel refuses that. A caller to whom the time means
+        nothing passes :func:`unheeded`.
 
     Returns
     -------
@@ -239,15 +251,13 @@ def _open_read(path: Path, notices: ReadNotices | None) -> int:
         If the file cannot be opened.
     """  # ruff: ignore[extraneous-docstring-exception] - os.open raises it.
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    if notices is None:
-        return os.open(path, flags)
-    return open_without_renewal(path, flags, notices.renewed)
+    return open_without_renewal(path, flags, on_atime_renewed)
 
 
 def read_prefix(
     path: Path,
     limit: int,
-    notices: ReadNotices | None = None,
+    notices: ReadNotices,
 ) -> bytes | None:
     """Read at most ``limit`` bytes from a regular file without following links.
 
@@ -257,7 +267,7 @@ def read_prefix(
         File whose opening bytes are read.
     limit : int
         Maximum number of bytes to read.
-    notices : ReadNotices | None, default=None
+    notices : ReadNotices
         As for :func:`opened_regular`.
 
     Returns
@@ -273,7 +283,7 @@ def read_prefix(
         try:
             return _read_at_most(descriptor, limit)
         except OSError:
-            _miss(path, notices)
+            notices.unread(path)
             return None
 
 
