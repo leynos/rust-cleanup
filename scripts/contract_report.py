@@ -13,6 +13,8 @@ listing, reports and verdict use the same line numbers from
 import dataclasses
 import enum
 import re
+import sys
+from importlib import metadata
 from pathlib import Path
 
 from scripts.contract_source import Expect, ParsedHarness, UnverifiedError
@@ -235,3 +237,17 @@ def render(claims: tuple[Claim, ...]) -> list[str]:
         if claim.verdict is Verdict.REFUTED:
             lines.append(f"    {claim.said}")
     return lines
+
+
+def versions() -> str:
+    """Name what a verdict depends on: the interpreter and the two tools.
+
+    Returns
+    -------
+    str
+        One line of versions.
+    """
+    tools = " ".join(
+        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
+    )
+    return f"Python {sys.version.split()[0]} {tools}"

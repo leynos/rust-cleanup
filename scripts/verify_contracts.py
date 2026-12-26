@@ -30,7 +30,6 @@ import functools
 import os
 import sys
 import tempfile
-from importlib import metadata
 from pathlib import Path
 
 import cyclopts
@@ -48,6 +47,7 @@ from scripts.contract_report import (
     judge,
     read_report,
     render,
+    versions,
 )
 from scripts.contract_source import (
     Expect,
@@ -350,11 +350,8 @@ def _header(limits: Limits) -> str:
     str
         The interpreter and tool versions, and the budgets.
     """
-    versions = " ".join(
-        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
-    )
     return (
-        f"Python {sys.version.split()[0]} {versions}\n"
+        f"{versions()}\n"
         f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
         f"wall clock: module {limits.module} s, run {limits.run} s"
     )
