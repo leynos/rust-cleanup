@@ -125,6 +125,12 @@ about 30% contingency.
   of 3 times; without examples, 6 of 6 for every `EP-M2` property fault and for
   the two scaling faults, except the renderer's strict upper bound, 2 of 6. Net
   test lines: 616.
+- [x] (2026-12-26) Replayed onto the 1.3.3 branch at `fefbda5` with no
+  conflict. The duplication gate then matched the configuration property's
+  imports against `test_scan_root_properties.py`, so it now imports
+  `TemporaryDirectory` by name; no exception was added. All eight gates pass,
+  1,998 passed and 513 skipped on four workers, and the six configuration and
+  state faults were each caught 3 of 3 times again.
 
 ## Surprises & discoveries
 
@@ -453,3 +459,5 @@ No new interface or dependency.
 - 2026-12-26: completed. Recorded results, outcomes and inventory rows.
 - 2026-12-26: review follow-up. Stronger refusal property, explicit alphabets,
   and the test limit raised (D7). No milestone changed.
+- 2026-12-26: replayed onto 1.3.3; the comparison base and acceptance diff
+  changed to match. No milestone changed.
