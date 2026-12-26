@@ -46,7 +46,7 @@ def _is_relevant(parts: list[str]) -> bool:
     )
 
 
-def _file_type(mode: int) -> FileType:
+def file_type(mode: int) -> FileType:
     """Name what an ``lstat`` mode says an entry is.
 
     Returns
@@ -106,7 +106,7 @@ class ArtefactCollector:
                 self.members.append(
                     Member(
                         relative,
-                        _file_type(status.st_mode),
+                        file_type(status.st_mode),
                         status.st_dev,
                         status.st_ino,
                         status.st_size,
