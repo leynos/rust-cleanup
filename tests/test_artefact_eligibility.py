@@ -238,17 +238,22 @@ def test_a_listing_that_no_walk_filled_gives_no_group() -> None:
     assert found.unavailable is Reason.INVENTORY_UNAVAILABLE, found
 
 
-def test_entries_beyond_the_bound_are_counted() -> None:
-    """A target of orphans keeps only so many of their names."""
+@pytest.mark.parametrize(
+    "entries",
+    [inventories.MAX_TARGET_PRESERVED, inventories.MAX_TARGET_PRESERVED + 1],
+)
+def test_entries_beyond_the_bound_are_still_counted(entries: int) -> None:
+    """A target lists only so many names, and counts every one by reason."""
     records = _records()
-    extra = 6
-    for number in range(inventories.MAX_TARGET_PRESERVED + extra):
+    records.add(f"debug/deps/libz-{'f' * 16}.rlib")
+    for number in range(entries - 1):
         records.add(f"debug/deps/stray{number:03}")
 
     found = trees.assembled(trees.collected(records))
 
-    assert len(found.preserved) == inventories.MAX_TARGET_PRESERVED, "listed"
-    assert found.preserved_omitted == extra, found.preserved_omitted
+    assert len(found.preserved) == min(entries, 64), "the bound is 64"
+    counted = {Reason.ORPHAN_ENTRY: 1, Reason.UNRECOGNIZED_NAME: entries - 1}
+    assert dict(found.preserved_entries) == counted, found.preserved_entries
 
 
 def test_the_classifier_says_where_the_mount_is(tmp_path: Path) -> None:
