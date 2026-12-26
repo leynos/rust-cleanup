@@ -15,6 +15,7 @@ from pathlib import Path
 
 import mount_entry
 import pytest
+from cargo_fixture_support import write_incremental_session
 from ext4_support import requires_git
 from fallback_support import partial_target
 from git_repo_support import init_repository
@@ -201,6 +202,20 @@ def test_another_error_is_not_retried(
     assert _checked(candidate) == (fallback.OMIT_FALLBACK_FAMILIES, set()), (
         "the record was read some other way"
     )
+    assert asked, "nothing was refused"
+
+
+@requires_git
+def test_another_error_leaves_the_other_evidence_to_admit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unread record does not decline a target that has enough without it."""
+    _repository, candidate = _admitted(tmp_path)
+    write_incremental_session(candidate / "debug")
+    asked: list[Path] = []
+    monkeypatch.setattr(os, "open", _open_refusing(errno.EACCES, asked))
+
+    assert _checked(candidate) == (None, set()), "not admitted on the rest"
     assert asked, "nothing was refused"
 
 
