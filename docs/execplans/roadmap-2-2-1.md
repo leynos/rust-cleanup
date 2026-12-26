@@ -110,8 +110,15 @@ row for each. Taken under the desk's rule for up to 20% over on files.
 2026-12-26: the pull request review needs more of the parser than its limit of
 390 lines holds, and lint stops any module at 400. The desk granted a new
 module, `rust_cleanup/cli_converters.py`, with a limit of 120; the last two
-rows of Table 1 record it. It was moved there first, with no change of
-behaviour.
+rows of Table 1 record it. The percentage converter was moved there first, with
+no change of behaviour. The fix then took `tests/test_cli_artefacts.py` to 265
+lines, over its 260, under the desk's rule for up to 20% over on test lines.
+
+2026-12-26, interface tolerance: the desk approved two public names,
+`artefact_config.age_in_days` and a way to give the loader its values, approved
+as `PolicyOverrides.as_mapping`. That method became the function
+`cli_arguments.loader_values`, because the dead-code check reports the method
+as unused. The new module also offers `Percent`, `ArtefactAge` and `Switch`.
 
 - Scope: a change to any file not in Table 1 (other than this plan) needs
   approval.
@@ -158,21 +165,21 @@ behaviour.
   new tests failed first. The duplication gate matched the import block of the
   new module against `config.py`, so it imports `artefact_contracts` as a
   module; no exception was added.
-- [x] (2026-12-26) Added by the desk before EP-M2: an integer of more than
-  4,300 digits under any key was a traceback with exit 1, because `tomllib`
-  raises `ValueError`. `_load_toml` now catches it (1 net production line;
-  `tests/test_cli_config_errors.py`, seen to fail first on a retention, a
-  `[scan]`, and an unknown key). This changes behaviour for existing settings:
-  a crash becomes the configuration error. Nothing that loads changes. It goes
-  in the pull request body under its own heading.
+- [x] (2026-12-26) Added by the desk before EP-M2: a decimal integer longer
+  than Python converts (4,300 digits by default) under any key was a traceback
+  with exit 1, because `tomllib` raises `ValueError`. `_load_toml` now catches
+  it (1 net production line; `tests/test_cli_config_errors.py`, seen to fail
+  first on a retention, a `[scan]`, and an unknown key). This changes behaviour
+  for existing settings: a crash becomes the configuration error. Nothing that
+  loads changes. It goes in the pull request body under its own heading.
 - [x] (2026-12-26) EP-M2: command-line switches, help, and behaviour tests.
   Against the previous parser 22 of the 31 new command tests failed. Eight
   planted faults were each caught 3 of 3 times: a day of 3,600 seconds; hours
   accepted as an artefact age; a default that follows the mode cutoff; the file
   outranking `--no-artefacts`; the file unchecked when the command line gives
   the age; a configuration error that lets the sweep run; no upper bound; and
-  old files removed from kept targets. A switch repeated with and without a
-  value keeps the last, as other repeated options do.
+  old files removed from kept targets. A switch may be repeated; an explicit
+  `=false` anywhere is refused (D4).
 - [x] (2026-12-26) EP-M3: users' guide, design §11.3, developers' guide, policy
   file, and example.
 - [x] (2026-12-26) EP-M4: replayed onto `ace1a16` with no conflict; the range
@@ -183,6 +190,10 @@ behaviour.
   each caught 3 of 3 times. The new precedence property first caught the file
   outranking `--no-artefacts` only 2 of 3 times, so the value the command line
   shadows is now always the opposite one.
+- [x] (2026-12-26) Pull request review: repeated `--artefact-stale-after`
+  values are each checked, and `=false` or `=none` among repeated switches is
+  refused. Seven new cases failed first. `--artefacts=none` had been read as
+  "not given".
 
 ## Surprises & discoveries
 
@@ -193,9 +204,14 @@ behaviour.
   no negative form, and returns `False`. Evidence: a probe against the locked
   Cyclopts; the same probe gave `True, True` for both switches together.
   Impact: the parser must decide both cases itself (D3, D4).
-- Observation: a duration with more than 4,300 digits raised `ValueError`, not
-  `ConfigError`, so the command printed a traceback and exited 1. Evidence:
-  `parse_duration("1" * 5000 + "s")`. Impact: D6.
+- Observation: Cyclopts drops all but the last occurrence of a flag before any
+  converter or validator runs, and reads `--flag=none` of an optional boolean
+  as not given. Evidence: `--artefacts=false --artefacts` gave `True`. Impact:
+  D15.
+- Observation: a decimal duration longer than Python converts (4,300 digits by
+  default) raised `ValueError`, not `ConfigError`, so the command printed a
+  traceback and exited 1. Evidence: `parse_duration("1" * 5000 + "s")`. Impact:
+  D6.
 - Observation: the file also accepts a bare positive integer, meaning seconds,
   for the mode `stale_after` settings, although the users' guide asks for a
   suffix. Evidence: `duration_or_seconds`. Impact: unchanged for those; refused
@@ -234,9 +250,10 @@ D1 to D8 were approved with the plan. D9 to D14 are the desk's conditions.
   options, where the last wins. Date/Author: 2026-12-26, journeyman.
 - D4. Decision: an explicit value, `--artefacts=false` or
   `--no-artefacts=false`, is a usage error that names the two switches; `=true`
-  is the same as the bare switch. Rationale: a reader cannot tell whether
-  `--artefacts=false` means "off" or "not given", and a wrong guess here is
-  about deletion. Date/Author: 2026-12-26, journeyman.
+  is the same as the bare switch. The rule holds wherever the value stands
+  among repeated switches, and covers `=none`. Rationale: a reader cannot tell
+  whether `--artefacts=false` means "off" or "not given", and a wrong guess
+  here is about deletion. Date/Author: 2026-12-26, journeyman.
 - D5. Decision: `d` is accepted by every duration setting, not only the
   artefact age. Rationale: one grammar is easier to explain than a unit that
   works in one place; design §11.3 extends the parser itself; no input that
@@ -281,13 +298,26 @@ D1 to D8 were approved with the plan. D9 to D14 are the desk's conditions.
 - D14. Decision: a setting other than a duration that accepts an over-long
   integer in the same way is reported to the desk, not fixed here. Date/Author:
   2026-12-26, desk.
+- D15. Decision: every occurrence of `--artefact-stale-after` must be valid, and
+  among valid ones the last wins. The parser checks the earlier ones and the
+  loader checks the last, so a single bad value reads as it did. The switches
+  are declared as lists, which is how Cyclopts keeps every occurrence; the
+  parser does not read the argument vector itself. Rationale: a value that is
+  refused when given alone must not pass because another follows it.
+  Date/Author: 2026-12-26, desk (rules); journeyman (method).
+- Known, not changed here: an earlier occurrence of `--normal-stale-after`,
+  `--pressure-stale-after` or `--critical-stale-after` is dropped unchecked,
+  and the four percentage options check the 0 to 100 and enter or exit rules on
+  the last occurrence only. This is how released versions behave; the question
+  is with the user.
 
 ## Outcomes & retrospective
 
 The settings are accepted, checked, and documented, and have no effect until
-partial cleanup lands. Production and test files stayed within Table 1's
-limits. One behaviour of existing settings changed: an integer too long to read
-is a configuration error and no longer a traceback.
+partial cleanup lands. Files stayed within Table 1's limits until the pull
+request review, whose two overruns are dated under `Tolerances`. One behaviour
+of existing settings changed: an integer too long to read is a configuration
+error and no longer a traceback.
 
 ## Context and orientation
 
@@ -308,7 +338,7 @@ Paths are relative to the repository root.
   for a table with its own module.
 - `rust_cleanup/cli_arguments.py` owns the Cyclopts grammar. Each field of
   `PolicyOverrides` is named after its option, `None` means "not given", and
-  `rust_cleanup/cli.py` passes the fields to `load_config` by name. Any field
+  `rust_cleanup/cli.py` passes `loader_values()` to `load_config`. Any field
   that is not `None` conflicts with `--trust-output`, so the switches default to
   `None`, not `False`.
 - `rust_cleanup/artefact_contracts.py` defines `ArtefactPolicy` and
@@ -517,9 +547,13 @@ def artefact_policy(
 ) -> ArtefactPolicy: ...
 
 # rust_cleanup/cli_arguments.py, new PolicyOverrides fields
-artefacts: bool | None
-no_artefacts: bool | None
+artefacts: list[bool] | None
+no_artefacts: list[bool] | None
 artefact_stale_after: str | None
+def loader_values(overrides: PolicyOverrides) -> dict[str, object]: ...
+
+# rust_cleanup/artefact_config.py
+def age_in_days(value: object, name: str) -> int: ...
 ```
 
 `config_values.py` offers the five helpers named in EP-M0.

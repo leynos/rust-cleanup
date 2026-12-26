@@ -11,7 +11,8 @@ launcher does not pay for Cyclopts.
 The grammar follows the one argparse offered, apart from the deliberate changes
 ADR 005 lists: the same option names and short forms, positional paths, ``--``
 ending the options, ``--name=value``, bundled short flags, a repeated scalar
-option keeping its last value (with every occurrence still checked), and
+option keeping its last value (numbers, flags and the artefact age checked
+at every occurrence), and
 repeated ``--trust-output`` keeping every path. Cyclopts' own additions that
 would add to that grammar are switched off: there is no ``--version`` flag, no
 ``--no-<flag>`` negation, and no environment-variable configuration.
@@ -28,7 +29,7 @@ from pathlib import Path  # ruff: ignore[typing-only-standard-library-import] - 
 import cyclopts
 from cyclopts import App, Parameter
 
-from rust_cleanup.cli_converters import Percent  # ruff: ignore[typing-only-first-party-import] - Cyclopts reads the annotations at run time.
+from rust_cleanup.cli_converters import ArtefactAge, Percent, Switch  # ruff: ignore[typing-only-first-party-import] - Cyclopts reads the annotations at run time.
 
 USAGE_ERROR_STATUS = 2
 
@@ -107,10 +108,12 @@ class PolicyOverrides:
         Used-capacity percentage that recovers from critical mode.
     critical_stale_after : str | None
         Critical-mode inactivity cutoff, for example ``2m``.
-    artefacts : bool | None
-        ``True`` when ``--artefacts`` was given.
-    no_artefacts : bool | None
-        ``True`` when ``--no-artefacts`` was given.
+    artefacts : list[bool] | None
+        One value for each ``--artefacts``. The switches are lists because
+        Cyclopts keeps only the last occurrence of a plain flag, which would
+        hide an earlier ``=false``.
+    no_artefacts : list[bool] | None
+        One value for each ``--no-artefacts``.
     artefact_stale_after : str | None
         Artefact age limit in whole days, for example ``7d``.
     """
@@ -150,37 +153,56 @@ class PolicyOverrides:
         ),
     ] = None
     artefacts: typ.Annotated[
-        bool | None,
+        Switch,
         Parameter(
             help=(
                 "Allow removal of old build artefacts from targets that are kept "
                 "(default). No effect yet in this release"
-            ),
-            negative=(),
-            show_default=False,
+            )
         ),
     ] = None
     no_artefacts: typ.Annotated[
-        bool | None,
+        Switch,
         Parameter(
             help=(
                 "Remove only whole targets; overrides the configuration file. "
                 "No effect yet in this release"
-            ),
-            negative=(),
-            show_default=False,
+            )
         ),
     ] = None
     artefact_stale_after: typ.Annotated[
-        str | None,
+        ArtefactAge,
         Parameter(
             help=(
                 "Whole days after which a build artefact counts as old, for "
                 "example 7d. No effect yet in this release"
-            ),
-            metavar="DURATION",
+            )
         ),
     ] = None
+
+
+def loader_values(overrides: PolicyOverrides) -> dict[str, object]:
+    """Give the policy options as the configuration loader takes them.
+
+    Parameters
+    ----------
+    overrides : PolicyOverrides
+        The options as parsed.
+
+    Returns
+    -------
+    dict[str, object]
+        Every field by name, a given switch as ``True``.
+
+    Examples
+    --------
+    >>> loader_values(PolicyOverrides(artefacts=[True, True]))["artefacts"]
+    True
+    """
+    values = dataclasses.asdict(overrides)
+    for name in ("artefacts", "no_artefacts"):
+        values[name] = True if values[name] else None
+    return values
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -271,7 +293,7 @@ def _switch_error(overrides: PolicyOverrides) -> str | None:
         The usage error, or ``None`` when the switches are clear.
     """
     switches = (overrides.artefacts, overrides.no_artefacts)
-    if False in switches:
+    if any(False in (given or ()) for given in switches):
         return "--artefacts and --no-artefacts take no value; give the switch alone"
     if all(switches):
         return "--artefacts and --no-artefacts cannot be used together"
