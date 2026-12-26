@@ -311,7 +311,7 @@ def test_a_target_read_normally_is_not_examined(
 def test_a_mount_without_access_times_is_named_in_no_event(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The preview names it for a person; telemetry carries no path."""
+    """Only the table says ``noatime``; the mount is named, in no event."""
     _group(_target(tmp_path, "one"))
     table = tmp_path / "mountinfo"
     lines = Path("/proc/self/mountinfo").read_bytes()
@@ -321,11 +321,13 @@ def test_a_mount_without_access_times_is_named_in_no_event(
 
     preview = _preview(tmp_path, events=EventEmitter(sink=sink))
 
-    assert [reason for _, reason in preview.disabled_mounts] == [
-        next(iter(preview.preserved))
-    ], preview
-    point, _ = preview.disabled_mounts[0]
-    assert point.is_absolute(), point
+    points = [Path(os.fsdecode(line.split()[4])) for line in lines.splitlines()]
+    above = [point for point in points if tmp_path.resolve().is_relative_to(point)]
+    holding = max(above, key=lambda point: len(point.parts))
+    assert preview.disabled_mounts == ((holding, Reason.ATIME_SOURCES_DISAGREE),), (
+        preview
+    )
+    assert preview.preserved == {Reason.ATIME_SOURCES_DISAGREE: 1}, preview
     assert str(tmp_path) not in repr(sink.records), sink.records
 
 
