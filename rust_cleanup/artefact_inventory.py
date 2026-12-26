@@ -1,0 +1,314 @@
+"""Assemble a target's inventory, keeping records only for what may be removed.
+
+A *candidate* is a group that age selects and that nothing else preserves. Every
+other group that age selects is counted by reason, and its listing dropped, so
+that memory grows with candidates and not with the files of every target. A run
+holds the candidates of all its targets at once, so :class:`GroupBudget` bounds
+them across the run, keeping the oldest.
+
+Nothing here removes anything, and the command does not call it yet.
+"""
+
+import collections
+import dataclasses
+import heapq
+import sys
+import typing as typ
+from pathlib import PurePosixPath
+
+from rust_cleanup.artefact_contracts import (
+    ArtefactGroup,
+    ArtefactPolicy,
+    TargetInventory,
+    is_artefact_eligible,
+    order_key,
+)
+from rust_cleanup.artefact_kinds import unit_reason
+from rust_cleanup.artefact_layout import find_groups
+from rust_cleanup.artefact_manifest import manifest_of
+from rust_cleanup.artefact_vocabulary import (
+    CERTIFIED_LOCKS,
+    FileType,
+    PreservationReason,
+    lock_file_shortfall,
+)
+from rust_cleanup.atime_mounts import preserves
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+    from rust_cleanup.artefact_collect import ArtefactCollector
+    from rust_cleanup.artefact_manifest import Listing
+    from rust_cleanup.atime_mounts import MountClassifier
+
+# Constants and not settings: at most this many candidates in a run, and at
+# most this many bytes of them.
+MAX_RUN_GROUPS = 100_000
+MAX_RUN_GROUP_BYTES = 90_000_000
+# Entries that yield no group, listed for one target; all are counted.
+MAX_TARGET_PRESERVED = 64
+# What a record is charged besides its paths (measured: 431 to 711 bytes with
+# them, for names of ordinary length).
+_RECORD_BYTES = 400
+
+
+class Invocation(typ.NamedTuple):
+    """What one invocation judges every target by."""
+
+    now: float
+    policy: ArtefactPolicy
+    mounts: MountClassifier
+
+
+class _Judge:
+    """One target's verdicts, with what they counted."""
+
+    def __init__(
+        self, target: Path, listing: ArtefactCollector, invocation: Invocation
+    ) -> None:
+        """Judge the groups of ``target``."""
+        self.target = target
+        self.listing = listing
+        self.invocation = invocation
+        self.counts: collections.Counter[PreservationReason] = collections.Counter()
+        self.mounts: dict[tuple[Path, PreservationReason], None] = {}
+        self._profiles: dict[str, tuple[PurePosixPath, PreservationReason | None]] = {}
+
+    def _profile(self, name: str) -> tuple[PurePosixPath, PreservationReason | None]:
+        """Look at a profile's lock files, once.
+
+        Returns
+        -------
+        tuple[PurePosixPath, PreservationReason | None]
+            The profile, shared by its groups, and why its locks rule it out.
+        """
+        if name not in self._profiles:
+            locks = frozenset(
+                lock
+                for member in self.listing.members
+                if member.file_type is FileType.FILE
+                for parent, _, lock in [member.relative_path.rpartition("/")]
+                if parent == name
+            )
+            shortfall = lock_file_shortfall(locks, CERTIFIED_LOCKS)
+            self._profiles[name] = PurePosixPath(name), shortfall
+        return self._profiles[name]
+
+    def _mount_reason(self, group: Listing) -> PreservationReason | None:
+        """Say why the mount of a fingerprint directory keeps a group.
+
+        Returns
+        -------
+        PreservationReason | None
+            The mount's reason, noted with the mount for a person to act on.
+        """
+        for directory in group.fingerprints:
+            found, point = self.invocation.mounts.locate(self.target / directory)
+            if preserves(found.atime_class):
+                reason = typ.cast("PreservationReason", found.reason)
+                self.mounts[point or self.target, reason] = None
+                return reason
+        return None
+
+    def candidate(self, group: Listing) -> ArtefactGroup | None:
+        """Keep a record of one group if it may be removed.
+
+        Returns
+        -------
+        ArtefactGroup | None
+            The record, or ``None`` for a recent group, or one that is kept and
+            counted by its reason.
+        """
+        manifest = manifest_of(group)
+        now, policy = self.invocation.now, self.invocation.policy
+        last_used = manifest.use.last_used
+        if last_used is None or not is_artefact_eligible(manifest.use, now, policy):
+            return None
+        profile, shortfall = self._profile(group.profile)
+        reason = (
+            shortfall or unit_reason(group, manifest.links) or self._mount_reason(group)
+        )
+        if reason is not None:
+            self.counts[reason] += 1
+            return None
+        return ArtefactGroup(
+            self.target,
+            profile,
+            group.hash,
+            group.layout,
+            last_used,
+            group.roots,
+            manifest.digest,
+            manifest.entries,
+            manifest.logical_bytes,
+            manifest.links,
+        )
+
+
+def _unavailable(
+    inventory: TargetInventory, listing: ArtefactCollector
+) -> PreservationReason | None:
+    """Say why a target's evidence supplies no group at all.
+
+    Returns
+    -------
+    PreservationReason | None
+        An incomplete walk, or access times renewed by a normal read.
+    """
+    # ``device`` stays unset when nothing was walked, as with an activity adapter.
+    if listing.partial or None in {listing.device, inventory.newest_mtime}:
+        return PreservationReason.INVENTORY_UNAVAILABLE
+    if listing.renewed:
+        return PreservationReason.ATIME_EVIDENCE_READ_REFUSED
+    return None
+
+
+def assemble(
+    inventory: TargetInventory, listing: ArtefactCollector, invocation: Invocation
+) -> TargetInventory:
+    """Add a target's candidates to its activity, touching no run budget.
+
+    Parameters
+    ----------
+    inventory : TargetInventory
+        What ``inventory_target`` gave for the target. Its mark of unavailable
+        evidence, there for want of groups, is replaced by what this finds.
+    listing : ArtefactCollector
+        The collector that the same walk filled. Set its ``renewed`` first if a
+        fingerprint record had to be read normally.
+    invocation : Invocation
+        The captured time, the age limit, and the mount classifier.
+
+    Returns
+    -------
+    TargetInventory
+        The inventory with its candidates and what was kept, or marked
+        unavailable.
+    """
+    if reason := _unavailable(inventory, listing):
+        return dataclasses.replace(inventory, unavailable=reason)
+    found = find_groups(typ.cast("int", listing.device), listing.members)
+    judge = _Judge(inventory.target, listing, invocation)
+    groups = tuple(filter(None, map(judge.candidate, found.listings)))
+    return dataclasses.replace(
+        inventory,
+        unavailable=None,
+        groups=groups,
+        preserved=found.preserved[:MAX_TARGET_PRESERVED],
+        preserved_entries=tuple(
+            sorted(collections.Counter(e.reason for e in found.preserved).items())
+        ),
+        preserved_groups=tuple(sorted(judge.counts.items())),
+        unusable_mounts=tuple(judge.mounts),
+    )
+
+
+class _Offered(typ.NamedTuple):
+    """One candidate in the budget, ordered newest last."""
+
+    age_key: tuple[float, Path, PurePosixPath, str, str]
+    target: int
+    position: int
+    group: ArtefactGroup
+
+
+def _charge(group: ArtefactGroup) -> int:
+    """Charge a record the bytes it is taken to retain.
+
+    Returns
+    -------
+    int
+        A fixed part, and the size of each path it holds.
+    """
+    linked = (path for names in group.links for path in names)
+    return _RECORD_BYTES + sum(map(sys.getsizeof, (*group.roots, *linked)))
+
+
+class GroupBudget:
+    """Bound one run's candidates, keeping the oldest whichever target has them.
+
+    Offer each assembled inventory, then take them all back from :meth:`finish`.
+    A target that is to be removed whole needs no offer.
+
+    Attributes
+    ----------
+    dropped : int
+        How many candidates have been left out so far.
+
+    Examples
+    --------
+    >>> GroupBudget().finish()
+    ()
+    """
+
+    def __init__(
+        self, max_groups: int = MAX_RUN_GROUPS, max_bytes: int = MAX_RUN_GROUP_BYTES
+    ) -> None:
+        """Start an empty run with its two limits."""
+        self._max_groups = max_groups
+        self._max_bytes = max_bytes
+        self._bytes = 0
+        self._offered: list[TargetInventory] = []
+        self._kept: list[_Offered] = []
+        self._left_out: collections.Counter[int] = collections.Counter()
+        # The oldest candidate left out: nothing as new as it is taken again.
+        self._cutoff: tuple[float, Path, PurePosixPath, str, str] | None = None
+
+    @property
+    def dropped(self) -> int:
+        """How many candidates have been left out so far."""
+        return self._left_out.total()
+
+    def offer(self, inventory: TargetInventory) -> None:
+        """Take one target's candidates, dropping the newest over a limit.
+
+        Parameters
+        ----------
+        inventory : TargetInventory
+            As :func:`assemble` gave it.
+        """
+        index = len(self._offered)
+        self._offered.append(dataclasses.replace(inventory, groups=()))
+        for position, group in enumerate(inventory.groups):
+            key = order_key(group)
+            if self._cutoff is not None and key >= self._cutoff:
+                self._left_out[index] += 1
+                continue
+            heapq.heappush_max(self._kept, _Offered(key, index, position, group))
+            self._bytes += _charge(group)
+            self._trim()
+
+    def _trim(self) -> None:
+        """Drop the newest candidates until both limits hold."""
+        while len(self._kept) > self._max_groups or self._bytes > self._max_bytes:
+            newest = heapq.heappop_max(self._kept)
+            self._bytes -= _charge(newest.group)
+            self._left_out[newest.target] += 1
+            self._cutoff = newest.age_key
+
+    def finish(self) -> tuple[TargetInventory, ...]:
+        """Give each offered inventory the candidates that the run keeps.
+
+        Returns
+        -------
+        tuple[TargetInventory, ...]
+            In the order offered; what was left out is counted against its
+            target under ``run-group-cap``.
+        """
+        groups: list[list[ArtefactGroup]] = [[] for _ in self._offered]
+        for kept in sorted(self._kept, key=lambda item: item.position):
+            groups[kept.target].append(kept.group)
+        results = []
+        for index, inventory in enumerate(self._offered):
+            counts = collections.Counter(dict(inventory.preserved_groups))
+            if self._left_out[index]:
+                counts[PreservationReason.RUN_GROUP_CAP] += self._left_out[index]
+            results.append(
+                dataclasses.replace(
+                    inventory,
+                    groups=tuple(groups[index]),
+                    preserved_groups=tuple(sorted(counts.items())),
+                )
+            )
+        self._kept, self._offered, self._bytes = [], [], 0
+        return tuple(results)

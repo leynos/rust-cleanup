@@ -9,7 +9,9 @@ on:
       - .github/workflows/cargo-witness.yml
       - Makefile
       - docs/design/cargo-lock-matrix.json
-      - rust_cleanup/artefact_vocabulary.py
+      - rust_cleanup/artefact_*.py
+      - rust_cleanup/atime_mounts.py
+      - rust_cleanup/mount_table.py
       - tests/cargo_witness_*.py
       - tests/cargo_removal_support.py
       - tests/removal_harness.py
