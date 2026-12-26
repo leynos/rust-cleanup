@@ -169,7 +169,7 @@ unlink or `rmdir` for every n and then building.
 
 *Table 2: Fingerprint files are reached only when every output is gone. The
 later-sweep column is this plan's reading of `artefact_kinds` and
-`artefact_layout`; EP-M3 writes each row as a test with a hand-written result.*
+`artefact_layout`; EP-M3 writes each row as a test with a handwritten result.*
 
 Unlinking outputs changes the modification time of a unit's *own* directory (a
 per-unit unit directory), so such a part-removed group looks recently used and
