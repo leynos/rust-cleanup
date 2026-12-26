@@ -609,7 +609,8 @@ it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
 anything that lists a group again must apply `member_reason`.
 `assemble` (`artefact_inventory`) marks what is kept
 (`artefact_kinds` holds the rules on a unit's own files) and records only
-candidates, and `GroupBudget` bounds them over a run; set the collector's
+candidates, and `GroupBudget` bounds them over a run. `unit_reason` judges `Member.nlink`, so whoever lists a group again
+must fill it; set the collector's
 `renewed` first when the fallback survey had to read a record normally. A new
 unit kind becomes eligible only with a real-Cargo witness, in
 `docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.

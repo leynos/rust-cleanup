@@ -215,8 +215,7 @@ every target has been offered. The inventory is `unavailable`, with its reason,
 when the walk was partial or the survey needed a normal read. A group is marked
 preserved when its kind has no recovery witness (build script run units among
 them), it holds split debug information, it lists no output, a fingerprint file
-shares an inode with another member, or its mount is `disabled` or
-`unavailable`.
+has another name anywhere, or its mount is `disabled` or `unavailable`.
 
 Acceptance: the preservation table below; the memory tests; the `cargo-witness`
 workflow confirms that real units of each kind are classed as recorded.
@@ -545,6 +544,16 @@ Proposed, for approval.
   2.2.1 adds the settings and leaves the inventory to its callers: `assemble`
   does not read `policy.enabled`, so 2.2.2 must not call it for a disabled
   policy.
+- (2026-12-26) Review of `EP-M4` (`rc-112-execplan-1`), ruled at the desk. A
+  fingerprint file with a link count above one keeps its group wherever the
+  other name is. This reads the preservation table's "shares an inode" more
+  widely than ADR 001 A3, which speaks of another member of the unit: a plain
+  read of an output through such a name renews the time that dates the group.
+  Outputs with several links stay candidates. Real builds of the certified
+  toolchains gave no fingerprint file a second name. `Member` gains `nlink`, 0
+  when unknown, which keeps. Link groups are charged to the byte budget, the
+  order of reasons is stated, and the real-Cargo case pins each workspace
+  unit's class. Files marked not to record access times are a documented limit.
 
 ## Surprises & discoveries
 
