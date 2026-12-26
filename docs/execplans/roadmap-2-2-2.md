@@ -464,6 +464,48 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
   `links`;
 - groups of a profile with a missing or unlisted lock are only counted.
 
+### Calls EP-M2 makes into 2.1.2
+
+Checked on 2026-12-26 against 2.1.2's EP-M4 as it then stood, uncommitted. The
+tests are to be written in `tests/test_artefact_preview.py`, through the sweep.
+
+| Call or field                                                           | Test that shows it                                                                                          |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ArtefactCollector(target)` as `inventory_target`'s collector           | The probe lists each directory once, with the preview on or off (`INV-walk`).                               |
+| `collector.renewed`, set from `checker_for(..., on_normal_read=)`       | A fallback target whose no-atime open is refused is not examined, for that reason; its neighbour is.        |
+| `Invocation(now, policy, mounts)`, one `MountClassifier` a run          | A group at exactly the age limit is planned, one a second younger is not; each mount is looked up once.     |
+| `assemble(inventory, listing, invocation)`, for kept targets only       | A target planned whole is never assembled (`INV-disjoint`); an unreadable entry makes one not examined.     |
+| `unavailable`                                                           | `inventory-unavailable` and `atime-evidence-read-refused` are counted apart; the exit status is unchanged.  |
+| `groups`                                                                | An old group of a recent target is planned, with its `logical_bytes` as the estimate (`INV-recent`).        |
+| `preserved_groups`                                                      | A profile short of a lock counts its old groups only, and takes no place among the 512.                     |
+| `preserved`, `preserved_omitted`                                        | A target with 70 unrecognized entries reports 70.                                                           |
+| `unusable_mounts`                                                       | A `noatime` table names the mount on standard output and in no event.                                       |
+| `GroupBudget(max_groups=...)`, `offer` per target of a settled unit     | A vetoed unit's older groups take no place; the oldest of two units stay (`INV-budget`).                    |
+| `finish()`: inventories in offer order, `run-group-cap` in their counts | The count of groups over the limit appears once: it is read from the returned counts, and `dropped` is not. |
+
+*Table: what EP-M2 calls, and the test that would expose a mismatch.*
+
+The preview offers the budget an inventory of its own for each target, holding
+only the settled candidates, so the counts `finish` returns for it are the run
+cap's alone and nothing is counted twice.
+
+The check found these, to be settled in this task:
+
+- `on_normal_read` receives the candidate as discovery spelt it, so the sweep
+  matches it to targets by canonical path; `sweep.py` is at its limit, so the
+  wiring goes in `sweep_discovery.py` or the preview module. An injected
+  fallback checker gives no signal.
+- Counts are by reason, not by mount, so the output names the mounts beside one
+  count for each reason, and `disabled_mounts` carries (mount, reason) pairs. A
+  mount that cannot be located is given as the target.
+- "Targets not examined" needs a count for each of its two reasons.
+- EP-M3 needs phrases for `unwitnessed-kind`, `no-output`, and
+  `shared-fingerprint`.
+
+And one for 2.1.2: `GroupBudget` breaks ties of last use by the target and
+profile as strings, then layout, then hash; `order_key` here compares paths by
+component, then hash, then layout. Both should use one key.
+
 Owned here: planning order, `artefact_selection`, `artefact_preview`,
 `OperationPlan`'s groups, `GroupDisposition`, `GroupCounts`, the rendering, and
 `CleanupOutcome.artefacts`:
