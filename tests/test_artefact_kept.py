@@ -9,15 +9,13 @@ import pytest
 
 from rust_cleanup import artefact_inventory as inventories
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.artefact_vocabulary import AtimeClass
+from rust_cleanup.artefact_contracts import ArtefactPolicy, TargetInventory
+from rust_cleanup.artefact_vocabulary import AtimeClass, MountClass
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.atime_mounts import MountClass
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     import os
-
-    from rust_cleanup.artefact_contracts import TargetInventory
 
 HASH, OTHER = "0" * 16, "1" * 16
 FINGERPRINT = f"debug/.fingerprint/p-{HASH}"
@@ -141,6 +139,38 @@ def test_an_unknown_link_count_keeps_a_group() -> None:
     found = trees.assembled(trees.collected(records))
 
     assert found.preserved_groups == ((Reason.SHARED_FINGERPRINT, 1),), found
+
+
+def _candidates(records: trees.Records, now: float) -> int:
+    """Assemble the records at a moment and count what may be removed.
+
+    Returns
+    -------
+    int
+        How many candidates there are.
+    """
+    collector = trees.collected(records)
+    invocation = inventories.Invocation(now, ArtefactPolicy(), trees.WORKING)
+    offered = TargetInventory(collector.target, 0.0)
+    return len(inventories.assemble(offered, collector, invocation).groups)
+
+
+def test_a_read_through_another_name_ages_from_the_read() -> None:
+    """A ``strictatime`` read brings a future access time back to the present.
+
+    The other name keeps the group while it lasts; once it goes, the group is
+    recent until the age limit has passed since that read.
+    """
+    records, record = _records(), f"{FINGERPRINT}/lib-p"
+    read, limit = trees.NOW_NS / 1e9, ArtefactPolicy().stale_after_days * 86400
+    records.change(record, atime_ns=trees.NOW_NS + 10 * trees.DAY_NS, nlink=2)
+    assert not _candidates(records, read), "kept for its other name"
+
+    records.change(record, atime_ns=trees.NOW_NS)  # The plain read.
+    records.change(record, nlink=1, ctime_ns=trees.NOW_NS)  # The name goes.
+
+    assert not _candidates(records, read + limit - 1), "not recent after the read"
+    assert _candidates(records, read + limit + 1) == 1, "never aged out"
 
 
 def _without_a_lock(records: trees.Records) -> None:

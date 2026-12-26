@@ -89,6 +89,39 @@ class PreservationReason(enum.StrEnum):
     RUN_GROUP_CAP = "run-group-cap"
 
 
+class MountClass(typ.NamedTuple):
+    """The class of one mount, and why it preserves partial candidates."""
+
+    atime_class: AtimeClass
+    reason: PreservationReason | None = None
+
+
+_WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
+
+
+def preserves(mount_class: AtimeClass) -> bool:
+    """Report whether partial candidates on a mount of this class are kept.
+
+    ``disabled`` protects what is only read: neither age rule sees such a use.
+
+    Parameters
+    ----------
+    mount_class : AtimeClass
+        The class of the mount holding a fingerprint directory.
+
+    Returns
+    -------
+    bool
+        ``True`` for every class but ``strict`` and ``coalesced``.
+
+    Examples
+    --------
+    >>> preserves(AtimeClass.DISABLED), preserves(AtimeClass.COALESCED)
+    (True, False)
+    """
+    return mount_class not in _WORKING
+
+
 class GroupState(enum.StrEnum):
     """What happened, or in a preview would happen, to one group."""
 
