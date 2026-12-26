@@ -43,6 +43,10 @@ if typ.TYPE_CHECKING:
 # These cases are about what counts as evidence, so renewals are discarded.
 has_record = functools.partial(cargo_artefacts.has_fingerprint_record, notices=DISCARD)
 families_of = functools.partial(profile_families, notices=DISCARD)
+has_output = functools.partial(cargo_artefacts.has_rustc_output, notices=DISCARD)
+has_session = functools.partial(
+    cargo_artefacts.has_incremental_session, notices=DISCARD
+)
 
 
 def test_a_fingerprint_record_is_recognized_by_its_keys(tmp_path: Path) -> None:
@@ -95,9 +99,7 @@ def test_a_rustc_metadata_file_is_recognized_by_its_magic(tmp_path: Path) -> Non
     profile = tmp_path / "debug"
     write_rmeta(profile)
 
-    assert cargo_artefacts.has_rustc_output(profile), (
-        "a real rustc metadata file was not recognized"
-    )
+    assert has_output(profile), "a real rustc metadata file was not recognized"
     assert families_of(profile) == {FAMILY_RUSTC_OUTPUT}, (
         "the metadata family was not the only family found"
     )
@@ -110,9 +112,7 @@ def test_a_rmeta_name_without_the_magic_is_not_evidence(tmp_path: Path) -> None:
     deps.mkdir(parents=True)
     (deps / "libdemo-0123.rmeta").write_bytes(b"not rustc output")
 
-    assert not cargo_artefacts.has_rustc_output(profile), (
-        "a name-only rmeta file was accepted"
-    )
+    assert not has_output(profile), "a name-only rmeta file was accepted"
 
 
 def test_a_dep_info_file_is_recognized_by_its_target_line(tmp_path: Path) -> None:
@@ -120,9 +120,7 @@ def test_a_dep_info_file_is_recognized_by_its_target_line(tmp_path: Path) -> Non
     profile = tmp_path / "debug"
     write_dep_info(profile)
 
-    assert cargo_artefacts.has_rustc_output(profile), (
-        "a dep-info file naming Rust sources was not recognized"
-    )
+    assert has_output(profile), "a dep-info file naming Rust sources was not recognized"
 
 
 @pytest.mark.parametrize(
@@ -153,9 +151,7 @@ def test_a_malformed_dep_info_is_not_evidence(tmp_path: Path, body: str) -> None
     deps.mkdir(parents=True)
     (deps / "demo-0123.d").write_text(body, encoding="utf-8")
 
-    assert not cargo_artefacts.has_rustc_output(profile), (
-        f"malformed dep-info was accepted: {body!r}"
-    )
+    assert not has_output(profile), f"malformed dep-info was accepted: {body!r}"
 
 
 def test_an_incremental_session_is_recognized_by_the_cache_magic(
@@ -165,9 +161,7 @@ def test_an_incremental_session_is_recognized_by_the_cache_magic(
     profile = tmp_path / "debug"
     write_incremental_session(profile)
 
-    assert cargo_artefacts.has_incremental_session(profile), (
-        "a real incremental session was not recognized"
-    )
+    assert has_session(profile), "a real incremental session was not recognized"
     assert families_of(profile) == {FAMILY_INCREMENTAL}, (
         "the incremental family was not the only family found"
     )
@@ -178,9 +172,7 @@ def test_a_query_cache_also_proves_an_incremental_session(tmp_path: Path) -> Non
     profile = tmp_path / "debug"
     write_incremental_session(profile, cache_file="query-cache.bin")
 
-    assert cargo_artefacts.has_incremental_session(profile), (
-        "a query-cache session was not recognized"
-    )
+    assert has_session(profile), "a query-cache session was not recognized"
 
 
 def test_an_incremental_directory_without_a_session_is_not_evidence(
@@ -194,7 +186,7 @@ def test_an_incremental_directory_without_a_session_is_not_evidence(
         b"not a rustc cache"
     )
 
-    assert not cargo_artefacts.has_incremental_session(profile), (
+    assert not has_session(profile), (
         "an incremental-shaped directory without the magic was accepted"
     )
 
@@ -287,7 +279,7 @@ def test_read_prefix_refuses_a_fifo(tmp_path: Path) -> None:
     fifo = tmp_path / "fifo"
     os.mkfifo(fifo)
 
-    assert read_prefix(fifo, 16) is None, (
+    assert read_prefix(fifo, 16, DISCARD) is None, (
         "a FIFO supplied a prefix instead of being refused"
     )
 

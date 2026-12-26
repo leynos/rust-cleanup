@@ -729,20 +729,20 @@ cmd-mox; the witnesses run the real tools.
   the same per-invocation cache: it is for a person to act on and must not
   reach structured events. `tests/test_atime_mounts.py` covers it with crafted
   tables.
-- The fallback survey reads fingerprint records with `O_NOATIME`, through
-  `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
-  `on_atime_renewed` and then retry without the flag, so that notice says that
-  a plain open was needed, not that the read succeeded. A record that cannot be
-  opened or read for any other reason is passed to `ReadNotices.unread`, and
-  the target then needs its other evidence. Giving `bounded_reads.read_prefix` a
-  `ReadNotices` selects this open; without one it opens plainly and reports
-  nothing. `cargo_artefacts.has_fingerprint_record`,
-  `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
-  and a caller with nothing to report passes `bounded_reads.DISCARD`.
+- Every file read inside a target goes through `bounded_reads`, which opens it
+  with `O_NOATIME`, by `open_without_renewal`. Only on `EPERM` does it call the
+  notice of a refusal and then retry without the flag, so that notice says that
+  a plain open was needed, not that the read succeeded. `read_prefix` and
+  `opened_regular` require a `ReadNotices`, and so do the four readers of
+  `cargo_artefacts` and `fallback_survey.survey`; `open_read` requires the
+  notice of a refusal alone. A caller to whom neither means anything passes
+  `bounded_reads.DISCARD`, or `bounded_reads.unheeded` to `open_read`. A file
+  that cannot be opened or read for any other reason is passed to
+  `ReadNotices.unread`, and the target then needs its other evidence.
   `fallback_survey.checker_for` requires `on_normal_read`, given the target's
-  path, and `on_unread_record`, given the target and the record. The sweep
-  collects the first for the preview and gives the second to `UnreadEvidence`,
-  which warns once for each target when the sweep ends.
+  path, and `on_unread_file`, given the target and the file. The sweep collects
+  the first for the preview and gives the second to `UnreadEvidence`, which
+  warns once for each target when the sweep ends.
   `tests/test_fallback_noatime.py` covers it, and fails rather than skips on a
   GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
