@@ -32,6 +32,8 @@ _SEPARATOR = b"-"
 # Mount IDs are C ints. The bound also keeps ``int`` from refusing one.
 _NUMBER = re.compile(rb"[0-9]{1,20}")
 _DEVICE = re.compile(rb"[0-9]+:[0-9]+")
+# The kernel escapes blanks in a type, and never writes an empty one.
+_TYPE = re.compile(rb"[^ \t]+")
 # A path, or a name such as ``net:[4026531840]`` for a namespace file.
 _ROOT = re.compile(rb"/.*|[A-Za-z0-9_]+:\[[0-9]+\]")
 # The options and optional fields follow the mount point, so checking them
@@ -195,6 +197,7 @@ def _mount_point(line: bytes) -> bytes | None:
         (_DEVICE, device),
         (_ROOT, root),
         (_OPTIONS, options),
+        (_TYPE, trailing[0]),
         (_SUPER_OPTIONS, trailing[_TRAILING_FIELDS - 1]),
     )
     if not all(pattern.fullmatch(field) for pattern, field in expected):
