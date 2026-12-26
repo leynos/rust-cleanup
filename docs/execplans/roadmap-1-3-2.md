@@ -45,7 +45,9 @@ Count with
 `git diff --numstat <boundary>…HEAD -- . ':(exclude)docs/execplans/'`, net
 lines.
 
-- Files: more than 11, stop (raised from 8 by three new files; D6).
+- Files: more than 12, stop (raised from 8 by three new files; D6; and on
+  2026-12-26 from 11, for the shipped-claim tests, which the process test and
+  the module docstrings a review asked for had touched).
 - `tests/contracts/`: more than 280 net lines (raised from 180; D4, D5). The
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
@@ -56,7 +58,9 @@ lines.
   change, then by 25 for the tests of what the spread says and of `CLAIM`, then
   by 20 granted, and 17 more taken, for the test that starts the spread as a
   process. Module docstrings a review asked for then took the two to 295 and
-  190.
+  190. The 190 counts `tests/test_spread_contracts.py`; the spread's process
+  test shares a helper with the runner's in
+  `tests/test_verify_contracts_shipped.py` and counts in the total.
 - `scripts/`: more than 225 net lines (raised from 45, which allowed for
   manifest entries only; D6; and on 2026-12-26 by 25 for the spread's verdict
   line and versions).
@@ -99,6 +103,11 @@ lines.
   with the count when narrowed. An exported `CLAIM` had narrowed it silently.
 - [x] (2026-12-26) The spread is also started as a process, for a confirmed
   claim and a counterexample, as the runner is one layer below.
+- [x] (2026-12-26) The whole `make spread-contracts` on the replayed code, at
+  `4945bff`: all 31 claim functions qualified at all 24 sizes, four searches at
+  a time, in 455 s at a load of 10 to 17, none taking more than 10.7 s. Python
+  3.14.10, CrossHair 0.0.118, Z3 5.5.0.0; status 0, last line `qualified`. This
+  includes the claims of roadmap 1.3.1.
 
 ## Surprises & discoveries
 
@@ -121,6 +130,21 @@ each gave a counterexample naming the claim. The runner now takes that copy as
 | pressure exit `<` to `<=`    | `pressure_from_75_below_95`, `critical_from_75_below_90` | 75.0    |
 | critical exit `>=` to `>`    | `critical_from_90`                                       | 90.0    |
 | default pressure exit 75, 74 | `pressure_below_75`, `critical_below_75`                 | 74.0    |
+
+Table: each default watermark moved by one, each way, on the code at `4945bff`,
+searching `default_table_contracts` with `--source` naming the altered copy.
+All eight runs gave status 1 and `REFUTED`.
+
+| Default moved      | Claims refuted                                           | Example |
+| ------------------ | -------------------------------------------------------- | ------- |
+| pressure entry, 79 | `entry_below_80`                                         | 79.0    |
+| pressure entry, 81 | `entry_from_80_below_95`                                 | 80.0    |
+| pressure exit, 74  | `pressure_below_75`, `critical_below_75`                 | 74.0    |
+| pressure exit, 76  | `pressure_from_75_below_95`, `critical_from_75_below_90` | 75.0    |
+| critical entry, 94 | `entry_from_80_below_95`, `pressure_from_75_below_95`    | 94.0    |
+| critical entry, 96 | `entry_from_95`, `pressure_from_95`                      | 95.0    |
+| critical exit, 89  | `critical_from_75_below_90`                              | 89.0    |
+| critical exit, 91  | `critical_from_90`                                       | 90.0    |
 
 Table: seeded faults in the age comparison, run the same way. "All five" are
 the two below with the special-time claims and `eligibility_of_special_ages`.
@@ -178,8 +202,8 @@ their annotated types are imported only for type checking; the guide gives the
 wrapper it needs. Repeated runs in one environment had passed for evidence
 until claims from 1.3.1 were seen to depend on the environment; claims are now
 judged across 24 sizes, by a target this task added. On the head replayed above
-the 1.3.5 layer, `make spread-contracts` qualified all 31 targets at all 24
-sizes, in 476 s at load 17.
+the 1.3.5 layer, at `4945bff`, `make spread-contracts` qualified all 31 targets
+at all 24 sizes, in 455 s at a load of 10 to 17.
 
 ## Context and orientation
 

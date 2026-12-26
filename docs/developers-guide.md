@@ -101,14 +101,18 @@ exists. The script's exit status 2 means "not established", never "wrong".
 
 The number of environment variables a CrossHair process has can decide whether
 it confirms a claim. The cause is not known. Three claims failed together
-within a run and confirmed together at other times, from the same code. Ruled
-out are machine load, the path limit, the length of environment values, and the
-way the runner starts the process: the same process run by hand behaved the
-same. The runner therefore starts CrossHair with six named variables (`PATH`,
-`HOME`, `TMPDIR`, `LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none of the
-caller's others, which removes the difference in number that was seen to
-matter. The values of `PATH`, `HOME` and `TMPDIR` are still the caller's. With
-the cause unknown, this does not promise the same answer everywhere.
+within a run and confirmed together at other times, from the same code. On a
+32-core machine they failed at loads of 13 to 40 and passed at 57 to 110, so a
+heavy load was not needed for the failure. They failed with the per-path limit
+at 30; whether 30 helps under a heavy load was not compared. One of them,
+replayed by hand, was unaffected by the length of the environment values and
+behaved as it did when the runner started it. None of this shows that load or
+the path limit never matters: each Z3 query has a wall-clock limit. The runner
+therefore starts CrossHair with six named variables (`PATH`, `HOME`, `TMPDIR`,
+`LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none of the caller's others,
+which removes the difference in number that was seen to matter. The values of
+`PATH`, `HOME` and `TMPDIR` are still the caller's. With the cause unknown,
+this does not promise the same answer everywhere.
 
 A claim therefore counts only after `make spread-contracts` has confirmed it at
 every size in `scripts/spread_contracts.py`: 6 to 82 variables in steps of

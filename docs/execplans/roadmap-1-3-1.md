@@ -422,9 +422,10 @@ which then confirmed ten times of ten alone at load 70 to 112. Without `-v`,
 alternating the default with `--per_path_timeout=30` gave 30 confirmed of 30 at
 load 19 to 30.
 
-- The solver's clock is not the cause of the failure described below. Every
-  unconfirmed result seen with `-v` came with Z3 returning "unknown: timeout",
-  but `-v` itself changes the queries.
+- Whether the solver's clock plays a part in the failure described below is
+  not settled. Every unconfirmed result seen with `-v` came with Z3 returning
+  "unknown: timeout", but `-v` itself changes the queries. (This first said the
+  clock was not the cause, which the observations do not show.)
 - Not shown: that 30 helps under heavy load, since no comparison was made
   there.
 - Against: with `-v` on, which itself changes the queries, one query of
@@ -459,12 +460,15 @@ outcome. The inference, not yet shown, is that CrossHair's search order depends
 on the Python heap layout. Earlier "alone" runs used the calling shell's
 environment with `PYTHONPATH` set, not the environment `make` gives the runner.
 
-The cause is not known. Excluded: machine load (failures at load 13 to 40,
-passes at 57 to 110), the path limit (failures with 30), the length of
-environment values, and the way the runner starts the process. Unshown
-hypothesis: CrossHair names some solver terms after object addresses, so
-whatever moves the heap steers the search; the three claims flipping together
-would follow. Reporting this upstream is the user's decision.
+The cause is not known. Observed: failures at load 13 to 40 and passes at 57 to
+110 on 32 cores, so a heavy load was not needed; failures with the path limit
+at 30, which was not compared with the default under a heavy load; and, for the
+claim replayed by hand, no effect from the length of environment values or from
+who started the process. None of this excludes load or the path limit as
+contributing elsewhere. Unshown hypothesis: CrossHair names some solver terms
+after object addresses, so whatever moves the heap steers the search; the three
+claims flipping together would follow. Reporting this upstream is the user's
+decision.
 
 Repeated runs in one environment are one sample. See D19 to D21.
 
