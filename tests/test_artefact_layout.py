@@ -321,3 +321,34 @@ def test_a_target_inside_a_member_keeps_its_group(
 
     assert hashes == {HASH, OTHER} - {kept}, preserved
     assert preserved[root] == "nested-target-root", preserved
+
+
+@pytest.mark.parametrize(
+    "mark", [".rustc_info.json", "CACHEDIR.TAG", ".rust-cleanup-removing-1"]
+)
+@pytest.mark.parametrize("container", [".fingerprint", "build", "deps", "native"])
+def test_a_container_with_a_mark_keeps_the_groups_that_could_lie_in_it(
+    container: str, mark: str
+) -> None:
+    """The marks that keep a member bar a container too."""
+    records = _both_layouts()
+    path = f"debug/{container}/{mark}"
+    kind = FileType.DIRECTORY if mark.startswith(".rust-") else FileType.FILE
+    records.add(path, kind)
+
+    hashes, preserved = _found(records)
+
+    assert hashes == (set() if container == "build" else {OTHER}), preserved
+    if container != ".fingerprint":
+        assert preserved[f"debug/{container}"] == "nested-target-root", preserved
+
+
+def test_a_target_triple_keeps_its_cache_marker() -> None:
+    """Cargo writes ``CACHEDIR.TAG`` into ``<target>/<triple>``."""
+    records = trees.Records()
+    trees.legacy_unit(records, "tri/debug", HASH)
+    records.add("tri/CACHEDIR.TAG")
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH}, preserved
