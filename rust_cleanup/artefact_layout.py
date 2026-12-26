@@ -12,7 +12,7 @@ from pathlib import PurePosixPath
 from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
 from rust_cleanup.artefact_manifest import Listing
-from rust_cleanup.artefact_members import ROOT_MARKER, member_reason
+from rust_cleanup.artefact_members import ROOT_MARKER, marks_a_target, member_reason
 from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -183,10 +183,20 @@ class _Target:
         )
 
     def keep_bad_containers(self, profile: Member) -> None:
-        """Preserve containers that are links or on another device."""
+        """Preserve containers that are links, elsewhere, or marked.
+
+        Unlike a directory above a profile, where Cargo writes its cache marker,
+        a container is barred by any mark that would keep a member.
+        """
         for name in CONTAINERS:
             container = self.child(profile.relative_path, name)
-            if container is not None and (reason := self.barred(container)):
+            if container is None:
+                continue
+            reason = self.barred(container)
+            inside = self.children.get(container.relative_path, {}).values()
+            if reason is None and any(map(marks_a_target, inside)):
+                reason = PreservationReason.NESTED_TARGET_ROOT
+            if reason:
                 self.keep(container, reason)
 
     def add(self, group: _Found) -> None:

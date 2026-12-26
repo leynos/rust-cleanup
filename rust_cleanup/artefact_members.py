@@ -21,13 +21,27 @@ ROOT_MARKER = ".rustc_info.json"
 _TARGET_MARKS = frozenset({ROOT_MARKER, CACHEDIR_TAG})
 
 
-def _marks_a_target(member: Member) -> bool:
+def marks_a_target(member: Member) -> bool:
     """Say whether an entry's name marks a target, or a removal from one.
+
+    Containers and the members of a group are judged by this one rule.
+
+    Parameters
+    ----------
+    member : Member
+        One collected entry.
 
     Returns
     -------
     bool
         ``True`` for Cargo's two files and for a holding directory.
+
+    Examples
+    --------
+    >>> from rust_cleanup.artefact_contracts import Member
+    >>> tag = Member("debug/deps/CACHEDIR.TAG", FileType.FILE, 1, 2, 3, 4, 5)
+    >>> marks_a_target(tag)
+    True
     """
     name = member.relative_path.rpartition("/")[2]
     if name in _TARGET_MARKS:
@@ -68,6 +82,6 @@ def member_reason(
     if any(member.file_type is FileType.OTHER for member in listed):
         return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
     tops = {root.relative_path for root in roots}
-    if any(m.relative_path not in tops and _marks_a_target(m) for m in listed):
+    if any(m.relative_path not in tops and marks_a_target(m) for m in listed):
         return PreservationReason.NESTED_TARGET_ROOT
     return None
