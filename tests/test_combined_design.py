@@ -7,11 +7,8 @@ import re
 import tomllib
 from pathlib import Path
 
-import pytest
-
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
-from rust_cleanup.config import ConfigError
 from rust_cleanup.config_loading import load_config
 
 DOCS = Path(__file__).parents[1] / "docs"
@@ -20,7 +17,7 @@ DESIGN = (DOCS / "design-doc.md").read_text("utf-8")
 
 
 def test_policy_file_shows_the_contract_defaults(tmp_path: Path) -> None:
-    """The proposed settings match the types and are still not accepted."""
+    """The policy file is accepted and shows the types' defaults."""
     policy = contracts.DEFAULT_ARTEFACT_POLICY
     table = tomllib.loads(POLICY_TEXT)["cleanup"]["artefacts"]
     default_line = f'# stale_after = "{policy.stale_after_days}d"'
@@ -32,8 +29,7 @@ def test_policy_file_shows_the_contract_defaults(tmp_path: Path) -> None:
     assert tomllib.loads(snippet)["cleanup"]["artefacts"] == table, "snippet"
     config = tmp_path / "config.toml"
     config.write_text(POLICY_TEXT, "utf-8")
-    with pytest.raises(ConfigError):
-        load_config(config)
+    assert load_config(config).artefacts == policy, "the file is not the default"
 
 
 def _codes(text: str) -> set[str]:
