@@ -1,0 +1,286 @@
+"""Attempt one planned group: check everything again, then remove it.
+
+One attempt ends in one record, ``completed``, ``preserved`` with a reason, or
+``failed`` with a reason and the members removed, and says what the outcome
+stops: nothing, the profile, or the whole target. It unlinks nothing itself:
+the remover it is given does, from a listing made under the profile guard.
+Design §§11.4 to 11.6 describe the checks. No command calls this yet.
+
+The order is fixed. The target's identity, scope, evidence and mount, and the
+access-time class of the profile's mount, are asked before the guard, so that
+no build waits for them. Under it come a fresh process inspection, the running
+programs of the profile, the second listing, the time spent, and the removal.
+A target exchanged between the first questions and the guard is left to the
+second listing, which compares every member's device and inode.
+
+A group can be ``preserved`` with ``removal-failed``: the remover raised before
+anything had gone.
+"""
+
+import dataclasses
+import enum
+import os
+import time
+import typing as typ
+
+from rust_cleanup import anchored, atime_mounts, lease_lock
+from rust_cleanup import artefact_contracts as contracts
+from rust_cleanup.artefact_vocabulary import GroupState, PreservationReason
+from rust_cleanup.diagnostics import PROTECT_MOUNT_POINT
+from rust_cleanup.group_relisting import revalidate
+from rust_cleanup.group_removal import remove_group
+from rust_cleanup.profile_guard import profile_guard
+from rust_cleanup.reclaim import BuildStatus, ScopeStatus
+from rust_cleanup.running_programs import runs_within
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    import contextlib
+    from pathlib import Path, PurePosixPath
+
+    from rust_cleanup.artefact_inventory import Invocation
+    from rust_cleanup.deletion_checks import DeletionChecks
+    from rust_cleanup.group_relisting import CheckedGroup
+    from rust_cleanup.profile_guard import GuardOutcome, HeldProfile
+    from rust_cleanup.reclaim import FileIdentity
+
+
+class Stops(enum.Enum):
+    """What an attempt's outcome ends for the groups not yet attempted."""
+
+    NOTHING = enum.auto()
+    PROFILE = enum.auto()
+    TARGET = enum.auto()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Attempt:
+    """What became of one group.
+
+    Attributes
+    ----------
+    record : GroupDisposition
+        The group's one record.
+    stops : Stops
+        What else is not to be attempted.
+    """
+
+    record: contracts.GroupDisposition
+    stops: Stops
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class AttemptPorts:
+    """What an attempt asks and does.
+
+    Attributes
+    ----------
+    checks : DeletionChecks
+        The whole-target ports: identity, scope, evidence, mount and build
+        detector. Its lock probe and activity reader are not used.
+    invocation : Invocation
+        The time and age limit the group was selected by.
+    remove : collections.abc.Callable
+        Removes a checked group, naming each entry in the list given before it
+        goes, and gives a reason to have stopped, or ``None``.
+    record : collections.abc.Callable
+        Takes the record of every attempt, once.
+    clock : collections.abc.Callable
+        Seconds, for the time spent under the guard.
+    guard : collections.abc.Callable
+        Holds a profile's locks for a ``with`` block.
+    revalidate : collections.abc.Callable
+        Lists a planned group again under the guard.
+    running : collections.abc.Callable
+        Says whether a program runs from a directory.
+    classifier : collections.abc.Callable
+        Makes a mount classifier that has looked nothing up.
+    """
+
+    checks: DeletionChecks
+    invocation: Invocation
+    record: cabc.Callable[[contracts.GroupDisposition], object]
+    remove: cabc.Callable[
+        [CheckedGroup, list[PurePosixPath]], PreservationReason | None
+    ] = remove_group
+    clock: cabc.Callable[[], float] = time.monotonic
+    guard: cabc.Callable[
+        [Path, PurePosixPath], contextlib.AbstractContextManager[GuardOutcome]
+    ] = profile_guard
+    revalidate: cabc.Callable[..., CheckedGroup | PreservationReason] = revalidate
+    running: cabc.Callable[[Path], bool] = runs_within
+    classifier: cabc.Callable[[], atime_mounts.MountClassifier] = (
+        atime_mounts.MountClassifier
+    )
+
+
+def _left(
+    planned: contracts.GroupDisposition,
+    reason: PreservationReason | None,
+    completed: list[PurePosixPath],
+) -> contracts.GroupDisposition:
+    """Record an attempt from why it ended and what it removed.
+
+    Returns
+    -------
+    GroupDisposition
+        ``completed`` without a reason, ``failed`` with one after a removal,
+        else ``preserved``.
+    """
+    if reason is None:
+        state = GroupState.COMPLETED
+    else:
+        state = GroupState.FAILED if completed else GroupState.PRESERVED
+    return contracts.GroupDisposition(
+        planned.group, state, reason, tuple(completed), planned.estimated_bytes
+    )
+
+
+def _target_reason(
+    target: Path, identity: FileIdentity, checks: DeletionChecks
+) -> PreservationReason | None:
+    """Ask the whole-target questions that still apply to a kept target.
+
+    Returns
+    -------
+    PreservationReason | None
+        Why nothing in the target may be touched, or ``None``.
+    """
+    if (
+        checks.path_identity(target) != identity
+        or checks.scope_resolver(target, checks.roots) is not ScopeStatus.IN_SCOPE
+    ):
+        return PreservationReason.REVALIDATION_CHANGED
+    if checks.evidence(target) is not None:
+        return PreservationReason.REVALIDATION_CHANGED
+    mount = checks.mount_check(target)
+    if mount is None:
+        return None
+    if mount == PROTECT_MOUNT_POINT:
+        return PreservationReason.MEMBER_OTHER_DEVICE
+    return PreservationReason.INVENTORY_UNAVAILABLE
+
+
+def _checked(
+    planned: contracts.GroupDisposition, held: HeldProfile, ports: AttemptPorts
+) -> CheckedGroup | tuple[PreservationReason, Stops]:
+    """Ask everything that must be asked while the guard is held.
+
+    Returns
+    -------
+    CheckedGroup | tuple[PreservationReason, Stops]
+        The group as listed now, or why it is kept and what that stops.
+    """
+    group = planned.group
+    started = ports.clock()
+    # A Cargo whose lock files were removed holds no lock the guard can see.
+    if ports.checks.detector_factory().detect(group.target) is not BuildStatus.FREE:
+        return PreservationReason.ACTIVE_BUILD, Stops.TARGET
+    if ports.running(group.target / group.profile):
+        return PreservationReason.ACTIVE_BUILD, Stops.PROFILE
+    checked = ports.revalidate(held, group, ports.invocation)
+    if isinstance(checked, PreservationReason):
+        # A mount or changed locks are the profile's trouble, not the group's.
+        mounted = checked is PreservationReason.MEMBER_OTHER_DEVICE
+        return checked, Stops.PROFILE if mounted or not held.current() else (
+            Stops.NOTHING
+        )
+    if ports.clock() - started > contracts.BATCH_MAX_HOLD_SECONDS:
+        return PreservationReason.BATCH_HOLD_TIME, Stops.PROFILE
+    return checked
+
+
+def _attempted(
+    planned: contracts.GroupDisposition,
+    identity: FileIdentity,
+    ports: AttemptPorts,
+    completed: list[PurePosixPath],
+) -> Attempt:
+    """Run the checks in order and, if all pass, the removal.
+
+    Returns
+    -------
+    Attempt
+        The record and what it stops.
+    """
+    group = planned.group
+    reason = _target_reason(group.target, identity, ports.checks)
+    if reason is None:
+        # Asked of a new classifier: the invocation's answers from its first look.
+        reason = ports.classifier().classify(group.target / group.profile).reason
+    if reason is not None:
+        return Attempt(_left(planned, reason, completed), Stops.TARGET)
+    with ports.guard(group.target, group.profile) as outcome:
+        if outcome.held is None:
+            return Attempt(_left(planned, outcome.reason, completed), Stops.PROFILE)
+        checked = _checked(planned, outcome.held, ports)
+        if isinstance(checked, tuple):
+            return Attempt(_left(planned, checked[0], completed), checked[1])
+        reason = ports.remove(checked, completed)
+    stops = Stops.NOTHING if reason is None else Stops.PROFILE
+    return Attempt(_left(planned, reason, completed), stops)
+
+
+def _gone(target: Path, entry: PurePosixPath) -> bool:
+    """Say whether an entry is certainly no longer there, following no link.
+
+    Returns
+    -------
+    bool
+        ``False`` when it is there or cannot be told.
+    """
+    opened: list[int] = []
+    try:
+        root = anchored.open_directory(target, opened)
+        parent = anchored.open_below(root, entry.parent, opened)
+        os.stat(entry.name, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    finally:
+        lease_lock.close_all(opened)
+    return False
+
+
+def attempt_group(
+    planned: contracts.GroupDisposition, identity: FileIdentity, ports: AttemptPorts
+) -> Attempt:
+    """Attempt one planned group and record what became of it.
+
+    Parameters
+    ----------
+    planned : contracts.GroupDisposition
+        The group and its estimate.
+    identity : FileIdentity
+        The target directory's identity when it was planned.
+    ports : AttemptPorts
+        What is asked and done.
+
+    Returns
+    -------
+    Attempt
+        The record, also handed to ``ports.record``, and what it stops.
+
+    Raises
+    ------
+    BaseException
+        Whatever a port raised, an interrupt included, once the record is made.
+    """  # ruff: ignore[extraneous-docstring-exception] - the ports raise it.
+    completed: list[PurePosixPath] = []
+    try:
+        attempt = _attempted(planned, identity, ports, completed)
+    except BaseException as error:
+        # The last name may be listed and not removed: record it only if gone.
+        if completed and not _gone(planned.group.target, completed[-1]):
+            completed.pop()
+        interrupted = isinstance(error, KeyboardInterrupt)
+        reason = (
+            PreservationReason.CANCELLED
+            if interrupted
+            else PreservationReason.REMOVAL_FAILED
+        )
+        ports.record(_left(planned, reason, completed))
+        raise
+    ports.record(attempt.record)
+    return attempt

@@ -18,6 +18,7 @@ UNCONNECTED = tuple(
     f"{PACKAGE}.{name}"
     for name in (
         "anchored",
+        "group_attempt",
         "group_removal",
         "group_relisting",
         "profile_guard",

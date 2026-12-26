@@ -25,7 +25,8 @@ runs.
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,
   `path_resolution.py`, and `cargo_locks.py` protect live build output.
   `running_programs.py` says whether a program below a directory is running;
-  nothing calls it yet.
+  nothing calls it yet. `group_attempt.py` composes the checks and the removal
+  of one artefact group; nothing calls that either.
 - `sweep.py`, `sweep_registry.py`, `reclaim.py`, `reclamation.py`,
   `deletion_checks.py`, and `filesystem.py` coordinate and revalidate deletion.
   `filesystem.py` also declares the two deletion ports, `DirectoryDeleter` and
