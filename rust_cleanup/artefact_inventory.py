@@ -52,8 +52,8 @@ MAX_TARGET_PRESERVED = 64
 # besides what varies (431 to 711 bytes with it, for names of ordinary length).
 _RECORD_BYTES = 400
 # What each distinct profile of a run is charged, besides four times its name:
-# the path object keeps the name whole, folded, and in parts.
-_PROFILE_BYTES = 600
+# the path object keeps the name whole, folded, and in parts, and is counted.
+_PROFILE_BYTES = 800
 
 
 class MountLookup(typ.Protocol):
