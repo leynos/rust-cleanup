@@ -215,5 +215,55 @@
         }
       ]
     }
+  ],
+  "previews": [
+    {
+      "revision": "f17bb0448edc63e5d7c59785ce033cb5e5f25b86",
+      "date": "2026-12-26",
+      "targets": 300,
+      "units_per_target": 40,
+      "build_trees": 25,
+      "repeats": 3,
+      "context": {
+        "kernel": "6.6",
+        "filesystem": "xfs",
+        "cpus": 32,
+        "memory_gib": 64
+      },
+      "cases": {
+        "off": {
+          "groups_planned": 0,
+          "groups_preserved": 0,
+          "planning_scans": 14426,
+          "cpu_seconds": [6.273, 6.358, 7.492],
+          "seconds_total": [6.088, 6.205, 7.433],
+          "peak_rss_kib": [35840, 36608, 36864]
+        },
+        "preview": {
+          "groups_planned": 12000,
+          "groups_preserved": 0,
+          "planning_scans": 14426,
+          "cpu_seconds": [10.417, 11.195, 11.352],
+          "seconds_total": [10.241, 11.167, 11.172],
+          "peak_rss_kib": [45312, 45568, 45824]
+        },
+        "vetoed": {
+          "groups_planned": 0,
+          "groups_preserved": 11000,
+          "planning_scans": 14426,
+          "cpu_seconds": [9.932, 10.676, 11.168],
+          "seconds_total": [9.775, 10.465, 10.981],
+          "peak_rss_kib": [41216, 41984, 42496]
+        },
+        "vetoed-interleaved": {
+          "groups_planned": 0,
+          "groups_preserved": 11000,
+          "planning_scans": 14426,
+          "cpu_seconds": [10.344, 10.6, 11.438],
+          "seconds_total": [10.17, 10.465, 11.161],
+          "peak_rss_kib": [41984, 42240, 43008]
+        }
+      }
+    }
   ]
 }

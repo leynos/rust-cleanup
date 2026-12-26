@@ -1439,6 +1439,13 @@ unit's state from its targets on one filesystem, so a unit that spans two can
 show groups beside a target removed whole on the other; removal checks again
 under its guards. It adds no structured event.
 
+The preview holds at most 512 records for each open reclaim unit, a unit being
+open from its first target's walk to its last. Nothing caps the number of open
+units. Where the targets of a unit are walked together, one unit is open at a
+time; where the scan roots interleave them, all can be. A record cost about 515
+bytes where this was measured, so 25 open units hold at most 25 × 512 × 515
+bytes, about 6.6 MB, and each further open unit adds up to 264 kB.
+
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns
 3, otherwise 0. Per-operation failures remain visible in failure counts and
