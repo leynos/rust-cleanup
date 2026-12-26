@@ -72,15 +72,16 @@ Count against the stack boundary with
 are additions minus deletions. `uv.lock` is generated and is checked by package
 name instead.
 
-- Files: more than 21, stop and escalate (D20).
+- Files: more than 21, not counting `uv.lock`, stop and escalate (raised from
+  16; D17, D20).
 - Production code under `rust_cleanup/`: any change, stop and escalate.
-- Runner code under `scripts/`: more than 540 net lines (raised from 300; D8,
-  D10).
+- Runner code under `scripts/`: more than 580 net lines (raised from 300; D8,
+  D10, D17).
 - The workflow and its contract test: 40 lines beyond the limits below.
-- Harness modules under `tests/contracts/`: more than 350 net lines (raised
-  from 220; D11, D14; 410 since D20).
-- Test code elsewhere under `tests/`: more than 500 net lines (raised from
-  350; D14; 760 since D20).
+- Harness modules under `tests/contracts/`: more than 410 net lines (raised
+  from 220; D11, D14, D20).
+- Test code elsewhere under `tests/`: more than 760 net lines (raised from
+  350; D14, D17, D20).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -90,7 +91,8 @@ name instead.
 - Dependencies or interfaces beyond those above, stop and escalate.
 - Search: if a required contract is not confirmed in five consecutive runs at
   the stated budget, do not raise the budget past 120 CPU seconds; restate the
-  contract as in `EP-M2`, or escalate.
+  contract as in `EP-M2`, or escalate. Replaced on 2026-12-26 by D20 and D21: a
+  claim is judged across 24 environment sizes, not by repeated runs.
 - Iterations: three failed attempts at the same gate, stop and escalate.
 - Time: more than four hours on one milestone, stop and record why.
 
@@ -108,7 +110,8 @@ under review, so the runner and its tests carry about 30% contingency.
 - Risk: verdicts differ between identical runs, or between machines, because
   budgets are CPU seconds. Severity: high. Likelihood: high (seen in the
   trials). Mitigation: qualify each contract over five runs with margin, and
-  never treat "not confirmed" as a pass.
+  never treat "not confirmed" as a pass. Since 2026-12-26 a claim is qualified
+  across environment sizes instead (D20).
 - Risk: a contract is confirmed over a domain narrower than production uses.
   Severity: medium. Likelihood: medium. Mitigation: each contract records its
   preconditions, and the inventory records what they exclude.
@@ -125,7 +128,8 @@ under review, so the runner and its tests carry about 30% contingency.
 - Risk: the branch below in the stack, pull request 88, changes under review.
   Severity: low. Likelihood: medium. Mitigation: this task takes its `cuprum`
   and `cmd-mox` pins, its `conftest.py` line, and its `tests/checked_run.py`,
-  and is replayed onto its new head from the boundary above.
+  and is replayed onto its new head from the boundary above. Closed on
+  2026-12-26: the branch is now stacked on the roadmap 1.3.5 layer.
 
 ## Progress
 
@@ -136,8 +140,12 @@ under review, so the runner and its tests carry about 30% contingency.
 - [x] (2026-12-26) `EP-M2` qualified contracts for the six targets, with
   budgets.
 - [x] (2026-12-26) `EP-M3` inventory document, guides, design section 9.1,
-  roadmap checkbox. `docs/repository-layout.md` is left as it is: a change
-  there would pass the 16-file limit.
+  roadmap checkbox. `docs/repository-layout.md` was first left alone for the
+  16-file limit, and gained a sentence on `tests/contracts/` under D17.
+- [x] (2026-12-26) Reopened: a fixed environment for CrossHair (D19),
+  qualification across 24 environment sizes (D20), and three claims split (D21).
+- [x] (2026-12-26) Replayed onto the roadmap 1.3.5 layer and the inventory
+  brought up to date.
 
 ## Surprises & discoveries
 
@@ -301,7 +309,8 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   layer of a linear pull request stack, dropping the merge of `origin/main`.
   `uv.lock` was taken from that branch and locked again with the two new pins.
   Old head `890ec38`; `git range-diff` showed only the two manifests and
-  context changed. Date/Author: 2026-12-25, desk.
+  context changed. Date/Author: 2026-12-25, desk. Later note, 2026-12-26: the
+  branch was replayed again, onto the roadmap 1.3.5 layer.
 - D13. Decision: `tests/checked_run.py` gains `run_within`, which returns how a
   command ended, and both `run_checked` and the contract runner use it.
   Rationale: the runner must read output after a non-zero exit, which
@@ -334,7 +343,9 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   Date/Author: 2026-12-26, desk.
 - D18. Decision: the runner passes `--per_path_timeout=30`, as a margin and
   not a fix. A person may rerun a run that exits 2 on an idle machine; the
-  runner never retries. Date/Author: 2026-12-26, desk.
+  runner never retries. Date/Author: 2026-12-26, desk. Later note, 2026-12-26:
+  D19 to D21 replace the advice to rerun; the developers' guide asks for no
+  retries.
 - D19. Decision: the runner starts CrossHair with `env -i` and a fixed set of
   variables. Rationale: one checkout then gives one answer. Date/Author:
   2026-12-26, desk.
@@ -342,7 +353,7 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   sizes; this replaces five repeated runs. Harnesses may be 410 lines. The
   sizes were first twenty, all even; 67, 79, 83 and 87 were added before the
   result was judged, so that parity or alignment could not hide. Date/Author:
-  2026-12-26, desk.
+  2026-12-26, desk. Granted the same day: 760 lines of other tests and 21 files.
 - D21. Decision: a claim that fails the spread is split into parts that cover
   exactly the same inputs; one still failing after a second split stops being
   required, with a generated property as fallback. Date/Author: 2026-12-26,
@@ -459,7 +470,9 @@ their sum alone, so sharing does change the search.
 Every required claim was confirmed five times of five at 60 CPU seconds, alone
 on 2026-12-25 and 2026-12-26 (load 10 to 98 on 32 cores; 0.4 to 6.5 CPU seconds
 each), and then in five whole runs. No claim passed narrowly: the largest used
-about a ninth of its budget. The hosted workflow has not yet been run.
+about a ninth of its budget. The hosted workflow has not yet been run. Later
+note, 2026-12-26: these runs shared one environment, so they were one sample;
+the spread above replaces them.
 
 Table: seeded faults, each refuted with exit status 1.
 
@@ -477,9 +490,13 @@ clean run confirmed the claim: the runner exited 1 with a counterexample naming
 confirmed, so an unconfirmed claim beside a counterexample is not evidence
 about the fault.
 
-The claims that confirm only when split, with their unsplit results, are listed
-in the developers' guide. The unsplit result for entry into critical at the
-start was measured in a whole-module run, before D15.
+The claim now split as `initial_is_not_critical_between` was then
+`initial_is_not_critical_below`. The claims first split at a watermark were
+entry into critical over every usage, not confirmed within 60 CPU seconds;
+"usage below `ce`, or critical" from pressure mode, likewise; and "normal
+exactly when usage is below `pe`" at the start, not confirmed within 120. The
+unsplit result for entry into critical at the start was measured in a
+whole-module run, before D15.
 
 ## Outcomes & retrospective
 
@@ -491,12 +508,14 @@ complete. No production code changed and no production defect was found. The
 hosted workflow has not run: it can be dispatched only once it is on the
 default branch.
 
-Four limits were raised on the way: the runner from 300 to 540 lines, harnesses
-from 220 to 350, and other tests from 350 to 500, each because verification
-grew and the estimates left too little for docstrings and lint. Two lessons
-apply to later tasks. Qualify a claim under the conditions the runner will use:
-claims confirmed alone failed in a shared process. And read a gate's exit
-status, not a log's tail: one commit went in failing lint.
+Limits were raised on the way: the runner from 300 to 580 lines, harnesses from
+220 to 410, other tests from 350 to 760, and files from 16 to 21, each because
+verification grew and the estimates left too little for docstrings and lint.
+Three lessons apply to later tasks. Repeated runs in one environment are one
+sample: qualify a claim across environments. Qualify a claim under the
+conditions the runner will use: claims confirmed alone failed in a shared
+process. And read a gate's exit status, not a log's tail: one commit went in
+failing lint.
 
 ## Context and orientation
 
@@ -571,17 +590,21 @@ A run is a set of declared postconditions. Each ends in exactly one of
   the table of verdicts above, written by hand. Non-vacuity: the all-confirmed
   case succeeds; removing one line, or adding an unknown one, fails. Artefact:
   `tests/test_verify_contracts.py`.
-- `INV-controls`. Method: `tests/contracts/controls.py` holds the
-  `usage == 80` contract and one unsatisfiable precondition; every real run
-  must report the first refuted and the second unmet. Negative control: mark
-  the control as confirmed in a recorded output and see the run fail.
+- `INV-controls`. Method: `tests/contracts/control_contracts.py` holds the
+  `usage == 80` contract (`narrow_counterexample`) and one unsatisfiable
+  precondition (`unsatisfiable_precondition`); every real run must report the
+  first refuted and the second unmet. Negative control: mark the control as
+  confirmed in a recorded output and see the run fail.
 - `L-harness-reaches-production`. Method: for each harness, the seeded fault of
   `EP-M2`: copy `rust_cleanup/` to a temporary directory, plant one fault, run
-  with that directory first on `PYTHONPATH`, and see the contract refuted. The
-  copy is never committed.
+  with that directory as the runner's `--source`, and see the contract refuted.
+  The copy is never committed.
 - `INV-inventory-complete`. Method: a pytest that walks `tests/` with `ast` and
   compares the names with the inventory table. Red: a table with one row
-  removed.
+  removed. Artefact: `tests/test_verify_contracts_shipped.py`.
+- Added on 2026-12-26: a failing target hides no other, each target has its own
+  process, and no caller's variable reaches a search. Artefact:
+  `tests/test_verify_contracts_isolation.py`.
 
 No formal proof is needed: the predicates are small comparisons, and the risk
 this task addresses is a tool that reports nothing, not an unproved algorithm.
@@ -604,6 +627,9 @@ Feature: Symbolic verification runner
 ```
 
 ## Plan of work
+
+All three milestones are done. The text below is the plan as approved, with
+file names corrected; D15, D19, D20 and D21 record what later changed.
 
 ### `EP-M1` pinned tooling and a runner that cannot pass vacuously
 
@@ -628,16 +654,17 @@ with recorded outputs, and see it fail on the missing module. Then write
 Add `tests/contracts/controls.py`, one harness for `exit_watermark`, and a
 `verify-contracts` Makefile target that runs the script through
 `$(UV_GATE) run`. Keep CrossHair out of `make all` and `make test`. Commands
-run through a cuprum catalogue that names only `crosshair`, and the tests
-replace it with `cmd-mox`. Add `.github/workflows/verify-contracts.yml` (manual
-dispatch, `make verify-contracts`) and a test of its triggers and pins. A test
-also asserts that no file under `tests/contracts/` matches pytest's collection
+run through a cuprum catalogue, and the tests replace `crosshair` with
+`cmd-mox`. Since D19 the catalogue names only `env`, which starts CrossHair. Add
+`.github/workflows/verify-contracts.yml` (manual dispatch,
+`make verify-contracts`) and a test of its triggers and pins. A test also
+asserts that no file under `tests/contracts/` matches pytest's collection
 patterns.
 
 ### `EP-M2` qualified contracts for the six targets
 
-Add `tests/contracts/pressure.py` and `tests/contracts/retention.py`. Start
-from the trial shapes:
+Add `tests/contracts/pressure_contracts.py` and
+`tests/contracts/retention_contracts.py`. Start from the trial shapes:
 
 ```python
 def from_critical(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
@@ -651,13 +678,15 @@ def from_critical(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
 ```
 
 Budgets: `--per_condition_timeout=60` (CPU seconds), `--per_path_timeout` left
-at CrossHair's square-root default, about 7.7 s. Qualify each postcondition
-with five consecutive runs. For the one that the trials could not confirm
-("critical at entry" from the pressure mode), try in order: a single claim per
-function; an extra precondition splitting the usage range at `ce`; a budget of
+at CrossHair's square-root default, about 7.7 s (30 since D18). Qualify each
+postcondition with five consecutive runs. For the one that the trials could not
+confirm ("critical at entry" from the pressure mode), try in order: a single
+claim per function; an extra precondition splitting the usage range at `ce`; a
+budget of
 120. If it is still not confirmed, list it in the manifest as not required,
 print it as not verified, and name the Hypothesis or example test that samples
-it. A not-required contract that is refuted still fails the run.
+it. A not-required contract that is refuted still fails the run. As built,
+every claim is required.
 
 For each harness run the seeded fault and record the counterexample. Record in
 `docs/developers-guide.md` the versions, budgets, run time, preconditions, and
@@ -690,6 +719,9 @@ confirmed, on this or a later interpreter.
 4. Mark the contract "not verified by symbolic search" in the manifest and the
    guide, and ask whether 1.3.2 may proceed on the boundary check. Roadmap
    1.3.2 asks for CrossHair searches, so that is the approver's decision.
+
+Since D21, a claim that stops being confirmed is first split into parts that
+cover the same inputs.
 
 ## Milestones and plateaus
 
@@ -744,7 +776,8 @@ PYTHONPATH=<checkout>:<harness dir> crosshair check <module> \
 ## Interfaces and dependencies
 
 - `scripts/verify_contracts.py`: `python scripts/verify_contracts.py`
-  `[--module NAME]`; exit 0, 1, or 2 as above.
+  `[--module NAME] [--source DIR] [--module-limit S] [--run-limit S]`; exit 0,
+  1, or 2 as above.
 - `make verify-contracts`.
 - Development group: `crosshair-tool==0.0.118` (MIT), `z3-solver==5.5.0.0`,
   `cuprum>=0.1.0,<0.2`, `cmd-mox>=0.2.0,<0.3`. Both publish CPython 3.14 wheels
@@ -767,3 +800,5 @@ The property inventory and the classification of surviving mutants moved to
   (D8); harness lint exemptions recorded (D9).
 - 2026-12-26: replayed onto `roadmap-1-2-2`; `EP-M2` and `EP-M3` done. One
   CrossHair process per target (D15); limits raised (D14).
+- 2026-12-26: reopened for D19 to D21, replayed onto the roadmap 1.3.5 layer,
+  and read against the final code.
