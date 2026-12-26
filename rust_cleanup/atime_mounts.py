@@ -14,20 +14,16 @@ import re
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
+from rust_cleanup.artefact_vocabulary import (
+    AtimeClass,
+    MountClass,
+    PreservationReason,
+)
 from rust_cleanup.mount_table import parse_mount_entries
 
 MOUNTINFO = Path("/proc/self/mountinfo")
 FDINFO = Path("/proc/self/fdinfo")
-_WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
 _MOUNT_ID = re.compile(r"mnt_id:[ \t]+([0-9]{1,20})")
-
-
-class MountClass(typ.NamedTuple):
-    """The class of one mount, and why it preserves partial candidates."""
-
-    atime_class: AtimeClass
-    reason: PreservationReason | None = None
 
 
 def _unavailable(reason: PreservationReason) -> MountClass:
@@ -42,29 +38,6 @@ def _unavailable(reason: PreservationReason) -> MountClass:
 
 
 _UNREADABLE = _unavailable(PreservationReason.ATIME_UNREADABLE)
-
-
-def preserves(mount_class: AtimeClass) -> bool:
-    """Report whether partial candidates on a mount of this class are kept.
-
-    ``disabled`` protects what is only read: neither age rule sees such a use.
-
-    Parameters
-    ----------
-    mount_class : AtimeClass
-        The class of the mount holding a fingerprint directory.
-
-    Returns
-    -------
-    bool
-        ``True`` for every class but ``strict`` and ``coalesced``.
-
-    Examples
-    --------
-    >>> preserves(AtimeClass.DISABLED), preserves(AtimeClass.COALESCED)
-    (True, False)
-    """
-    return mount_class not in _WORKING
 
 
 def mount_id(descriptor: int) -> int:
