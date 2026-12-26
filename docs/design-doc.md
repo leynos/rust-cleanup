@@ -1365,14 +1365,14 @@ allows to the file's owner and to a privileged process. When the kernel refuses
 the flag with `EPERM`, the survey reads normally and notes the target; any
 other error leaves the record unread, so it gives no evidence: the target is
 admitted only on its other evidence, although a plain open might have found
-enough. The fallback's other reads, of rustc
-metadata, dep-info, and incremental cache files, ask the same way and note the
-same refusal. Before partial cleanup is enabled, the inventory must mark a noted
-target's access-time evidence as `unavailable`, so that its partial candidates
-are preserved and the reason is reported. A filesystem that accepts the flag
-and ignores it is not detected. A read there can set a time to the moment of
-the read: newer than a past time, which keeps the group longer, but older than
-a future one, which the age rule treats as age zero (section 11.3) and so would
+enough. The fallback's other reads, of rustc metadata, dep-info, and
+incremental cache files, ask the same way and note the same refusal. Before
+partial cleanup is enabled, the inventory must mark a noted target's
+access-time evidence as `unavailable`, so that its partial candidates are
+preserved and the reason is reported. A filesystem that accepts the flag and
+ignores it is not detected. A read there can set a time to the moment of the
+read: newer than a past time, which keeps the group longer, but older than a
+future one, which the age rule treats as age zero (section 11.3) and so would
 have kept until then.
 
 Some things keep no access time although the mount says it does, and the

@@ -267,21 +267,17 @@ magic, or a dep-info `.d` file whose target line names a `.rs` source.
 `incremental` is a rustc incremental cache with the `RSIC` magic in
 `dep-graph.bin` or `query-cache.bin`.
 
-Checking a fingerprint record does not make it look recently used: a sweep or a
-dry run opens it so that its access time stays as it was. Where the kernel
-refuses that, because another user owns the file, the record is read normally
-and its access time can change. A filesystem that ignores the request behaves
-the same. Reading the other two families can still change access times. Whole
-targets are not aged by access time, so none of this changes when one is
-removed. A dry run's preview counts a target whose record was read normally as
-not examined.
+A sweep or a dry run that reads these files asks the kernel to leave their
+access times as they were, so that checking them does not make them look
+recently used. Whole targets are not aged by access time, so none of this
+changes when one is removed.
 
-A record that cannot be opened or read for any other reason gives no evidence,
-which can only stop its target being admitted. Each sweep then warns on
-standard error, once for each such target, naming it and counting the records.
-That includes a record that a build running at the same time removed between
-being listed and being opened, so a single such warning beside an active build
-is no sign of a fault.
+A file that cannot be opened or read, other than by a refusal of that request,
+gives no evidence, which can only stop its target being admitted. Each sweep
+then warns on standard error, once for each such target, naming it and counting
+the files. That includes a file that a build running at the same time removed
+between being listed and being opened, so a single such warning beside an
+active build is no sign of a fault.
 
 The warning covers the reads that decide whether a directory is admitted. The
 check for nested source trees that precedes a removal also passes over these
