@@ -415,13 +415,14 @@ Tests script the ports instead of patching module attributes.
   `inventory_getter` makes from the `ActivityGetter` the sweep chose, once, for
   both passes: given `newest_mtime` it walks, and with any other it asks the
   adapter and walks nothing. A `Collector` is given the target and every entry
-  in it with its `lstat` result, except the cache marker and anything in a
-  holding directory, the holding directory included. A call with `None` for the
-  status means that something could not be read and the entries are not the
-  complete set. The collector's errors propagate. A collector costs one extra
-  `lstat` per file; the command supplies none yet. `tests/legacy_activity.py`
-  is a frozen copy of the earlier walk, kept until roadmap 2.1.2 is merged. It
-  shares `entered_directories` and the marker name with production.
+  in it with its `lstat` result, except the target's own cache marker and what
+  is inside a holding directory. Neither a cache marker nor a holding directory
+  counts as activity. A call with `None` for the status means that something
+  could not be read and the entries are not the complete set. The collector's
+  errors propagate. A collector costs one extra `lstat` per file; the command
+  supplies none yet. `tests/legacy_activity.py` is a frozen copy of the earlier
+  walk, kept until roadmap 2.1.2 is merged. It shares `entered_directories` and
+  the marker name with production.
   `tests/activity_trees.py` draws the trees on which the two walks are
   compared, and `tests/listing_probe.py` counts, in a child process, the
   directories one planning sweep lists.
@@ -578,13 +579,14 @@ fails when the contract cases disagree with the code, and
 does, so change them together. `tests/test_combined_properties.py` holds the
 rules over generated inputs.
 
-Grouping is in three modules, which nothing in the command calls yet.
+Grouping is in four modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
 keeps what a group could hold. `find_groups` (`artefact_layout`) arranges those
 records by design §11.2; do not pass it a partial set. `manifest_of`
 (`artefact_manifest`) reduces one group to a digest and returns its last use
-with it, so compare both. `tests/artefact_trees.py` builds records with known
-groups.
+with it, so compare both. `artefact_members` says which members keep a group
+whole; anything that lists a group again must apply it.
+`tests/artefact_trees.py` builds records with known groups.
 
 ### Selection and pressure properties
 

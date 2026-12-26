@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
 from rust_cleanup.artefact_manifest import Listing
+from rust_cleanup.artefact_members import ROOT_MARKER, member_reason
 from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -21,7 +22,6 @@ if typ.TYPE_CHECKING:
 
 _UNIT = re.compile(r"[0-9a-fA-F]{16}")
 _UNIT_ENTRIES = frozenset({"fingerprint", "out", "run"})
-_ROOT_MARKER = ".rustc_info.json"
 
 
 class Layout(typ.NamedTuple):
@@ -131,7 +131,7 @@ class _Target:
             return PreservationReason.MEMBER_LINK
         if member.device != self.device:
             return PreservationReason.MEMBER_OTHER_DEVICE
-        if self.child(member.relative_path, _ROOT_MARKER) is not None:
+        if self.child(member.relative_path, ROOT_MARKER) is not None:
             return PreservationReason.NESTED_TARGET_ROOT
         return None
 
@@ -189,29 +189,13 @@ class _Target:
             if container is not None and (reason := self.barred(container)):
                 self.keep(container, reason)
 
-    def member_reason(self, members: list[Member]) -> PreservationReason | None:
-        """Say why a group's members keep it whole.
-
-        Returns
-        -------
-        PreservationReason | None
-            A link, another device, or something that is neither a file nor a
-            directory.
-        """
-        if any(member.file_type is FileType.LINK for member in members):
-            return PreservationReason.MEMBER_LINK
-        if any(member.device != self.device for member in members):
-            return PreservationReason.MEMBER_OTHER_DEVICE
-        if any(member.file_type is FileType.OTHER for member in members):
-            return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
-        return None
-
     def add(self, group: _Found) -> None:
         """Record one group, or preserve its top-level members."""
         profile, unit_hash, layout, roots, fingerprints, own = group
         members = [found for root in roots for found in self.below(root)]
         kept = (self.preserved.get(root.relative_path) for root in roots)
-        reason = next(filter(None, kept), None) or self.member_reason(members)
+        reason = next(filter(None, kept), None)
+        reason = reason or member_reason(self.device, roots, members)
         if reason is None and not all(map(self.has_fingerprint, fingerprints)):
             reason = PreservationReason.FINGERPRINT_UNKNOWN
         if reason is not None:
