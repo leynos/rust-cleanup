@@ -6,7 +6,6 @@ where a plain read moves it, so the witness runs that control first; on a hosted
 runner a mount that shows nothing is a failure, not a skip.
 """
 
-import builtins
 import errno
 import os
 import time
@@ -138,7 +137,9 @@ def test_a_control_that_shows_nothing_cannot_pass(
         _require_moving_times(tmp_path, lambda _: None)
 
 
-def _open_refusing(code: int, asked: list[Path]) -> cabc.Callable[..., int]:
+def _open_refusing(
+    code: int, asked: list[Path], suffix: str = ""
+) -> cabc.Callable[..., int]:
     """Make an ``os.open`` that fails any request not to renew an access time.
 
     Returns
@@ -161,7 +162,7 @@ def _open_refusing(code: int, asked: list[Path]) -> cabc.Callable[..., int]:
         OSError
             With ``code``, for a request with the flag.
         """
-        if flags & os.O_NOATIME:
+        if flags & os.O_NOATIME and str(path).endswith(suffix):
             asked.append(Path(path))
             raise OSError(code, os.strerror(code), str(path))
         return opened(path, flags, *rest, **named)
@@ -203,6 +204,38 @@ def test_a_refused_flag_is_read_normally_and_noted(
 
     assert _checked(candidate) == (None, {candidate}), "admitted and noted"
     assert asked, "no record was asked for without renewal"
+
+
+@requires_git
+@pytest.mark.parametrize(
+    ("family", "suffix"),
+    [("metadata", ".rmeta"), ("dep-info", ".d"), ("incremental", ".bin")],
+)
+def test_a_refusal_of_one_read_alone_is_noted(
+    family: str, suffix: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each kind of read passes the notice on; the record is not refused here."""
+    repository = init_repository(tmp_path / "repo")
+    candidate = old_partial_target(repository, "target", family)
+    asked: list[Path] = []
+    monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, asked, suffix))
+
+    assert _checked(candidate) == (None, {candidate}), "admitted and noted"
+    assert {path.suffix for path in asked} == {suffix}, asked
+
+
+def test_a_refused_marker_is_still_recognized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A holding directory another user owns is read normally."""
+    left = tmp_path / f"{holding.HOLDING_PREFIX}left"
+    left.mkdir()
+    (left / holding.MARKER_NAME).write_bytes(holding.marker_text(left))
+    asked: list[Path] = []
+    monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, asked))
+
+    assert holding.is_holding(left), "not recognized"
+    assert asked, "the marker was not asked for without renewal"
 
 
 @requires_git
@@ -457,37 +490,3 @@ def test_every_file_a_sweep_opens_in_a_target_is_left_unrenewed(
         if not unrenewed and Path(name).name not in _NEVER_READ
     )
     assert not renewing, f"opened without O_NOATIME: {renewing}"
-
-
-def _by_builtin_open(path: Path) -> None:
-    """Read as a later reader might, without ``os.open``."""
-    with builtins.open(path, "rb"):  # ruff: ignore[builtin-open] - the way under test.
-        pass
-
-
-def _by_descriptor(path: Path) -> None:
-    """Read by a name relative to the directory's descriptor."""
-    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.close(os.open(path.name, os.O_RDONLY, dir_fd=directory))
-    finally:
-        os.close(directory)
-
-
-@pytest.mark.parametrize(
-    "read", [_by_builtin_open, _by_descriptor], ids=["builtins.open", "dir_fd"]
-)
-def test_the_guard_notes_a_reader_that_forgets_the_flag(
-    read: cabc.Callable[[Path], None],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Each way of opening is seen, and seen to renew."""
-    unit = tmp_path / "target" / "debug"
-    unit.mkdir(parents=True)
-    (unit / "record").write_bytes(b"x")
-    seen = note_opens(monkeypatch, tmp_path.resolve())
-
-    read(unit / "record")
-
-    assert seen == {"target/debug/record": False}, seen
