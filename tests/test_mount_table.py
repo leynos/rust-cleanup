@@ -131,6 +131,9 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
             b" overlay rw,lowerdir=/l/a:/l/b,upperdir=/u,workdir=/w"
         ),
         b"61 25 0:53 / /mnt rw,a_later_word later-tag later_tag:x:y - tmpfs tmpfs rw",
+        rb"36 35 8:1 / /mnt rw - fuse.a\040b src rw",
+        b"36 35 8:1 / /mnt\r rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /mnt rw - overlay overlay rw,lowerdir=/a\r:/b",
     ],
     ids=[
         "empty-source",
@@ -145,6 +148,9 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
         "btrfs-subvolume",
         "overlay",
         "later-words-and-tags",
+        "escaped-subtype",
+        "control-byte-in-path",
+        "control-byte-in-value",
     ],
 )
 def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
@@ -183,6 +189,15 @@ def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rwx,errors=continue",
         # An empty file system type: the source would be read as the next field.
         b"36 35 8:1 / /mnt rw -  overlay rw",
+        # The kernel writes no field holding a NUL.
+        b"36 35 8:1 / /mnt rw - over\x00lay overlay rw",
+        b"36 35 8:1 / /mnt rw,relatime\x00 - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rw,no\x00atime",
+        # In a type it escapes four bytes only, and no name holds a control one.
+        rb"36 35 8:1 / /mnt rw - over\154ay overlay rw",
+        b"36 35 8:1 / /mnt rw - overlay\r overlay rw",
+        # A flag among the super options is a word the kernel chose.
+        b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rw,noatime\r",
     ],
 )
 def test_one_bad_line_refuses_the_whole_table(line: bytes) -> None:

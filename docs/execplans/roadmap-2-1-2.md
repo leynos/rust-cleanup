@@ -66,7 +66,7 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 310        | 300   | 30            | 3             | 16    |
+| `EP-M1`   | 315        | 300   | 30            | 3             | 16    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
@@ -383,6 +383,13 @@ Proposed, for approval.
   desk raised `EP-M1`'s limits to 310 production lines and 16 files. The
   milestone is 363 test lines of 300 and 18 files of 16, taken under the desk's
   standing rule.
+- (2026-12-26) Third review of `EP-M1` (`rc-109-execplan-3`): a NUL inside a
+  type hid an overlay. The parser now refuses any table holding a NUL, a type
+  holding a control byte or an escape the kernel does not write there, and a
+  control byte in a super option that is not a value. Paths and option values
+  may hold control bytes, which the kernel writes raw. The desk raised
+  `EP-M1`'s production limit to 315 lines. Test lines are now 408 of 300, more
+  than the desk's standing rule covers (20%), and are put to the desk.
 
 ## Surprises & discoveries
 
