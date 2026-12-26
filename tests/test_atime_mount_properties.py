@@ -3,7 +3,7 @@
 import os
 import string
 
-from hypothesis import event, given, settings
+from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 from mount_support import escape
 
@@ -67,7 +67,7 @@ _NEARLY = st.builds(
 
 
 def test_arbitrary_and_nearly_right_tables_are_classed_and_never_raise() -> None:
-    """Some of them are usable, so refusal is not all that is tried."""
+    """Each row's own line is tried by name, so every class is tried."""
     reached: set[AtimeClass] = set()
 
     @settings(derandomize=True, max_examples=300)
@@ -80,6 +80,11 @@ def test_arbitrary_and_nearly_right_tables_are_classed_and_never_raise() -> None
         found = classify_sources(36, table, flags).atime_class
         event(found.value)
         reached.add(found)
+
+    # A random change can miss a class in every draw, which fails the run.
+    for options, _, flags, _ in _ROWS:
+        named = example(table=_line(b"/srv", options), flags=flags)
+        arbitrary_tables_never_raise = named(arbitrary_tables_never_raise)
 
     arbitrary_tables_never_raise()
 
