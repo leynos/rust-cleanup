@@ -455,8 +455,9 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 - from the same, `GroupBudget` with `offer(inventory)` and `finish()`, which
   returns the inventories in offer order; `dropped` counts the groups over the
   run cap, which the preview records as `run-group-cap`;
-- `TargetInventory`, with `preserved` (at most 64 entries) and
-  `preserved_omitted` for the rest, `preserved_groups` (reason and count, only
+- `TargetInventory`, with `preserved` (at most 64 entries),
+  `preserved_entries` (reason and count, over every preserved entry, listed or
+  not), `preserved_groups` (reason and count, only
   of groups that age selects) and `unusable_mounts` (mount point and reason,
   for standard output only);
 - `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`,
@@ -466,8 +467,9 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 
 ### Calls EP-M2 makes into 2.1.2
 
-Checked on 2026-12-26 against 2.1.2's EP-M4 as it then stood, uncommitted. The
-tests are to be written in `tests/test_artefact_preview.py`, through the sweep.
+Checked on 2026-12-26 against 2.1.2's EP-M4 and updated to 2d5e352, not yet
+accepted. The tests are to be written in `tests/test_artefact_preview.py`,
+through the sweep.
 
 | Call or field                                                           | Test that shows it                                                                                          |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -478,7 +480,7 @@ tests are to be written in `tests/test_artefact_preview.py`, through the sweep.
 | `unavailable`                                                           | `inventory-unavailable` and `atime-evidence-read-refused` are counted apart; the exit status is unchanged.  |
 | `groups`                                                                | An old group of a recent target is planned, with its `logical_bytes` as the estimate (`INV-recent`).        |
 | `preserved_groups`                                                      | A profile short of a lock counts its old groups only, and takes no place among the 512.                     |
-| `preserved`, `preserved_omitted`                                        | A target with 70 unrecognized entries reports 70.                                                           |
+| `preserved`, `preserved_entries`                                        | A target with 70 unrecognized entries reports 70.                                                           |
 | `unusable_mounts`                                                       | A `noatime` table names the mount on standard output and in no event.                                       |
 | `GroupBudget(max_groups=...)`, `offer` per target of a settled unit     | A vetoed unit's older groups take no place; the oldest of two units stay (`INV-budget`).                    |
 | `finish()`: inventories in offer order, `run-group-cap` in their counts | The count of groups over the limit appears once: it is read from the returned counts, and `dropped` is not. |
