@@ -55,7 +55,10 @@ lease launcher's exec out of the test process
 keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
 `active_build_detector`, `usage_getter`, `identity_getter`, `events`,
 `correlation`). These are runtime entry points and typed-dictionary keys;
-removing them changes test behaviour. Other test helpers remain checked.
+removing them changes test behaviour. Methods decorated with `@rule` or
+`@initialize` are also excepted, because Hypothesis calls them by way of those
+decorators; an undecorated unused method beside them is still reported. Other
+test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
