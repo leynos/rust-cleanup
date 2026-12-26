@@ -10,8 +10,7 @@ import enum
 import re
 import typing as typ
 
-# Cargo's layout names (design §11.2): a profile's containers, the trees no group
-# reaches into, a hashed name, and the depths below a target where profiles sit.
+# Cargo's layout names (design §11.2): containers, skips, hashes, and depths.
 CONTAINERS = frozenset({".fingerprint", "build", "deps", "native"})
 SKIPPED = frozenset({"incremental", "examples", "doc"})
 HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
