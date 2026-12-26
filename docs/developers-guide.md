@@ -608,17 +608,24 @@ requires the device, the records, and the keyword `partial`, and raises
 use with it, so compare both. `artefact_members` has `member_reason`, which
 takes the device, a group's roots, and all its members and says why they keep
 it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
-anything that lists a group again must apply `member_reason`.
-`assemble` (`artefact_inventory`) marks what is kept
-(`artefact_kinds` holds the rules on a unit's own files) and records only
-candidates, and `GroupBudget` bounds them over a run. A budget serves one run, and its byte count is an estimate measured
-on CPython. `assemble` asks its mount lookup and walk result through the
-`MountLookup` and `WalkResult` protocols. `unit_reason` judges `Member.nlink`, so whoever lists a group again
-must fill it; set the collector's
-`renewed` first when the fallback survey had to read a record normally. A new
-unit kind becomes eligible only with a real-Cargo witness, in
-`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
-`tests/artefact_trees.py` builds records with known groups.
+anything that lists a group again must apply `member_reason`. `assemble`
+(`artefact_inventory`) takes a target's inventory, its walk result, and an
+`Invocation` of the time, the policy, and the mount lookup; with the policy
+disabled it supplies no candidate. It marks what is kept (`artefact_kinds`
+holds the rules on a unit's own files) and records only candidates, and
+`GroupBudget` bounds them over a run. A budget serves one run, and its byte
+count is an estimate measured on CPython. `assemble` asks its mount lookup and
+walk result through the `MountLookup` and `WalkResult` protocols. `unit_reason`
+judges `Member.nlink`, so whoever lists a group again must fill it; set the
+collector's `renewed` first when the fallback survey had to read a record
+normally. A new unit kind becomes eligible only with a real-Cargo witness, in
+`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together. A
+`TargetInventory` says what was kept in four fields. `preserved` lists some of
+the entries that yield no group, each with its reason. `preserved_entries`
+counts all of those by reason. `preserved_groups` counts by reason the groups
+that age selects and a mark keeps, and those over the run's budget.
+`unusable_mounts` names each mount whose access times kept a group, for a
+person to act on. `tests/artefact_trees.py` builds records with known groups.
 
 ### Selection and pressure properties
 
@@ -710,9 +717,9 @@ cmd-mox; the witnesses run the real tools.
   one `MountClassifier` for each invocation: it looks a mount up again only
   when its ID, device, or flags differ, and answers `unavailable` rather than
   raising. `MountClassifier.locate` also gives the mount point, or `None`, from
-  the same per-invocation cache: it is for a person to act on and must not reach
-  structured events.
-  `tests/test_atime_mounts.py` covers it with crafted tables.
+  the same per-invocation cache: it is for a person to act on and must not
+  reach structured events. `tests/test_atime_mounts.py` covers it with crafted
+  tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`, through
   `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
   `on_atime_renewed` and then retry without the flag, so the notice says that a
