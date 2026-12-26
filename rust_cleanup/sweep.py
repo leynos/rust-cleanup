@@ -191,7 +191,7 @@ class _CleanupSweep:
             config=run.config,
             store=self.store,
             usage_getter=self.usage_getter,
-            inventory_getter=activity.inventory_getter(run.activity_getter),
+            inventory_getter=activity.inventory_getter(self.activity_getter),
             detector=self.detector,
             lock_probe=self.lock_probe,
             lease_probe=self.lease_guard,
