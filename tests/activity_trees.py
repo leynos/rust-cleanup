@@ -28,20 +28,26 @@ _CAN_REFUSE = os.geteuid() != 0
 FUTURE = 4_000_000_000
 TIMES = st.one_of(st.integers(1, 9), st.just(FUTURE))
 PARENTS = ("", "a", "a/b")
-KINDS = (
+# Kinds that leave activity known, and kinds that make it unknown.
+_READABLE = (
     "file",
     "marker",
     "directory",
     "link_to_file",
     "link_outside",
-    "dangling_link",
     "link_to_directory",
     "pipe",
     "holding",
     "unmarked_holding",
+    "vanishing_directory",
+)
+_FAILING = (
+    "dangling_link",
     "vanishing",
     *(("unreadable",) if _CAN_REFUSE else ()),
 )
+# Readable kinds twice over, so that most trees have an activity to get wrong.
+KINDS = (*_READABLE, *_READABLE, *_FAILING)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -96,7 +102,7 @@ def _plain(entry: Entry, path: Path, _outside: Path) -> None:
     match entry.kind:
         case "marker":
             _file(path.parent / CACHEDIR_TAG, entry.time)
-        case "directory":
+        case "directory" | "vanishing_directory":
             path.mkdir()
         case "pipe":
             os.mkfifo(path)
@@ -137,7 +143,16 @@ def _held(entry: Entry, path: Path, _outside: Path) -> None:
 
 _WRITERS = {
     **dict.fromkeys(
-        ("file", "vanishing", "marker", "directory", "pipe", "unreadable"), _plain
+        (
+            "file",
+            "vanishing",
+            "vanishing_directory",
+            "marker",
+            "directory",
+            "pipe",
+            "unreadable",
+        ),
+        _plain,
     ),
     **dict.fromkeys(
         ("link_to_file", "link_outside", "dangling_link", "link_to_directory"),
@@ -173,7 +188,7 @@ def written(entries: cabc.Sequence[Entry], directory_time: int) -> cabc.Generato
             path.parent.mkdir(parents=True, exist_ok=True)
             _WRITERS[entry.kind](entry, path, outside)
             match entry.kind:
-                case "vanishing":
+                case "vanishing" | "vanishing_directory":
                     vanishing.add(str(path))
                 case "unreadable":
                     refused.append(path)
