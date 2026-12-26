@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`e2e5b34`.
+`7cf6b4c`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -45,15 +45,17 @@ Count with
 `git diff --numstat <boundary>…HEAD -- . ':(exclude)docs/execplans/'`, net
 lines.
 
-- Files: more than 8, stop.
+- Files: more than 11, stop (raised from 8 by three new files; D6).
 - `tests/contracts/`: more than 280 net lines (raised from 180; D4, D5). The
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
-- Other tests: more than 90 net lines.
-- `scripts/`: more than 45 net lines (manifest entries only).
+- Other tests: more than 90 net lines, and 130 more for the spread's tests
+  (D6).
+- `scripts/`: more than 200 net lines (raised from 45, which allowed for
+  manifest entries only; D6).
 - Documentation: more than 80 net lines.
-- Configuration: more than 10 net lines.
+- Configuration: more than 25 net lines (raised from 10; D6).
 - A whole `make verify-contracts` run longer than 300 wall-clock seconds, stop.
 - Three failed attempts at one gate, or a claim that shows the code disagreeing
   with the design, stop and report.
@@ -101,6 +103,15 @@ the claim.
 | critical exit `>=` to `>`    | `critical_from_90`                                       | 90.0    |
 | default pressure exit 75, 74 | `pressure_below_75`, `critical_below_75`                 | 74.0    |
 
+Table: seeded faults in the age comparison, run the same way. "All five" are
+the two below with the special-time claims and `eligibility_of_special_ages`.
+
+| Fault                   | Claims refuted                                                                                                                | Example      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `<` to `<=`             | `not_older_than_the_cutoff`, `endless_and_unordered_activity`, `endless_and_unordered_cutoffs`, `eligibility_of_special_ages` | `(0.0, 0.0)` |
+| `<` to `>`              | all five, `older_than_the_cutoff` among them                                                                                  | `(0.0, 1.0)` |
+| `a < b` to `not a >= b` | `endless_and_unordered_activity`, `endless_and_unordered_cutoffs`                                                             | `0.0`        |
+
 ## Decision log
 
 - D1. Decision: the default table is a new harness,
@@ -126,27 +137,30 @@ the claim.
   nine default-table claims took 143, each function needing its own docstring,
   and the eligibility and special-time claims of `EP-M2` need about 60 more.
   The first estimate did not allow enough for docstrings. Date/Author:
-  2026-12-26, desk.
+  2026-12-26, desk. Later note: D5 raised it to 280.
 - D5. Decision: claims are judged by the spread of environment sizes, not by
   five repeated runs, and the harness limit is 280 net lines. Date/Author:
   2026-12-26, desk.
 - D6. Decision: the spread is in the repository as
   `scripts/spread_contracts.py` and `make spread-contracts`. Limits for it: 160
   script lines, 130 test lines, 200 script lines in all, and 25 of
-  configuration. It changes text in the developers' guide that 1.3.1 added, to
-  be said in the pull request. Date/Author: 2026-12-26, desk.
+  configuration, and three new files. It changes text in the developers' guide
+  that 1.3.1 added, to be said in the pull request. Date/Author: 2026-12-26,
+  desk.
 
 ## Outcomes & retrospective
 
 The shipped thresholds are claimed row by row, age eligibility on both sides of
-its comparison and at the special times, and five inputs that refuted a claim
-are kept as ordinary tests. `diffbehavior` cannot be run on the production
-functions directly, because their annotated types are imported only for type
-checking; the guide gives the wrapper it needs. Repeated runs in one
-environment had passed for evidence until claims from 1.3.1 were seen to depend
-on the environment; claims are now judged across 24 sizes, by a target this
-task added. On the head replayed above the 1.3.5 layer, `make spread-contracts`
-qualified all 31 targets at all 24 sizes, in 476 s at load 17.
+its comparison and at the special times, and the eight inputs that refuted the
+seeded faults are kept as ordinary tests, five at the watermarks and three at
+the age comparison. Each was seen to fail under its fault and pass without it.
+`diffbehavior` cannot be run on the production functions directly, because
+their annotated types are imported only for type checking; the guide gives the
+wrapper it needs. Repeated runs in one environment had passed for evidence
+until claims from 1.3.1 were seen to depend on the environment; claims are now
+judged across 24 sizes, by a target this task added. On the head replayed above
+the 1.3.5 layer, `make spread-contracts` qualified all 31 targets at all 24
+sizes, in 476 s at load 17.
 
 ## Context and orientation
 
@@ -169,8 +183,8 @@ function whose annotations are imported only for type checking.
 
 ## Conformance basis
 
-`docs/roadmap.md` task 1.3.2 and `docs/design-doc.md` sections 5, 6, and 9.1
-`56a4405`.
+`docs/roadmap.md` task 1.3.2 and `docs/design-doc.md` sections 5, 6, and 9.1,
+as they stood when the plan was drafted.
 
 - `REQ-boundaries`: critical retention, entry and recovery boundaries, and
   mode cutoffs are searched (`EP-M1`, with 1.3.1's claims).
@@ -221,6 +235,10 @@ Feature: Boundary claims
 ```
 
 ## Plan of work
+
+All three milestones are done. The text below is the plan as approved; D5 and
+D6 record what later changed, and the guide gives `diffbehavior` a wrapper
+module, not the production functions themselves.
 
 `EP-M1`: add the default-table harness and its manifest entries; run each claim
 at all 24 environment sizes; seed the four faults with `--source`. End state:
