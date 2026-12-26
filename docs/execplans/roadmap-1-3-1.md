@@ -80,8 +80,8 @@ name instead.
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 410 net lines (raised
   from 220; D11, D14, D20).
-- Test code elsewhere under `tests/`: more than 850 net lines (raised from
-  350; D14, D17, D20, D22).
+- Test code elsewhere under `tests/`: more than 900 net lines (raised from
+  350; D14, D17, D20, D22, and on 2026-12-26 by D23).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -152,6 +152,14 @@ under review, so the runner and its tests carry about 30% contingency.
   could no longer be refuted gave exit 2, `<=` for `<` at the pressure exit
   threshold and in the age cut each gave exit 1. The environment and
   CrossHair's arguments are unchanged, so the 24-size spread was not repeated.
+- [x] (2026-12-26) The second assessment of pull request 105 addressed (D23).
+  On the code after it, `make verify-contracts` confirmed all 20 required
+  claims. The acceptance criteria's own faults were run in a copy of the tree:
+  each of the two `>=` in `transition_mode` made `>` gave status 1 and a last
+  standard-output line beginning `REFUTED`; removing the runtime import of
+  `Mode` from the pressure harness gave status 2, a last line beginning
+  `NOT VERIFIED`, and the skipped targets by name. Each run was narrowed with
+  `--module pressure_contracts`, so the line also says that it was partial.
 
 ## Surprises & discoveries
 
@@ -260,6 +268,13 @@ traceback on standard error.
 
 Checking all 61 inventory rows against their generators and assertions found 12
 with a false or overstated cell. The completeness test compares names only.
+
+CrossHair 0.0.118 names the harness in a report by the absolute path it
+imported it from, keeping a symbolic link in that path.
+
+Before D23, `--source` naming a directory with no `rust_cleanup` still ended
+`verified`: the editable install in the runner's environment supplied the
+package from this checkout.
 
 ## Decision log
 
@@ -379,9 +394,16 @@ with a false or overstated cell. The completeness test compares names only.
   option from `INPUT_` variables and marks a narrowed run as partial; a process
   that writes to standard error, or whose status disagrees with its report,
   verifies nothing; the three statuses are the script's, and
-  `make verify-contracts` tells a refutation apart only by its last line; the
-  repeatability claim is cut to what was seen. 60 more lines of scripts and 90
-  of tests. Date/Author: 2026-12-26, desk.
+  `make verify-contracts` tells a refutation apart only by the verdict line,
+  the last line of the script's standard output, which Make's own error follows
+  on standard error; no verdict line means not verified; the repeatability
+  claim is cut to what was seen. 60 more lines of scripts and 90 of tests.
+  Date/Author: 2026-12-26, desk.
+- D23. Decision: after the second assessment. A report counts only if it names
+  the harness file; a run with no harness, no target or no `rust_cleanup` in
+  `--source` verifies nothing; CrossHair is taken from beside the interpreter.
+  What the runner still takes on trust is listed under "Verification plan". 30
+  more lines of scripts and 70 of tests. Date/Author: 2026-12-26, desk.
 
 ### Correction, 2026-12-26: the solver's limit is wall-clock
 
@@ -605,6 +627,36 @@ A run is a set of declared postconditions. Each ends in exactly one of
   proof.
 - `AXIOM-format`: the message shapes observed in 0.0.118 hold while the pin
   does.
+
+### What stands between "CrossHair started" and "verified"
+
+Table: each fact a success rests on, what refuses the bad case, and the test
+that shows it (`INV-no-vacuous-pass`).
+
+| Fact                                                            | Refused by                                              | Shown by                                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| CrossHair is the one installed with the runner                  | `SCRIPTS` in `_crosshair`                               | `test_only_the_interpreters_own_crosshair_is_run`                                                         |
+| Tool versions are the pinned ones                               | `uv sync --locked` under Make, pins in the script block | `test_the_script_block_pins_what_the_project_pins`; a run by hand in another environment only prints them |
+| There is a harness, and a target in each                        | guard in `verify`                                       | `test_a_run_with_nothing_of_its_own_to_search_is_not_verified`                                            |
+| `rust_cleanup` comes from `--source`, not the installed package | guard in `verify`; `--source` leads `PYTHONPATH`        | the same test; `test_each_target_is_searched_on_its_own_with_the_path_limit`                              |
+| The file reported on is the harness whose lines were read       | path check in `_read_line`                              | `test_one_report_from_the_harness_itself_is_believed`, `test_a_report_through_a_link_is_the_same_file`    |
+| The report is about the function asked for                      | `read_report` accepts its claim lines only              | `test_a_process_is_heard_only_about_its_own_target`                                                       |
+| CrossHair analyses exactly the declared targets                 | `check_targets`                                         | `test_a_skipped_target_fails_and_is_named`                                                                |
+| The harness has as many claims as declared                      | `check_targets`                                         | `test_a_claim_count_that_drifts_from_the_harness_fails`                                                   |
+| Each claim is reported once, in known words                     | `read_report`, `status_of`                              | `test_any_other_report_fails` (no report, unknown message), the "twice" case above                        |
+| The process ended as its report says, and silently              | `read_report`                                           | `test_a_report_must_agree_with_how_the_process_ended`, `test_a_tool_failure_is_not_a_counterexample`      |
+| The search finished in time, or started at all                  | `_crosshair`                                            | `test_a_hung_search_stops_at_the_wall_clock_limit`, `test_a_search_that_cannot_start_is_not_verified`     |
+| Every harness file is in `MANIFEST`, controls included          | a test, not the runner                                  | `test_every_shipped_claim_is_declared`                                                                    |
+| A narrowed run is not read as a whole one                       | the "partial run" label                                 | `test_the_command_takes_no_option_from_the_environment`                                                   |
+
+Taken on trust, with nothing to refuse the bad case:
+
+- The text of a claim. `MANIFEST` declares how many each function has, and the
+  harness file is the only statement of what they say, so a weakened claim or a
+  narrowed precondition is for review to catch.
+- A claim marked `OPTIONAL` may stay unconfirmed. `MANIFEST` has none.
+- With `--source` naming another tree, the verdict does not say which tree.
+- The harness file does not change while the run reads and searches it.
 
 ### Methods per obligation
 

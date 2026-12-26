@@ -1,4 +1,11 @@
-"""Contracts over eligibility and recovery."""
+"""Contracts over eligibility and recovery.
+
+Claims about the two decisions that let a sweep delete, or stop deleting:
+``is_eligible`` and ``is_recovered``. A counterexample means the sweep could
+remove a target it should keep, or misjudge that it has freed enough.
+``scripts/verify_contracts.py``, behind ``make verify-contracts``, searches
+them; a claim refuted or left unconfirmed fails that run.
+"""
 
 from pathlib import Path
 

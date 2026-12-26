@@ -59,9 +59,11 @@ standard error when it works and exits 1 only to report a counterexample, so a
 process that does otherwise leaves its target unverified.
 
 Those statuses are the script's. `make verify-contracts` only fails or passes,
-because Make exits 2 for any failing recipe, so read the last line: `verified`,
-`REFUTED` or `NOT VERIFIED`. A run narrowed with `--module` says that it was
-partial and names what it searched.
+because Make exits 2 for any failing recipe. The verdict is the last line of
+the script's standard output: `verified`, `REFUTED` or `NOT VERIFIED`. Make
+prints its own error after it, on standard error. No verdict line, as when
+preparing the environment fails, means not verified. A run narrowed with
+`--module` says that it was partial and names what it searched.
 
 The script takes its options from the command line only. This departs from the
 [scripting standards](scripting-standards.md), which ask for `INPUT_`

@@ -24,7 +24,11 @@ def test_every_shipped_claim_is_declared() -> None:
     """The manifest and the harness sources name the same postconditions."""
     harnesses = runner.MANIFEST
 
-    on_disk = {path.name for path in runner.HARNESSES.glob("*.py")}
+    expected = {e for h in harnesses for target in h.targets for e in target.expect}
+    assert {report_reader.Expect.REFUTED, report_reader.Expect.UNMET} <= expected, (
+        "a control was dropped"
+    )
+    on_disk = {path.name for path in runner.HARNESSES.rglob("*.py")}
     assert {harness.path.name for harness in harnesses} == on_disk, "unlisted harness"
     for harness in harnesses:
         found = report_reader.claim_lines(harness.path)
@@ -146,3 +150,21 @@ def test_the_command_takes_no_option_from_the_environment(
     assert searched == [(wanted, ROOT)], searched
     assert ended.value.code == status, ended.value.code
     assert capsys.readouterr().out.splitlines()[-1] == last, "wrong last line"
+
+
+def test_only_the_interpreters_own_crosshair_is_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Another on ``PATH`` would not be the version the run says it used."""
+    impostor = tmp_path / "crosshair"
+    impostor.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    impostor.chmod(0o755)
+    monkeypatch.setitem(
+        os.environ, "PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
+    )
+    monkeypatch.setattr(runner, "SCRIPTS", str(tmp_path / "none"))
+
+    outcome = runner.verify(runner.MANIFEST[:1], runner.Limits())
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    assert any("could not start" in line for line in outcome.lines), outcome.lines
