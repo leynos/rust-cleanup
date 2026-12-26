@@ -151,6 +151,8 @@ def test_each_target_is_searched_on_its_own_with_the_path_limit(
             Standard output, standard error, and the status.
         """
         commands.append(invocation.args)
+        first = invocation.env["PYTHONPATH"].split(os.pathsep)[0]
+        assert first == str(runner.ROOT), "another tree would be searched first"
         if "--list_targets" in invocation.args:
             return _listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
@@ -270,3 +272,48 @@ def test_a_report_must_agree_with_how_the_process_ended(
 
     with pytest.raises(report_reader.UnverifiedError):
         report_reader.read_report(trio, "one", (status, printed, stderr))
+
+
+@pytest.mark.parametrize(
+    "case",
+    [("other.py", CONFIRMED, 1), ("other.py", REFUTED, 1), ("trio.py", CONFIRMED, 2)],
+    ids=["another file's confirmation", "another file's counterexample", "twice"],
+)
+def test_one_report_from_the_harness_itself_is_believed(
+    trio: report_reader.Harness, case: tuple[str, str, int]
+) -> None:
+    """The right line in the wrong file, or two answers, settle nothing."""
+    name, message, times = case
+    elsewhere = str(trio.path.with_name(name))
+    printed = _line(trio, "one", message).replace(str(trio.path), elsewhere) * times
+
+    with pytest.raises(report_reader.UnverifiedError):
+        report_reader.read_report(trio, "one", (int(message == REFUTED), printed, ""))
+
+
+def test_a_report_through_a_link_is_the_same_file(
+    trio: report_reader.Harness,
+) -> None:
+    """CrossHair names a harness by the path it imported it from."""
+    linked = trio.path.with_name("linked.py")
+    linked.symlink_to(trio.path)
+    printed = _line(trio, "one", CONFIRMED).replace(str(trio.path), str(linked))
+
+    assert report_reader.read_report(trio, "one", (0, printed, "")), "refused"
+
+
+@pytest.mark.parametrize("lack", ["harnesses", "targets", "package", "separator"])
+def test_a_run_with_nothing_of_its_own_to_search_is_not_verified(
+    trio: report_reader.Harness, tmp_path: Path, lack: str
+) -> None:
+    """Nothing to search, or a tree the installed package would stand in for."""
+    (tmp_path / "a:b").symlink_to(runner.ROOT)
+    targets = () if lack == "targets" else trio.targets
+    searched = (dataclasses.replace(trio, targets=targets),)
+    harnesses = () if lack == "harnesses" else searched
+    sources = {"package": tmp_path, "separator": tmp_path / "a:b"}
+
+    outcome = runner.verify(harnesses, runner.Limits(), sources.get(lack, runner.ROOT))
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    assert any("nothing to search" in line for line in outcome.lines), outcome.lines
