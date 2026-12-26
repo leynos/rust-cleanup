@@ -8,6 +8,7 @@ collector itself is never taken for one of those.
 import builtins
 import io
 import os
+import stat
 import typing as typ
 
 import pytest
@@ -294,6 +295,30 @@ def test_a_source_whose_truth_changes_serves_both_passes(tmp_path: Path) -> None
 
     assert asked[:2] == [target, target], "asked to plan, and again to delete"
     assert not target.exists(), f"stale by the source, so removed: {outcome}"
+
+
+@pytest.mark.parametrize("kind", ["file", "directory", "outside"])
+def test_a_link_is_offered_with_its_own_status(tmp_path: Path, kind: str) -> None:
+    """The collector learns what the entry is, never what it points to."""
+    target = tmp_path / "target"
+    places = {
+        "file": target / "debug/deps/libdemo.rlib",
+        "directory": target / "debug/deps",
+        "outside": tmp_path / "elsewhere",
+    }
+    places["file"].parent.mkdir(parents=True)
+    places["file"].write_bytes(b"cargo")
+    places["outside"].write_bytes(b"another file")
+    link = target / "link"
+    link.symlink_to(places[kind])
+    given: dict[Path, os.stat_result | None] = {}
+
+    inventory_target(target, given.__setitem__)
+
+    status = given[link]
+    assert status is not None, "the link is offered"
+    assert stat.S_ISLNK(status.st_mode), "as a link, not as its target"
+    assert status.st_ino != places[kind].stat().st_ino, "with its own identity"
 
 
 @pytest.mark.parametrize("ahead", [None, 10**8], ids=["past", "future"])
