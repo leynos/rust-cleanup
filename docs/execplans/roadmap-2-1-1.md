@@ -176,7 +176,11 @@ task changes. `INV-decisions` below covers that method.
   `[1.100.1-build]`, hit the 600-second test timeout inside their loop of real
   builds on a loaded machine; no assertion failed. It is not one of the commit
   gates, `EP-M1` changes nothing under `rust_cleanup/`, and CI runs the target
-  per toolchain.
+  per toolchain. The cause is load on the local machine: a later local rerun of
+  the 1.99.1 case timed out again with a load average between 50 and 90, while
+  CI passed both tests on the same code (run 51819196979 at `f68e5e9`),
+  completing the whole 1.99.1 witness in 96 seconds and the 1.100.1 one in 115.
+  The local run still counts as not passed.
 
 ## Decision log
 
@@ -280,6 +284,10 @@ Conditions of the approval:
   11; three existing `Planner` callers were not counted, and `EP-M3` adds about
   four more); tests 866 net lines (limit 900), so the reuse proof takes them to
   about 960.
+
+- D14 (2026-12-26). The frozen walk shares `entered_directories` and
+  `CACHEDIR_TAG` with production. `rust_cleanup/holding.py` is therefore not to
+  be changed in 2.1.1; a need to change it stops the work.
 
 ## Surprises after `EP-M2`
 

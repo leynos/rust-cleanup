@@ -4,6 +4,10 @@ The body of ``rust_cleanup.activity.inspect_activity`` at commit f68e5e9, copied
 so that later walks are compared with code they do not share. Do not tidy it or
 follow later changes: a difference from it is a change of behaviour. It stays
 until group cleanup (roadmap 2.1.2) is merged.
+
+It is not wholly frozen: ``entered_directories`` and ``CACHEDIR_TAG`` come from
+production, so a change to either would move both sides unseen. Neither
+``rust_cleanup/holding.py`` nor the marker name may change in roadmap 2.1.1.
 """
 
 import os
