@@ -2,7 +2,8 @@
 
 Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
 each report here, and takes anything this module cannot recognize as not
-verified.
+verified. :mod:`scripts.spread_contracts` reads its reports here too, and both
+print the line from ``versions``.
 """
 
 import ast
