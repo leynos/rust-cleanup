@@ -55,6 +55,7 @@ pytest_plugins = [
     "cmd_mox.pytest_plugin",
     "isolation_support",
     "metrics_support",
+    "hypothesis_support",
     "refusal_support",
     "scan_root_support",
     "xdg_support",

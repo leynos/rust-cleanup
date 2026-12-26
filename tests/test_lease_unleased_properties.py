@@ -85,8 +85,7 @@ def _assert_never_started(root: Path, registry: Path, workload: Workload) -> Non
     assert not start.journal.exists(), "a refused start was journalled"
 
 
-# Each example does real file work, so wall-clock deadlines would only flake.
-@settings(deadline=None, max_examples=60)
+@settings(max_examples=60)
 @given(command=_commands(), data=st.data(), wait=st.booleans())
 def test_a_start_holds_shared_locks_or_nothing(
     command: list[str], data: st.DataObject, *, wait: bool

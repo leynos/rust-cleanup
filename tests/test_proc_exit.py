@@ -11,7 +11,7 @@ import typing as typ
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 from proc_exit_support import (
     KILL_MASK,
@@ -53,8 +53,6 @@ def test_an_exited_process_protects_nothing(
     )
 
 
-# Each example writes files, whose speed is the disk's business.
-@settings(deadline=None)
 @given(
     st.lists(
         st.builds(

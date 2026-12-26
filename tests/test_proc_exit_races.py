@@ -11,7 +11,7 @@ from pathlib import Path
 
 import proc_exit_support as support
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from rust_cleanup.proc_exit import Liveness, judge_process
@@ -162,8 +162,6 @@ def _ids_of(threads: list[tuple[str, support.Thread]], kind: str) -> list[str]:
     ]
 
 
-# Each example writes files, whose speed is the disk's business.
-@settings(deadline=None)
 @given(
     st.lists(
         st.tuples(

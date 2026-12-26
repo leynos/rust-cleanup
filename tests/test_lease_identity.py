@@ -145,7 +145,7 @@ _LEVELS = st.lists(
 
 
 @given(_PATH_SETS)
-@settings(deadline=None, max_examples=30)
+@settings(max_examples=30)
 def test_lease_units_cover_every_ancestor_for_generated_paths(
     paths: list[list[str]],
 ) -> None:
@@ -172,7 +172,7 @@ def test_lease_units_cover_every_ancestor_for_generated_paths(
 
 
 @given(_LEVELS)
-@settings(deadline=None, max_examples=30)
+@settings(max_examples=30)
 def test_reclaim_unit_is_the_outermost_generated_marker(
     levels: list[tuple[str, str | None]],
 ) -> None:

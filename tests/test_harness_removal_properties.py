@@ -102,7 +102,7 @@ def _run(
     return names, removed, steps, acted
 
 
-@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=200, suppress_health_check=[HealthCheck.too_slow])
 @given(members=MEMBERS, intruder=INTRUDERS, listed=st.permutations(range(6)))
 def test_removal_keeps_its_invariants(
     members: list[tuple[int, bool]],
