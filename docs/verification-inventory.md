@@ -8,10 +8,11 @@ and the plan for both in
 
 ## Property inventory
 
-There are 48 `@given` functions and no `RuleBasedStateMachine`. They exercise
-repository tooling and test helpers as well as the cleaner. "Uncovered" means
-outside what the property generates; named tests may cover some of it. A test
-fails when a property is added, renamed or removed without its row.
+At `f68e5e9` there are 48 `@given` functions and no `RuleBasedStateMachine`.
+They exercise repository tooling and test helpers as well as the cleaner.
+"Uncovered" means outside what the property generates; named tests may cover
+some of it. A test fails when a property is added, renamed or removed without
+its row.
 
 Table: Existing properties, their assertions, and uncovered domains. Test files
 are under `tests/` and are named without the `test_` prefix and `.py` suffix.
@@ -75,9 +76,10 @@ contracts under `tests/contracts/` already search parts of them.
 ## What mutation testing says about the inventory
 
 A sample of 223 mutants of `roots.py` and `statsd_lines.py` (mutmut 3.10.0,
-whole test suite, 2026-12-25) left 25 survivors. A survivor is a changed
-program that no selected test rejected. Each was classified by reading the
-change; the cases marked as trialled were also run.
+whole test suite, 2026-12-25, at `ee59753`, the head of pull request 98, which
+landed as `07d81e9`) left 25 survivors. A survivor is a changed program that no
+selected test rejected. Each was classified by reading the change; the cases
+marked as trialled were also run.
 
 Table: Surviving mutants by cause. Numbers are mutmut's mutant numbers.
 

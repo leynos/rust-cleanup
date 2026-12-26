@@ -71,7 +71,10 @@ The pins are `crosshair-tool` 0.0.118 and `z3-solver` 5.5.0.0. Each condition
 has 60 CPU seconds, each harness 600 wall-clock seconds, and the whole run
 1,500. On 2026-12-26 a whole run took 47 to 58 wall-clock seconds on a loaded
 32-core machine, and no claim took more than 7 CPU seconds. A slower machine
-takes longer, but its budgets count CPU seconds.
+takes longer. The condition and path budgets count CPU seconds, but each solver
+query also has a wall-clock limit of half the per-path timeout, about 3.9
+seconds by default. On a loaded machine a query can reach it, and the claim is
+then reported not confirmed. That fails the run; it never passes a claim.
 
 Each target is searched in a CrossHair process of its own. Claims confirmed
 alone were not confirmed when their whole module was searched in one process,
