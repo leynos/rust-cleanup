@@ -30,6 +30,8 @@ from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+    from rust_cleanup.git_evidence import GitOwnership
+
 # Fixed omission tokens. They are part of the operator-facing contract and of
 # the local receipts, so they are stable and never carry a path.
 OMIT_FALLBACK_GIT = "fallback-not-git-ignored"
@@ -254,6 +256,39 @@ def decline(observation: FallbackObservation) -> str | None:
     if observation.evidence_units < MINIMUM_FAMILIES:
         return OMIT_FALLBACK_FAMILIES
     return git_reason(observation)
+
+
+def git_view(path: Path, *, vetoed: bool, units: int, query: GitOwnership) -> str:
+    """Ask Git only if it matters: the query can run a nested repository's program.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Candidate being surveyed.
+    vetoed : bool
+        Whether a veto already declines it.
+    units : int
+        The validated families and matched records found.
+    query : GitOwnership
+        The Git query adapter.
+
+    Returns
+    -------
+    str
+        Git's view when it can affect the verdict, otherwise ``absent``.
+
+    Examples
+    --------
+    >>> git_view(Path("t"), vetoed=True, units=2, query=lambda _: "ignored")
+    'absent'
+    """
+    if not needs_git(vetoed=vetoed, evidence_units=units):
+        return GIT_ABSENT
+    try:
+        answer = query(path)
+    except OSError, RuntimeError:
+        return GIT_ABSENT
+    return answer if answer in {GIT_IGNORED, GIT_OWNED} else GIT_ABSENT
 
 
 def is_fallback_token(reason: str) -> bool:
