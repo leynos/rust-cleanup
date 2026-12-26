@@ -207,7 +207,7 @@ class PolicyOverrides:
         Parameter(
             help=(
                 "Allow removal of old build artefacts from targets that are kept "
-                "(default). No effect yet in this release"
+                "(default). Shown by --dry-run; no artefact is removed by this release"
             ),
             negative=(),
             show_default=False,
@@ -218,7 +218,7 @@ class PolicyOverrides:
         Parameter(
             help=(
                 "Remove only whole targets; overrides the configuration file. "
-                "No effect yet in this release"
+                "Shown by --dry-run; no artefact is removed by this release"
             ),
             negative=(),
             show_default=False,
@@ -229,7 +229,7 @@ class PolicyOverrides:
         Parameter(
             help=(
                 "Whole days after which a build artefact counts as old, for "
-                "example 7d. No effect yet in this release"
+                "example 7d. Shown by --dry-run; no artefact is removed by this release"
             ),
             metavar="DURATION",
         ),

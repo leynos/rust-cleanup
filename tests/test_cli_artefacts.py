@@ -123,6 +123,45 @@ def test_the_age_option_outranks_the_file_and_enables_nothing(
     assert used == (False, days), f"{option} over {file_line!r}"
 
 
+_NOTICE = (
+    "rust-cleanup: artefact cleanup is not available in this release; "
+    "only whole targets are removed\n"
+)
+_AGE = "--artefact-stale-after"
+
+
+@pytest.mark.usefixtures("isolate_xdg")
+@pytest.mark.parametrize(
+    ("asked", "said"),
+    [
+        (("", (_ON,)), _NOTICE),
+        (("", (f"{_ON}=true",)), _NOTICE),
+        (("", (_AGE, "7d")), _NOTICE),
+        (("", (_ON, _AGE, "7d")), _NOTICE),
+        (("enabled = false", (_AGE, "7d")), _NOTICE),
+        (("", ()), ""),
+        (('enabled = true\nstale_after = "7d"', ()), ""),
+        (("", (_OFF,)), ""),
+        (("", (_OFF, _AGE, "7d")), ""),
+        (("", ("--dry-run", _ON)), ""),
+        (("", ("--dry-run", _AGE, "7d")), ""),
+    ],
+)
+def test_a_real_run_answers_a_request_for_artefact_cleanup(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    asked: tuple[str, tuple[str, ...]],
+    said: str,
+) -> None:
+    """``INV-real-run``: asking is answered; a file or a dry run is not."""
+    file_line, options = asked
+    _policy_of(_command(tmp_path, f"[cleanup.artefacts]\n{file_line}", *options))
+
+    lines = capsys.readouterr().err.splitlines(keepends=True)
+    words = "".join(x for x in lines if not x.startswith("rust-cleanup-event "))
+    assert words == said, f"{options} over {file_line!r}"
+
+
 @pytest.mark.parametrize(
     ("switches", "message"),
     [

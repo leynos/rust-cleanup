@@ -32,14 +32,14 @@
     --critical-stale-after DURATION: Critical-mode inactivity cutoff, for example 
   2m
     --artefacts: Allow removal of old build artefacts from targets that are kept 
-  (default). No   
-    effect yet in this release
+  (default). Shown
+    by --dry-run; no artefact is removed by this release
     --no-artefacts: Remove only whole targets; overrides the configuration file. 
-  No effect yet in   
-    this release
+  Shown by --dry-run;
+    no artefact is removed by this release
     --artefact-stale-after DURATION: Whole days after which a build artefact 
-  counts as old, for example 7d. No effect
-    yet in this release
+  counts as old, for example 7d. Shown by 
+    --dry-run; no artefact is removed by this release
   
   
   '''
