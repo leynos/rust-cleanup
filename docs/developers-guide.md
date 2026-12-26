@@ -63,7 +63,9 @@ contention, or why importing `CompletedProcess` is harmless.
 
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It also records `_fields_`,
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `current`, which is
+`HeldProfile.current` in `rust_cleanup.profile_guard`, until the remover of
+roadmap task 3.1.1 asks it; remove that entry then. It also records `_fields_`,
 which `ctypes` reads from a structure's class body to define its layout.
 `df12-skylos prune` lists entries that no longer hide anything, and
 `df12-skylos prune --write` removes them.
@@ -411,6 +413,29 @@ unit kind becomes eligible only with a real-Cargo witness, in
 `docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
 `tests/artefact_trees.py` builds records with known groups.
 
+### Profile guard
+
+`rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
+the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
+`unknown` with the reason to keep. No command calls it yet. It is not proof of
+safety: design §11.6 says when Cargo holds no lock.
+
+The order of locks is the build-tree lease, then the guard. A build takes its
+lease and then Cargo's locks, and may wait for either; the cleaner waits for
+neither, so it cannot complete a cycle of waiters. Hold the guard only inside a
+batch with a bounded hold time, because `flock` can let the next acquisition
+overtake a waiting `cargo`. Never call `FileLockProbe` on a guarded profile: it
+would report the guard's own lock as a build's.
+
+The scope of `rust_cleanup.anchored` is walking below a directory that others
+can change, where the result will be acted on: the profile guard, and the
+second listing and remover of roadmap task 3.1.1. Reuse it there, and write no
+second component-by-component walk. It follows no link, refuses a component on
+another device, and leaves closing to the caller's list. It creates nothing and
+checks no owner or permission: a private per-user directory stays with
+`private_directory.open_private_directory`. The single-level `dir_fd` opens of
+the lease and provenance modules need none of this.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
@@ -444,7 +469,8 @@ in and for how long, what the build detector says while tests, doc tests, and
 `run` programs execute, the host profile under `--target`, and profiles whose
 builds moved to a separate build directory. It stops Cargo at gates: files that
 the crate's programs, and wrappers around `rustc` and `rustdoc`, write and wait
-on.
+on. `tests/test_cargo_witness_guard.py` shows a build waiting while the
+production guard is held.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same

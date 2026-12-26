@@ -1381,8 +1381,8 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
   `batch-group-cap`, `batch-hold-time`, and `cancelled`;
-- `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`, and
-  `guard-unknown`;
+- `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
+  `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
   `revalidation-changed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,
