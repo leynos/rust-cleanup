@@ -1,4 +1,13 @@
-"""The suite's Hypothesis profile: no deadline, and nothing else changed."""
+"""The suite's Hypothesis profile: no deadline, and nothing else changed.
+
+The profile removes the per-example deadline and leaves the other settings
+alone. ``tests/hypothesis_support.py`` registers and loads it, as a plugin that
+``tests/conftest.py`` lists; these tests fail if that line goes. A slow property
+is run under the profile, which passes it, and under Hypothesis's own default,
+which does not. Both runs name their profile, so they hold when another is
+chosen with ``--hypothesis-profile``; only the check that the suite's profile is
+the active one is then left out.
+"""
 
 import os
 import time
