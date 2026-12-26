@@ -11,7 +11,9 @@ to D9) with five conditions, recorded as D10 to D14.
 Branch: `roadmap-2-2-2`, a layer of a stack, continued on `roadmap-2-2-2-out`.
 It was cut from `cdbb613`, the accepted head of task 2.2.1, replayed above
 `cafe024` (the contracts of task 2.1.2's EP-M3), and then above `126efc9`
-(2.1.2's EP-M4, over 2.2.1). The boundary of this layer is `126efc9`, exclusive.
+(2.1.2's EP-M4, over 2.2.1), and on 2026-12-26 above `26b8c2b` (the reviewed
+head of that EP-M4), on `roadmap-2-2-2-r2`. The boundary of this layer is
+`26b8c2b`, exclusive.
 
 Roadmap item: `2.2.2` in `docs/roadmap.md`.
 
@@ -132,6 +134,11 @@ test from +110 to +170, each by approval. The borrowed commits of Table 5
 change other files, `render.py` (264 lines) among them; their lines do not
 count here.
 
+The warning of D24 was added by assignment after the second replay. It takes
+`sweep.py` to 399 lines of 400 and changes files outside Table 1:
+`bounded_reads.py` (372 lines), `cargo_artefacts.py` (351), `fallback.py`
+(367), `fallback_survey.py` (398), and their tests.
+
 - Scope: a file not in Table 1, other than this plan, needs approval.
 - Behaviour: an existing assertion must change, other than the help snapshot
   and the three help lines.
@@ -185,6 +192,8 @@ count here.
 - [x] (2026-12-26) EP-M4: measurement, documents, roadmap checkbox.
 - [x] (2026-12-26) Accepted at `6545e50`. Plan read against the final code; a
   dry-run test of a group's files added, five faults planted and caught.
+- [x] (2026-12-26) Replayed above `26b8c2b`; the warning of D24 added, and the
+  overlay reason's phrase. All gates pass: 2,576 passed, 528 skipped.
 
 ## Surprises & discoveries
 
