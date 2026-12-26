@@ -5,12 +5,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT. Awaiting approval; no production code is written.
+Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
+corrections, all recorded below). `EP-M1` may start; `EP-M2` waits for 3.1.1's
+finished modules.
 
-Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76`, the
-committed head of `roadmap-3-1-1` (its EP-M1). The exclusive boundary of this
-layer is `20d3b76`. It will be replayed: implementation needs 3.1.1 complete
-and, below it, tasks 2.2.2 and 1.3.5, which the roadmap requires.
+Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
+moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
+head `1a425b3`). The exclusive boundary of this layer is `33fca88`. It will be
+replayed: implementation needs 3.1.1 complete and, below it, tasks 2.2.2 and
+1.3.5, which the roadmap requires.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -121,28 +124,43 @@ fingerprint, so under the guard no admitted build reads one unseen.
 The attempt returns, with its record, whether the profile may go on. The batch
 (3.2.1) obeys it.
 
-| What happened                                              | Record      | Rest of the profile (Q2) |
-| ---------------------------------------------------------- | ----------- | ------------------------ |
-| guard `busy`, `unsupported`, or `unknown`                  | `preserved` | goes on                  |
-| `revalidate` gives a reason                                | `preserved` | goes on                  |
-| the target's identity, scope, evidence, or mount           | `preserved` | stops                    |
-| build inspection says active or uncertain                  | `preserved` | stops                    |
-| `remove_group` gives a reason and has removed nothing      | `preserved` | stops                    |
-| it gives a reason after a removal, `removal-failed` too    | `failed`    | stops                    |
-| an interrupt, `cancelled`; any other exception, the latter | either      | the exception goes on    |
+| What happened                                               | Record      | Rest of the profile   |
+| ----------------------------------------------------------- | ----------- | --------------------- |
+| guard `busy`, `unsupported`, or `unknown`                   | `preserved` | stops                 |
+| `revalidate` gives the group's own reason, locks current    | `preserved` | goes on               |
+| `revalidate` gives a mount, or the held locks have changed  | `preserved` | stops                 |
+| the target's identity, scope, evidence, or mount            | `preserved` | stops                 |
+| build inspection says active or uncertain                   | `preserved` | stops                 |
+| a running program lies under the profile                    | `preserved` | stops                 |
+| step 9: checks and listing took too long, `batch-hold-time` | `preserved` | stops                 |
+| `remove_group` gives a reason and has removed nothing       | `preserved` | stops                 |
+| it gives a reason after a removal, `removal-failed` too     | `failed`    | stops                 |
+| an interrupt, `cancelled`; any other exception, the latter  | either      | the exception goes on |
 
-*Table 1: A busy guard preserves at once; nothing waits or retries.*
+*Table 1: A busy guard preserves at once; nothing waits or retries. A guard's
+answer is the profile's: a running build is about to use these groups, and A3
+ends work there.*
 
 Where the profile stops, the groups not attempted are recorded `preserved` with
-the reason that stopped it.
+the reason that stopped it. A profile whose checks and listing take longer than
+`BATCH_MAX_HOLD_SECONDS` is therefore kept, after holding its locks once, and
+is reported as `batch-hold-time`; without the stop it would hold them that long
+for every group and remove nothing.
 
 An interrupt or unexpected exception is never swallowed, but partial work is
 reported first (the `cancelled-batch` contract case): the attempt hands its
-record to `ports.record` on the way out, `preserved` if nothing was removed and
-`failed` otherwise, with `cancelled` for an interrupt and `removal-failed` for
-anything else, and the exception propagates. Every attempt records exactly
-once. After an interrupt the list of removed members may name one more than was
-removed, never fewer, because the remover lists a name before unlinking it.
+record to `ports.record` on the way out and the exception propagates. Every
+attempt records exactly once, with `cancelled` for an interrupt and
+`removal-failed` for anything else.
+
+**The list of removed members.** The attempt owns it and passes it to
+`remove_group`, which appends a name, removes it, and only then takes the next;
+the attempt is its only reader. When `remove_group` returns, every entry was
+removed. When an exception passes through, every entry but the last was
+removed, and the last was only attempted: the attempt looks for it by handle
+and records it as removed only if it is gone. So no record calls a member
+removed that is still there. The record is `failed` if a confirmed member
+remains in the list, and `preserved` otherwise.
 
 ### Time under the guard
 
@@ -150,7 +168,7 @@ A `cargo` started while we hold the guard waits for it. The bound is one group
 attempt: the next attempt takes the guard again, sees the waiting `cargo` in
 its inspection, and stops the profile. An attempt has no deadline once it has
 unlinked, because abandoning it leaves a part-removed group (design §11.6).
-Before its first unlink it may be abandoned freely (Q3).
+Before its first unlink it may be abandoned freely (step 9).
 
 Measured for this plan (2026-12-26, 32 CPUs, load average about 40, about 400
 processes): one process inspection takes 0.05 s at the median of 20 and 0.14 s
@@ -184,6 +202,12 @@ per-unit unit directory), so such a part-removed group looks recently used and
 waits the age limit again. In the legacy layout the outputs lie in shared
 directories, which date no group.
 
+Two of these states stay until whole-target removal takes the target: a whole
+fingerprint with no output, and empty unit directories. This is a known cost,
+stated in the design: about 20 KiB for such a fingerprint (five small files and
+their directory in 4 KiB blocks, measured on 1.99.1 and 1.100.1) and 4 KiB for
+each empty directory. It arises only from a removal that stopped part way.
+
 ### Running programs
 
 No profile lock is held while a test binary, a doc test, or a `cargo run`
@@ -210,21 +234,45 @@ so the target is active and nothing is removed. A `cargo run` program, or a
 binary started directly, is unseen. It meets removal only if it outlives the
 age limit less one day: Cargo read the fingerprints when it built, which under
 `relatime` leaves access times at most 24 hours old. **With
-`stale_after = "1d"` that margin can be nothing.** Q4 proposes a check that
-closes the common case.
+`stale_after = "1d"` that margin can be nothing.** Step 7 closes the common
+case.
+
+**Step 7.** `runs_within(directory, proc_root)` takes a directory and no
+artefact type, so that whole-target removal can use it later. It is true when a
+process's executable lies below the directory, compared by whole path
+components, so `debug-old` is not below `debug`. After an unlink the link reads
+`… (deleted)`; only its last component changes, so it still counts. It is true
+also when `proc_root` itself cannot be listed.
+
+A process that has exited is passed over. A link the kernel refuses (`EACCES`):
+for another user's process nothing more can be known. For our own, which
+happens to processes that are not dumpable, the check reads the world-readable
+`cmdline` and counts an absolute `argv[0]` below the directory; otherwise it
+passes the process over. Preserving on any refusal would keep every profile for
+ever: on this host `systemd` and `(sd-pam)`, both ours, always refuse.
+
+Limits, stated in A5 and later the users' guide: another user's process; one of
+ours that refuses and names itself relatively; a process in another mount
+namespace, which shows its own path; a program started after the check, since
+`exec` takes no lock; a script or a program elsewhere that only reads or loads
+files here; and a hard link run from outside.
+
+Cost measured on 2026-12-26 (load average 66, 32 CPUs, about 430 processes):
+reading every link takes 0.02 s at the median and 0.04 s at worst; the build
+inspection and the links together 0.045 s and 0.09 s.
 
 ### Modules
 
 - `rust_cleanup/group_attempt.py`: `attempt_group`, `AttemptPorts`, `Attempt`
   (the `GroupDisposition` and whether the profile may go on).
-- `rust_cleanup/running_programs.py` (if Q4 is taken):
-  `runs_within(profile, proc_root)`, true when a readable `/proc/<pid>/exe`
-  lies under the profile.
+- `rust_cleanup/running_programs.py`: `runs_within(directory, proc_root)`, as
+  step 7 describes.
 
 ### Interfaces and dependencies
 
-From 3.1.1, owned by pd-pressure and agreed in writing on 2026-12-26; not yet
-built (its EP-M2 to EP-M4):
+From 3.1.1, owned by pd-pressure, as agreed in writing on 2026-12-26 and kept in
+`evidence/roadmap-3-1-1/interface-agreed-with-3-1-2.md` in the scratch
+directory; not yet built (its EP-M2 to EP-M4):
 
 - `profile_guard.profile_guard(target: Path, profile: PurePosixPath)`, a
   context manager giving `GuardOutcome(result, reason, held)`; `held` is set
@@ -272,7 +320,7 @@ limits around deletion have risen on every task.
 | Milestone | Production: estimate, limit | Tests: estimate, limit | Documentation: limit |
 | --------- | --------------------------- | ---------------------- | -------------------- |
 | `EP-M1`   | 0, 10                       | 200, 320               | 80                   |
-| `EP-M2`   | 230, 330                    | 420, 600               | 60                   |
+| `EP-M2`   | 230, 330                    | 420, 600               | 120                  |
 | `EP-M3`   | 20, 60                      | 360, 520               | 40                   |
 | `EP-M4`   | 0, 20                       | 220, 350               | 120                  |
 
@@ -301,7 +349,7 @@ change; any command path would need the new code; a gate fails three times.
 
 - [x] (2026-12-26) Reconnaissance, inspection timing, running-program probe,
   and this draft.
-- [ ] Approval, with Q1 to Q6.
+- [x] (2026-12-26) Approved, with Q1 to Q6 and seven corrections.
 - [ ] `EP-M1` witness what a running program and a waiting build meet.
 - [ ] `EP-M2` the group attempt and its preservation cases.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
@@ -317,39 +365,24 @@ change; any command path would need the new code; a gate fails three times.
 
 ## Decision log
 
-Questions for the desk, with recommendations.
+All dated 2026-12-26. Put by the journeyman, answered by the desk.
 
-- **Q1. Inspection for each group, or each batch.** Design §11.6 puts a fresh
-  inspection inside every group's guard. It costs about 0.05 s here, so a 5 s
-  batch removes about 100 groups at most. **Recommendation:** keep it for each
-  group, as designed; report the rate, and let 4.2.2 propose a change with
-  measurements.
-- **Q2. What stops a profile.** A3 says a failed check ends work in that
-  profile, and does not say whether a group that merely changed since planning
-  is such a check. **Recommendation:** Table 1: a mismatch found before any
-  unlink, by the group's own listing, preserves that group alone; anything
-  about the target or a build, and anything the remover finds, stops the
-  profile. No new reason: the groups not attempted take the stopping reason.
-- **Q3. A time limit before the first unlink.** A started attempt runs to its
-  end, but one that has unlinked nothing can be dropped. **Recommendation:** if
-  checks and listing took longer than `BATCH_MAX_HOLD_SECONDS`, preserve with
-  `batch-hold-time`. No new constant or reason.
-- **Q4. The running program.** **Recommendation:** preserve every group of a
-  profile under which a readable process executable lies, reason
-  `active-build`, checked under the guard; about 60 production lines, and an
-  amendment to ADR 001 (A5) saying what it does and does not see. It covers a
-  `cargo run` server and a directly started test binary. It does not see
-  another user's process without privilege, a script that reads files under the
-  profile, or a program copied elsewhere that loads from it. The other choice
-  is to state the limit only.
-- **Q5. A part-removed group whose fingerprint is whole.** Design §11.6 says a
-  later run preserves an *unknown* cohort. This one is known, and A3's
-  witnesses cover every leading part of the order. **Recommendation:** let a
-  later sweep remove the rest.
-- **Q6. Target checks outside the guard.** **Recommendation:** steps 1 to 4
-  run before the guard, to keep builds waiting no longer than need be. A later
-  swap of the target is refused by the digest. The roadmap's "fail closed
-  before any mutation" holds either way.
+- **Q1.** A fresh inspection for every group, as design §11.6. `EP-M2` reports
+  the rate; 4.2.2 may propose a change with measurements. At about 0.05 s an
+  inspection a 5 s batch removes about 100 groups, not 512.
+- **Q2.** A group's own mismatch preserves that group alone. A guard that is
+  `busy`, `unsupported`, or `unknown`, anything about the target or a build,
+  and anything the remover finds stop the profile. No new reason. The
+  journeyman adds, under the same rule: a mount below the profile, and held
+  locks that changed, stop it too.
+- **Q3.** Checks and listing over `BATCH_MAX_HOLD_SECONDS` with nothing
+  unlinked preserve with `batch-hold-time`, and stop the profile.
+- **Q4.** A profile with a running executable under it is preserved
+  (`active-build`), with ADR 001 amendment A5, and `runs_within` written for
+  any directory.
+- **Q5.** A later sweep may remove the rest of a part-removed group whose
+  fingerprint is whole.
+- **Q6.** Steps 1 to 4 run before the guard.
 
 ## Outcomes & retrospective
 
@@ -401,11 +434,14 @@ revert.
 
 ### `EP-M2` The group attempt
 
-`group_attempt.py`, and `running_programs.py` if Q4 is taken. Tests in
+`group_attempt.py`, `running_programs.py`, and ADR 001 A5. Tests in
 `tests/test_group_attempt.py` over built trees, one for each row of Table 1,
-and the unreachability test: in a fresh interpreter, a dry run and a real run
-of a fixture leave none of the new modules, nor 3.1.1's, in `sys.modules`.
-Remaining: failures part way and the properties.
+and the unreachability test: the import graph, read from the source of every
+module reachable from each entry of `[project.scripts]` (every `import`
+statement, those inside functions included, and no string that names a module),
+holds none of the new modules, nor 3.1.1's. Its control plants an import in a
+copy and the check finds it. It reports the rate of attempts. Remaining:
+failures part way and the properties.
 
 ### `EP-M3` Failures, later sweeps, and survival
 
@@ -419,8 +455,13 @@ targets, groups, links, and changes between plan and attempt.
 `tests/test_cargo_witness_attempt.py`: for every eligible unit and every n, the
 production attempt stopped at n, then an ordinary build succeeds and restores
 what a later build needs. Run with `CARGO_WITNESS_SELECT`, never the whole
-witness suite locally. Design §11.6, ADR A5 if Q4, developers' guide, roadmap
+witness suite locally. Design §11.6, developers' guide, and the roadmap
 checkbox.
+
+Time: on this host under a load of 66 the existing removal witness takes 409 s
+for one row, 225 s of it the three prefix tests, which stop at every n. The new
+module does the like once more, so at most about 4 minutes a row here. CI's
+whole witness job takes under 2 minutes a row, within its 30. Every n is kept.
 
 ## Concrete steps
 
@@ -451,21 +492,21 @@ from the code under test. Every claim that something survives has a planted
 fault that removes it, and every claim that something is refused has a control
 in the same test where it is allowed.
 
-| Invariant       | Claim                                                                                                       | Planted fault                                        |
-| --------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.  | Skip each step 1 to 4, 6 to 9, in turn.              |
-| `INV-used`      | A moved last use keeps the group, though still old enough.                                                  | Compare the digest only.                             |
-| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                      | Remove in plain path order; continue after an error. |
-| `INV-honest`    | The record's state and members match the disk after every failure.                                          | Count the failed member; report `completed`.         |
-| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                  | Remove empty parents up to the target.               |
-| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty. | Remove a directory that emptied.                     |
-| `INV-locks`     | Lock files survive with their inodes.                                                                       | Add a lock name to the listing.                      |
-| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                            | Remove the unit's directory recursively.             |
-| `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.         | Unlink by path; follow a link when listing.          |
-| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                            | Take roots by name prefix instead of by hash.        |
-| `INV-running`   | A profile with a running executable is kept (Q4).                                                           | Do not look; look before the guard.                  |
-| `INV-nowait`    | A held lock preserves at once.                                                                              | Take the lock without `LOCK_NB`.                     |
-| `INV-unreached` | No command loads the new modules.                                                                           | Import `group_attempt` from the sweep.               |
+| Invariant       | Claim                                                                                                                                                   | Planted fault                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                              | Skip each step 1 to 4, 6 to 9, in turn.                       |
+| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                              | Compare the digest only.                                      |
+| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                  | Remove in plain path order; continue after an error.          |
+| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                      | Count the failed member; report `completed`.                  |
+| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                              | Remove empty parents up to the target.                        |
+| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                             | Remove a directory that emptied.                              |
+| `INV-locks`     | Lock files survive with their inodes.                                                                                                                   | Add a lock name to the listing.                               |
+| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                        | Remove the unit's directory recursively.                      |
+| `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.                                                     | Unlink by path; follow a link when listing.                   |
+| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                        | Take roots by name prefix instead of by hash.                 |
+| `INV-running`   | A profile with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, keeps nothing. | Do not look; look before the guard; compare by string prefix. |
+| `INV-nowait`    | A held lock preserves at once.                                                                                                                          | Take the lock without `LOCK_NB`.                              |
+| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                             | Import `group_attempt` inside a function of the sweep.        |
 
 *Table 5: Invariants and the faults that must be caught.*
 
@@ -489,6 +530,10 @@ replay is recorded with its old head and the boundary `20d3b76` before it
 starts.
 
 ## Revision note
+
+2026-12-26: approval recorded: Table 1's stops, the list of removed members,
+step 7's rules and cost, the remains left for good, the unreachability test,
+`EP-M4`'s time, and the move onto `33fca88`.
 
 2026-12-26: first draft. The same day, 3.1.1's interface was agreed in writing
 with its owner: `remove_group` fills a list given by the caller, so the attempt
