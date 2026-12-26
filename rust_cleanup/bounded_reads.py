@@ -140,8 +140,9 @@ def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -
     Linux allows ``O_NOATIME`` to the file's owner and to a privileged process,
     and refuses it to others with ``EPERM``. The file is then opened normally
     and ``on_atime_renewed`` is called. Any other error is raised. A filesystem
-    that accepts the flag and ignores it leaves newer times, which only keeps
-    more; that is not detected.
+    that accepts the flag and ignores it is not detected: a read there sets a
+    time to the present. That keeps longer what had a past time, but brings a
+    future one back, so its group can age out sooner.
 
     Returns
     -------
