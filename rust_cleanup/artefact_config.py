@@ -26,8 +26,15 @@ _AGE_OPTION = "--artefact-stale-after"
 _WHOLE_DAYS = re.compile(r"[0-9]+d")
 
 
-def _age_in_days(value: object, name: str) -> int:
+def age_in_days(value: object, name: str) -> int:
     """Parse an artefact age written as a positive whole number of days.
+
+    Parameters
+    ----------
+    value : object
+        The value as given.
+    name : str
+        The setting, which begins the error message.
 
     Returns
     -------
@@ -77,7 +84,7 @@ def _file_policy(table_value: object) -> ArtefactPolicy:
         raise ConfigError(msg)
     days = contracts.DEFAULT_ARTEFACT_POLICY.stale_after_days
     if "stale_after" in table:
-        days = _age_in_days(table["stale_after"], f"{_TABLE} stale_after")
+        days = age_in_days(table["stale_after"], f"{_TABLE} stale_after")
     return contracts.ArtefactPolicy(enabled=enabled, stale_after_days=days)
 
 
@@ -145,6 +152,6 @@ def artefact_policy(
     age = overrides.get("artefact_stale_after")
     days = policy.stale_after_days
     if age is not None:
-        days = _age_in_days(age, _AGE_OPTION)
+        days = age_in_days(age, _AGE_OPTION)
     enabled = (policy.enabled or switched_on) and not switched_off
     return contracts.ArtefactPolicy(enabled=enabled, stale_after_days=days)
