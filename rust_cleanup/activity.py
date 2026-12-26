@@ -8,8 +8,9 @@ candidate rather than guessing that it is stale.
 
 One walk serves planning, which takes an inventory of a target and may hand
 each entry to a collector, and the deletion pass, which reads activity again.
-They cannot drift apart. No build output is opened, so no access time is
-renewed there; only a holding directory's marker is read, to recognize it.
+They cannot drift apart. No path of the build output is opened. Only a holding
+directory's marker is read, to recognize it: an output hard-linked to a marker
+would then look more recently used, never less.
 
 Keeping this walk apart from :mod:`rust_cleanup.discovery` leaves discovery
 responsible for deciding *what* is a candidate, and this module for measuring
@@ -196,14 +197,15 @@ def inventory_target(
     return partial_inventory(directory, inspection)
 
 
-def inventory_getter(activity_getter: ActivityGetter | None) -> InventoryGetter:
+def inventory_getter(activity_getter: ActivityGetter) -> InventoryGetter:
     """Choose how planning takes a target's inventory.
 
     Parameters
     ----------
-    activity_getter : ActivityGetter | None
-        A caller's own source of activity. Nothing is walked behind it. Chosen
-        by truth, as the deletion pass chooses, so a falsey one is ignored.
+    activity_getter : ActivityGetter
+        The source of activity the sweep chose, for both its passes. Given
+        :func:`newest_mtime` this is the walk itself; anything else is a
+        caller's own, and nothing is walked behind it.
 
     Returns
     -------
@@ -215,7 +217,7 @@ def inventory_getter(activity_getter: ActivityGetter | None) -> InventoryGetter:
     >>> inventory_getter(lambda _path: 1.0)(Path("target")).newest_mtime
     1.0
     """
-    if not activity_getter:
+    if activity_getter is newest_mtime:
         return inventory_target
 
     def answered(target: Path) -> TargetInventory:

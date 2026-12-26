@@ -64,7 +64,9 @@ This is the first production change of the combined-cleanup feature.
   holding directory is not offered to the collector; a half-marked one is
   entered, so its marker is offered after that read. A read can only move an
   access time forward, so whatever judges age by it keeps something longer and
-  never takes it for older.
+  never takes it for older. No path of the build output is opened; the marker's
+  own inode is read, and if someone has hard-linked it to an output file, that
+  output looks newer and is kept longer, never older.
 - No new dependency, no new command-line option, no change to a persisted
   format, and no change to reporting.
 - `rust_cleanup/sweep.py` is at the 400-line module limit and must not grow.
@@ -80,10 +82,10 @@ The comparison base is the tip of the task 1.3.3 layer this branch sits on,
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
 | Production    | `rust_cleanup/`                  | 180   |
-| Test code     | `tests/`                         | 1,101 |
+| Test code     | `tests/`                         | 1,162 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
-| Files         | all counted paths                | 17    |
+| Files         | all counted paths                | 18    |
 
 These are the limits as last ruled (D6, D7, D13). The first estimate was about
 70 net production lines and 350 test lines; the limits leave about a third for
@@ -94,7 +96,8 @@ when:
 
 On 2026-12-26 the tests of the first review round took the test code from 1,009
 to 1,101 lines, taken under the desk's standing rule that review work may pass
-a test limit by up to a fifth.
+a test limit by up to a fifth. The second round's two tests took it to 1,162
+under the same rule; production is then 171 of 180.
 
 - any existing test needs a changed assertion;
 - the new and frozen walks disagree on any tree for a reason other than the
@@ -185,6 +188,10 @@ task changes. `INV-decisions` below covers that method.
   activity source now ignored by planning as by deletion; the collector's
   "once" and the opening summary qualified. Against `0152338`: production 169
   net lines, tests 1,101, documentation 29, 18 files.
+- [x] (2026-12-26) Second review round: the access-time guarantee stated for a
+  marker hard-linked to an output, with a test; the activity source chosen once
+  for both passes; the files limit set to the 18 that D15 granted. Against
+  `0152338`: production 171 net lines, tests 1,162, documentation 29, 18 files.
 
 ## Surprises & discoveries
 
@@ -341,6 +348,9 @@ report, or output changed: a differential property against the frozen walk, a
 listing count, and dry runs held against drawn ages all agree. A collector is
 offered every entry, and nothing collects yet.
 
+The baseline figures below compare the two revisions named with them; they were
+not repeated on the final head.
+
 One `make baseline` on each side (three repeats each), in separate worktrees,
 base `fefbda5` then head `c2226f8`, on one machine under other work:
 
@@ -462,11 +472,13 @@ Activity is read by the same calls as before (D8). With a collector the walk
 also reads each entry's own status with `lstat`, directories included. A call
 with no status says that something could not be read (D9).
 
-Add `inventory_getter(activity_getter)`: with `None` it returns
-`inventory_target`; otherwise a function that builds `partial_inventory` from
-the adapter's answer and walks nothing. Change `Planner` to take
-`inventory_getter` and use `newest_mtime`. In `sweep.py`, build it from
-`run.activity_getter`; the deletion pass is unchanged.
+Add `inventory_getter(activity_getter)`: given `newest_mtime` it returns
+`inventory_target` (as first planned, this was given `None`); otherwise a
+function that builds `partial_inventory` from the adapter's answer and walks
+nothing. Change `Planner` to take `inventory_getter` and use `newest_mtime`. In
+`sweep.py`, build it from the source the sweep already chose,
+`self.activity_getter`, so that it is chosen once for both passes; the deletion
+pass is unchanged.
 
 Red first: a test that `Planner.snapshot` accepts `inventory_getter`, and the
 collector tests, fail before the change. The `EP-M1` tests must pass unchanged
@@ -553,9 +565,10 @@ These are exercised by pytest; no BDD runner is added.
   those cases are run whatever is drawn. Planted fault: the planner reads the
   walk's time of the wrong target, or drops unknown.
 - `INV-adapter`. With an injected `activity_getter`, planning calls it once per
-  target, lists nothing in the target, and supplies no groups. A falsey one is
-  ignored by planning and deletion alike. Method: examples, a sweep with a
-  falsey source, and the listing count.
+  target, lists nothing in the target, and supplies no groups. The source is
+  chosen once for both passes, so a falsey one is ignored by both and one whose
+  truth changes serves both. Method: examples, sweeps with such sources, and
+  the listing count.
 - `INV-revalidate`. An unchanged old target is deleted, with production defaults
   for both reads. Method: one real sweep over a temporary target. Planted
   fault: the planning value is rounded.

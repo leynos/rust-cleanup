@@ -13,7 +13,7 @@ from conftest import InactiveBuilds, build_run, make_target, synthetic_identity
 from lease_support import granted_leases
 
 from rust_cleanup import cleanup_scan_roots
-from rust_cleanup.activity import inventory_getter
+from rust_cleanup.activity import inventory_getter, newest_mtime
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.filesystem import ResolvedTarget
 from rust_cleanup.planning import Planner
@@ -61,7 +61,7 @@ def test_the_planner_takes_its_activity_from_the_inventory(tmp_path: Path) -> No
         config=DEFAULT_CONFIG,
         store=mock.Mock(spec=StateStore),
         usage_getter=lambda _path: 50.0,
-        inventory_getter=inventory_getter(None),
+        inventory_getter=inventory_getter(newest_mtime),
         detector=InactiveBuilds(),
         lock_probe=mock.Mock(),
         lease_probe=granted_leases(),
