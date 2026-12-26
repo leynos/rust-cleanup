@@ -182,8 +182,8 @@ against the base after the replay.
   UTF-8 raises `UnicodeEncodeError` under a UTF-8 locale such as `en_GB.UTF-8`:
   the run ends with a traceback and status 1 after its first line (under
   `C.UTF-8` the bytes are written). Seen with temporary targets on this base.
-  Not fixed here (D11). The preview follows today's lines, so such a dry run
-  never reaches it.
+  Fixed apart from this task, on branch `fix-unprintable-names`, which adds the
+  function that D11 uses.
 - (2026-12-26) The generated baseline workload names its outputs so that they
   match no group. It measures the walk, not the assembly.
 
@@ -241,11 +241,12 @@ Proposals, for approval.
   order). The run's budget of 100,000 groups then binds only from about 200
   full units, and keeps the oldest; the rest are counted `run-group-cap`.
   Date/Author: 2026-12-26, desk.
-- D11. Decision: a name printed by the preview stays on one line and cannot
-  raise. Characters that are not printable, backslashes, and bytes that are not
-  UTF-8 are written as backslash escapes (`\n`, `\x1b`, `\\`, `\xff`). Today's
-  lines are not changed; their defect is under `Surprises & discoveries` and is
-  reported, not fixed. Date/Author: 2026-12-26, desk (rule); journeyman (form).
+- D11. Decision: every line of the preview that can hold a path passes
+  through `render.shown`, so that it stays on one line and cannot raise.
+  Characters that are not printable, bytes that are not UTF-8, and characters
+  the stream cannot encode become backslash escapes (`\n`, `\x1b`, `\xff`). A
+  backslash is left as it is, so that ordinary names print as before.
+  Date/Author: 2026-12-26, desk (rule); journeyman (form).
 - D12. Decision: with `--verbose`, one line for each target with planned groups
   comes before its groups, with their count and estimated size. The users'
   guide says how long the output can be: at most 512 group lines for each build
@@ -325,7 +326,8 @@ budget tests.
 `render_artefacts.py` prints the block shown above from the outcome, after
 everything printed today. Reasons are fixed phrases, one for each
 `PreservationReason`, sorted by count, then phrase. `cli.py` prints the line of
-D3 and D14. Names go through one escaping function (D11). The three help texts
+D3 and D14. Names go through `render.shown` (D11), from the branch
+`fix-unprintable-names`, which EP-M3 needs in its base. The three help texts
 change from "No effect yet in this release" to "Shown by --dry-run; no artefact
 is removed by this release".
 
