@@ -1353,9 +1353,9 @@ admitted only on its other evidence, although a plain open might have found
 enough. Before partial cleanup is enabled, the inventory must mark a noted
 target's access-time evidence as `unavailable`, so that its partial candidates
 are preserved and the reason is reported. A filesystem that accepts the flag
-and ignores it is not detected. A read there sets a time to the moment of the
-read: newer than a past time, which keeps the group longer, but older than a
-future one, which the age rule treats as age zero (section 11.3) and so would
+and ignores it is not detected. A read there can set a time to the moment of
+the read: newer than a past time, which keeps the group longer, but older than
+a future one, which the age rule treats as age zero (section 11.3) and so would
 have kept until then.
 
 There must be one ordinary root-discovery pass and at most one ordinary

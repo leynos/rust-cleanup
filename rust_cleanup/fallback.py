@@ -332,7 +332,8 @@ def fallback_check(path: Path) -> str | None:
     """
     from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
 
-    return decline(fallback_survey.survey(path))
+    # This record-free default keeps no notice of a renewed access time.
+    return decline(fallback_survey.survey(path, on_atime_renewed=lambda: None))
 
 
 def veto_token(path: Path) -> str | None:

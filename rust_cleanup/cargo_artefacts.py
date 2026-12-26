@@ -158,10 +158,6 @@ def is_dep_info(data: bytes | None) -> bool:
     return _DEP_INFO_TARGET.search(dependencies) is not None
 
 
-def unheeded(*_: object) -> None:
-    """Take no notice that reading a fingerprint record renewed its access time."""
-
-
 def _holds_fingerprint_record(
     record: Path, on_atime_renewed: cabc.Callable[[], object]
 ) -> bool:
@@ -201,7 +197,7 @@ def _is_complete_record(data: bytes | None) -> bool:
 
 
 def has_fingerprint_record(
-    profile: Path, on_atime_renewed: cabc.Callable[[], object] = unheeded
+    profile: Path, *, on_atime_renewed: cabc.Callable[[], object]
 ) -> bool:
     """Report whether ``profile`` holds one structurally valid record.
 
@@ -213,7 +209,7 @@ def has_fingerprint_record(
     ----------
     profile : pathlib.Path
         Profile directory whose freshness database is inspected.
-    on_atime_renewed : collections.abc.Callable[[], object], default=unheeded
+    on_atime_renewed : collections.abc.Callable[[], object]
         Called when the kernel refuses that, and the read renews the time.
 
     Returns
@@ -229,7 +225,7 @@ def has_fingerprint_record(
     Examples
     --------
     >>> from pathlib import Path
-    >>> has_fingerprint_record(Path("/nonexistent/debug"))
+    >>> has_fingerprint_record(Path("/nonexistent/debug"), on_atime_renewed=list)
     False
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
@@ -315,7 +311,7 @@ def _holds_session(session: Path) -> bool:
 
 
 def profile_families(
-    profile: Path, on_atime_renewed: cabc.Callable[[], object] = unheeded
+    profile: Path, *, on_atime_renewed: cabc.Callable[[], object]
 ) -> frozenset[str]:
     """Return the validated Cargo artefact families inside one profile.
 
@@ -324,7 +320,7 @@ def profile_families(
     profile : pathlib.Path
         Directory in the position a profile occupies, such as ``debug`` or
         ``target/x86_64-unknown-linux-gnu/debug``.
-    on_atime_renewed : collections.abc.Callable[[], object], default=unheeded
+    on_atime_renewed : collections.abc.Callable[[], object]
         As for :func:`has_fingerprint_record`.
 
     Returns
@@ -342,11 +338,11 @@ def profile_families(
     Examples
     --------
     >>> from pathlib import Path
-    >>> sorted(profile_families(Path("/nonexistent/debug")))
+    >>> sorted(profile_families(Path("/nonexistent/debug"), on_atime_renewed=list))
     []
     """  # ruff: ignore[extraneous-docstring-exception] - helpers raise it.
     found: set[str] = set()
-    if has_fingerprint_record(profile, on_atime_renewed):
+    if has_fingerprint_record(profile, on_atime_renewed=on_atime_renewed):
         found.add(FAMILY_FINGERPRINT)
     if has_rustc_output(profile):
         found.add(FAMILY_RUSTC_OUTPUT)
