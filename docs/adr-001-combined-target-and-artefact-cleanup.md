@@ -262,7 +262,8 @@ withholds partial cleanup from all of its retained targets for that plan.
 
 ## Amendments
 
-All are dated 2026-12-24.
+A1 to A3 and the two notes are dated 2026-12-24, and A4 and A5 are dated
+2026-12-26.
 
 ### A1: required and conditional guard locks
 
@@ -444,6 +445,31 @@ limit from the last read. Under `relatime` the kernel moves the time only when
 it is not newer than the modification or change time, or is more than a day
 old, so it can lag a read by up to a day, and a time in the future is usually
 not moved.
+
+### A5: a profile whose builds moved is judged like any other
+
+Dated 2026-12-26. This amendment relaxes a requirement that
+[design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol)
+and roadmap 3.1.1 made: that a profile built the ordinary way and then moved to
+a separate `build.build-dir` be preserved, by a signal other than lock names.
+The requirement is dropped.
+
+It is dropped because it cost much and guarded against nothing found. The only
+signal witnessed, that an uplifted output no longer shares an inode with a unit
+file, says nothing for a profile with no uplifted output, as one built only by
+`check` or `clippy` is, and every such profile would then have been preserved.
+`tests/test_cargo_witness_holding.py` shows, on every certified row:
+
+- builds through the separate directory write no unit in the old profile;
+- both forms of build succeed with the old profile's units removed;
+- built in turn with and without the setting, each form waits for the held lock
+  set of the old profile;
+- a former target directory now used only as a build directory keeps all three
+  lock names, and its writer is stopped by `.cargo-build-lock`, which alone of
+  the three stops it.
+
+A separate build directory is still not discovered or cleaned: its own profiles
+lack `.cargo-lock`.
 
 ### Note: the guard field in the case file
 
