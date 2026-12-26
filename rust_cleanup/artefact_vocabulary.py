@@ -7,7 +7,15 @@ The records and plans that carry them are in
 
 import dataclasses
 import enum
+import re
 import typing as typ
+
+# Cargo's layout names (design §11.2): a profile's containers, the trees no group
+# reaches into, a hashed name, and the depths below a target where profiles sit.
+CONTAINERS = frozenset({".fingerprint", "build", "deps", "native"})
+SKIPPED = frozenset({"incremental", "examples", "doc"})
+HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
+PROFILE_DEPTHS = (1, 2)
 
 
 class GroupLayout(enum.StrEnum):
