@@ -9,11 +9,16 @@ import re
 import typing as typ
 from pathlib import PurePosixPath
 
-from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
 from rust_cleanup.artefact_manifest import Listing
 from rust_cleanup.artefact_members import ROOT_MARKER, marks_a_target, member_reason
-from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
+from rust_cleanup.artefact_vocabulary import (
+    CONTAINERS,
+    HASHED,
+    FileType,
+    GroupLayout,
+    PreservationReason,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -366,8 +371,8 @@ def find_groups(device: int, members: cabc.Iterable[Member]) -> Layout:
     device : int
         The target's own device.
     members : collections.abc.Iterable[Member]
-        Every relevant entry of the target, relative to it. A partial set must
-        not be passed: it can show a group without all of its members.
+        Every relevant entry of the target, relative to it. The caller must
+        refuse a partial set, which can show a group without all its members.
 
     Returns
     -------
