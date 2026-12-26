@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (2026-12-25); in progress
+Status: all three milestones complete (approved 2026-12-25); replay pending
 
 Branch: `roadmap-2-1-1`, a layer of a stack: `roadmap-1-2-2`, then tasks 1.3.1
 to 1.3.4, then this task.
@@ -59,23 +59,24 @@ This is the first production change of the combined-cleanup feature.
 
 ## Tolerances (exception triggers)
 
-The comparison base is the tip of the task 1.3.4 layer this branch is rebased
-onto. Limits are net lines (`git diff --numstat`, additions minus deletions),
-excluding this file.
+The comparison base is the tip of the task 1.3.3 layer this branch sits on,
+`fefbda5`, until the branch is replayed. Limits are net lines
+(`git diff --numstat`, additions minus deletions), excluding this file.
 
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
-| Production    | `rust_cleanup/`                  | 150   |
-| Test code     | `tests/`                         | 900   |
+| Production    | `rust_cleanup/`                  | 180   |
+| Test code     | `tests/`                         | 1,000 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
-| Files         | all counted paths                | 11    |
+| Files         | all counted paths                | 17    |
 
-The estimate is about 70 net production lines and 350 test lines; the limits
-leave about a third for review. Earlier tasks in this repository overran test
-limits repeatedly (1.1.2, 1.2.1, and 1.2.2, the last from 1,800 to 2,600
-lines), mostly from checks that review asked for, so the test limit is the
-generous one. Also stop and report when:
+These are the limits as last ruled (D6, D7, D13). The first estimate was about
+70 net production lines and 350 test lines; the limits leave about a third for
+review. Earlier tasks in this repository overran test limits repeatedly (1.1.2,
+1.2.1, and 1.2.2, the last from 1,800 to 2,600 lines), mostly from checks that
+review asked for, so the test limit is the generous one. Also stop and report
+when:
 
 - any existing test needs a changed assertion;
 - the new and frozen walks disagree on any tree for a reason other than the
@@ -307,7 +308,7 @@ listing count, and dry runs held against drawn ages all agree. A collector is
 offered every entry, and nothing collects yet.
 
 One `make baseline` on each side (three repeats each), in separate worktrees,
-base `fefbda5` then head `c2226f8`, on a 32-CPU XFS machine under other work:
+base `fefbda5` then head `c2226f8`, on one machine under other work:
 
 | Figure (median of three)      | Base           | Head                   |
 | ----------------------------- | -------------- | ---------------------- |
@@ -324,6 +325,10 @@ with the load, so neither the lower total nor the later first removal at the
 head is a finding. The claim rests on the listing counts, which are equal and
 do not depend on load, and on memory. No tolerance is met.
 
+Against `fefbda5` the finished change is 166 net production lines, 1,000 test
+lines, 27 documentation lines, no configuration, and 17 files: within the
+limits of D13, the test limit exactly.
+
 Lessons: a differential test whose two sides share the code under change cannot
 catch a fault planted there (D10), and test line estimates for work that
 decides deletion were less than half of the outcome.
@@ -334,7 +339,9 @@ decides deletion were less than half of the outcome.
   11.7, at commit `f68e5e9`.
 - ADR 001, `docs/adr-001-combined-target-and-artefact-cleanup.md`, at the same
   commit.
-- Prerequisites: 1.1.2 and 1.2.2 are complete; 1.3.2 and 1.3.3 are pending.
+- Prerequisites: 1.1.2, 1.2.2, and 1.3.3 are complete on this branch. 1.3.2 is
+  pending, so the roadmap checkbox of 2.1.1 holds only once the branch has been
+  replayed above 1.3.2.
 
 | Requirement (roadmap success text)                 | Milestone | Evidence         |
 | -------------------------------------------------- | --------- | ---------------- |
@@ -508,8 +515,10 @@ These are exercised by pytest; no BDD runner is added.
   production default and one through the frozen walk as `activity_getter` give
   equal protections, reasons, planned order, and counts, in each mode. Method:
   Hypothesis over real trees with injected usage, clock, and build detector.
-  Events require eligible, recent, unknown, and tied cases. Planted fault: the
-  planner reads the walk's time of the wrong target, or drops unknown.
+  Both runs share the planner, so each plan is also held against the drawn ages
+  (D10). A named example has eligible, recent, unknown, and tied targets, so
+  those cases are run whatever is drawn. Planted fault: the planner reads the
+  walk's time of the wrong target, or drops unknown.
 - `INV-adapter`. With an injected `activity_getter`, planning calls it once per
   target, lists nothing in the target, and supplies no groups. Method:
   examples, and the listing count.
