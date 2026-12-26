@@ -144,7 +144,14 @@ Stop and report to the team lead when any of these is reached.
   `[scan]`, and an unknown key). This changes behaviour for existing settings:
   a crash becomes the configuration error. Nothing that loads changes. It goes
   in the pull request body under its own heading.
-- [ ] EP-M2: command-line switches, help, and behaviour tests.
+- [x] (2026-12-26) EP-M2: command-line switches, help, and behaviour tests.
+  Against the previous parser 22 of the 31 new command tests failed. Eight
+  planted faults were each caught 3 of 3 times: a day of 3,600 seconds; hours
+  accepted as an artefact age; a default that follows the mode cutoff; the file
+  outranking `--no-artefacts`; the file unchecked when the command line gives
+  the age; a configuration error that lets the sweep run; no upper bound; and
+  old files removed from kept targets. A switch repeated with and without a
+  value keeps the last, as other repeated options do.
 - [ ] EP-M3: documents and example.
 - [ ] EP-M4: replay above 1.3.4, extend its properties, tick the roadmap.
 
