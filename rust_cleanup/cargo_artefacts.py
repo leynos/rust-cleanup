@@ -30,7 +30,11 @@ import json
 import re
 import typing as typ
 
-from rust_cleanup.bounded_reads import child_directories, read_prefix, regular_files
+from rust_cleanup.bounded_reads import (
+    child_directories,
+    read_prefix,
+    regular_files,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -158,10 +162,6 @@ def is_dep_info(data: bytes | None) -> bool:
     return _DEP_INFO_TARGET.search(dependencies) is not None
 
 
-def unheeded(*_: object) -> None:
-    """Take no notice that reading a fingerprint record renewed its access time."""
-
-
 def _holds_fingerprint_record(
     record: Path, on_atime_renewed: cabc.Callable[[], object]
 ) -> bool:
@@ -201,7 +201,7 @@ def _is_complete_record(data: bytes | None) -> bool:
 
 
 def has_fingerprint_record(
-    profile: Path, on_atime_renewed: cabc.Callable[[], object] = unheeded
+    profile: Path, on_atime_renewed: cabc.Callable[[], object]
 ) -> bool:
     """Report whether ``profile`` holds one structurally valid record.
 
@@ -213,7 +213,7 @@ def has_fingerprint_record(
     ----------
     profile : pathlib.Path
         Profile directory whose freshness database is inspected.
-    on_atime_renewed : collections.abc.Callable[[], object], default=unheeded
+    on_atime_renewed : collections.abc.Callable[[], object]
         Called when the kernel refuses that, and the read renews the time.
 
     Returns
@@ -229,7 +229,8 @@ def has_fingerprint_record(
     Examples
     --------
     >>> from pathlib import Path
-    >>> has_fingerprint_record(Path("/nonexistent/debug"))
+    >>> from rust_cleanup.bounded_reads import unheeded
+    >>> has_fingerprint_record(Path("/nonexistent/debug"), unheeded)
     False
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
@@ -238,13 +239,17 @@ def has_fingerprint_record(
     )
 
 
-def has_rustc_output(profile: Path) -> bool:
+def has_rustc_output(
+    profile: Path, on_atime_renewed: cabc.Callable[[], object]
+) -> bool:
     """Report whether ``profile`` holds output rustc emitted for a crate.
 
     Parameters
     ----------
     profile : pathlib.Path
         Profile directory whose dependency outputs are inspected.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -259,17 +264,20 @@ def has_rustc_output(profile: Path) -> bool:
     """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
     deps = profile / "deps"
     if any(
-        read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
+        read_prefix(path, len(RUSTC_METADATA_MAGIC), on_atime_renewed)
+        == RUSTC_METADATA_MAGIC
         for path in regular_files(deps, ".rmeta")
     ):
         return True
     return any(
-        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
+        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES, on_atime_renewed))
         for path in regular_files(deps, ".d")
     )
 
 
-def has_incremental_session(profile: Path) -> bool:
+def has_incremental_session(
+    profile: Path, on_atime_renewed: cabc.Callable[[], object]
+) -> bool:
     """Report whether ``profile`` holds a rustc incremental session.
 
     Cargo nests each session as ``incremental/<crate>-<hash>/s-<stamp>-<hash>/``
@@ -281,6 +289,8 @@ def has_incremental_session(profile: Path) -> bool:
     ----------
     profile : pathlib.Path
         Profile directory whose incremental cache is inspected.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -294,13 +304,13 @@ def has_incremental_session(profile: Path) -> bool:
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     incremental = profile / "incremental"
     return any(
-        _holds_session(session)
+        _holds_session(session, on_atime_renewed)
         for crate in child_directories(incremental)
         for session in child_directories(crate)
     )
 
 
-def _holds_session(session: Path) -> bool:
+def _holds_session(session: Path, on_atime_renewed: cabc.Callable[[], object]) -> bool:
     """Report whether one incremental session holds rustc's cache magic.
 
     Returns
@@ -309,13 +319,14 @@ def _holds_session(session: Path) -> bool:
         Whether a documented cache file opens with the magic.
     """
     return any(
-        read_prefix(session / name, len(INCREMENTAL_MAGIC)) == INCREMENTAL_MAGIC
+        read_prefix(session / name, len(INCREMENTAL_MAGIC), on_atime_renewed)
+        == INCREMENTAL_MAGIC
         for name in INCREMENTAL_CACHE_FILES
     )
 
 
 def profile_families(
-    profile: Path, on_atime_renewed: cabc.Callable[[], object] = unheeded
+    profile: Path, on_atime_renewed: cabc.Callable[[], object]
 ) -> frozenset[str]:
     """Return the validated Cargo artefact families inside one profile.
 
@@ -324,7 +335,7 @@ def profile_families(
     profile : pathlib.Path
         Directory in the position a profile occupies, such as ``debug`` or
         ``target/x86_64-unknown-linux-gnu/debug``.
-    on_atime_renewed : collections.abc.Callable[[], object], default=unheeded
+    on_atime_renewed : collections.abc.Callable[[], object]
         As for :func:`has_fingerprint_record`.
 
     Returns
@@ -342,14 +353,15 @@ def profile_families(
     Examples
     --------
     >>> from pathlib import Path
-    >>> sorted(profile_families(Path("/nonexistent/debug")))
+    >>> from rust_cleanup.bounded_reads import unheeded
+    >>> sorted(profile_families(Path("/nonexistent/debug"), unheeded))
     []
     """  # ruff: ignore[extraneous-docstring-exception] - helpers raise it.
     found: set[str] = set()
     if has_fingerprint_record(profile, on_atime_renewed):
         found.add(FAMILY_FINGERPRINT)
-    if has_rustc_output(profile):
+    if has_rustc_output(profile, on_atime_renewed):
         found.add(FAMILY_RUSTC_OUTPUT)
-    if has_incremental_session(profile):
+    if has_incremental_session(profile, on_atime_renewed):
         found.add(FAMILY_INCREMENTAL)
     return frozenset(found)

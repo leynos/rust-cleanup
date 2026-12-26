@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS
+Status: COMPLETE, but for the replay item under `Progress`
 
 Branch: `roadmap-1-2-3`, made from `d6b17ec` (2.2.2 `EP-M2`). That commit is
 the replay boundary: `git rebase --onto <new-base> d6b17ec`.
@@ -14,18 +14,23 @@ Roadmap item: `1.2.3` in `docs/roadmap.md`.
 
 ## Purpose / big picture
 
-The age of an artefact group is judged from its files' access times (design
-§11.7). A sweep must not renew them by reading. The survey that admits a
-partially cleaned target through the fallback reads three kinds of file, and
-only the fingerprint record asks the kernel to leave the access time alone. So
-today a dry run, and every real run, renews the first `.rmeta` it reads: under
-`relatime` once a day, so that group can never grow old. After this task it
+The age of an artefact group is judged from access times (design §11.7), and a
+sweep is not to renew any by reading. The survey that admits a partially
+cleaned target through the fallback reads three kinds of file, and at `d6b17ec`
+only the fingerprint record asks the kernel to leave the access time alone.
+Released code reads the others plainly too, but no released rule uses access
+times: artefact ages exist only in the unmerged stack this branch sits on. Nor
+do the reads in question date a group there (see `Surprises & discoveries`).
+The fix is for the roadmap's criterion, and so that a later rule, or another
+tool that reads output access times, is not misled. After this task the survey
 renews no file's access time, and a witness on real Cargo output shows it.
 
 ## Constraints
 
 - A kernel refusal (`EPERM`) on any of the reads leaves the target unexamined,
-  as it does for the fingerprint record.
+  as it does for the fingerprint record. For rustc output and incremental files
+  this is stricter than the age rule needs. The criterion asks for unmoved
+  times or evidence reported unavailable, and it errs towards keeping.
 - The fallback admits and declines exactly what it did before.
 - No widening of admission for the per-unit layout.
 - Directory access times are outside the claim (see `Decision log`).
@@ -60,8 +65,12 @@ configuration, manifests, `/proc`, and the provenance store, which uses
 The guard against a later silent reader has two parts. `read_prefix`,
 `opened_regular` and the four `cargo_artefacts` readers take the notice as a
 required argument; a caller outside a target passes `unheeded` by name. And a
-test records every `open` of a file below a target during a sweep, through
-`os.open` and `io.open`, and requires `O_NOATIME` of each but the lock files.
+test records every `open` of a file below a target, through `os.open` and
+`io.open`, in a dry run and in a real run, each over two kept partial targets,
+one that the real run removes, and a marked one. It requires `O_NOATIME` of
+each open but the lock files', and that it saw a fingerprint record, a
+`.rmeta`, a `.d` (only read in a target with no `.rmeta`), an incremental file
+and the holding marker.
 
 ## Limit: Cargo's per-unit layout
 
@@ -88,13 +97,15 @@ last.
 
 One milestone.
 
-1. Red. In `tests/test_fallback_noatime.py`, a synthetic partial target with an
-   old group: the open guard above, and the consequence. A second dry run plans
-   the group as the first does. Both fail at `d6b17ec`.
+1. Red. In `tests/test_fallback_noatime.py`, the open guard above, which fails
+   at `d6b17ec`. Beside it the consequence: a second dry run plans an old group
+   as the first does. That one passes at `d6b17ec` (see
+   `Surprises & discoveries`); it guards the fingerprint read, and fails when
+   that read is made plain.
 2. Green. The changes in the table. `unheeded` and a public `open_read` move to
    `bounded_reads`.
 3. Witness. `tests/test_cargo_witness_atime.py`, one case per toolchain of
-   `docs/design/cargo-lock-matrix.json`.
+   `docs/design/cargo-lock-matrix.json` that has a certified row.
 4. Documents: design §11.7, the users' guide's fallback section, the roadmap
    success line and a line under 6.2.1.
 
@@ -115,7 +126,7 @@ It then only calls `lstat`.
   safe to leave directories out.
 
 It is named `test_cargo_witness_*`, so `make cargo-witness` and the
-`cargo-witness` workflow run it on every pinned toolchain; the default
+`cargo-witness` workflow run it on every certified toolchain; the default
 `make test` skips it. The workflow's paths gain `bounded_reads.py`,
 `cargo_artefacts.py`, `fallback_survey.py`, and `holding.py`. The existing
 `atime-witness` target is unchanged and runs in no workflow.
@@ -130,18 +141,33 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 
 ## Risks
 
-- A marked target is not surveyed, so the open guard must cover a partial
-  target; one marked target is in the guard too.
+- A marked target is not surveyed, so the open guard covers partial targets.
 
 ## Progress
 
 - [x] 2026-12-26: probe, opens listed, plan written.
-- [ ] `EP-M1`.
+- [x] 2026-12-26: `EP-M1`. Net lines: production 24, tests 360, documentation
+  16, configuration 4; 17 files.
+- [x] 2026-12-26: the new witness passed on the five certified toolchains;
+  `make cargo-witness` selected for 1.99.1 (94 passed) and 1.100.1 (106 passed,
+  2 skipped); `make atime-witness` (20 passed). A whole `make cargo-witness`
+  was stopped unfinished; CI runs it per toolchain.
+- [ ] On replay above the final head of 2.2.2: add to the last paragraph of the
+  users' guide section "The artefact preview" that the preview reads no file in
+  a way that changes its access time, and that where the kernel refuses to
+  leave a file's access time alone, the target is reported as not examined.
+  2.2.2 removes the claim meanwhile, since it is true only with this fix.
 
 ## Surprises & discoveries
 
-- The fault is in production today, and the existing dry-run witness passed
-  because it compared fingerprint files only.
+- The existing dry-run witness passed because it compared fingerprint files
+  only.
+- The renewals the fix removes date no group. A group's last use is its
+  fingerprint directory's immediate children and its own directories
+  (`contracts.UseEvidence`), so renewing a `.rmeta` or `dep-graph.bin` does not
+  keep a group young. The first report of this task said it did; the test of
+  the consequence passing at `d6b17ec` showed otherwise. The one read that
+  could, the fingerprint record, already asked for `O_NOATIME`.
 
 ## Decision log
 
@@ -151,7 +177,14 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   directory's `mtime`. The alternative was to open every listed directory with
   `O_NOATIME` in five readers, for no change in any decision.
 - 2026-12-26, desk: the per-unit limit is recorded, not fixed here.
+- 2026-12-26: 17 files against a tolerance of 16. The seventeenth is
+  `tests/test_leftovers.py`: it refused an unreadable marker through
+  `Path.open`, which the marker read no longer uses, so it now refuses through
+  `os.open`. Its assertions are unchanged.
 
 ## Outcomes & retrospective
 
-Pending.
+The survey and the marker read renew no file's access time, and real Cargo
+output shows it. The witness that existed had compared fingerprint files only;
+comparing every file found the fault. The first account of its harm was wrong,
+and a test of the consequence showed it.

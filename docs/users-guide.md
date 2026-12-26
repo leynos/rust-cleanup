@@ -221,6 +221,13 @@ family plus a fresh record is enough; see
 [record verified output](#record-verified-output). Every other safeguard still
 runs before deletion, and a declined candidate is left untouched.
 
+The fallback looks for fingerprints in `.fingerprint/` and for compiler output
+in `deps/`. Cargo's per-unit build layout has neither, so a partially cleaned
+target of that layout may not be recognized. It is then kept.
+
+Reading these files does not renew their access times. Listing a directory
+does, as `ls` does.
+
 The fallback is deliberately conservative and makes no promise of zero false
 positives. It declines these partially cleaned Cargo trees, which are remaining
 omissions rather than faults:

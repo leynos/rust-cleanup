@@ -27,7 +27,7 @@ from cargo_fixture_support import (
 )
 
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.bounded_reads import read_prefix
+from rust_cleanup.bounded_reads import read_prefix, unheeded
 from rust_cleanup.cargo_artefacts import (
     FAMILY_FINGERPRINT,
     FAMILY_INCREMENTAL,
@@ -45,10 +45,10 @@ def test_a_fingerprint_record_is_recognized_by_its_keys(tmp_path: Path) -> None:
     profile = tmp_path / "debug"
     write_fingerprint_record(profile)
 
-    assert cargo_artefacts.has_fingerprint_record(profile), (
+    assert cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         "a valid fingerprint record was not recognized"
     )
-    assert profile_families(profile) == {FAMILY_FINGERPRINT}, (
+    assert profile_families(profile, unheeded) == {FAMILY_FINGERPRINT}, (
         "the fingerprint family was not the only family found"
     )
 
@@ -74,7 +74,7 @@ def test_a_fingerprint_record_missing_a_key_is_not_evidence(
     }
     (record_dir / "lib-demo.json").write_text(json.dumps(document))
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
+    assert not cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         f"a record without {missing!r} was accepted"
     )
 
@@ -86,7 +86,7 @@ def test_a_truncated_fingerprint_record_is_not_evidence(tmp_path: Path) -> None:
 
     record.write_text(record.read_text()[:20], encoding="utf-8")
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
+    assert not cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         "a truncated fingerprint record was accepted"
     )
 
@@ -96,10 +96,10 @@ def test_a_rustc_metadata_file_is_recognized_by_its_magic(tmp_path: Path) -> Non
     profile = tmp_path / "debug"
     write_rmeta(profile)
 
-    assert cargo_artefacts.has_rustc_output(profile), (
+    assert cargo_artefacts.has_rustc_output(profile, unheeded), (
         "a real rustc metadata file was not recognized"
     )
-    assert profile_families(profile) == {FAMILY_RUSTC_OUTPUT}, (
+    assert profile_families(profile, unheeded) == {FAMILY_RUSTC_OUTPUT}, (
         "the metadata family was not the only family found"
     )
 
@@ -111,7 +111,7 @@ def test_a_rmeta_name_without_the_magic_is_not_evidence(tmp_path: Path) -> None:
     deps.mkdir(parents=True)
     (deps / "libdemo-0123.rmeta").write_bytes(b"not rustc output")
 
-    assert not cargo_artefacts.has_rustc_output(profile), (
+    assert not cargo_artefacts.has_rustc_output(profile, unheeded), (
         "a name-only rmeta file was accepted"
     )
 
@@ -121,7 +121,7 @@ def test_a_dep_info_file_is_recognized_by_its_target_line(tmp_path: Path) -> Non
     profile = tmp_path / "debug"
     write_dep_info(profile)
 
-    assert cargo_artefacts.has_rustc_output(profile), (
+    assert cargo_artefacts.has_rustc_output(profile, unheeded), (
         "a dep-info file naming Rust sources was not recognized"
     )
 
@@ -154,7 +154,7 @@ def test_a_malformed_dep_info_is_not_evidence(tmp_path: Path, body: str) -> None
     deps.mkdir(parents=True)
     (deps / "demo-0123.d").write_text(body, encoding="utf-8")
 
-    assert not cargo_artefacts.has_rustc_output(profile), (
+    assert not cargo_artefacts.has_rustc_output(profile, unheeded), (
         f"malformed dep-info was accepted: {body!r}"
     )
 
@@ -166,10 +166,10 @@ def test_an_incremental_session_is_recognized_by_the_cache_magic(
     profile = tmp_path / "debug"
     write_incremental_session(profile)
 
-    assert cargo_artefacts.has_incremental_session(profile), (
+    assert cargo_artefacts.has_incremental_session(profile, unheeded), (
         "a real incremental session was not recognized"
     )
-    assert profile_families(profile) == {FAMILY_INCREMENTAL}, (
+    assert profile_families(profile, unheeded) == {FAMILY_INCREMENTAL}, (
         "the incremental family was not the only family found"
     )
 
@@ -179,7 +179,7 @@ def test_a_query_cache_also_proves_an_incremental_session(tmp_path: Path) -> Non
     profile = tmp_path / "debug"
     write_incremental_session(profile, cache_file="query-cache.bin")
 
-    assert cargo_artefacts.has_incremental_session(profile), (
+    assert cargo_artefacts.has_incremental_session(profile, unheeded), (
         "a query-cache session was not recognized"
     )
 
@@ -195,7 +195,7 @@ def test_an_incremental_directory_without_a_session_is_not_evidence(
         b"not a rustc cache"
     )
 
-    assert not cargo_artefacts.has_incremental_session(profile), (
+    assert not cargo_artefacts.has_incremental_session(profile, unheeded), (
         "an incremental-shaped directory without the magic was accepted"
     )
 
@@ -207,7 +207,7 @@ def test_a_generic_lookalike_profile_has_no_families(tmp_path: Path) -> None:
         (profile / name).mkdir(parents=True)
     (profile / "deps" / "notes.txt").write_text("source, not output", encoding="utf-8")
 
-    assert profile_families(profile) == frozenset(), (
+    assert profile_families(profile, unheeded) == frozenset(), (
         "a generic lookalike supplied Cargo evidence"
     )
 
@@ -217,7 +217,7 @@ def test_absent_subdirectories_contribute_no_families(tmp_path: Path) -> None:
     profile = tmp_path / "debug"
     profile.mkdir()
 
-    assert profile_families(profile) == frozenset(), (
+    assert profile_families(profile, unheeded) == frozenset(), (
         "an empty profile supplied evidence"
     )
 
@@ -228,7 +228,7 @@ def test_two_families_in_one_profile_are_both_reported(tmp_path: Path) -> None:
     write_fingerprint_record(profile)
     write_rmeta(profile)
 
-    assert profile_families(profile) == {
+    assert profile_families(profile, unheeded) == {
         FAMILY_FINGERPRINT,
         FAMILY_RUSTC_OUTPUT,
     }, "both families in one profile were not reported"
@@ -243,7 +243,7 @@ def test_a_symlinked_record_file_is_not_followed(tmp_path: Path) -> None:
     record_dir.mkdir(parents=True)
     (record_dir / "lib-demo.json").symlink_to(outside)
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
+    assert not cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         "a symlinked fingerprint record supplied evidence"
     )
 
@@ -263,7 +263,7 @@ def test_an_unreadable_record_supplies_no_evidence_but_an_unlistable_one_raises(
     record = write_fingerprint_record(profile)
     record.chmod(0o000)
     try:
-        assert not cargo_artefacts.has_fingerprint_record(profile), (
+        assert not cargo_artefacts.has_fingerprint_record(profile, unheeded), (
             "an unreadable record supplied evidence"
         )
     finally:
@@ -273,7 +273,7 @@ def test_an_unreadable_record_supplies_no_evidence_but_an_unlistable_one_raises(
     record_dir.chmod(0o000)
     try:
         with pytest.raises(PermissionError):
-            cargo_artefacts.has_fingerprint_record(profile)
+            cargo_artefacts.has_fingerprint_record(profile, unheeded)
     finally:
         record_dir.chmod(0o700)
 
@@ -294,7 +294,7 @@ def test_read_prefix_refuses_a_fifo(tmp_path: Path) -> None:
     fifo = tmp_path / "fifo"
     os.mkfifo(fifo)
 
-    assert read_prefix(fifo, 16) is None, (
+    assert read_prefix(fifo, 16, unheeded) is None, (
         "a FIFO supplied a prefix instead of being refused"
     )
 
@@ -312,7 +312,7 @@ def test_a_deeply_nested_fingerprint_document_is_rejected(tmp_path: Path) -> Non
     nested = "[" * 100_000 + "]" * 100_000
     (record_dir / "lib-demo.json").write_text(nested, encoding="utf-8")
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
+    assert not cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         "a deeply nested document was accepted"
     )
 
@@ -347,7 +347,7 @@ def test_a_record_exactly_at_the_cap_is_accepted(tmp_path: Path) -> None:
     padding = " " * (cargo_artefacts.MAX_FINGERPRINT_BYTES - len(base))
     (record_dir / "lib-demo.json").write_text(base + padding, encoding="utf-8")
 
-    assert cargo_artefacts.has_fingerprint_record(profile), (
+    assert cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         "a record exactly at the cap was rejected"
     )
 
@@ -361,6 +361,6 @@ def test_a_record_over_the_cap_is_rejected(tmp_path: Path) -> None:
     padding = " " * (cargo_artefacts.MAX_FINGERPRINT_BYTES - len(base) + 1)
     (record_dir / "lib-demo.json").write_text(base + padding, encoding="utf-8")
 
-    assert not cargo_artefacts.has_fingerprint_record(profile), (
+    assert not cargo_artefacts.has_fingerprint_record(profile, unheeded), (
         "an over-cap record was accepted"
     )

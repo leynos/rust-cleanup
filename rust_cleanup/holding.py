@@ -12,6 +12,8 @@ import stat
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.bounded_reads import open_read, unheeded
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -68,7 +70,8 @@ def is_holding(path: Path) -> bool:
             return False
         if not stat.S_ISREG(marker.lstat().st_mode):
             return False
-        with marker.open("rb") as stream:
+        # Our own file, so its time dates nothing: a refusal is not noted.
+        with os.fdopen(open_read(marker, unheeded), "rb") as stream:
             return stream.read(len(expected) + 1) == expected
     except FileNotFoundError, NotADirectoryError:
         return False
