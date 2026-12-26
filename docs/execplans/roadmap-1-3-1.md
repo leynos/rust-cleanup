@@ -329,13 +329,27 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   outside `tests/contracts/`. Rationale: the runner fix and its tests, a module
   of their own under the 400-line cap, and the repository-layout sentence.
   Date/Author: 2026-12-26, desk.
-- Observation (2026-12-26): a later whole run left three claims not confirmed,
-  at load about 110 on 32 cores. Each confirmed ten times of ten alone at load
-  70 to 112. Z3's per-query limit is wall-clock (half the per-path timeout),
-  and with CrossHair's `-v` every unconfirmed claim showed Z3 returning
-  "unknown: timeout". Without `-v`, alternating the default with
-  `--per_path_timeout=30` gave 30 confirmed of 30 at load 19 to 30, so whether
-  a longer limit helps under load is not shown.
+- D18. Decision: the runner passes `--per_path_timeout=30`, as a margin and
+  not a fix. A person may rerun a run that exits 2 on an idle machine; the
+  runner never retries. Date/Author: 2026-12-26, desk.
+
+### Correction, 2026-12-26: the solver's limit is wall-clock
+
+Statements above that the budgets count CPU seconds are incomplete. CrossHair's
+condition and path deadlines do, but it gives Z3 a wall-clock limit for each
+query of half the per-path timeout, about 3.9 seconds by default. A later whole
+run left three claims not confirmed at load about 110 on 32 cores, each of
+which then confirmed ten times of ten alone at load 70 to 112. Without `-v`,
+alternating the default with `--per_path_timeout=30` gave 30 confirmed of 30 at
+load 19 to 30.
+
+- Supported: every unconfirmed result seen with `-v` came with Z3 returning
+  "unknown: timeout".
+- Not shown: that 30 helps under heavy load, since no comparison was made
+  there.
+- Against: with `-v` on, which itself changes the queries, one query of
+  `below_entry_from_normal` ran past 15 seconds at load 23. That claim is the
+  weak one.
 
 ### Whole runs, shared process and one process per target
 
