@@ -162,8 +162,10 @@ near 780 lines.
   upper limit at a joint 95%. It assumes that rounds are independent draws with
   the same miss rates, and it covers the measured strategies and code only.
 - [x] (2026-12-26) On the final code all 21 one-sweep and 7 machine faults
-  failed with an assertion, and so did the two faults from the assessment
-  (attempts reversed, an extra reread in normal mode), five runs each.
+  failed with an assertion, one run each. The two faults from the assessment
+  failed five runs out of five. A reversal of attempts narrow enough to have
+  passed before is caught every time by a named history, and by random sweeps
+  in two runs of five; an extra reread is caught by both properties.
 
 ## Surprises & discoveries
 
