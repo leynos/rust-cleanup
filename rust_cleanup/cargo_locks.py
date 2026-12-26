@@ -30,7 +30,7 @@ LOCK_NAME = ".cargo-lock"
 
 # ``flock`` reports a lock held by another open file description as
 # ``EWOULDBLOCK``, which is ``EAGAIN`` on Linux.
-_HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
+HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
 
 # Errors meaning "this mount cannot answer the question". Cargo treats them as
 # no lock rather than as a held one, and so must the probe. ``ENOLCK`` is
@@ -38,7 +38,7 @@ _HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
 # which says nothing about whether a build holds this one. Cargo does not
 # classify it as unsupported either, so treating it as "free" could report an
 # unresolved lock as available.
-_UNAVAILABLE_ERRNOS = frozenset({
+UNAVAILABLE_ERRNOS = frozenset({
     errno.ENOTSUP,
     errno.EOPNOTSUPP,
     errno.ENOSYS,
@@ -157,9 +157,9 @@ def _flock_state(descriptor: int) -> bool | None:
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as error:
-        if error.errno in _HELD_ERRNOS:
+        if error.errno in HELD_ERRNOS:
             return True
-        if error.errno in _UNAVAILABLE_ERRNOS:
+        if error.errno in UNAVAILABLE_ERRNOS:
             return False
         return None
     with contextlib.suppress(OSError):
