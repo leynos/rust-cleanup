@@ -556,9 +556,9 @@ Proposed, for approval.
   desk. A plain read through a file's other name stays: it sets the access time
   to the moment of the read, so once that name goes the group is kept for a
   full age limit from then. The acceptance wording says so, and a case shows it
-  over records. Where the mount is `relatime`, a future time is not moved at
-  all, and the group is kept longer still. The budget now charges each profile
-  name once for each target; `preserves` and `MountClass` moved to the
+  over records. Where the mount is `relatime`, a future time is usually not
+  moved at all, and the group is kept longer still. The budget now charges each
+  profile name once for each target; `preserves` and `MountClass` moved to the
   vocabulary; the assembler asks through two protocols. `target / directory`
   stays outside the port, and the sizer is not injected. The desk granted up to
   580 production lines, 1,350 test lines, and two more files.
