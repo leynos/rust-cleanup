@@ -47,8 +47,10 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 - Whole-target decisions, reports, and counts are unchanged.
 - The grouping reads names and metadata only. It opens no file content. The
   fallback survey does: its fingerprint-record parser opens with `O_NOATIME`.
-  Its reads of rustc output and incremental files stay plain until 1.2.3; they
-  date no group.
+  Its reads of rustc output, incremental files, and the holding marker stay
+  plain; 1.2.3 is to stop those of output and incremental files. They date no
+  group, but an output that shares an inode with a fingerprint file still
+  renews that file's time. `EP-M4` keeps such a group (`shared-fingerprint`).
 - One planning traversal per target: groups come from the entries the 2.1.1
   walk hands to a collector. No second walk.
 - A set of entries with any call that has no status is partial: it yields no
@@ -119,17 +121,19 @@ that treats `disabled` or `unavailable` as usable fails a test.
 ### `EP-M2` The fallback survey reads without renewing access times
 
 `rust_cleanup/bounded_reads.py` opens with `O_NOATIME` when asked, and on
-`EPERM` opens normally and says so. `cargo_artefacts.has_fingerprint_record`
-asks, and the survey passes "a normal read was needed" to the checker that was
-built for the sweep, which records the target's path. `EP-M4` reads that set.
+`EPERM` opens normally and says so. Any other error leaves the record unread,
+which declines the target and so keeps it, although a plain open might have
+admitted it. `cargo_artefacts.has_fingerprint_record` asks, and
+`fallback_survey.checker_for` hands "a normal read was needed" to a callback
+with the target's path. The sweep keeps no record yet (see the Decision log).
 To stay within the module limit, `_git_view_at` moves from `fallback_survey.py`
 to `fallback.py`.
 
 Acceptance: a dry run over a fallback-admitted target leaves every fingerprint
 access time unchanged, on a mount where a plain read moves them (the test skips
 otherwise, and the control shows the plain read does); with `os.open` made to
-refuse the flag, the target is recorded. Roadmap 1.2.3 stays open until the
-mount witness confirms it.
+refuse the flag, the callback is given the target. Roadmap 1.2.3 stays open
+until the mount witness confirms it.
 
 ### `EP-M3` Profiles, groups, and their listings
 
@@ -354,10 +358,12 @@ Proposed, for approval.
   plan says where a relative path is checked. Conditions on `EP-M1` and
   `EP-M2`: CI fails if the `INV-noatime` test skipped there, and its control
   runs in the same test; fall back only on `EPERM`; a filesystem that ignores
-  the flag makes times newer, which keeps the group, and no detection is
-  claimed; the classifier answers `unavailable` for every failure and closes
-  its descriptor on every path; `EP-M2` leaves the fallback's whole-target
-  result unchanged.
+  the flag is not detected (corrected: a read there sets a time to the moment
+  of the read, which is newer for a past time and older for a future one; an
+  age rule that reads a future time as age zero keeps the group for ever, and
+  the read ends that, so the group ages out from then); the classifier answers
+  `unavailable` for every failure and closes its descriptor on every path;
+  `EP-M2` leaves the fallback's whole-target result unchanged.
 - (2026-12-26) `EP-M1` limits widened to 240 production lines, 3 of
   configuration, and 12 files; `EP-M2` to 10 of configuration. `EP-M1`'s
   classifier must share the strict byte parser of `mount_table` rather than
@@ -384,6 +390,13 @@ Proposed, for approval.
   desk raised `EP-M1`'s limits to 310 production lines and 16 files. The
   milestone is 363 test lines of 300 and 18 files of 16, taken under the desk's
   standing rule.
+- (2026-12-26) Review of `EP-M2` (`rc-110-execplan-1`), ruled at the desk. The
+  sweep's record of targets read normally moves from `EP-M2` to `EP-M4`, with
+  its consumer: a set that nothing reads would be dead code. `EP-M2` supplies
+  the callback and its tests. `EP-M4` adds the consumer, the collector's
+  `renewed` mark, but the command assembles no inventory there either, so the
+  sweep must keep the record when it first does. Only `EPERM` is retried. The
+  claim of unchanged times is for the fingerprint-record parser alone.
 
 ## Surprises & discoveries
 
