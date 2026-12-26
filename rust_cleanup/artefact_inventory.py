@@ -21,6 +21,7 @@ from rust_cleanup.artefact_contracts import (
     ArtefactPolicy,
     TargetInventory,
     is_artefact_eligible,
+    order_key,
 )
 from rust_cleanup.artefact_kinds import unit_reason
 from rust_cleanup.artefact_layout import find_groups
@@ -44,7 +45,7 @@ if typ.TYPE_CHECKING:
 # most this many bytes of them.
 MAX_RUN_GROUPS = 100_000
 MAX_RUN_GROUP_BYTES = 90_000_000
-# Entries that yield no group, listed for one target; the rest are counted.
+# Entries that yield no group, listed for one target; all are counted.
 MAX_TARGET_PRESERVED = 64
 # What a record is charged besides its paths (measured: 431 to 711 bytes with
 # them, for names of ordinary length).
@@ -194,7 +195,9 @@ def assemble(
         unavailable=None,
         groups=groups,
         preserved=found.preserved[:MAX_TARGET_PRESERVED],
-        preserved_omitted=max(0, len(found.preserved) - MAX_TARGET_PRESERVED),
+        preserved_entries=tuple(
+            sorted(collections.Counter(e.reason for e in found.preserved).items())
+        ),
         preserved_groups=tuple(sorted(judge.counts.items())),
         unusable_mounts=tuple(judge.mounts),
     )
@@ -203,7 +206,7 @@ def assemble(
 class _Offered(typ.NamedTuple):
     """One candidate in the budget, ordered newest last."""
 
-    age_key: tuple[float, str, str, str, str]
+    age_key: tuple[float, Path, PurePosixPath, str, str]
     target: int
     position: int
     group: ArtefactGroup
@@ -249,7 +252,7 @@ class GroupBudget:
         self._kept: list[_Offered] = []
         self._left_out: collections.Counter[int] = collections.Counter()
         # The oldest candidate left out: nothing as new as it is taken again.
-        self._cutoff: tuple[float, str, str, str, str] | None = None
+        self._cutoff: tuple[float, Path, PurePosixPath, str, str] | None = None
 
     @property
     def dropped(self) -> int:
@@ -266,15 +269,8 @@ class GroupBudget:
         """
         index = len(self._offered)
         self._offered.append(dataclasses.replace(inventory, groups=()))
-        target = str(inventory.target)
         for position, group in enumerate(inventory.groups):
-            key = (
-                group.last_used,
-                target,
-                str(group.profile),
-                group.layout.value,
-                group.hash,
-            )
+            key = order_key(group)
             if self._cutoff is not None and key >= self._cutoff:
                 self._left_out[index] += 1
                 continue
