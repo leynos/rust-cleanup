@@ -138,11 +138,19 @@ status. `rust_cleanup/artefact_layout.py` is a pure function from those records
 to profiles, groups, and preserved entries with reasons, by design §11.2.
 
 `rust_cleanup/artefact_manifest.py` turns one group's listing into its
-manifest: every member and descendant as a `Member` (device, inode, size,
-modification time, change time), in path order, checked, and reduced to a
+manifest: every member and descendant as a `Member` (file type, device, inode,
+size, modification time, change time), in path order, checked, and reduced to a
 SHA-256 digest with counts, the top-level members, and the link groups (members
-sharing device and inode). 3.1.2 calls the same function again and requires the
-same digest.
+sharing device and inode). The same call returns the group's last use, from the
+access and modification times in the listing, so that nobody can take the
+digest without it. 3.1.2 calls it again and requires the same digest and a last
+use that has not moved.
+
+The digest is over a version tag, then the number of entries, then for each
+entry one type byte (file, directory, link, other), the path bytes, a NUL, and
+five fixed-width integers. The count comes first and no path holds a NUL, so no
+two listings encode alike. The digest is never stored, so the tag promises no
+compatibility.
 
 `Member` gains `ctime_ns`, and its `relative_path` becomes a POSIX string.
 `ArtefactGroup` holds no `Member`: its `outputs`, `fingerprints`, and
@@ -174,11 +182,13 @@ names. `rust_cleanup/artefact_inventory.py` assembles a `TargetInventory`. It
 takes the invocation time, the age limit, and the run's group budget, and keeps
 a record only for a *candidate*: a group that age selects and that no mark
 preserves. Every other group is counted by reason and dropped with its listing.
-The inventory is `unavailable`, with its reason, when the walk was partial or
-the survey needed a normal read. A group is marked preserved when its kind has
-no recovery witness (build script run units among them), it holds split debug
-information, it lists no output, a fingerprint file shares an inode with
-another member, or its mount is `disabled` or `unavailable`.
+Candidates are offered to the run's budget, which keeps the oldest; each
+inventory gets its groups when every target has been assembled. The inventory is
+`unavailable`, with its reason, when the walk was partial or the survey needed
+a normal read. A group is marked preserved when its kind has no recovery
+witness (build script run units among them), it holds split debug information,
+it lists no output, a fingerprint file shares an inode with another member, or
+its mount is `disabled` or `unavailable`.
 
 Acceptance: the preservation table below; the memory tests; the `cargo-witness`
 workflow confirms that real units of each kind are classed as recorded.
@@ -225,40 +235,55 @@ over 500 MB at 600 bytes each, in a tool that runs when resources are short.
 (a) alone bounds nothing: a machine short of space is the one where most groups
 are old. The last row is chosen, with these limits:
 
-- **retained**: at most 900 bytes for each candidate group, and at most
-  100,000 candidate groups in a run (`MAX_RUN_GROUPS`), so **at most 90 MB**;
+- **retained**: at most 100,000 candidate groups in a run (`MAX_RUN_GROUPS`),
+  and at most 90 MB of them (`MAX_RUN_GROUP_BYTES`), whatever their names;
 - **transient**: at most 600 bytes for each member of the one target being
   assembled, released before the next (25 MB for the sample's largest);
 - nothing retained for recent, preserved, or unrelated entries beyond counts.
+
+A record is charged 400 bytes and `sys.getsizeof` of each top-level path it
+keeps. With names like those measured that is at most 900 bytes a group, and
+the count binds first. A long package name appears in every top-level path: at
+the 255-byte limit of a file name a legacy group with four paths is charged
+about 1.6 kB, and the byte limit then keeps about 55,000 groups. Deriving the
+paths from hash and profile would not do, since each holds the package name.
+
+The budget keeps the oldest candidates: a bounded heap ordered by last use
+drops the newest while either limit is exceeded, because under pressure the
+oldest groups go first, whichever target holds them. A dropped group is counted
+against its target with `run-group-cap`, and the budget gives the total, so
+that 2.2.2 can show that it happened. A later run reaches them.
 
 Measured 2026-12-26 on CPython 3.14 with `tracemalloc` over 20,000 candidate
 records: 431 bytes a per-unit group, 711 a legacy group with four top-level
 paths. For the transient figure, a member tuple with a string path cost 329
 bytes; a `Member` with a `PurePosixPath` cost 453 built and 1,488 once compared.
 
-Candidates beyond the cap are preserved with `run-group-cap` and counted; they
-are taken in the order targets are assembled, and a later run reaches the rest.
-
 The roadmap says the manifest records each member's device, inode, size,
 modification time, and change time. (b) records them in the digest rather than
 keeping them, so this milestone amends that sentence and design §11.4: "the
 manifest records every member's identity as a digest, with the group's
 top-level members; before removal the group is listed again, the digest must be
-equal, and each member of that listing is checked immediately before its
-unlink." ADR 001 A3's checks keep their strength: a change between planning and
-the new listing changes the digest, and one after it fails the member check.
-What is lost is which member changed before the listing; the outcome was
-`revalidation-changed` for the group either way. 3.1.2 inherits the second
-listing, a safety reread that design §11.4 already allows.
+equal, last use is computed again, and each member of that listing is checked
+immediately before its unlink. A group whose last use has moved, or that no
+longer passes the age limit, is kept, even with an equal digest." The digest
+holds no access time, so without the second rule a build that only reads a
+group between planning and removal would go unseen. ADR 001 A3's checks keep
+their strength: a change between planning and the new listing changes the
+digest, and one after it fails the member check. What is lost is which member
+changed before the listing; the outcome was `revalidation-changed` for the
+group either way. 3.1.2 inherits the second listing, a safety reread that
+design §11.4 already allows.
 
 `tests/test_artefact_memory.py` assembles five generated targets of 4,000
 members one after another, holds all five results, and requires: retained
-growth at most 900 bytes a candidate plus 64 KiB a target; peak minus retained
-at most 600 bytes a member of the largest target plus 2 MB; under 1 MB retained
-when every group is recent; and, with the cap lowered, exactly that many
-candidates and the rest counted. 20,000 files under `incremental` add under 1
-MB. The command supplies no collector in this task, so `make baseline` memory
-is unchanged.
+growth at most 900 bytes a candidate plus 64 KiB a target (in a process of its
+own if neighbours disturb `tracemalloc`); peak minus retained at most 600 bytes
+a member of the largest target plus 2 MB; under 1 MB retained when every group
+is recent; and, with either limit lowered, the oldest candidates kept,
+whichever target was assembled first, and the rest counted. 20,000 files under
+`incremental` add under 1 MB. The command supplies no collector in this task, so
+`make baseline` memory is unchanged.
 
 ## Estimates by file
 
@@ -365,8 +390,12 @@ Proposed, for approval.
 
 - P6. A group keeps a digest, not its member records (see "Memory"). This
   amends one roadmap sentence and design §11.4.
-- P7. At most 100,000 candidate groups in a run, a constant and not a setting,
-  with the new reason `run-group-cap`.
+- P7. At most 100,000 candidate groups and 90 MB in a run, constants and not
+  settings, keeping the oldest, with the new reason `run-group-cap`.
+- (2026-12-26) The revised plan approved, with conditions now written above:
+  last use recomputed at revalidation and returned with the digest; type,
+  count, and version tag in the encoding; the oldest candidates kept and the
+  number dropped reported; long names covered by a byte limit.
 
 ## Surprises & discoveries
 
@@ -436,10 +465,13 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
   to be drawn, and random data alone must find the planted faults (follow a
   link, group an orphan, cross a nested root).
 - `INV-manifest` (M3): a group's digest equals that of an independent `lstat`
-  listing of its members and descendants; changing the path, device, inode,
-  size, modification time, or change time of any one of them, or adding or
-  removing one, changes it. Planted faults: omit the descendants of a
-  directory; omit one field.
+  listing of its members and descendants; reading a fingerprint file leaves the
+  digest equal and moves last use (shown on records, and on disk after a
+  control read shows that the mount moves times); changing the type, path,
+  device, inode, size, modification time, or change time of any one of them, or
+  adding or removing one, changes it. Planted faults: omit the descendants of a
+  directory; omit one field; omit the entry count; take last use from the first
+  listing only.
 - `INV-last-use` (M3): for generated groups whose times are all old, making one
   source recent keeps the group. The source is drawn from: the `atime` or
   `mtime` of any fingerprint child; the `mtime` of the fingerprint directory,
