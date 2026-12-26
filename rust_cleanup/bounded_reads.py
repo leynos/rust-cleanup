@@ -200,8 +200,8 @@ def read_prefix(
     limit : int
         Maximum number of bytes to read.
     on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
-        Given to ask that reading leave the access time alone, and called if the
-        kernel refuses, so that the read renews it.
+        Given to ask that reading leave the access time alone. Called when the
+        kernel refuses, before a plain open that can fail or renew the time.
 
     Returns
     -------
