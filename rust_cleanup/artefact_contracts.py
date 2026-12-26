@@ -183,6 +183,7 @@ class ArtefactGroup:
 class PreservedEntry:
     """A profile or entry that yields no group, and why."""
 
+    # A pure path is a value: nothing asks the filesystem about it.
     relative_path: PurePosixPath
     reason: PreservationReason
 
