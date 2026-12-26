@@ -26,7 +26,11 @@ if typ.TYPE_CHECKING:
     from cmd_mox.ipc import Invocation
 
 # The double is armed by hand, after it has been told what to answer.
-pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
+pytest_plugins = ("tests.crosshair_double",)
+pytestmark = [
+    pytest.mark.cmd_mox(auto_lifecycle=False),
+    pytest.mark.usefixtures("let_the_stub_answer"),
+]
 HARNESS = '''"""A harness."""
 
 

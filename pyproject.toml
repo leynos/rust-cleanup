@@ -354,7 +354,7 @@ exclude = ["*/tests/contracts/*"]
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
-    "_isolate_xdg", "isolate_xdg", "_accept_admission",
+    "_isolate_xdg", "isolate_xdg", "_accept_admission", "let_the_stub_answer",
     "_isolated_cargo_environment", "_never_replace_the_test_process", "__call__",
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",

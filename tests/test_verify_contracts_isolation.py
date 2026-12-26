@@ -6,6 +6,7 @@ beside others that found something.
 
 import dataclasses
 import json
+import os
 import time
 import typing as typ
 
@@ -21,7 +22,11 @@ if typ.TYPE_CHECKING:
     from cmd_mox.ipc import Invocation
 
 # The double is armed by hand, after it has been told what to answer.
-pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
+pytest_plugins = ("tests.crosshair_double",)
+pytestmark = [
+    pytest.mark.cmd_mox(auto_lifecycle=False),
+    pytest.mark.usefixtures("let_the_stub_answer"),
+]
 NAMES = ("one", "two", "three")
 TRIO = "".join(
     f'''def {name}(usage: int) -> int:
@@ -202,3 +207,39 @@ def test_a_process_is_heard_only_about_its_own_target(
 
     with pytest.raises(report_reader.UnverifiedError):
         report_reader.read_report(trio, "one", (status, printed, ""))
+
+
+def test_a_search_does_not_inherit_the_callers_environment(
+    cmd_mox: CmdMox,
+    trio: report_reader.Harness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every caller gives CrossHair the same variables, whatever their own are.
+
+    How many there are has decided whether a claim was confirmed.
+    """
+    monkeypatch.setitem(os.environ, "CALLERS_OWN", "1")
+    seen: list[set[str]] = []
+
+    def answer(invocation: Invocation) -> tuple[str, str, int]:
+        """List the targets, or confirm whatever is searched.
+
+        Returns
+        -------
+        tuple[str, str, int]
+            Standard output, standard error, and the status.
+        """
+        seen.append({n for n in invocation.env if not n.startswith("CMOX_")})
+        if "--list_targets" in invocation.args:
+            return _listing(), "", 0
+        name = invocation.args[-1].removeprefix("trio.")
+        return _line(trio, name, CONFIRMED), "", 1
+
+    cmd_mox.stub("crosshair").runs(answer)
+    cmd_mox.replay()
+
+    outcome = runner.verify((trio,), runner.Limits())
+
+    assert outcome.status == 0, outcome.lines
+    allowed = {"PATH", "HOME", "TMPDIR", "LANG", "PYTHONHASHSEED", "PYTHONPATH"}
+    assert seen == [allowed] * 4, seen

@@ -69,7 +69,7 @@ Count against the stack boundary with
 are additions minus deletions. `uv.lock` is generated and is checked by package
 name instead.
 
-- Files: more than 16, stop and escalate.
+- Files: more than 21, stop and escalate (D19).
 - Production code under `rust_cleanup/`: any change, stop and escalate.
 - Runner code under `scripts/`: more than 540 net lines (raised from 300; D8,
   D10).
@@ -77,7 +77,7 @@ name instead.
 - Harness modules under `tests/contracts/`: more than 350 net lines (raised
   from 220; D11, D14).
 - Test code elsewhere under `tests/`: more than 500 net lines (raised from
-  350; D14).
+  350; D14; 760 since D19).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -332,6 +332,9 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
 - D18. Decision: the runner passes `--per_path_timeout=30`, as a margin and
   not a fix. A person may rerun a run that exits 2 on an idle machine; the
   runner never retries. Date/Author: 2026-12-26, desk.
+- D19. Decision: the runner starts CrossHair with `env -i` and a fixed set of
+  variables, so that one checkout gives one answer. Other tests may be 760
+  lines and 21 files may change. Date/Author: 2026-12-26, desk.
 
 ### Correction, 2026-12-26: the solver's limit is wall-clock
 
