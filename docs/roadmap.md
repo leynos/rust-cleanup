@@ -224,8 +224,8 @@ planner. See design-doc.md §11.4.
     Orphans, links, cross-device members, empty
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback, reading with
-    `O_NOATIME`, leaves every fingerprint access time unchanged, except that of a
-    file with another name, whose group is kept, or reports
+    `O_NOATIME`, leaves every fingerprint access time unchanged, except that of
+    a file with another name, whose group is kept, or reports
     that target's access-time evidence as unavailable. The production access-time
     classifier of design §11.7 passes the crafted `mountinfo` cases and the
     mount-image witnesses that the test one passes, which is then deleted, and
