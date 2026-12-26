@@ -1104,3 +1104,18 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 [^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
 
 [issue-57]: https://github.com/leynos/rust-cleanup/issues/57
+
+## Supervised lease integration
+
+Run `uv run pytest tests/test_lease_custody.py` to exercise the kernel lock,
+link fence and control channel. The test substitutes a scope events file for
+the system manager. Joint qualification also needs the real Buildlimits adapter
+and a private user-manager scope. Compare a leased tree with an unrelated tree,
+cancel each participant, and check exclusive acquisition before and after
+verified completion. Detached work must be refused.
+
+The launcher sends one `BUILD_RESOURCE_LEASE_FDS=v1:7,9` offer and a
+`BUILD_RESOURCE_LEASE_CONTROL=v1:10` Unix sequenced-packet endpoint. Numbers in
+this example are illustrative. Legacy and neutral offers cannot coexist. Keep
+protocol operations inside `lease_custody` and registry validation in the
+existing lease acquisition path.
