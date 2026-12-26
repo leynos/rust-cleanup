@@ -107,10 +107,11 @@ def _run(
         _withhold(execution.channel.descriptor)
         peer = lease_custody.offer(execution.environment, lock_directory, own)
         if peer is None:
-            return execution.channel.report(
+            return _refuse(
+                execution,
                 RefusalClass.DESCRIPTOR_HANDOFF,
                 "cannot establish lease custody",
-                EXIT_REFUSED,
+                held=leases,
             )
         with peer:
             child = dict(execution.environment)

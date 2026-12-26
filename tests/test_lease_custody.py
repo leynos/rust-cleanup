@@ -214,3 +214,29 @@ def test_overlapping_fences(
     assert registry.try_exclusive(tree)[1] is None, "one active fence still blocks"
     lease_custody._remove_fences(batches[last])
     _assert_released(registry, tree)
+
+
+def test_failed_offer_releases_before_diagnostic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stalled diagnostic must not keep an abandoned workload's tree busy."""
+    workspace = make_workspace(tmp_path / "ws")
+    monkeypatch.chdir(workspace)
+    monkeypatch.setattr(os, "environ", launcher_environment(tmp_path, workspace))
+    registry = LeaseRegistry(tmp_path / "registry")
+    diagnostics: list[str] = []
+
+    def inspect_during_write(message: str) -> None:
+        """Try cleanup while the synchronous diagnostic has yet to return."""
+        diagnostics.append(message)
+        _assert_released(registry, workspace / "target")
+
+    monkeypatch.setattr(lease_custody, "offer", lambda *_args: None)
+    monkeypatch.setattr("rust_cleanup.lease_refusal._say", inspect_during_write)
+    status = main(
+        ["--lease-handoff", "v1", "--", "cargo", "build"], lease_registry=registry
+    )
+    assert status == EXIT_REFUSED, "a failed offer cannot start the workload"
+    assert any("cannot establish lease custody" in line for line in diagnostics), (
+        "exercise the custody diagnostic before the launcher's final cleanup"
+    )
