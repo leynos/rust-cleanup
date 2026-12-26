@@ -808,9 +808,6 @@ reason = "An import block matches by shape alone; the three modules share no beh
 members = ["tests/test_group_removal.py", "tests/test_removal_interleavings.py"]
 reason = "Two modules that test one remover import the same names; the import block holds no logic."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_removal.py", "tests/test_removal_properties.py"]
-reason = "Each asserts its own property after its own way of stopping the whole-target removal."
-[[tool.duplication_gate.allow]]
 members = ["tests/activity_trees.py", "tests/group_removal_support.py"]
 reason = "One call to Path.touch, in unrelated helpers."
 [[tool.duplication_gate.allow]]
