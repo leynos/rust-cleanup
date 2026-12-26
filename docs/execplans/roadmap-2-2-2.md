@@ -163,7 +163,10 @@ against the base after the replay.
 - [x] (2026-12-26) EP-M0, as far as EP-M1 needs it: replayed above `cafe024`;
   interface confirmed against the contracts and with the owner of 2.1.2.
 - [x] (2026-12-26) EP-M1: `artefact_selection.py`, 177 lines, and its tests;
-  eight gates passed; four planted faults caught three times in three.
+  eight gates passed; four planted faults caught three times in three. Accepted
+  at `7467b3d`, D15 included. 2.1.2's EP-M3 is final at `8ef9e10`, with the
+  same contracts. EP-M2's base, with 2.2.1 below 2.1.2, comes from the desk
+  when 2.1.2's EP-M4 is accepted; EP-M3 needs `render.shown` in its base.
 - [ ] EP-M2: the preview pass in the sweep.
 - [ ] EP-M3: output, the real-run notice, and help.
 - [ ] EP-M4: measurement, documents, roadmap.
@@ -325,7 +328,9 @@ injected (an adapter supplies no listing: the preview then reports every kept
 target as not examined). The outcome gains `artefacts: ArtefactPreview | None`.
 
 Red first: the listing counts, the whole-plan comparison, and the veto and
-budget tests.
+budget tests. Add to EP-M1's ordering test the same hash in both layouts of one
+profile, which are two groups: nothing covers that last tie-break yet (asked at
+EP-M1's acceptance).
 
 ### EP-M3: output
 
@@ -442,15 +447,18 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 
 - `artefact_collect.ArtefactCollector(target)`, the listing, given to
   `inventory_target`;
-- from its EP-M4,
-  `artefact_inventory.assemble(inventory, listing, now, policy, mounts)`, with
-  a keyword `renewed` saying that the fallback survey had to read normally,
-  returning a `TargetInventory` of all candidates, without a budget; `mounts`
-  is one `MountClassifier` for the invocation;
+- from its EP-M4, `artefact_inventory.assemble(inventory, listing, invocation)`
+  with `Invocation(now, policy, mounts)`, returning a `TargetInventory` of all
+  candidates, without a budget; `mounts` is one `MountClassifier` for the
+  invocation, and `ArtefactCollector.renewed` is set first when the fallback
+  survey had to read normally;
 - from the same, `GroupBudget` with `offer(inventory)` and `finish()`, which
-  adds `run-group-cap`, a reason the contracts do not hold yet;
-- `TargetInventory`, with `preserved_groups` (reason and count) and
-  `unusable_mounts` (mount point and reason, for standard output only);
+  returns the inventories in offer order; `dropped` counts the groups over the
+  run cap, which the preview records as `run-group-cap`;
+- `TargetInventory`, with `preserved` (at most 64 entries) and
+  `preserved_omitted` for the rest, `preserved_groups` (reason and count, only
+  of groups that age selects) and `unusable_mounts` (mount point and reason,
+  for standard output only);
 - `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`,
   `roots` (relative to the target), `digest`, `entries`, `logical_bytes`,
   `links`;
