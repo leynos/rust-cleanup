@@ -166,6 +166,14 @@ near 780 lines.
   failed five runs out of five. A reversal of attempts narrow enough to have
   passed before is caught every time by a named history, and by random sweeps
   in two runs of five; an extra reread is caught by both properties.
+- [x] (2026-12-26) The 2.1.1 check: only `tests/planner_doubles.py` had to
+  change; see `Overlap with roadmap 2.1.1`.
+- [x] (2026-12-26) A test holds that a second round draws afresh from the CI
+  profile, and fails with `derandomize=False` removed. Under CI both properties
+  print a `@reproduce_failure` line, and applying it repeated the failure of
+  each. The 1.3.3 properties that use the moved drawing draw the same 2,000
+  configurations in the same order as before, and all their planted faults
+  failed them again, five runs out of five. 1,620 net test lines.
 
 ## Surprises & discoveries
 
@@ -261,7 +269,8 @@ near 780 lines.
   to 1,620 and accepted 10 seconds under load for a new test.
 - D14 (2026-12-26): building configurations in memory copied the drawing in
   `pressure_strategies.py`, which the duplication gate rejects. That drawing is
-  now one strategy, `thresholds`, used by both. It makes a twelfth file.
+  now one strategy, `thresholds`, used by both. It makes a twelfth file, which
+  the desk granted.
 
 - D12 (2026-12-26): this layer lands below 2.1.1, so the check against 2.1.1
   belongs there. The desk raised the test limit to 1,520.
@@ -281,7 +290,7 @@ near 780 lines.
 
 One property searches single sweeps whose facts change between planning and
 removal, and one state machine searches histories of sweeps. No production
-defect was found. Against the constraints at the end: 1,616 net test lines of
+defect was found. Against the constraints at the end: 1,620 net test lines of
 1,620, 2 lines of configuration of 4, 12 files, documentation within 40 lines,
 and no change under `rust_cleanup/`.
 
@@ -548,6 +557,17 @@ which is not a `@given` function and so would otherwise be missed.
 Task 2.1.1 lands above this one and changes `Planner`'s constructor there: it
 takes an `inventory_getter`. `tests/planner_doubles.py` is the one place to
 follow, since the tests of this task build the planner nowhere else.
+
+Checked on 2026-12-26 by merging 2.1.1 at `255c763` into a local, unpushed copy
+of this branch at `d2f609e`. Only `tests/planner_doubles.py` conflicted. The
+resolution imports `inventory_getter` from `rust_cleanup.activity`, and
+`MemorySweep.planner` passes
+`inventory_getter=inventory_getter(self.host.activity_getter or _nothing_found)`
+in place of `activity_getter=self.host.activity_getter or _nothing_found`.
+There, the two history modules and the pressure, planning and isolation
+properties passed (62 tests), as did type checking and lint. A removed build
+check and a dry run that deletes each still failed the one-sweep property with
+an assertion, five runs out of five.
 
 ## Idempotence and recovery
 
