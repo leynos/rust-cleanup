@@ -705,13 +705,17 @@ cmd-mox; the witnesses run the real tools.
   when its ID, device, or flags differ, and answers `unavailable` rather than
   raising. `preserves` says which classes keep partial candidates.
   `tests/test_atime_mounts.py` covers it with crafted tables.
-- The fallback survey reads fingerprint records with `O_NOATIME`
-  (`bounded_reads`). `fallback_survey.checker_for` takes `on_normal_read`,
-  which is given each target whose read the kernel would not leave alone;
-  nothing collects them yet. Any other open error leaves the record unread, so
-  the target needs its other evidence. `tests/test_fallback_noatime.py` covers
-  it, and fails rather than skips on a GitHub runner where access times do not
-  move.
+- The fallback survey reads fingerprint records with `O_NOATIME`, through
+  `bounded_reads.open_without_renewal`, which retries without the flag only on
+  `EPERM` and then calls `on_atime_renewed`. Giving `bounded_reads.read_prefix`
+  that callback selects this open; without one it opens plainly.
+  `cargo_artefacts.has_fingerprint_record`, `cargo_artefacts.profile_families`
+  and `fallback_survey.survey` require it, so every caller says what it does
+  with the notice. `fallback_survey.checker_for` passes the same notice on as
+  `on_normal_read`, with the target's path; the sweep discards it until roadmap
+  task 2.2.2. Any other open error leaves the record unread, so the target
+  needs its other evidence. `tests/test_fallback_noatime.py` covers it, and
+  fails rather than skips on a GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
