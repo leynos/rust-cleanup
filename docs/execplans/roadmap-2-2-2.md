@@ -167,7 +167,10 @@ against the base after the replay.
   at `7467b3d`, D15 included. 2.1.2's EP-M3 is final at `8ef9e10`, with the
   same contracts. EP-M2's base, with 2.2.1 below 2.1.2, comes from the desk
   when 2.1.2's EP-M4 is accepted; EP-M3 needs `render.shown` in its base.
-- [ ] EP-M2: the preview pass in the sweep.
+- [x] (2026-12-26) Replayed above `126efc9` (2.1.2's EP-M4, over 2.2.1).
+- [x] (2026-12-26) EP-M2: the preview pass in the sweep. `artefact_preview.py`,
+  279 lines; `sweep.py` 392; twelve planted faults caught three times in three.
+  The preview is carried on the outcome and nothing prints it yet.
 - [ ] EP-M3: output, the real-run notice, and help.
 - [ ] EP-M4: measurement, documents, roadmap.
 
@@ -190,6 +193,13 @@ against the base after the replay.
   function that D11 uses.
 - (2026-12-26) The generated baseline workload names its outputs so that they
   match no group. It measures the walk, not the assembly.
+- (2026-12-26) Skylos follows a method only through a name with one concrete
+  type, not through `Planner | PreviewPlanner`. So the sweep builds both, marks
+  which it uses with `previewing`, and calls each by its own name. A
+  `PreviewPlanner` built in a real run reads nothing.
+- (2026-12-26) The test that compares the two passes' whole targets is in
+  `tests/test_planning_listings.py`, to keep the preview tests within their
+  limit.
 
 ## Decision log
 
@@ -271,6 +281,20 @@ Proposals, for approval.
 - D14. Decision (amends D3): the line is printed for `--artefacts`, however
   written (`--artefacts=true` too), and for `--artefact-stale-after`, in a real
   run only. `--no-artefacts` prints nothing. Date/Author: 2026-12-26, desk.
+
+- D16. Decision: where a filesystem's usage cannot be measured, its targets are
+  walked as they are today and counted as not examined
+  (`inventory-unavailable`); no group there is planned. Rationale: nothing is
+  removed where usage is unknown, and a target left out silently would look
+  clean. Date/Author: 2026-12-26, journeyman.
+- D17. Decision: with an injected `activity_getter` the preview pass still runs
+  and walks nothing, so every kept target is not examined. Rationale: one
+  planner for every dry run. Date/Author: 2026-12-26, journeyman.
+- D18. Decision: a unit's state is settled from the targets of one filesystem.
+  A reclaim unit that spans two filesystems can therefore show groups beside a
+  target removed whole on the other. Rationale: design §11.5 plans each
+  filesystem by itself, and removal (3.x) checks again under its guards.
+  Date/Author: 2026-12-26, journeyman.
 
 ## Outcomes & retrospective
 
@@ -457,9 +481,8 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
   run cap, which the preview records as `run-group-cap`;
 - `TargetInventory`, with `preserved` (at most 64 entries),
   `preserved_entries` (reason and count, over every preserved entry, listed or
-  not), `preserved_groups` (reason and count, only
-  of groups that age selects) and `unusable_mounts` (mount point and reason,
-  for standard output only);
+  not), `preserved_groups` (reason and count, only of groups that age selects)
+  and `unusable_mounts` (mount point and reason, for standard output only);
 - `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`,
   `roots` (relative to the target), `digest`, `entries`, `logical_bytes`,
   `links`;
@@ -493,9 +516,9 @@ cap's alone and nothing is counted twice.
 
 The check found these, to be settled in this task:
 
-- `on_normal_read` receives the candidate as discovery spelt it, so the sweep
-  matches it to targets by canonical path; `sweep.py` is at its limit, so the
-  wiring goes in `sweep_discovery.py` or the preview module. An injected
+- `on_normal_read` receives the candidate as discovery spelt it, so the preview
+  matches it to targets by canonical path; `_resolve_targets` moved to
+  `sweep_discovery.identify_targets` to make room in `sweep.py`. An injected
   fallback checker gives no signal.
 - Counts are by reason, not by mount, so the output names the mounts beside one
   count for each reason, and `disabled_mounts` carries (mount, reason) pairs. A
@@ -521,9 +544,9 @@ class ArtefactPreview:
     planned: tuple[GroupDisposition, ...]
     preserved: Mapping[PreservationReason, int]
     skipped_entries: int
-    unexamined_targets: int
+    unexamined: Mapping[PreservationReason, int]
     estimated_bytes: int
-    disabled_mounts: tuple[Path, ...]
+    disabled_mounts: tuple[tuple[Path, PreservationReason], ...]
 ```
 
 No new dependency.

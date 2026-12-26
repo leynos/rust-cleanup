@@ -4,6 +4,7 @@ Nothing here reads a filesystem. Expected orders and counts are written by hand;
 the preview cases come from ``docs/design/combined-sweep-cases.json``.
 """
 
+import dataclasses
 import json
 from pathlib import Path, PurePosixPath
 
@@ -136,6 +137,17 @@ def test_targets_of_one_unit_interleave_by_age_then_path() -> None:
     ordered = selection.unit_batched(groups, dict.fromkeys(map(Path, targets), unit))
 
     assert [str(group.target) for group in ordered] == list(targets), "a before a-b"
+
+
+def test_the_layout_settles_a_tie_of_one_hash() -> None:
+    """The same hash in both layouts of one profile is two groups."""
+    legacy = _group("x", 5.0)
+    per_unit = dataclasses.replace(legacy, layout=GroupLayout.PER_UNIT)
+    unit = {legacy.target: Path("/w")}
+
+    ordered = selection.unit_batched((per_unit, legacy), unit)
+
+    assert ordered == (legacy, per_unit), "legacy before per-unit, whichever came"
 
 
 def test_a_planned_record_carries_the_estimate_and_no_reason() -> None:
