@@ -35,7 +35,7 @@ def test_every_group_holds_exactly_what_it_was_built_from() -> None:
     """``INV-confined``: nothing outside a unit's positions is its member.
 
     Orphans, other names, a nested root, and a layout too deep lie beside every
-    unit; each ruin, and each way of barring a container, must have been drawn.
+    unit; each ruin, and each way of barring a container, is tried.
     """
     drawn: set[str] = set()
 
@@ -47,6 +47,11 @@ def test_every_group_holds_exactly_what_it_was_built_from() -> None:
         drawn.update(built.kept)
 
         assert _groups(built.records) == built.groups, "not what was built"
+
+    # Each ruin and bar once by name: a rare draw would else miss one.
+    for name in sorted({*trees.DEFECTS, *trees.BARS}):
+        ruined = trees.Unit("debug", GroupLayout.PER_UNIT, HASH, name)
+        the_groups_are_those_built = example(units=[ruined])(the_groups_are_those_built)
 
     the_groups_are_those_built()
 
