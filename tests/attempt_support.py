@@ -1,6 +1,7 @@
 """Attempt a really planned group with the production guard and listing."""
 
 import dataclasses
+import os
 import types
 import typing as typ
 
@@ -14,6 +15,8 @@ from rust_cleanup import atime_mounts, deletion_checks, group_attempt, reclaim
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+    import pytest
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
     from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
@@ -78,6 +81,37 @@ def _identity(target: Path) -> reclaim.FileIdentity:
 def marked(directory: Path) -> None:
     """Give a directory below a target the marker of a target of its own."""
     (directory / ".rustc_info.json").touch()
+
+
+def failing(
+    monkeypatch: pytest.MonkeyPatch, step: int, error: BaseException, *, after: bool
+) -> None:
+    """Make the ``step``-th unlink or ``rmdir`` raise, before or after it acts."""
+    calls: list[str] = []
+
+    def patched(real: cabc.Callable[..., None]) -> cabc.Callable[..., None]:
+        """Count one kind of removal among both.
+
+        Returns
+        -------
+        collections.abc.Callable
+            The call, failing at its turn.
+        """
+
+        def call(name: str, *, dir_fd: int) -> None:
+            """Remove, or raise at the chosen turn."""
+            calls.append(name)
+            if len(calls) - 1 != step:
+                real(name, dir_fd=dir_fd)
+                return
+            if after:
+                real(name, dir_fd=dir_fd)
+            raise error
+
+        return call
+
+    monkeypatch.setattr(os, "unlink", patched(os.unlink))
+    monkeypatch.setattr(os, "rmdir", patched(os.rmdir))
 
 
 def stub(**answers: object) -> typ.Any:  # ruff: ignore[any-type] - stands in for any port's object.

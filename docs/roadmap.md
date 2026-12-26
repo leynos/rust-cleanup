@@ -292,7 +292,7 @@ cleanup. See design-doc.md §11.6.
     manifest lists no output, preserve a unit whose fingerprint file shares an
     inode,
     and decide whether a failed record carries a reason.
-- [ ] 3.1.2. Implement group revalidation and confined member removal with
+- [x] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.
   - See

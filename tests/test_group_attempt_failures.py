@@ -5,13 +5,12 @@ of removal and every later answer are written by hand.
 """
 
 import errno
-import os
 import typing as typ
 from pathlib import PurePosixPath
 
 import pytest
 import relisting_support as planning
-from attempt_support import ORDER, Disturbed
+from attempt_support import ORDER, Disturbed, failing
 from attempt_support import attempt as _attempt
 
 from rust_cleanup import artefact_inventory as inventories
@@ -23,7 +22,6 @@ from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_attempt import Stops
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
     from pathlib import Path
 
     from rust_cleanup.artefact_contracts import GroupDisposition
@@ -95,37 +93,6 @@ def _expected_later(layout: GroupLayout, removed: int, *, beside: bool) -> Sweep
     return Sweep(others, (emptied[layout][removed],))
 
 
-def _failing(
-    monkeypatch: pytest.MonkeyPatch, step: int, error: BaseException, *, after: bool
-) -> None:
-    """Make the ``step``-th unlink or ``rmdir`` raise, before or after it acts."""
-    calls: list[str] = []
-
-    def patched(real: cabc.Callable[..., None]) -> cabc.Callable[..., None]:
-        """Count one kind of removal among both.
-
-        Returns
-        -------
-        collections.abc.Callable
-            The call, failing at its turn.
-        """
-
-        def call(name: str, *, dir_fd: int) -> None:
-            """Remove, or raise at the chosen turn."""
-            calls.append(name)
-            if len(calls) - 1 != step:
-                real(name, dir_fd=dir_fd)
-                return
-            if after:
-                real(name, dir_fd=dir_fd)
-            raise error
-
-        return call
-
-    monkeypatch.setattr(os, "unlink", patched(os.unlink))
-    monkeypatch.setattr(os, "rmdir", patched(os.rmdir))
-
-
 def _present(target: Path, layout: GroupLayout) -> list[str]:
     """List which of the unit's names are still there, in removal order.
 
@@ -175,7 +142,7 @@ def _run(
     step, error, after = fault
     disturbed = Disturbed(remove_for_real=True, kept=records.append)
     with pytest.MonkeyPatch.context() as patch:
-        _failing(patch, step, error, after=after)
+        failing(patch, step, error, after=after)
         try:
             answer = _attempt(group, [], disturbed)
         except KeyboardInterrupt:

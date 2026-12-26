@@ -524,6 +524,11 @@ guard stops Cargo, not what Cargo started. The same program with nothing
 removed is the control. It also shows that the build detector reports a target
 active while a build waits for held locks.
 
+`tests/test_cargo_witness_attempt.py` attempts every unit that planning selects
+with the production group attempt, refuses its n-th removal for every n, and
+runs the command again. `tests/test_group_attempt_failures.py` fails the same
+steps over built units in the default suite.
+
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
 opt-in. A version that reads it differently fails there.
