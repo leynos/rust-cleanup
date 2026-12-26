@@ -167,7 +167,11 @@ def test_reading_a_fingerprint_file_moves_only_last_use(tmp_path: Path) -> None:
     os.utime(control, (old, old))
     control.read_bytes()
     if control.stat().st_atime < old + 86400:
-        pytest.skip("this mount does not move access times")
+        reason = "this mount does not move access times"
+        # A hosted runner's mount does, so there the witness must not be lost.
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            pytest.fail(reason)
+        pytest.skip(reason)
     before = _listed(tmp_path / "target")
 
     (unit / "fingerprint/lib-p").read_bytes()

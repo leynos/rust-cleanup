@@ -1,5 +1,8 @@
 """Properties of grouping and last use over generated targets."""
 
+import tempfile
+from pathlib import Path
+
 import artefact_trees as trees
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -142,3 +145,79 @@ def test_times_outside_the_evidence_keep_nothing() -> None:
             records.change(path, atime_ns=trees.NOW_NS, mtime_ns=trees.NOW_NS)
 
             assert _is_eligible(records), f"{path} kept the group"
+
+
+# Names the collector drops or treats as containers elsewhere in a target.
+NAMES = ("doc", "examples", "incremental", "build", "deps", ".fingerprint")
+# Where a directory can lie inside a member: ``{p}`` is a profile, ``{h}`` a hash.
+MEMBERS = {
+    GroupLayout.LEGACY: (
+        "{p}/.fingerprint/p-{h}",
+        "{p}/build/p-{h}",
+        "{p}/deps/p-{h}.d",
+        "{p}/native/p-{h}",
+        "{p}/p-{h}",
+    ),
+    GroupLayout.PER_UNIT: (
+        "{p}/build/p/{h}/fingerprint",
+        "{p}/build/p/{h}/out",
+        "{p}/build/p/{h}/run",
+    ),
+}
+
+
+def _written(target: Path, unit: tuple[str, GroupLayout], inner: list[str]) -> None:
+    """Write one unit, with a chain of named directories inside each member."""
+    profile, layout = unit
+    number = str(list(GroupLayout).index(layout)) * 16
+    for member in MEMBERS[layout]:
+        directory = target / member.format(p=profile, h=number)
+        directory.joinpath(*inner).mkdir(parents=True, exist_ok=True)
+        (directory / "lib-p").touch()
+        (directory.joinpath(*inner) / "file").touch()
+
+
+def _independent(target: Path, roots: tuple[str, ...]) -> set[str]:
+    """List the roots and everything below them without the collector.
+
+    Returns
+    -------
+    set[str]
+        Paths relative to the target.
+    """
+    found = [target / root for root in roots]
+    found += [path for root in found for path in root.rglob("*")]
+    return {path.relative_to(target).as_posix() for path in found}
+
+
+def test_every_member_of_a_walked_group_is_listed() -> None:
+    """``INV-confined`` on disk: the collector loses nothing inside a member.
+
+    Each name must have been drawn inside a member.
+    """
+    drawn: set[str] = set()
+    profiles = st.sampled_from(["debug", "tri/release"])
+    unit = st.tuples(profiles, st.sampled_from(list(GroupLayout)))
+
+    @settings(max_examples=60, deadline=None)
+    @given(
+        units=st.sets(unit, min_size=1, max_size=3),
+        inner=st.lists(st.sampled_from(NAMES), min_size=1, max_size=3),
+    )
+    def check(units: set[tuple[str, GroupLayout]], inner: list[str]) -> None:
+        """Walk what was written and compare each group with its roots."""
+        drawn.update(inner)
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            for written in units:
+                _written(target, written, inner)
+            listings = trees.walked(target).listings
+
+            assert {(g.profile, g.layout) for g in listings} == units, "a group"
+            for listing in listings:
+                listed = {member.relative_path for member in listing.members}
+                assert listed == _independent(target, listing.roots), "lost"
+
+    check()
+
+    assert drawn == set(NAMES), f"never drawn: {set(NAMES) - drawn}"
