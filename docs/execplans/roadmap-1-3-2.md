@@ -1,0 +1,184 @@
+# 1.3.2 Contracts and searches over the pure cleanup predicates
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: DRAFT (awaiting approval)
+
+Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
+`d0c7569`; 1.3.1's documentation milestone lands below it, after which this
+branch is replayed and the boundary updated.
+
+Roadmap item: `1.3.2` in `docs/roadmap.md`.
+
+## Purpose / big picture
+
+Roadmap task 1.3.1 gave the project `make verify-contracts`, which runs
+CrossHair (a tool that executes Python with symbolic values and asks a solver
+for inputs that break a stated claim) over claims written in harness modules
+under `tests/contracts/`. It qualified the runner with enough claims to show
+that each of six decision functions can be searched. After this task the claims
+also cover what the roadmap asks for: the shipped default thresholds row by
+row, both sides of the eligibility comparison, and special timestamps. A
+maintainer who weakens any of these boundaries sees a named claim refuted with
+a concrete input, and a named pytest example fails without running CrossHair.
+The cleaner's behaviour does not change.
+
+## Constraints
+
+- No change under `rust_cleanup/`.
+- Claims call the production functions; no copy or model of one.
+- No new dependency. The pins from 1.3.1 stay.
+- A claim is required only if it is confirmed five times of five at 60 CPU
+  seconds. A budget is never raised to rescue one; it is split at a boundary,
+  or recorded as inconclusive with a named generated test as its fallback.
+- Do not edit `tests/test_config_and_pressure.py`,
+  `tests/test_pressure_cleanup.py`, `tests/test_scan_roots.py`,
+  `tests/test_state*.py`, or the statsd tests; other tasks own them.
+- The repository is public: no host names, user names, or home paths.
+
+## Tolerances (exception triggers)
+
+Count with
+`git diff --numstat <boundary>…HEAD -- . ':(exclude)docs/execplans/'`, net
+lines.
+
+- Files: more than 8, stop.
+- `tests/contracts/`: more than 180 net lines. The nearest history, 1.3.1,
+  needed about 24 lines a claim, and this plan adds up to 16 claims in grouped
+  shapes; it was twice raised (220 to 320 to 350), so the figure is stated with
+  that in mind.
+- Other tests: more than 90 net lines.
+- `scripts/`: more than 45 net lines (manifest entries only).
+- Documentation: more than 80 net lines.
+- Configuration: more than 10 net lines.
+- A whole `make verify-contracts` run longer than 300 wall-clock seconds, stop.
+- Three failed attempts at one gate, or a claim that shows the code disagreeing
+  with the design, stop and report.
+
+## Risks
+
+- Risk: claims over the default configuration repeat what pytest examples
+  already sample. Severity: low. Likelihood: certain. They differ in covering
+  every finite usage in each range, not the sampled points.
+- Risk: the hosted workflow has never run, because a dispatched workflow must
+  first exist on the default branch. Severity: medium. Likelihood: medium that
+  a claim is slower there. Mitigation: the largest claim so far used a ninth of
+  its budget; dispatch it once 1.3.1 lands and record the result.
+- Risk: 1.3.1 changes under review. Mitigation: replay from the boundary.
+
+## Progress
+
+- [x] (2026-12-26) Draft.
+- [ ] `EP-M1` default-threshold table claims.
+- [ ] `EP-M2` eligibility and special-timestamp claims.
+- [ ] `EP-M3` regression examples, domains, gaps, `diffbehavior` procedure,
+  roadmap checkbox.
+
+## Surprises & discoveries
+
+None yet.
+
+## Decision log
+
+- D1. Decision: the default table is a new harness,
+  `tests/contracts/default_table_contracts.py`, one claim for each row of the
+  table in design section 5. Rationale: the table is an oracle written
+  independently of the code, and a row has one outcome, the shape that
+  confirms. Date/Author: 2026-12-26, implementer.
+- D2. Decision: regression examples go in a new file,
+  `tests/test_contract_counterexamples.py`. Rationale: the existing modules
+  belong to other tasks. Date/Author: 2026-12-26, implementer.
+
+## Outcomes & retrospective
+
+Not started.
+
+## Context and orientation
+
+The functions are in `rust_cleanup/pressure.py` (`initial_mode`,
+`transition_mode`, `mode_cutoff`, `exit_watermark`), `rust_cleanup/reclaim.py`
+(`is_eligible`), and `rust_cleanup/plans.py` (`is_recovered`). The default
+configuration is `DEFAULT_CONFIG` in `rust_cleanup/config.py`: enter pressure
+at 80, leave below 75; enter critical at 95, leave below 90. Planning computes
+a cutoff time as "now minus the mode's age", and a target is eligible when its
+last activity is strictly older.
+
+`tests/contracts/` already holds claims for watermark inclusivity and recovery
+over symbolic watermarks, for the cutoff and watermark lookups over symbolic
+values, for unknown, equal, and empty-target (`-inf`) ages, and for recovery
+including the failed-reading veto. Critical-mode retention, the mode cutoffs,
+and usage-failure recovery are therefore already claimed; this task does not
+restate them. Each claim is a function with `pre:` and `post:` docstring lines,
+listed in `MANIFEST` in `scripts/verify_contracts.py`. CrossHair skips a
+function whose annotations are imported only for type checking.
+
+## Conformance basis
+
+`docs/roadmap.md` task 1.3.2 and `docs/design-doc.md` sections 5, 6, and 9.1 at
+`d0c7569`.
+
+- `REQ-boundaries`: critical retention, entry and recovery boundaries, and
+  mode cutoffs are searched (`EP-M1`, with 1.3.1's claims).
+- `REQ-ages`: unknown and equal ages, and special timestamps (`EP-M2`).
+- `REQ-domains`: validated input domains are documented (`EP-M3`).
+- `REQ-regressions`: counterexamples are kept as named tests (`EP-M3`).
+- `REQ-diff`: `diffbehavior` is the stated check for later pure refactors
+  (`EP-M3`).
+- `REQ-gaps`: unsupported searches name a generated-test fallback (`EP-M3`).
+
+## Verification plan
+
+Invariants, each over finite usage from 0 to 100 and finite times unless stated:
+
+- `INV-default-table`: with `DEFAULT_CONFIG`, `initial_mode` and
+  `transition_mode` give the row of design section 5. Method: nine CrossHair
+  claims. Non-vacuity: each precondition is a non-empty range; a seeded fault
+  at 80, 75, 95, and 90 in turn refutes a named claim.
+- `INV-older-only`: a known activity is eligible exactly when it is strictly
+  below the cutoff. Method: two claims, one each side. Negative control: `<=`
+  for `<` refutes the upper one; `>` for `<` refutes both.
+- `INV-special-times`: activity `+inf` or NaN is never eligible, and nothing is
+  eligible before a `-inf` or NaN cutoff. Method: claims with the value named
+  in code and the other side symbolic.
+- `INV-nan-usage`: NaN usage is outside every claim's domain. The behaviour
+  today (`NORMAL` at entry, and `PRESSURE` from critical mode, a downgrade) is
+  pinned by named examples as a record, not endorsed; production computes usage
+  from integer block counts and cannot produce it.
+
+Axioms: those of 1.3.1, in particular that "Confirmed over all paths" is a
+statement about CrossHair's model of floats, not a proof.
+
+Regression examples: for each seeded fault's counterexample, one named pytest
+case in the new file, seen to fail under the fault and pass without it.
+
+Acceptance scenario (proposed; exercised by the runner and the new examples):
+
+```gherkin
+Feature: Boundary claims
+  Scenario: A weakened default watermark is caught
+    Given a copy of the package where pressure entry excludes its watermark
+    When the contracts are verified against that copy
+    Then a default-table claim is refuted with usage 80
+```
+
+## Plan of work
+
+`EP-M1`: add the default-table harness and its manifest entries; run each claim
+five times alone, then five whole runs; seed the four faults with `--source`.
+End state: `make verify-contracts` confirms every required claim.
+
+`EP-M2`: add the eligibility halves and special-time claims to
+`retention_contracts.py`, qualified and faulted the same way.
+
+`EP-M3`: add the named examples; in `docs/developers-guide.md` record domains,
+special timestamps, gaps with fallbacks, and the command
+`crosshair diffbehavior --per_condition_timeout=60 old.function new.function`
+for comparing a refactored pure function with a copy of the old one, noting
+that "no differences found" is bounded evidence; tick 1.3.2.
+
+Every milestone ends with the repository gates, run one at a time:
+`make fmt check-fmt lint typecheck test markdownlint nixie audit`, then
+`make verify-contracts`.
