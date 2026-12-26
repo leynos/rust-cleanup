@@ -25,7 +25,8 @@ of an option.
 - `atime_mounts.py` classes whether the mount holding a directory records
   access times, for the unimplemented combined cleanup.
 - `artefact_collect.py`, `artefact_layout.py`, `artefact_members.py`, and
-  `artefact_manifest.py` find a target's fingerprint groups and date them; the
+  `artefact_manifest.py` find a target's fingerprint groups and date them;
+  `artefact_kinds.py` and `artefact_inventory.py` say which may be removed. The
   command does not call them yet.
 - `active_build.py`, `proc_inspection.py`, `proc_exit.py`,
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,

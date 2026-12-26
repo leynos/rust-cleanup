@@ -58,35 +58,62 @@ def kind_of(names: cabc.Iterable[str]) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
-def unit_reason(
-    listing: Listing, links: tuple[tuple[str, ...], ...]
-) -> PreservationReason | None:
-    """Say why a group's own files keep it, whatever its age or mount.
+def shares_a_fingerprint(listing: Listing) -> bool:
+    """Say whether a fingerprint file of a group has another name, anywhere.
 
-    Parameters
-    ----------
-    listing : Listing
-        One group's members.
-    links : tuple[tuple[str, ...], ...]
-        Its link groups, as its manifest gives them.
+    A read through that name would renew the file's access time, and Cargo
+    gives no fingerprint file a second one. The link count of the walk's
+    status is judged, so the other name need not be in the target.
 
     Returns
     -------
-    PreservationReason | None
-        A fingerprint file that shares an inode, a kind without a witness or
-        split debug information, or no output; else ``None``.
+    bool
+        ``True`` also where a link count is not known.
 
     Examples
     --------
     >>> from rust_cleanup.artefact_vocabulary import GroupLayout
     >>> empty = Listing("debug", "0" * 16, GroupLayout.LEGACY, (), (), (), ())
-    >>> unit_reason(empty, ()).value
+    >>> shares_a_fingerprint(empty)
+    False
+    """
+    inside = tuple(f"{directory}/" for directory in listing.fingerprints)
+    return any(
+        member.nlink != 1
+        and member.file_type is FileType.FILE
+        and member.relative_path.startswith(inside)
+        for member in listing.members
+    )
+
+
+def unit_reason(listing: Listing) -> PreservationReason | None:
+    """Say why a group's own files keep it, whatever its age or mount.
+
+    Where several apply, the first of these is given: a fingerprint file with
+    another name, a kind without a witness or split debug information, then no
+    output.
+
+    Parameters
+    ----------
+    listing : Listing
+        One group's members.
+
+    Returns
+    -------
+    PreservationReason | None
+        The reason, or ``None``.
+
+    Examples
+    --------
+    >>> from rust_cleanup.artefact_vocabulary import GroupLayout
+    >>> empty = Listing("debug", "0" * 16, GroupLayout.LEGACY, (), (), (), ())
+    >>> unit_reason(empty).value
     'no-output'
     """
+    if shares_a_fingerprint(listing):
+        return PreservationReason.SHARED_FINGERPRINT
     directories = set(listing.fingerprints)
     inside = tuple(f"{directory}/" for directory in directories)
-    if any(path.startswith(inside) for group in links for path in group):
-        return PreservationReason.SHARED_FINGERPRINT
     names: dict[str, list[str]] = {directory: [] for directory in directories}
     outputs: list[str] = []
     for member in listing.members:
