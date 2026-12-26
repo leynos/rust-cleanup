@@ -48,7 +48,7 @@ counted with `git diff --numstat f68e5e9...HEAD`, excluding `docs/execplans/`.
 - Production code: anything beyond the D4 change, or over 6 net lines, stop.
 - Scripts, workflows, configuration: any change, stop.
 - Test files: more than 6 changed or added, stop.
-- Test code: more than 600 net lines, stop.
+- Test code: more than 660 net lines, stop (raised from 600; D7).
 - Documentation: more than 5 net lines (the roadmap checkbox), stop.
 - A property that finds behaviour differing from the design or a docstring:
   keep the shrunk case as a named test, stop on that point, and report it.
@@ -68,7 +68,7 @@ about 30% contingency.
 
 - Risk: a generator rarely reaches the boundary it is meant to test. Severity:
   medium. Likelihood: high for large integers. Mitigation: explicit `@example`
-  values at every boundary, and a planted fault for each property.
+  values at numeric boundaries, and a planted fault for each property.
 - Risk: an oracle repeats the production rule and shares its mistake. Severity:
   medium. Likelihood: medium. Mitigation: each generated value is labelled
   "kept" or "refused" by the strategy that built it, or two inputs are compared
@@ -114,6 +114,15 @@ about 30% contingency.
 - [x] (2026-12-26) `EP-M3` roadmap checkbox and outcomes. `fmt`, `check-fmt`,
   `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test` pass; the
   tests ran on four workers, 1,992 passed and 513 skipped.
+- [x] (2026-12-26) Review follow-up, after the desk accepted `EP-M1`. The
+  refusal property first checks that the accepted record's own numbers and
+  labels were written, so two empty outputs cannot pass, and it and the scaling
+  property gained boundary `@example` lines. Three more planted faults (nothing
+  rendered, counters dropped, labels dropped) were each caught 3 of 3 times,
+  and 6 of 6 without examples. All earlier faults were run again: each caught 3
+  of 3 times; without examples, 6 of 6 for every `EP-M2` property fault and for
+  the two scaling faults, except the renderer's strict upper bound, 2 of 6. Net
+  test lines: 616.
 
 ## Surprises & discoveries
 
@@ -141,6 +150,15 @@ bound. The D4 change writes it `0`.
   property imports `state` as a module and `TemporaryDirectory` by name so that
   its imports do not read as a copy of another test's. Impact: no exception was
   added to `pyproject.toml`.
+- Observation: with an empty Hypothesis storage directory, as on a fresh
+  checkout, `from_regex` first builds Unicode tables for over a second, and one
+  run failed the `too_slow` health check on the unchanged code. Impact: the new
+  modules draw text from explicit alphabets. Twenty runs from empty storage
+  then passed.
+- Observation: one fault-harness run of an unchanged copy hit the 30-second
+  test timeout while a shared fixture was importing `rust_cleanup`, at a load
+  average of 50. Impact: none on these modules; the remaining faults were run
+  again and passed their unchanged copies.
 
 ## Decision log
 
@@ -172,6 +190,8 @@ bound. The D4 change writes it `0`.
 - D6. Decision: for each planted fault, also run the property with its
   `@example` lines removed, and record which faults random data alone finds.
   The unknown numeric field must be one of them. Date/Author: 2026-12-25, desk.
+- D7. Decision: the test limit is 660 net lines. Rationale: 600 left the second
+  milestone 18 spare lines. Date/Author: 2026-12-26, desk.
 
 ## Outcomes & retrospective
 
@@ -184,20 +204,23 @@ What the properties do not cover is stated beside each obligation under
 `Verification plan`. The weakest point is the renderer's upper bound, which
 random data alone finds only sometimes; explicit examples hold it.
 
-Net test lines came to 576 of the 600 allowed, and net production lines to 0.
+Net test lines came to 616 of the 660 allowed, and net production lines to 0.
+Boundary `@example` lines exist for the duration amount, the emitter's fields,
+the refusal property and the written value; the composite precedence and state
+strategies have none.
 
 Rows for the inventory that roadmap 1.3.1 adds in
 `docs/verification-inventory.md`. Its completeness test will fail until they
 are there. Files are named without the `test_` prefix and `.py` suffix.
 
-| File and property                                                                   | Asserts                                                             | Uncovered                                                                    |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `config_properties`: `each_larger_unit_is_sixty_of_the_next`                        | Seconds are literal; `m` and `h` each scale by sixty                | Rejected spellings; non-ASCII digits; very long amounts                      |
-| `config_properties`: `the_command_line_outranks_the_file_and_the_file_the_defaults` | Each setting comes from the highest source supplying it             | Invalid merged policies; invalid shadowed values; `[scan]`; argument parsing |
-| `state_properties`: `one_invalid_entry_rejects_the_whole_document`                  | One bad value rejects the document and clears earlier modes         | Bad envelope; non-string or duplicate keys; key syntax                       |
-| `telemetry_properties`: `a_record_holds_exactly_the_fields_within_the_vocabulary`   | Kept fields survive, refused ones are absent, output is strict JSON | Unknown operation or lifecycle; scalar subclasses; the sink                  |
-| `statsd_properties`: `a_refused_field_changes_no_line`                              | Unknown names and refused values add and alter no line              | Records that are not exportable; field order; the socket                     |
-| `statsd_properties`: `a_written_value_reads_back_as_the_record_value`               | Counter and timer text reads back exactly, without sign or exponent | Integers; values outside 0 to `10**12`                                       |
+| File and property                                                                   | Asserts                                                                  | Uncovered                                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `config_properties`: `each_larger_unit_is_sixty_of_the_next`                        | Seconds are literal; `m` and `h` each scale by sixty                     | Rejected spellings; non-ASCII digits; very long amounts                      |
+| `config_properties`: `the_command_line_outranks_the_file_and_the_file_the_defaults` | Each setting comes from the highest source supplying it                  | Invalid merged policies; invalid shadowed values; `[scan]`; argument parsing |
+| `state_properties`: `one_invalid_entry_rejects_the_whole_document`                  | One bad value rejects the document and clears earlier modes              | Bad envelope; non-string or duplicate keys; key syntax                       |
+| `telemetry_properties`: `a_record_holds_exactly_the_fields_within_the_vocabulary`   | Kept fields survive, refused ones are absent, output is strict JSON      | Unknown operation or lifecycle; scalar subclasses; the sink                  |
+| `statsd_properties`: `a_refused_field_changes_no_line`                              | Accepted numbers and labels are written; refused additions alter no line | Records that are not exportable; field order; the socket                     |
+| `statsd_properties`: `a_written_value_reads_back_as_the_record_value`               | Counter and timer text reads back exactly, without sign or exponent      | Integers; values outside 0 to `10**12`                                       |
 
 ## Context and orientation
 
@@ -325,11 +348,13 @@ Python rejects; subclasses of the scalar types; the logging sink.
 of accepted fields is rendered; then refused additions are merged in: unknown
 field names with bounded numbers, and known counters with negative, oversized,
 non-finite, boolean, textual or structured values. The two outputs must be
-equal. Refused label values must give the same output as an absent label.
-Planted faults: `or` changed to `and` in the field-name test; the boolean check
-removed; the finiteness and bound check removed. Not covered: records that are
-not finish records or name an unknown operation (named examples); order of
-fields; the socket sink.
+equal. Refused label values must give the same output as an absent label. The
+accepted record's own numbers and labels are first read back from its lines, so
+two empty outputs cannot compare equal; further planted faults render nothing,
+drop counters and drop labels. Planted faults: `or` changed to `and` in the
+field-name test; the boolean check removed; the finiteness and bound check
+removed. Not covered: records that are not finish records or name an unknown
+operation (named examples); order of fields; the socket sink.
 
 `INV-written`, in the same module. A finite float from 0 to `10**12`,
 subnormals included, is written as a counter and as the duration; `float()` of
@@ -424,3 +449,5 @@ No new interface or dependency.
   D6 adds the random-data-only fault runs. The constraints, tolerances,
   `INV-written` and acceptance changed to match.
 - 2026-12-26: completed. Recorded results, outcomes and inventory rows.
+- 2026-12-26: review follow-up. Stronger refusal property, explicit alphabets,
+  and the test limit raised (D7). No milestone changed.

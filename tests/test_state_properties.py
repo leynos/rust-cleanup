@@ -6,6 +6,7 @@ store must report it malformed and keep no mode, old or new.
 """
 
 import json
+import string
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -36,7 +37,9 @@ _NEAR_MODES = st.sampled_from(_MODE_NAMES).flatmap(
 )
 _BAD_VALUES = st.one_of(
     _NEAR_MODES,
-    st.text(max_size=12).filter(lambda text: text not in _MODE_NAMES),
+    st.text(alphabet=string.printable, max_size=12).filter(
+        lambda text: text not in _MODE_NAMES
+    ),
     st.none(),
     st.booleans(),
     st.integers(),

@@ -6,6 +6,7 @@ is fixed by construction rather than by repeating the emitter's rules.
 
 import json
 import operator
+import string
 from pathlib import Path
 
 import pytest
@@ -21,15 +22,22 @@ from rust_cleanup.observability import (
     EventEmitter,
 )
 
+# Explicit alphabets: the Unicode tables behind ``from_regex`` and bare
+# ``text`` take over a second to build from cold, which trips ``too_slow``.
+_PRINTABLE = st.text(alphabet=string.printable, max_size=8)
 _STRUCTURED = st.one_of(
     st.lists(st.integers(), max_size=2),
-    st.dictionaries(st.text(max_size=3), st.integers(), max_size=2),
+    st.dictionaries(_PRINTABLE, st.integers(), max_size=2),
     st.tuples(st.sampled_from(sorted(OUTCOMES))),
     st.binary(max_size=4),
     st.just(Path("srv/secret")),
 )
 _NOT_TEXT = st.one_of(st.none(), st.booleans(), st.integers(), _STRUCTURED)
-_TOKENS = st.from_regex(r"[a-z][a-z0-9_]{0,31}", fullmatch=True)
+_TOKENS = st.builds(
+    operator.add,
+    st.sampled_from(string.ascii_lowercase),
+    st.text(alphabet=string.ascii_lowercase + string.digits + "_", max_size=31),
+)
 _NOT_TOKENS = st.sampled_from(["", "Run", "1run", "_run", "run-1", "run\n", "a" * 33])
 _IN_BOUNDS = st.one_of(
     st.sampled_from([0, 10**12, float(10**12)]),
@@ -44,7 +52,7 @@ _OUT_OF_BOUNDS = st.one_of(
     st.floats(min_value=10**12, exclude_min=True),
     st.booleans(),
     st.none(),
-    st.text(max_size=8),
+    _PRINTABLE,
     _STRUCTURED,
 )
 
@@ -69,7 +77,7 @@ _FIELD_CASES = st.one_of(
     _cases(st.just("dry_run"), st.booleans(), kept=True),
     _cases(
         st.just("dry_run"),
-        st.one_of(st.none(), st.integers(), st.text(), _STRUCTURED),
+        st.one_of(st.none(), st.integers(), _PRINTABLE, _STRUCTURED),
         kept=False,
     ),
     _cases(st.just("outcome"), st.sampled_from(sorted(OUTCOMES)), kept=True),
