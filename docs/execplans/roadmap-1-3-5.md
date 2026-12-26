@@ -5,8 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE (approved at `19c04f5`, before the replays); the 2.1.1 check
-is owed
+Status: COMPLETE (approved at `19c04f5`, before the replays)
 
 Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb`, replayed
 onto `4709722` and `fefbda5`, and then onto `roadmap-1-3-4` at `4678347`, which
@@ -56,7 +55,7 @@ replayed onto. Count with
 `git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
 additions minus deletions.
 
-- Test code: more than 1,480 net lines (raised from 1,300; D7, D10).
+- Test code: more than 1,520 net lines (raised from 1,300; D7, D10, D12).
 - Files: more than 11.
 - Documentation: more than 40 net lines.
 - Production code or lock file: any change. Configuration: more than 4 lines,
@@ -141,8 +140,11 @@ near 780 lines.
   commits unchanged, and both new "Metrics export" bullets are kept.
 - [x] (2026-12-26) `EP-M3` documentation: the design section 9 table, the
   developers' guide, the roadmap checkbox and the inventory rows below.
-- [ ] The 2.1.1 check. Owed: the desk asked for it to wait until the order in
-  which the two branches land is known.
+- [x] (2026-12-26) The desk accepted `EP-M2` and defined two machine classes:
+  a target offered or protected in an earlier real sweep and removed later, and
+  a failed reading followed by a sweep that used the mode saved before it. Both
+  are counted from the sweeps' records. Over 100 rounds each the worst class
+  was missed by 2 (one sweep) and 26 (machine).
 
 ## Surprises & discoveries
 
@@ -225,8 +227,11 @@ near 780 lines.
   neither judge reads those lists: they read the facts as the sweep started and
   the ports' own record, which production is never given.
 
+- D12 (2026-12-26): this layer lands below 2.1.1, so the check against 2.1.1
+  belongs there. The desk raised the test limit to 1,520.
+
 - D11 (2026-12-26): the machine runs up to twelve rounds, in place of eight,
-  because its floor grew. At 23 misses in 100, twelve misses of one class have
+  because its floor grew. At 26 misses in 100, twelve misses of one class have
   a chance below one in ten million.
 
 - D10 (2026-12-26): Vulture reports the machine's rule methods as unused. The
@@ -240,8 +245,8 @@ near 780 lines.
 
 One property searches single sweeps whose facts change between planning and
 removal, and one state machine searches histories of sweeps. No production
-defect was found. Against the constraints at the end: 1,479 net test lines of
-1,480, 2 lines of configuration of 4, 11 files of 11, documentation within 40
+defect was found. Against the constraints at the end: 1,484 net test lines of
+1,520, 2 lines of configuration of 4, 11 files of 11, documentation within 40
 lines, and no change under `rust_cleanup/`.
 
 The estimate of 1,030 test lines was low by nearly half; the two judges and the
@@ -463,7 +468,7 @@ The existing 1.3.3 tests must pass unchanged.
 the example count, plant the remaining faults.
 
 `EP-M3`: one row in the design section 9 table, a paragraph in the developers'
-guide, the roadmap checkbox, the inventory rows, the 2.1.1 check and every gate.
+guide, the roadmap checkbox, the inventory rows and every gate.
 
 Production code is not changed, so there is no failing-first stage in the usual
 sense: the red step for each property is its planted fault. Each milestone ends
@@ -485,8 +490,7 @@ Gates, one after another through the shared gate queue: `make fmt`, `check-fmt`,
 
 `make test` passes with the two new modules. Each planted fault is caught as
 above. Every class meets its floor.
-`git diff --name-only <base>..HEAD -- rust_cleanup` is empty. The tests pass
-across 2.1.1 as described below.
+`git diff --name-only <base>..HEAD -- rust_cleanup` is empty.
 
 ## Dependencies on other tasks
 
@@ -505,18 +509,9 @@ which is not a `@given` function and so would otherwise be missed.
 
 ## Overlap with roadmap 2.1.1
 
-Task 2.1.1 (branch `roadmap-2-1-1`) makes `Planner` take an `inventory_getter`
-in place of `activity_getter`, and keeps a caller's injected activity source
-working. The reclaimer is unchanged. This task's ports supply activity as such
-an injected source, through `Planner.snapshot`, the method 2.1.1 changes.
-
-So the only line that must change is where `tests/planner_doubles.py` builds
-the planner: `activity_getter=source` becomes
-`inventory_getter=inventory_getter(source)`. Whichever branch lands second
-makes it; 2.1.1's plan already expects a change there. No module added here
-names either argument. `EP-M3` proves it: if 2.1.1's production commit exists
-by then, run these tests against a scratch copy holding its `rust_cleanup/` and
-that one-line change; if not, record that the check is owed.
+Task 2.1.1 lands above this one and changes `Planner`'s constructor there: it
+takes an `inventory_getter`. `tests/planner_doubles.py` is the one place to
+follow, since the tests of this task build the planner nowhere else.
 
 ## Idempotence and recovery
 
