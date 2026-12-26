@@ -153,10 +153,22 @@ def _assert_unreadable_and_closed(directory: Path) -> None:
         ("FDINFO", None),
         ("FDINFO", b"pos:\t0\n"),
         ("FDINFO", b"mnt_id:\tmany\n"),
+        ("FDINFO", b"mnt_id:\t36\nmnt_id:\t37\n"),
+        ("FDINFO", b"ino:\tmnt_id:\t36\n"),
+        ("FDINFO", b"mnt_id:\t36 37\n"),
         ("MOUNTINFO", None),
         ("MOUNTINFO", b"\xff\n"),
     ],
-    ids=["no-fdinfo", "no-mount-id", "wordy-id", "no-mountinfo", "not-utf-8"],
+    ids=[
+        "no-fdinfo",
+        "no-mount-id",
+        "wordy-id",
+        "two-ids",
+        "id-within-a-line",
+        "two-values",
+        "no-mountinfo",
+        "not-utf-8",
+    ],
 )
 def test_a_source_that_cannot_be_read_is_unavailable(
     source: str,
