@@ -288,7 +288,9 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
                 assert listed == _independent(target, listing.roots), "lost"
 
     for name in NAMES:
-        named = example(units={("debug", GroupLayout.PER_UNIT)}, inner=[name], mark=None)
+        named = example(
+            units={("debug", GroupLayout.PER_UNIT)}, inner=[name], mark=None
+        )
         a_walked_group_lists_every_member = named(a_walked_group_lists_every_member)
 
     a_walked_group_lists_every_member()

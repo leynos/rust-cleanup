@@ -23,6 +23,7 @@ if typ.TYPE_CHECKING:
     import os
     from pathlib import Path
 
+
 def _is_relevant(parts: list[str]) -> bool:
     """Say whether an entry could matter to grouping, by its position.
 
