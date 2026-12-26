@@ -27,10 +27,15 @@ reports itself as incomplete rather than quietly shrinking the evidence.
 """
 
 import json
+import os
 import re
 import typing as typ
 
-from rust_cleanup.bounded_reads import child_directories, read_prefix, regular_files
+from rust_cleanup.bounded_reads import (
+    child_directories,
+    read_prefix,
+    regular_files,
+)
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -229,13 +234,15 @@ def has_fingerprint_record(profile: Path, *, notices: ReadNotices) -> bool:
     return any(_holds_fingerprint_record(record, notices) for record in records)
 
 
-def has_rustc_output(profile: Path) -> bool:
+def has_rustc_output(profile: Path, *, notices: ReadNotices) -> bool:
     """Report whether ``profile`` holds output rustc emitted for a crate.
 
     Parameters
     ----------
     profile : pathlib.Path
         Profile directory whose dependency outputs are inspected.
+    notices : ReadNotices
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -250,17 +257,17 @@ def has_rustc_output(profile: Path) -> bool:
     """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
     deps = profile / "deps"
     if any(
-        read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
+        read_prefix(path, len(RUSTC_METADATA_MAGIC), notices) == RUSTC_METADATA_MAGIC
         for path in regular_files(deps, ".rmeta")
     ):
         return True
     return any(
-        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
+        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES, notices))
         for path in regular_files(deps, ".d")
     )
 
 
-def has_incremental_session(profile: Path) -> bool:
+def has_incremental_session(profile: Path, *, notices: ReadNotices) -> bool:
     """Report whether ``profile`` holds a rustc incremental session.
 
     Cargo nests each session as ``incremental/<crate>-<hash>/s-<stamp>-<hash>/``
@@ -272,6 +279,8 @@ def has_incremental_session(profile: Path) -> bool:
     ----------
     profile : pathlib.Path
         Profile directory whose incremental cache is inspected.
+    notices : ReadNotices
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -285,13 +294,13 @@ def has_incremental_session(profile: Path) -> bool:
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     incremental = profile / "incremental"
     return any(
-        _holds_session(session)
+        _holds_session(session, notices)
         for crate in child_directories(incremental)
         for session in child_directories(crate)
     )
 
 
-def _holds_session(session: Path) -> bool:
+def _holds_session(session: Path, notices: ReadNotices) -> bool:
     """Report whether one incremental session holds rustc's cache magic.
 
     Returns
@@ -299,8 +308,15 @@ def _holds_session(session: Path) -> bool:
     bool
         Whether a documented cache file opens with the magic.
     """
+
+    def unread(path: Path) -> None:
+        """Pass on a failure to read, unless the session has no such file."""
+        if os.path.lexists(path):
+            notices.unread(path)
+
+    listed = notices._replace(unread=unread)
     return any(
-        read_prefix(session / name, len(INCREMENTAL_MAGIC)) == INCREMENTAL_MAGIC
+        read_prefix(session / name, len(INCREMENTAL_MAGIC), listed) == INCREMENTAL_MAGIC
         for name in INCREMENTAL_CACHE_FILES
     )
 
@@ -338,8 +354,8 @@ def profile_families(profile: Path, *, notices: ReadNotices) -> frozenset[str]:
     found: set[str] = set()
     if has_fingerprint_record(profile, notices=notices):
         found.add(FAMILY_FINGERPRINT)
-    if has_rustc_output(profile):
+    if has_rustc_output(profile, notices=notices):
         found.add(FAMILY_RUSTC_OUTPUT)
-    if has_incremental_session(profile):
+    if has_incremental_session(profile, notices=notices):
         found.add(FAMILY_INCREMENTAL)
     return frozenset(found)
