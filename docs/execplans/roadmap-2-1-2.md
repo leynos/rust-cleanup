@@ -138,8 +138,9 @@ sweep discards it; 2.2.2 is to record it (see the Decision log).
 
 Until 2.2.2, an operator cannot see that a read renewed an access time, nor
 that an open error other than `EPERM` removed a record's evidence. 2.2.2's
-preview reports the first only (`atime-evidence-read-refused`); nothing planned
-reports the second.
+preview reports the first (`atime-evidence-read-refused`). It is also to report
+the second, as a warning with a count for each target (see the Decision log).
+Lost evidence can only stop a target being admitted, so the target is kept.
 
 To stay within the module limit, `_git_view_at` moves from `fallback_survey.py`
 to `fallback_git.py`, a small adapter of its own.
@@ -437,7 +438,9 @@ Proposed, for approval.
 - (2026-12-26) Third review of `EP-M2` (`rc-110-execplan-3`): no acceptance
   failure, and three pre-merge rows. The silent defaults for the renewal notice
   are gone, the retry is a named open strategy, and a property covers the errno
-  rule. The report of renewals stays with 2.2.2, as ruled.
+  rule. The report of renewals stays with 2.2.2, as ruled. 2.2.2 also takes the
+  report of evidence lost to another open error, which its preview does not
+  have yet. The desk granted `EP-M2` 18 files.
 
 ## Surprises & discoveries
 
@@ -471,9 +474,9 @@ record it here from the pull request's run (locally: ext4, `relatime`). Four
 planted faults each fail a test. A later planted fault, `ELOOP` retried like
 `EPERM`, fails the errno property. Net lines from `git diff --numstat ef6c67e`,
 after three reviews and without this plan: production 121, tests 273,
-documentation 23; 18 files with it. The 18 are over the 14 granted, because the
-required notice reaches `sweep.py` and four test modules. Locally 2,274 tests
-passed and 513 were skipped.
+documentation 23; 18 files with it. The 18 are over the first limit, because
+the required notice reaches `sweep.py` and four test modules. Locally 2,274
+tests passed and 513 were skipped.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
