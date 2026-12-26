@@ -66,7 +66,7 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 240        | 300   | 30            | 3             | 12    |
+| `EP-M1`   | 300        | 300   | 30            | 3             | 12    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
@@ -101,12 +101,15 @@ small, and touches the discovery path, which deserves a review of its own.
 ### `EP-M1` Production access-time classifier (design §11.7)
 
 Move the test classifier into `rust_cleanup/atime_mounts.py`: read the mount ID
-from `/proc/self/fdinfo/<fd>`, require exactly one matching `mountinfo` entry,
-take the class from its options and from `os.fstatvfs`, and give `disabled`,
-`coalesced`, `strict`, or `unavailable` with its reason code. One lookup per
-mount per invocation. `tests/atime_support.py` and `tests/mount_entry.py` use
-the production functions, and the test classifier is deleted. The crafted
-`mountinfo` cases and the mount-image witnesses run against production.
+from the one `mnt_id:` line of `/proc/self/fdinfo/<fd>`, require exactly one
+matching `mountinfo` entry, take the class from its options and from
+`os.fstatvfs`, and give `disabled` (`noatime`, or a read-only mount or
+superblock), `coalesced`, `strict`, or `unavailable` with its reason code,
+which is `atime-overlay` for any overlay. A mount is looked up again when its
+ID, the directory's device, or its `statvfs` flags differ.
+`tests/atime_support.py` and `tests/mount_entry.py` use the production
+functions, and the test classifier is deleted. The crafted `mountinfo` cases
+and the mount-image witnesses run against production.
 
 Red first: the crafted cases import the production function. Acceptance:
 `make test`; the `mount-witness` workflow on the pull request; a planted fault
@@ -366,6 +369,15 @@ Proposed, for approval.
   amends one roadmap sentence and design §11.4.
 - P7. At most 100,000 candidate groups in a run, a constant and not a setting,
   with the new reason `run-group-cap`.
+- (2026-12-26) Review of `EP-M1` (`rc-109-execplan-1`), ruled at the desk. A
+  read-only mount, per mount or superblock, is `disabled`, and overlay is
+  `unavailable` whatever its layers, since neither can be relied on to renew an
+  access time. `atime-overlay` is added to the reason vocabulary. The cache key
+  gains the device and fresh `statvfs` flags. `fdinfo` needs exactly one
+  well-formed `mnt_id:` line, and a mount ID is at most 20 digits. The
+  real-directory case no longer derives its class from the rules under test;
+  the image witnesses check classes. `EP-M1`'s production limit is 300 lines,
+  approved; it ends at 299.
 
 ## Surprises & discoveries
 
