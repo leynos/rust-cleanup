@@ -173,7 +173,7 @@ def _one(argument: str) -> list[_Build]:
     return [_Build(f"{_tree()}/{_ODD}/target", [argument], "/gone")]
 
 
-@settings(deadline=None, max_examples=300)
+@settings(max_examples=300)
 @given(builds=_BUILDS, target=_spellings())
 @example(builds=_one(f"{_tree()}/a/target2"), target=f"{_tree()}/a/target")
 @example(builds=_one(f"{_tree()}/a/link/target/"), target=f"{_tree()}/a/target")
