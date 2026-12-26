@@ -18,13 +18,12 @@ import struct
 import typing as typ
 
 from rust_cleanup.artefact_contracts import UseEvidence, path_order
-from rust_cleanup.artefact_vocabulary import FileType
+from rust_cleanup.artefact_vocabulary import FileType, GroupLayout
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.artefact_contracts import Member
-    from rust_cleanup.artefact_vocabulary import GroupLayout
 
 _TAG = b"rust-cleanup-manifest-v1\x00"
 _COUNT = struct.Struct(">Q")
@@ -94,6 +93,57 @@ class Manifest:
     logical_bytes: int
     links: tuple[tuple[str, ...], ...]
     use: UseEvidence
+
+
+class Shape(typ.NamedTuple):
+    """Which directories of a group date it, as a listing names them."""
+
+    fingerprints: tuple[str, ...]
+    own: tuple[str, ...]
+
+
+def group_shape(
+    profile: str,
+    layout: GroupLayout,
+    roots: tuple[str, ...],
+    paths: cabc.Iterable[str],
+) -> Shape:
+    """Name a group's fingerprint directories and the directories it owns.
+
+    Planning and the listing made again before a removal both ask this, so that
+    the two date a group alike.
+
+    Parameters
+    ----------
+    profile : str
+        The profile, relative to the target.
+    layout : GroupLayout
+        The Cargo layout.
+    roots : tuple[str, ...]
+        The group's top-level members.
+    paths : collections.abc.Iterable[str]
+        Every member of the group.
+
+    Returns
+    -------
+    Shape
+        For the legacy layout, the roots under ``.fingerprint``, twice. For the
+        per-unit layout, the unit's ``fingerprint``, and the unit with its
+        immediate entries.
+
+    Examples
+    --------
+    >>> unit = "debug/build/p/0123456789abcdef"
+    >>> group_shape("debug", GroupLayout.PER_UNIT, (unit,), []).own
+    ('debug/build/p/0123456789abcdef',)
+    """
+    if layout is GroupLayout.LEGACY:
+        kept = f"{profile}/.fingerprint"
+        found = tuple(root for root in roots if root.rpartition("/")[0] == kept)
+        return Shape(found, found)
+    (unit,) = roots
+    inside = tuple(path for path in paths if path.rpartition("/")[0] == unit)
+    return Shape((f"{unit}/fingerprint",), (unit, *inside))
 
 
 def _ordered(members: cabc.Iterable[Member]) -> list[Member]:

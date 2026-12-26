@@ -329,7 +329,7 @@ the new code; a gate fails three times.
   roadmap entry.
 - [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88; the
   replay above 2.2.2 and 1.2.3 comes before `EP-M3`.
-- [ ] `EP-M3` second listing and revalidation.
+- [x] (2026-12-26) `EP-M3` second listing and revalidation, above 062ebfa.
 - [ ] `EP-M4` confined remover.
 
 ## Surprises & discoveries
@@ -440,6 +440,30 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   tests 747, 13 files. The cause: the estimates were about 1.6 times low in
   both columns, mostly docstrings that lint requires, on the tests' nested
   functions too.
+- (2026-12-26) `EP-M2` accepted at 692493b. The desk granted new limits for
+  Table 3: `EP-M3` production 480, tests 850, documentation 80, 13 files;
+  `EP-M4` production 450, tests 700 net and at most 950 added, documentation
+  90, 14 files. For `EP-M3` and `EP-M4`: `tests/test_unreached_modules.py`
+  arrives with 3.1.2 and will name these modules, and 3.1.2's `runs_within`
+  looks for running programs, so this task does not.
+- (2026-12-26) `EP-M3`: a listing that finds an entry gone answers
+  `revalidation-changed`; any other read error, `inventory-unavailable`.
+- (2026-12-26) `EP-M3`: `cargo doc` alone on a crate writes no unit that
+  partial removal may take (its groups have no output), so the real-Cargo case
+  for documentation builds first.
+- (2026-12-26) `EP-M3` faults, each planted alone in a copy, each failing after
+  an unfaulted copy passed: a subdirectory left out of the listing (4 failed);
+  `run` left out of a unit's own directories (1); no digest comparison (19); no
+  last-use comparison (2); eligibility not asked (1); only `group.roots` read
+  (7); `unit_reason` not asked (3); no mount check (4); `current()` not asked
+  (2); a fingerprint file read (24); `FileLockProbe` called (2); a linked
+  container listed (1); a gone entry reported as unavailable (2). Planning and
+  relisting share `group_shape`, so the table's "own directories miss `run`"
+  can no longer make them differ; planning's own tests catch it.
+- (2026-12-26) D4 measured, one revalidation with 20,000 names in `deps`, load
+  average about 14: legacy 24.4 ms (worst 32.3), about 200 groups in a 5 s
+  batch before inspection and removal; per-unit 1.0 ms, about 5,000, as a
+  unit's listing does not read `deps`. Nothing was optimized.
 
 ## Outcomes & retrospective
 

@@ -63,12 +63,12 @@ contention, or why importing `CompletedProcess` is harmless.
 
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `current`, which is
-`HeldProfile.current` in `rust_cleanup.profile_guard`, until the remover of
-roadmap task 3.1.1 asks it; remove that entry then. It also records `_fields_`,
-which `ctypes` reads from a structure's class body to define its layout.
-`df12-skylos prune` lists entries that no longer hide anything, and
-`df12-skylos prune --write` removes them.
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `revalidate` in
+`rust_cleanup.group_relisting`, which only tests call until the remover of
+roadmap task 3.1.1 and the composition of 3.1.2 do; remove that entry then. It
+also records `_fields_`, which `ctypes` reads from a structure's class body to
+define its layout. `df12-skylos prune` lists entries that no longer hide
+anything, and `df12-skylos prune --write` removes them.
 
 ### Import duplication follow-up
 
@@ -459,6 +459,12 @@ another device, and leaves closing to the caller's list. It creates nothing and
 checks no owner or permission: a private per-user directory stays with
 `private_directory.open_private_directory`. The single-level `dir_fd` opens of
 the lease and provenance modules need none of this.
+
+`rust_cleanup.group_relisting.revalidate` lists a planned group again through
+the held profile and answers `CheckedGroup`, or why to keep it. It opens no
+file, so it renews no access time. Which of a group's directories date it is
+said once, by `artefact_manifest.group_shape`, for planning and for this
+listing.
 
 ### Selection and pressure properties
 

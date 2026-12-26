@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 
 from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import PreservedEntry, path_order
-from rust_cleanup.artefact_manifest import Listing
+from rust_cleanup.artefact_manifest import Listing, group_shape
 from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -49,8 +49,6 @@ class _Found(typ.NamedTuple):
     unit_hash: str
     layout: GroupLayout
     roots: list[Member]
-    fingerprints: list[Member]
-    own: list[Member]
 
 
 class _Target:
@@ -206,28 +204,46 @@ class _Target:
             return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
         return None
 
+    def lookup(self, path: str) -> Member | None:
+        """Find an entry by its whole path.
+
+        Returns
+        -------
+        Member | None
+            Its record, if it was collected.
+        """
+        parent, _, name = path.rpartition("/")
+        return self.child(parent, name)
+
     def add(self, group: _Found) -> None:
         """Record one group, or preserve its top-level members."""
-        profile, unit_hash, layout, roots, fingerprints, own = group
+        profile, unit_hash, layout, roots = group
         members = [found for root in roots for found in self.below(root)]
         kept = (self.preserved.get(root.relative_path) for root in roots)
         reason = next(filter(None, kept), None) or self.member_reason(members)
-        if reason is None and not all(map(self.has_fingerprint, fingerprints)):
+        paths = tuple(sorted((root.relative_path for root in roots), key=path_order))
+        shape = group_shape(
+            profile.relative_path,
+            layout,
+            paths,
+            (member.relative_path for member in members),
+        )
+        dated = map(self.lookup, shape.fingerprints)
+        if reason is None and not all(map(self.has_fingerprint, dated)):
             reason = PreservationReason.FINGERPRINT_UNKNOWN
         if reason is not None:
             for root in roots:
                 self.keep(root, reason)
             return
-        paths = sorted((root.relative_path for root in roots), key=path_order)
         self.listings.append(
             Listing(
                 profile.relative_path,
                 unit_hash,
                 layout,
-                tuple(paths),
+                paths,
                 tuple(members),
-                tuple(found.relative_path for found in fingerprints),
-                tuple(found.relative_path for found in own),
+                shape.fingerprints,
+                shape.own,
             )
         )
 
@@ -247,21 +263,10 @@ class _Target:
         if not inside.keys() <= _UNIT_ENTRIES:
             self.keep(unit, PreservationReason.UNRECOGNIZED_UNIT_ENTRY)
             return
-        fingerprint = inside.get("fingerprint")
-        if fingerprint is None:
+        if "fingerprint" not in inside:
             self.keep(unit, PreservationReason.FINGERPRINT_UNKNOWN)
             return
-        own = [unit, *inside.values()]
-        self.add(
-            _Found(
-                profile,
-                _name(unit),
-                GroupLayout.PER_UNIT,
-                [unit],
-                [fingerprint],
-                own,
-            )
-        )
+        self.add(_Found(profile, _name(unit), GroupLayout.PER_UNIT, [unit]))
 
     def build_entry(
         self, profile: Member, entry: Member, hashed: dict[str, list[Member]]
@@ -320,8 +325,7 @@ class _Target:
                 self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
         for unit_hash, found in fingerprints.items():
             roots = found + hashed.pop(unit_hash, [])
-            group = _Found(profile, unit_hash, GroupLayout.LEGACY, roots, found, found)
-            self.add(group)
+            self.add(_Found(profile, unit_hash, GroupLayout.LEGACY, roots))
         for orphans in hashed.values():
             for orphan in orphans:
                 self.keep(orphan, PreservationReason.ORPHAN_ENTRY)
