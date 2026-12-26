@@ -162,7 +162,7 @@ and behavioural checks required inside later implementation tasks.
     deterministic ties, eligibility, and isolation. Extend root properties
     with deeper canonical trees, idempotence, and first-declared survivor order
     instead of duplicating the existing outermost-set property.
-- [ ] 1.3.4. Add lightweight generated properties for existing configuration,
+- [x] 1.3.4. Add lightweight generated properties for existing configuration,
   state-decoding, and telemetry validation boundaries lacking broad coverage.
 
   - Requires 1.3.1.
