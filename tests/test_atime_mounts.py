@@ -330,6 +330,29 @@ def test_an_odd_mount_path_changes_no_class(
 
 
 @pytest.mark.parametrize(
+    ("others", "exact"),
+    [(b"", True), (_line(37, b"/other"), True), (_line(36, b"/other"), False)],
+    ids=["one-mount", "another-id", "one-id-twice"],
+)
+def test_the_mount_point_is_that_of_the_one_entry_with_the_id(
+    others: bytes,
+    exact: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A person told to remount needs the mount point, not the directory asked."""
+    below = tmp_path / "target" / "debug"
+    below.mkdir(parents=True)
+    _relatime(monkeypatch, tmp_path, others + _line(36, os.fsencode(tmp_path)))
+    classifier = atime_mounts.MountClassifier()
+
+    _, point = classifier.locate(below)
+
+    assert point == (tmp_path if exact else None), point
+    assert classifier.locate(below)[1] == point, "not remembered"
+
+
+@pytest.mark.parametrize(
     "table",
     [b"", _line(36, b"/srv")[:-20], _line(36, b"/srv")[:-1]],
     ids=["empty", "cut-mid-line", "no-newline"],

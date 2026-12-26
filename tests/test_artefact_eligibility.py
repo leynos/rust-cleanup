@@ -12,9 +12,10 @@ import pytest
 from rust_cleanup import artefact_inventory as inventories
 from rust_cleanup import artefact_kinds as kinds
 from rust_cleanup.artefact_collect import ArtefactCollector
+from rust_cleanup.artefact_contracts import ArtefactPolicy, TargetInventory
 from rust_cleanup.artefact_vocabulary import AtimeClass
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.atime_mounts import MountClass, MountClassifier
+from rust_cleanup.atime_mounts import MountClass
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -263,17 +264,6 @@ def test_entries_beyond_the_bound_are_still_counted(entries: int) -> None:
     assert dict(found.preserved_entries) == counted, found.preserved_entries
 
 
-def test_the_classifier_says_where_the_mount_is(tmp_path: Path) -> None:
-    """A person told to remount needs the mount point."""
-    classifier = MountClassifier()
-
-    _, point = classifier.locate(tmp_path)
-
-    assert point is not None, "no mount point"
-    assert tmp_path.resolve().is_relative_to(point), point
-    assert classifier.locate(tmp_path)[1] == point, "not remembered"
-
-
 def _on_disk(target: Path) -> Path:
     """Write one legacy unit whose binary is also uplifted, outside its group.
 
@@ -358,3 +348,21 @@ def test_assembling_changes_nothing(tmp_path: Path) -> None:
     assert found.groups, found
     assert not seen, seen
     assert _CHANGES, "the hook saw nothing of a write"
+
+
+def test_a_disabled_policy_supplies_no_candidate() -> None:
+    """Nothing is judged, and no mount is asked about."""
+    records = trees.Records()
+    trees.per_unit(records, "debug", HASH)
+    asked: list[Path] = []
+    classifier = trees.mounts(MountClass(AtimeClass.COALESCED), asked=asked)
+    inventory = TargetInventory(trees.TARGET, 0.0)
+    invocation = inventories.Invocation(
+        trees.NOW_NS / 1e9, ArtefactPolicy(enabled=False), classifier
+    )
+
+    found = inventories.assemble(inventory, trees.collected(records), invocation)
+
+    assert found.unavailable is Reason.INVENTORY_UNAVAILABLE, found
+    assert not found.groups, found
+    assert not asked, "a mount was asked about"
