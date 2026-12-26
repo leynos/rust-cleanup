@@ -208,6 +208,48 @@ def test_a_doubtful_container_is_named(path: str, change: dict[str, typ.Any]) ->
     assert preserved[path] == expected, preserved
 
 
+A, B, U = HASH, "2" * 16, OTHER
+# The legacy entries outside every container, then what lies in each.
+_LEGACY = {
+    "": (f"p-{A}.d", f"p-{B}.d"),
+    ".fingerprint": (f".fingerprint/p-{A}", f".fingerprint/p-{B}"),
+    "build": (f"build/p-{A}",),
+    "deps": (f"deps/libp-{A}.rlib",),
+    "native": (f"native/p-{A}",),
+}
+# Per-unit units lie under ``build``; legacy ones can lie anywhere.
+_PLANNED = {".fingerprint": {U}, "build": set[str](), "deps": {U}, "native": {U}}
+
+
+@pytest.mark.parametrize("profile", ["debug", "tri/release"])
+@pytest.mark.parametrize("container", _PLANNED)
+@pytest.mark.parametrize(
+    ("bar", "reason"),
+    [
+        ("marked", "nested-target-root"),
+        ("link", "member-link"),
+        ("other-device", "member-other-device"),
+    ],
+)
+def test_an_unread_container_plans_nothing_that_could_lie_in_it(
+    profile: str, container: str, bar: str, reason: str
+) -> None:
+    """``INV-read``: every legacy entry outside it is kept, none inside named."""
+    records = trees.Records()
+    trees.legacy_unit(records, profile, A)
+    records.add(f"{profile}/.fingerprint/p-{B}/lib-p")
+    records.add(f"{profile}/p-{B}.d")
+    trees.per_unit(records, profile, U)
+    trees.bar(records, f"{profile}/{container}", bar)
+
+    hashes, preserved = _found(records)
+
+    assert hashes == _PLANNED[container], preserved
+    kept = [p for name, paths in _LEGACY.items() for p in paths if name != container]
+    expected = {f"{profile}/{path}": reason for path in [container, *kept]}
+    assert preserved == expected, "not what was kept"
+
+
 def test_a_socket_among_the_members_keeps_the_group() -> None:
     """What is neither file, directory, nor link is not understood."""
     records = _both_layouts()
