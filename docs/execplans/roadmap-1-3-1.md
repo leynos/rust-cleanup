@@ -75,13 +75,13 @@ name instead.
 - Files: more than 21, not counting `uv.lock`, stop and escalate (raised from
   16; D17, D20).
 - Production code under `rust_cleanup/`: any change, stop and escalate.
-- Runner code under `scripts/`: more than 580 net lines (raised from 300; D8,
-  D10, D17).
+- Runner code under `scripts/`: more than 640 net lines (raised from 300; D8,
+  D10, D17, D22).
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 410 net lines (raised
   from 220; D11, D14, D20).
-- Test code elsewhere under `tests/`: more than 760 net lines (raised from
-  350; D14, D17, D20).
+- Test code elsewhere under `tests/`: more than 850 net lines (raised from
+  350; D14, D17, D20, D22).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -146,6 +146,12 @@ under review, so the runner and its tests carry about 30% contingency.
   qualification across 24 environment sizes (D20), and three claims split (D21).
 - [x] (2026-12-26) Replayed onto the roadmap 1.3.5 layer and the inventory
   brought up to date.
+- [x] (2026-12-26) The five findings on pull request 105 addressed (D22). After
+  the change `make verify-contracts` confirmed all 20 required claims. One
+  fault per harness module was replanted in a copy of the tree: a control that
+  could no longer be refuted gave exit 2, `<=` for `<` at the pressure exit
+  threshold and in the age cut each gave exit 1. The environment and
+  CrossHair's arguments are unchanged, so the 24-size spread was not repeated.
 
 ## Surprises & discoveries
 
@@ -245,6 +251,15 @@ Table: CrossHair trial results, one harness per claim.
 at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
 `float` usage was not confirmed at 30 s and crashed at 90 s. A symbolic
 `FilesystemPlan` was not confirmed at 20 s.
+
+Real CrossHair 0.0.118 runs, recorded on 2026-12-26 before the report reader
+was tightened: confirmed, unmet precondition and "Not confirmed" each exit 0, a
+counterexample exits 1, and all four are silent on standard error, as is
+`--list_targets`. A target that does not exist exits 1 with no report and a
+traceback on standard error.
+
+Checking all 61 inventory rows against their generators and assertions found 12
+with a false or overstated cell. The completeness test compares names only.
 
 ## Decision log
 
@@ -348,7 +363,9 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   retries.
 - D19. Decision: the runner starts CrossHair with `env -i` and a fixed set of
   variables. Rationale: one checkout then gives one answer. Date/Author:
-  2026-12-26, desk.
+  2026-12-26, desk. Later note, same day: the rationale claimed too much. The
+  names are fixed, the values of `PATH`, `HOME` and `TMPDIR` are not, and the
+  cause of the dependence is unknown (D22).
 - D20. Decision: a claim qualifies when it confirms at all of 24 environment
   sizes; this replaces five repeated runs. Harnesses may be 410 lines. The
   sizes were first twenty, all even; 67, 79, 83 and 87 were added before the
@@ -358,6 +375,13 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   exactly the same inputs; one still failing after a second split stops being
   required, with a generated property as fallback. Date/Author: 2026-12-26,
   desk.
+- D22. Decision: after the assessment of pull request 105. The runner takes no
+  option from `INPUT_` variables and marks a narrowed run as partial; a process
+  that writes to standard error, or whose status disagrees with its report,
+  verifies nothing; the three statuses are the script's, and
+  `make verify-contracts` tells a refutation apart only by its last line; the
+  repeatability claim is cut to what was seen. 60 more lines of scripts and 90
+  of tests. Date/Author: 2026-12-26, desk.
 
 ### Correction, 2026-12-26: the solver's limit is wall-clock
 
@@ -749,13 +773,17 @@ Run the gates one at a time, in that order.
 
 ## Validation and acceptance
 
-- `make verify-contracts` exits 0 and prints a verdict for every contract.
-- Planting `>` for `>=` in a copy of `transition_mode` makes it exit 1 with a
-  counterexample.
-- Removing a runtime import from a harness makes it exit 2, naming the skipped
-  target.
+- `make verify-contracts` passes and prints a verdict for every contract.
+- Planting `>` for `>=` in a copy of `transition_mode` makes the script exit 1
+  with a counterexample and a last line of `REFUTED`.
+- Removing a runtime import from a harness makes the script exit 2, naming the
+  skipped target.
 - `make test` passes without starting CrossHair.
 - The inventory test fails if a property is added without a row.
+
+Revised on 2026-12-26 (D22): these asked Make for the script's statuses, but
+Make exits 2 whenever the recipe fails. Faults run earlier through
+`make verify-contracts` with `INPUT_SOURCE` are now run with `--source`.
 
 ## Idempotence and recovery
 
