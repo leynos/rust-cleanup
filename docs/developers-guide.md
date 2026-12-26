@@ -767,10 +767,11 @@ cmd-mox; the witnesses run the real tools.
   `fallback_survey.checker_for` requires `on_normal_read`, given the target's
   path, and `on_unread_file`, given the target and the file. The sweep collects
   the first for the preview and gives the second to `UnreadEvidence`, which
-  warns once for each target when the sweep ends. The preview counts a target of
-  the first as not examined.
-  `tests/test_fallback_noatime.py` covers it, and fails rather than skips on a
-  GitHub runner where access times do not move. Its open guard is in
+  warns once for each target when the sweep ends. The preview counts a target
+  of the first as not examined. `tests/test_unread_evidence.py` covers the
+  warning, and `tests/test_fallback_noatime.py` covers the access times, and
+  fails rather than skips on a GitHub runner where access times do not move.
+  The open guard is in `tests/test_noatime_guard.py`, over
   `tests/open_guard_support.py`.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
