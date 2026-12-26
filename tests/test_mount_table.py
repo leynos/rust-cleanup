@@ -181,6 +181,8 @@ def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 invalid",
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 ",
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rwx,errors=continue",
+        # An empty file system type: the source would be read as the next field.
+        b"36 35 8:1 / /mnt rw -  overlay rw",
     ],
 )
 def test_one_bad_line_refuses_the_whole_table(line: bytes) -> None:
