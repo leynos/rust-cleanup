@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 65 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 68 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -83,6 +83,9 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `sweep_interruptions`: `each_sweep_satisfies_both_judges`                                             | Removals are allowed at their instant; the outcome matches the design; each target ends in exactly one account | Changes between two checks of one target; real races, locks, leases and mounts |
 | `inventory_equivalence`: `the_walk_agrees_with_the_frozen_walk`                                       | Activity, unknown included, equals the frozen walk's; a complete set holds each entry once                     | Over six entries; deeper trees; concurrent change; superuser refusals          |
 | `planning_decisions`: `a_dry_run_decides_as_the_frozen_walk_would`                                    | Dry-run decisions equal the frozen walk's and follow the drawn ages                                            | Real runs; over four targets or two filesystems; locks, leases, builds         |
+| `artefact_properties`: `the_groups_are_those_built`                                                   | Groups hold exactly the members they were built from, under ruined units and barred containers                 | Over six units; three profiles; two ways at once on one container              |
+| `artefact_properties`: `one_recent_time_keeps_a_group`                                                | Each source of last use, made recent alone, keeps its group                                                    | One group; ages under two days; several recent sources                         |
+| `artefact_properties`: `a_walked_group_lists_every_member`                                            | A walked group lists every written member and all below its roots                                              | Over three units; two profiles; links and other devices                        |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

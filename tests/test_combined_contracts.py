@@ -99,7 +99,7 @@ def _group(target: str) -> contracts.ArtefactGroup:
         profile=PurePosixPath("debug"),
         hash="0123456789abcdef",
         layout=vocabulary.GroupLayout.PER_UNIT,
-        use=contracts.UseEvidence(((0.0, 0.0),)),
+        last_used=0.0,
     )
 
 
@@ -286,31 +286,21 @@ def test_inventory_without_evidence_takes_no_groups() -> None:
         )
 
 
-def _member(path: str) -> contracts.Member:
-    """Build one member of a group.
-
-    Returns
-    -------
-    contracts.Member
-        A member with a fixed identity.
-    """
-    return contracts.Member(PurePosixPath(path), device=1, inode=2, size=3, mtime_ns=4)
-
-
 @pytest.mark.parametrize(
-    "paths", [("b", "a"), ("a", "a")], ids=["out-of-order", "repeated"]
+    "roots",
+    [("b", "a"), ("a", "a"), ("a-b", "a/c"), ("a", "../b")],
+    ids=["out-of-order", "repeated", "plain-string-order", "outside"],
 )
-def test_group_refuses_a_manifest_that_is_not_in_path_order(
-    paths: tuple[str, str],
+def test_group_refuses_top_level_paths_that_are_unsafe_or_out_of_order(
+    roots: tuple[str, str],
 ) -> None:
-    """Revalidation compares manifests, so one tree must have one manifest."""
-    manifest = tuple(_member(path) for path in paths)
-    ordered = (_member("a"), _member("a/b"), _member("b"))
+    """Revalidation compares groups, so one tree must give one record."""
+    ordered = ("a", "a/b", "a-b", "b")
 
-    with pytest.raises(ValueError, match="path order"):
-        dataclasses.replace(_group("/t"), manifest=manifest)
-    assert dataclasses.replace(_group("/t"), manifest=ordered).manifest == ordered, (
-        "an ordered manifest was changed"
+    with pytest.raises(ValueError, match=r"path order|confined"):
+        dataclasses.replace(_group("/t"), roots=roots)
+    assert dataclasses.replace(_group("/t"), roots=ordered).roots == ordered, (
+        "ordered paths were changed"
     )
 
 

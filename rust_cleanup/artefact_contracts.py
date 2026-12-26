@@ -10,6 +10,7 @@ import itertools
 import typing as typ
 
 from rust_cleanup.artefact_vocabulary import (
+    FileType,
     GroupLayout,
     GroupState,
     PreservationReason,
@@ -51,19 +52,72 @@ class ArtefactPolicy:
 DEFAULT_ARTEFACT_POLICY = ArtefactPolicy()
 
 
+def path_order(path: str) -> str:
+    """Give the key that orders relative paths component by component.
+
+    Parameters
+    ----------
+    path : str
+        A POSIX relative path.
+
+    Returns
+    -------
+    str
+        The path with ``/`` replaced by NUL, which sorts before any character
+        a name can hold.
+
+    Examples
+    --------
+    >>> sorted(["a-b", "a/c", "a"], key=path_order)
+    ['a', 'a/c', 'a-b']
+    """
+    return path.replace("/", "\0")
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class Member:
-    """Identity of one file or directory that belongs to a group.
+    """One file or directory of a target, as one ``lstat`` saw it.
 
-    Device, inode, and the rest are kept as observed, to be compared again
-    before the member is removed.
+    Everything but ``atime_ns`` is its identity, to be compared again before it
+    is removed. The access time is evidence of use, which a read moves.
     """
 
-    relative_path: PurePosixPath
+    relative_path: str
+    file_type: FileType
     device: int
     inode: int
     size: int
     mtime_ns: int
+    ctime_ns: int
+    atime_ns: int = 0
+
+    def __post_init__(self) -> None:
+        """Refuse a path that leaves the target, as :meth:`check_path` does."""
+        self.check_path(self.relative_path)
+
+    @staticmethod
+    def check_path(path: str) -> None:
+        """Refuse a path that does not stay below where it starts.
+
+        Parameters
+        ----------
+        path : str
+            A POSIX relative path. A name that is not UTF-8 may hold surrogate
+            escapes, as Python decodes it.
+
+        Raises
+        ------
+        ValueError
+            If it is empty or absolute, holds a NUL, or has a part that is
+            empty, ``.``, or ``..``.
+
+        Examples
+        --------
+        >>> Member.check_path("debug/deps/libp.rlib")
+        """
+        if "\0" in path or any(part in {"", ".", ".."} for part in path.split("/")):
+            msg = f"not a confined relative path: {path!r}"
+            raise ValueError(msg)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -91,29 +145,36 @@ class UseEvidence:
 class ArtefactGroup:
     """One profile-local fingerprint group and the evidence to revalidate it.
 
-    ``manifest`` is in path order and also covers directory descendants.
+    ``roots`` are the group's top-level members, relative to the target, in
+    path order. Their descendants belong to it too: ``digest``, ``entries``,
+    ``logical_bytes``, and ``links`` cover them all, as
+    :func:`rust_cleanup.artefact_manifest.manifest_of` gives them.
     """
 
     target: Path
     profile: PurePosixPath
     hash: str
     layout: GroupLayout
-    use: UseEvidence
-    outputs: tuple[Member, ...] = ()
-    fingerprints: tuple[Member, ...] = ()
-    manifest: tuple[Member, ...] = ()
+    last_used: float
+    roots: tuple[str, ...] = ()
+    digest: bytes = b""
+    entries: int = 0
+    logical_bytes: int = 0
+    links: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
-        """Refuse a manifest that is out of order or names a path twice.
+        """Refuse top-level paths that are unsafe, repeated, or out of order.
 
         Raises
         ------
         ValueError
-            If the members' paths do not strictly increase.
+            If a path is not confined, or the paths do not strictly increase.
         """
-        for before, after in itertools.pairwise(self.manifest):
-            if before.relative_path >= after.relative_path:
-                msg = "a manifest lists each member once, in path order"
+        for root in self.roots:
+            Member.check_path(root)
+        for before, after in itertools.pairwise(map(path_order, self.roots)):
+            if before >= after:
+                msg = "a group names each top-level member once, in path order"
                 raise ValueError(msg)
 
 
@@ -130,7 +191,10 @@ class TargetInventory:
     """One target's whole activity and whatever partial evidence it supplied.
 
     ``newest_mtime`` is ``None`` when activity could not be established and
-    negative infinity for an empty target.
+    negative infinity for an empty target. ``groups`` holds candidates only:
+    ``preserved_groups`` counts the others by reason, their records dropped.
+    ``unusable_mounts`` names each mount whose access times kept a group, for a
+    person to act on; it must not reach structured events.
     """
 
     target: Path
@@ -138,6 +202,8 @@ class TargetInventory:
     groups: tuple[ArtefactGroup, ...] = ()
     preserved: tuple[PreservedEntry, ...] = ()
     unavailable: PreservationReason | None = None
+    preserved_groups: tuple[tuple[PreservationReason, int], ...] = ()
+    unusable_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse candidates from an inventory that says it has no evidence.

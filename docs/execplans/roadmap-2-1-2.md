@@ -5,8 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` and `EP-M2` complete on this layer; `EP-M3` and
-`EP-M4` follow)
+Status: IN PROGRESS (`EP-M1` to `EP-M3` complete on this layer; `EP-M4` follows)
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
 branch has since been replayed above the final 2.2.1 (`0d17701`), which is the
@@ -69,7 +68,7 @@ test code counts where it lands and is credited where it leaves.
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
 | `EP-M1`   | 270        | 300   | 30            | 3             | 12    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
+| `EP-M3`   | 820        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
 Also stop and report when:
@@ -138,11 +137,19 @@ status. `rust_cleanup/artefact_layout.py` is a pure function from those records
 to profiles, groups, and preserved entries with reasons, by design §11.2.
 
 `rust_cleanup/artefact_manifest.py` turns one group's listing into its
-manifest: every member and descendant as a `Member` (device, inode, size,
-modification time, change time), in path order, checked, and reduced to a
+manifest: every member and descendant as a `Member` (file type, device, inode,
+size, modification time, change time), in path order, checked, and reduced to a
 SHA-256 digest with counts, the top-level members, and the link groups (members
-sharing device and inode). 3.1.2 calls the same function again and requires the
-same digest.
+sharing device and inode). The same call returns the group's last use, from the
+access and modification times in the listing, so that nobody can take the
+digest without it. 3.1.2 calls it again and requires the same digest and a last
+use that has not moved.
+
+The digest is over a version tag, then the number of entries, then for each
+entry one type byte (file, directory, link, other), the path bytes, a NUL, and
+five fixed-width integers. The count comes first and no path holds a NUL, so no
+two listings encode alike. The digest is never stored, so the tag promises no
+compatibility.
 
 `Member` gains `ctime_ns`, and its `relative_path` becomes a POSIX string.
 `ArtefactGroup` holds no `Member`: its `outputs`, `fingerprints`, and
@@ -174,11 +181,13 @@ names. `rust_cleanup/artefact_inventory.py` assembles a `TargetInventory`. It
 takes the invocation time, the age limit, and the run's group budget, and keeps
 a record only for a *candidate*: a group that age selects and that no mark
 preserves. Every other group is counted by reason and dropped with its listing.
-The inventory is `unavailable`, with its reason, when the walk was partial or
-the survey needed a normal read. A group is marked preserved when its kind has
-no recovery witness (build script run units among them), it holds split debug
-information, it lists no output, a fingerprint file shares an inode with
-another member, or its mount is `disabled` or `unavailable`.
+Candidates are offered to the run's budget, which keeps the oldest; each
+inventory gets its groups when every target has been assembled. The inventory is
+`unavailable`, with its reason, when the walk was partial or the survey needed
+a normal read. A group is marked preserved when its kind has no recovery
+witness (build script run units among them), it holds split debug information,
+it lists no output, a fingerprint file shares an inode with another member, or
+its mount is `disabled` or `unavailable`.
 
 Acceptance: the preservation table below; the memory tests; the `cargo-witness`
 workflow confirms that real units of each kind are classed as recorded.
@@ -225,40 +234,55 @@ over 500 MB at 600 bytes each, in a tool that runs when resources are short.
 (a) alone bounds nothing: a machine short of space is the one where most groups
 are old. The last row is chosen, with these limits:
 
-- **retained**: at most 900 bytes for each candidate group, and at most
-  100,000 candidate groups in a run (`MAX_RUN_GROUPS`), so **at most 90 MB**;
+- **retained**: at most 100,000 candidate groups in a run (`MAX_RUN_GROUPS`),
+  and at most 90 MB of them (`MAX_RUN_GROUP_BYTES`), whatever their names;
 - **transient**: at most 600 bytes for each member of the one target being
   assembled, released before the next (25 MB for the sample's largest);
 - nothing retained for recent, preserved, or unrelated entries beyond counts.
+
+A record is charged 400 bytes and `sys.getsizeof` of each top-level path it
+keeps. With names like those measured that is at most 900 bytes a group, and
+the count binds first. A long package name appears in every top-level path: at
+the 255-byte limit of a file name a legacy group with four paths is charged
+about 1.6 kB, and the byte limit then keeps about 55,000 groups. Deriving the
+paths from hash and profile would not do, since each holds the package name.
+
+The budget keeps the oldest candidates: a bounded heap ordered by last use
+drops the newest while either limit is exceeded, because under pressure the
+oldest groups go first, whichever target holds them. A dropped group is counted
+against its target with `run-group-cap`, and the budget gives the total, so
+that 2.2.2 can show that it happened. A later run reaches them.
 
 Measured 2026-12-26 on CPython 3.14 with `tracemalloc` over 20,000 candidate
 records: 431 bytes a per-unit group, 711 a legacy group with four top-level
 paths. For the transient figure, a member tuple with a string path cost 329
 bytes; a `Member` with a `PurePosixPath` cost 453 built and 1,488 once compared.
 
-Candidates beyond the cap are preserved with `run-group-cap` and counted; they
-are taken in the order targets are assembled, and a later run reaches the rest.
-
 The roadmap says the manifest records each member's device, inode, size,
 modification time, and change time. (b) records them in the digest rather than
 keeping them, so this milestone amends that sentence and design §11.4: "the
 manifest records every member's identity as a digest, with the group's
 top-level members; before removal the group is listed again, the digest must be
-equal, and each member of that listing is checked immediately before its
-unlink." ADR 001 A3's checks keep their strength: a change between planning and
-the new listing changes the digest, and one after it fails the member check.
-What is lost is which member changed before the listing; the outcome was
-`revalidation-changed` for the group either way. 3.1.2 inherits the second
-listing, a safety reread that design §11.4 already allows.
+equal, last use is computed again, and each member of that listing is checked
+immediately before its unlink. A group whose last use has moved, or that no
+longer passes the age limit, is kept, even with an equal digest." The digest
+holds no access time, so without the second rule a build that only reads a
+group between planning and removal would go unseen. ADR 001 A3's checks keep
+their strength: a change between planning and the new listing changes the
+digest, and one after it fails the member check. What is lost is which member
+changed before the listing; the outcome was `revalidation-changed` for the
+group either way. 3.1.2 inherits the second listing, a safety reread that
+design §11.4 already allows.
 
 `tests/test_artefact_memory.py` assembles five generated targets of 4,000
 members one after another, holds all five results, and requires: retained
-growth at most 900 bytes a candidate plus 64 KiB a target; peak minus retained
-at most 600 bytes a member of the largest target plus 2 MB; under 1 MB retained
-when every group is recent; and, with the cap lowered, exactly that many
-candidates and the rest counted. 20,000 files under `incremental` add under 1
-MB. The command supplies no collector in this task, so `make baseline` memory
-is unchanged.
+growth at most 900 bytes a candidate plus 64 KiB a target (in a process of its
+own if neighbours disturb `tracemalloc`); peak minus retained at most 600 bytes
+a member of the largest target plus 2 MB; under 1 MB retained when every group
+is recent; and, with either limit lowered, the oldest candidates kept,
+whichever target was assembled first, and the rest counted. 20,000 files under
+`incremental` add under 1 MB. The command supplies no collector in this task, so
+`make baseline` memory is unchanged.
 
 ## Estimates by file
 
@@ -365,12 +389,39 @@ Proposed, for approval.
 
 - P6. A group keeps a digest, not its member records (see "Memory"). This
   amends one roadmap sentence and design §11.4.
-- P7. At most 100,000 candidate groups in a run, a constant and not a setting,
-  with the new reason `run-group-cap`.
+- P7. At most 100,000 candidate groups and 90 MB in a run, constants and not
+  settings, keeping the oldest, with the new reason `run-group-cap`.
+- (2026-12-26) `EP-M1` accepted at 267 production lines (limit now 270) and 3
+  of configuration. `EP-M3` may take 1 of configuration, to name
+  `artefact_contracts.py` in the witness path filter.
+- (2026-12-26) The interface 2.2.2 reads is agreed (below); 2.2.1 goes below
+  2.1.2 in the stack. It adds 20 production lines to `EP-M3`'s limit, 40 to
+  `EP-M4`'s, and 60 to `EP-M4`'s tests.
+- (2026-12-26) The revised plan approved, with conditions now written above:
+  last use recomputed at revalidation and returned with the digest; type,
+  count, and version tag in the encoding; the oldest candidates kept and the
+  number dropped reported; long names covered by a byte limit.
+- (2026-12-26) `EP-M3`'s production limit is 820, covering the review fixes.
+  A directory under a hashed name stays with its hash whatever it is called,
+  and a profile's per-unit evidence needs a unit name, as design §11.2 says.
+- (2026-12-26) A container that may not be looked into was recorded and then
+  grouped from. A marked one put members of a nested target root into groups; a
+  link hid a group's outputs, so that removing the rest would have orphaned
+  them. Ruled: a group is planned only when every place its members can lie was
+  read, as design §11.2 now says. Limits for the fix, counted apart: 60
+  production and 120 test lines.
+- (2026-12-26) Replayed above the final 2.2.1 (`0d17701`). The three
+  properties of `test_artefact_properties.py` have names of their own and rows
+  in `docs/verification-inventory.md`, which a test now requires. `EP-M3` is 19
+  files against the 18 granted, taken under the desk's standing rule.
 
 ## Surprises & discoveries
 
 - (2026-12-26) The recorded corpus selections include output-less groups (P2).
+- (2026-12-26) The generated-records properties never pass through the
+  collector, so they missed that it dropped `doc`, `examples`, and
+  `incremental` directories inside a hashed member of a profile: a partial
+  group, found in review. A property over real directories now walks them.
 - (2026-12-26) The fallback looks for fingerprint records in `.fingerprint/`
   and for rustc output in `deps/` only, so a partially cleaned target of the
   per-unit layout alone may not be recognized, and is then kept. Its
@@ -385,10 +436,42 @@ Proposed, for approval.
   skipped); the image witnesses run only in hosted CI, on the pull request.
 - [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,042 passed, 513
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
-- [ ] `EP-M3`.
+- [x] (2026-12-26) `EP-M3`: implemented, reviewed, review fixes made, and
+  gated locally.
 - [ ] `EP-M4`, roadmap checkbox.
 
 ## Outcomes & retrospective
+
+`EP-M3`, locally: every corpus tree gave its recorded selection from the
+production grouping at its first run, so the empty grouping was shown failing
+afterwards, as a planted fault, not red first. Fourteen planted faults each
+fail a test; leaving the entry count out of the digest failed none until the
+encoding was pinned, because every entry delimits itself. Two defects were
+found by the tests and fixed: a link or other device at a hashed `build` entry
+kept that entry but still grouped the rest of its hash, and a per-unit package
+whose only unit was a link was called an unrecognized name. A `Member` costs
+400 bytes retained (`tracemalloc`, 20,000 members). Net lines after review:
+production 786 against 820, tests 907, documentation 15, configuration 1, 18
+files against 17. The excess is docstrings and examples over the public names
+of three new modules.
+
+Read through on 2026-12-26: three faults that the verification plan names and
+no record showed were planted on `EP-M3`, and each fails a test: joining hashes
+across profiles (4 tests), taking last use from the first listing only (3), and
+taking the oldest fingerprint (3). The collector faults below were planted
+again with the same results. Record: `readthrough-faults.txt`.
+
+Review of `EP-M3` then found two defects, both fixed. The collector dropped
+skipped names under a hashed member at a profile (red first on the
+real-directory property), and `is_profile` took any unit name. Planted on that
+property, dropping each of the six names inside a member fails it, as does
+removing `.fingerprint` or `build` from the containers; removing `deps` or
+`native` did not, and was taken to be harmless. It is not: under a target
+triple the collector then drops what that directory holds, and a group comes
+out without it. The property compared a group only with what lay under the
+roots it had listed. It now requires every written member to be listed, and
+removing any of the four fails it. The on-disk read witness now fails, not
+skips, on a hosted runner.
 
 `EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
 `requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
@@ -432,14 +515,20 @@ production 267, tests 165, documentation 5, configuration 3, 11 files.
 - `INV-confined` (M3): for generated trees, every member lies in a recognized
   position of the profile and group that lists it, no member belongs to two
   groups, and nothing under a nested target root is a member. Hypothesis over
-  `artefact_trees`, both layouts and mixed; events require each class of entry
-  to be drawn, and random data alone must find the planted faults (follow a
-  link, group an orphan, cross a nested root).
+  `artefact_trees`, both layouts and mixed; a second property over real
+  directories walks containers and skipped names inside members and compares
+  each group with an independent listing of its roots and requires every
+  written member to be listed; events require each class of entry to be drawn,
+  and random data alone must find the planted faults (follow a link, group an
+  orphan, cross a nested root).
 - `INV-manifest` (M3): a group's digest equals that of an independent `lstat`
-  listing of its members and descendants; changing the path, device, inode,
-  size, modification time, or change time of any one of them, or adding or
-  removing one, changes it. Planted faults: omit the descendants of a
-  directory; omit one field.
+  listing of its members and descendants; reading a fingerprint file leaves the
+  digest equal and moves last use (shown on records, and on disk after a
+  control read shows that the mount moves times); changing the type, path,
+  device, inode, size, modification time, or change time of any one of them, or
+  adding or removing one, changes it. Planted faults: omit the descendants of a
+  directory; omit one field; omit the entry count; take last use from the first
+  listing only.
 - `INV-last-use` (M3): for generated groups whose times are all old, making one
   source recent keeps the group. The source is drawn from: the `atime` or
   `mtime` of any fingerprint child; the `mtime` of the fingerprint directory,
@@ -497,6 +586,24 @@ New modules: `atime_mounts`, `artefact_collect`, `artefact_layout`,
 `bounded_reads`, `cargo_artefacts`, `fallback`, `fallback_survey`,
 `artefact_contracts`, `artefact_vocabulary` (four reason codes). No dependency
 is added.
+
+For 2.2.2, the first consumer:
+
+- `ArtefactCollector(target)`, given to `inventory_target`; it is the target's
+  listing;
+- `assemble(inventory, listing, now, policy, mounts)` (`EP-M4`) returns that
+  `TargetInventory` with its candidates, touching no budget;
+- `GroupBudget` (`EP-M4`) with `offer(inventory)` and `finish()`, apart from
+  assembly, so that a target removed whole takes no budget; the caller keeps at
+  most 512 groups for a reclaim unit before offering, and the run's 100,000 is
+  a backstop that keeps the oldest;
+- `TargetInventory`: `target`, `newest_mtime`, `unavailable`, `groups`
+  (candidates only), `preserved`, `preserved_groups` (counts by reason), and
+  `unusable_mounts` (mount point and reason, never in events);
+- `ArtefactGroup`: `target`, `profile`, `hash`, `layout`, `last_used`, `roots`,
+  `digest`, `entries`, `logical_bytes`, `links`;
+- groups of a profile with a missing or unlisted lock are preserved, and counted
+  under `guard-lock-missing` or `guard-lock-unlisted`.
 
 ## Artefacts and notes
 

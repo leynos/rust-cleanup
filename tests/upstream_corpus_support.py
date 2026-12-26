@@ -1,9 +1,8 @@
 """Build the corpus trees, select from them, and install the pinned cargo-sweep.
 
 ``docs/design/upstream-corpus.json`` records trees, what cargo-sweep 0.8.0
-selected from them, and what design §11.2 selects. The grouping here is a
-reading of that section for the corpus, not a specification: roadmap 2.1.2 runs
-the same data and replaces it.
+selected from them, and what design §11.2 selects, which the production
+grouping of :mod:`rust_cleanup.artefact_layout` gives.
 
 Run as a script to install the pinned cargo-sweep below ``build/``.
 """
@@ -15,6 +14,7 @@ import re
 import shutil
 import sys
 import tarfile
+import typing as typ
 import urllib.request
 from pathlib import Path, PurePosixPath
 
@@ -23,6 +23,15 @@ from checked_run import run_checked
 from cuprum import ExecutionContext, Program, ProgramCatalogue, ProjectSettings, sh
 
 from rust_cleanup import artefact_contracts as contracts
+from rust_cleanup.activity import inventory_target
+from rust_cleanup.artefact_collect import ArtefactCollector
+from rust_cleanup.artefact_layout import find_groups
+from rust_cleanup.artefact_manifest import manifest_of
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from rust_cleanup.artefact_contracts import Member
 
 ROOT = Path(__file__).parents[1]
 CORPUS = json.loads((ROOT / "docs/design/upstream-corpus.json").read_text("utf-8"))
@@ -36,10 +45,7 @@ CATALOGUE = ProgramCatalogue(
     projects=[ProjectSettings("upstream-corpus", (CARGO, SWEEP), (), ())]
 )
 app = cyclopts.App(help="Install the pinned cargo-sweep below build/.")
-_HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
-_UNIT = re.compile(r"[0-9a-fA-F]{16}")
 _WOULD_REMOVE = re.compile(r'Would remove: "(.+)"$', re.MULTILINE)
-_UNIT_ENTRIES = {"fingerprint", "out", "run"}
 
 
 def build_tree(tree: dict, project: Path, now: float) -> Path:
@@ -73,90 +79,42 @@ def build_tree(tree: dict, project: Path, now: float) -> Path:
     return target
 
 
-def _times(directory: Path) -> tuple[tuple[float, float], ...]:
-    """Read the times of a fingerprint directory's regular files.
-
-    Returns
-    -------
-    tuple[tuple[float, float], ...]
-        Access and modification time of each.
-    """
-    stats = [path.stat() for path in directory.iterdir() if path.is_file()]
-    return tuple((status.st_atime, status.st_mtime) for status in stats)
-
-
-def _legacy(profile: Path, now: float, policy: contracts.ArtefactPolicy) -> list[Path]:
-    """Select the members of the eligible legacy groups of a profile.
-
-    Returns
-    -------
-    list[Path]
-        The fingerprint directories and the entries sharing their hash.
-    """
-    groups: dict[str, list[Path]] = {}
-    for directory in profile.glob(".fingerprint/*"):
-        if match := _HASHED.fullmatch(directory.name):
-            groups.setdefault(match[1], []).append(directory)
-    selected = []
-    for unit_hash, directories in groups.items():
-        times = [_times(directory) for directory in directories]
-        use = contracts.UseEvidence(
-            tuple(pair for found in times for pair in found),
-            tuple(directory.stat().st_mtime for directory in directories),
-        )
-        if not all(times) or not contracts.is_artefact_eligible(use, now, policy):
-            continue
-        selected += directories
-        for container in ("build", "deps", "native", "."):
-            for entry in (profile / container).glob("*"):
-                match = _HASHED.fullmatch(entry.name)
-                if match and match[1] == unit_hash:
-                    selected.append(entry)
-    return selected
-
-
-def _per_unit(
-    profile: Path, now: float, policy: contracts.ArtefactPolicy
-) -> list[Path]:
-    """Select the eligible units of the per-unit layout.
-
-    Returns
-    -------
-    list[Path]
-        The unit directories.
-    """
-    selected = []
-    for unit in profile.glob("build/*/*"):
-        entries = {path.name for path in unit.iterdir()} if unit.is_dir() else set()
-        if not _UNIT.fullmatch(unit.name) or not entries <= _UNIT_ENTRIES:
-            continue
-        times = _times(unit / "fingerprint") if "fingerprint" in entries else ()
-        if not times:
-            continue
-        own = [unit, *(unit / name for name in entries)]
-        use = contracts.UseEvidence(times, tuple(path.stat().st_mtime for path in own))
-        if contracts.is_artefact_eligible(use, now, policy):
-            selected.append(unit)
-    return selected
-
-
 def select(target: Path, now: float) -> set[str]:
-    """Apply the production age rule to the groups design §11.2 recognizes.
+    """Walk a target once and select its old groups as production does.
 
     Returns
     -------
     set[str]
-        Selected entries, relative to the target.
+        The selected groups' top-level members, relative to the target.
+
+    Raises
+    ------
+    RuntimeError
+        If the target was not read whole, which selects nothing.
+    """
+    collector = ArtefactCollector(target)
+    inventory_target(target, collector)
+    if collector.device is None or collector.partial:
+        msg = f"{target} was not read whole"
+        raise RuntimeError(msg)
+    return selected_from(collector.device, collector.members, now)
+
+
+def selected_from(device: int, members: cabc.Iterable[Member], now: float) -> set[str]:
+    """Apply the production grouping and age rule to collected entries.
+
+    Returns
+    -------
+    set[str]
+        The selected groups' top-level members.
     """
     policy = contracts.ArtefactPolicy(stale_after_days=CORPUS["stale_after_days"])
-    selected = []
-    for profile in (*target.glob("*"), *target.glob("*/*")):
-        within = [profile, *profile.parents]
-        inner = within[: within.index(target)]
-        if any((path / ".rustc_info.json").exists() for path in inner):
-            continue
-        selected += _legacy(profile, now, policy) + _per_unit(profile, now, policy)
-    return {str(PurePosixPath(path.relative_to(target))) for path in selected}
+    return {
+        root
+        for listing in find_groups(device, members).listings
+        if contracts.is_artefact_eligible(manifest_of(listing).use, now, policy)
+        for root in listing.roots
+    }
 
 
 def upstream_select(project: Path, cargo: str) -> set[str]:

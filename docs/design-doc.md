@@ -835,6 +835,12 @@ not searched. Cargo explicitly treats intermediate layout as internal and
 permits a separate build directory; supporting that separate tree is
 deferred.[^cargo-layout]
 
+A group is planned only when every place its members can lie was read: a `deps`,
+`build`, or `native` that is a link, on another device, or a nested target
+root keeps every legacy group of its profile, with that reason, and such a
+`.fingerprint` yields none, while per-unit groups, which lie only under
+`build`, are affected only by it.
+
 ### 11.3. Retention policy and proposed configuration
 
 The artefact age limit is a positive whole number of days, `2d` by default, the
@@ -916,17 +922,23 @@ admitted through the partial-output fallback is also surveyed, and listed
 again, to decide whether it is build output at all; that survey is part of
 discovery and is not planning.
 
-Retain compact group manifests and top-level member records, not arbitrary file
-contents or a second serialized cache. Directory members need a streaming
-metadata manifest so changed descendants can invalidate their planned removal.
-Unknown files contribute to whole-target activity but need not become artefact
-records. Memory should scale with groups and necessary member metadata rather
-than retaining a second copy of every directory tree.
+Retain each group's manifest as a digest with its top-level members, not member
+records, file contents, or a second serialized cache. The manifest records
+every member's and descendant's identity: type, device, inode, size,
+modification time, and change time. Before removal the group is listed again,
+the digest must be equal, last use is computed again, and each member of that
+listing is checked immediately before its unlink. A group whose last use has
+moved, or that no longer passes the age limit, is kept, even with an equal
+digest: the digest holds no access time, so a build that only reads a group
+would otherwise go unseen. Unknown files contribute to whole-target activity
+but need not become artefact records. Memory should scale with groups and
+necessary member metadata rather than retaining a second copy of every
+directory tree.
 
 | Boundary                       | Responsibility and reuse rule                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `TargetInventory`              | One target's whole-activity result, supported profiles, evidence completeness, and group snapshots.                |
-| `ArtefactGroup`                | Target identity, relative profile, hash, last use, output members, fingerprint members, and revalidation manifest. |
+| `ArtefactGroup`                | Target identity, relative profile, hash, last use, top-level members, link groups, and the manifest digest.        |
 | Operation plan                 | Tagged whole-target or artefact-group operations, with filesystem identity and deterministic ordering.             |
 | Profile mutation guard         | An acquired profile guard: the supported Cargo lock set, released after the group attempt; not a build-tree lease. |
 | Existing sweep and usage ports | Own invocation, pressure mode, recovery, and state saving for both strategies.                                     |
