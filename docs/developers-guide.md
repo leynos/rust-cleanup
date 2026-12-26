@@ -262,6 +262,11 @@ Tests script the ports instead of patching module attributes.
   `tests/legacy_activity.py` is a frozen copy of the earlier walk, kept until
   roadmap 2.1.2 is merged. It shares `entered_directories` and the marker name
   with production.
+- `runs_within` (`running_programs.py`) says whether a process's executable
+  lies below a directory, under ADR 001 A5. Nothing calls it yet;
+  `tests/test_unreached_modules.py` follows the imports of every console entry
+  point and fails if one reaches it. Name there each module built ahead of its
+  first caller.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
