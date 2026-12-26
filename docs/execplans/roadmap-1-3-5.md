@@ -98,7 +98,8 @@ near 780 lines.
   not a target, and are applied after planning.
 - Risk: most generated targets are protected at planning and nothing is
   deleted. Severity: medium. Likelihood: high. Mitigation: facts default to
-  unremarkable and a history begins with stale targets on both filesystems.
+  unremarkable and a history begins with targets just past a cutoff on both
+  filesystems.
 - Risk: the coverage floor fails by chance. Severity: medium. Likelihood: low.
   Mitigation: record which classes each of at least 200 rounds misses and set
   the round limit so the bound on a run missing any of them is below one in a
@@ -187,6 +188,13 @@ near 780 lines.
   reread by both properties, the narrow reversal by its named history every
   time and by random sweeps in none of these five (two of five in an earlier
   set). 1,631 net test lines.
+- [x] (2026-12-26) The third assessment on the pull request: the two targets of
+  the named histories had one activity time, so their order was a tie broken by
+  path; the second is now newer. The fault table gained the planner's and the
+  reclaimer's faults of D4. The plan was read once against the code. Run times
+  on the final code, five runs at a load of 33 to 50: one sweep 1.9 to 5.9
+  seconds (median 2.3), machine 2.0 to 7.2 seconds (median 4.1). 1,640 net test
+  lines.
 
 ## Surprises & discoveries
 
@@ -309,7 +317,7 @@ near 780 lines.
 
 One property searches single sweeps whose facts change between planning and
 removal, and one state machine searches histories of sweeps. No production
-defect was found. Against the constraints at the end: 1,631 net test lines of
+defect was found. Against the constraints at the end: 1,640 net test lines of
 1,650, 2 lines of configuration of 4, 12 files, documentation within 40 lines,
 and no change under `rust_cleanup/`.
 
@@ -390,31 +398,35 @@ The ports read the world, so a change to the world is what the sweep sees next.
 
 State machine rules:
 
-1. `set_up`: draw a valid configuration and put two or three stale targets on
-   each filesystem.
+1. `set_up`: draw a valid configuration and put two or three targets
+   just past a cutoff on each filesystem.
 2. `add_target`: up to the limit of four.
 3. `change_fact`: change one fact of one target, or lift all that protect it.
 4. `pass_time`: advance the clock past or short of a cutoff.
 5. `sweep`: draw whether it is a dry run, each filesystem's first reading
    (which may fail) and later readings (which may fail), and two to six
    interruptions, each a fact change at a position in a plan, applied after
-   planning or after the deletion attempt before that position.
+   planning or after the deletion attempt before that position. Before drawing
+   them the rule tops each filesystem up to two unprotected targets, where
+   there is room, so that a sweep has work.
 
-Bounds: 2 filesystems, 4 targets each, 20 steps a history, 50 histories, two to
-six interruptions a sweep, readings from 0 to 100 or failed. The one-sweep
-property uses the same world and `sweep`, with targets and facts drawn at once
-and 200 examples.
+Bounds: 2 filesystems, 4 targets each, 20 steps a history, 50 histories a round
+and up to 18 rounds, two to six interruptions a sweep, readings from 0 to 100
+or failed. The one-sweep property uses the same world and `sweep`, with two to
+four targets on each filesystem, their facts drawn at once, 200 examples a
+round and up to 8 rounds.
 
 ### How the model stays independent
 
 Two separate judges are used.
 
 The first judge looks only at the world at the instant a port is called, and
-uses no reference walk. The recording deleter fails the test unless: the sweep
-is not a dry run; the lease is held by the sweep; the target has no protective
-fact; its activity is what planning saw and is older than the cutoff; and no
-reading taken for this filesystem in this sweep has failed or been strictly
-below the watermark. The lease port records that every lease taken is released.
+uses no reference walk. The recording deleter puts a violation on the record,
+which the test asserts is empty, unless: the sweep is not a dry run; the lease
+is held by the sweep; the target has no protective fact; its activity is what
+planning saw and is older than the cutoff; and no reading taken for this
+filesystem in this sweep has failed or been strictly below the watermark. The
+lease port records that every lease taken is released.
 
 The second judge, `history_rules.py`, predicts the whole outcome from design
 sections 5, 6, 8 and 12 and the users' guide: the mode (by `latched_mode` over
@@ -437,8 +449,9 @@ no production reason constant.
   do not alter the other's outcome. This follows from `INV-complete`, whose
   rules take one filesystem at a time.
 
-`INV-account` is checked in the test itself from the sweep's own records, so it
-holds even if the second judge is wrong.
+`INV-account` is checked by `history_rules._account` from the sweep's own
+records and the ports' calls, without the prediction, so it holds even if the
+prediction is wrong.
 
 Methods: `INV-safe`, `INV-complete`, `INV-account` and `INV-state` by the
 one-sweep property in `tests/test_sweep_interruptions.py` and by the machine in
@@ -446,8 +459,9 @@ one-sweep property in `tests/test_sweep_interruptions.py` and by the machine in
 
 ### Proof that histories are not empty
 
-By construction: a history starts with stale targets on both filesystems, facts
-start unremarkable, and interruptions name positions in an existing plan.
+By construction: a history starts with targets just past a cutoff on both
+filesystems, facts start unremarkable, and interruptions name positions in an
+existing plan.
 
 By a floor that can fail: the machine test counts classes across all its
 histories and asserts after the run that each occurred. A run that never
@@ -455,7 +469,7 @@ reached a class fails, whatever else passed. `hypothesis.event` records the
 same labels for the statistics. The classes are:
 
 - a deletion; a stop at recovery with candidates left;
-- each protective fact present at planning;
+- each reason for which planning keeps a target;
 - each protective fact arising after planning (build, lock, lease, activity,
   replaced path, evidence, scope, mount);
 - a failed deletion followed by another attempt, and one after which recovery
@@ -481,34 +495,47 @@ from an earlier sweep:
 The one-sweep property asserts the same floor for the classes that need no
 history.
 
-### Planted faults, found from random data alone
+### Planted faults
 
 Each is planted in a copy of the tree under the scratch directory, run five
-times, and must be caught five times; an unfaulted copy must pass. The first
-table's faults are found by the generated properties alone, with no named
-history. A survivor means the generator is strengthened or the gap is reported,
-not that the fault is dropped from the list.
+times, and must be caught five times; an unfaulted copy must pass. All but the
+reversed-attempts fault are found by the generated properties alone, with no
+named history. A survivor means the generator is strengthened or the gap is
+reported, not that the fault is dropped from the list.
 
-| Fault                                                        | Property  |
-| ------------------------------------------------------------ | --------- |
-| the pass goes on after recovery                              | both      |
-| a failed deletion is not followed by a reread                | both      |
-| a failed deletion ends the pass                              | both      |
-| a failed reread does not stop the pass                       | both      |
-| each of the seven pre-deletion checks removed, one at a time | one-sweep |
-| an unknown lease is treated as acquired                      | one-sweep |
-| the lease is released before the deletion                    | one-sweep |
-| planning ignores the lock probe; planning ignores builds     | one-sweep |
-| an unmeasurable filesystem's candidates are planned          | one-sweep |
-| a failed reread still saves the mode                         | machine   |
-| a dry run saves the mode                                     | both      |
-| the saved mode is ignored on the next sweep                  | machine   |
-| a dry run deletes                                            | one-sweep |
+| Planted fault                                                | Caught by     |
+| ------------------------------------------------------------ | ------------- |
+| the pass goes on after recovery                              | both          |
+| a failed deletion is not followed by a reread                | both          |
+| a failed deletion ends the pass                              | both          |
+| a failed reread does not stop the pass                       | both          |
+| each of the seven pre-deletion checks removed, one at a time | single sweeps |
+| an unknown lease is treated as acquired                      | single sweeps |
+| the lease is released before the deletion                    | single sweeps |
+| planning ignores the lock probe; planning ignores builds     | single sweeps |
+| an unmeasurable filesystem's candidates are planned          | single sweeps |
+| the planner alters a candidate's activity, two ways          | single sweeps |
+| the reclaimer reports a removal it did not make              | single sweeps |
+| a dry run deletes                                            | single sweeps |
+| a dry run saves its mode                                     | both          |
+| a failed reread still saves the mode                         | histories     |
+| the saved mode is ignored on the next sweep                  | histories     |
+| attempts reversed when the older of two removals fails       | a fixed sweep |
+| an extra reread that fails in normal mode                    | both          |
 
-Two faults came from the first assessment. An extra reread that fails in normal
-mode is caught by both properties. Attempts reversed when the older of two
-removals fails is narrow: a named history catches it, random sweeps only
-sometimes.
+"Single sweeps" is the one-sweep property and "histories" the machine: 21
+faults are planted against the first and 7 against the second. The last two
+rows came from the first assessment and are counted apart from those. An extra
+reread that fails in normal mode is caught by both properties. Attempts
+reversed when the older of two removals fails is narrow: a named history
+catches it, random sweeps only sometimes.
+
+Each named history was also run alone, five times, against the fault its name
+is about: the build check removed (`late-build`), a failure ending the pass
+(`failed-removal`), a failed reread not stopping it (`failed-reread`), the pass
+going on after recovery (`recovery`), the reversed attempts
+(`normal-older-fails`) and the extra normal-mode reread (`normal-no-reread`).
+Each failed five times out of five, after the unfaulted copy passed.
 
 ### Gaps of task 1.3.3 this closes, and those it leaves
 
@@ -550,8 +577,9 @@ The existing 1.3.3 tests must pass unchanged.
 `EP-M2`: add `tests/test_sweep_histories.py`. Measure class frequencies, set
 the example count, plant the remaining faults.
 
-`EP-M3`: one row in the design section 9 table, a paragraph in the developers'
-guide, the roadmap checkbox, the inventory rows and every gate.
+`EP-M3`: the design section 9 table (one row added, two updated), a paragraph
+in the developers' guide, the roadmap checkbox, the inventory rows and every
+gate.
 
 Production code is not changed, so there is no failing-first stage in the usual
 sense: the red step for each property is its planted fault. Each milestone ends
@@ -577,8 +605,8 @@ above. Every class meets its floor.
 
 ## Dependencies on other tasks
 
-From 1.3.3 (below this branch): `tests/planner_doubles.py`,
-`tests/pressure_strategies.py` and `tests/deletion_support.py`.
+From 1.3.3 (below this branch): `tests/planner_doubles.py` and
+`tests/pressure_strategies.py`.
 
 From 1.3.4: no code and no fixture. Its properties cover configuration, state
 decoding and telemetry, which no history here touches, and its one production
@@ -618,3 +646,5 @@ is test support.
 ## Revision note
 
 - 2026-12-25: first draft.
+- 2026-12-26: brought into line with the code and the pull request's
+  description after the third assessment.
