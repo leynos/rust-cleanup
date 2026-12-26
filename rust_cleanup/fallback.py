@@ -330,10 +330,11 @@ def fallback_check(path: Path) -> str | None:
     >>> fallback_check(Path("/nonexistent/candidate"))
     'fallback-unreadable'
     """
-    from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
+    # Deferred: this module stays value-only.
+    from rust_cleanup import bounded_reads, fallback_survey
 
-    # This record-free default keeps no notice of a renewed access time.
-    return decline(fallback_survey.survey(path, on_atime_renewed=lambda: None))
+    # This record-free default reports nothing about its reads.
+    return decline(fallback_survey.survey(path, notices=bounded_reads.DISCARD))
 
 
 def veto_token(path: Path) -> str | None:

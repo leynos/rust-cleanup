@@ -589,14 +589,13 @@ Tests script the ports instead of patching module attributes.
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
 tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
 (`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
-plans must both use it, so add no other. A dry run uses
-them for its preview; nothing removes a group.
-`activity.partial_inventory` translates a whole-target inspection into an
-inventory without groups, so the contracts do not depend on the adapter.
-`tests/test_combined_contracts.py` fails when the contract cases disagree with
-the code, and `tests/test_combined_design.py` when the proposed policy file or
-design §11 does, so change them together. `tests/test_combined_properties.py`
-holds the rules over generated inputs.
+plans must both use it, so add no other. A dry run uses them for its preview;
+nothing removes a group. `activity.partial_inventory` translates a whole-target
+inspection into an inventory without groups, so the contracts do not depend on
+the adapter. `tests/test_combined_contracts.py` fails when the contract cases
+disagree with the code, and `tests/test_combined_design.py` when the proposed
+policy file or design §11 does, so change them together.
+`tests/test_combined_properties.py` holds the rules over generated inputs.
 
 Grouping is in six modules, which the dry-run preview calls.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
@@ -754,17 +753,20 @@ cmd-mox; the witnesses run the real tools.
   tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`, through
   `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
-  `on_atime_renewed` and then retry without the flag, so the notice says that a
-  plain open was needed, not that the read succeeded. Giving
-  `bounded_reads.read_prefix` that callback selects this open; without one it
-  opens plainly. `cargo_artefacts.has_fingerprint_record`,
+  `on_atime_renewed` and then retry without the flag, so that notice says that
+  a plain open was needed, not that the read succeeded. A record that cannot be
+  opened or read for any other reason is passed to `ReadNotices.unread`, and
+  the target then needs its other evidence. Giving `bounded_reads.read_prefix` a
+  `ReadNotices` selects this open; without one it opens plainly and reports
+  nothing. `cargo_artefacts.has_fingerprint_record`,
   `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
-  so every caller says what it does with the notice.
-  `fallback_survey.checker_for` passes the same notice on as `on_normal_read`,
-  with the target's path; the sweep collects those paths for the preview. Any
-  other open error leaves the record unread, so the target needs its other
-  evidence. `tests/test_fallback_noatime.py` covers it, and fails rather than
-  skips on a GitHub runner where access times do not move.
+  and a caller with nothing to report passes `bounded_reads.DISCARD`.
+  `fallback_survey.checker_for` requires `on_normal_read`, given the target's
+  path, and `on_unread_record`, given the target and the record. The sweep
+  collects the first for the preview and gives the second to `UnreadEvidence`,
+  which warns once for each target when the sweep ends.
+  `tests/test_fallback_noatime.py` covers it, and fails rather than skips on a
+  GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.

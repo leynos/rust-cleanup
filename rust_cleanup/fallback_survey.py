@@ -25,7 +25,7 @@ import stat
 import typing as typ
 
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.bounded_reads import Entry, scan_entries
+from rust_cleanup.bounded_reads import DISCARD, Entry, ReadNotices, scan_entries
 from rust_cleanup.fallback import (
     GIT_IGNORED,
     FallbackObservation,
@@ -74,7 +74,7 @@ class _Survey:
     unreadable: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
-    on_atime_renewed: cabc.Callable[[], object] = dataclasses.field(kw_only=True)
+    notices: ReadNotices = dataclasses.field(kw_only=True)
 
     @property
     def vetoed(self) -> bool:
@@ -118,9 +118,7 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
         return
     try:
         survey.families.update(
-            cargo_artefacts.profile_families(
-                directory, on_atime_renewed=survey.on_atime_renewed
-            )
+            cargo_artefacts.profile_families(directory, notices=survey.notices)
         )
     except OSError:
         survey.unreadable = True
@@ -270,7 +268,7 @@ def survey(
     *,
     ownership: GitOwnership | None = None,
     records: ProvenanceStore | None = None,
-    on_atime_renewed: cabc.Callable[[], object],
+    notices: ReadNotices,
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
@@ -283,8 +281,9 @@ def survey(
     records : ProvenanceStore | None, default=None
         Provenance store consulted for a revalidated record, or ``None`` when
         no record may supplement the live evidence.
-    on_atime_renewed : collections.abc.Callable[[], object]
-        Called for each fingerprint record that needed a plain open.
+    notices : ReadNotices
+        Told of each fingerprint record that needed a plain open, or went
+        unread.
 
     Returns
     -------
@@ -294,11 +293,12 @@ def survey(
 
     Examples
     --------
-    >>> observation = survey(Path("/nonexistent/candidate"), on_atime_renewed=list)
+    >>> from pathlib import Path
+    >>> observation = survey(Path("/nonexistent/candidate"), notices=DISCARD)
     >>> observation.git
     'absent'
     """
-    accumulator = _Survey(on_atime_renewed=on_atime_renewed)
+    accumulator = _Survey(notices=notices)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
@@ -323,6 +323,7 @@ def checker_for(
     store: ProvenanceStore | None,
     *,
     on_normal_read: cabc.Callable[[Path], object],
+    on_unread_record: cabc.Callable[[Path, Path], object],
 ) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 
@@ -338,6 +339,9 @@ def checker_for(
         Given a candidate when one of its records needed a plain open, which
         can renew its access time, so that its age evidence can be reported as
         unavailable.
+    on_unread_record : collections.abc.Callable[[Path, Path], object]
+        Given a candidate and a record of it that could not be read, for a
+        reason other than a refused ``O_NOATIME``.
 
     Returns
     -------
@@ -353,8 +357,11 @@ def checker_for(
         str | None
             ``None`` when accepted, otherwise the decline token.
         """
-        renewed = functools.partial(on_normal_read, path)
-        return decline(survey(path, records=store, on_atime_renewed=renewed))
+        notices = ReadNotices(
+            renewed=functools.partial(on_normal_read, path),
+            unread=functools.partial(on_unread_record, path),
+        )
+        return decline(survey(path, records=store, notices=notices))
 
     return check
 
@@ -374,8 +381,8 @@ def structural_veto(path: Path) -> str | None:
     str | None
         The veto token, or ``None`` when no structural veto applies.
     """
-    # A veto is not age evidence, so a renewal here is not reported.
-    accumulator = _Survey(on_atime_renewed=lambda: None)
+    # A veto is not age evidence, so nothing about the reads is reported.
+    accumulator = _Survey(notices=DISCARD)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)

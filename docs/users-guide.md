@@ -264,8 +264,12 @@ refuses that, because another user owns the file, the record is read normally
 and its access time can change. A filesystem that ignores the request behaves
 the same. Reading the other two families can still change access times. Whole
 targets are not aged by access time, so none of this changes when one is
-removed. A record that cannot be opened for any other reason gives no evidence.
-No report shows either case yet.
+removed. A dry run's preview counts a target whose record was read normally as
+not examined.
+
+A record that cannot be opened or read for any other reason gives no evidence,
+which can only stop its target being admitted. Each sweep then warns on
+standard error, once for each such target, naming it and counting the records.
 
 A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see
