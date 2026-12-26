@@ -114,7 +114,8 @@ A claim therefore counts only after `make spread-contracts` has confirmed it at
 every size in `scripts/spread_contracts.py`: 6 to 82 variables in steps of
 four, and 67, 79, 83 and 87, made up with variables that nothing reads. Name
 claims to search only those, as in
-`make spread-contracts CLAIM=pressure_contracts.critical_is_held`. It runs at
+`make spread-contracts CLAIM=pressure_contracts.critical_is_held`, which passes
+`--claim`; like the runner, the script reads no `INPUT_` variables. It runs at
 most four searches at once and stops each claim at its first failure. Repeated
 runs in one environment are one sample. Do this when a claim, the code under it
 or a pinned tool changes; it is not a gate and no workflow runs it. A claim

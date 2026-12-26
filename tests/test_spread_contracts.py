@@ -65,7 +65,8 @@ def _search(
         assert "CALLERS_OWN" not in invocation.env, "the caller's variable got in"
         fails = len(invocation.env) == fails_at
         message = said if fails else "info: Confirmed over all paths."
-        return f"{harness.path}:3: {message}\n", "", 0
+        # A healthy CrossHair exits 1 for a counterexample and 0 otherwise.
+        return f"{harness.path}:3: {message}\n", "", int(": error:" in f": {message}")
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
@@ -128,3 +129,29 @@ def test_a_run_that_searched_nothing_is_not_verified(
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert "no claim chosen" in capsys.readouterr().err, "nothing was said"
+
+
+def test_the_command_takes_no_claim_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An inherited variable must not narrow what is qualified."""
+    monkeypatch.setitem(os.environ, "INPUT_CLAIM", "solo.one")
+    asked: list[list[str] | None] = []
+
+    def note(_harnesses: object, claims: list[str] | None) -> spread.runner.Outcome:
+        """Record the choice of claims.
+
+        Returns
+        -------
+        spread.runner.Outcome
+            A clean result.
+        """
+        asked.append(claims)
+        return spread.runner.Outcome(report_reader.VERIFIED, ())
+
+    monkeypatch.setattr(spread, "spread", note)
+    for arguments in ([], ["--claim", "solo.one"]):
+        with pytest.raises(SystemExit):
+            spread.app(arguments)
+
+    assert asked == [None, ["solo.one"]], asked
