@@ -55,8 +55,8 @@ replayed onto. Count with
 `git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
 additions minus deletions.
 
-- Test code: more than 1,620 net lines (raised from 1,300; D7, D10, D12,
-  D13).
+- Test code: more than 1,650 net lines (raised from 1,300; D7, D10, D12,
+  D13, D15).
 - Files: more than 11, or 12 with `pressure_strategies.py` (D14).
 - Documentation: more than 40 net lines.
 - Production code or lock file: any change. Configuration: more than 4 lines,
@@ -174,6 +174,19 @@ near 780 lines.
   each. The 1.3.3 properties that use the moved drawing draw the same 2,000
   configurations in the same order as before, and all their planted faults
   failed them again, five runs out of five. 1,620 net test lines.
+- [x] (2026-12-26) The second assessment on the pull request: the replaced-path
+  class counted a target replaced before any sweep saw it. It now needs an
+  earlier sweep to have seen the path with a lower inode, and the
+  kept-then-removed class needs the same inode in both sweeps. The sweep kept
+  critical by a saved mode must now have selected a target its reading alone
+  would not. The machine runs up to 18 rounds (D15). Measured again over 216
+  rounds, 28 classes: worst missed by 69; bound 1.6e-7.
+- [x] (2026-12-26) On the final code all 21 one-sweep and 7 machine faults
+  failed five runs out of five, each by a judge and none by a missing class.
+  The two faults from the first assessment failed five out of five: the extra
+  reread by both properties, the narrow reversal by its named history every
+  time and by random sweeps in none of these five (two of five in an earlier
+  set). 1,631 net test lines.
 
 ## Surprises & discoveries
 
@@ -205,7 +218,8 @@ near 780 lines.
 - (2026-12-26) At a load average of about 33 the machine test took between 1.4
   and 5.4 seconds over six runs, because the number of rounds needed varies.
   One run in six was over the 5-second line under `Tolerances`. Halving the
-  examples of a round would only add rounds, so it is left and reported.
+  examples of a round would only add rounds, so it was left and reported; see
+  D13.
 
 - (2026-12-26) At a load average of about 90, one fault run failed on
   Hypothesis's `too_slow` health check after a single input took 135 seconds to
@@ -265,6 +279,11 @@ near 780 lines.
   neither judge reads those lists: they read the facts as the sweep started and
   the ports' own record, which production is never given.
 
+- D15 (2026-12-26): the stronger kept-critical class is taken, since the bound
+  stays under one in a million with 18 rounds. At 12 it was 3e-5. A round stops
+  the loop once the floor is complete, usually after two or three, so the limit
+  costs nothing on a passing run. The desk raised the test limit to 1,650.
+
 - D13 (2026-12-26): after the plan assessment the desk raised the test limit
   to 1,620 and accepted 10 seconds under load for a new test.
 - D14 (2026-12-26): building configurations in memory copied the drawing in
@@ -290,8 +309,8 @@ near 780 lines.
 
 One property searches single sweeps whose facts change between planning and
 removal, and one state machine searches histories of sweeps. No production
-defect was found. Against the constraints at the end: 1,620 net test lines of
-1,620, 2 lines of configuration of 4, 12 files, documentation within 40 lines,
+defect was found. Against the constraints at the end: 1,631 net test lines of
+1,650, 2 lines of configuration of 4, 12 files, documentation within 40 lines,
 and no change under `rust_cleanup/`.
 
 The estimate of 1,030 test lines was low by nearly half; the two judges and the
@@ -374,10 +393,10 @@ State machine rules:
 1. `set_up`: draw a valid configuration and put two or three stale targets on
    each filesystem.
 2. `add_target`: up to the limit of four.
-3. `change_fact`: set or lift one fact of one target.
+3. `change_fact`: change one fact of one target, or lift all that protect it.
 4. `pass_time`: advance the clock past or short of a cutoff.
 5. `sweep`: draw whether it is a dry run, each filesystem's first reading
-   (which may fail) and later readings (which may fail), and up to four
+   (which may fail) and later readings (which may fail), and two to six
    interruptions, each a fact change at a position in a plan, applied after
    planning or after the deletion attempt before that position.
 
@@ -441,10 +460,23 @@ same labels for the statistics. The classes are:
   replaced path, evidence, scope, mount);
 - a failed deletion followed by another attempt, and one after which recovery
   was observed;
-- a failed reread; a failed first reading;
-- a dry run followed by a real sweep; a saved mode that alone kept a later
-  sweep critical;
+- a failed reread; a failed first reading; a dry run that planned a removal;
 - two filesystems ending one sweep differently.
+
+The machine adds six that no single sweep can show. Each needs the thing named
+from an earlier sweep:
+
+- a dry run followed by a real sweep;
+- a saved mode that alone kept a later sweep critical, and made it select a
+  target its own reading would not;
+- a mode held from earlier readings that removed such a target;
+- a failed reading, then a sweep that used the mode saved before it to select
+  such a target;
+- a target kept by a real sweep and removed by a later one, at the same path and
+  inode;
+- a path an earlier sweep saw, replaced and then removed as the new target. A
+  dry run counts as having seen it, since it examines the target as a real
+  sweep does; nothing about a path is carried between sweeps either way.
 
 The one-sweep property asserts the same floor for the classes that need no
 history.
@@ -452,8 +484,9 @@ history.
 ### Planted faults, found from random data alone
 
 Each is planted in a copy of the tree under the scratch directory, run five
-times with no `@example`, and must be caught five times; an unfaulted copy must
-pass. A survivor means the generator is strengthened or the gap is reported,
+times, and must be caught five times; an unfaulted copy must pass. The first
+table's faults are found by the generated properties alone, with no named
+history. A survivor means the generator is strengthened or the gap is reported,
 not that the fault is dropped from the list.
 
 | Fault                                                        | Property  |
@@ -468,9 +501,14 @@ not that the fault is dropped from the list.
 | planning ignores the lock probe; planning ignores builds     | one-sweep |
 | an unmeasurable filesystem's candidates are planned          | one-sweep |
 | a failed reread still saves the mode                         | machine   |
-| a dry run saves the mode                                     | machine   |
+| a dry run saves the mode                                     | both      |
 | the saved mode is ignored on the next sweep                  | machine   |
-| a dry run deletes; a dry run saves its mode                  | one-sweep |
+| a dry run deletes                                            | one-sweep |
+
+Two faults came from the first assessment. An extra reread that fails in normal
+mode is caught by both properties. Attempts reversed when the older of two
+removals fails is narrow: a named history catches it, random sweeps only
+sometimes.
 
 ### Gaps of task 1.3.3 this closes, and those it leaves
 
@@ -496,9 +534,9 @@ concurrent sweeps, and the orchestrator's own ordering.
 Every history is in memory, with `deadline=None`. Task 1.3.3's in-memory
 properties took under 1 second each on a quiet machine and under 2 seconds at a
 load of about 30 on 32 processors, for up to 300 examples of up to four sweeps.
-The machine here has at most 50 histories of 20 steps. Each new test must take
-typically under 5 seconds and never over 10, measured with `--durations` at a
-load of at least 30, which leaves three times that before the 30-second
+Each round of the machine here has 50 histories of 20 steps. Each new test must
+take typically under 5 seconds and never over 10, measured with `--durations`
+at a load of at least 30, which leaves three times that before the 30-second
 timeout; the load observed while planning reached 63. No health check is
 suppressed; if one trips, the generator is made cheaper.
 
@@ -549,8 +587,7 @@ needs that order when the branch is replayed, and may be implemented before
 1.3.4 finishes. From 1.3.2: nothing.
 
 If task 1.3.1's `docs/verification-inventory.md` is below this branch at
-replay, add a row for each new `@given` function and one for the state machine,
-which is not a `@given` function and so would otherwise be missed.
+replay, add the row and the prose under `Outcomes & retrospective`.
 
 ## Overlap with roadmap 2.1.1
 

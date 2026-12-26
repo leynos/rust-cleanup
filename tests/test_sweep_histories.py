@@ -8,11 +8,12 @@ every sweep; time only moves on, and the interleavings are modelled ones.
 **The coverage floor.** The test fails if any class in ``FLOOR`` was never
 reached across all its histories, counted from what each sweep recorded.
 
-The test runs up to twelve rounds of 50 histories of 20 steps, stopping at the
-first that completes the floor. Over 228 rounds, with a joint 95% upper limit
-on each class's miss rate and rounds taken as independent, the chance that a
-whole run misses any class is under 5e-7. A lower round limit, example or step
-count, or a changed rule, strategy or floor, needs that measurement again.
+The test runs up to eighteen rounds of 50 histories of 20 steps, stopping at
+the first that completes the floor. Over 216 rounds, with a joint 95% upper
+limit on each class's miss rate and rounds taken as independent, the chance
+that a whole run misses any class is under 2e-7. A lower round limit, example
+or step count, or a changed rule, strategy or floor, needs that measurement
+again.
 """
 
 import typing as typ
@@ -55,7 +56,7 @@ FLOOR = SWEEP_FLOOR | {
     _KEPT_THEN_REMOVED,
     _REPLACED_REMOVED,
 }
-_ROUNDS = 12
+_ROUNDS = 18
 _PER_FILESYSTEM = 4
 _CHANGE = st.one_of(
     histories.CHANGES, st.just("lift"), st.just("replaced"), st.just("unreadable")
@@ -73,7 +74,9 @@ class _Histories(RuleBasedStateMachine):
         super().__init__()
         self.made = 0
         self.after_dry_run = False
-        self.kept: set[Path] = set()
+        # Each incarnation, a path and its inode, that a real sweep left.
+        self.kept: set[tuple[Path, int]] = set()
+        self.first_seen: dict[Path, int] = {}
         self.unread: dict[int, Mode] = {}
         self.model: world.World
 
@@ -177,7 +180,7 @@ class _Histories(RuleBasedStateMachine):
             event(label)
 
     def _history_classes(self, record: facts_of.Record) -> set[str]:
-        """Name what this sweep owes to earlier ones, by their readings.
+        """Name what this sweep owes to earlier ones.
 
         Returns
         -------
@@ -185,14 +188,22 @@ class _Histories(RuleBasedStateMachine):
             Labels drawn from ``FLOOR``.
         """
         removed = {path for path, done in record.calls if done}
+        gone = {(path, record.before[path].inode) for path in removed}
+        # A dry run observes a target as well as a real sweep does.
+        replaced = any(self.first_seen.get(path, inode) < inode for path, inode in gone)
         happened = [
-            (_KEPT_THEN_REMOVED, not self.kept.isdisjoint(removed)),
-            (_REPLACED_REMOVED, any(record.before[p].inode > 1 for p in removed)),
+            (_KEPT_THEN_REMOVED, not self.kept.isdisjoint(gone)),
+            (_REPLACED_REMOVED, replaced),
         ]
+        for path, facts in record.before.items():
+            self.first_seen.setdefault(path, facts.inode)
         for number, found in record.diagnostics.items():
             if not record.script.dry_run:
-                self.kept.update(item.path for item in found.protected_details)
-                self.kept.update(record.offered)
+                left = [item.path for item in found.protected_details]
+                self.kept.update(
+                    (path, record.before[path].inode)
+                    for path in (*left, *record.offered)
+                )
             happened += self._latch_classes(record, number, removed)
         return {label for label, true in happened if true}
 
@@ -228,7 +239,7 @@ class _Histories(RuleBasedStateMachine):
         }
         after = found.previous_mode is saved is not Mode.NORMAL
         return [
-            (_KEPT_CRITICAL, alone is not mode is Mode.CRITICAL),
+            (_KEPT_CRITICAL, mode is Mode.CRITICAL and bool(widened)),
             (_AFTER_FAILURE, after and bool(widened)),
             (_LATCH_REMOVED, not widened.isdisjoint(removed)),
         ]
