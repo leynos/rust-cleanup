@@ -298,6 +298,12 @@ Conditions of the approval:
   `CACHEDIR_TAG` with production. `rust_cleanup/holding.py` is therefore not to
   be changed in 2.1.1; a need to change it stops the work.
 
+- D15 (2026-12-26). After the replay, against `4945bff`: production 166, tests
+  1,009 (limit 1,000), documentation 29 (limit 60), 18 files (limit 17). The
+  read-through's named example adds the lines, and the eighteenth file is
+  `docs/verification-inventory.md`, which a test now requires to list each
+  property. Awaiting the desk's ruling.
+
 ## Surprises after `EP-M2`
 
 - (2026-12-26) One full `make test` run failed: a workload-baseline test hit the
