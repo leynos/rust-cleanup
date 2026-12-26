@@ -108,7 +108,8 @@ def _plan(case: _Case, targets: list[TargetCandidate]) -> FilesystemPlan:
     if case.previous is not None:
         store.set_mode(memory.FILESYSTEM, case.previous)
     ports = memory.MemorySweep(case.config, store, lambda _path: case.usage)
-    return ports.planner().plan(memory.FILESYSTEM, targets)
+    # A copy, so that a planner altering its input cannot alter the case too.
+    return ports.planner().plan(memory.FILESYSTEM, list(targets))
 
 
 @example(case=_WITNESS)
