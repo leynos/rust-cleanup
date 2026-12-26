@@ -443,8 +443,8 @@ kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
 400 bytes retained (`tracemalloc`, 20,000 members). Net lines after review:
 production 786 against 820, tests 895, documentation 15, configuration 1, 18
-files against 17. The excess is docstrings
-and examples over the public names of three new modules.
+files against 17. The excess is docstrings and examples over the public names
+of three new modules.
 
 Review of `EP-M3` then found two defects, both fixed. The collector dropped
 skipped names under a hashed member at a profile (red first on the
