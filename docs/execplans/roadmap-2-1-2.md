@@ -404,6 +404,12 @@ Proposed, for approval.
 - (2026-12-26) `EP-M3`'s production limit is 820, covering the review fixes.
   A directory under a hashed name stays with its hash whatever it is called,
   and a profile's per-unit evidence needs a unit name, as design §11.2 says.
+- (2026-12-26) A container that may not be looked into was recorded and then
+  grouped from. A marked one put members of a nested target root into groups; a
+  link hid a group's outputs, so that removing the rest would have orphaned
+  them. Ruled: a group is planned only when every place its members can lie was
+  read, as design §11.2 now says. Limits for the fix, counted apart: 60
+  production and 120 test lines.
 
 ## Surprises & discoveries
 

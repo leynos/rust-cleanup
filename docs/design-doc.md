@@ -835,6 +835,12 @@ not searched. Cargo explicitly treats intermediate layout as internal and
 permits a separate build directory; supporting that separate tree is
 deferred.[^cargo-layout]
 
+A group is planned only when every place its members can lie was read: a `deps`,
+`build`, or `native` that is a link, on another device, or a nested target
+root keeps every legacy group of its profile, with that reason, and such a
+`.fingerprint` yields none, while per-unit groups, which lie only under
+`build`, are affected only by it.
+
 ### 11.3. Retention policy and proposed configuration
 
 The artefact age limit is a positive whole number of days, `2d` by default, the

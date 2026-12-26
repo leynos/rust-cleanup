@@ -34,7 +34,7 @@ def test_every_group_holds_exactly_what_it_was_built_from() -> None:
     """``INV-confined``: nothing outside a unit's positions is its member.
 
     Orphans, other names, a nested root, and a layout too deep lie beside every
-    unit; each ruin must have been drawn.
+    unit; each ruin, and each way of barring a container, must have been drawn.
     """
     drawn: set[str] = set()
 
@@ -49,7 +49,8 @@ def test_every_group_holds_exactly_what_it_was_built_from() -> None:
 
     check()
 
-    assert drawn == set(trees.DEFECTS), f"never drawn: {set(trees.DEFECTS) - drawn}"
+    expected = {*trees.DEFECTS, *trees.BARS}
+    assert drawn == expected, f"never drawn: {expected - drawn}"
 
 
 # Every place a use of a group can show, by layout; ``{h}`` is its hash.

@@ -289,7 +289,9 @@ class _Target:
         else:
             self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
 
-    def outputs(self, profile: Member) -> dict[str, list[Member]]:
+    def outputs(
+        self, profile: Member, bad: cabc.Container[str]
+    ) -> dict[str, list[Member]]:
         """Gather the hashed entries of the shared directories, by hash.
 
         Returns
@@ -299,32 +301,46 @@ class _Target:
         """
         hashed: dict[str, list[Member]] = {}
         path = profile.relative_path
-        for _, entry in self.entries(f"{path}/build"):
-            self.build_entry(profile, entry, hashed)
-        for container in (f"{path}/deps", f"{path}/native", path):
-            for name, entry in self.entries(container):
+        if "build" not in bad:
+            for _, entry in self.entries(f"{path}/build"):
+                self.build_entry(profile, entry, hashed)
+        for container in ("deps", "native", ""):
+            if container in bad:
+                continue
+            directory = f"{path}/{container}" if container else path
+            for name, entry in self.entries(directory):
                 if match := HASHED.fullmatch(name):
                     hashed.setdefault(match[1], []).append(entry)
-                elif container != path:
+                elif container:
                     self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
         return hashed
 
     def profile(self, profile: Member) -> None:
         """Group one profile; a hash never joins across profiles or layouts."""
-        hashed = self.outputs(profile)
+        # A legacy group can lie in any container: one not read keeps them all.
+        here = profile.relative_path
+        found = ((n, self.preserved.get(f"{here}/{n}")) for n in sorted(CONTAINERS))
+        bad = {name: why for name, why in found if why}
+        unread = next(iter(bad.values()), None)
+        hashed = self.outputs(profile, bad)
         fingerprints: dict[str, list[Member]] = {}
-        for name, entry in self.entries(f"{profile.relative_path}/.fingerprint"):
+        records = () if ".fingerprint" in bad else self.entries(f"{here}/.fingerprint")
+        for name, entry in records:
             if match := HASHED.fullmatch(name):
                 fingerprints.setdefault(match[1], []).append(entry)
             else:
                 self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
         for unit_hash, found in fingerprints.items():
             roots = found + hashed.pop(unit_hash, [])
+            if unread:
+                self.keep(found[0], unread)
             group = _Found(profile, unit_hash, GroupLayout.LEGACY, roots, found, found)
             self.add(group)
+        # With no fingerprint read, an output is not known to be an orphan.
+        unmatched = bad.get(".fingerprint", PreservationReason.ORPHAN_ENTRY)
         for orphans in hashed.values():
             for orphan in orphans:
-                self.keep(orphan, PreservationReason.ORPHAN_ENTRY)
+                self.keep(orphan, unmatched)
 
     def top(self, entry: Member) -> None:
         """Visit a directory of the target: a profile, or what holds some."""

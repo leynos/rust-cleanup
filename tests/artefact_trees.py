@@ -34,6 +34,12 @@ DEFECTS = {
     "member-other-device": PreservationReason.MEMBER_OTHER_DEVICE,
     "unknown-entry": PreservationReason.UNRECOGNIZED_UNIT_ENTRY,
 }
+# A container of the unit's profile that may not be looked into, by how.
+BARS: dict[str, tuple[str, str]] = {
+    f"{how}:{container}": (how, container)
+    for how in ("marked", "link", "other-device")
+    for container in (".fingerprint", "build", "deps", "native")
+}
 # A good legacy unit of every used profile, so that each is recognized.
 ANCHOR = "a" * 16
 
@@ -139,6 +145,18 @@ def per_unit(records: Records, profile: str, unit_hash: str) -> list[str]:
     return [unit]
 
 
+def bar(records: Records, container: str, how: str) -> None:
+    """Make a container one that planning may not look into."""
+    match how:
+        case "marked":
+            records.add(f"{container}/.rustc_info.json")
+        case "link":
+            records.drop_below(container)
+            records.change(container, file_type=FileType.LINK)
+        case _:
+            records.change(container, device=DEVICE + 1)
+
+
 def _ruin(records: Records, unit: Unit, roots: list[str]) -> str | None:
     """Apply a unit's defect.
 
@@ -170,12 +188,13 @@ class Built(typ.NamedTuple):
     """A generated target and what it should yield.
 
     ``groups`` maps each expected group to its members; ``kept`` holds the
-    defects that were applied.
+    defects that were applied, and ``barred`` the containers.
     """
 
     records: Records
     groups: dict[tuple[str, str, GroupLayout], set[str]]
     kept: set[str]
+    barred: set[str]
 
 
 def build(units: list[Unit]) -> Built:
@@ -186,7 +205,7 @@ def build(units: list[Unit]) -> Built:
     Built
         The records and the expected groups.
     """
-    built = Built(Records(), {}, set())
+    built = Built(Records(), {}, set(), set())
     records = built.records
     distinct = {(u.profile, u.layout, u.unit_hash): u for u in units}
     for profile in {u.profile for u in units}:
@@ -201,7 +220,29 @@ def build(units: list[Unit]) -> Built:
         members = set().union(*map(records.under, roots))
         built.groups[unit.profile, unit.unit_hash, unit.layout] = members
         _noise(records, unit.profile)
+    _bar_drawn(built, list(distinct.values()))
     return built
+
+
+def _bar_drawn(built: Built, units: list[Unit]) -> None:
+    """Bar the drawn containers, and forget the groups that could lie in them."""
+    for unit in units:
+        if unit.defect not in BARS:
+            continue
+        how, container = BARS[unit.defect]
+        path = f"{unit.profile}/{container}"
+        # One container can be drawn twice; the first way stands.
+        if path in built.barred:
+            continue
+        built.barred.add(path)
+        built.kept.add(unit.defect)
+        bar(built.records, path, how)
+        unread = {GroupLayout.LEGACY}
+        if container == "build":
+            unread.add(GroupLayout.PER_UNIT)
+        for group in [g for g in built.groups if g[0] == unit.profile]:
+            if group[2] in unread:
+                del built.groups[group]
 
 
 def _noise(records: Records, profile: str) -> None:
@@ -227,7 +268,7 @@ def units() -> st.SearchStrategy[list[Unit]]:
         st.sampled_from(PROFILES),
         st.sampled_from(list(GroupLayout)),
         st.sampled_from(["0" * 16, "1" * 16, "2" * 16]),
-        st.none() | st.sampled_from(sorted(DEFECTS)),
+        st.none() | st.sampled_from(sorted(DEFECTS)) | st.sampled_from(sorted(BARS)),
         st.integers(0, 20),
     )
     return st.lists(unit, min_size=1, max_size=6)
