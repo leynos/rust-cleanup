@@ -510,7 +510,7 @@ removed under it can no longer start itself again, or open its library by path.
 
 The check, `runs_within` in `rust_cleanup/running_programs.py`, takes any
 directory, so that whole-target removal can use it too. Nothing calls it yet.
-Roadmap 3.1.2 calls it under the guard, before a group is removed.
+Roadmap 3.1.2 is to call it under the guard, before a group is removed.
 
 It answers yes when the process table cannot be listed, the directory cannot be
 resolved, or a process of the cleaner's own user cannot be looked at. The
