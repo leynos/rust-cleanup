@@ -79,6 +79,9 @@ class ArtefactCollector:
     partial : bool
         Whether anything could not be read, so that the entries are not the
         complete set and supply no group.
+    renewed : bool
+        Set by a caller that had to read a fingerprint record normally, which
+        moved an access time, so that the times are no evidence.
 
     Examples
     --------
@@ -97,6 +100,7 @@ class ArtefactCollector:
         self.device: int | None = None
         self.members: list[Member] = []
         self.partial = False
+        self.renewed = False
 
     def __call__(self, path: Path, status: os.stat_result | None) -> None:
         """Take one entry of the walk, or note that one could not be read."""
