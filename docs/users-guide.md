@@ -342,7 +342,9 @@ stale_after = "2d"
 at which an artefact counts as old, in whole days such as `2d` or `7d`, and
 defaults to `2d`. Hours, minutes, seconds, and bare numbers are refused,
 because access times are only accurate to about a day. The same age applies in
-every mode; the modes' own `stale_after` values do not change it.
+every mode; the modes' own `stale_after` values do not change it. Files or
+directories marked not to record access times (`chattr +A`) look unused however
+often they are read, so leave partial cleanup off for trees that hold them.
 
 | Command line                         | `enabled` in the file | Result                |
 | ------------------------------------ | --------------------- | --------------------- |

@@ -4,6 +4,7 @@ A kind is eligible for partial removal only if, with any one of its files
 missing, the next command restores it or succeeds without it.
 """
 
+import collections
 import contextlib
 import re
 import typing as typ
@@ -136,6 +137,29 @@ def test_the_protocol_removes_every_eligible_unit_completely(
         assert linked, "no unit held a link group"
 
 
+# The class of every unit of the workspace, by package, whatever the layout.
+_TARGETS = (
+    "bin build-script example lib run-build-script test-bench test-bin "
+    "test-integration-test test-lib"
+)
+_BUILT = {
+    "probe": _TARGETS,
+    "macros": "lib",
+    "shared": "lib test-lib",
+    "fixed": "lib test-lib",
+}
+NAMED = {
+    "build": _BUILT,
+    "check": _BUILT,
+    "doc": {
+        "probe": "build-script doc-lib run-build-script",
+        "macros": "doc-lib lib",
+        "shared": "doc-lib",
+        "fixed": "doc-lib",
+    },
+}
+
+
 @COMMANDS
 @support.ROWS
 def test_real_units_are_classed_as_recorded(
@@ -146,9 +170,15 @@ def test_real_units_are_classed_as_recorded(
     assert set(recorded["eligible_kinds"]) == kinds.ELIGIBLE_KINDS, "kinds differ"
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, command)
+        classed = collections.defaultdict(list)
         for unit in found:
-            names = [path.name for path in unit.fingerprint.iterdir()]
-            assert kinds.kind_of(names) == unit.kind, names
+            files = list(unit.fingerprint.iterdir())
+            # A second name of one would keep its group for ever.
+            assert {path.stat().st_nlink for path in files} == {1}, unit.name
+            package = unit.name.rsplit("-", 1)[0]
+            classed[package].append(kinds.kind_of([path.name for path in files]))
+        named = {name: " ".join(sorted(of)) for name, of in classed.items()}
+        assert named == NAMED[command[0]], named
         expected = {
             unit.name.rsplit("-", 1)[1]
             for unit in _eligible(row, found)
