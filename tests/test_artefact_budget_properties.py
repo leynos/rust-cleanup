@@ -1,8 +1,11 @@
 """What a run's budget keeps, over generated offers (``INV-memory``)."""
 
+import gc
+import tracemalloc
 from itertools import starmap
 from pathlib import Path, PurePosixPath
 
+from artefact_trees import Records, assembled, collected, per_unit
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -96,3 +99,57 @@ def test_the_budget_keeps_the_oldest_that_fit(
             for inventory in found
         ]
         assert (counted, dropped) == (lost, sum(lost)), "a loss was miscounted"
+
+
+def _profiled(profiles: int, length: int, pairs: int) -> TargetInventory:
+    """Assemble a target with one unit in each profile, and linked outputs.
+
+    Returns
+    -------
+    TargetInventory
+        One candidate for each profile, each with ``pairs`` link groups.
+    """
+    records = Records()
+    for number in range(profiles):
+        profile = "/".join([f"{number:06}".ljust(length, "x")] * 2)
+        for lock in (".cargo-lock", ".cargo-build-lock"):
+            records.add(f"{profile}/{lock}")
+        per_unit(records, profile, f"{number:016x}")
+        unit = f"{profile}/build/p/{number:016x}/out"
+        for pair in range(pairs):
+            first = records.add(f"{unit}/a{pair}")
+            second = records.add(f"{unit}/b{pair}")
+            records.change(second, inode=records.found[first].inode)
+    return assembled(collected(records))
+
+
+@settings(derandomize=True, deadline=None, max_examples=40)
+@given(
+    profiles=st.integers(1, 4),
+    length=st.integers(6, 200),
+    pairs=st.integers(0, 40),
+)
+# Many long profile names, and one record of many link groups.
+@example(profiles=200, length=200, pairs=0)
+@example(profiles=1, length=6, pairs=2000)
+def test_a_budget_short_of_what_is_retained_drops_something(
+    profiles: int, length: int, pairs: int
+) -> None:
+    """The byte charge is not less than what ``tracemalloc`` sees kept."""
+    _profiled(profiles, length, pairs)  # What a first assembly caches is not kept.
+    kept = inventories.GroupBudget()
+    gc.collect()
+    tracemalloc.start()
+    try:
+        before, _ = tracemalloc.get_traced_memory()
+        kept.offer(_profiled(profiles, length, pairs))
+        gc.collect()
+        after, _ = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    short = inventories.GroupBudget(max_bytes=after - before - 1)
+
+    short.offer(_profiled(profiles, length, pairs))
+
+    assert not kept.dropped, "the fixture did not fit the default budget"
+    assert short.dropped, f"{after - before} bytes retained, and charged less"
