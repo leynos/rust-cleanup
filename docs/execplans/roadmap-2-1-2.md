@@ -382,11 +382,21 @@ Proposed, for approval.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
 - [x] (2026-12-26) `EP-M1`: implemented and gated locally (2,038 passed, 513
   skipped); the image witnesses run only in hosted CI, on the pull request.
-- [ ] `EP-M2`.
+- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,035 passed, 513
+  skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
 
 ## Outcomes & retrospective
+
+`EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
+`requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
+plain read moves no time, so it needs no configuration. The real-Cargo witness
+in `tests/test_atime_evidence.py` asserted the old renewal for a fallback
+target; it now requires every time to stay. On a GitHub runner the witness
+names the filesystem it ran on in the warnings summary; record it here from the
+pull request's run (locally: ext4, `relatime`). Four planted faults each fail a
+test. Net lines: production 82, tests 198, documentation 8, 9 files.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount

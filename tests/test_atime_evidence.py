@@ -255,9 +255,9 @@ def test_what_a_dry_run_does_to_access_times(
     fallback: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - a parameter of the case.
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A marked target keeps its times; the fallback reader renews some today.
+    """A marked target and a fallback one keep their access times.
 
-    Roadmap 2.1.2 has to change the second, and 1.2.3 stays open until it has.
+    Roadmap 1.2.3 stays open until this has passed on a real mount.
     """
     version = atime.RECORD["toolchains"][0]
     with support.probe_crate(support.require(version)) as crate:
@@ -276,46 +276,35 @@ def test_what_a_dry_run_does_to_access_times(
         printed = _dry_run(crate.path, capsys)
 
         _assert_admitted(printed, target.resolve())
-        _assert_dry_run_times(before, atime.times(target), fallback=fallback)
+        _assert_dry_run_times(before, atime.times(target))
 
 
-def _assert_dry_run_times(before: _Times, after: _Times, *, fallback: bool) -> None:
+def _assert_dry_run_times(before: _Times, after: _Times) -> None:
     """Compare fingerprint times, each an ``atime`` and ``mtime``, around a dry run.
 
-    No ``mtime`` may move. A marked target's ``atime`` stays; the fallback
-    reader must be seen to advance at least one.
+    Neither may move.
     """
     assert before, "there was nothing to compare"
     assert after.keys() == before.keys(), "a dry run changed what is there"
     written = [p for p in before if after[p][1] != before[p][1]]
     assert not written, f"a dry run wrote: {written}"
-    if fallback:
-        advanced = [p for p in before if after[p][0] > before[p][0]]
-        assert advanced, "no access time advanced"
-    else:
-        assert after == before, "an access time moved"
+    assert after == before, "an access time moved"
 
 
 @pytest.mark.parametrize(
-    ("before", "after", "fallback", "message"),
+    ("before", "after", "message"),
     [
-        ({}, {}, False, "nothing to compare"),
-        ({}, {}, True, "nothing to compare"),
-        ({"f": (1, 1)}, {"f": (1, 2)}, True, "wrote"),
-        ({"f": (1, 1)}, {"f": (1, 1)}, True, "no access time advanced"),
-        ({"f": (2, 1)}, {"f": (1, 1)}, True, "no access time advanced"),
-        ({"f": (1, 1)}, {"f": (2, 1)}, False, "an access time moved"),
+        ({}, {}, "nothing to compare"),
+        ({"f": (1, 1)}, {"f": (1, 2)}, "wrote"),
+        ({"f": (1, 1)}, {"f": (2, 1)}, "an access time moved"),
     ],
 )
 def test_the_dry_run_comparison_refuses_a_weaker_fact(
-    before: _Times,
-    after: _Times,
-    fallback: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - a parameter of the case.
-    message: str,
+    before: _Times, after: _Times, message: str
 ) -> None:
     """An empty snapshot or an ``mtime`` alone shows nothing about reading."""
     with pytest.raises(AssertionError, match=message):
-        _assert_dry_run_times(before, after, fallback=fallback)
+        _assert_dry_run_times(before, after)
 
 
 def _tree(target: Path) -> dict[str, tuple[int, ...]]:
