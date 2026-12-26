@@ -48,13 +48,14 @@ def _expected_entries(target: Path) -> collections.Counter[Path]:
     Returns
     -------
     collections.Counter[Path]
-        The target and every entry a collector should be given, once each.
+        The target and every entry a collector should be given, once each: not
+        the target's own cache marker, nor anything inside a holding directory.
     """
     return collections.Counter(
         path
         for path in (target, *target.rglob("*"))
-        if path.name != CACHEDIR_TAG
-        and not any(is_holding(part) for part in (path, *path.parents))
+        if path != target / CACHEDIR_TAG
+        and not any(is_holding(part) for part in path.parents)
     )
 
 

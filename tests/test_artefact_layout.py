@@ -297,3 +297,27 @@ def test_one_hash_in_two_layouts_is_two_groups() -> None:
     ]
 
     assert sorted(layouts) == sorted(GroupLayout), layouts
+
+
+@pytest.mark.parametrize("name", [".rustc_info.json", "CACHEDIR.TAG", "holding"])
+@pytest.mark.parametrize(
+    ("root", "below", "kept"),
+    [
+        (f"debug/build/p-{HASH}", "out", HASH),
+        (f"debug/build/p/{OTHER}", "out/deep", OTHER),
+    ],
+)
+def test_a_target_inside_a_member_keeps_its_group(
+    root: str, below: str, kept: str, name: str
+) -> None:
+    """Judged by name, at any depth; the other layout's group stands."""
+    records = _both_layouts()
+    if name == "holding":
+        records.add(f"{root}/{below}/.rust-cleanup-removing-1", FileType.DIRECTORY)
+    else:
+        records.add(f"{root}/{below}/{name}")
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH, OTHER} - {kept}, preserved
+    assert preserved[root] == "nested-target-root", preserved
