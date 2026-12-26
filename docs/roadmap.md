@@ -201,7 +201,7 @@ This step answers whether one inventory can serve both age models without
 changing existing whole-target eligibility. It unlocks the combined operation
 planner. See design-doc.md §11.4.
 
-- [ ] 2.1.1. Add the reusable target inventory and adapt whole-target planning
+- [x] 2.1.1. Add the reusable target inventory and adapt whole-target planning
       to
   its legacy-compatible activity projection.
   - Requires 1.1.2, 1.2.2, 1.3.2, and 1.3.3.
@@ -209,7 +209,8 @@ planner. See design-doc.md §11.4.
     [design §11.4](design-doc.md#114-shared-inventory-and-component-responsibilities).
   - Success: marker exclusion, empty targets, errors, and injected legacy
     adapters retain their documented behaviour; instrumentation shows one
-    ordinary planning traversal per accepted target.
+    ordinary planning traversal per accepted target. The fallback survey of a
+    partially cleaned target is admission, not planning, and is not counted.
 - [ ] 2.1.2. Extract profile-local fingerprint groups and conservative age
   evidence from that inventory.
   - Requires 2.1.1.
