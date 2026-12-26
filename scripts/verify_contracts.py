@@ -103,7 +103,8 @@ MANIFEST = (
         (
             Target("initial_is_critical_at_watermark", _ONE),
             Target("initial_is_not_critical_below", _ONE),
-            Target("initial_normal_threshold", _ONE),
+            Target("initial_is_normal_below", _ONE),
+            Target("initial_is_not_normal_at_watermark", _ONE),
             Target("entry_from_normal", _ONE),
             Target("entry_from_pressure", _ONE),
             Target("critical_is_held", _ONE),
