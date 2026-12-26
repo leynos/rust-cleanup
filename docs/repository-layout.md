@@ -47,8 +47,9 @@ runs.
   `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
   naming the trees, holding their locks and recording the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
-  fixed tokens of the unimplemented combined cleanup. The command does not use
-  them yet; `activity.partial_inventory` builds one, and the tests use them.
+  fixed tokens of the unimplemented combined cleanup. The command uses only
+  `TargetInventory`, for a target's activity, with the reason it carries when
+  the target could not be read, and none of the group records yet.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
