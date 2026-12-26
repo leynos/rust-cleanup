@@ -152,7 +152,10 @@ task changes. `INV-decisions` below covers that method.
 - [x] (2026-12-26) `EP-M2` inventory walk and planner wiring. Random trees alone
   found eight walk and collector faults in five runs of five; examples reject
   six wiring and consumer faults.
-- [ ] `EP-M3` collector proof, measurement, documentation, roadmap checkbox.
+- [x] (2026-12-26) `EP-M3` collector proof, measurement, documentation, roadmap
+  checkbox. The corpus selections are rebuilt from one walk's entries with the
+  tree removed; walks that hand over no directories, or that renew access times
+  first, each fail seven of the twelve trees.
 - [ ] Branch replayed above the task 1.3.4 layer; gates run again.
 
 ## Surprises & discoveries
@@ -283,7 +286,8 @@ Conditions of the approval:
   150; 53 lines of code and 95 of docstring more than before); 13 files (limit
   11; three existing `Planner` callers were not counted, and `EP-M3` adds about
   four more); tests 866 net lines (limit 900), so the reuse proof takes them to
-  about 960.
+  about 960. Ruled the same day: 180 production lines, 1,000 test lines, and 17
+  files, with nothing cut. This closes D13.
 
 - D14 (2026-12-26). The frozen walk shares `entered_directories` and
   `CACHEDIR_TAG` with production. `rust_cleanup/holding.py` is therefore not to
@@ -297,7 +301,32 @@ Conditions of the approval:
 
 ## Outcomes & retrospective
 
-Not yet started.
+Planning now takes each target's activity from the inventory walk. No decision,
+report, or output changed: a differential property against the frozen walk, a
+listing count, and dry runs held against drawn ages all agree. A collector is
+offered every entry, and nothing collects yet.
+
+One `make baseline` on each side (three repeats each), in separate worktrees,
+base `fefbda5` then head `c2226f8`, on a 32-CPU XFS machine under other work:
+
+| Figure (median of three)      | Base           | Head                   |
+| ----------------------------- | -------------- | ---------------------- |
+| `planning_scans`, every run   | 1001           | 1001                   |
+| `process_scans`, every run    | 101            | 101                    |
+| Peak resident memory, KiB     | 35064          | 34932                  |
+| Total seconds                 | 300            | 178                    |
+| Total seconds, each run       | 1046, 300, 146 | 178, 594, 151          |
+| Seconds to first removal      | 3.1            | 19.0                   |
+| Load average, start to finish | 22 to 23       | 21 to 29, peak seen 58 |
+
+The times are of no use: the same revision varies sevenfold between repeats
+with the load, so neither the lower total nor the later first removal at the
+head is a finding. The claim rests on the listing counts, which are equal and
+do not depend on load, and on memory. No tolerance is met.
+
+Lessons: a differential test whose two sides share the code under change cannot
+catch a fault planted there (D10), and test line estimates for work that
+decides deletion were less than half of the outcome.
 
 ## Conformance basis
 
