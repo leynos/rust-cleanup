@@ -7,7 +7,6 @@ without letting a missing or dead stream change what the launcher does.
 
 import contextlib
 import os
-import sys
 import typing as typ
 
 from rust_cleanup.render import shown
@@ -82,32 +81,38 @@ def write_units(
         stream.write(os.fsencode(unit) + b"\n")
 
 
-def write_diagnostic(line: str) -> None:
-    """Write ``line`` to standard error, closing that stream if the write fails.
+def write_diagnostic(line: str, stream: typ.TextIO | None) -> None:
+    """Write ``line`` to ``stream``, closing that stream if the write fails.
 
-    The line may name a path, and stays one line. A closed standard error raises
+    The line may name a path, and stays one line. A closed stream raises
     ``ValueError`` and a dead one ``OSError``. After an ``OSError`` the text
     stays buffered, and the flush at exit would turn the exit status into 120,
     so the stream is closed; the descriptor stays open for a workload. A process
-    started without descriptor 2 has no standard error, and ``print`` would then
-    write to standard output, which a caller may be parsing, so the line is
-    dropped.
+    started without descriptor 2 has ``None`` for standard error, and ``print``
+    would then write to standard output, which a caller may be parsing, so the
+    line is dropped.
 
     Parameters
     ----------
     line : str
         Whole line to report.
+    stream : typing.TextIO | None
+        The launcher's standard error, or ``None`` when it has none.
 
     Examples
     --------
-    >>> write_diagnostic("rust-cleanup-lease: starting")
+    >>> import io
+    >>> stream = io.StringIO()
+    >>> write_diagnostic("rust-cleanup-lease: starting", stream)
+    >>> stream.getvalue().splitlines()
+    ['rust-cleanup-lease: starting']
     """
-    if sys.stderr is None:
+    if not stream:
         return
     try:
-        print(shown(line, sys.stderr), file=sys.stderr)
+        print(shown(line, stream), file=stream)
     except ValueError:
         return
     except OSError:
         with contextlib.suppress(OSError, ValueError):
-            sys.stderr.close()
+            stream.close()

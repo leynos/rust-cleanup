@@ -128,4 +128,4 @@ def say(message: str) -> None:
     --------
     >>> say("starting")
     """
-    write_diagnostic(f"{_LAUNCHER_NAME}: {message}")
+    write_diagnostic(f"{_LAUNCHER_NAME}: {message}", sys.stderr)

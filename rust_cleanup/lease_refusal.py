@@ -18,6 +18,7 @@ import enum
 import fcntl
 import os
 import select
+import sys
 import threading
 import typing as typ
 
@@ -180,7 +181,8 @@ def report_lease_collision(status: int) -> int:
     """
     write_diagnostic(
         f"{_LAUNCHER_NAME}: refusing to start: the refusal descriptor names a "
-        "build-tree lease"
+        "build-tree lease",
+        sys.stderr,
     )
     return status
 
@@ -303,11 +305,12 @@ class RefusalChannel:
             Always ``status``.
         """
         announced = self.announce(refusal)
-        write_diagnostic(f"{_LAUNCHER_NAME}: {message}")
+        write_diagnostic(f"{_LAUNCHER_NAME}: {message}", sys.stderr)
         if not announced:
             write_diagnostic(
                 f"{_LAUNCHER_NAME}: cannot write the refusal marker to the "
-                "requested descriptor"
+                "requested descriptor",
+                sys.stderr,
             )
         return status
 

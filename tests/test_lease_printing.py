@@ -15,7 +15,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from rust_cleanup.lease_streams import write_units
+from rust_cleanup import lease_workload
+from rust_cleanup.lease_streams import write_diagnostic, write_units
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -139,6 +140,55 @@ def test_units_are_written_as_their_own_bytes(names: list[bytes]) -> None:
 
     printed = stream.getvalue()
     assert printed == b"".join(name + b"\n" for name in names), printed
+
+
+@pytest.mark.parametrize("closed", [False, True], ids=["none", "closed"])
+def test_a_diagnostic_with_nowhere_to_go_is_dropped(
+    capsys: pytest.CaptureFixture[str], *, closed: bool
+) -> None:
+    """It is lost, without raising or reaching standard output."""
+    stream = io.StringIO() if closed else None
+    if stream:
+        stream.close()
+
+    write_diagnostic("lost", stream)
+
+    captured = capsys.readouterr()
+    assert not captured.out + captured.err, captured
+
+
+def test_a_diagnostic_closes_a_dead_stream() -> None:
+    """Nothing is left buffered to fail again at exit."""
+    with _broken_pipe() as dead:
+        stream = os.fdopen(dead, "w", buffering=1, closefd=False)
+
+        write_diagnostic("lost", stream)
+
+    assert stream.closed, "the stream was left open"
+
+
+def test_a_diagnostic_is_exactly_its_line() -> None:
+    """A working stream gets the line and nothing else."""
+    stream = io.StringIO()
+
+    write_diagnostic("rust-cleanup-lease: starting", stream)
+
+    assert stream.getvalue() == "rust-cleanup-lease: starting\n", stream.getvalue()
+
+
+def test_descriptors_are_kept_open_before_the_exec(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The exec closes anything the step has not yet replaced."""
+    order: list[str] = []
+    for name in ("keep_standard_descriptors_open", "replace_process"):
+        monkeypatch.setattr(
+            lease_workload, name, lambda *_, name=name: order.append(name)
+        )
+
+    lease_workload.start_workload(("make", "lint"), dict(os.environ))
+
+    assert order == ["keep_standard_descriptors_open", "replace_process"], order
 
 
 def test_a_refusal_is_one_line_and_keeps_its_status_unwritten(tmp_path: Path) -> None:

@@ -1003,6 +1003,10 @@ line, but a reason can quote a configured path or alias name. The launcher
 creates the file and its directory, and does not rotate it. If it cannot write
 the line in full, it says so and runs the workload anyway.
 
+With standard error closed or unwritable, the launcher's messages are dropped,
+and are never sent to standard output. An unleased start still builds, and a
+refusal still exits 2.
+
 A held tree is not a reason to run unleased. The launcher still waits for a
 cleaner, including one whose registry it cannot otherwise use, and with
 `--no-wait` a held tree is still refused with status 2. It goes ahead without a

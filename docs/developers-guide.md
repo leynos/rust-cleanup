@@ -303,7 +303,9 @@ Tests script the ports instead of patching module attributes.
   exec, writes diagnostics, and writes the `--print-units` bytes. `main` fills
   the missing descriptors before it opens anything, because the next open takes
   the lowest free number, and a lease lock opened as standard error would be
-  written into and released by the workload. `atomic_publish.py` owns the
+  written into and released by the workload. `lease_refusal.py` and
+  `lease_workload.py` write through `lease_streams.write_diagnostic`, and
+  `lease_streams.py` depends on `render.py`. `atomic_publish.py` owns the
   temporary-write and exclusive-link helpers shared by the marker and sidecar
   writers.
 - `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
