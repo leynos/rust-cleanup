@@ -12,10 +12,11 @@ import stat
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.artefact_vocabulary import HOLDING_PREFIX
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-HOLDING_PREFIX = ".rust-cleanup-removing-"
 MARKER_NAME = ".rust-cleanup-holding"
 
 
