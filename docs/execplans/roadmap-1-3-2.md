@@ -5,10 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (approved by the desk on 2026-12-26, with conditions)
+Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`a7b87b9`.
+`8ed82e1`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -76,8 +76,8 @@ lines.
   24 environment sizes, and in a clean whole run.
 - [x] (2026-12-26) `EP-M2` eligibility and special-timestamp claims: confirmed
   at all 24 sizes; three seeded age comparisons each caught.
-- [ ] `EP-M3` regression examples, domains, gaps, `diffbehavior` procedure,
-  roadmap checkbox.
+- [x] (2026-12-26) `EP-M3` named examples, domains, gaps with fallbacks, the
+  `diffbehavior` procedure, and the roadmap checkbox.
 
 ## Surprises & discoveries
 
@@ -138,7 +138,14 @@ the claim.
 
 ## Outcomes & retrospective
 
-Not started.
+The shipped thresholds are claimed row by row, age eligibility on both sides of
+its comparison and at the special times, and five inputs that refuted a claim
+are kept as ordinary tests. `diffbehavior` cannot be run on the production
+functions directly, because their annotated types are imported only for type
+checking; the guide gives the wrapper it needs. Repeated runs in one
+environment had passed for evidence until claims from 1.3.1 were seen to depend
+on the environment; claims are now judged across 24 sizes, by a target this
+task added.
 
 ## Context and orientation
 
