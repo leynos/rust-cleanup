@@ -1267,9 +1267,10 @@ reproduced by the `mount-witness` workflow):
 - A file added to or removed from a unit's own directory, with no fingerprint
   file read or written, moves only that directory's `mtime`. The last-use rule
   counts it and cargo-sweep's rule does not.
-- A dry run leaves the times of a marked target alone, and of one admitted
-  through the partial-output fallback, whose reader asks for that (below).
-  Roadmap 1.2.3 stays open until the real-Cargo witness confirms it.
+- A dry run leaves the times of a marked target alone, and the fingerprint
+  files' times of one admitted through the partial-output fallback, whose
+  record reader asks for that (below). Roadmap 1.2.3 stays open until the
+  real-Cargo witness confirms it.
 
 A baseline of today's whole-target sweep, on a generated workload, is in
 [cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
