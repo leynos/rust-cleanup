@@ -129,10 +129,36 @@ them into reports.
 
 ### What the contracts do not cover
 
-Contracts over watermarks assume `0 <= px < pe <= cx < ce <= 100` and a finite
-usage from 0 to 100; `initial_mode` returns normal mode for NaN, which block
-counts cannot produce. The filesystem, `/proc`, locks, subprocesses, and the
-whole sweep are outside symbolic search.
+The filesystem, `/proc`, locks, subprocesses, and the whole sweep are outside
+symbolic search.
+
+Table: Input domains the contracts assume.
+
+| Input         | Domain                                                             |
+| ------------- | ------------------------------------------------------------------ |
+| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, as configuration loading demands |
+| Usage         | Finite, from 0 to 100                                              |
+| Activity time | Any float, or `None` for unknown                                   |
+| Cutoff time   | Any float                                                          |
+
+A target is eligible only when its activity is strictly before the cutoff.
+Unknown, equal, `+inf` and NaN activity are never eligible, and nothing is
+eligible under a `-inf` or NaN cutoff.
+
+Usage cannot be NaN in production: `usage_percent` in `filesystem.py` computes
+`used * 100 / total` from whole block counts and raises `OSError` for a zero
+total. A NaN would read as normal mode from `initial_mode`, and would take a
+critical filesystem down to pressure mode, so a new source of usage must refuse
+it.
+
+Table: What is not searched, and the generated property that stands in.
+
+| Gap                                | Fallback                                                                                       |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Previous mode left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
+| Configuration left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
+| A whole plan and its order         | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
+| A sweep's deletions and saved mode | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
 
 Some shapes do not search well. Write a claim around them.
 
@@ -145,6 +171,25 @@ Some shapes do not search well. Write a claim around them.
   mode; "normal exactly when usage is below `pe`" at the start; and "normal
   again only below `px`" from critical mode. The parts must still cover the
   whole usage range, watermarks included.
+
+### Comparing a pure refactor
+
+Before replacing a pure predicate, compare the old and new forms with
+`crosshair diffbehavior`. It cannot read the signature of a production function
+whose annotations are imported only for type checking, so write a scratch
+module with an `old` and a `new` wrapper that take plain numbers, import every
+annotated type at run time, and call the two forms. Then run, with that
+module's directory on `PYTHONPATH` beside the repository root:
+
+```bash
+.tools/verify-venv/bin/crosshair diffbehavior \
+  --per_condition_timeout=60 comparison.old comparison.new
+```
+
+Exit status 1 shows an input on which they differ. Exit status 0 means that no
+difference was found within the budget, which is evidence and not a proof. The
+wrappers carry no preconditions, so check that a difference lies in the domain
+above.
 
 ## Static analysis exceptions
 
