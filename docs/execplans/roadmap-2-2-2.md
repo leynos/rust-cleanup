@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT
+Status: APPROVED (2026-12-26, at `4ac55d0`, D1 to D9) with five conditions,
+recorded as D10 to D14
 
 Branch: `roadmap-2-2-2`, a layer of a stack. It was cut from `cdbb613`, the
 accepted head of task 2.2.1. The task also needs the group inventory of task
@@ -40,14 +41,15 @@ Artefact preview: this release removes none of these. It removes only whole
 targets.
   Old groups a later release could remove: 214, in 2 kept target(s)
   Estimated size of those files: 3.2 GiB (not a measure of space freed)
-  Old or unreadable groups it would keep: 37
+  Old groups it would keep, by reason: 37
     22: a build might not restore this kind of file
     12: over the limit of one run for one build tree
     3: a build lock file is missing
   Entries not recognized as groups, and kept: 4
 ```
 
-A verbose dry run with a running build and a mount that records no access times:
+A verbose dry run with a running build, a mount that records no access times,
+and one target that could not be examined:
 
 ```plaintext
   Keeping (protected): /srv/work/busy/target
@@ -55,16 +57,20 @@ A verbose dry run with a running build and a mount that records no access times:
 Would delete 0 of 3 target directories
 Artefact preview: this release removes none of these. It removes only whole
 targets.
+  Target /srv/work/app/target: 1 old group(s), about 1.4 MiB
   Planned group, not removed: /srv/work/app/target/debug/.fingerprint/serde-4ee1367aad25fba0 (not used for 9 days)
   Old groups a later release could remove: 1, in 1 kept target(s)
   Estimated size of those files: 1.4 MiB (not a measure of space freed)
-  Old or unreadable groups it would keep: 8
+  Old groups it would keep, by reason: 8
     5: a build holds this build tree
     3: access times are not recorded on /mnt/cache
+  Targets not examined: 1 (part of it could not be read); their groups are not
+  counted above
   Entries not recognized as groups, and kept: 0
 ```
 
-The heading is one line of output; it is wrapped above only for this document.
+The heading and the "not examined" sentence are one line of output each; they
+are wrapped above only for this document.
 
 ## Constraints
 
@@ -153,8 +159,9 @@ against the base after the replay.
 - [x] (2026-12-26) Branch and boundary recorded; code, design, ADR, and the
   2.1.2 plan surveyed; today's costs measured; interface proposed to the owner
   of 2.1.2; plan drafted.
-- [ ] Plan approved.
-- [ ] EP-M0: replay above 2.1.2; confirm the interface against its code.
+- [x] (2026-12-26) Plan approved with conditions (D10 to D14).
+- [ ] EP-M0: replay above 2.1.2 (for EP-M1, above the commit with its EP-M3
+  contracts); confirm the interface against its code.
 - [ ] EP-M1: ordering, veto, and cap as a pure selection.
 - [ ] EP-M2: the preview pass in the sweep.
 - [ ] EP-M3: output, the real-run notice, and help.
@@ -170,6 +177,13 @@ against the base after the replay.
 - (2026-12-26) The 2.1.2 plan drops the records of preserved groups and keeps
   counts, while design §11.8 derives every counter from one record per group.
   The preview therefore adds 2.1.2's counts to its own records (D7).
+- (2026-12-26) Today's dry run prints names as they are. A newline or an escape
+  sequence in a directory name reaches the terminal raw, and a name that is not
+  UTF-8 raises `UnicodeEncodeError` under a UTF-8 locale such as `en_GB.UTF-8`:
+  the run ends with a traceback and status 1 after its first line (under
+  `C.UTF-8` the bytes are written). Seen with temporary targets on this base.
+  Not fixed here (D11). The preview follows today's lines, so such a dry run
+  never reaches it.
 - (2026-12-26) The generated baseline workload names its outputs so that they
   match no group. It measures the walk, not the assembly.
 
@@ -182,8 +196,8 @@ Proposals, for approval.
   first; then, one reclaim unit at a time, each target is walked once, judged
   by the whole-target rules, and only if it is kept is its group inventory
   assembled. After the unit's last target, its groups are offered to the run's
-  budget, or counted as preserved if the unit is vetoed. Rationale: one walk,
-  whole targets first, and at most one unit's listings held at a time.
+  budget, or counted as preserved if the unit is vetoed. Rationale: one walk
+  and whole targets first. D10 says what is held.
 - D2. Decision: a real run builds no inventory and prints nothing new. It costs
   what it costs today. Rationale: nothing can remove a group, and the timer
   runs every few minutes.
@@ -217,6 +231,35 @@ Proposals, for approval.
   reading.
 - D9. Decision: an inventory that fails never changes the exit status or the
   whole-target plan. The target is counted as not examined, with its reason.
+
+- D10. Decision (amends D1): a target is assembled as soon as it is judged
+  kept, and its listing is dropped then; only candidate records are held. A
+  unit can plan at most 512 groups, so only the first 512 of a unit in the
+  order of design §11.5 are held, and the rest are counted at once under
+  `batch-group-cap`. If the unit is vetoed after all its targets are judged,
+  all of them, held and counted, are recorded under the veto's reason (D7's
+  order). The run's budget of 100,000 groups then binds only from about 200
+  full units, and keeps the oldest; the rest are counted `run-group-cap`.
+  Date/Author: 2026-12-26, desk.
+- D11. Decision: a name printed by the preview stays on one line and cannot
+  raise. Characters that are not printable, backslashes, and bytes that are not
+  UTF-8 are written as backslash escapes (`\n`, `\x1b`, `\\`, `\xff`). Today's
+  lines are not changed; their defect is under `Surprises & discoveries` and is
+  reported, not fixed. Date/Author: 2026-12-26, desk (rule); journeyman (form).
+- D12. Decision: with `--verbose`, one line for each target with planned groups
+  comes before its groups, with their count and estimated size. The users'
+  guide says how long the output can be: at most 512 group lines for each build
+  tree and 100,000 in a run, and one line a target. Date/Author: 2026-12-26,
+  desk.
+- D13. Decision: the wording is "Old groups it would keep, by reason". What
+  could not be examined has its own line with the number of targets, printed
+  whenever there is one, so that an unexamined target never looks like a clean
+  one. The users' guide says that under pressure a later run may stop as soon
+  as there is enough space, so the preview is the most it could take.
+  Date/Author: 2026-12-26, desk.
+- D14. Decision (amends D3): the line is printed for `--artefacts`, however
+  written (`--artefacts=true` too), and for `--artefact-stale-after`, in a real
+  run only. `--no-artefacts` prints nothing. Date/Author: 2026-12-26, desk.
 
 ## Outcomes & retrospective
 
@@ -258,7 +301,9 @@ whole-target-in-unit, lease-held, lease-unknown) and its assembled candidates.
 Output: an `OperationPlan`'s groups in unit-batched order (design §11.5: groups
 by last use, target, profile, and hash; units by their first group), the
 planned dispositions, and the preserved ones with reasons, at most 512 planned
-per unit. A group kept for its locks uses no slot.
+per unit. A group kept for its locks uses no slot. The same module holds the
+bounded set of a unit's first 512 candidates, which the preview pass fills
+target by target (D10).
 
 Red first: the six `preview_cases` and handwritten ordering cases.
 
@@ -280,8 +325,9 @@ budget tests.
 `render_artefacts.py` prints the block shown above from the outcome, after
 everything printed today. Reasons are fixed phrases, one for each
 `PreservationReason`, sorted by count, then phrase. `cli.py` prints the line of
-D3. The three help texts change from "No effect yet in this release" to "Shown
-by --dry-run; no artefact is removed by this release".
+D3 and D14. Names go through one escaping function (D11). The three help texts
+change from "No effect yet in this release" to "Shown by --dry-run; no artefact
+is removed by this release".
 
 Red first: snapshots and literal-line tests.
 
@@ -327,13 +373,13 @@ Run from the worktree root, gates one at a time through the shared queue with
 
 ## Validation and acceptance
 
-| Roadmap 2.2.2 success criterion               | Evidence           |
-| --------------------------------------------- | ------------------ |
-| A recent target can show old groups           | `INV-recent`       |
-| A whole-target plan contains no descendants   | `INV-disjoint`     |
-| Preview writes no payload or mode state       | `INV-no-write`     |
-| Stable rendering snapshots                    | `INV-output`       |
-| No silent request for an unavailable strategy | `INV-real-run`, D3 |
+| Roadmap 2.2.2 success criterion               | Evidence                  |
+| --------------------------------------------- | ------------------------- |
+| A recent target can show old groups           | `INV-recent`              |
+| A whole-target plan contains no descendants   | `INV-disjoint`            |
+| Preview writes no payload or mode state       | `INV-no-write`            |
+| Stable rendering snapshots                    | `INV-output`, `INV-names` |
+| No silent request for an unavailable strategy | `INV-real-run`, D3        |
 
 *Table 3: Acceptance.*
 
@@ -343,18 +389,19 @@ Expected values are written by hand from a tree the test builds, never computed
 by the code under test. Every claim that something does not happen has a
 control in the same test that shows it can.
 
-| Invariant      | Claim                                                                       | Control                                                               | Planted fault                                   |
-| -------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
-| `INV-recent`   | A recent target's old groups are planned; its young ones are not.           | The young group is planned when the age is made to include it.        | Judge groups by the target's activity.          |
-| `INV-disjoint` | No group of a target planned whole is planned or counted.                   | The same target, made recent, yields its groups.                      | Assemble before the whole decision.             |
-| `INV-veto`     | A unit with a whole target, a held or unknown lease, or a build plans none. | The same unit, free, plans them.                                      | Ignore the unit's state.                        |
-| `INV-budget`   | Withheld and whole targets take no budget.                                  | With a lowered limit, a kept unit's groups survive older vetoed ones. | Offer before the veto.                          |
-| `INV-order`    | Unit-batched order; 512 a unit; lock shortfall uses no slot.                | The preview cases.                                                    | Global order; count shortfalls against the cap. |
-| `INV-walk`     | One listing of each directory, preview or not.                              | The probe counts listings, so a second walk shows.                    | Walk again to assemble.                         |
-| `INV-real-run` | A real run collects nothing and prints today's lines, plus D3 when asked.   | The dry run of the same tree does collect.                            | Collect whenever enabled.                       |
-| `INV-output`   | Today's lines are unchanged and first; `--no-artefacts` prints only them.   | With the preview, more lines follow.                                  | Print the preview first.                        |
-| `INV-events`   | The same events and fields with the preview on or off; no path in any.      | The same paths appear on standard output.                             | Add a counter field to the sweep event.         |
-| `INV-no-write` | No state file, and no fingerprint access time moves.                        | A plain read moves one on this mount, or the test fails in CI.        | Read a fingerprint file while assembling.       |
+| Invariant      | Claim                                                                                                                | Control                                                                                                                            | Planted fault                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `INV-recent`   | A recent target's old groups are planned; its young ones are not.                                                    | The young group is planned when the age is made to include it.                                                                     | Judge groups by the target's activity.                                      |
+| `INV-disjoint` | No group of a target planned whole is planned or counted.                                                            | The same target, made recent, yields its groups.                                                                                   | Assemble before the whole decision.                                         |
+| `INV-veto`     | A unit with a whole target, a held or unknown lease, or a build plans none.                                          | The same unit, free, plans them.                                                                                                   | Ignore the unit's state.                                                    |
+| `INV-budget`   | Withheld and whole targets take no budget. A unit over 512 keeps its first 512; over the run limit, the oldest stay. | With lowered limits: a kept unit's groups survive older vetoed ones; a unit one over its limit; two full units over the run limit. | Offer before the veto; keep the newest of a unit; keep the newest of a run. |
+| `INV-names`    | A printed name stays on one line and never raises: a newline, an escape sequence, and bytes that are not UTF-8.      | A plain name prints as it is.                                                                                                      | Print the name unescaped.                                                   |
+| `INV-order`    | Unit-batched order; 512 a unit; lock shortfall uses no slot.                                                         | The preview cases.                                                                                                                 | Global order; count shortfalls against the cap.                             |
+| `INV-walk`     | One listing of each directory, preview or not.                                                                       | The probe counts listings, so a second walk shows.                                                                                 | Walk again to assemble.                                                     |
+| `INV-real-run` | A real run collects nothing and prints today's lines, plus D3 and D14 when asked.                                    | The dry run of the same tree does collect.                                                                                         | Collect whenever enabled.                                                   |
+| `INV-output`   | Today's lines are unchanged and first; `--no-artefacts` prints only them.                                            | With the preview, more lines follow.                                                                                               | Print the preview first.                                                    |
+| `INV-events`   | The same events and fields with the preview on or off; no path in any.                                               | The same paths appear on standard output.                                                                                          | Add a counter field to the sweep event.                                     |
+| `INV-no-write` | No state file, and no fingerprint access time moves.                                                                 | A plain read moves one on this mount, or the test fails in CI.                                                                     | Read a fingerprint file while assembling.                                   |
 
 *Table 4: Invariants.*
 
@@ -378,7 +425,10 @@ recorded with its old head and boundary before it starts.
 
 ## Interfaces and dependencies
 
-Proposed to the owner of 2.1.2 on 2026-12-26; not yet answered.
+Proposed to the owner of 2.1.2 on 2026-12-26. The desk has asked them to take
+it as written, with the change of D10: a budget offer then carries at most 512
+groups of one unit. EP-M1 may start on the commit that holds the contracts of
+2.1.2's EP-M3; EP-M2 waits for its EP-M4.
 
 Owned by 2.1.2, read here:
 
