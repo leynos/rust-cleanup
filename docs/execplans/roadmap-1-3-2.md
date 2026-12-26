@@ -86,6 +86,8 @@ lines.
   `EP-M1` and `EP-M2` were judged again by the spread: all 31 targets confirmed
   at all 24 sizes, none taking more than 10 seconds. The clean whole run
   confirmed 33 claims in 77 s at load 18.
+- `make spread-contracts` gave the same result as the script used before it:
+  31 targets qualified at 24 sizes, in 545 s at load 21.
 
 Table: seeded faults, each run through `make verify-contracts` with
 `INPUT_SOURCE`, after a clean run; each exited 1 with a counterexample naming
@@ -128,6 +130,12 @@ the claim.
 - D5. Decision: claims are judged by the spread of environment sizes, not by
   five repeated runs, and the harness limit is 280 net lines. Date/Author:
   2026-12-26, desk.
+- D6. Decision: the spread is in the repository as
+  `scripts/spread_contracts.py` and `make spread-contracts`, within 130 script
+  lines, 110 test lines and 3 new files. The configuration tolerance of 10
+  lines is exceeded (20): the target takes 5 and gate exceptions the rest. This
+  changes text in the developers' guide that 1.3.1 added, to be said in the
+  pull request. Date/Author: 2026-12-26, desk (limits) and implementer (rest).
 
 ## Outcomes & retrospective
 
