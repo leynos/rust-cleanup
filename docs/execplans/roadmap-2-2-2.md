@@ -174,10 +174,7 @@ against the base after the replay.
   on the outcome and nothing prints it yet.
 - [x] (2026-12-26) EP-M3: output, the real-run notice, and help. The preview is
   printed after today's lines, from `render_artefacts.py`.
-- [ ] EP-M4: measurement, documents, roadmap. Done: the users' guide, design
-  §§11, 11.3 and 11.8, the developers' guide, the example and policy comments.
-  Left: the measurement, which needs a module outside Table 1 (asked), and the
-  roadmap checkbox.
+- [x] (2026-12-26) EP-M4: measurement, documents, roadmap checkbox.
 
 ## Surprises & discoveries
 
@@ -435,6 +432,29 @@ listing counts and memory decisive, times reported):
 - peak resident memory: at most 100 MiB above the run without it (2.1.2 bounds
   its records at 90 MB);
 - a real run: the same listing count as today.
+
+Measured 2026-12-26 at `f17bb04`, 300 targets of 40 groups over 25 build trees,
+three runs a case; median, with smallest and largest. Times include the audit
+hook, which sees more events with the preview on.
+
+| Case                | CPU seconds          | Peak resident KiB      | Records held at once |
+| ------------------- | -------------------- | ---------------------- | -------------------- |
+| off                 | 6.36 (6.27 to 7.49)  | 36608 (35840 to 36864) | none                 |
+| preview             | 11.20 (10.4 to 11.4) | 45568 (45312 to 45824) | 12,000 by the end    |
+| vetoed              | 10.68 (9.93 to 11.2) | 41984 (41216 to 42496) | 440                  |
+| vetoed, interleaved | 10.60 (10.3 to 11.4) | 42240 (41984 to 43008) | 11,000               |
+
+*Table 6: The preview's costs.*
+
+The limits hold: listings are equal (14,426 in every case), the preview takes
+1.76 times the CPU time, its peak is 9 MiB higher, and a real run of the
+default workload lists 1001 directories, as recorded before.
+
+The interleaved peak hardly differs because these records are small against the
+rest of the run. Traced with `tracemalloc` at the point of most records, 11,000
+records took 5.4 MB more than 440, about 515 bytes each; the traced peak of
+both runs was 9.9 MB, reached elsewhere. The bound is open units × 512 × 515
+bytes: 6.6 MB for 25 units. Nothing caps the number of open units.
 
 ## Concrete steps
 

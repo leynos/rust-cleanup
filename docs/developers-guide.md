@@ -527,6 +527,14 @@ child with cmd-mox; the witnesses run the real tools.
   and reports the share under build script run units. That report is in
   `tests/baseline_share.py`, and the record is read and appended to in
   `tests/baseline_record.py`.
+- `uv run --group dev python tests/preview_baseline.py` measures a dry run with
+  the artefact preview and appends to the record's `previews`; it is not part of
+  `make baseline`, and also refuses to run while `rust_cleanup/` or `tests/`
+  differ from `HEAD`. Its `vetoed` cases drop the records of every build tree
+  at the tree's last target, so that the interleaved order holds them all
+  first. Times include the harness's audit hook, which sees more events with
+  the preview on, since the preview reads every kept target's entries. Each
+  figure is recorded as smallest, median, and largest of three runs.
 
 ## Metrics export
 
