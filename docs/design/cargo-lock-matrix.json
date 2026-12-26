@@ -125,6 +125,25 @@
       "check",
       "test --no-run"
     ],
+    "units_removed_under_a_running_program": {
+      "run": {
+        "loaded_library_answers": true,
+        "executable_unlinked": false,
+        "starts_itself_again": true,
+        "loads_library_by_path": false,
+        "passes": true,
+        "next_build_passes": true
+      },
+      "test": {
+        "loaded_library_answers": true,
+        "executable_unlinked": true,
+        "starts_itself_again": false,
+        "loads_library_by_path": false,
+        "passes": true,
+        "next_build_passes": true
+      }
+    },
+    "detector_while_a_build_waits": "ACTIVE",
     "moved_build_directory": {
       "writes_old_units": false,
       "former_target_blocked_by": [
