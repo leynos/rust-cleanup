@@ -245,19 +245,21 @@ components, so `debug-old` is not below `debug`. After an unlink the link reads
 `… (deleted)`; only its last component changes, so it still counts. It is true
 also when `proc_root` itself cannot be listed.
 
-A process that has exited is passed over. A link the kernel refuses (`EACCES`):
-for another user's process nothing more can be known. For our own, which
-happens to processes that are not dumpable, the check reads the world-readable
-`cmdline` and counts an absolute `argv[0]` below the directory; otherwise it
-passes the process over. Preserving on any refusal would keep every profile for
-ever: on this host `systemd` and `(sd-pam)`, both ours, always refuse.
+A process that has exited is passed over. A link the kernel refuses (`EACCES`),
+which is every other user's and our own processes that are not dumpable: the
+check reads the world-readable `cmdline` and counts an absolute `argv[0]` below
+the directory; otherwise it passes the process over. Preserving on any refusal
+would keep every profile for ever: `systemd` and `(sd-pam)` always refuse.
+(2026-12-26: first approved for our own processes only; the desk widened it to
+all, which only keeps more.)
 
-Limits, stated in A5 and later the users' guide: another user's process; one of
-ours that refuses and names itself relatively; a process in another mount
-namespace, which shows its own path; a program started after the check, since
-`exec` takes no lock; a script or a program elsewhere that only reads or loads
-files here; a hard link run from outside; and a process whose first thread has
-exited while others run.
+Limits, stated in A5 and later the users' guide: a process of any user that
+refuses and names itself relatively or falsely; one the table does not show;
+one in another mount namespace, which shows its own path; a program started
+after the check, since `exec` takes no lock; a script or a program elsewhere
+that only reads or loads files here; a hard link run from outside; and a
+process whose first thread has exited while others run. Any user can keep a
+directory by naming a process after it, which loses nothing.
 
 Cost measured on 2026-12-26 (load average 66, 32 CPUs, about 430 processes):
 reading every link takes 0.02 s at the median and 0.04 s at worst; the build
@@ -328,6 +330,9 @@ limits around deletion have risen on every task.
 
 *Table 4: Limits, in lines.*
 
+2026-12-26: `EP-M2` part 2 has its own test limit of 420 lines, set by the
+desk, because part 1's tests took 403 of the 600.
+
 Stop and report when: a limit is reached; a witness disagrees with Table 2 or
 3; 3.1.1's interfaces cannot express Table 1; an existing assertion must
 change; any command path would need the new code; a gate fails three times.
@@ -360,7 +365,10 @@ change; any command path would need the new code; a gate fails three times.
   unreachability test. Thirteen faults seeded in a copy each failed a test;
   one, counting a relative first argument, survived until its cases ran from
   inside the profile. 105 lines of production code and 403 of tests, against
-  `EP-M2`'s 420 and 600 for both parts.
+  `EP-M2`'s 420 and 600 for both parts. Reading `argv[0]` of every refused link
+  later made them 102 and about 440; the host's table then gave no unexpected
+  error (296 links read, 84 refused) and an empty directory answered no 20
+  times.
 - [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
   3.1.1's interfaces exist in code.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
