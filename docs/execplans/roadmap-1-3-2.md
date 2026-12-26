@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: IN PROGRESS (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`0a4c481`.
+`1f19f47`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -79,9 +79,15 @@ lines.
 
 ## Surprises & discoveries
 
-- Three of 1.3.1's pressure claims were not confirmed in five whole runs on
-  this branch and confirmed in later ones. The cause is unknown and is recorded
-  in the 1.3.1 plan. It does not involve the default-table claims.
+- Three of 1.3.1's pressure claims are confirmed or not according to the
+  process environment; see the 1.3.1 plan. The same may be true of any claim
+  here, so the single clean whole run and the repeated runs behind `EP-M1` and
+  `EP-M2` are one sample each, and both need checking across a spread of
+  environments before this task is complete.
+- `EP-M2`: the four new claims confirmed five times of five alone (at most
+  3.2 s), a clean whole run confirmed 31 claims, and three seeded age
+  comparisons were each caught. Three later whole runs did not confirm the
+  three pressure claims above.
 
 Table: seeded faults, each run through `make verify-contracts` with
 `INPUT_SOURCE`, after a clean run; each exited 1 with a counterexample naming
