@@ -241,6 +241,45 @@ def _line(number: int, point: bytes) -> bytes:
     return b"%d 1 8:1 / %b rw,relatime - ext4 /dev/sda1 rw\n" % (number, point)
 
 
+def _reports(patch: pytest.MonkeyPatch, *, flags: int, device: int) -> None:
+    """Give the opened directory these ``statvfs`` flags and device number."""
+    statvfs = os.statvfs_result((0, 0, 0, 0, 0, 0, 0, 0, flags, 0))
+    status = os.stat_result((0, 0, device, 0, 0, 0, 0, 0, 0, 0))
+    patch.setattr(os, "fstatvfs", lambda _: statvfs)
+    patch.setattr(os, "fstat", lambda _: status)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        (b"rw,noatime - ext4", os.ST_NOATIME, 1, DISABLED),
+        (
+            b"rw,relatime - overlay",
+            os.ST_RELATIME,
+            2,
+            (AtimeClass.UNAVAILABLE, "atime-overlay"),
+        ),
+    ],
+    ids=["remounted", "id-reused"],
+)
+def test_a_changed_mount_is_looked_up_again(
+    change: tuple[bytes, int, int, tuple[object, object]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A remount changes the flags; an ID given to a new mount, the device."""
+    _relatime(monkeypatch, tmp_path, _line(36, b"/srv"))
+    _reports(monkeypatch, flags=os.ST_RELATIME, device=1)
+    classifier = atime_mounts.MountClassifier()
+    assert classifier.classify(tmp_path) == (AtimeClass.COALESCED, None), "before"
+    options, flags, device, expected = change
+    changed = b"36 1 8:1 / /srv %b /dev/sda1 rw\n" % options
+    (tmp_path / "mountinfo").write_bytes(changed)
+    _reports(monkeypatch, flags=flags, device=device)
+
+    assert classifier.classify(tmp_path) == expected, "a stale class"
+
+
 @pytest.mark.parametrize(
     "table",
     [
