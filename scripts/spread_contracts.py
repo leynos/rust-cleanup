@@ -92,6 +92,9 @@ def spread(harnesses: tuple[Harness, ...], claims: list[str] | None) -> runner.O
     if unknown := sorted(set(chosen) - set(required)):
         print(f"not a required claim: {unknown}", file=sys.stderr)
         return runner.Outcome(UNVERIFIED, ())
+    if not chosen:
+        print("no claim chosen", file=sys.stderr)
+        return runner.Outcome(UNVERIFIED, ())
     statuses, lines = [VERIFIED], []
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         searches = [

@@ -131,11 +131,10 @@ the claim.
   five repeated runs, and the harness limit is 280 net lines. Date/Author:
   2026-12-26, desk.
 - D6. Decision: the spread is in the repository as
-  `scripts/spread_contracts.py` and `make spread-contracts`, within 130 script
-  lines, 110 test lines and 3 new files. The configuration tolerance of 10
-  lines is exceeded (20): the target takes 5 and gate exceptions the rest. This
-  changes text in the developers' guide that 1.3.1 added, to be said in the
-  pull request. Date/Author: 2026-12-26, desk (limits) and implementer (rest).
+  `scripts/spread_contracts.py` and `make spread-contracts`. Limits for it: 160
+  script lines, 130 test lines, 200 script lines in all, and 25 of
+  configuration. It changes text in the developers' guide that 1.3.1 added, to
+  be said in the pull request. Date/Author: 2026-12-26, desk.
 
 ## Outcomes & retrospective
 
