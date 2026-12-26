@@ -1,5 +1,6 @@
 """The spread searches each claim at every size and believes only all of them."""
 
+import dataclasses
 import os
 import typing as typ
 
@@ -20,6 +21,9 @@ pytestmark = [
     pytest.mark.usefixtures("let_the_stub_answer"),
 ]
 HARNESS = 'def one(n):\n    """\n    post: True\n    """\n'
+# Written out here, so that a change to the script's sizes is noticed.
+SIZES = [*range(6, 83, 4), 67, 79, 83, 87]
+DOUBLE = ("CMOX_IPC_SOCKET", "CMOX_IPC_TIMEOUT")
 
 
 @pytest.fixture
@@ -45,19 +49,19 @@ def _search(
     Returns
     -------
     tuple[list[int], int]
-        How many padding variables each search was given, and the status.
+        How many variables each search received, and the status.
     """
-    padding: list[int] = []
+    received: list[int] = []
 
     def answer(invocation: Invocation) -> tuple[str, str, int]:
-        """Note the padding, and fail the search that has ``fails_at`` variables.
+        """Count the variables, and fail the search that has ``fails_at`` variables.
 
         Returns
         -------
         tuple[str, str, int]
             Standard output, standard error, and the status.
         """
-        padding.append(sum(name.startswith("ZZ_") for name in invocation.env))
+        received.append(len(invocation.env))
         assert "CALLERS_OWN" not in invocation.env, "the caller's variable got in"
         fails = len(invocation.env) == fails_at
         message = said if fails else "info: Confirmed over all paths."
@@ -65,7 +69,7 @@ def _search(
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
-    return padding, spread.spread((harness,), None).status
+    return received, spread.spread((harness,), None).status
 
 
 def test_every_size_is_searched(
@@ -73,14 +77,15 @@ def test_every_size_is_searched(
 ) -> None:
     """A claim qualifies after one search for each size and no fewer."""
     monkeypatch.setitem(os.environ, "CALLERS_OWN", "set")
+    shipped = len(spread.runner.environment("")) - len(DOUBLE)
+    assert shipped == min(SIZES), f"{shipped} variables cannot be made fewer"
+    # Leave room for the double's own, so that each size is met exactly.
+    monkeypatch.setattr(spread.runner, "PASSED", ("PATH", *DOUBLE))
 
-    padding, status = _search(cmd_mox, harness, None, "")
+    received, status = _search(cmd_mox, harness, None, "")
 
     assert status == report_reader.VERIFIED, status
-    assert len(set(spread.SIZES)) == 24, spread.SIZES
-    assert padding == [
-        max(0, size - len(spread.runner.environment(""))) for size in spread.SIZES
-    ], padding
+    assert sorted(received) == sorted(SIZES), received
 
 
 @pytest.mark.parametrize(
@@ -97,10 +102,10 @@ def test_a_claim_stops_at_its_first_failure(
     """No later size is tried, and the status says what kind of failure it was."""
     failing = spread.SIZES[3]
 
-    padding, status = _search(cmd_mox, harness, failing, said)
+    received, status = _search(cmd_mox, harness, failing, said)
 
     assert status == expected, status
-    assert len(padding) == 4, padding
+    assert len(received) == 4, received
 
 
 def test_an_unknown_claim_is_refused(harness: report_reader.Harness) -> None:
@@ -108,3 +113,18 @@ def test_an_unknown_claim_is_refused(harness: report_reader.Harness) -> None:
     outcome = spread.spread((harness,), ["solo.two"])
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+
+
+@pytest.mark.parametrize("way", ["no claim named", "no required target"])
+def test_a_run_that_searched_nothing_is_not_verified(
+    harness: report_reader.Harness, capsys: pytest.CaptureFixture[str], way: str
+) -> None:
+    """An empty choice must not exit as though every claim had qualified."""
+    optional = report_reader.Target("one", (report_reader.Expect.OPTIONAL,))
+    unrequired = dataclasses.replace(harness, targets=(optional,))
+    named = way == "no claim named"
+
+    outcome = spread.spread((harness if named else unrequired,), [] if named else None)
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    assert "no claim chosen" in capsys.readouterr().err, "nothing was said"
