@@ -19,9 +19,11 @@ from cargo_fixture_support import write_incremental_session
 from ext4_support import requires_git
 from fallback_support import partial_target
 from git_repo_support import init_repository
+from hypothesis import example, given
+from hypothesis import strategies as st
 from sweep_support import inert_sweep
 
-from rust_cleanup import cli, fallback, fallback_survey
+from rust_cleanup import bounded_reads, cli, fallback, fallback_survey
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -217,6 +219,56 @@ def test_another_error_leaves_the_other_evidence_to_admit(
 
     assert _checked(candidate) == (None, set()), "not admitted on the rest"
     assert asked, "nothing was refused"
+
+
+@example(code=errno.EPERM)
+@example(code=errno.ENOENT)
+@example(code=errno.EACCES)
+@example(code=errno.ELOOP)
+@example(code=errno.EIO)
+@example(code=errno.EBUSY)
+@given(code=st.sampled_from(sorted(errno.errorcode)))
+def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
+    """``EPERM`` gives one plain retry and one notice; other errors give neither."""
+    asked: list[bool] = []
+    notices: list[None] = []
+    failed: int | None = None
+
+    def refusing(_path: Path, flags: int) -> int:
+        """Refuse the flag, and otherwise answer with a stand-in descriptor.
+
+        Returns
+        -------
+        int
+            The stand-in.
+
+        Raises
+        ------
+        OSError
+            With ``code``, for a request with the flag.
+        """
+        asked.append(bool(flags & os.O_NOATIME))
+        if asked[-1]:
+            raise OSError(code, "refused")
+        return 7
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(os, "open", refusing)
+        try:
+            bounded_reads.open_without_renewal(
+                Path("record"), os.O_RDONLY, lambda: notices.append(None)
+            )
+        except OSError as error:
+            failed = error.errno
+
+    if code == errno.EPERM:
+        assert (asked, len(notices), failed) == ([True, False], 1, None), (
+            "EPERM was not retried once, plainly, with one notice"
+        )
+    else:
+        assert (asked, notices, failed) == ([True], [], code), (
+            "another error was retried, noted or swallowed"
+        )
 
 
 @requires_git

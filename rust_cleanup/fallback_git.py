@@ -32,7 +32,9 @@ def git_view(path: Path, *, vetoed: bool, units: int, query: GitOwnership) -> st
     Returns
     -------
     str
-        Git's view when it can affect the verdict, otherwise ``absent``.
+        Git's view when it can affect the verdict, otherwise ``absent``. A
+        query that raises ``OSError`` or ``RuntimeError`` also gives
+        ``absent``.
 
     Examples
     --------

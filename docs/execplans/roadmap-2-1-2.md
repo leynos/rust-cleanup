@@ -32,11 +32,12 @@ file access times (`atime`), which some mounts do not record.
 
 After this task the library can say, for one target, which groups it holds,
 when each was last used, and why each thing it will not touch is kept. It
-deletes nothing and the command's behaviour does not change, with one
-exception: admitting a partially cleaned target no longer renews the access
-times of its fingerprint files. A maintainer sees it work by running
-`make test`, where the library reproduces the selections recorded in
-`docs/design/upstream-corpus.json`.
+deletes nothing. The command's behaviour changes in one respect: admitting a
+partially cleaned target no longer renews the access times of its fingerprint
+files, where the kernel accepts `O_NOATIME`, and a record that fails to open
+with any other error than `EPERM` now supplies no evidence. A maintainer sees
+it work by running `make test`, where the library reproduces the selections
+recorded in `docs/design/upstream-corpus.json`.
 
 Cargo has two layouts, and both are in scope. The *legacy* layout keeps
 `<profile>/.fingerprint/<name>-<hash>/` beside outputs of the same hash in
@@ -48,7 +49,8 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 ## Constraints
 
 - Nothing in this task deletes, renames, truncates, or writes inside a target.
-- Whole-target decisions, reports, and counts are unchanged.
+- Whole-target decisions, reports, and counts are unchanged, except where an
+  open error other than `EPERM` takes away a record's evidence.
 - The grouping reads names and metadata only. It opens no file content. The
   fallback survey does: its fingerprint-record parser opens with `O_NOATIME`.
   Its reads of rustc output, incremental files, and the holding marker stay
@@ -130,9 +132,17 @@ so it gives no evidence: the target is admitted only on its other evidence,
 although a plain open might have found enough.
 `cargo_artefacts.has_fingerprint_record` asks, and
 `fallback_survey.checker_for` hands "a normal read was needed" to a callback
-with the target's path. Nothing in the sweep records it yet; 2.2.2 does (see
-the Decision log). To stay within the module limit, `_git_view_at` moves from
-`fallback_survey.py` to `fallback_git.py`, a small adapter of its own.
+with the target's path. The retry is `bounded_reads.open_without_renewal`, and
+the notice is a required keyword, so each caller says what it does with it. The
+sweep discards it; 2.2.2 is to record it (see the Decision log).
+
+Until 2.2.2, an operator cannot see that a read renewed an access time, nor
+that an open error other than `EPERM` removed a record's evidence. 2.2.2's
+preview reports the first only (`atime-evidence-read-refused`); nothing planned
+reports the second.
+
+To stay within the module limit, `_git_view_at` moves from `fallback_survey.py`
+to `fallback_git.py`, a small adapter of its own.
 
 Acceptance: a dry run over a fallback-admitted target leaves unchanged the
 access time of every record read as fingerprint evidence (an output sharing a
@@ -366,13 +376,13 @@ Proposed, for approval.
   plan says where a relative path is checked. Conditions on `EP-M1` and
   `EP-M2`: CI fails if the `INV-noatime` test skipped there, and its control
   runs in the same test; fall back only on `EPERM`; a filesystem that ignores
-  the flag is not detected (corrected: a read there sets a time to the moment
-  of the read, which is newer for a past time and older for a future one; an
-  age rule that reads a future time as age zero keeps the group for ever, and
-  the read ends that, so the group ages out from then); the classifier answers
-  `unavailable` for every failure and closes its descriptor on every path;
-  `EP-M2` leaves the fallback's whole-target result unchanged, except where
-  another open error now takes away a record's evidence.
+  the flag is not detected (corrected: a read there can set a time to the
+  moment of the read, which is newer for a past time and older for a future
+  one; an age rule that reads a future time as age zero keeps the group for
+  ever, and the read ends that, so the group ages out from then); the
+  classifier answers `unavailable` for every failure and closes its descriptor
+  on every path; `EP-M2` leaves the fallback's whole-target result unchanged,
+  except where another open error now takes away a record's evidence.
 - (2026-12-26) `EP-M1` limits widened to 240 production lines, 3 of
   configuration, and 12 files; `EP-M2` to 10 of configuration. `EP-M1`'s
   classifier must share the strict byte parser of `mount_table` rather than
@@ -425,6 +435,10 @@ Proposed, for approval.
   evidence away, and a case with other evidence present now shows it.
   `git_view` moved out of the value-only `fallback.py` into `fallback_git.py`.
   The desk granted up to 30 production lines and 3 files over `EP-M2`'s limits.
+- (2026-12-26) Third review of `EP-M2` (`rc-110-execplan-3`): no acceptance
+  failure, and three pre-merge rows. The silent defaults for the renewal notice
+  are gone, the retry is a named open strategy, and a property covers the errno
+  rule. The report of renewals stays with 2.2.2, as ruled.
 
 ## Surprises & discoveries
 
@@ -459,8 +473,12 @@ in `tests/test_atime_evidence.py` asserted the old renewal for a fallback
 target; it now requires every fingerprint file's time to stay. On a GitHub
 runner the witness names the filesystem it ran on in the warnings summary;
 record it here from the pull request's run (locally: ext4, `relatime`). Four
-planted faults each fail a test. Net lines: production 82, tests 198,
-documentation 8, 9 files.
+planted faults each fail a test. A later planted fault, `ELOOP` retried like
+`EPERM`, fails the errno property. Net lines from `git diff --numstat ef6c67e`,
+after three reviews and without this plan: production 121, tests 273,
+documentation 23; 18 files with it. The 18 are over the 14 granted, because the
+required notice reaches `sweep.py` and four test modules. Locally 2,274 tests
+passed and 513 were skipped.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
