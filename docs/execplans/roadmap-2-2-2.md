@@ -168,9 +168,10 @@ against the base after the replay.
   same contracts. EP-M2's base, with 2.2.1 below 2.1.2, comes from the desk
   when 2.1.2's EP-M4 is accepted; EP-M3 needs `render.shown` in its base.
 - [x] (2026-12-26) Replayed above `126efc9` (2.1.2's EP-M4, over 2.2.1).
-- [x] (2026-12-26) EP-M2: the preview pass in the sweep. `artefact_preview.py`,
-  279 lines; `sweep.py` 392; twelve planted faults caught three times in three.
-  The preview is carried on the outcome and nothing prints it yet.
+- [x] (2026-12-26) EP-M2: the preview pass in the sweep, with the fault of its
+  first review repaired. `artefact_preview.py`, 297 lines; `sweep.py` 392;
+  fourteen planted faults caught three times in three. The preview is carried
+  on the outcome and nothing prints it yet.
 - [ ] EP-M3: output, the real-run notice, and help.
 - [ ] EP-M4: measurement, documents, roadmap.
 
@@ -200,6 +201,11 @@ against the base after the replay.
 - (2026-12-26) The test that compares the two passes' whole targets is in
   `tests/test_planning_listings.py`, to keep the preview tests within their
   limit.
+- (2026-12-26) The first EP-M2 counted every candidate of an unmeasurable
+  filesystem as of unknown activity, because it recorded them before their
+  walk. The comparison test drew only readable usage and missed it. It now
+  draws a failed reading, unknown activity, builds, and leases, and compares
+  the whole outcome and the order of probe calls.
 
 ## Decision log
 
@@ -295,6 +301,11 @@ Proposals, for approval.
   target removed whole on the other. Rationale: design §11.5 plans each
   filesystem by itself, and removal (3.x) checks again under its guards.
   Date/Author: 2026-12-26, journeyman.
+- D19. Decision: the preview pass walks and judges candidates in the order
+  `Planner` does, and offers a unit as soon as its last target is judged. Where
+  usage cannot be measured, candidates are recorded only after their walk.
+  Rationale: warnings keep their order, and the whole-target outcome is the
+  same with the preview on or off. Date/Author: 2026-12-26, journeyman.
 
 ## Outcomes & retrospective
 
@@ -347,9 +358,10 @@ Split `Planner.plan` into choosing the mode and judging one candidate, with no
 change in behaviour. `artefact_preview.py` offers the same `snapshot` and
 `plan` as `Planner`: `snapshot` groups resolved targets without walking them;
 `plan` follows D1 and returns the same `FilesystemPlan`. The sweep uses it when
-the run is a dry run, the policy is enabled, and no `activity_getter` is
-injected (an adapter supplies no listing: the preview then reports every kept
-target as not examined). The outcome gains `artefacts: ArtefactPreview | None`.
+the run is a dry run and the policy is enabled. With an injected
+`activity_getter` it still runs but walks nothing (D17), so every kept target
+is reported as not examined. The outcome gains
+`artefacts: ArtefactPreview | None`.
 
 Red first: the listing counts, the whole-plan comparison, and the veto and
 budget tests. Add to EP-M1's ordering test the same hash in both layouts of one
@@ -459,6 +471,10 @@ proof tooling: the selection is a sort, a filter, and a count.
 
 Every step is an edit and a test run. Each milestone is a commit. The replay is
 recorded with its old head and boundary before it starts.
+
+At the next replay onto a base that holds pull request 104, which sets the
+Hypothesis deadline once for the suite, remove the `deadline=None` from
+`test_the_preview_pass_plans_the_same_whole_targets`.
 
 ## Interfaces and dependencies
 
