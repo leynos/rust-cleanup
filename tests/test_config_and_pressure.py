@@ -24,7 +24,7 @@ def test_parse_duration_accepts_supported_units(text: str, seconds: int) -> None
     assert parse_duration(text) == seconds, "supported unit must retain its duration"
 
 
-@pytest.mark.parametrize("text", ["0s", "-1m", "10d", "ten minutes"])
+@pytest.mark.parametrize("text", ["0s", "-1m", "10w", "ten minutes"])
 def test_parse_duration_rejects_unsafe_values(text: str) -> None:
     """Non-positive and unsupported durations fail before cleanup can run."""
     with pytest.raises(ConfigError, match="duration"):

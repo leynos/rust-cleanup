@@ -11,7 +11,6 @@ import collections
 import dataclasses
 import json
 import operator
-import re
 import typing as typ
 from pathlib import Path, PurePosixPath
 
@@ -21,6 +20,8 @@ from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.activity import ActivityInspection, partial_inventory
 from rust_cleanup.artefact_contracts import SECONDS_PER_DAY as DAY
+from rust_cleanup.config import ConfigError
+from rust_cleanup.config_loading import load_config
 from rust_cleanup.pressure import FilesystemIdentity
 from rust_cleanup.reclaim import TargetCandidate, is_eligible
 
@@ -164,14 +165,22 @@ def test_policy_decides_the_default_and_which_limits_exist(case: dict) -> None:
 
 
 @pytest.mark.parametrize("case", _cases("limit_cases"))
-def test_limit_case_data_is_consistent_about_precedence(case: dict) -> None:
-    """Check the data only: nothing resolves precedence until roadmap 2.2.1."""
-    default = f"{contracts.DEFAULT_ARTEFACT_POLICY.stale_after_days}d"
-    text = case["command_line"] or case["file"] or default
-    match = re.fullmatch(r"([1-9][0-9]*)d", text)
+def test_the_loader_resolves_every_limit_case(case: dict, tmp_path: Path) -> None:
+    """Each worked precedence and unit case agrees with ``load_config``."""
+    path = tmp_path / "config.toml"
+    if case["file"]:
+        path.write_text(f'[cleanup.artefacts]\nstale_after = "{case["file"]}"\n')
+    overrides = {
+        f"{case['mode']}_stale_after": case["mode_ttl_seconds"],
+        "artefact_stale_after": case["command_line"],
+    }
 
-    expected = int(match[1]) if match else None
-    assert case["expected_days"] == expected, "precedence or unit rule differs"
+    if case["expected_days"] is None:
+        with pytest.raises(ConfigError, match=r"artefact age|must be positive"):
+            load_config(path, overrides)
+        return
+    policy = load_config(path, overrides).artefacts
+    assert policy.stale_after_days == case["expected_days"], "resolved age differs"
 
 
 @pytest.mark.parametrize("days", [0, -1, 1.5, True])

@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 63 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 65 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -72,8 +72,10 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `sweep_isolation_properties`: `a_filesystem_is_decided_as_if_it_were_swept_alone`                     | Mode, deletions and saved mode equal those of a solo sweep                                                     | Real mounts; unidentified or unmeasurable filesystems; concurrent sweeps       |
 | `scan_root_properties`: `selection_accounts_for_every_declaration_in_first_declared_order`            | First-declared order, idempotence, every declaration a root or one skip                                        | Missing or unreadable roots; link loops; default roots                         |
 | `scan_root_properties`: `repeats_and_descendants_declared_later_change_no_root`                       | Later repeats and descendants change no root                                                                   | Additions outside the declared trees; changes during selection                 |
-| `config_properties`: `each_larger_unit_is_sixty_of_the_next`                                          | Seconds are literal; `m` and `h` each scale by sixty                                                           | Rejected spellings; non-ASCII digits; very long amounts                        |
-| `config_properties`: `the_command_line_outranks_the_file_and_the_file_the_defaults`                   | Each setting comes from the highest source supplying it                                                        | Invalid merged policies; invalid shadowed values; `[scan]`; argument parsing   |
+| `config_properties`: `every_unit_has_its_own_scale`                                                   | Seconds are literal; `m`, `h`, and `d` scale by 60, 3,600, and 86,400                                          | Rejected spellings; non-ASCII digits; very long amounts                        |
+| `config_properties`: `the_command_line_outranks_the_file_and_the_file_the_defaults`                   | Each setting, the artefact ones included, comes from the highest source                                        | Invalid merged policies; invalid shadowed values; `[scan]`; argument parsing   |
+| `artefact_config`: `only_positive_whole_days_are_an_artefact_age`                                     | Every other spelling is refused from the file and the command line                                             | Non-string TOML values; non-ASCII digits; very long amounts                    |
+| `artefact_config`: `the_default_age_does_not_follow_the_mode_cutoffs`                                 | Whatever the mode cutoffs, the age stays two days and the strategy on                                          | Watermarks; an `[cleanup.artefacts]` table; argument parsing                   |
 | `state_properties`: `one_invalid_entry_rejects_the_whole_document`                                    | One bad value rejects the document and clears earlier modes                                                    | Bad envelope; non-string or duplicate keys; key syntax                         |
 | `telemetry_properties`: `a_record_holds_exactly_the_fields_within_the_vocabulary`                     | Kept fields survive, refused ones are absent, output is strict JSON                                            | Unknown operation or lifecycle; scalar subclasses; the sink                    |
 | `statsd_properties`: `a_refused_field_changes_no_line`                                                | Accepted numbers and labels are written; refused additions alter no line                                       | Records that are not exportable; field order; the socket                       |

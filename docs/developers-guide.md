@@ -328,10 +328,15 @@ reported on standard error and raises `SystemExit` with status 2
 - `CliArguments` is the whole result: `paths`, `dry_run`, `verbose`, `config`,
   `trust_output` and `overrides`. An empty `paths` means the configured
   defaults. Paths are not checked here.
-- `PolicyOverrides` holds the retention options. Each field is named after its
-  option, and `None` means the option was not given. `cli.py` passes the fields
-  to `load_config` by name, so a field name must match the loader's override
-  key. Durations stay text; the loader validates them.
+- `PolicyOverrides` holds the retention and artefact options. Each field is
+  named after its option, and `None` means the option was not given. A switch
+  field must default to `None`, not `False`, because any other value conflicts
+  with `--trust-output`. The artefact switches are lists, one boolean for each
+  occurrence, because Cyclopts discards a flag's earlier occurrences before any
+  converter or validator sees them. `cli.py` passes `loader_values()`, which
+  turns a given switch into `True`, to `load_config`, so a field name must
+  match the loader's override key. Durations stay text; the loader validates
+  them.
 - `InvocationOptions` groups the other options for Cyclopts, which offers each
   field as its own flag. Nothing outside the parser module uses it.
 
@@ -343,7 +348,16 @@ fresh interpreter.
 Cyclopts converts only the last occurrence of a repeated scalar option. An
 option whose conversion can fail needs `n_tokens=-1` and a converter that
 checks every token, as the percentages have, plus an explicit `metavar` to keep
-`...` out of the help.
+`...` out of the help. Such types live in `rust_cleanup/cli_converters.py`,
+which holds only what makes Cyclopts keep and check every occurrence; defaults,
+precedence and file values stay in the loader. Reuse an existing type before
+adding another. A flag cannot use a converter in this way, so the artefact
+switches are declared as lists.
+
+The loader is split by concern. `config_loading.py` decides precedence between
+sources, `config_values.py` checks single values and tables, `scan_config.py`
+owns `[scan]`, and `artefact_config.py` owns `[cleanup.artefacts]` and its
+options.
 
 When an option changes, update:
 
