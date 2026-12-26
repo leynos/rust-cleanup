@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT
+Status: APPROVED (2026-12-26, at `068eb02`, with the conditions in D9 to D14);
+in progress
 
 Branch: `roadmap-2-2-1`, a layer of a stack. It was cut from `255c763`, the
 accepted head of task 2.1.1, which sits on task 1.3.3 (`fefbda5`). It will be
@@ -128,7 +129,7 @@ Stop and report to the team lead when any of these is reached.
 
 - [x] (2026-12-26) Branch and boundary recorded; code, design, and contracts
   surveyed; Cyclopts switch behaviour probed; plan drafted.
-- [ ] Plan approved.
+- [x] (2026-12-26) Plan approved with conditions, recorded as D9 to D14.
 - [ ] EP-M0: value validators moved to `config_values.py`.
 - [ ] EP-M1: `d` durations and `[cleanup.artefacts]` loading.
 - [ ] EP-M2: command-line switches, help, and behaviour tests.
@@ -161,7 +162,7 @@ Stop and report to the team lead when any of these is reached.
 
 ## Decision log
 
-Decisions D1 to D8 are proposals until the plan is approved.
+D1 to D8 were approved with the plan. D9 to D14 are the desk's conditions.
 
 - D1. Decision: the `[cleanup.artefacts]` table is validated whenever it is in
   the file, even when the command line overrides the value. Rationale: the
@@ -208,6 +209,31 @@ Decisions D1 to D8 are proposals until the plan is approved.
   Cyclopts. Cargo's documents spell it `artifacts`, so the users' guide
   mentions the spelling. Date/Author: 2026-12-26, journeyman.
 
+- D9. Decision: durations have an upper bound, and going over it is a
+  `ConfigError`. The bound is the largest number of seconds that Python can
+  convert to a float, `2**1024 - 2**970 - 1`, because planning subtracts the
+  seconds from the clock and that conversion is the step that fails. No value
+  that works today is refused. It applies to the duration text, to the bare
+  integer that the file accepts for mode cutoffs, and to the artefact age in
+  seconds. The users' guide does not mention it: it has 309 digits, so nobody
+  meets it by meaning to. This completes D6, which caught only numbers too long
+  to read. Date/Author: 2026-12-26, desk (condition); journeyman (bound).
+- D10. Decision: the help of `--no-artefacts` also ends "No effect yet in this
+  release". Date/Author: 2026-12-26, desk.
+- D11. Decision: an error in `[cleanup.artefacts]` names the file, the key, and
+  the fix; with `--no-artefacts` it also says that the switch does not skip the
+  check. `artefact_policy` therefore takes the file's path as a third argument.
+  Date/Author: 2026-12-26, desk.
+- D12. Decision: the old files of `INV-inert` form groups that a later
+  selection would take, in both layouts, and the test's name says that this
+  release removes nothing, so that the task that ends this knows to replace it.
+  Date/Author: 2026-12-26, desk.
+- D13. Decision: `INV-precedence` compares with literals written from Table 3,
+  never with a helper that repeats the rule. Date/Author: 2026-12-26, desk.
+- D14. Decision: a setting other than a duration that accepts an over-long
+  integer in the same way is reported to the desk, not fixed here. Date/Author:
+  2026-12-26, desk.
+
 ## Outcomes & retrospective
 
 None yet.
@@ -253,8 +279,10 @@ Red first: write the tests of `INV-unit`, `INV-days`, `INV-mode`,
 
 Then:
 
-1. In `config.py`, add `d` (86,400) to the pattern and the factors, turn the
-   over-long number into `ConfigError`, name `d` in the error text, and add
+1. In `config.py`, add `d` (86,400) to the pattern and the factors, turn a
+   number too long to read, or a result over the bound of D9, into
+   `ConfigError`, apply the same bound to the bare integer in
+   `config_values.py`, name `d` in the error text, and add
    `artefacts: ArtefactPolicy = DEFAULT_ARTEFACT_POLICY` to `CleanupConfig`.
 2. In a new `rust_cleanup/artefact_config.py`, add `artefact_policy`, which
    takes the `[cleanup]` table and the command-line values. It validates the
@@ -281,7 +309,7 @@ Add to `PolicyOverrides`:
 | Field and option                                          | Help text                                                                                                |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `artefacts`, `--artefacts`                                | Allow removal of old build artefacts from targets that are kept (default). No effect yet in this release |
-| `no_artefacts`, `--no-artefacts`                          | Remove only whole targets; overrides the configuration file                                              |
+| `no_artefacts`, `--no-artefacts`                          | Remove only whole targets; overrides the configuration file. No effect yet in this release               |
 | `artefact_stale_after`, `--artefact-stale-after DURATION` | Whole days after which a build artefact counts as old, for example 7d. No effect yet in this release     |
 
 *Table 2: The new options.*
@@ -426,6 +454,7 @@ class CleanupConfig:
 def artefact_policy(
     cleanup_data: Mapping[str, object],
     overrides: Mapping[str, object],
+    source: Path,
 ) -> ArtefactPolicy: ...
 
 # rust_cleanup/cli_arguments.py, new PolicyOverrides fields
