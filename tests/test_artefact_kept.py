@@ -63,7 +63,7 @@ def test_a_fingerprint_file_with_another_name_keeps_its_group(
     fingerprint = _written(target)
     (tmp_path / other).hardlink_to(fingerprint)
     # As admission does: the outputs are read with plain opens.
-    cargo_artefacts.profile_families(target / "debug")
+    cargo_artefacts.profile_families(target / "debug", on_atime_renewed=lambda: None)
 
     found = trees.ten_days_on(target)
 
@@ -156,7 +156,7 @@ def _candidates(records: trees.Records, now: float) -> int:
 
 
 def test_a_read_through_another_name_ages_from_the_read() -> None:
-    """A ``strictatime`` read brings a future access time back to the present.
+    """A ``strictatime`` read can bring a future access time back to the present.
 
     The other name keeps the group while it lasts; once it goes, the group is
     recent until the age limit has passed since that read.
