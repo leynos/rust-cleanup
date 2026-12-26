@@ -13,11 +13,10 @@ import typing as typ
 from pathlib import Path
 
 from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
+from rust_cleanup.mount_table import parse_mount_entries
 
 MOUNTINFO = Path("/proc/self/mountinfo")
 FDINFO = Path("/proc/self/fdinfo")
-# The per-mount options are the sixth field of an entry.
-_OPTIONS_FIELD = 5
 _WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
 
 
@@ -94,33 +93,6 @@ def mount_id(descriptor: int) -> int:
     return int(info.split("mnt_id:")[1].split()[0])
 
 
-def mount_entry(wanted: int, mountinfo: str) -> list[str] | None:
-    """Pick the one ``mountinfo`` entry with a mount ID.
-
-    Parameters
-    ----------
-    wanted : int
-        The mount ID.
-    mountinfo : str
-        The text of ``/proc/self/mountinfo``.
-
-    Returns
-    -------
-    list[str] | None
-        Its fields, or ``None`` unless exactly one entry has the ID.
-
-    Examples
-    --------
-    >>> mount_entry(36, "36 1 8:1 / /srv rw - ext4 /dev/sda1 rw")[4]
-    '/srv'
-    >>> mount_entry(37, "36 1 8:1 / /srv rw - ext4 /dev/sda1 rw") is None
-    True
-    """
-    fields = [line.split() for line in mountinfo.splitlines()]
-    matched = [found for found in fields if found and found[0] == str(wanted)]
-    return matched[0] if len(matched) == 1 else None
-
-
 def _from_options(*, noatime: bool, relatime: bool) -> AtimeClass:
     """Class what one source says.
 
@@ -134,15 +106,15 @@ def _from_options(*, noatime: bool, relatime: bool) -> AtimeClass:
     return AtimeClass.COALESCED if relatime else AtimeClass.STRICT
 
 
-def classify_sources(wanted: int, mountinfo: str, flags: int) -> MountClass:
-    """Class a mount from its ``mountinfo`` entry and ``statvfs`` flags.
+def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
+    r"""Class a mount from its ``mountinfo`` entry and ``statvfs`` flags.
 
     Parameters
     ----------
     wanted : int
         The mount ID of the directory.
-    mountinfo : str
-        The text of ``/proc/self/mountinfo``.
+    mountinfo : bytes
+        The whole of ``/proc/self/mountinfo``.
     flags : int
         ``f_flag`` of the directory's ``statvfs``.
 
@@ -153,19 +125,22 @@ def classify_sources(wanted: int, mountinfo: str, flags: int) -> MountClass:
 
     Examples
     --------
-    >>> table = "36 1 8:1 / /srv rw,noatime - ext4 /dev/sda1 rw"
+    >>> table = b"36 1 8:1 / /srv rw,noatime - ext4 /dev/sda1 rw\n"
     >>> classify_sources(36, table, os.ST_NOATIME).atime_class.value
     'disabled'
     >>> classify_sources(36, table, os.ST_RELATIME).reason.value
     'atime-sources-disagree'
     """
-    matched = mount_entry(wanted, mountinfo)
-    if matched is None:
-        return _unavailable(PreservationReason.ATIME_MOUNT_UNMATCHED)
-    if len(matched) <= _OPTIONS_FIELD:
+    entries = parse_mount_entries(mountinfo)
+    if entries is None:
         return _UNREADABLE
-    options = matched[_OPTIONS_FIELD].split(",")
-    listed = _from_options(noatime="noatime" in options, relatime="relatime" in options)
+    matched = [entry for entry in entries if entry.mount_id == wanted]
+    if len(matched) != 1:
+        return _unavailable(PreservationReason.ATIME_MOUNT_UNMATCHED)
+    options = matched[0].options.split(b",")
+    listed = _from_options(
+        noatime=b"noatime" in options, relatime=b"relatime" in options
+    )
     reported = _from_options(
         noatime=bool(flags & os.ST_NOATIME),
         relatime=bool(flags & os.ST_RELATIME),
@@ -227,6 +202,9 @@ class MountClassifier:
         wanted = mount_id(descriptor)
         if wanted not in self._known:
             flags = os.fstatvfs(descriptor).f_flag
-            table = MOUNTINFO.read_text("utf-8")
+            # One read, unlike mount_probe's several: a table that changed
+            # under it can leave this mount unseen or seen twice, which gives
+            # "unmatched" and keeps. There, a mount unseen would be deleted into.
+            table = MOUNTINFO.read_bytes()
             self._known[wanted] = classify_sources(wanted, table, flags)
         return self._known[wanted]

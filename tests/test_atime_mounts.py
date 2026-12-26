@@ -18,9 +18,9 @@ if typ.TYPE_CHECKING:
 # A noatime bind of a filesystem mounted relatime: field 6 is per mount, the
 # trailing options belong to the superblock.
 TABLE = (
-    "36 1 8:1 / /srv rw,relatime shared:1 - ext4 /dev/sda1 rw\n"
-    "90 36 8:1 /x /mnt rw,noatime - ext4 /dev/sda1 rw,relatime\n"
-    "91 36 8:2 / /strict rw - xfs /dev/sdb rw\n"
+    b"36 1 8:1 / /srv rw,relatime shared:1 - ext4 /dev/sda1 rw\n"
+    b"90 36 8:1 /x /mnt rw,noatime - ext4 /dev/sda1 rw,relatime\n"
+    b"91 36 8:2 / /strict rw - xfs /dev/sdb rw\n"
 )
 UNREADABLE = (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_UNREADABLE)
 
@@ -59,7 +59,7 @@ def test_a_mount_is_classed_from_its_own_entry(
 @pytest.mark.parametrize(
     ("table", "expected"),
     [
-        ("36 1 8:1 /\n", UNREADABLE),
+        (b"36 1 8:1 /\n", UNREADABLE),
         (
             TABLE + TABLE,
             (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_MOUNT_UNMATCHED),
@@ -68,7 +68,7 @@ def test_a_mount_is_classed_from_its_own_entry(
     ids=["short-entry", "two-entries"],
 )
 def test_an_entry_that_cannot_be_used(
-    table: str, expected: tuple[object, object]
+    table: bytes, expected: tuple[object, object]
 ) -> None:
     """A truncated entry, or two with one ID, class nothing."""
     assert atime_mounts.classify_sources(36, table, 0) == expected, "class"
@@ -206,3 +206,58 @@ def test_a_mount_is_looked_up_once(
     assert atime_mounts.MountClassifier().classify(tmp_path / "two") == UNREADABLE, (
         "an answer outlived its classifier"
     )
+
+
+def _relatime(patch: pytest.MonkeyPatch, path: Path, table: bytes) -> None:
+    """Give the classifier a crafted table and a ``relatime`` mount with ID 36."""
+    _replace_source(patch, path, "FDINFO", b"mnt_id:\t36\n")
+    (path / "mountinfo").write_bytes(table)
+    patch.setattr(atime_mounts, "MOUNTINFO", path / "mountinfo")
+    flags = os.statvfs_result((0, 0, 0, 0, 0, 0, 0, 0, os.ST_RELATIME, 0))
+    patch.setattr(os, "fstatvfs", lambda _: flags)
+
+
+def _line(number: int, point: bytes) -> bytes:
+    """Write one ``relatime`` entry as the kernel would.
+
+    Returns
+    -------
+    bytes
+        The line, with its newline.
+    """
+    return b"%d 1 8:1 / %b rw,relatime - ext4 /dev/sda1 rw\n" % (number, point)
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        _line(36, "/srv/a\u00a0b".encode()),
+        _line(36, "/srv/a\u2028b".encode()),
+        _line(36, b"/srv") + _line(37, "/x\u202836".encode()),
+        _line(36, b"/srv") + _line(37, b"/x\xff"),
+    ],
+    ids=["no-break-space", "line-separator", "forged-entry", "not-utf-8"],
+)
+def test_an_odd_mount_path_changes_no_class(
+    table: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The kernel escapes few bytes; the rest of a path is only its name."""
+    _relatime(monkeypatch, tmp_path, table)
+
+    found = atime_mounts.MountClassifier().classify(tmp_path)
+
+    assert found == (AtimeClass.COALESCED, None), f"classed {found}"
+
+
+@pytest.mark.parametrize(
+    "table",
+    [b"", _line(36, b"/srv")[:-20], _line(36, b"/srv")[:-1]],
+    ids=["empty", "cut-mid-line", "no-newline"],
+)
+def test_a_table_that_is_not_whole_is_unreadable(
+    table: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A torn read says nothing about any mount."""
+    _relatime(monkeypatch, tmp_path, table)
+
+    assert atime_mounts.MountClassifier().classify(tmp_path) == UNREADABLE, "class"
