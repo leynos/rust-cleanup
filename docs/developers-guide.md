@@ -73,17 +73,17 @@ has 60 CPU seconds, each harness 600 wall-clock seconds, and the whole run
 32-core machine, and no claim took more than 7 CPU seconds. A slower machine
 takes longer.
 
-Corrected on 2026-12-26: an earlier version said the budgets count CPU seconds.
-The condition and path budgets do, but each Z3 query also has a wall-clock
-limit of half the per-path timeout. The runner sets the per-path timeout to 30,
-so a query has 15 seconds; CrossHair's default would give it under four. This
-makes a load-induced failure much rarer and does not remove it. Exit status 2
-means "not established", never "wrong". A person may run the search again on an
-idle machine; the runner does not retry.
+The condition and path budgets count CPU seconds. Each Z3 query also has a
+wall-clock limit of half the per-path timeout, which the runner sets to 30.
 
 Each target is searched in a CrossHair process of its own. Claims confirmed
-alone were not confirmed when their whole module was searched in one process,
-so do not merge the processes to save time.
+alone were seen not to confirm when their whole module was searched in one
+process, so do not merge the processes to save time.
+
+The runner starts CrossHair with a fixed set of variables and none of the
+caller's others, because their number can decide whether a claim is confirmed.
+"Not confirmed" means that the search gave up, not that a counterexample
+exists. Do not raise limits or add retries.
 
 ### What the contracts do not cover
 
