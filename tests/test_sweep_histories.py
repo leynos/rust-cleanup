@@ -13,7 +13,7 @@ reached across all its histories, counted from what each sweep recorded.
 
 The test runs up to twelve rounds of 50 histories of 20 steps, stopping at the
 first that completes the floor. Measured over 100 separate rounds, the worst
-class was missed by 23. All twelve rounds missing one class then has a chance
+class was missed by 26. All twelve rounds missing one class then has a chance
 far below one in a million. A lower round limit, example or step count, or a
 changed rule or floor, needs that measurement again.
 """
@@ -47,7 +47,7 @@ if typ.TYPE_CHECKING:
 _DRY_THEN_REAL = "a dry run followed by a real sweep"
 _KEPT_CRITICAL = "a saved mode alone kept a sweep critical"
 _LATCH_REMOVED = "an earlier reading removed a target this one would keep"
-_AFTER_FAILURE = "a saved mode outlived a failed reading and steered the next sweep"
+_AFTER_FAILURE = "a failed reading, then a sweep that used the mode saved before it"
 _KEPT_THEN_REMOVED = "a target kept by one sweep was removed by a later one"
 _REPLACED_REMOVED = "a replaced path was removed as the new target"
 FLOOR = SWEEP_FLOOR | {
@@ -77,7 +77,7 @@ class _Histories(RuleBasedStateMachine):
         self.made = 0
         self.after_dry_run = False
         self.kept: set[Path] = set()
-        self.unread: set[int] = set()
+        self.unread: dict[int, Mode] = {}
         self.model: world.World
 
     def _new_target(self, filesystem: int, facts: facts_of.Facts) -> None:
@@ -186,8 +186,16 @@ class _Histories(RuleBasedStateMachine):
             (_REPLACED_REMOVED, any(record.before[p].inode > 1 for p in removed)),
         ]
         for number, found in record.diagnostics.items():
-            self.kept.update(item.path for item in found.protected_details)
+            if not record.script.dry_run:
+                self.kept.update(item.path for item in found.protected_details)
+                self.kept.update(record.offered)
             served, history = record.served[number], record.histories[number]
+            saved = self.unread.pop(number, Mode.NORMAL)
+            happened.append((
+                _AFTER_FAILURE,
+                None is not served[0]
+                and found.previous_mode is saved is not Mode.NORMAL,
+            ))
             mode = alone = Mode.NORMAL
             if served[0] is not None:
                 mode = drawn.latched_mode([*history, served[0]], config)
@@ -201,10 +209,10 @@ class _Histories(RuleBasedStateMachine):
                 )
                 happened += [
                     (_KEPT_CRITICAL, mode is Mode.CRITICAL),
-                    (_AFTER_FAILURE, number in self.unread),
                     (_LATCH_REMOVED, dropped),
                 ]
-            (self.unread.add if None in served else self.unread.discard)(number)
+            if None in served:
+                self.unread[number] = drawn.latched_mode(history, config)
         self.reached.update(label for label, true in happened if true)
 
 
