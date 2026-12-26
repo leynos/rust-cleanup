@@ -1,9 +1,10 @@
 """Class the access times of the mount that holds a directory (design §11.7).
 
-The age of a group comes partly from access times, which a ``noatime`` mount
-does not record. The mount's ``mountinfo`` entry and ``statvfs`` flags must
-agree before those times are believed. No file is opened in the directory, so
-classing a mount renews no access time.
+The age of a group comes partly from access times, which a ``noatime`` or a
+read-only mount does not record. The mount's ``mountinfo`` entry and
+``statvfs`` flags must agree before those times are believed. Overlay is not
+classed: a read renews no time of a file held only in a lower layer. No file is
+opened in the directory, so classing a mount renews no access time.
 
 The class is a safety check on the evidence, not a list of approved filesystems.
 """
@@ -93,15 +94,16 @@ def mount_id(descriptor: int) -> int:
     return int(info.split("mnt_id:")[1].split()[0])
 
 
-def _from_options(*, noatime: bool, relatime: bool) -> AtimeClass:
+def _from_options(*, unrecorded: bool, relatime: bool) -> AtimeClass:
     """Class what one source says.
 
     Returns
     -------
     AtimeClass
-        ``noatime`` wins over ``relatime``; neither is ``strict``.
+        No times recorded (``noatime`` or ``ro``) wins over ``relatime``;
+        neither is ``strict``.
     """
-    if noatime:
+    if unrecorded:
         return AtimeClass.DISABLED
     return AtimeClass.COALESCED if relatime else AtimeClass.STRICT
 
@@ -137,12 +139,18 @@ def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
     matched = [entry for entry in entries if entry.mount_id == wanted]
     if len(matched) != 1:
         return _unavailable(PreservationReason.ATIME_MOUNT_UNMATCHED)
-    options = matched[0].options.split(b",")
+    entry = matched[0]
+    if entry.filesystem_type == b"overlay":
+        return _unavailable(PreservationReason.ATIME_OVERLAY)
+    options = entry.options.split(b",")
+    # The superblock can be read-only under a mount that says ``rw``.
+    read_only = b"ro" in options or b"ro" in entry.super_options.split(b",")
     listed = _from_options(
-        noatime=b"noatime" in options, relatime=b"relatime" in options
+        unrecorded=read_only or b"noatime" in options,
+        relatime=b"relatime" in options,
     )
     reported = _from_options(
-        noatime=bool(flags & os.ST_NOATIME),
+        unrecorded=bool(flags & (os.ST_NOATIME | os.ST_RDONLY)),
         relatime=bool(flags & os.ST_RELATIME),
     )
     if listed != reported:
