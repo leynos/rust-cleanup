@@ -146,8 +146,8 @@ decorators; an undecorated unused method beside them is still reported. Other
 test helpers remain checked.
 
 Vulture skips `tests/contracts/`, whose functions CrossHair calls, not Python.
-`tests/test_verify_contracts.py` requires the runner's manifest to name every
-one of them.
+`tests/test_verify_contracts_shipped.py` requires the runner's manifest to name
+every one of them.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
