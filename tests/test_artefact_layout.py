@@ -1,0 +1,246 @@
+"""Each kind of entry that yields no group, with its reason (design §11.2)."""
+
+import typing as typ
+
+import artefact_trees as trees
+import pytest
+
+from rust_cleanup import artefact_layout
+from rust_cleanup.artefact_vocabulary import FileType, GroupLayout, PreservationReason
+
+HASH = "0" * 16
+OTHER = "1" * 16
+
+
+def _found(records: trees.Records) -> tuple[set[str], dict[str, str]]:
+    """Group records.
+
+    Returns
+    -------
+    tuple[set[str], dict[str, str]]
+        The groups' hashes, and each preserved path with its reason.
+    """
+    layout = artefact_layout.find_groups(trees.DEVICE, records.found.values())
+    return (
+        {listing.hash for listing in layout.listings},
+        {str(entry.relative_path): str(entry.reason) for entry in layout.preserved},
+    )
+
+
+def _both_layouts() -> trees.Records:
+    """Build one good unit of each layout in ``debug``.
+
+    Returns
+    -------
+    trees.Records
+        The records.
+    """
+    records = trees.Records()
+    trees.legacy_unit(records, "debug", HASH)
+    trees.per_unit(records, "debug", OTHER)
+    return records
+
+
+def test_a_direct_a_custom_and_a_triple_profile_are_grouped() -> None:
+    """Profile names are free; a target-specific profile is one level down."""
+    records = trees.Records()
+    for number, profile in enumerate(("debug", "bench-opt", "tri/release")):
+        trees.legacy_unit(records, profile, str(number) * 16)
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {"0" * 16, "1" * 16, "2" * 16}, preserved
+    assert not preserved, preserved
+
+
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        (f"debug/deps/libghost-{'2' * 16}.rlib", "orphan-entry"),
+        (f"debug/stray-{'2' * 16}", "orphan-entry"),
+        ("debug/deps/unhashed", "unrecognized-name"),
+        ("debug/.fingerprint/unhashed", "unrecognized-name"),
+        ("debug/build/unhashed", "unrecognized-name"),
+        (f"debug/build/p/{'f' * 15}", "unrecognized-name"),
+        ("too/deep", "unsupported-layout"),
+    ],
+)
+def test_an_entry_outside_the_grouping_is_kept(path: str, reason: str) -> None:
+    """Both layouts' groups stand, and the entry is named with its reason."""
+    records = _both_layouts()
+    records.add(path)
+    if path == "too/deep":
+        trees.legacy_unit(records, "too/deep/debug", "3" * 16)
+        path = "too"
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH, OTHER}, preserved
+    assert preserved[path] == reason, preserved
+
+
+def _empty_legacy(records: trees.Records) -> None:
+    """Empty the legacy fingerprint directory."""
+    records.drop_below(f"debug/.fingerprint/p-{HASH}")
+
+
+def _second_empty_fingerprint(records: trees.Records) -> None:
+    """Add a second, empty fingerprint of the same hash."""
+    records.add(f"debug/.fingerprint/q-{HASH}", FileType.DIRECTORY)
+
+
+def _empty_unit(records: trees.Records) -> None:
+    """Empty the unit's fingerprint directory."""
+    records.drop_below(f"debug/build/p/{OTHER}/fingerprint")
+
+
+def _unknown_in_unit(records: trees.Records) -> None:
+    """Put an unknown entry in the unit."""
+    records.add(f"debug/build/p/{OTHER}/extra")
+
+
+def _ambiguous(records: trees.Records) -> None:
+    """Make the hashed ``build`` child hold a per-unit directory too."""
+    records.add(f"debug/build/p-{HASH}/{'3' * 16}/fingerprint/lib-p")
+
+
+RUINS = {
+    "empty": _empty_legacy,
+    "second-empty": _second_empty_fingerprint,
+    "empty-unit": _empty_unit,
+    "unknown-entry": _unknown_in_unit,
+    "ambiguous": _ambiguous,
+}
+
+
+@pytest.mark.parametrize(
+    ("ruin", "lost", "path", "reason"),
+    [
+        ("empty", HASH, f"debug/deps/libp-{HASH}.rlib", "fingerprint-unknown"),
+        (
+            "second-empty",
+            HASH,
+            f"debug/.fingerprint/p-{HASH}",
+            "fingerprint-unknown",
+        ),
+        ("empty-unit", OTHER, f"debug/build/p/{OTHER}", "fingerprint-unknown"),
+        (
+            "unknown-entry",
+            OTHER,
+            f"debug/build/p/{OTHER}",
+            "unrecognized-unit-entry",
+        ),
+        ("ambiguous", HASH, f"debug/build/p-{HASH}", "ambiguous-build-entry"),
+    ],
+)
+def test_a_doubtful_group_is_kept_whole(
+    ruin: str, lost: str, path: str, reason: str
+) -> None:
+    """One doubt keeps every member of its group, and no other group."""
+    records = _both_layouts()
+    RUINS[ruin](records)
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH, OTHER} - {lost}, preserved
+    assert preserved[path] == reason, preserved
+
+
+@pytest.mark.parametrize(
+    ("path", "lost"),
+    [
+        (f"debug/.fingerprint/p-{HASH}", HASH),
+        (f"debug/.fingerprint/p-{HASH}/lib-p", HASH),
+        (f"debug/build/p-{HASH}", HASH),
+        (f"debug/build/p-{HASH}/out/generated", HASH),
+        (f"debug/deps/libp-{HASH}.rlib", HASH),
+        (f"debug/native/p-{HASH}", HASH),
+        (f"debug/p-{HASH}.d", HASH),
+        (f"debug/build/p/{OTHER}", OTHER),
+        (f"debug/build/p/{OTHER}/fingerprint", OTHER),
+        (f"debug/build/p/{OTHER}/out", OTHER),
+        (f"debug/build/p/{OTHER}/out/libp.rlib", OTHER),
+    ],
+)
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"file_type": FileType.LINK}, PreservationReason.MEMBER_LINK),
+        ({"device": 2}, PreservationReason.MEMBER_OTHER_DEVICE),
+    ],
+    ids=["link", "other-device"],
+)
+def test_a_link_or_another_device_anywhere_keeps_the_group(
+    path: str, lost: str, change: dict[str, typ.Any], reason: PreservationReason
+) -> None:
+    """At every position of either layout."""
+    records = _both_layouts()
+    if "file_type" in change:
+        records.drop_below(path)
+    records.change(path, **change)
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH, OTHER} - {lost}, preserved
+    assert str(reason) in preserved.values(), preserved
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["debug", "tri", "tri/release", "debug/.fingerprint", "debug/build", "debug/deps"],
+)
+@pytest.mark.parametrize(
+    "change",
+    [{"file_type": FileType.LINK}, {"device": 2}],
+    ids=["link", "other-device"],
+)
+def test_a_doubtful_container_is_named(path: str, change: dict[str, typ.Any]) -> None:
+    """A link or another device at a container or profile position."""
+    records = _both_layouts()
+    trees.legacy_unit(records, "tri/release", "3" * 16)
+    if "file_type" in change:
+        records.drop_below(path)
+    records.change(path, **change)
+
+    _, preserved = _found(records)
+
+    expected = "member-link" if "file_type" in change else "member-other-device"
+    assert preserved[path] == expected, preserved
+
+
+def test_a_socket_among_the_members_keeps_the_group() -> None:
+    """What is neither file, directory, nor link is not understood."""
+    records = _both_layouts()
+    records.add(f"debug/build/p/{OTHER}/out/socket", FileType.OTHER)
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH}, preserved
+
+
+@pytest.mark.parametrize("root", ["nested", "tri/nested"])
+def test_a_nested_target_root_is_not_searched(root: str) -> None:
+    """Nothing at or beneath it is grouped."""
+    records = _both_layouts()
+    trees.legacy_unit(records, "tri/release", "3" * 16)
+    records.add(f"{root}/.rustc_info.json")
+    trees.legacy_unit(records, f"{root}/debug", "4" * 16)
+
+    hashes, preserved = _found(records)
+
+    assert "4" * 16 not in hashes, preserved
+    assert preserved[root] == "nested-target-root", preserved
+
+
+def test_one_hash_in_two_layouts_is_two_groups() -> None:
+    """A hash never joins across layouts."""
+    records = trees.Records()
+    trees.legacy_unit(records, "debug", HASH)
+    trees.per_unit(records, "debug", HASH)
+
+    layouts = [
+        g.layout
+        for g in artefact_layout.find_groups(1, records.found.values()).listings
+    ]
+
+    assert sorted(layouts) == sorted(GroupLayout), layouts
