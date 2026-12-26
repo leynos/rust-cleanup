@@ -565,6 +565,13 @@ Proposed, for approval.
 - (2026-12-26) `EP-M4` with the second review's repairs is 577 production lines
   of 580, 1,315 test lines of 1,350, and 23 files of 21, the excess of files
   taken under the desk's standing rule.
+- (2026-12-26) Why `GroupBudget` takes no sizer: the charges for a record and a
+  profile and the 90 MB limit were measured together, with `sys.getsizeof` on
+  CPython, so another sizer would make the limit mean something else. There is
+  no second one to supply, the call only reads the size of an object already
+  held, and the property over generated offers checks the charge against traced
+  memory. Tests set the limits instead. A second supported interpreter would
+  reopen this.
 - (2026-12-26) Third review of `EP-M4` (`rc-112-execplan-3`): no acceptance
   failure. The classifier's mount point is now asserted exactly, over prepared
   tables, and `assemble` supplies no candidate for a disabled policy instead of
@@ -618,14 +625,14 @@ unavailable mark. A run of five targets of 4,002 members retained about 411
 bytes a candidate (limit 900), and one target's transient memory was about 410
 to 500 bytes a member (limit 600). The real-Cargo case, which assembles each
 built workspace ten days on, gave exactly the eligible units with output on all
-five toolchain rows for `build`, `check`, and `doc`. Net lines: production 462
-against 470, tests 755 against 960, documentation 15, configuration 2, 14 files
-against 12: the two over are the shared record support and the witness case,
-which keeps one walk-and-assemble helper for both test modules. After the
-lead's points: the older key (paths as strings, layout before hash), counting
-only the listed entries, and ignoring `renewed` each fail a test. Net lines:
-production 478 against 485, tests 850 against 960, 15 files, the fifteenth
-being the fallback's test module.
+five toolchain rows for `build`, `check`, and `doc`. Of the faults planted
+later, the older key (paths as strings, layout before hash), counting only the
+listed entries, and ignoring `renewed` each fail a test, and so do four in the
+mount-point lookup. Three reviews added the wider rule for a fingerprint file
+with another name, the link and profile charges, the refusal of a disabled
+policy, and the property on the byte charge. Net lines after them: production
+583 of 600, tests 1,403 against 1,350, and 24 files with this plan against 21.
+The test lines and files are taken under the desk's standing rule.
 
 `EP-M3`, locally: every corpus tree gave its recorded selection from the
 production grouping at its first run, so the empty grouping was shown failing
