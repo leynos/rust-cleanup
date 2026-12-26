@@ -80,7 +80,7 @@ test code counts where it lands and is credited where it leaves.
 | `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 930        | 1,200 | 90            | 1             | 24    |
-| `EP-M4`   | 580        | 1,350 | 80            | 3             | 21    |
+| `EP-M4`   | 600        | 1,350 | 80            | 3             | 21    |
 
 Also stop and report when:
 
@@ -570,6 +570,18 @@ Proposed, for approval.
 - (2026-12-26) `EP-M4` with the second review's repairs is 577 production lines
   of 580, 1,315 test lines of 1,350, and 23 files of 21, the excess of files
   taken under the desk's standing rule.
+- (2026-12-26) Third review of `EP-M4` (`rc-112-execplan-3`): no acceptance
+  failure. The classifier's mount point is now asserted exactly, over prepared
+  tables, and `assemble` supplies no candidate for a disabled policy instead of
+  trusting its caller. A property holds the byte charge against traced memory;
+  it found one record with many link groups charged 8 bytes less than it
+  retains, and up to about 250 less under the property's own tracing, so a
+  profile is now charged 1,200 bytes, not 800. The budget bounds what it is
+  offered and nothing else; injecting the sizer stays declined. ADR 001 gained
+  A4 for a fingerprint file with another name. `EP-M4` is granted up to 600
+  production lines. With these, `EP-M4` is 583 production lines of 600, 1,403
+  test lines of 1,350, and 24 files of 21 with this plan; the test lines and
+  files are taken under the desk's standing rule, dated 2026-12-26.
 
 ## Surprises & discoveries
 
@@ -598,7 +610,7 @@ Proposed, for approval.
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [x] (2026-12-26) `EP-M3`: implemented, reviewed, review fixes made, and
   gated locally.
-- [x] (2026-12-26) `EP-M4`: implemented and gated locally (2,189 passed, 528
+- [x] (2026-12-26) `EP-M4`: implemented and gated locally (2,493 passed, 528
   skipped), real units classed as recorded on all five toolchains; roadmap box
   checked. Over its file limit (see "Outcomes").
 - [x] (2026-12-27) Replayed onto main with the stack. The inventory holds

@@ -1220,7 +1220,9 @@ build-tree lease identity, or launcher behaviour.
 Partial removal takes only units of a kind that real-Cargo witnesses show to
 recover: with any one removed file missing, or with any leading part of the
 removal order done, the next build succeeds
-([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock),
+with
+[A4](adr-001-combined-target-and-artefact-cleanup.md#a4-a-fingerprint-file-with-another-name)).
 Every other unit is preserved, with its own reason. Build script run units are
 preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
 Units holding split debug information are preserved too, being unwitnessed. A
