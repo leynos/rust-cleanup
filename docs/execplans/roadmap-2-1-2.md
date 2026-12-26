@@ -407,12 +407,6 @@ Proposed, for approval.
   table would stop all cleanup while it is mounted, and such a type is not
   `overlay` in any case. The desk raised `EP-M1`'s limits, dated 2026-12-26, to
   315 production lines, 430 test lines, and 18 files.
-  type hid an overlay. The parser now refuses any table holding a NUL, a type
-  holding a control byte or an escape the kernel does not write there, and a
-  control byte in a super option that is not a value. Paths and option values
-  may hold control bytes, which the kernel writes raw. The desk raised
-  `EP-M1`'s production limit to 315 lines. Test lines are now 408 of 300, more
-  than the desk's standing rule covers (20%), and are put to the desk.
 - (2026-12-26) Review of `EP-M2` (`rc-110-execplan-1`), ruled at the desk.
   `EP-M2` supplies the refusal callback and its tests; `EP-M4` the collector's
   `renewed` input, which withholds the groups; 2.2.2 the sweep's record that
