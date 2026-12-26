@@ -13,14 +13,23 @@ from tempfile import TemporaryDirectory
 from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 
-from rust_cleanup.config import DEFAULT_CONFIG, parse_duration
+from rust_cleanup.config import parse_duration
 from rust_cleanup.config_loading import load_config
 
 _AMOUNTS = st.integers(min_value=1, max_value=10**9)
 _PADDING = st.sampled_from(["", "0", "00", "000"])
-_DURATIONS = st.tuples(st.integers(1, 10**6), st.sampled_from("smh")).map(
-    lambda drawn: f"{drawn[0]}{drawn[1]}"
-)
+# Written out here, so that the oracle shares no arithmetic with the parser.
+_SECONDS = {"s": 1, "m": 60, "h": 3600}
+_DURATIONS = st.tuples(st.integers(1, 10**6), st.sampled_from("smh"))
+_DEFAULTS = {
+    "normal_stale_after": 7200,
+    "pressure_stale_after": 600,
+    "pressure_enter_percent": 80,
+    "pressure_exit_percent": 75,
+    "critical_stale_after": 120,
+    "critical_enter_percent": 95,
+    "critical_exit_percent": 90,
+}
 # A value the command line shadows may be any valid one, even one that would
 # break the ordering rules, so a leak from the file shows as an error too.
 _PERCENTS = st.integers(0, 100)
@@ -30,14 +39,10 @@ _PERCENTS = st.integers(0, 100)
 @example(amount=10**9, padding="000")
 @given(amount=_AMOUNTS, padding=_PADDING)
 def test_each_larger_unit_is_sixty_of_the_next(amount: int, padding: str) -> None:
-    """Seconds are literal, and ``m`` and ``h`` each scale by sixty."""
-    assert parse_duration(f"{padding}{amount}s") == amount, "seconds were scaled"
-    assert parse_duration(f"{padding}{amount}m") == parse_duration(f"{60 * amount}s"), (
-        "a minute is not sixty seconds"
-    )
-    assert parse_duration(f"{padding}{amount}h") == parse_duration(f"{60 * amount}m"), (
-        "an hour is not sixty minutes"
-    )
+    """Seconds are literal, a minute is 60 of them and an hour 3,600."""
+    for unit, seconds in _SECONDS.items():
+        parsed = parse_duration(f"{padding}{amount}{unit}")
+        assert parsed == amount * seconds, f"{unit} was scaled wrongly"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -46,22 +51,7 @@ class _Layered:
 
     toml: str
     overrides: dict[str, object]
-    expected: dict[str, object]
-
-
-def _default_settings() -> dict[str, int]:
-    """Return the built-in value of each of the seven settings.
-
-    Returns
-    -------
-    dict[str, int]
-        Values keyed by command-line override name.
-    """
-    return {
-        f"{mode}_{field.name}": getattr(getattr(DEFAULT_CONFIG, mode), field.name)
-        for mode in ("normal", "pressure", "critical")
-        for field in dataclasses.fields(getattr(DEFAULT_CONFIG, mode))
-    }
+    expected: dict[str, int]
 
 
 def _percentages(draw: st.DrawFn, fixed: dict[str, int]) -> dict[str, int]:
@@ -111,12 +101,8 @@ class _Setting:
     name: str
     source: str
     value: object
+    expected: int
     shadowed: object = None
-
-    @property
-    def expected(self) -> object:
-        """The value the loaded policy should hold for this setting."""
-        return parse_duration(self.value) if isinstance(self.value, str) else self.value
 
 
 def _assemble(settings_drawn: list[_Setting]) -> _Layered:
@@ -153,17 +139,16 @@ def _layered_policies(draw: st.DrawFn) -> _Layered:
     _Layered
         One constructed valid input and its expected result.
     """
-    defaults = _default_settings()
     sources = {
         name: draw(st.sampled_from(["default", "toml", "cli", "cli-over-toml"]))
-        for name in defaults
+        for name in _DEFAULTS
     }
     # Watermarks left to their defaults constrain the drawn ones.
     watermarks = _percentages(
         draw,
         {
             name: value
-            for name, value in defaults.items()
+            for name, value in _DEFAULTS.items()
             if name.endswith("_percent") and sources[name] == "default"
         },
     )
@@ -171,11 +156,15 @@ def _layered_policies(draw: st.DrawFn) -> _Layered:
     for name, source in sources.items():
         event(f"{name} from {source}")
         if source == "default":
-            drawn.append(_Setting(name, source, defaults[name]))
+            drawn.append(_Setting(name, source, _DEFAULTS[name], _DEFAULTS[name]))
         elif name in watermarks:
-            drawn.append(_Setting(name, source, watermarks[name], draw(_PERCENTS)))
+            value = watermarks[name]
+            drawn.append(_Setting(name, source, value, value, draw(_PERCENTS)))
         else:
-            drawn.append(_Setting(name, source, draw(_DURATIONS), draw(_DURATIONS)))
+            (amount, unit), (other, scale) = draw(_DURATIONS), draw(_DURATIONS)
+            seconds = amount * _SECONDS[unit]
+            shadowed = f"{other}{scale}"
+            drawn.append(_Setting(name, source, f"{amount}{unit}", seconds, shadowed))
     return _assemble(drawn)
 
 
