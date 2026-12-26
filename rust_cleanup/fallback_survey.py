@@ -284,7 +284,7 @@ def survey(
         Provenance store consulted for a revalidated record, or ``None`` when
         no record may supplement the live evidence.
     on_atime_renewed : collections.abc.Callable[[], object]
-        Called for each fingerprint record whose read renewed its access time.
+        Called for each fingerprint record that needed a plain open.
 
     Returns
     -------
@@ -335,8 +335,9 @@ def checker_for(
         Store consulted for a revalidated record, or ``None`` to apply the
         live-evidence rule alone.
     on_normal_read : collections.abc.Callable[[Path], object]
-        Given a candidate when reading one of its records renewed an access
-        time, so that its age evidence can be reported as unavailable.
+        Given a candidate when one of its records needed a plain open, which
+        can renew its access time, so that its age evidence can be reported as
+        unavailable.
 
     Returns
     -------
