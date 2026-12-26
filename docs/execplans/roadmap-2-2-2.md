@@ -8,12 +8,11 @@ be kept up to date as work proceeds.
 Status: COMPLETE (2026-12-26; accepted at `6545e50`). Approved at `4ac55d0` (D1
 to D9) with five conditions, recorded as D10 to D14.
 
-Branch: `roadmap-2-2-2`, a layer of a stack, continued on `roadmap-2-2-2-out`.
-It was cut from `cdbb613`, the accepted head of task 2.2.1, replayed above
-`cafe024` (the contracts of task 2.1.2's EP-M3), and then above `126efc9`
-(2.1.2's EP-M4, over 2.2.1), and on 2026-12-26 above `26b8c2b` (the reviewed
-head of that EP-M4), on `roadmap-2-2-2-r2`. The boundary of this layer is
-`26b8c2b`, exclusive.
+Branch: `roadmap-2-2-2`, a layer of a stack. It was cut from `cdbb613`, the
+accepted head of task 2.2.1, replayed above `cafe024` (the contracts of task
+2.1.2's EP-M3), and then above `126efc9` (2.1.2's EP-M4, over 2.2.1), and on
+2026-12-26 above `26b8c2b` (the reviewed head of that EP-M4) and its later plan
+commit `23e6126`. The boundary of this layer is `23e6126`, exclusive.
 
 Roadmap item: `2.2.2` in `docs/roadmap.md`.
 
@@ -194,6 +193,9 @@ The warning of D24 was added by assignment after the second replay. It takes
   dry-run test of a group's files added, five faults planted and caught.
 - [x] (2026-12-26) Replayed above `26b8c2b`; the warning of D24 added, and the
   overlay reason's phrase. All gates pass: 2,576 passed, 528 skipped.
+- [x] (2026-12-26) Moved onto `23e6126`. The no-write test's control skips where
+  a read moves no access time, and the repository layout says what a dry run
+  calls.
 
 ## Surprises & discoveries
 
@@ -567,19 +569,18 @@ groups. No proof tooling: the selection is a sort, a filter, and a count.
 Every step is an edit and a test run. Each milestone is a commit. Each replay
 was recorded with its old head and boundary before it started.
 
-EP-M3's output is on branch `roadmap-2-2-2-out`, from `3f0eb02`, over two
-commits borrowed from main unchanged:
+The layer sits over two commits borrowed from main unchanged:
 
 | On main                      | Copy on the branch | What it brings         |
 | ---------------------------- | ------------------ | ---------------------- |
-| `bc17fae` (pull request 101) | `55d5a16`          | `render.shown`         |
-| `697ffdd` (pull request 104) | `228b692`          | one Hypothesis profile |
+| `bc17fae` (pull request 101) | `6525e01`          | `render.shown`         |
+| `697ffdd` (pull request 104) | `82cdb70`          | one Hypothesis profile |
 
 *Table 5: Borrowed commits.*
 
-They are not this task's. When the stack is replayed onto main, drop them with
-`git rebase --onto`, using `228b692` as the exclusive old boundary of the
-commits above them and `3f0eb02` as the head of the commits below.
+They are not this task's, and stay while the layers below do not hold main's
+two commits. When the stack is replayed onto main, drop them with
+`git rebase --onto`.
 
 ## Interfaces and dependencies
 
