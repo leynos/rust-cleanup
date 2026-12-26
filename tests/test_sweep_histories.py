@@ -11,11 +11,11 @@ one-sweep property, the interleavings are modelled ones.
 **The coverage floor.** The test fails if any class in ``FLOOR`` was never
 reached across all its histories, counted from what each sweep recorded.
 
-The test runs up to eight rounds of 50 histories of 20 steps, stopping at the
-first that completes the floor. Measured over 200 separate rounds, with no
-example database, the worst class was missed by 11 (5.5%). All eight rounds
-missing one class then has a chance far below one in a million. A lower round
-limit, example or step count, or a changed rule, needs that measurement again.
+The test runs up to twelve rounds of 50 histories of 20 steps, stopping at the
+first that completes the floor. Measured over 100 separate rounds, the worst
+class was missed by 23. All twelve rounds missing one class then has a chance
+far below one in a million. A lower round limit, example or step count, or a
+changed rule or floor, needs that measurement again.
 """
 
 import typing as typ
@@ -23,6 +23,7 @@ import typing as typ
 import history_facts as facts_of
 import history_strategies as histories
 import history_world as world
+import pressure_strategies as drawn
 import pytest
 from history_rules import FLOOR as SWEEP_FLOOR
 from history_rules import classes, judge
@@ -39,17 +40,29 @@ from rust_cleanup.pressure import Mode
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
     from rust_cleanup.config import CleanupConfig
 
 _DRY_THEN_REAL = "a dry run followed by a real sweep"
 _KEPT_CRITICAL = "a saved mode alone kept a sweep critical"
-FLOOR = SWEEP_FLOOR | {_DRY_THEN_REAL, _KEPT_CRITICAL}
-# Each round is an independent Hypothesis run; see the floor above.
-_ROUNDS = 8
+_LATCH_REMOVED = "an earlier reading removed a target this one would keep"
+_AFTER_FAILURE = "a saved mode outlived a failed reading and steered the next sweep"
+_KEPT_THEN_REMOVED = "a target kept by one sweep was removed by a later one"
+_REPLACED_REMOVED = "a replaced path was removed as the new target"
+FLOOR = SWEEP_FLOOR | {
+    _DRY_THEN_REAL,
+    _KEPT_CRITICAL,
+    _LATCH_REMOVED,
+    _AFTER_FAILURE,
+    _KEPT_THEN_REMOVED,
+    _REPLACED_REMOVED,
+}
+_ROUNDS = 12
 _PER_FILESYSTEM = 4
-# A change to one target, or the lifting of everything unusual about it.
-_CHANGE = st.one_of(histories.CHANGES, st.just("lift"))
+_CHANGE = st.one_of(
+    histories.CHANGES, st.just("lift"), st.sampled_from(("replaced", "unreadable"))
+)
 
 
 class _Histories(RuleBasedStateMachine):
@@ -63,6 +76,8 @@ class _Histories(RuleBasedStateMachine):
         super().__init__()
         self.made = 0
         self.after_dry_run = False
+        self.kept: set[Path] = set()
+        self.unread: set[int] = set()
         self.model: world.World
 
     def _new_target(self, filesystem: int, facts: facts_of.Facts) -> None:
@@ -71,10 +86,7 @@ class _Histories(RuleBasedStateMachine):
         self.made += 1
 
     def _replenish(self) -> None:
-        """Keep two unprotected old targets on each filesystem, while room lasts.
-
-        Without this most sweeps of a long history have nothing left to remove.
-        """
+        """Keep two old, unprotected targets a filesystem, so sweeps have work."""
         for filesystem in (0, 1):
             mine = [
                 facts
@@ -89,16 +101,17 @@ class _Histories(RuleBasedStateMachine):
                 self._new_target(filesystem, self._old(step))
 
     def _old(self, step: int) -> facts_of.Facts:
-        """Describe an unremarkable target that every mode finds stale.
+        """Describe an unremarkable target, stale in at least one mode.
 
         Returns
         -------
         facts_of.Facts
-            Activity older than the longest cutoff.
+            Activity just past a cutoff, so that a sweep's mode decides.
         """
-        return facts_of.Facts(
-            self.model.now - self.model.config.normal.stale_after - step
-        )
+        config = self.model.config
+        both = (config.pressure.stale_after, config.critical.stale_after)
+        age = (config.normal.stale_after, max(both), min(both))[step % 3]
+        return facts_of.Facts(self.model.now - age - step)
 
     @initialize(
         config=histories.configs(),
@@ -162,14 +175,37 @@ class _Histories(RuleBasedStateMachine):
             if self.after_dry_run and not script.dry_run:
                 self.reached.add(_DRY_THEN_REAL)
             self.after_dry_run = script.dry_run
-        critical = self.model.config.critical.enter_percent
-        if any(
-            found.previous_mode is Mode.CRITICAL is found.selected_mode
-            and not found.recovery_unavailable
-            and found.usage_before < critical
-            for found in record.diagnostics.values()
-        ):
-            self.reached.add(_KEPT_CRITICAL)
+        self._note_history(record)
+
+    def _note_history(self, record: facts_of.Record) -> None:
+        """Name what this sweep owes to earlier ones, by their readings."""
+        config = self.model.config
+        removed = [path for path, done in record.calls if done]
+        happened = [
+            (_KEPT_THEN_REMOVED, not self.kept.isdisjoint(removed)),
+            (_REPLACED_REMOVED, any(record.before[p].inode > 1 for p in removed)),
+        ]
+        for number, found in record.diagnostics.items():
+            self.kept.update(item.path for item in found.protected_details)
+            served, history = record.served[number], record.histories[number]
+            mode = alone = Mode.NORMAL
+            if served[0] is not None:
+                mode = drawn.latched_mode([*history, served[0]], config)
+                alone = drawn.latched_mode([served[0]], config)
+            if mode is not alone:
+                young = drawn.stale_after(alone, config)
+                dropped = any(
+                    facts_of.owner(p) == number
+                    and record.now - (record.before[p].mtime or 0) <= young
+                    for p in removed
+                )
+                happened += [
+                    (_KEPT_CRITICAL, mode is Mode.CRITICAL),
+                    (_AFTER_FAILURE, number in self.unread),
+                    (_LATCH_REMOVED, dropped),
+                ]
+            (self.unread.add if None in served else self.unread.discard)(number)
+        self.reached.update(label for label, true in happened if true)
 
 
 def reach(seen: set[str]) -> cabc.Callable[[], None]:
@@ -201,7 +237,6 @@ def reach(seen: set[str]) -> cabc.Callable[[], None]:
     return run
 
 
-# A failure must have time to shrink to a readable history.
 @pytest.mark.timeout(300)
 def test_histories_of_sweeps_stay_safe_and_complete() -> None:
     """Every sweep of every history satisfies both judges; every class occurs."""
