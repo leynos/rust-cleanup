@@ -114,7 +114,7 @@ def test_a_failing_target_hides_no_other(
         name = invocation.args[-1].removeprefix("trio.")
         if name != "two":
             message = REFUTED if refuted and name == "one" else CONFIRMED
-            return _line(trio, name, message), "", 1
+            return _line(trio, name, message), "", int(message == REFUTED)
         if FAILURES[failure] is None:
             time.sleep(6)
         return FAILURES[failure] or ("", "", 0)
@@ -154,7 +154,7 @@ def test_each_target_is_searched_on_its_own_with_the_path_limit(
         if "--list_targets" in invocation.args:
             return _listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
-        return _line(trio, name, CONFIRMED), "", 1
+        return _line(trio, name, CONFIRMED), "", 0
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
@@ -233,7 +233,7 @@ def test_a_search_does_not_inherit_the_callers_environment(
         if "--list_targets" in invocation.args:
             return _listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
-        return _line(trio, name, CONFIRMED), "", 1
+        return _line(trio, name, CONFIRMED), "", 0
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
@@ -243,3 +243,30 @@ def test_a_search_does_not_inherit_the_callers_environment(
     assert outcome.status == 0, outcome.lines
     allowed = {"PATH", "HOME", "TMPDIR", "LANG", "PYTHONHASHSEED", "PYTHONPATH"}
     assert seen == [allowed] * 4, seen
+
+
+@pytest.mark.parametrize(
+    ("status", "message", "stderr"),
+    [
+        (1, CONFIRMED, ""),
+        (0, REFUTED, ""),
+        (1, "", ""),
+        (0, CONFIRMED, "Z3 gave up"),
+        (1, REFUTED, "crosshair.util.CrossHairInternal"),
+    ],
+    ids=[
+        "1 unexplained",
+        "0 with a counterexample",
+        "1 and silent",
+        "noise beside a confirmation",
+        "noise beside a counterexample",
+    ],
+)
+def test_a_report_must_agree_with_how_the_process_ended(
+    trio: report_reader.Harness, status: int, message: str, stderr: str
+) -> None:
+    """A healthy CrossHair is silent on stderr and exits 1 only to refute."""
+    printed = _line(trio, "one", message) if message else ""
+
+    with pytest.raises(report_reader.UnverifiedError):
+        report_reader.read_report(trio, "one", (status, printed, stderr))

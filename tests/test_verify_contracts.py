@@ -172,7 +172,10 @@ def _verify(
         """
         if "--list_targets" in invocation.args:
             return listed, "", 0
-        return _share(stdout, invocation.args[-1]), stderr, status
+        share = _share(stdout, invocation.args[-1])
+        # A healthy CrossHair exits 1 for a counterexample and 0 otherwise.
+        real = int(": error:" in share) if status == 1 and not stderr else status
+        return share, stderr, real
 
     outcome = _run_against(cmd_mox, harness, scripted)
     cmd_mox.verify()

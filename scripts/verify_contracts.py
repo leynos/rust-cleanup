@@ -227,7 +227,7 @@ def _search(
         return _crosshair(arguments, source, search_path, deadline)
 
     status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
-    if status != 0:
+    if status != 0 or stderr:
         message = f"could not list targets:\n{stderr[-2000:]}"
         raise UnverifiedError(message)
     check_targets(harness, stdout)
@@ -283,7 +283,9 @@ def verify(
     return Outcome(worst, tuple(lines))
 
 
-app = cyclopts.App(config=cyclopts.config.Env("INPUT_", command=False))
+# No configuration from the environment: an inherited variable must not narrow a
+# run, or point it at another tree, and still have it say "verified".
+app = cyclopts.App()
 
 
 @app.default
@@ -326,7 +328,10 @@ def run(
     )
     outcome = verify(chosen, Limits(module_limit, run_limit), source.resolve())
     print(*outcome.lines, sep="\n")
-    print("verified" if outcome.status == VERIFIED else "NOT VERIFIED")
+    last = {VERIFIED: "verified", REFUTED: "REFUTED", UNVERIFIED: "NOT VERIFIED"}
+    searched = ", ".join(harness.path.stem for harness in chosen)
+    part = f" (partial run: searched only {searched})"
+    print(last[outcome.status] + (part if len(chosen) < len(MANIFEST) else ""))
     return outcome.status
 
 
