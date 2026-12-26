@@ -14,11 +14,10 @@ replayed above task 1.3.4 later. The boundary of this layer is therefore
 `255c763`, exclusive.
 
 On 2026-12-26 it was replayed, as local branch `roadmap-2-2-1-r1` and published
-as `roadmap-2-2-1`, onto `ace1a16`, the accepted end of task 2.1.1, which now
-sits above 1.3.4. That made `ace1a16` the exclusive boundary; the old head was
-`cdbb613`. Task 2.1.1 then gained one commit, and the layer moved onto
-`89ec577`, with every commit unchanged. The exclusive boundary of this layer is
-`89ec577` (before it `ace1a16`).
+as `roadmap-2-2-1`, above the accepted end of task 2.1.1, which now sits above
+1.3.4, with every commit unchanged at each move. The exclusive boundary of this
+layer is `22d6419`; before it `89ec577` and, first, `ace1a16`. The old head was
+`cdbb613`.
 
 Roadmap item: `2.2.1` in `docs/roadmap.md`.
 
