@@ -203,9 +203,9 @@ verify-contracts: ## Search the symbolic contracts with CrossHair
 	$(VERIFY_ENV) $(UV_GATE) run --python $(VERIFY_PYTHON) -- python scripts/verify_contracts.py
 
 # Not a gate: run when a claim, the code under it or a pinned tool changes.
-spread-contracts: ## Qualify contracts at many environment sizes (CLAIM=...)
+spread-contracts: ## Qualify contracts at many environment sizes (make ... CLAIM=...)
 	$(VERIFY_ENV) $(UV_GATE) prepare --group dev --python $(VERIFY_PYTHON)
-	$(VERIFY_ENV) $(UV_GATE) run --python $(VERIFY_PYTHON) -- python scripts/spread_contracts.py $(if $(CLAIM),--claim "$(CLAIM)")
+	$(VERIFY_ENV) $(UV_GATE) run --python $(VERIFY_PYTHON) -- python scripts/spread_contracts.py $(if $(findstring command line,$(origin CLAIM)),$(if $(CLAIM),--claim "$(CLAIM)"))
 
 validate: ## Validate the Makefile
 	mbake validate Makefile

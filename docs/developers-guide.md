@@ -115,12 +115,15 @@ every size in `scripts/spread_contracts.py`: 6 to 82 variables in steps of
 four, and 67, 79, 83 and 87, made up with variables that nothing reads. Name
 claims to search only those, as in
 `make spread-contracts CLAIM=pressure_contracts.critical_is_held`, which passes
-`--claim`; like the runner, the script reads no `INPUT_` variables. It runs at
-most four searches at once and stops each claim at its first failure. Repeated
-runs in one environment are one sample. Do this when a claim, the code under it
-or a pinned tool changes; it is not a gate and no workflow runs it. A claim
-that fails at any size is restated over parts that cover exactly the same
-inputs, and measured again.
+`--claim`. `CLAIM` counts only on Make's command line, not from the
+environment, and the script reads no `INPUT_` variables. It runs at most four
+searches at once and stops each claim at its first failure. It prints the
+versions first, and its last line of standard output is the verdict:
+`qualified`, `REFUTED` or `NOT QUALIFIED`, followed for a narrowed run by how
+many of the claims it searched. Repeated runs in one environment are one
+sample. Do this when a claim, the code under it or a pinned tool changes; it is
+not a gate and no workflow runs it. A claim that fails at any size is restated
+over parts that cover exactly the same inputs, and measured again.
 
 If a run leaves a claim unconfirmed, do not raise limits or add retries. First
 record the `argv`, working directory, environment variable names, load,
