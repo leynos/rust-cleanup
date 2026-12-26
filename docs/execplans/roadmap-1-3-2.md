@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`4ed56fb`.
+`4b0f928`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -86,6 +86,9 @@ lines.
   `make verify-contracts` confirmed 33 claims and `make spread-contracts` with
   one `CLAIM` qualified it at 24 sizes; CrossHair's environment and arguments
   are unchanged, so the whole spread was not repeated.
+- [x] (2026-12-26) Replayed onto the second round of runner fixes (1.3.1
+  plan, D23). `make verify-contracts` confirmed 33 claims, and one claim was
+  spread again. What CrossHair is given is unchanged.
 
 ## Surprises & discoveries
 
