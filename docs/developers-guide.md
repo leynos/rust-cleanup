@@ -260,7 +260,7 @@ Tests script the ports instead of patching module attributes.
   roadmap 2.1.2 is merged. It shares `entered_directories` and the marker name
   with production.
 - `runs_within` (`running_programs.py`) says whether a process's executable
-  lies below a directory, under ADR 001 A5. Nothing calls it yet;
+  lies below a directory, under ADR 001 A5. Only the group attempt calls it;
   `tests/test_unreached_modules.py` follows the imports of every console entry
   point and fails if one reaches it. Name there each module built ahead of its
   first caller.

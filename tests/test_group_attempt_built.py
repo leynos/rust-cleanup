@@ -71,22 +71,56 @@ def test_an_untouched_group_reaches_removal(built: ArtefactGroup) -> None:
     assert len(reached) == 1, "the remover was not given the group"
 
 
+def _as_planned(group: ArtefactGroup) -> ArtefactGroup:
+    """Keep the plan made before the disturbance.
+
+    Returns
+    -------
+    ArtefactGroup
+        The group unchanged.
+    """
+    return group
+
+
 @pytest.mark.parametrize(
-    ("disturb", "reason"),
+    ("disturb", "plan", "reason"),
     [
-        pytest.param(_used, Reason.REVALIDATION_CHANGED, id="used-since"),
-        pytest.param(_shared, Reason.REVALIDATION_CHANGED, id="shared"),
-        pytest.param(_nested, Reason.REVALIDATION_CHANGED, id="new-entry"),
+        (_used, _as_planned, Reason.REVALIDATION_CHANGED),
+        (_shared, _as_planned, Reason.REVALIDATION_CHANGED),
+        (_nested, _as_planned, Reason.REVALIDATION_CHANGED),
+        # A target's marker above the members, in a directory they share.
+        (
+            lambda target: (target / "debug/deps/.rustc_info.json").touch(),
+            _as_planned,
+            Reason.NESTED_TARGET_ROOT,
+        ),
+        # Listed as it is now: the digest agrees and the second listing's rule
+        # decides.
+        (_nested, planning.as_listed, Reason.NESTED_TARGET_ROOT),
+        (_shared, planning.as_listed, Reason.SHARED_FINGERPRINT),
+    ],
+    ids=[
+        "used-since",
+        "shared",
+        "new-entry",
+        "marker-above",
+        "nested-listed",
+        "shared-listed",
     ],
 )
-def test_a_group_disturbed_since_planning_is_kept(
-    built: ArtefactGroup, disturb: cabc.Callable[[Path], None], reason: Reason
+def test_the_groups_own_trouble_keeps_it_alone(
+    built: ArtefactGroup,
+    disturb: cabc.Callable[[Path], None],
+    plan: cabc.Callable[[ArtefactGroup], ArtefactGroup],
+    reason: Reason,
 ) -> None:
-    """Each stops nothing: the trouble is the group's own."""
+    """Each stops nothing: the other groups are not at fault."""
     disturb(built.target)
     reached: list[object] = []
 
-    assert _attempt(built, reached) == (reason, Stops.NOTHING), "not kept"
+    found = _attempt(plan(built), reached)
+
+    assert found == (reason, Stops.NOTHING), "not the group's own reason"
     assert not reached, "removal was reached"
 
 
@@ -203,16 +237,3 @@ def test_the_production_remover_runs_wholly_under_the_guard(
     assert held == [True] * len(gone), "something went without the guard"
     assert not any((built.target / path).exists() for path in gone), "left behind"
     assert lock.is_file(), "a lock file was removed"
-
-
-def test_a_target_root_made_above_the_members_keeps_the_group_alone(
-    built: ArtefactGroup,
-) -> None:
-    """A reason of the group's own, found by the second listing."""
-    (built.target / "debug/deps/.rustc_info.json").touch()
-    reached: list[object] = []
-
-    found = _attempt(built, reached)
-
-    assert found == (Reason.NESTED_TARGET_ROOT, Stops.NOTHING), "stops too much"
-    assert not reached, "removal was reached"

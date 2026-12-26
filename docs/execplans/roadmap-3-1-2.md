@@ -6,15 +6,15 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` may start; `EP-M2` waits for 3.1.1's
-finished modules.
+corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
+`EP-M4` are not started.
 
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
-head `1a425b3`), then onto its `EP-M3` (`19ceeea`) and `EP-M4` (`d54ac01`). The
-exclusive boundary of this layer is `d54ac01`. It will be replayed:
-implementation needs 3.1.1 complete and, below it, tasks 2.2.2 and 1.3.5, which
-the roadmap requires.
+head `1a425b3`), then onto its `EP-M3` (`19ceeea`), `EP-M4` (`d54ac01`) and
+last planned commit (`21a7e64`), which is the exclusive boundary of this layer.
+It will be replayed again as the layers below merge: 3.1.1 and, below it, tasks
+2.2.2 and 1.3.5, which the roadmap requires.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -214,7 +214,11 @@ Measured for this plan (2026-12-26, 32 CPUs, load average about 40, about 400
 processes): one process inspection takes 0.05 s at the median of 20 and 0.14 s
 at worst. 3.1.1 will report the cost of one revalidation in a profile with
 20,000 names; EP-M2 reports the whole attempt. At 0.05 s an inspection, a 5 s
-batch holds at most about 100 groups, not 512 (Q1).
+batch holds at most about 100 groups, not 512 (Q1). `EP-M2`'s whole attempt,
+over 30 fresh one-unit targets with the host's inspection and the production
+guard, listing, and remover (406 processes, load average 8;
+`attempt_rate_probe.py`): 0.037 s at the median and 0.045 s at worst, so about
+130 small groups in 5 s. Large groups and busy hosts take longer.
 
 ### The order of removal, and each half-removed state
 
@@ -317,7 +321,7 @@ inspection and the links together 0.045 s and 0.09 s.
 
 From 3.1.1, owned by pd-pressure, as agreed in writing on 2026-12-26 and kept in
 `evidence/roadmap-3-1-1/interface-agreed-with-3-1-2.md` in the scratch
-directory; not yet built (its EP-M2 to EP-M4):
+directory; built by its `EP-M2` to `EP-M4`:
 
 - `profile_guard.profile_guard(target: Path, profile: PurePosixPath)`, a
   context manager giving `GuardOutcome(result, reason, held)`; `held` is set
@@ -352,9 +356,12 @@ def attempt_group(
 ```
 
 `planned` carries the group and its estimate; `identity` comes from the planned
-candidate, as `ArtefactGroup` holds none. `AttemptPorts` includes `record`,
-called once with each attempt's disposition. A `preserved` record has a reason
-and no members; a `failed` one has both (3.1.1's D6).
+candidate, as `ArtefactGroup` holds none. `AttemptPorts` holds `checks`,
+`invocation`, and `record`, called once with each attempt's disposition; the
+remover, clock, guard, second listing, running-program check, and classifier
+default to the production ones. The caller must hold the unit's lease and have
+applied the whole-target veto. A `preserved` record has a reason and no
+members; a `failed` one has both (3.1.1's D6).
 
 ## Tolerances (exception triggers)
 
@@ -384,8 +391,10 @@ set the test limit at 660, with the helper both built-target callers share,
 target, asked for after the desk read the module, took the tests past 660 under
 the desk's 20% rule. With the split the 400-line module limit forced
 (`tests/attempt_world.py`) and lint's assertion messages, part 2's tests are
-821 lines against 660, the real remover's case included: 29 past that rule, and
-put to the desk. The duplication gate matched two import blocks, recorded as
+821 lines against 660, the real remover's case included: 29 past that rule. On
+2026-12-26 the desk granted 830 and had the hard-link built case kept. The
+replay onto `21a7e64` then added two built cases, 842 lines, within the 20%
+rule over 830. The duplication gate matched two import blocks, recorded as
 exceptions, and the running witness's wait-and-inspect block, which now has a
 helper.
 
@@ -485,10 +494,24 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
 - 2026-12-26: replayed onto `EP-M4` (`d54ac01`). One conflict, in
   `pyproject.toml`'s duplication exceptions; both sides kept. `revalidate` and
   `remove_group` have their caller, so their dead-code entries are gone.
+- 2026-12-26: replayed onto `21a7e64`, with no conflict. Its `revalidate`
+  gives `nested-target-root` and `shared-fingerprint` for a group listed with
+  either; two built-target cases hold that each stops the group alone.
+- 2026-12-26: the attempt asks for neither "lease held or unknown" nor "whole
+  target in unit". ADR 001 takes the lease once a batch, outside the guard, and
+  gives it to 3.2.1 and 4.1.1; `attempt_group` says what its caller owes.
 
 ## Outcomes & retrospective
 
-None yet.
+2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
+guard, the inspections, 3.1.1's second listing and remover, and ends in one
+record and a stop. No command reaches it, and a test holds that. The witnesses
+for a running program, a waiting build, and an unlocked Cargo are committed.
+Not yet shown: each failure part way, what a later sweep does with the remains,
+the survival properties (`EP-M3`), and builds after a stopped attempt (`EP-M4`).
+`INV-unreached` and Table 2 are covered; the rest of Table 6 that belongs to
+the attempt's order has its planted faults. Test line estimates ran well under
+the result: the limit was raised four times.
 
 ## Conformance basis
 
@@ -629,11 +652,14 @@ states the guarantee.
 ## Idempotence and recovery
 
 Every step is an edit and a test run. Each milestone is a commit; revert it to
-undo it. All removal in tests is below temporary directories or `build/`. The
-replay is recorded with its old head and the boundary `20d3b76` before it
-starts.
+undo it. All removal in tests is below temporary directories or `build/`. Each
+replay is recorded with the boundary below this layer before it starts; the
+present one is `21a7e64`.
 
 ## Revision note
+
+2026-12-26: read against the finished `EP-M2`: status, interfaces as built, the
+attempt's measured cost, outcomes, and the boundary `21a7e64`.
 
 2026-12-26: approval recorded: Table 2's stops, the list of removed members,
 step 7's rules and cost, the remains left for good, the unreachability test,
