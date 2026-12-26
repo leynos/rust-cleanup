@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` to `EP-M3` complete on this layer; `EP-M4` follows)
+Status: all four milestones complete; publication pending
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
 branch has since been replayed above the final 2.2.1 (`0d17701`), which is the
@@ -464,7 +464,7 @@ Proposed, for approval.
   skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [x] (2026-12-26) `EP-M3`: implemented, reviewed, review fixes made, and
   gated locally.
-- [x] (2026-12-26) `EP-M4`: implemented and gated locally (2,181 passed, 528
+- [x] (2026-12-26) `EP-M4`: implemented and gated locally (2,189 passed, 528
   skipped), real units classed as recorded on all five toolchains; roadmap box
   checked. Over its file limit (see "Outcomes").
 
