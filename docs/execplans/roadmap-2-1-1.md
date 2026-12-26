@@ -86,7 +86,7 @@ The comparison base is the tip of the task 1.3.3 layer this branch sits on,
 | Test code     | `tests/`                         | 1,165 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
-| Files         | all counted paths                | 18    |
+| Files         | all counted paths                | 19    |
 
 These are the limits as last ruled (D6, D7, D13). The first estimate was about
 70 net production lines and 350 test lines; the limits leave about a third for
@@ -99,7 +99,7 @@ On 2026-12-26 the tests of the first review round took the test code from 1,009
 to 1,101 lines, taken under the desk's standing rule that review work may pass
 a test limit by up to a fifth. The second round's two tests took it to 1,162
 and the third's case to 1,165 under the same rule; production is then 172 of
-180.
+180. Correcting `docs/repository-layout.md` in that round made it the 19th file.
 
 - any existing test needs a changed assertion;
 - the new and frozen walks disagree on any tree for a reason other than the
@@ -197,6 +197,10 @@ task changes. `INV-decisions` below covers that method.
 - [x] (2026-12-26) Third review round: the access-time guarantee corrected for a
   time in the future, which a read sets back to the present; the test covers
   that case and failed under the earlier wording. Production 172, tests 1,165.
+- [x] (2026-12-26) Baseline repeated at `0152338` and `22d6419`, and the
+  real-Cargo witnesses run in CI there. The repository layout, which still said
+  that the command uses no contract record, corrected, and the two test helpers
+  described in the developers' guide.
 
 ## Surprises & discoveries
 
@@ -353,26 +357,29 @@ report, or output changed: a differential property against the frozen walk, a
 listing count, and dry runs held against drawn ages all agree. A collector is
 offered every entry, and nothing collects yet.
 
-The baseline figures below compare the two revisions named with them; they were
-not repeated on the final head.
-
 One `make baseline` on each side (three repeats each), in separate worktrees,
-base `fefbda5` then head `c2226f8`, on one machine under other work:
+base `0152338` then head `22d6419`, on one machine under other work. Later
+commits on this branch change documentation only.
 
-| Figure (median of three)      | Base           | Head                   |
-| ----------------------------- | -------------- | ---------------------- |
-| `planning_scans`, every run   | 1001           | 1001                   |
-| `process_scans`, every run    | 101            | 101                    |
-| Peak resident memory, KiB     | 35064          | 34932                  |
-| Total seconds                 | 300            | 178                    |
-| Total seconds, each run       | 1046, 300, 146 | 178, 594, 151          |
-| Seconds to first removal      | 3.1            | 19.0                   |
-| Load average, start to finish | 22 to 23       | 21 to 29, peak seen 58 |
+| Figure (median of three)      | Base       | Head       |
+| ----------------------------- | ---------- | ---------- |
+| `planning_scans`, every run   | 1001       | 1001       |
+| `process_scans`, every run    | 101        | 101        |
+| Peak resident memory, KiB     | 35560      | 35560      |
+| Total seconds                 | 32         | 12         |
+| Total seconds, each run       | 43, 11, 32 | 26, 8, 12  |
+| Seconds to first removal      | 3.3        | 0.7        |
+| Load average, start to finish | 5.9 to 4.6 | 4.6 to 5.8 |
 
-The times are of no use: the same revision varies sevenfold between repeats
-with the load, so neither the lower total nor the later first removal at the
-head is a finding. The claim rests on the listing counts, which are equal and
-do not depend on load, and on memory. No tolerance is met.
+The times vary fourfold between repeats of one revision, so the lower ones at
+the head are not a finding. The claim rests on the equal counts, which do not
+depend on load, and on memory. No tolerance is met. An earlier pair, `fefbda5`
+and `c2226f8`, gave the same counts and similar memory under a load above 20.
+
+The real-Cargo witnesses passed in CI on `22d6419` for every pinned toolchain
+([run 51932949247][witness-run]).
+
+[witness-run]: https://github.com/leynos/rust-cleanup/actions/runs/51932949247
 
 Against `fefbda5` the finished change is 166 net production lines, 1,000 test
 lines, 27 documentation lines, no configuration, and 17 files: within the
