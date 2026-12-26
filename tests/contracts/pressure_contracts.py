@@ -66,12 +66,29 @@ def initial_is_not_critical_below(
     return initial_mode(usage, _config(pe, px, ce, cx))
 
 
-def initial_normal_threshold(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+def initial_is_normal_below(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
+    """Claim that usage below the pressure watermark starts in normal mode.
+
+    pre: 0 <= px < pe <= cx < ce <= 100
+    pre: 0.0 <= usage < pe
+    post: __return__ is Mode.NORMAL
+
+    Returns
+    -------
+    Mode
+        The initial mode.
+    """
+    return initial_mode(usage, _config(pe, px, ce, cx))
+
+
+def initial_is_not_normal_at_watermark(
+    usage: float, pe: int, px: int, ce: int, cx: int
+) -> Mode:
     """Claim that the pressure entry watermark is inclusive.
 
     pre: 0 <= px < pe <= cx < ce <= 100
-    pre: 0.0 <= usage <= 100.0
-    post: (__return__ is Mode.NORMAL) == (usage < pe)
+    pre: pe <= usage <= 100.0
+    post: __return__ is not Mode.NORMAL
 
     Returns
     -------
@@ -85,6 +102,7 @@ def initial_normal_threshold(usage: float, pe: int, px: int, ce: int, cx: int) -
 # cover every usage: ``ce`` and above (`*_at_watermark`, `entry_from_*`) and
 # below it (`*_not_critical_below`, `below_entry_*`). From critical mode the
 # halves meet at ``cx`` instead (`critical_is_held`, `critical_is_dropped`).
+# The normal threshold is split the same way at ``pe``.
 # Unsplit, these claims were not confirmed.
 def entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that normal mode enters critical at its watermark.
