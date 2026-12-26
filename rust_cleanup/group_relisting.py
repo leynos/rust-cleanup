@@ -232,6 +232,20 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
     return None
 
 
+def _status_of(directory: int, name: str) -> os.stat_result | None:
+    """Ask for one name of an open directory, without listing the others.
+
+    Returns
+    -------
+    os.stat_result | None
+        Its status, or ``None`` when there is no such name.
+    """
+    try:
+        return anchored.stat_at(directory, name)
+    except FileNotFoundError:
+        return None
+
+
 def barred_above(held: HeldProfile, group: ArtefactGroup) -> PreservationReason | None:
     """Ask planning's question of every place a group's members can lie.
 
@@ -272,16 +286,16 @@ def barred_above(held: HeldProfile, group: ArtefactGroup) -> PreservationReason 
             parent = top
             if path.parent.parts:
                 parent = anchored.open_below(top, path.parent, opened)
-            if path.name not in anchored.names_at(parent):
+            status = _status_of(parent, path.name)
+            if status is None:
                 continue
-            status = anchored.stat_at(parent, path.name)
             entry = _record(path.as_posix(), status)
             if reason := barred(entry, device, marked=False):
                 return reason
             if not stat.S_ISDIR(status.st_mode):
                 continue
             inside = anchored.open_below(top, path, opened)
-            marked = ROOT_MARKER in anchored.names_at(inside)
+            marked = _status_of(inside, ROOT_MARKER) is not None
             if reason := barred(entry, device, marked=marked):
                 return reason
         return None

@@ -5,6 +5,7 @@ missing, the next command restores it or succeeds without it.
 """
 
 import contextlib
+import os
 import re
 import typing as typ
 
@@ -12,12 +13,13 @@ import artefact_trees as trees
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
-import removal_harness as harness
-from cargo_witness_profile import lock_names
+from profile_guard_support import held_guard
 
 from rust_cleanup import artefact_kinds as kinds
+from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
@@ -162,32 +164,60 @@ def test_real_units_are_classed_as_recorded(
 
 
 class _StoppedError(Exception):
-    """Raised to stop the protocol before its next unlink."""
+    """Raised to stop the remover before its next removal."""
 
 
-def _remove_first(profile: Path, names: list[str], count: int, inside: str) -> None:
-    """Run the protocol over a unit, stopping after ``count`` removals."""
-    checked: list[str] = []
+def _remove_until(
+    profile: Path, unit: removal.Unit, files: int, directories: int
+) -> None:
+    """Remove a unit with the production remover, stopping it part way.
 
-    def stop(stage: str, name: str) -> None:
-        """Stop before the unlink that would be one too many.
+    It may unlink ``files`` members and remove ``directories`` directories.
+    """
+    left = {"unlink": files, "rmdir": directories}
 
-        Raises
-        ------
-        _StoppedError
-            Once ``count`` members have gone.
+    def stopping(name: str) -> cabc.Callable[..., None]:
+        """Wrap one way of removing.
+
+        Returns
+        -------
+        collections.abc.Callable[..., None]
+            It raises once its count is used up.
         """
-        if stage == "member-checked":
-            checked.append(name)
-            if len(checked) > count:
+        real = getattr(os, name)
+
+        def act(*args: str, **named: int) -> None:
+            """Remove, unless that would be one too many.
+
+            Raises
+            ------
+            _StoppedError
+                Once the count is used up.
+            """
+            if not left[name]:
                 raise _StoppedError
+            real(*args, **named)
+            left[name] -= 1
 
-    with harness.held_unit(profile, profile, lock_names(profile)) as held:
-        members = {n: harness.identity(n, held.directory) for n in names}
+        return act
+
+    with held_guard(profile.parent) as held, pytest.MonkeyPatch.context() as patch:
+        found = removal.checked(held, profile, unit)
+        for name in left:
+            patch.setattr(os, name, stopping(name))
         with contextlib.suppress(_StoppedError):
-            harness.remove_members(held, members, stop, fingerprint=inside)
+            remove_group(found, [])
 
-    assert sum(not (profile / n).exists() for n in names) == count, "not that prefix"
+
+def _gone(profile: Path, names: list[str]) -> int:
+    """Count the names no longer there.
+
+    Returns
+    -------
+    int
+        The count.
+    """
+    return sum(not (profile / name).exists() for name in names)
 
 
 def _assert_recovered(
@@ -212,11 +242,11 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
         saved = removal.save(crate)
         for unit in _eligible(row, found):
             names = [str(path.relative_to(profile)) for path in unit.members]
-            inside = str(unit.fingerprint.relative_to(profile))
             for count in range(1, len(names) + 1):
                 removal.restore(crate, saved)
-                _remove_first(profile, names, count, inside)
+                _remove_until(profile, unit, count, 0)
 
+                assert _gone(profile, names) == count, "not that prefix"
                 _assert_recovered(crate, command, unit, f"{count} files")
 
             # A removal can also stop between two of the emptied directories.
@@ -224,12 +254,13 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
             while gone < emptied:
                 gone += 1
                 removal.restore(crate, saved)
-                _remove_first(profile, names, len(names), inside)
                 directories = removal.own_directories(profile, unit)
                 assert directories, f"{unit.kind} has no directory to remove"
                 emptied = len(directories)
-                for directory in directories[:gone]:
-                    directory.rmdir()
+                _remove_until(profile, unit, len(names), gone)
+
+                left = [path for path in directories if path.is_dir()]
+                assert left == directories[gone:], "not the witnessed order"
                 _assert_recovered(crate, command, unit, f"{gone} directories")
 
 

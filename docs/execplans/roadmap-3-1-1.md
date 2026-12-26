@@ -330,7 +330,7 @@ the new code; a gate fails three times.
 - [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88; the
   replay above 2.2.2 and 1.2.3 comes before `EP-M3`.
 - [x] (2026-12-26) `EP-M3` second listing and revalidation, above 062ebfa.
-- [ ] `EP-M4` confined remover.
+- [x] (2026-12-26) `EP-M4` confined remover, above the review's fixes.
 
 ## Surprises & discoveries
 
@@ -396,6 +396,70 @@ that planning still selects.
   production lines against 70, about half of them the docstrings lint requires,
   and `barred` moved to `artefact_manifest` so that planning and `revalidate`
   ask one rule; then 20 production and 40 test lines for the containers.
+
+- (2026-12-26) `EP-M4`, departures from this plan's text: there is no `Removal`
+  result (see Interfaces); `remove_group` asks `barred_above` again after
+  `current()` and before anything goes, since a target root or a moved profile
+  above the members changes none of them, and answers `revalidation-changed`;
+  it can also answer `shared-fingerprint`.
+- (2026-12-26) The harness's cases, carried over: the fourteen schedules keep
+  their names in `tests/test_removal_interleavings.py` and now drive the
+  production guard, listing, and remover (the replaced-lock case sees the guard
+  answer `unknown` and hold nothing); the property is
+  `tests/test_group_removal_properties.py`; the real-Cargo cases (undisturbed,
+  full `clean`, interrupted `clean`, every eligible unit removed, every prefix
+  recovered) keep their names and use the production guard and remover.
+- (2026-12-26) What D4's figures mean for a large legacy target, as an estimate
+  for 4.2.2 to start from: with two to four names in `deps` to a unit, 20,000
+  names are some 5,000 to 10,000 groups. At about 200 revalidations in 5 s that
+  is 25 to 50 batches before inspection and removal, and 3.1.2's 0.05 s for the
+  process inspection is then the larger part. The figures are for one host at a
+  load of about 14, with 20,000 names in `deps` alone. A listing of the
+  container kept between groups would save the time and lose the look taken
+  again; 4.2.2 must argue for it if it wants one.
+
+- (2026-12-26) The walk above the roots asked for one name by listing whole
+  directories, `deps` among them. It now asks with `stat`. D4 measured again,
+  as before (20,000 names in `deps`, 30 runs, two passes, load 9 to 16): legacy
+  37.3 and 37.4 ms median with the listings, 29.1 and 25.1 ms with `stat`;
+  per-unit 1.1 and 1.2 ms, then 1.0 ms. The 24 ms above, and the batch figures
+  that follow from it, stand for the legacy layout.
+- (2026-12-26) Time from the remover's first check to its last unlink, five
+  runs each: 0.6 ms median for a unit of 4 files, 7.8 ms for 100, 158 ms (worst
+  160) for 2,000, about 80 µs a file. Nothing in the remover bounds it; the
+  batch does. `current()` and the places above the members are asked at the
+  start, and `current()` again before each of the fingerprint's link groups.
+  Between those, the comparison per entry catches a member rewritten, replaced,
+  retyped, or newly linked before its own unlink, and each unlink goes through
+  the parent's handle, so a directory swapped for a link redirects nothing. It
+  does not catch a change between a member's `stat` and its unlink; locks
+  removed while outputs go, until the fingerprint's check; a target root marker
+  or a moved profile appearing after the start, where the handles still reach
+  the listed members; or anything unlisted, which is never touched.
+- (2026-12-26) `EP-M4` faults, each planted alone in a copy, after an unfaulted
+  copy passed (43 cases), with the tests that failed: `current()` not asked
+  (`test_locks_gone_before_the_group_keep_it_all`,
+  `test_a_change_above_the_members_keeps_them_all[moved_away]`); the places
+  above not asked (the same, `[_marked]`); the second check removed
+  (`test_locks_lost_after_the_outputs_keep_the_fingerprint`); the member check
+  removed (`test_a_changed_member_stops_the_removal`,
+  `test_removal_keeps_its_invariants`, and 7 more); plain path order
+  (`test_a_whole_unit_goes_and_nothing_else` and 13 more); unlink by path
+  (`test_removal_keeps_its_invariants`,
+  `test_an_open_writer_can_lose_its_output`,
+  `test_locks_lost_after_the_outputs_keep_the_fingerprint`); recursive
+  directory removal (`test_an_unlisted_file_survives_with_its_directory`);
+  climbing past the unit
+  (`test_the_directories_above_the_unit_stay_when_emptied`, added because
+  nothing caught it); the closed check removed
+  (`test_a_closed_guard_removes_nothing`); the error swallowed
+  (`test_a_removal_that_fails_is_not_counted`); a build script run unit admitted
+  (`test_a_marked_group_is_counted_and_not_recorded[run-unit]`, and with real
+  Cargo `test_real_units_are_classed_as_recorded`; the recovery cases of one
+  row alone do not see it).
+- (2026-12-26) At the replay above 2.1.2 `M3`, where `artefact_layout.py` is
+  400 lines, the move of `barred` must come before or with the lines `EP-M3`
+  adds there.
 
 ## Decision log
 
@@ -512,6 +576,12 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   unit's listing does not read `deps`. Nothing was optimized.
 
 ## Outcomes & retrospective
+
+`EP-M4` (2026-12-26): the harness is gone and no command reaches the guard, the
+listing, or the remover. 324 production lines of 450, 752 test lines added of
+950 (200 net of 700). 21 files against 18 granted: taken under the desk's rule
+for review work, for the helpers the duplication gate asked to be shared and
+the exceptions it records in `pyproject.toml`.
 
 `EP-M1` (2026-12-26): the witnesses agree on every certified row, and the
 requirement to preserve a moved profile is dropped. Production changed by one
