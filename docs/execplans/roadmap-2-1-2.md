@@ -371,7 +371,8 @@ Proposed, for approval.
   age rule that reads a future time as age zero keeps the group for ever, and
   the read ends that, so the group ages out from then); the classifier answers
   `unavailable` for every failure and closes its descriptor on every path;
-  `EP-M2` leaves the fallback's whole-target result unchanged.
+  `EP-M2` leaves the fallback's whole-target result unchanged, except where
+  another open error now declines a target.
 - (2026-12-26) `EP-M1` limits widened to 240 production lines, 3 of
   configuration, and 12 files; `EP-M2` to 10 of configuration. `EP-M1`'s
   classifier must share the strict byte parser of `mount_table` rather than
