@@ -564,6 +564,9 @@ Keep the following boundaries when changing it:
 
 - `lease_identity.reclaim_unit` is the single normalization shared by the
   build and cleanup sides. Do not add a second path identity rule.
+- `lease_batch` acquires the launcher's ordered shared leases. It checks each
+  descriptor against the refusal marker while open and unwinds a partial batch
+  in reverse order. Cleanup takes exclusive leases through the registry.
 - `lease_registry` owns descriptor lifetime. Never unlink or rotate a lock
   file, and never unlock a shared open file description explicitly while
   another legitimate holder may use it. `lease_marker` publishes the version

@@ -281,7 +281,7 @@ def test_a_later_acquisition_failure_releases_earlier_leases(
     """A partial acquisition is unwound before the exception escapes."""
     from lease_support import GrantedLease
 
-    from rust_cleanup.lease_launcher import _acquire_all
+    from rust_cleanup.lease_batch import acquire_all
 
     class TrackedLease(GrantedLease):
         """A lease that records its release."""
@@ -324,6 +324,6 @@ def test_a_later_acquisition_failure_releases_earlier_leases(
     units = (tmp_path / "a", tmp_path / "b")
 
     with pytest.raises(KeyboardInterrupt):
-        _acquire_all(registry, units, wait=True)
+        acquire_all(registry, units, wait=True)
 
     assert first.released, "the first lease survived a later failure"
