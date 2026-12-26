@@ -587,16 +587,16 @@ Tests script the ports instead of patching module attributes.
 
 `rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
-tokens, the lock-set rule, the layout's names, and `preserves`.
-`order_key` (`artefact_contracts`) is the one planning order: `GroupBudget` and
-whatever plans must both use it, so add no other. The command uses only `TargetInventory`, for a
-target's activity, and no group contract yet. `activity.partial_inventory`
-translates a whole-target inspection into an inventory without groups, so the
-contracts do not depend on the adapter. `tests/test_combined_contracts.py`
-fails when the contract cases disagree with the code, and
-`tests/test_combined_design.py` when the proposed policy file or design §11
-does, so change them together. `tests/test_combined_properties.py` holds the
-rules over generated inputs.
+tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
+(`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
+plans must both use it, so add no other. The command uses only
+`TargetInventory`, for a target's activity, and no group contract yet.
+`activity.partial_inventory` translates a whole-target inspection into an
+inventory without groups, so the contracts do not depend on the adapter.
+`tests/test_combined_contracts.py` fails when the contract cases disagree with
+the code, and `tests/test_combined_design.py` when the proposed policy file or
+design §11 does, so change them together. `tests/test_combined_properties.py`
+holds the rules over generated inputs.
 
 Grouping is in six modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
@@ -698,9 +698,9 @@ directory, so the harness fails and names the setting; unset it for the run.
 
 The `cargo-witness` workflow runs each version on changes to the matrix, the
 set, the witnesses, `rust_cleanup/artefact_*.py`, `atime_mounts.py`, or
-`mount_table.py`, and weekly. The weekly run also holds current stable to
-the newest row. To certify a version, add it to `observed` and
-`certified_rows`, run the witnesses, and update design §11.6 in the same change.
+`mount_table.py`, and weekly. The weekly run also holds current stable to the
+newest row. To certify a version, add it to `observed` and `certified_rows`,
+run the witnesses, and update design §11.6 in the same change.
 
 ### Comparing with cargo-sweep
 
