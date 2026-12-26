@@ -474,6 +474,12 @@ Proposed, for approval.
   evidence away, and a case with other evidence present now shows it.
   `git_view` moved out of the value-only `fallback.py` into `fallback_git.py`.
   The desk granted up to 30 production lines and 3 files over `EP-M2`'s limits.
+- (2026-12-26) A container that may not be looked into was recorded and then
+  grouped from. A marked one put members of a nested target root into groups; a
+  link hid a group's outputs, so that removing the rest would have orphaned
+  them. Ruled: a group is planned only when every place its members can lie was
+  read, as design §11.2 now says. Limits for the fix, counted apart: 60
+  production and 120 test lines.
 - (2026-12-26) Third review of `EP-M2` (`rc-110-execplan-3`): no acceptance
   failure, and three pre-merge rows. The silent defaults for the renewal notice
   are gone, the retry is a named open strategy, and a property covers the errno
