@@ -7,6 +7,7 @@ runner a mount that shows nothing is a failure, not a skip.
 """
 
 import errno
+import io
 import os
 import time
 import typing as typ
@@ -17,15 +18,21 @@ import artefact_trees
 import mount_entry
 import pytest
 from cargo_fixture_support import write_incremental_session
+from conftest import make_target
 from ext4_support import requires_git
-from fallback_support import partial_target
+from fallback_support import (
+    OLD_UNIT,
+    old_partial_target,
+    partial_target,
+    previewed_groups,
+)
 from fault_doubles import raises_oserror
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
 from sweep_support import inert_sweep
 
-from rust_cleanup import bounded_reads, cli, fallback, fallback_survey
+from rust_cleanup import bounded_reads, cli, fallback, fallback_survey, holding
 from rust_cleanup.artefact_vocabulary import PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -171,7 +178,7 @@ def _checked(candidate: Path) -> tuple[str | None, set[Path]]:
     """
     renewed: set[Path] = set()
     check = fallback_survey.checker_for(
-        None, on_normal_read=renewed.add, on_unread_record=lambda *_: None
+        None, on_normal_read=renewed.add, on_unread_file=lambda *_: None
     )
     return check(candidate), renewed
 
@@ -335,7 +342,7 @@ def test_a_sweep_counts_the_records_it_could_not_read(
     inert_sweep(repository, tmp_path, dry_run=True, warn=warnings_given.append)
 
     found = [text for text in warnings_given if "could not read" in text]
-    said = f"could not read {records} fingerprint record(s)"
+    said = f"could not read {records} file(s) of Cargo output"
     expected = [f"Warning: {said} under {candidate.resolve()}; they are no evidence"]
     assert found == (expected if warned else []), warnings_given
 
@@ -352,3 +359,133 @@ def test_a_read_that_fails_is_reported_as_unread(
 
     assert bounded_reads.read_prefix(record, 16, notices) is None, "read"
     assert unread == [record], unread
+
+
+# Opened to ``flock`` and never read, so no access time can move.
+_NEVER_READ = frozenset({".cargo-lock", ".cargo-build-lock"})
+
+
+@requires_git
+def test_a_second_dry_run_plans_the_group_the_first_did(tmp_path: Path) -> None:
+    """Admission renews no time, so an old group stays old."""
+    repository = init_repository(tmp_path / "repo")
+    old_partial_target(repository, "target", "metadata", "incremental")
+    _require_moving_times(tmp_path)
+
+    first = previewed_groups(repository, tmp_path / "first.json")
+    second = previewed_groups(repository, tmp_path / "second.json")
+
+    assert (first, second) == ([OLD_UNIT], [OLD_UNIT]), (
+        "the group was not planned twice"
+    )
+
+
+def _noting_opens(
+    below: Path, opened: cabc.Callable[..., typ.Any], seen: dict[str, bool]
+) -> cabc.Callable[..., typ.Any]:
+    """Wrap ``os.open`` or ``io.open`` to note each file opened below ``below``.
+
+    Returns
+    -------
+    collections.abc.Callable[..., typ.Any]
+        It records, by relative path, whether every open asked for
+        ``O_NOATIME``; ``io.open`` cannot.
+    """
+
+    def noting(file: object, *rest: typ.Any, **named: typ.Any) -> typ.Any:  # ruff: ignore[any-type] - passed through to the wrapped open.
+        """Note the request, then open as asked.
+
+        Returns
+        -------
+        typing.Any
+            What the wrapped call returns.
+        """
+        if isinstance(file, str | Path):
+            path = Path(file)
+            if path.is_relative_to(below) and path.is_file():
+                flags = rest[0] if rest and isinstance(rest[0], int) else 0
+                name = str(path.relative_to(below))
+                seen[name] = seen.get(name, True) and bool(flags & os.O_NOATIME)
+        return opened(file, *rest, **named)
+
+    return noting
+
+
+def _trees_to_guard(repository: Path) -> Path:
+    """Make two kept partial targets, one to delete, and a marked one.
+
+    ``target`` also holds a leftover of a stopped removal. ``two/target`` has
+    no ``.rmeta``, so that its dep-info is read.
+
+    Returns
+    -------
+    Path
+        The partial target that a real run deletes.
+    """
+    one = old_partial_target(repository, "target", "metadata", "incremental")
+    old_partial_target(repository / "two", "target", "dep-info", "incremental")
+    idle = old_partial_target(repository / "three", "target", "metadata")
+    (idle / "fresh").unlink()
+    then = time.time() - 40 * DAY
+    os.utime(idle, (then, then + 5 * DAY))
+    make_target(repository, "marked", time.time())
+    left = one / f"{holding.HOLDING_PREFIX}left"
+    left.mkdir()
+    (left / holding.MARKER_NAME).write_bytes(holding.marker_text(left))
+    return idle
+
+
+def _expected_reads(repository: Path) -> set[str]:
+    """Name one file of each kind that the survey must have opened.
+
+    Returns
+    -------
+    set[str]
+        Paths relative to the repository.
+    """
+    record = f"debug/.fingerprint/demo-{OLD_UNIT}/lib-demo.json"
+    session = f"incremental/demo-{OLD_UNIT}/s-hp57kd7g8m-1n5isau-{OLD_UNIT}"
+    return {
+        f"target/{record}",
+        f"target/debug/deps/libdemo-{OLD_UNIT}.rmeta",
+        f"two/target/debug/deps/demo-{OLD_UNIT}.d",
+        f"two/target/debug/{session}/dep-graph.bin",
+        f"three/target/{record}",
+        f"target/{holding.HOLDING_PREFIX}left/{holding.MARKER_NAME}",
+    }
+
+
+@requires_git
+@pytest.mark.parametrize("dry_run", [True, False], ids=["dry", "real"])
+def test_every_file_a_sweep_opens_in_a_target_is_left_unrenewed(
+    dry_run: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A later reader that forgets the flag is caught here, on either path."""
+    repository = init_repository(tmp_path / "repo").resolve()
+    idle = _trees_to_guard(repository)
+    seen: dict[str, bool] = {}
+    monkeypatch.setattr(os, "open", _noting_opens(repository, os.open, seen))
+    monkeypatch.setattr(io, "open", _noting_opens(repository, io.open, seen))
+
+    now = time.time()
+    outcome = inert_sweep(
+        repository,
+        tmp_path,
+        dry_run=dry_run,
+        now=now,
+        activity_getter=lambda path: 1.0 if path == idle else now,
+    )
+
+    taken = [] if dry_run else outcome.filesystems[0].deleted_paths
+    assert taken == ([] if dry_run else [idle]), "not the paths under guard"
+    assert idle.exists() is dry_run, "a real run did not remove the idle target"
+    missed = _expected_reads(repository) - seen.keys()
+    assert not missed, f"the guard saw no open of {missed}: {sorted(seen)}"
+    renewing = sorted(
+        name
+        for name, unrenewed in seen.items()
+        if not unrenewed and Path(name).name not in _NEVER_READ
+    )
+    assert not renewing, f"opened without O_NOATIME: {renewing}"

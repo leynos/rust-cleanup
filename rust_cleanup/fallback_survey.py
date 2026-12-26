@@ -323,7 +323,7 @@ def checker_for(
     store: ProvenanceStore | None,
     *,
     on_normal_read: cabc.Callable[[Path], object],
-    on_unread_record: cabc.Callable[[Path, Path], object],
+    on_unread_file: cabc.Callable[[Path, Path], object],
 ) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 
@@ -339,7 +339,7 @@ def checker_for(
         Given a candidate when one of its records needed a plain open, which
         can renew its access time, so that its age evidence can be reported as
         unavailable.
-    on_unread_record : collections.abc.Callable[[Path, Path], object]
+    on_unread_file : collections.abc.Callable[[Path, Path], object]
         Given a candidate and a record of it that could not be read, for a
         reason other than a refused ``O_NOATIME``.
 
@@ -359,7 +359,7 @@ def checker_for(
         """
         notices = ReadNotices(
             renewed=functools.partial(on_normal_read, path),
-            unread=functools.partial(on_unread_record, path),
+            unread=functools.partial(on_unread_file, path),
         )
         return decline(survey(path, records=store, notices=notices))
 

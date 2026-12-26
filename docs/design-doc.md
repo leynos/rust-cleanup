@@ -1327,12 +1327,12 @@ reproduced by the `mount-witness` workflow):
 - A file added to or removed from a unit's own directory, with no fingerprint
   file read or written, moves only that directory's `mtime`. The last-use rule
   counts it and cargo-sweep's rule does not.
-- A dry run leaves the times of a marked target alone. For one admitted through
-  the partial-output fallback, the fingerprint record parser renews none
-  (below), but rustc output, incremental files, and the holding marker are
-  still read plainly, and an output that shares an inode with a fingerprint
-  file renews that file's time. Roadmap 1.2.3 stays open until the real-Cargo
-  witness confirms it.
+- A dry run renews no file's `atime`, in a marked target or in one admitted
+  through the partial-output fallback, whose reads ask for that (below).
+  Listing a directory does renew the directory's `atime`, as any `ls` does. No
+  rule reads it: last use is a file's `atime` or `mtime`, or a directory's
+  `mtime`. `tests/test_cargo_witness_atime.py` requires both, on real Cargo
+  output.
 
 A baseline of today's whole-target sweep, on a generated workload, is in
 [cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
@@ -1364,7 +1364,9 @@ allows to the file's owner and to a privileged process. When the kernel refuses
 the flag with `EPERM`, the survey reads normally and notes the target; any
 other error leaves the record unread, so it gives no evidence: the target is
 admitted only on its other evidence, although a plain open might have found
-enough. Before partial cleanup is enabled, the inventory must mark a noted
+enough. The fallback's other reads, of rustc
+metadata, dep-info, and incremental cache files, ask the same way and note the
+same refusal. Before partial cleanup is enabled, the inventory must mark a noted
 target's access-time evidence as `unavailable`, so that its partial candidates
 are preserved and the reason is reported. A filesystem that accepts the flag
 and ignores it is not detected. A read there can set a time to the moment of
