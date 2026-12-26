@@ -23,23 +23,27 @@ def _slow_once(parent: settings | None) -> None:
     check()
 
 
-def test_one_slow_call_fails_only_without_the_profile() -> None:
-    """A loaded machine no longer fails a property."""
-    _slow_once(None)
+def test_the_registered_profile_has_no_deadline_and_loses_nothing() -> None:
+    """Asked for by name, so it holds whichever profile a run selects."""
+    # Named here, not imported: importing the plugin would register the profile
+    # and hide that ``conftest.py`` had stopped doing so.
+    profile = settings.get_profile("rust-cleanup")
+
+    _slow_once(profile)
     with pytest.raises(errors.FlakyFailure):
         _slow_once(settings.get_profile("default"))
-
-
-def test_the_profile_is_in_force_and_explicit_settings_still_win() -> None:
-    """An option such as ``--hypothesis-verbosity`` derives a name from it."""
-    name = settings.get_current_profile_name()
-
-    # Named here, not imported: importing the plugin would load the profile and
-    # hide that ``conftest.py`` had stopped doing so.
-    assert name.split("-with-")[0] == "rust-cleanup", name
-    assert settings(max_examples=7).deadline is None, "the profile is not inherited"
-    assert settings(deadline=500).deadline is not None, "an explicit deadline is lost"
+    assert settings(parent=profile, max_examples=7).deadline is None, "not inherited"
+    explicit = settings(parent=profile, deadline=500).deadline
+    assert explicit is not None, "an explicit deadline is lost"
     if os.environ.get("GITHUB_ACTIONS") == "true":
         # What Hypothesis's "ci" profile sets has to survive the suite's own.
-        kept = (settings().derandomize, settings().database)
+        kept = (profile.derandomize, profile.database)
         assert kept == (True, None), kept
+
+
+def test_the_suites_profile_is_in_force(request: pytest.FixtureRequest) -> None:
+    """Unless a run asks for another with ``--hypothesis-profile``."""
+    if request.config.getoption("--hypothesis-profile") is None:
+        # ``--hypothesis-verbosity`` derives a longer name from it.
+        name = settings.get_current_profile_name()
+        assert name.split("-with-")[0] == "rust-cleanup", name
