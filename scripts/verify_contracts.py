@@ -24,6 +24,7 @@ import dataclasses
 import os
 import shutil
 import sys
+import sysconfig
 import tempfile
 import time
 from importlib import metadata
@@ -73,6 +74,9 @@ _BUDGET = f"--per_condition_timeout={PER_CONDITION}"
 PASSED = ("PATH", "HOME", "TMPDIR")
 FIXED = {"LANG": "C.UTF-8", "PYTHONHASHSEED": "0"}
 ENV = Program("env")
+# CrossHair is taken from beside this interpreter, not from wherever ``PATH``
+# finds one: the run states the versions installed here.
+SCRIPTS: str | None = sysconfig.get_path("scripts")
 CATALOGUE = ProgramCatalogue(
     projects=(
         ProjectSettings(
@@ -173,9 +177,9 @@ def _crosshair(
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise UnverifiedError(message)
-    crosshair = shutil.which("crosshair")
+    crosshair = shutil.which("crosshair", path=SCRIPTS)
     if crosshair is None:
-        message = "could not start CrossHair: not found on PATH"
+        message = "could not start CrossHair: not installed with this interpreter"
         raise UnverifiedError(message)
     given = (f"{name}={value}" for name, value in environment(search_path).items())
     context = ExecutionContext(cwd=source)
@@ -267,6 +271,14 @@ def verify(
     run_ends = time.monotonic() + limits.run
     lines: list[str] = []
     statuses = [VERIFIED]
+    # Without a package in ``source``, the installed one would be searched.
+    if not (
+        harnesses
+        and all(harness.targets for harness in harnesses)
+        and (source / "rust_cleanup" / "__init__.py").is_file()
+        and os.pathsep not in str(source)
+    ):
+        return Outcome(UNVERIFIED, (f"not verified: nothing to search in {source}",))
     for harness in harnesses:
         deadline = min(run_ends, time.monotonic() + limits.module)
         try:
