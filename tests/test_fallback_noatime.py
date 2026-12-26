@@ -6,8 +6,8 @@ where a plain read moves it, so the witness runs that control first; on a hosted
 runner a mount that shows nothing is a failure, not a skip.
 """
 
+import builtins
 import errno
-import io
 import os
 import time
 import typing as typ
@@ -30,6 +30,7 @@ from fault_doubles import raises_oserror
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
+from open_guard_support import note_opens
 from sweep_support import inert_sweep
 
 from rust_cleanup import bounded_reads, cli, fallback, fallback_survey, holding
@@ -380,37 +381,6 @@ def test_a_second_dry_run_plans_the_group_the_first_did(tmp_path: Path) -> None:
     )
 
 
-def _noting_opens(
-    below: Path, opened: cabc.Callable[..., typ.Any], seen: dict[str, bool]
-) -> cabc.Callable[..., typ.Any]:
-    """Wrap ``os.open`` or ``io.open`` to note each file opened below ``below``.
-
-    Returns
-    -------
-    collections.abc.Callable[..., typ.Any]
-        It records, by relative path, whether every open asked for
-        ``O_NOATIME``; ``io.open`` cannot.
-    """
-
-    def noting(file: object, *rest: typ.Any, **named: typ.Any) -> typ.Any:  # ruff: ignore[any-type] - passed through to the wrapped open.
-        """Note the request, then open as asked.
-
-        Returns
-        -------
-        typing.Any
-            What the wrapped call returns.
-        """
-        if isinstance(file, str | Path):
-            path = Path(file)
-            if path.is_relative_to(below) and path.is_file():
-                flags = rest[0] if rest and isinstance(rest[0], int) else 0
-                name = str(path.relative_to(below))
-                seen[name] = seen.get(name, True) and bool(flags & os.O_NOATIME)
-        return opened(file, *rest, **named)
-
-    return noting
-
-
 def _trees_to_guard(repository: Path) -> Path:
     """Make two kept partial targets, one to delete, and a marked one.
 
@@ -465,9 +435,7 @@ def test_every_file_a_sweep_opens_in_a_target_is_left_unrenewed(
     """A later reader that forgets the flag is caught here, on either path."""
     repository = init_repository(tmp_path / "repo").resolve()
     idle = _trees_to_guard(repository)
-    seen: dict[str, bool] = {}
-    monkeypatch.setattr(os, "open", _noting_opens(repository, os.open, seen))
-    monkeypatch.setattr(io, "open", _noting_opens(repository, io.open, seen))
+    seen = note_opens(monkeypatch, repository)
 
     now = time.time()
     outcome = inert_sweep(
@@ -489,3 +457,37 @@ def test_every_file_a_sweep_opens_in_a_target_is_left_unrenewed(
         if not unrenewed and Path(name).name not in _NEVER_READ
     )
     assert not renewing, f"opened without O_NOATIME: {renewing}"
+
+
+def _by_builtin_open(path: Path) -> None:
+    """Read as a later reader might, without ``os.open``."""
+    with builtins.open(path, "rb"):  # ruff: ignore[builtin-open] - the way under test.
+        pass
+
+
+def _by_descriptor(path: Path) -> None:
+    """Read by a name relative to the directory's descriptor."""
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.close(os.open(path.name, os.O_RDONLY, dir_fd=directory))
+    finally:
+        os.close(directory)
+
+
+@pytest.mark.parametrize(
+    "read", [_by_builtin_open, _by_descriptor], ids=["builtins.open", "dir_fd"]
+)
+def test_the_guard_notes_a_reader_that_forgets_the_flag(
+    read: cabc.Callable[[Path], None],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each way of opening is seen, and seen to renew."""
+    unit = tmp_path / "target" / "debug"
+    unit.mkdir(parents=True)
+    (unit / "record").write_bytes(b"x")
+    seen = note_opens(monkeypatch, tmp_path.resolve())
+
+    read(unit / "record")
+
+    assert seen == {"target/debug/record": False}, seen

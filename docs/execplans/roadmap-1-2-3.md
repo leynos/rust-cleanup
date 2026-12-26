@@ -65,12 +65,12 @@ configuration, manifests, `/proc`, and the provenance store, which uses
 The guard against a later silent reader has two parts. `read_prefix`,
 `opened_regular` and the four `cargo_artefacts` readers take the notice as a
 required argument; a caller outside a target passes `unheeded` by name. And a
-test records every `open` of a file below a target, through `os.open` and
-`io.open`, in a dry run and in a real run, each over two kept partial targets,
-one that the real run removes, and a marked one. It requires `O_NOATIME` of
-each open but the lock files', and that it saw a fingerprint record, a
-`.rmeta`, a `.d` (only read in a target with no `.rmeta`), an incremental file
-and the holding marker.
+test records every `open` of a file below a target, through `os.open` (a name
+relative to `dir_fd` included), `io.open` and `builtins.open`, in a dry run and
+in a real run, each over two kept partial targets, one that the real run
+removes, and a marked one. It requires `O_NOATIME` of each open but the lock
+files', and that it saw a fingerprint record, a `.rmeta`, a `.d` (only read in
+a target with no `.rmeta`), an incremental file and the holding marker.
 
 ## Limit: Cargo's per-unit layout
 
@@ -148,6 +148,7 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 - [x] 2026-12-26: probe, opens listed, plan written.
 - [x] 2026-12-26: `EP-M1`. Net lines: production 24, tests 360, documentation
   16, configuration 4; 17 files.
+- [x] 2026-12-26: review fixes to the open guard and the developers' guide.
 - [x] 2026-12-26: the new witness passed on the five certified toolchains;
   `make cargo-witness` selected for 1.99.1 (94 passed) and 1.100.1 (106 passed,
   2 skipped); `make atime-witness` (20 passed). A whole `make cargo-witness`
@@ -168,6 +169,10 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   keep a group young. The first report of this task said it did; the test of
   the consequence passing at `d6b17ec` showed otherwise. The one read that
   could, the fingerprint record, already asked for `O_NOATIME`.
+
+- At review on 2026-12-26 the open guard was found to miss `builtins.open` and
+  names relative to `dir_fd`. Each now has a case in which a reader in the test
+  opens that way and is noted as renewing.
 
 ## Decision log
 
