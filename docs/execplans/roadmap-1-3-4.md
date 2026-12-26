@@ -158,11 +158,14 @@ bound. The D4 change writes it `0`.
   property imports `state` as a module and `TemporaryDirectory` by name so that
   its imports do not read as a copy of another test's. Impact: no exception was
   added to `pyproject.toml`.
-- Observation: with an empty Hypothesis storage directory, as on a fresh
-  checkout, `from_regex` first builds Unicode tables for over a second, and one
-  run failed the `too_slow` health check on the unchanged code. Impact: the new
-  modules draw text from explicit alphabets. Twenty runs from empty storage
-  then passed.
+- Observation: one run of the unchanged code failed the `too_slow` health check
+  on a `from_regex` strategy, from an empty Hypothesis storage directory, as on
+  a fresh checkout. The cause is not established; the load was not recorded for
+  that run, though it was about 50 later in the session. Later instrumented
+  runs showed that the slow part of a cold start, the UTF-8 codec table, is
+  built during strategy validation, which the health check does not count.
+  Impact: the new modules keep explicit alphabets because they need no codec
+  table and so are cheaper. Twenty runs from empty storage passed with them.
 - Observation: one fault-harness run of an unchanged copy hit the 30-second
   test timeout while a shared fixture was importing `rust_cleanup`, at a load
   average of 50. Impact: none on these modules; the remaining faults were run
