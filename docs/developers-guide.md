@@ -646,7 +646,12 @@ cmd-mox; the witnesses run the real tools.
 
 - `make atime-witness` runs the scenarios of
   `docs/design/access-time-evidence.json` on the mount that holds the checkout,
-  with the pinned toolchains, and checks the classifier and dry-run cases.
+  with the pinned toolchains, and checks the dry-run cases.
+- `rust_cleanup/atime_mounts.py` is the mount classifier of design §11.7. Make
+  one `MountClassifier` for each invocation: it looks each mount up once, and
+  answers `unavailable` rather than raising. `preserves` says which classes
+  keep partial candidates. `tests/test_atime_mounts.py` covers it with crafted
+  tables.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.

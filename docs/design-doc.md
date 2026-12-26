@@ -1256,9 +1256,9 @@ reproduced by the `mount-witness` workflow):
 - On a `noatime` mount a no-op `build`, `check`, or `test`, and a read, leave
   both `atime` and `mtime` old. Neither cargo-sweep's rule nor this design's
   can then see a group that is only read, so the `disabled` class is what
-  protects it: that class must not be removed or relaxed. Only a test
-  implementation of the classifier exists, and the tests that hold this cover
-  it and this wording; roadmap 2.1.2 has to test the real one.
+  protects it: that class must not be removed or relaxed. The classifier is
+  `rust_cleanup/atime_mounts.py`, which the tests of this wording and the mount
+  witnesses run; nothing in the command calls it yet.
 - A file Cargo creates anew, such as dep-info after an edit, has a fresh `atime`
   on a `noatime` mount too, being a new file.
 - A file rewritten without being read keeps its old `atime`; cargo-sweep's
