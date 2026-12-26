@@ -652,6 +652,11 @@ cmd-mox; the witnesses run the real tools.
   answers `unavailable` rather than raising. `preserves` says which classes
   keep partial candidates. `tests/test_atime_mounts.py` covers it with crafted
   tables.
+- The fallback survey reads fingerprint records with `O_NOATIME`
+  (`bounded_reads`). `fallback_survey.checker_for` takes `on_normal_read`,
+  which is given each target whose read the kernel would not leave alone;
+  nothing collects them yet. `tests/test_fallback_noatime.py` covers it, and
+  fails rather than skips on a GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.

@@ -1267,9 +1267,10 @@ reproduced by the `mount-witness` workflow):
 - A file added to or removed from a unit's own directory, with no fingerprint
   file read or written, moves only that directory's `mtime`. The last-use rule
   counts it and cargo-sweep's rule does not.
-- A dry run leaves the times of a marked target alone. One admitted through the
-  partial-output fallback has some access times renewed today: roadmap 2.1.2
-  has to stop that, and 1.2.3 stays open until a witness confirms it.
+- A dry run leaves the times of a marked target alone, and the fingerprint
+  files' times of one admitted through the partial-output fallback, whose
+  record reader asks for that (below). Roadmap 1.2.3 stays open until the
+  real-Cargo witness confirms it.
 
 A baseline of today's whole-target sweep, on a generated workload, is in
 [cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
@@ -1296,11 +1297,14 @@ fingerprint record to prove that a partially cleaned directory is Cargo output.
 An ordinary read there renews the record's access time, so a regular sweep
 could keep its group below the age limit indefinitely. That errs towards
 preservation, but it would stop partial cleanup from working in exactly those
-targets. Before partial cleanup is enabled, that reader must open the file with
-`O_NOATIME`, which Linux allows to the file's owner. When the kernel refuses
-the flag, the survey may read normally, but it must mark the target's
-access-time evidence as `unavailable`, so that its partial candidates are
-preserved and the reason is reported.
+targets. That reader therefore opens the file with `O_NOATIME`, which Linux
+allows to the file's owner and to a privileged process. When the kernel refuses
+the flag with `EPERM`, the survey reads normally and notes the target; any
+other error leaves the record unread. Before partial cleanup is enabled, the
+inventory must mark a noted target's access-time evidence as `unavailable`, so
+that its partial candidates are preserved and the reason is reported. A
+filesystem that accepts the flag and ignores it leaves newer times, which only
+keeps more; that is not detected.
 
 There must be one ordinary root-discovery pass and at most one ordinary
 planning traversal of each accepted target. Metadata and process rereads for

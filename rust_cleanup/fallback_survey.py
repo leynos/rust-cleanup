@@ -19,6 +19,7 @@ candidate.
 """
 
 import dataclasses
+import functools
 import os
 import stat
 import typing as typ
@@ -26,12 +27,10 @@ import typing as typ
 from rust_cleanup import cargo_artefacts
 from rust_cleanup.bounded_reads import Entry, scan_entries
 from rust_cleanup.fallback import (
-    GIT_ABSENT,
     GIT_IGNORED,
-    GIT_OWNED,
     FallbackObservation,
     decline,
-    needs_git,
+    git_view,
     veto_reason,
 )
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
@@ -39,6 +38,7 @@ from rust_cleanup.holding import is_holding
 from rust_cleanup.provenance import revalidate
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     from rust_cleanup.discovery import FallbackChecker
@@ -74,6 +74,7 @@ class _Survey:
     unreadable: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
+    on_atime_renewed: cabc.Callable[[], object] = cargo_artefacts.unheeded
 
     @property
     def vetoed(self) -> bool:
@@ -116,7 +117,9 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
     if PROFILE_CONTAINERS.isdisjoint(names):
         return
     try:
-        survey.families.update(cargo_artefacts.profile_families(directory))
+        survey.families.update(
+            cargo_artefacts.profile_families(directory, survey.on_atime_renewed)
+        )
     except OSError:
         survey.unreadable = True
 
@@ -215,35 +218,6 @@ def _child_directories(
     return below
 
 
-def _git_view_at(
-    path: Path,
-    survey: _Survey,
-    evidence_units: int,
-    query: GitOwnership,
-) -> str:
-    """Return Git's view only when it could change the verdict.
-
-    ``decline`` reads the Git answer only after the veto and evidence-count
-    checks pass, so querying Git for a vetoed or under-evidenced candidate is
-    wasted work. Worse, the query runs ``git`` inside a candidate that may hold
-    a nested repository, which can execute a repository-configured program. The
-    gate is :func:`fallback.needs_git`, the same predicate ``decline`` uses, so
-    the two cannot diverge.
-
-    Returns
-    -------
-    str
-        Git's view when it can affect the verdict, otherwise ``absent``.
-    """
-    if not needs_git(vetoed=survey.vetoed, evidence_units=evidence_units):
-        return GIT_ABSENT
-    try:
-        answer = query(path)
-    except OSError, RuntimeError:
-        return GIT_ABSENT
-    return answer if answer in {GIT_IGNORED, GIT_OWNED} else GIT_ABSENT
-
-
 def _device_of(path: Path, survey: _Survey) -> int:
     """Return the device the candidate lives on, setting a root veto if needed.
 
@@ -294,6 +268,7 @@ def survey(
     *,
     ownership: GitOwnership | None = None,
     records: ProvenanceStore | None = None,
+    on_atime_renewed: cabc.Callable[[], object] = cargo_artefacts.unheeded,
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
@@ -306,6 +281,8 @@ def survey(
     records : ProvenanceStore | None, default=None
         Provenance store consulted for a revalidated record, or ``None`` when
         no record may supplement the live evidence.
+    on_atime_renewed : collections.abc.Callable[[], object], default=unheeded
+        Called for each fingerprint record whose read renewed its access time.
 
     Returns
     -------
@@ -319,7 +296,7 @@ def survey(
     >>> observation.git
     'absent'
     """
-    accumulator = _Survey()
+    accumulator = _Survey(on_atime_renewed=on_atime_renewed)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
@@ -327,7 +304,9 @@ def survey(
     evidence_units = len(accumulator.families) + int(matched)
     query = git_ownership if ownership is None else ownership
     return FallbackObservation(
-        git=_git_view_at(path, accumulator, evidence_units, query),
+        git=git_view(
+            path, vetoed=accumulator.vetoed, units=evidence_units, query=query
+        ),
         has_source_marker=accumulator.has_source_marker,
         has_repository=accumulator.has_repository,
         has_symlink=accumulator.has_symlink,
@@ -338,7 +317,10 @@ def survey(
     )
 
 
-def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
+def checker_for(
+    store: ProvenanceStore | None,
+    on_normal_read: cabc.Callable[[Path], object] = cargo_artefacts.unheeded,
+) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 
     The returned callable has the :class:`rust_cleanup.discovery.FallbackChecker`
@@ -349,6 +331,9 @@ def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
     store : ProvenanceStore | None
         Store consulted for a revalidated record, or ``None`` to apply the
         live-evidence rule alone.
+    on_normal_read : collections.abc.Callable[[Path], object], default=unheeded
+        Given a candidate when reading one of its records renewed an access
+        time, so that its age evidence can be reported as unavailable.
 
     Returns
     -------
@@ -364,7 +349,8 @@ def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
         str | None
             ``None`` when accepted, otherwise the decline token.
         """
-        return decline(survey(path, records=store))
+        renewed = functools.partial(on_normal_read, path)
+        return decline(survey(path, records=store, on_atime_renewed=renewed))
 
     return check
 
