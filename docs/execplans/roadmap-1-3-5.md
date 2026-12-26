@@ -55,7 +55,7 @@ replayed onto. Count with
 `git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
 additions minus deletions.
 
-- Test code: more than 1,450 net lines (raised from 1,300; D7).
+- Test code: more than 1,480 net lines (raised from 1,300; D7, D10).
 - Files: more than 11.
 - Documentation: more than 40 net lines.
 - Production code or lock file: any change. Configuration: more than 4 lines,
@@ -121,9 +121,21 @@ near 780 lines.
   faults (the four of the pass and the three of the saved mode) failed it with
   an assertion, five runs out of five, after the unfaulted copy passed. 1,442
   net test lines, 2 of configuration, 5 of documentation. A failing history
-  prints as its configuration and the rules called, with each sweep's script.
-  A type fix followed the five-run pass; all seven were run once more on the
+  prints as its configuration and the rules called, with each sweep's script. A
+  type fix followed the five-run pass; all seven were run once more on the
   final code and failed with an assertion.
+- [x] (2026-12-26) The desk accepted `EP-M1` and asked for more in the floor.
+  Both properties now demand a dry run that planned a removal, and the machine
+  also demands four classes that need several sweeps: a mode held from earlier
+  readings that removes what this sweep alone would keep; a saved mode that
+  outlives a failed reading and steers the next sweep; a target kept by one
+  sweep and removed by a later one; and a replaced path removed as the new
+  target. All are judged from the list of readings and the sweeps' records.
+  Over 100 rounds each, the worst class was missed by 7 (one sweep) and 23
+  (machine). Faults "a dry run deletes" and "a dry run saves its mode" were
+  added to the one-sweep list; each failed it five times out of five. All 21
+  one-sweep faults and, five times each, all seven machine faults failed on
+  this code with an assertion. 1,479 net test lines.
 - [ ] `EP-M3` documentation, roadmap checkbox, the 2.1.1 check, full gates.
 
 ## Surprises & discoveries
@@ -137,6 +149,17 @@ near 780 lines.
   reached by 9% of examples was missed by 3 runs of 40, far more often than
   independent draws would allow. A single run of any practical size cannot
   promise the floor.
+
+- (2026-12-26) The first machine never reached two of the new classes often
+  enough: its targets were all far older than every cutoff, so a mode held from
+  earlier readings removed nothing extra (missed by 20 rounds of 20). Targets
+  are now added just past a cutoff, and replacement and unreadable activity are
+  drawn more often.
+
+- (2026-12-26) At a load average of about 33 the machine test took between 1.4
+  and 5.4 seconds over six runs, because the number of rounds needed varies.
+  One run in six was over the 5-second line under `Tolerances`. Halving the
+  examples of a round would only add rounds, so it is left and reported.
 
 - (2026-12-26) At a load average of about 90, one fault run failed on
   Hypothesis's `too_slow` health check after a single input took 135 seconds to
@@ -195,6 +218,10 @@ near 780 lines.
 - D9 (2026-12-26): production receives a copy of each candidate list, and
   neither judge reads those lists: they read the facts as the sweep started and
   the ports' own record, which production is never given.
+
+- D11 (2026-12-26): the machine runs up to twelve rounds, in place of eight,
+  because its floor grew. At 23 misses in 100, twelve misses of one class have
+  a chance below one in ten million.
 
 - D10 (2026-12-26): Vulture reports the machine's rule methods as unused. The
   desk approved `ignore_decorators` in `[tool.vulture]`, in place of four names
@@ -358,6 +385,7 @@ not that the fault is dropped from the list.
 | a failed reread still saves the mode                         | machine   |
 | a dry run saves the mode                                     | machine   |
 | the saved mode is ignored on the next sweep                  | machine   |
+| a dry run deletes; a dry run saves its mode                  | one-sweep |
 
 ### Gaps of task 1.3.3 this closes, and those it leaves
 
