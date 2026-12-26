@@ -196,14 +196,15 @@ def test_a_collecting_walk_opens_only_holding_markers(
         """
 
         def note(path: str | Path, *args: object, **kwargs: object) -> object:
-            """Note one path and open it.
+            """Note one path, not a descriptor wrapped again, and open it.
 
             Returns
             -------
             object
                 What the opener gives.
             """
-            opened.append(os.path.relpath(path, target))
+            if not isinstance(path, int):
+                opened.append(os.path.relpath(path, target))
             return real(path, *args, **kwargs)
 
         return note
