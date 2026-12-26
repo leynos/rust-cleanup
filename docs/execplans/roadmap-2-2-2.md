@@ -173,9 +173,7 @@ against the base after the replay.
   fourteen planted faults caught three times in three. The preview is carried
   on the outcome and nothing prints it yet.
 - [ ] EP-M3: output, the real-run notice, and help. Done: the notice and the
-      help
-  texts, which promise the preview that the output step still has to print.
-  Left: the output, which needs `render.shown` in the base.
+  help texts, which promise a preview that the output step has still to print.
 - [ ] EP-M4: measurement, documents, roadmap.
 
 ## Surprises & discoveries
