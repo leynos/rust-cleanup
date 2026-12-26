@@ -86,16 +86,20 @@ def test_a_refused_field_changes_no_line(
 
     lines = render_statsd_lines(record)
     # Two empty or stripped outputs would also compare equal, so the accepted
-    # record's own values and labels must be there first.
+    # record's own values, names and labels must be there first.
     expected = {name: value for name, value in record.items() if name in COUNTER_FIELDS}
     assert _numbers(lines[1:]) == {
         "duration" if name == "duration_ms" else name: value
         for name, value in expected.items()
     }, f"{record!r} was not written whole"
-    tags = lines[0].split("|#", 1)[1].split(",")
-    for name in _LABELS:
-        if name in record:
-            assert f"{name}:{str(record[name]).lower()}" in tags, f"{name} was lost"
+    operation = record["operation"]
+    assert lines[0].startswith(f"rust_cleanup.{operation}.span:1|c|"), "no span"
+    tags = "|#" + ",".join(
+        f"{name}:{str(record.get(name, 'unset')).lower()}" for name in _LABELS
+    )
+    for line in lines:
+        assert line.startswith(f"rust_cleanup.{operation}."), f"misnamed {line}"
+        assert line.endswith(tags), f"{line} is not labelled {tags}"
     assert render_statsd_lines(forged) == lines, f"{additions!r} changed the lines"
 
 
