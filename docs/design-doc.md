@@ -854,6 +854,12 @@ root keeps every legacy group of its profile, with that reason, and such a
 `.fingerprint` yields none, while per-unit groups, which lie only under
 `build`, are affected only by it.
 
+A group is also kept whole when anything strictly inside one of its roots is
+named `.rustc_info.json` or `CACHEDIR.TAG`, or is a directory with the holding
+prefix, at any depth: it is a target of its own, or the remains of removing
+one, and is reported as a nested target root. Names are judged; nothing is
+opened.
+
 ### 11.3. Retention policy and proposed configuration
 
 The artefact age limit is a positive whole number of days, `2d` by default, the
@@ -925,10 +931,11 @@ without silently changing whole-target activity semantics.
 As of roadmap 2.1.1, planning takes each accepted target's activity from such
 an inventory, which lists every directory once and can hand each entry to a
 collector. No collector is supplied yet, so no profiles, groups, or member
-records are collected. The collector is not offered a holding directory or
-anything in it, and it costs one extra `lstat` per file. It is told when
-something could not be read, so that a partial set of entries is never taken
-for a complete one.
+records are collected. A collector is offered everything below the target
+except the target's own cache marker and what is inside a holding directory: a
+cache marker further down, and a holding directory itself, without giving
+activity. It costs one extra `lstat` per file. It is told when something could
+not be read, so that a partial set of entries is never taken for a complete one.
 
 "One ordinary planning traversal" per target does not cover admission. A target
 admitted through the partial-output fallback is also surveyed, and listed

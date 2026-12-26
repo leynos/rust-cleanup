@@ -88,21 +88,27 @@ def _read_file(path: Path, *, with_status: bool) -> _Read:
 
 
 def _read_level(
-    here: Path, dirs: list[str], files: list[str], *, collecting: bool
+    here: Path, dirs: list[str], files: list[str], *, at_target: bool | None
 ) -> cabc.Iterator[_Read]:
     """Read one listed directory: its subdirectories, then its files.
+
+    ``at_target`` is ``None`` without a collector, which reads no directory and
+    no status. A cache marker gives no activity: the target's own is skipped,
+    and one below it is only offered to a collector.
 
     Yields
     ------
     _Read
-        Each file except the cache marker, after each subdirectory when
-        collecting.
+        Each file, after each subdirectory when collecting.
     """
+    collecting = at_target is not None
     for name in dirs if collecting else ():
         yield here / name, _status(here / name), float("-inf")
     for name in files:
         if name != CACHEDIR_TAG:
             yield _read_file(here / name, with_status=collecting)
+        elif at_target is False:
+            yield here / name, _status(here / name), float("-inf")
 
 
 def _walk(directory: Path, *, collecting: bool) -> cabc.Iterator[_Read]:
@@ -114,8 +120,8 @@ def _walk(directory: Path, *, collecting: bool) -> cabc.Iterator[_Read]:
     Yields
     ------
     _Read
-        Each entry outside holding directories except the cache marker, and
-        each failure.
+        Each file outside holding directories except cache markers, with a
+        collector every other entry there too, and each failure.
     """
     errors: list[OSError] = []
 
@@ -135,9 +141,11 @@ def _walk(directory: Path, *, collecting: bool) -> cabc.Iterator[_Read]:
             yield directory, _status(directory), float("-inf")
         for root, dirs, files in os.walk(directory, onerror=errors.append):
             here = Path(root)
+            listed = list(dirs)
             # Held content is no longer in use, however new its marker is.
             dirs[:] = entered_directories(here, dirs, errors.append, lambda _: None)
-            for read in _read_level(here, dirs, files, collecting=collecting):
+            at_target = here == directory if collecting else None
+            for read in _read_level(here, listed, files, at_target=at_target):
                 yield read
                 if read[2] is None:
                     return
@@ -166,8 +174,8 @@ def inventory_target(
         Target directory to walk.
     collect : Collector | None, default=None
         Called with the path and ``lstat`` result of the target and of every
-        entry in it, except the cache marker and anything in a holding
-        directory, offering each status once. A call with ``None`` for the
+        entry in it, except the target's own cache marker and what is inside a
+        holding directory, offering each status once. A call with ``None`` for the
         status reports that something at that path could not be read, and may
         be a second call for a path already offered, as for a dangling link.
         After any such call the entries are not the complete set; they are
