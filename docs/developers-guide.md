@@ -42,6 +42,106 @@ boundaries and [Users' guide](users-guide.md) for cleanup policy and usage.
 
 This guide explains the contributor workflow for rust-cleanup.
 
+## Symbolic contracts
+
+`make verify-contracts` searches the contracts under `tests/contracts/` with
+CrossHair. It is not part of `make test` or `make all`. It builds its own
+environment at the project baseline, Python 3.14, in `.tools/verify-venv`,
+because verdicts depend on the interpreter.
+
+`scripts/verify_contracts.py` exits 0 only when every required claim is
+reported "Confirmed over all paths" and every control is rejected, 1 for a
+counterexample, and 2 for anything unverified: an inconclusive or missing
+report, a skipped target, a tool failure, or a wall-clock limit reached. A
+counterexample gives 1 even when something else went unverified. A target whose
+search fails is named and the rest are still searched. CrossHair is silent on
+standard error when it works and exits 1 only to report a counterexample, so a
+process that does otherwise leaves its target unverified.
+
+Those statuses are the script's. `make verify-contracts` only fails or passes,
+because Make exits 2 for any failing recipe. The verdict is the last line of
+the script's standard output: `verified`, `REFUTED` or `NOT VERIFIED`. Make
+prints its own error after it, on standard error. No verdict line, as when
+preparing the environment fails, means not verified. A run narrowed with
+`--module` says that it was partial and names what it searched.
+
+The script takes its options from the command line only. This departs from the
+[scripting standards](scripting-standards.md), which ask for `INPUT_`
+variables: an inherited `INPUT_MODULE` or `INPUT_SOURCE` would narrow the run,
+or search another tree, and it would still report `verified`.
+
+A new contract needs an entry in the runner's `MANIFEST`. A harness module
+imports every annotated type at run time, because CrossHair silently skips a
+function whose annotations it cannot resolve.
+
+Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
+before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,
+`exit_watermark`, `is_eligible`, or `is_recovered`, to a harness, or to the
+`crosshair-tool` or `z3-solver` pin. Nothing runs it on a push or a schedule.
+
+### Budgets and run time
+
+The pins are `crosshair-tool` 0.0.118 and `z3-solver` 5.5.0.0. Each condition
+has 60 CPU seconds, each harness 600 wall-clock seconds, and the whole run
+1,500. On 2026-12-26 a whole run took 47 to 58 wall-clock seconds on a loaded
+32-core machine, and no claim took more than 7 CPU seconds. A slower machine
+takes longer.
+
+The condition and path budgets count CPU seconds. Each Z3 query also has a
+wall-clock limit of half the per-path timeout, which the runner sets to 30.
+
+Each target is searched in a CrossHair process of its own. Claims confirmed
+alone were seen not to confirm when their whole module was searched in one
+process, so do not merge the processes to save time.
+
+### When a claim counts
+
+"Not confirmed" means that the search gave up, not that a counterexample
+exists. The script's exit status 2 means "not established", never "wrong".
+
+The number of environment variables a CrossHair process has can decide whether
+it confirms a claim. The cause is not known. Three claims failed together
+within a run and confirmed together at other times, from the same code. Ruled
+out are machine load, the path limit, the length of environment values, and the
+way the runner starts the process: the same process run by hand behaved the
+same. The runner therefore starts CrossHair with six named variables (`PATH`,
+`HOME`, `TMPDIR`, `LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none of the
+caller's others, which removes the difference in number that was seen to
+matter. The values of `PATH`, `HOME` and `TMPDIR` are still the caller's. With
+the cause unknown, this does not promise the same answer everywhere.
+
+A claim therefore counts only after it has been confirmed with each of 24
+environment sizes: 6 to 82 variables in steps of four, and 67, 79, 83 and 87,
+made up with variables that nothing reads. Repeated runs in one environment are
+one sample. Do this when a claim, the code under it or a pinned tool changes;
+it is not a gate. A claim that fails at any size is restated over parts that
+cover exactly the same inputs, and measured again.
+
+If a run leaves a claim unconfirmed, do not raise limits or add retries. First
+record the `argv`, working directory, environment variable names, load,
+`/proc/pressure` and memory figures, then search the claim again by hand with
+`crosshair check -v`. Environment values can hold credentials, so do not copy
+them into reports.
+
+### What the contracts do not cover
+
+Contracts over watermarks assume `0 <= px < pe <= cx < ce <= 100` and a finite
+usage from 0 to 100; `initial_mode` returns normal mode for NaN, which block
+counts cannot produce. The filesystem, `/proc`, locks, subprocesses, and the
+whole sweep are outside symbolic search.
+
+Some shapes do not search well. Write a claim around them.
+
+- A symbolic `Mode` beside a float can crash CrossHair, so harnesses name the
+  mode in code.
+- A symbolic `CleanupConfig` or `FilesystemPlan` was not confirmed, so
+  harnesses build them from numbers.
+- Some claims are confirmed dependably only when split at a watermark, each
+  part having one outcome. These are entry into critical, for any starting
+  mode; "normal exactly when usage is below `pe`" at the start; and "normal
+  again only below `px`" from critical mode. The parts must still cover the
+  whole usage range, watermarks included.
+
 ## Static analysis exceptions
 
 Vulture checks the top-level test tree. Its configured name exceptions cover
@@ -59,6 +159,10 @@ removing them changes test behaviour. Methods decorated with `@rule` or
 `@initialize` are also excepted, because Hypothesis calls them by way of those
 decorators; an undecorated unused method beside them is still reported. Other
 test helpers remain checked.
+
+Vulture skips `tests/contracts/`, whose functions CrossHair calls, not Python.
+`tests/test_verify_contracts_shipped.py` requires the runner's manifest to name
+every one of them.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
@@ -457,8 +561,9 @@ The `sweep-witness` workflow runs on changes to the corpus or its tests.
 These test helpers follow the [scripting standards](scripting-standards.md).
 Their command lines use Cyclopts. Each runs its commands through cuprum with a
 catalogue of its own, and `tests/checked_run.py` turns a non-zero exit or an
-expired deadline into a failure. Tests stand in for git and for the measured
-child with cmd-mox; the witnesses run the real tools.
+expired deadline into a failure. The contract runner takes its deadline from
+the same module. Tests stand in for git and for the measured child with
+cmd-mox; the witnesses run the real tools.
 
 ### Access times and the baseline
 

@@ -30,6 +30,8 @@ dev = [
     "pytest-xdist",
     "cuprum>=0.1.0,<0.2",
     "cmd-mox>=0.2.0,<0.3",
+    "crosshair-tool==0.0.118",
+    "z3-solver==5.5.0.0",
 ]
 
 [tool.ruff]
@@ -100,6 +102,10 @@ extend-ignore = [
 "**/__init__.py" = ["RUF067"]
 "**/test_*.py" = ["S101", "PLR0913", "PLR0917", "PLR2004", "PLR6301"]
 "tests/steps/*.py" = ["S101", "PLR0913", "PLR0917", "PLR2004", "PLR6301"]
+# CrossHair silently skips a contract whose annotations are imported only for
+# type checking, so harnesses import them at run time. Each symbolic input is a
+# parameter of its own.
+"tests/contracts/*.py" = ["TC001", "TC002", "TC003", "PLR0913", "PLR0917"]
 
 [tool.ruff.lint.flake8-import-conventions]
 # Declare the banned `from` imports.
@@ -339,13 +345,16 @@ exclude = [".venv/**", ".uv-cache/**", ".uv-tools/**", ".tools/**", ".git/**", "
 # dead-helper detection there. Names collected by pytest are entry points;
 # their function bodies and all other definitions remain checked.
 [tool.vulture]
+# CrossHair, not Python, calls a contract harness; the runner's manifest names
+# every one, and a test keeps the two equal.
+exclude = ["*/tests/contracts/*"]
 # Pytest discovers fixtures and plugins; Python dispatches callable protocols.
 # RunOptions fields are consumed through **kwargs when constructing CleanupRun.
 # Hypothesis calls the state-machine methods that carry these decorators.
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
-    "_isolate_xdg", "isolate_xdg", "_accept_admission",
+    "_isolate_xdg", "isolate_xdg", "_accept_admission", "let_the_stub_answer",
     "_isolated_cargo_environment", "_never_replace_the_test_process", "__call__",
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
@@ -734,3 +743,15 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 
+[[tool.duplication_gate.allow]]
+unit = "tests/contracts/control_contracts.py"
+reason = "Each control is a separate claim CrossHair searches on its own; they share only the call into production they exist to reach."
+[[tool.duplication_gate.allow]]
+unit = "tests/contracts/pressure_contracts.py"
+reason = "Each harness function is one claim CrossHair searches on its own, with its own domain; merged claims were not confirmed within the budget."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/planning.py", "tests/contracts/pressure_contracts.py"]
+reason = "An import block matches by shape alone: both import the pressure functions; they share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
+reason = "Imports and the doubled report messages match by shape: both script the same CrossHair output against different harnesses."

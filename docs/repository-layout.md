@@ -59,8 +59,10 @@ runs.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. `tests/fixtures/rust-cleanup.timer.j2` is
-a copy of the upstream Ansible timer template for opt-in host acceptance tests.
+existing repository automation tests. `tests/contracts/` holds the symbolic
+contracts that `scripts/verify_contracts.py` searches with CrossHair; pytest
+does not collect them. `tests/fixtures/rust-cleanup.timer.j2` is a copy of the
+upstream Ansible timer template for opt-in host acceptance tests.
 `examples/systemd/` contains copyable user service and timer units based on the
 dev-env-rocky deployment; installation and operation are documented in the
 [users' guide](users-guide.md#install-a-systemd-user-timer). It also holds the

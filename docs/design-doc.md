@@ -645,20 +645,17 @@ passing host-independent suite.
 
 [Roadmap step 1.3](roadmap.md#13-establish-a-stronger-verification-baseline-for-existing-cleanup-code)
 adds assurance for the current whole-target implementation before combined
-cleanup changes it. It is planned work, not a claim that CrossHair has already
-checked the code. The inspected baseline has four Hypothesis properties:
+cleanup changes it. The [verification inventory](verification-inventory.md)
+records what each of the Hypothesis properties asserts and leaves uncovered.
 
-| Existing property                                                 | Generated coverage already present                                                      | Limits that inform new work                                                                |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `test_transition_mode_always_produces_a_valid_mode`               | Observation sequences under `DEFAULT_CONFIG`; valid modes and positive cutoffs.         | No generated custom threshold configurations or full hysteresis-semantic oracle.           |
-| `test_selection_is_ordered_deduplicated_and_containment_free`     | Duplicate/nested/disjoint selections from three fixed path shapes; exact outermost set. | No broad canonical-tree, idempotence, or first-declared survivor-order property.           |
-| `test_state_round_trip_preserves_every_generated_identity`        | Valid generated mount/device/mode mappings survive a private save/load round trip.      | No generated malformed-state rejection or partially invalid document property.             |
-| `test_oldest_first_order_is_monotonic_for_many_synthetic_targets` | Unique integer activity times in normal mode on one synthetic filesystem.               | No generated ties, unknown activity, input permutations, or filesystem-isolation property. |
-
-These limits concern generated coverage. Named tests already cover some
-individual boundary, tie, failure, and isolation examples; retain them rather
-than treating them as missing or replacing them with redundant
-generators.[^verification]
+CrossHair now searches contracts over `initial_mode`, `transition_mode`,
+`mode_cutoff`, `exit_watermark`, `is_eligible`, and `is_recovered`: watermark
+inclusivity and critical retention over generated thresholds, the mode's cutoff
+and watermark, unknown, equal and empty-target ages, and recovery with the
+failed-reading veto. `make verify-contracts` runs them on demand; the
+[developer guide](developers-guide.md#symbolic-contracts) gives their budgets,
+domains, and limits. These are bounded searches over a model of floating point,
+not proofs, and most of the sweep is outside them.[^verification]
 
 **CrossHair scope.** Qualify small, deterministic production predicates first:
 `initial_mode`, `transition_mode`, `mode_cutoff`, `exit_watermark`,
