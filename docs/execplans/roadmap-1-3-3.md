@@ -178,6 +178,10 @@ to about 600, with a quarter spare.
   lines. Device numbers stay shared: target resolution preserves a target whose
   filesystem device differs from that of its inode, so distinct numbers would
   also require faking inode identity.
+- D12 (2026-12-26): the snapshots were read from a list the planner could
+  alter. A planner that reversed the activities of its input in place passed
+  the eligibility property five times out of five. The planner now receives a
+  copy, and the same fault is caught five times out of five without `@example`.
 
 ## Outcomes & retrospective
 
@@ -186,10 +190,11 @@ filesystem isolation and scan-root selection against rules stated apart from
 the code. Every planted fault is caught from fresh data by its property or, for
 scan roots, by one of the pair. No production defect was found.
 
-Test code came to about 1,120 net lines against an estimate of 600. The
-estimate allowed for fewer properties and too little for docstrings and
-arrangements, and the count was not taken at each milestone, so the limit was
-passed unnoticed. Count before committing each milestone.
+Test code came to 1,191 net lines, about 1,120 of them before the review of the
+pull request, against an estimate of 600. The estimate allowed for fewer
+properties and too little for docstrings and arrangements, and the count was
+not taken at each milestone, so the limit was passed unnoticed. Count before
+committing each milestone.
 
 For task 1.3.1's `docs/verification-inventory.md`, when this branch is replayed
 above it: remove the row for `config_and_pressure`:
