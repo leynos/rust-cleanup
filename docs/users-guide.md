@@ -216,6 +216,15 @@ magic, or a dep-info `.d` file whose target line names a `.rs` source.
 `incremental` is a rustc incremental cache with the `RSIC` magic in
 `dep-graph.bin` or `query-cache.bin`.
 
+Checking a fingerprint record does not make it look recently used: a sweep or a
+dry run opens it so that its access time stays as it was. Where the kernel
+refuses that, because another user owns the file, the record is read normally
+and its access time can change. A filesystem that ignores the request behaves
+the same. Reading the other two families can still change access times. Whole
+targets are not aged by access time, so none of this changes when one is
+removed. A record that cannot be opened for any other reason gives no evidence.
+No report shows either case yet.
+
 A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see
 [record verified output](#record-verified-output). Every other safeguard still
