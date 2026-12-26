@@ -34,7 +34,9 @@ the current properties never draw. The cleaner's behaviour does not change.
 - No new dependency. Modules stay at 400 lines or fewer, functions take at most
   four arguments, and Ruff suppressions use `# ruff: ignore[...]`.
 - Keep the named example tests. A property is removed only when a new one
-  states everything it stated.
+  states everything it stated, with one approved exception (D10): the history
+  property that replaces `test_transition_mode_always_produces_a_valid_mode`
+  draws at most 20 readings, whereas the removed property had no cap.
 - The repository is public: no host names, user names or home paths.
 
 ## Tolerances (exception triggers)
@@ -44,7 +46,7 @@ Net lines are additions minus deletions.
 
 - Files: more than 11, stop and escalate.
 - Production code, configuration or lock file: any change, stop and escalate.
-- Test code: more than 1,170 net lines (raised from 750; D6 and D8).
+- Test code: more than 1,230 net lines (raised from 750; D6, D8 and D11).
 - Documentation: more than 60 net lines.
 - Attempts: three failed attempts at one gate, stop and escalate.
 - Run time: if the new properties add more than 20 seconds of CPU time to the
@@ -93,6 +95,10 @@ to about 600, with a quarter spare.
 - [x] (2026-12-25) `EP-M4` documentation, roadmap checkbox, full gates.
   Conformance check: every requirement in `Conformance basis` has its property;
   nothing under `rust_cleanup/` changed; no dependency or interface was added.
+- [x] (2026-12-26) Acceptance gaps closed (D11) and all fault groups run again.
+  The order property now also catches the parent-only containment check that it
+  missed at `EP-M3`; the absorption property still misses sorting, text-prefix
+  containment and a false duplicate, all of which the order property catches.
 
 ## Surprises & discoveries
 
@@ -109,7 +115,8 @@ to about 600, with a quarter spare.
   `tests/test_config_and_pressure.py` is shared with task 1.3.4 and the other
   two files have under 100 lines of room. The one existing test removed is
   `test_transition_mode_always_produces_a_valid_mode`, whose claims the new
-  history property includes.
+  history property includes for histories of up to 20 readings, not longer ones
+  (D7, D10).
 - D2 (2026-12-25): pressure and ordering properties drive the real `Planner`
   and `Reclaimer` through in-memory adapters. They need no files, so they can
   afford many examples. Isolation goes through `cleanup_scan_roots` with real
@@ -126,8 +133,8 @@ to about 600, with a quarter spare.
   stops work on that point.
 
 - D5 (2026-12-25): the isolation property runs 30 examples and discards
-  receipts, which this property does not read. It then takes about 3 seconds
-  and still reaches every class.
+  receipts, which this property does not read (superseded by D11). It then
+  takes about 3 seconds and still reaches every class.
 
 - D6 (2026-12-25): tolerance reached. Test code is 1117 net lines against a
   limit of 750. It passed the limit at the end of `EP-M2` (about 930), which
@@ -153,6 +160,24 @@ to about 600, with a quarter spare.
 - D9 (2026-12-25): the desk asked for a reason and measured time beside the
   `too_slow` suppression. The suppression was removed instead: the property
   passes without it and took 1.6 seconds on a loaded machine.
+
+- D10 (2026-12-25): the desk approved the exception to the removal constraint.
+  The 20-reading cap keeps each history short enough to shrink and to run 300
+  times; the mode depends only on the latest entry and release since then, so
+  longer histories add no new transition.
+- D11 (2026-12-25): acceptance gaps raised on the pull request. Each fault was
+  first run against the properties as they were, and passed: a planner that
+  alters activities and sorts by the altered values; a selector that reports a
+  disjoint root as a duplicate; protection reasons and receipt modes carried
+  over from another filesystem. The properties now compare each planned
+  candidate with its snapshot, account for every declared directory with
+  multiplicity, and compare reasons and receipts between joint and solo sweeps.
+  Each fault is then caught five times out of five without `@example`. The two
+  planning properties and the absorption property gain `@example` witnesses,
+  which alone catch the six boundary faults tried. The test limit is 1,230 net
+  lines. Device numbers stay shared: target resolution preserves a target whose
+  filesystem device differs from that of its inode, so distinct numbers would
+  also require faking inode identity.
 
 ## Outcomes & retrospective
 
