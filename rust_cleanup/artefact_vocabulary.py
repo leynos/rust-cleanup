@@ -70,6 +70,7 @@ class PreservationReason(enum.StrEnum):
     GUARD_LOCK_MISSING = "guard-lock-missing"
     GUARD_LOCK_UNLISTED = "guard-lock-unlisted"
     GUARD_UNKNOWN = "guard-unknown"
+    GUARD_FILESYSTEM_UNSUPPORTED = "guard-filesystem-unsupported"
     ATIME_DISABLED = "atime-disabled"
     ATIME_MOUNT_UNMATCHED = "atime-mount-unmatched"
     ATIME_OVERLAY = "atime-overlay"

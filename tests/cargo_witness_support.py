@@ -327,7 +327,7 @@ def probe_crate(
     shutil.rmtree(path)
 
 
-def _read_until_waiting(process: subprocess.Popen[bytes]) -> tuple[bool, bytes]:
+def read_until_waiting(process: subprocess.Popen[bytes]) -> tuple[bool, bytes]:
     """Read output until Cargo waits for a profile lock or exits.
 
     Returns
@@ -375,7 +375,7 @@ def witness(
     with held(locks):
         process = crate.start(arguments)
         try:
-            waited, output = _read_until_waiting(process)
+            waited, output = read_until_waiting(process)
             if not waited:
                 process.wait(timeout=DEADLINE_SECONDS)
             during = snapshot(profile)

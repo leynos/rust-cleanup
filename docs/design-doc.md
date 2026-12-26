@@ -1173,13 +1173,13 @@ limit, which only the age rule narrows. Holding the host profile's locks also
 stops `build`, `check`, and `test --no-run` with `--target`, which write build
 scripts and procedural macros there.
 
-The guard of roadmap 3.1.1 is to accept a profile only on `ext2`, `ext3`,
-`ext4`, `xfs`, `btrfs`, `f2fs`, `bcachefs`, `zfs`, `tmpfs`, or `overlay`, and
-to answer `unsupported` elsewhere, because a lock there may exclude nobody:
-Cargo takes none on NFS. No check of the type could see a local filesystem that
-is exported and written by a client on another host, or a container's overlay
-that the host writes through its upper directory, where the two sides lock
-different inodes. Both are limits.
+The guard accepts a profile only on `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`,
+`f2fs`, `bcachefs`, `zfs`, `tmpfs`, or `overlay`. Elsewhere it answers
+`unsupported`, because a lock there may exclude nobody: Cargo takes none on
+NFS. No check of the type can see a local filesystem that is exported and
+written by a client on another host, or a container's overlay that the host
+writes through its upper directory, where the two sides lock different inodes.
+Both are limits.
 
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
@@ -1451,8 +1451,8 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
   `batch-group-cap`, `batch-hold-time`, and `cancelled`;
-- `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`, and
-  `guard-unknown`;
+- `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
+  `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
   `revalidation-changed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,
