@@ -3,9 +3,12 @@
 The trees are up to four directories deep, use names that are prefixes of one
 another, and may be declared through symbolic links. These relations hold
 between a selection and its declarations, or between two selections, so none
-of them recomputes the outermost set that ``test_scan_roots.py`` pins.
+of them computes the outermost set. The accounting of roots and skips does
+determine it: no root lies inside another, and every other declared directory
+lies inside a root.
 """
 
+import collections
 import contextlib
 import tempfile
 import typing as typ
@@ -143,19 +146,25 @@ def test_selection_accounts_for_every_declaration_in_first_declared_order(
         assert again.roots == selection.roots, "selecting the survivors changed them"
         assert not again.skipped, "a surviving root was skipped the second time"
         assert explicit.roots == selection.roots, "explicit roots selected differently"
-        assert len(selection.roots) + len(selection.skipped) == len(declared), (
-            "a declaration is neither a root nor one skip"
+        repeats = [s.path for s in selection.skipped if s.reason == "duplicate"]
+        nested = [s.path for s in selection.skipped if s.reason == "nested"]
+        assert len(repeats) + len(nested) == len(selection.skipped), (
+            f"an unexpected reason: {selection.skipped}"
         )
-        for skip in selection.skipped:
-            assert skip.path in canonical, "a skip names an undeclared path"
-            if skip.reason == "nested":
-                assert any(
-                    skip.path != root and skip.path.is_relative_to(root)
-                    for root in selection.roots
-                ), f"nested without a surviving ancestor: {skip.path}"
-            else:
-                assert skip.reason == "duplicate", f"unexpected {skip.reason}"
-                event("a repeated declaration")
+        later = collections.Counter(canonical) - collections.Counter(set(canonical))
+        assert collections.Counter(repeats) == later, (
+            "duplicates are not exactly the declarations after each first one"
+        )
+        assert collections.Counter([*selection.roots, *nested]) == (
+            collections.Counter(set(canonical))
+        ), "a declared directory is not exactly once a root or nested"
+        for path in (*selection.roots, *nested):
+            inside = any(
+                path != root and path.is_relative_to(root) for root in selection.roots
+            )
+            assert inside == (path in nested), f"wrongly kept or nested: {path}"
+        if repeats:
+            event("a repeated declaration")
     if any(item.is_link for item in declared):
         event("a declaration through a link")
     if any(
@@ -167,6 +176,12 @@ def test_selection_accounts_for_every_declaration_in_first_declared_order(
         event("nesting two or more levels apart")
 
 
+@example(
+    extension=(
+        [_Declaration(("b",)), _Declaration(("a",))],
+        [_Declaration(("b",)), _Declaration(("a", "ab", "b"))],
+    )
+)
 @given(extension=_extensions())
 @settings(max_examples=100, deadline=None)
 def test_repeats_and_descendants_declared_later_change_no_root(

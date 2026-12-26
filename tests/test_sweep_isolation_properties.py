@@ -59,6 +59,8 @@ class _Seen(typ.NamedTuple):
     saved: Mode | None
     recovered: bool
     protected: int
+    reasons: dict[str, int]
+    receipts: list[tuple[str, str, Path]]
 
 
 @st.composite
@@ -95,11 +97,16 @@ def _scenarios(draw: st.DrawFn) -> _Scenario:
     return _Scenario(config, filesystems, targets)
 
 
-class _UnkeptReceipts:
-    """Drop decision receipts, whose synchronized writes this property skips."""
+class _Receipts:
+    """Keep decision receipts in memory, without their synchronized writes."""
+
+    def __init__(self) -> None:
+        """Start with no receipts."""
+        self.entries: list[tuple[str, str, Path]] = []
 
     def record(self, *, sweep_id: str, mode: str, decision: str, path: Path) -> None:
-        """Accept one receipt and keep nothing."""
+        """Keep one receipt, less the token that differs between sweeps."""
+        self.entries.append((mode, decision, path))
 
 
 class _Tree:
@@ -165,6 +172,7 @@ class _Tree:
             scripts[self.mounts[number].mount_point] = iter(filesystem.readings)
         seeded.save()
         deleter = RecordingDeleter()
+        receipts = _Receipts()
         outcome = cleanup_scan_roots(
             tuple(
                 path.parent
@@ -182,7 +190,7 @@ class _Tree:
                 activity_getter=self._activity,
                 delete_directory=deleter,
                 now=NOW,
-                receipts=_UnkeptReceipts(),
+                receipts=receipts,
             ),
         )
         saved = StateStore(state)
@@ -194,6 +202,12 @@ class _Tree:
                 saved.mode_for(item.identity),
                 item.exit_reached,
                 item.protected,
+                dict(item.protection_reasons),
+                [
+                    entry
+                    for entry in receipts.entries
+                    if self._identity(entry[2]) == item.identity
+                ],
             )
             for item in outcome.filesystems
         }

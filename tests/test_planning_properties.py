@@ -10,7 +10,7 @@ import typing as typ
 
 import planner_doubles as memory
 import pressure_strategies as drawn
-from hypothesis import event, given, settings
+from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 
 from rust_cleanup.config import DEFAULT_CONFIG
@@ -66,6 +66,36 @@ def _cases(draw: st.DrawFn) -> _Case:
     )
 
 
+# Three targets tied, listed against path order, one aged exactly the normal
+# cutoff and one of unknown activity.
+_AT_CUTOFF = memory.NOW - drawn.stale_after(Mode.NORMAL, DEFAULT_CONFIG)
+_WITNESS = _Case(
+    DEFAULT_CONFIG,
+    None,
+    10.0,
+    [
+        memory.candidate("b", _AT_CUTOFF - 1),
+        memory.candidate("a/c", _AT_CUTOFF - 1),
+        memory.candidate("a-b", _AT_CUTOFF - 1),
+        memory.candidate("c", _AT_CUTOFF),
+        memory.candidate("ab", None),
+    ],
+)
+
+
+@st.composite
+def _reorderings(draw: st.DrawFn) -> tuple[_Case, list[TargetCandidate]]:
+    """Draw a case and its targets in a second order.
+
+    Returns
+    -------
+    tuple[_Case, list[TargetCandidate]]
+        The case, and a permutation of its targets.
+    """
+    case = draw(_cases())
+    return case, draw(st.permutations(case.targets))
+
+
 def _plan(case: _Case, targets: list[TargetCandidate]) -> FilesystemPlan:
     """Plan the case's filesystem with the targets in the given order.
 
@@ -81,6 +111,7 @@ def _plan(case: _Case, targets: list[TargetCandidate]) -> FilesystemPlan:
     return ports.planner().plan(memory.FILESYSTEM, targets)
 
 
+@example(case=_WITNESS)
 @given(case=_cases())
 @settings(max_examples=300, deadline=None)
 def test_a_plan_holds_exactly_the_stale_targets_in_a_total_order(
@@ -101,7 +132,11 @@ def test_a_plan_holds_exactly_the_stale_targets_in_a_total_order(
         if item.last_activity is not None and memory.NOW - item.last_activity > cutoff
     }
     unknown = sum(item.last_activity is None for item in case.targets)
+    snapshots = {item.path: item for item in case.targets}
 
+    assert all(item == snapshots[item.path] for item in plan.candidates), (
+        "a planned candidate differs from the target as discovered"
+    )
     assert len(planned) == len(plan.candidates), "unknown activity was planned"
     assert {path for _, path in planned} == stale, f"wrong eligibility at {cutoff}s"
     assert all(first < second for first, second in itertools.pairwise(planned)), (
@@ -119,13 +154,14 @@ def test_a_plan_holds_exactly_the_stale_targets_in_a_total_order(
         event("an age equal to the cutoff")
 
 
-@given(case=_cases(), data=st.data())
+@example(reordering=(_WITNESS, _WITNESS.targets[::-1]))
+@given(reordering=_reorderings())
 @settings(max_examples=200, deadline=None)
 def test_the_order_targets_arrive_in_does_not_change_the_plan(
-    case: _Case, data: st.DataObject
+    reordering: tuple[_Case, list[TargetCandidate]],
 ) -> None:
     """Any permutation of the same targets gives the same plan and counts."""
-    shuffled = data.draw(st.permutations(case.targets))
+    case, shuffled = reordering
 
     first = _plan(case, case.targets)
     second = _plan(case, shuffled)
