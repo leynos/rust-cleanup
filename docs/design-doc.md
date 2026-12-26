@@ -800,6 +800,16 @@ command consulted stayed backdated. Cargo does not read every child, since
 `invoked.timestamp` and the JSON children stayed backdated, which is why the
 rule reads only the newest one.
 
+The published 0.8.0 crate, which is what `cargo install` builds, comes from
+commit `82f42d3593923db6fe715b299036512d91ddb35e`, three commits before the one
+named above; between them only the wording of log messages differs.
+
+[The upstream corpus](design/upstream-corpus.json) records, for trees given as
+names and ages, what that crate selects in a dry run and what this section
+selects, and labels every difference. The crate expects each profile with a
+`.fingerprint` directory to have `build` and `deps` too, as Cargo makes them;
+without one it logs an error for the whole target and still exits successfully.
+
 The native implementation adopts this time-and-group model, with explicit
 conservative differences:
 
@@ -1224,8 +1234,44 @@ inspection, and member revalidation still exclude concurrent writers.
 
 Because the mount ID does not depend on `st_dev`, btrfs subvolumes and bind
 mounts resolve like any other mount. The lookup was checked on XFS, ext4,
-tmpfs, overlay, and 9p mounts; btrfs was unavailable, so it is unverified and
-roadmap 1.2.2 tests it.
+tmpfs, overlay, and 9p mounts, and roadmap 1.2.2 checks it on ext4, XFS, and
+btrfs images, bind mounts, and a btrfs subvolume.
+
+Roadmap 1.2.2 recorded what Cargo 1.99.1 and 1.100.1 do to fingerprint times
+five days after a build ([the record](design/access-time-evidence.json),
+reproduced by the `mount-witness` workflow):
+
+- `strictatime` and `relatime` mounts gave the same record. A no-op `build`,
+  `check`, or `test` renews `atime` and writes nothing.
+- On a `noatime` mount a no-op `build`, `check`, or `test`, and a read, leave
+  both `atime` and `mtime` old. Neither cargo-sweep's rule nor this design's
+  can then see a group that is only read, so the `disabled` class is what
+  protects it: that class must not be removed or relaxed. Only a test
+  implementation of the classifier exists, and the tests that hold this cover
+  it and this wording; roadmap 2.1.2 has to test the real one.
+- A file Cargo creates anew, such as dep-info after an edit, has a fresh `atime`
+  on a `noatime` mount too, being a new file.
+- A file rewritten without being read keeps its old `atime`; cargo-sweep's
+  rule would take it and this design's keeps it. A copy that preserves times
+  looks as old as its source.
+- A file added to or removed from a unit's own directory, with no fingerprint
+  file read or written, moves only that directory's `mtime`. The last-use rule
+  counts it and cargo-sweep's rule does not.
+- A dry run leaves the times of a marked target alone. One admitted through the
+  partial-output fallback has some access times renewed today: roadmap 2.1.2
+  has to stop that, and 1.2.3 stays open until a witness confirms it.
+
+A baseline of today's whole-target sweep, on a generated workload, is in
+[cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
+observations of one machine, not limits.
+
+Partial cleanup preserves build script run units (section 11.6). On 2026-12-24
+ten real targets on one machine, read without building or changing anything,
+had a median of 0.03% of their bytes under run units, from 0 to 2.1%. Their
+files recorded Rust 1.98.0-nightly to 1.102.0-nightly, including 1.100.1; all
+ten used the per-unit layout and one also held the legacy layout. Eight had
+build scripts that compile native code. This is one machine's sample, not a
+general figure.
 
 Reading metadata must not open fingerprint contents merely to calculate age.
 That can refresh the evidence the cleaner is trying to measure. Empty,

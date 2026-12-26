@@ -58,7 +58,7 @@ PYLINT_TARGETS ?= $(PYTHON_TARGETS)
 PYLINT = $(UV_ENV) $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint
 
 
-.PHONY: help all audit cargo-witness cargo-witness-toolchains clean build lint lint-python fmt check-fmt \
+.PHONY: help all atime-witness baseline audit cargo-sweep-pinned cargo-witness cargo-witness-toolchains mount-witness sweep-witness clean build lint lint-python fmt check-fmt \
         check-python-sources \
         markdownlint nixie spelling test typecheck dead-code duplication install-nose lint-actions validate $(TOOLS) $(VENV_TOOLS)
 
@@ -173,6 +173,21 @@ cargo-witness-toolchains: ## Install the toolchains the Cargo lock witnesses pin
 
 cargo-witness: build $(VENV_TOOLS) ## Witness Cargo's profile locks; installs nothing
 	RUST_CLEANUP_CARGO_WITNESS=$${RUST_CLEANUP_CARGO_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v -m cargo_witness tests/test_cargo_witness*.py $(if $(CARGO_WITNESS_SELECT),-k "$(CARGO_WITNESS_SELECT)")
+
+cargo-sweep-pinned: build ## Install the pinned cargo-sweep below build/
+	$(UV_ENV) $(UV_GATE) run -- python tests/upstream_corpus_support.py
+
+sweep-witness: build $(VENV_TOOLS) ## Reproduce the upstream corpus; installs nothing
+	RUST_CLEANUP_SWEEP_WITNESS=$${RUST_CLEANUP_SWEEP_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v tests/test_upstream_corpus.py
+
+mount-witness: build $(VENV_TOOLS) ## Witness access times on mounted images; hosted CI only
+	RUST_CLEANUP_MOUNT_WITNESS=$${RUST_CLEANUP_MOUNT_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v tests/test_mount_witness.py
+
+atime-witness: build $(VENV_TOOLS) ## Check the access-time record here; installs nothing
+	RUST_CLEANUP_CARGO_WITNESS=$${RUST_CLEANUP_CARGO_WITNESS:-1} $(UV_ENV) $(UV_GATE) run -- pytest -v tests/test_atime_evidence.py
+
+baseline: build $(VENV_TOOLS) ## Sweep a generated workload and record it
+	$(UV_ENV) $(UV_GATE) run -- python tests/workload_baseline.py $(if $(BASELINE_LARGE),--large)
 
 test: build $(VENV_TOOLS) ## Run tests
 	$(UV_ENV) $(ACT_TEST_ENV) $(UV_GATE) run -- pytest -v -n $(PYTEST_XDIST_WORKERS)

@@ -421,6 +421,47 @@ set, or the witnesses, and weekly. The weekly run also holds current stable to
 the newest row. To certify a version, add it to `observed` and
 `certified_rows`, run the witnesses, and update design §11.6 in the same change.
 
+### Comparing with cargo-sweep
+
+`docs/design/upstream-corpus.json` records trees, what cargo-sweep 0.8.0
+selects from them, what design §11.2 selects, and a label for each difference.
+`tests/test_upstream_corpus.py` checks the native side and the labels in the
+default suite, with a test-local grouping that roadmap 2.1.2 replaces.
+
+- `make cargo-sweep-pinned` downloads the crate, checks its SHA-256, and builds
+  it below `build/cargo-sweep/`. It prints what it installs and leaves any
+  other cargo-sweep alone.
+- `make sweep-witness` runs the pinned binary with `--dry-run` and installs
+  nothing. Without the binary its cases skip; with
+  `RUST_CLEANUP_SWEEP_WITNESS=required` they fail.
+
+The `sweep-witness` workflow runs on changes to the corpus or its tests.
+
+These test helpers follow the [scripting standards](scripting-standards.md).
+Their command lines use Cyclopts. Each runs its commands through cuprum with a
+catalogue of its own, and `tests/checked_run.py` turns a non-zero exit or an
+expired deadline into a failure. Tests stand in for git and for the measured
+child with cmd-mox; the witnesses run the real tools.
+
+### Access times and the baseline
+
+- `make atime-witness` runs the scenarios of
+  `docs/design/access-time-evidence.json` on the mount that holds the checkout,
+  with the pinned toolchains, and checks the classifier and dry-run cases.
+- `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
+  mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
+  it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
+- `make baseline` generates targets below `build/baseline/`, sweeps them for
+  real with private XDG directories, three times over, appends the observation
+  to `docs/design/cleanup-baseline.json`, and removes them. The child that
+  sweeps refuses any tree but one marked by its parent, with the run's own XDG
+  directories. It records the commit it measured, so it refuses to run while
+  `rust_cleanup/` or `tests/` differ from `HEAD`. `BASELINE_LARGE=1` takes a
+  larger size. `python tests/workload_baseline.py --share DIR` reads a target
+  and reports the share under build script run units. That report is in
+  `tests/baseline_share.py`, and the record is read and appended to in
+  `tests/baseline_record.py`.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in
