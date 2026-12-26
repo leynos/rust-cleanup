@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: IN PROGRESS (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`1f19f47`.
+`a7b87b9`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
@@ -30,9 +30,10 @@ The cleaner's behaviour does not change.
 - No change under `rust_cleanup/`.
 - Claims call the production functions; no copy or model of one.
 - No new dependency. The pins from 1.3.1 stay.
-- A claim is required only if it is confirmed five times of five at 60 CPU
-  seconds. A budget is never raised to rescue one; it is split at a boundary,
-  or recorded as inconclusive with a named generated test as its fallback.
+- A claim is required only if it is confirmed at 60 CPU seconds at all 24
+  environment sizes of the 1.3.1 plan (its D20). A budget is never raised to
+  rescue one; it is split at a boundary, or recorded as inconclusive with a
+  named generated test as its fallback.
 - Do not edit `tests/test_config_and_pressure.py`,
   `tests/test_pressure_cleanup.py`, `tests/test_scan_roots.py`,
   `tests/test_state*.py`, or the statsd tests; other tasks own them.
@@ -45,7 +46,7 @@ Count with
 lines.
 
 - Files: more than 8, stop.
-- `tests/contracts/`: more than 240 net lines (raised from 180; D4). The
+- `tests/contracts/`: more than 280 net lines (raised from 180; D4, D5). The
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
@@ -71,23 +72,20 @@ lines.
 ## Progress
 
 - [x] (2026-12-26) Draft.
-- [x] (2026-12-26) `EP-M1` default-threshold table claims: confirmed five
-  times of five alone, and in a clean whole run (27 claims, 79 s, load 57).
-- [ ] `EP-M2` eligibility and special-timestamp claims.
+- [x] (2026-12-26) `EP-M1` default-threshold table claims: confirmed at all
+  24 environment sizes, and in a clean whole run.
+- [x] (2026-12-26) `EP-M2` eligibility and special-timestamp claims: confirmed
+  at all 24 sizes; three seeded age comparisons each caught.
 - [ ] `EP-M3` regression examples, domains, gaps, `diffbehavior` procedure,
   roadmap checkbox.
 
 ## Surprises & discoveries
 
-- Three of 1.3.1's pressure claims are confirmed or not according to the
-  process environment; see the 1.3.1 plan. The same may be true of any claim
-  here, so the single clean whole run and the repeated runs behind `EP-M1` and
-  `EP-M2` are one sample each, and both need checking across a spread of
-  environments before this task is complete.
-- `EP-M2`: the four new claims confirmed five times of five alone (at most
-  3.2 s), a clean whole run confirmed 31 claims, and three seeded age
-  comparisons were each caught. Three later whole runs did not confirm the
-  three pressure claims above.
+- The environment a search is given can decide its verdict; see the 1.3.1
+  plan. Repeated runs in one environment were therefore not evidence, and
+  `EP-M1` and `EP-M2` were judged again by the spread: all 31 targets confirmed
+  at all 24 sizes, none taking more than 10 seconds. The clean whole run
+  confirmed 33 claims in 77 s at load 18.
 
 Table: seeded faults, each run through `make verify-contracts` with
 `INPUT_SOURCE`, after a clean run; each exited 1 with a counterexample naming
@@ -126,6 +124,9 @@ the claim.
   nine default-table claims took 143, each function needing its own docstring,
   and the eligibility and special-time claims of `EP-M2` need about 60 more.
   The first estimate did not allow enough for docstrings. Date/Author:
+  2026-12-26, desk.
+- D5. Decision: claims are judged by the spread of environment sizes, not by
+  five repeated runs, and the harness limit is 280 net lines. Date/Author:
   2026-12-26, desk.
 
 ## Outcomes & retrospective
@@ -207,8 +208,8 @@ Feature: Boundary claims
 ## Plan of work
 
 `EP-M1`: add the default-table harness and its manifest entries; run each claim
-five times alone, then five whole runs; seed the four faults with `--source`.
-End state: `make verify-contracts` confirms every required claim.
+at all 24 environment sizes; seed the four faults with `--source`. End state:
+`make verify-contracts` confirms every required claim.
 
 `EP-M2`: add the eligibility halves and special-time claims to
 `retention_contracts.py`, qualified and faulted the same way.
