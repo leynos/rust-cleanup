@@ -113,6 +113,10 @@ class _Judge:
     def candidate(self, group: Listing) -> ArtefactGroup | None:
         """Keep a record of one group if it may be removed.
 
+        A group that age leaves is not counted. One that age selects is counted
+        under the first of: its profile's lock files, its own files
+        (:func:`~rust_cleanup.artefact_kinds.unit_reason`), then its mounts.
+
         Returns
         -------
         ArtefactGroup | None
@@ -125,9 +129,7 @@ class _Judge:
         if last_used is None or not is_artefact_eligible(manifest.use, now, policy):
             return None
         profile, shortfall = self._profile(group.profile)
-        reason = (
-            shortfall or unit_reason(group, manifest.links) or self._mount_reason(group)
-        )
+        reason = shortfall or unit_reason(group) or self._mount_reason(group)
         if reason is not None:
             self.counts[reason] += 1
             return None
@@ -218,10 +220,13 @@ def _charge(group: ArtefactGroup) -> int:
     Returns
     -------
     int
-        A fixed part, and the size of each path it holds.
+        A fixed part, the size of each path it holds, and of the tuples that
+        hold its link groups and their names.
     """
     linked = (path for names in group.links for path in names)
-    return _RECORD_BYTES + sum(map(sys.getsizeof, (*group.roots, *linked)))
+    held = sum(map(sys.getsizeof, (*group.roots, *linked)))
+    links = sum(map(sys.getsizeof, (group.links, *group.links)))
+    return _RECORD_BYTES + held + links
 
 
 class GroupBudget:

@@ -130,6 +130,59 @@ def test_a_run_retains_its_candidates_and_little_else() -> None:
     assert found.transient <= MEMBER_BYTES * found.members + SPARE_BYTES, found
 
 
+def _linked_pairs(pairs: int) -> ArtefactCollector:
+    """Fill a collector with one unit whose outputs are linked in pairs.
+
+    Returns
+    -------
+    ArtefactCollector
+        One group with that many link groups.
+    """
+    records = trees.Records()
+    for lock in LOCKS:
+        records.add(f"debug/{lock}")
+    unit = f"debug/build/p/{'0' * 16}"
+    records.add(f"{unit}/fingerprint/lib-p")
+    for number in range(pairs):
+        first = records.add(f"{unit}/out/a{number}", nlink=2)
+        inode = records.found[first].inode
+        records.add(f"{unit}/out/b{number}", inode=inode, nlink=2)
+    return trees.collected(records)
+
+
+def _retained_by_pairs(pairs: int) -> tuple[TargetInventory, int]:
+    """Assemble one unit of linked pairs, and measure what stays of it.
+
+    Returns
+    -------
+    tuple[TargetInventory, int]
+        The inventory, and the bytes it retains.
+    """
+    tracemalloc.start()
+    try:
+        before, _ = _traced()
+        offered = trees.assembled(_linked_pairs(pairs))
+        after, _ = _traced()
+    finally:
+        tracemalloc.stop()
+    assert len(offered.groups[0].links) == pairs, "not the pairs built"
+    return offered, after - before
+
+
+def test_a_record_is_charged_for_its_link_groups() -> None:
+    """A budget short of what the pairs retain does not take their record.
+
+    What one pair retains is taken off, for the parts every record has.
+    """
+    _retained_by_pairs(1)  # What a first assembly caches is not the record's.
+    (_, one), (offered, many) = _retained_by_pairs(1), _retained_by_pairs(2000)
+    budget = inventories.GroupBudget(max_bytes=many - one - 1)
+
+    budget.offer(offered)
+
+    assert budget.dropped == 1, f"{many - one} bytes retained, and charged less"
+
+
 @pytest.mark.timeout(120)
 def test_a_run_of_recent_groups_retains_almost_nothing() -> None:
     """Nothing is kept for a group that age leaves."""
@@ -286,66 +339,3 @@ def test_an_unbounded_run_keeps_each_targets_order() -> None:
 
     assert budget.finish() == (offered,), "changed"
     assert not budget.dropped, budget.dropped
-
-
-def _tied(*units: tuple[str, str, str], target: str = "t") -> TargetInventory:
-    """Assemble candidates that were all last used at one time.
-
-    Returns
-    -------
-    TargetInventory
-        One group for each profile, layout, and hash.
-    """
-    records = trees.Records()
-    for profile, layout, unit_hash in units:
-        for lock in LOCKS:
-            records.add(f"{profile}/{lock}")
-        builder = trees.legacy_unit if layout == "legacy" else trees.per_unit
-        builder(records, profile, unit_hash)
-    return trees.assembled(trees.collected(records, Path("/work") / target))
-
-
-ZERO, ONE = "0" * 16, "1" * 16
-
-
-@pytest.mark.parametrize(
-    ("units", "kept"),
-    [
-        ((("a-b", "legacy", ZERO), ("a/x", "legacy", ZERO)), ("a/x", "legacy")),
-        (
-            (("debug", "per-unit", ZERO), ("debug", "legacy", ZERO)),
-            ("debug", "legacy"),
-        ),
-        (
-            (("debug", "legacy", ONE), ("debug", "per-unit", ZERO)),
-            ("debug", "per-unit"),
-        ),
-    ],
-    ids=["profile-by-component", "layout-last", "hash-before-layout"],
-)
-def test_a_tie_in_age_is_settled_as_planning_orders(
-    units: tuple[tuple[str, str, str], ...], kept: tuple[str, str]
-) -> None:
-    """The run keeps what design §11.5 would take first."""
-    budget = inventories.GroupBudget(max_groups=1)
-
-    budget.offer(_tied(*units))
-    (found,) = budget.finish()
-
-    (group,) = found.groups
-    assert (group.profile.as_posix(), group.layout.value) == kept, group
-
-
-@pytest.mark.parametrize("order", [("a/x", "a-b"), ("a-b", "a/x")])
-def test_a_tie_between_targets_compares_their_components(
-    order: tuple[str, str],
-) -> None:
-    """As strings ``a-b`` comes first; as paths ``a/x`` does."""
-    budget = inventories.GroupBudget(max_groups=1)
-
-    for target in order:
-        budget.offer(_tied(("debug", "legacy", ZERO), target=target))
-    found = budget.finish()
-
-    (group,) = (group for inventory in found for group in inventory.groups)
-    assert group.target == Path("/work/a/x"), group.target

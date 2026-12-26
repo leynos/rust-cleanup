@@ -81,6 +81,8 @@ class Member:
 
     Everything but ``atime_ns`` is its identity, to be compared again before it
     is removed. The access time is evidence of use, which a read moves.
+    ``nlink`` counts the names of the inode; 0, the default, is not known, and
+    keeps a group as a second name would.
     """
 
     relative_path: str
@@ -91,6 +93,7 @@ class Member:
     mtime_ns: int
     ctime_ns: int
     atime_ns: int = 0
+    nlink: int = 0
 
     def __post_init__(self) -> None:
         """Refuse a path that leaves the target, as :meth:`check_path` does."""
