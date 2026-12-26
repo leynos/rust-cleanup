@@ -354,6 +354,16 @@ Tests script the ports instead of patching module attributes.
 - `trust_output.py` implements `--trust-output`, including its own confirmation
   and failure lines. `render.py` owns the sweep's human rendering: the omission
   lines, the empty-scan summary, and the per-filesystem detail.
+- `render.shown(value, stream)` makes text printable on one line of a stream.
+  Pass every line for a person through it if the line can hold a path or an
+  error's message, and give it the stream that is written to: a print that
+  fails on a file name loses every line after it. Log messages need no call,
+  because `render.LineFormatter` does it for the live log handler. Do not use
+  it for output that a script reads as a path, since the escapes are not
+  reversible, nor for a path that is opened, compared or stored. A backslash in
+  the text is left alone, for the reason in design section 7.3.
+  `observability.py` and `trust_output.py` depend on `render.py` for this.
+  `rust-cleanup-lease` does not use it yet.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another

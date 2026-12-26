@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from ext4_support import ext4_or_skip, requires_ext4
 from removal_support import make_target, stop_after_two_moves
 
 from rust_cleanup import CACHEDIR_TAG
@@ -104,6 +105,7 @@ def test_a_real_run_still_reports_what_it_deleted(tmp_path: Path, kept: str) -> 
     assert (r"a\xffb/target" in done.stdout) is (kept != "plain"), done.stdout
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses file permission bits")
 def test_a_stopped_removal_is_named_and_so_is_its_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -124,10 +126,12 @@ def test_a_stopped_removal_is_named_and_so_is_its_failure(
     assert f"Error deleting {shown}: " in failed.stderr, failed.stderr
 
 
+@requires_ext4
 def test_trust_output_names_what_it_recorded_and_refused(tmp_path: Path) -> None:
     """Both of ``--trust-output``'s lines stay writable."""
     output, home = tmp_path / NOT_UTF8, tmp_path / "home"
     output.mkdir()
+    ext4_or_skip(output)
 
     recorded = _command(home, "--trust-output", str(output))
     (home / "state").rename(home / "gone")
