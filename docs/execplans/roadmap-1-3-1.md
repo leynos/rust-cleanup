@@ -74,9 +74,10 @@ name instead.
 - Runner code under `scripts/`: more than 540 net lines (raised from 300; D8,
   D10).
 - The workflow and its contract test: 40 lines beyond the limits below.
-- Harness modules under `tests/contracts/`: more than 320 net lines (raised
-  from 220; D11).
-- Test code elsewhere under `tests/`: more than 350 net lines.
+- Harness modules under `tests/contracts/`: more than 350 net lines (raised
+  from 220; D11, D14).
+- Test code elsewhere under `tests/`: more than 500 net lines (raised from
+  350; D14).
 - Configuration (`pyproject.toml`, `Makefile`): more than 45 net lines.
 - Lock file: any new package beyond `cattrs`, `crosshair-tool`, `lsprotocol`,
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
@@ -290,6 +291,15 @@ at 60 CPU seconds in five of five runs. A fully symbolic `CleanupConfig` with a
   Rationale: the runner must read output after a non-zero exit, which
   `run_checked` turns into an exception, and its own deadline code could wait
   for ever on a pipe held by a grandchild. Date/Author: 2026-12-25, implementer.
+
+- D14. Decision: the `tests/contracts/` limit is 350 net lines and the limit
+  for other test code is 500. Rationale: `initial_normal_threshold` did not
+  confirm in 60 CPU seconds (five of five runs) or 120 (three of three), so it
+  is split at `pe` into two claims, both kept, because without the lower one
+  nothing states `NORMAL` for `initial_mode`. The other test code stood at 417
+  lines before the inventory test, and the tests that would have to go (hung
+  solver, spent run limit, pin drift) are what stops the runner passing without
+  evidence. Date/Author: 2026-12-25, desk.
 
 ## Outcomes & retrospective
 
