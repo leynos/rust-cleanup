@@ -5,10 +5,11 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (awaiting approval)
+Status: IN PROGRESS (approved at `19c04f5`, before the replay)
 
-Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb`. History
-stays linear: nothing is merged into it.
+Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb` and replayed
+onto `4709722`, which is now the comparison base. History stays linear: nothing
+is merged into it.
 
 Roadmap item: `1.3.5` in `docs/roadmap.md`.
 
@@ -106,7 +107,7 @@ near 780 lines.
 ## Progress
 
 - [x] (2026-12-25) Reconnaissance and draft plan.
-- [ ] Plan approved.
+- [x] (2026-12-26) Plan approved by the desk; branch replayed onto `4709722`.
 - [ ] `EP-M1` world, reference rules and the one-sweep property.
 - [ ] `EP-M2` state machine over several sweeps.
 - [ ] `EP-M3` documentation, roadmap checkbox, the 2.1.1 check, full gates.
@@ -117,6 +118,11 @@ near 780 lines.
   keep `exit_reached` true and set `recovery_unavailable`, so the sweep does
   not report unresolved pressure for it. Design section 8 says this path can
   return 0, so the rules expect it; it is not treated as a defect.
+
+- (2026-12-26) Hypothesis examples within one run are correlated: a class
+  reached by 9% of examples was missed by 3 runs of 40, far more often than
+  independent draws would allow. A single run of any practical size cannot
+  promise the floor.
 
 ## Decision log
 
@@ -134,6 +140,29 @@ near 780 lines.
 - D3 (2026-12-25): interruptions happen only after planning and after each
   deletion attempt. The design claims nothing about a change between two checks
   of one candidate, so there is nothing to assert there.
+
+- D4 (2026-12-26): approval conditions. A class counts towards the floor only
+  when the sweep's own record shows that it happened. The module states how
+  class frequencies were measured and the chance of a false failure. Both
+  judges compare against the world's own facts and the targets as discovered,
+  never against values the planner or reclaimer handed back. Two faults are
+  added: the planner alters a candidate's activity, and the reclaimer reports a
+  deletion it did not make. A failing history must print readably, and one
+  shrunk failure is shown to the desk. The 2.1.1 check in `EP-M3` waits until
+  the desk says which branch lands first.
+
+- D5 (2026-12-26): the one-sweep property runs rounds of 200 examples until
+  every class has been reached, up to 8 rounds, in place of one larger example
+  count. Rounds are independent, so the false-failure chance is the chance that
+  one class is missed by all eight. Over 100 runs of 200 the worst class was
+  missed 3 times; even at three times that rate the chance is below one in a
+  million. A passing run normally takes one round.
+
+- D6 (2026-12-26): test-line tolerance reached before `EP-M1` was committed.
+  1,338 net lines against 1,300 with both modules written and formatted; the
+  lint fixes still owed (no `assert` in support modules, one complexity and one
+  local-variable limit) are expected to bring it to about 1,380. Work stopped;
+  awaiting the desk.
 
 ## Outcomes & retrospective
 
