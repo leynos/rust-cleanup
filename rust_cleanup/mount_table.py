@@ -4,10 +4,10 @@ Everything here is a function of bytes: :mod:`rust_cleanup.mount_probe` and
 :mod:`rust_cleanup.atime_mounts` do the reading. Paths stay bytes because a
 mount path need not be valid UTF-8.
 
-The parser is strict on purpose. A table it cannot wholly understand, or one
-whose last line was cut off, yields ``None``, and the caller then keeps what it
-was asking about: a line skipped in silence could be the one naming a mount that
-deleting the target would descend into.
+The parser is strict on purpose. A table it cannot wholly understand, one that
+holds a NUL, or one whose last line was cut off, yields ``None``, and the caller
+then keeps what it was asking about: a line skipped in silence could be the one
+naming a mount that deleting the target would descend into.
 
 A line reads, with any number of optional fields before the single ``-``::
 
@@ -32,8 +32,10 @@ _SEPARATOR = b"-"
 # Mount IDs are C ints. The bound also keeps ``int`` from refusing one.
 _NUMBER = re.compile(rb"[0-9]{1,20}")
 _DEVICE = re.compile(rb"[0-9]+:[0-9]+")
-# The kernel escapes blanks in a type, and never writes an empty one.
-_TYPE = re.compile(rb"[^ \t]+")
+# A type is never empty. The kernel escapes blank, tab, newline and backslash in
+# it, and "#" from about Linux 6.1, and nothing else. Other control bytes stay:
+# whoever mounts a FUSE file system chooses its subtype.
+_TYPE = re.compile(rb"(?:[^ \t\\]|\\(?:040|011|012|043|134))+")
 # A path, or a name such as ``net:[4026531840]`` for a namespace file.
 _ROOT = re.compile(rb"/.*|[A-Za-z0-9_]+:\[[0-9]+\]")
 # The options and optional fields follow the mount point, so checking them
@@ -85,7 +87,8 @@ def parse_mount_entries(table: bytes) -> tuple[MountEntry, ...] | None:
     >>> parse_mount_entries(line[:-1]) is None
     True
     """
-    if not table.endswith(b"\n"):
+    # The kernel writes every field from a NUL-terminated string.
+    if not table.endswith(b"\n") or b"\0" in table:
         return None
     entries: list[MountEntry] = []
     for line in table[:-1].split(b"\n"):
