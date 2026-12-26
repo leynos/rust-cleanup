@@ -5,10 +5,11 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE, but for the replay item under `Progress`
+Status: COMPLETE
 
-Branch: `roadmap-1-2-3`, made from `d6b17ec` (2.2.2 `EP-M2`). That commit is
-the replay boundary: `git rebase --onto <new-base> d6b17ec`.
+Branch: `roadmap-1-2-3-r1`. The work was made on `roadmap-1-2-3` from `d6b17ec`
+(2.2.2 `EP-M2`) and replayed above the final head of 2.2.2, `23e0698`, which is
+the replay boundary now: `git rebase --onto <new-base> 23e0698`.
 
 Roadmap item: `1.2.3` in `docs/roadmap.md`.
 
@@ -163,11 +164,9 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   `make cargo-witness` selected for 1.99.1 (94 passed) and 1.100.1 (106 passed,
   2 skipped); `make atime-witness` (20 passed). A whole `make cargo-witness`
   was stopped unfinished; CI runs it per toolchain.
-- [ ] On replay above the final head of 2.2.2: add to the last paragraph of the
-  users' guide section "The artefact preview" that the preview reads no file in
-  a way that changes its access time, and that where the kernel refuses to
-  leave a file's access time alone, the target is reported as not examined.
-  2.2.2 removes the claim meanwhile, since it is true only with this fix.
+- [x] 2026-12-26: replayed above 2.2.2 (`23e0698`). The users' guide section
+  "The artefact preview" now says that a dry run renews no file's access time,
+  with its exception, and 2.2.2's plan says the same of every evidence file.
 
 ## Surprises & discoveries
 
