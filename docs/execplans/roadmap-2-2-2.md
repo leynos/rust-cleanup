@@ -79,7 +79,8 @@ are wrapped above only for this document.
 - In a dry run every line, event, event field, receipt, exit status, and StatsD
   line printed today stays byte for byte, apart from durations. Preview lines
   are appended to standard output after them. With `--no-artefacts`, or
-  `enabled = false`, the output is exactly today's.
+  `enabled = false`, the output is exactly today's. The one exception is the
+  warning of D24, which is on standard error and concerns the whole sweep.
 - At most one planning traversal of each target. A target planned for whole
   removal never yields a group.
 - A dry run writes no mode state, and the preview writes no file in a target and
@@ -339,6 +340,15 @@ D1 to D9 were approved with the plan; the rest were decided as recorded.
   `make baseline`. Rationale: the existing workload matches no group, and
   changing it would break comparison with the recorded figures. Date/Author:
   2026-12-26, desk.
+
+- D24. Decision: every sweep, real or dry, warns once for each target whose
+  fingerprint records could not be opened or read for a reason other than
+  `EPERM`, with the number of records. Rationale: the desk assigned this report
+  to this task when it accepted 2.1.2's `EP-M2`, which records nothing for it.
+  It changes `bounded_reads.py`, `cargo_artefacts.py`, `fallback.py`, and
+  `fallback_survey.py`, which 2.1.2 owns, and adds no structured event.
+  `ReadNotices` carries both notices, so no function passes four parameters.
+  Date/Author: 2026-12-26, desk.
 
 ## Outcomes & retrospective
 

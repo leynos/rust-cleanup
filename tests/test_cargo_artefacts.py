@@ -28,7 +28,7 @@ from cargo_fixture_support import (
 )
 
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.bounded_reads import read_prefix
+from rust_cleanup.bounded_reads import DISCARD, read_prefix
 from rust_cleanup.cargo_artefacts import (
     FAMILY_FINGERPRINT,
     FAMILY_INCREMENTAL,
@@ -41,10 +41,8 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 # These cases are about what counts as evidence, so renewals are discarded.
-has_record = functools.partial(
-    cargo_artefacts.has_fingerprint_record, on_atime_renewed=lambda: None
-)
-families_of = functools.partial(profile_families, on_atime_renewed=lambda: None)
+has_record = functools.partial(cargo_artefacts.has_fingerprint_record, notices=DISCARD)
+families_of = functools.partial(profile_families, notices=DISCARD)
 
 
 def test_a_fingerprint_record_is_recognized_by_its_keys(tmp_path: Path) -> None:

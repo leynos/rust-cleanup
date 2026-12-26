@@ -26,6 +26,7 @@ from provenance_support import store_in as _store
 from sweep_support import inert_sweep
 
 from rust_cleanup import fallback_survey, provenance_store
+from rust_cleanup.bounded_reads import DISCARD
 from rust_cleanup.cli import main
 from rust_cleanup.provenance import RECORD_IDENTITY_CHANGED, record_for, revalidate
 from rust_cleanup.provenance_store import ProvenanceStore
@@ -35,9 +36,11 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 checker_for = functools.partial(
-    fallback_survey.checker_for, on_normal_read=lambda _: None
+    fallback_survey.checker_for,
+    on_normal_read=lambda _: None,
+    on_unread_record=lambda *_: None,
 )
-survey = functools.partial(fallback_survey.survey, on_atime_renewed=lambda: None)
+survey = functools.partial(fallback_survey.survey, notices=DISCARD)
 
 
 def _isolated_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ProvenanceStore:
