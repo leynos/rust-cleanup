@@ -174,7 +174,7 @@ class _CleanupSweep:
             self.fallback_checker = fallback_survey.checker_for(
                 self.provenance,
                 on_normal_read=self.normal_reads.append,
-                on_unread_record=self.unread,
+                on_unread_file=self.unread,
             )
         self.enrolment = Enrolment(
             provenance=self.provenance,
