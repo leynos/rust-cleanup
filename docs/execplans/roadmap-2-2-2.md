@@ -262,12 +262,12 @@ Proposals, for approval.
   `batch-group-cap`. If the unit is vetoed after all its targets are judged,
   all of them, held and counted, are recorded under the veto's reason (D7's
   order). The run's budget of 100,000 groups then binds only from about 200
-  full units, and keeps the oldest; the rest are counted `run-group-cap`.
-  Units are not taken one at a time (D19): where the candidates of several units
-  interleave, each open unit holds up to 512 groups before the run's budget sees
-  any of them, so the records held are bounded by 512 times the units open at
-  once, not by 512. The walk order normally keeps a unit together. Date/Author:
-  2026-12-26, desk.
+  full units, and keeps the oldest; the rest are counted `run-group-cap`. Units
+  are not taken one at a time (D19): where the candidates of several units
+  interleave, each open unit holds up to 512 groups before the run's budget
+  sees any of them, so the records held are bounded by 512 times the units open
+  at once, not by 512. The walk order normally keeps a unit together.
+  Date/Author: 2026-12-26, desk.
 - D11. Decision: every line of the preview that can hold a path passes
   through `render.shown`, so that it stays on one line and cannot raise.
   Characters that are not printable, bytes that are not UTF-8, and characters
@@ -312,8 +312,9 @@ Proposals, for approval.
   `Planner` does, and offers a unit as soon as its last target is judged. Where
   usage cannot be measured, candidates are recorded only after their walk.
   Rationale: warnings keep their order, and the whole-target outcome is the
-  same with the preview on or off. Cost: several units can be open at once, each
-  holding up to 512 group records (D10). Date/Author: 2026-12-26, journeyman.
+  same with the preview on or off. Cost: several units can be open at once,
+  each holding up to 512 group records (D10). Date/Author: 2026-12-26,
+  journeyman.
 
 ## Outcomes & retrospective
 
@@ -393,9 +394,9 @@ Red first: snapshots and literal-line tests.
 Extend `make baseline`'s generator so that each target holds 40 units with
 hashed names, and add a dry-run measurement with and without the preview.
 Include one run whose candidates interleave many units, so that many units are
-open at once, and give its peak memory beside the ordinary run's.
-Update the users' guide, design §§11.3 and 11.8, the developers' guide, the
-example file, and the roadmap checkbox.
+open at once, and give its peak memory beside the ordinary run's. Update the
+users' guide, design §§11.3 and 11.8, the developers' guide, the example file,
+and the roadmap checkbox.
 
 ## Cost
 
