@@ -11,6 +11,9 @@ import typing as typ
 import cyclopts
 from cyclopts import Parameter
 
+from rust_cleanup.artefact_config import age_in_days
+from rust_cleanup.config import ConfigError
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -67,4 +70,40 @@ def _decimal_percent(_target: object, tokens: cabc.Sequence[Token]) -> int:
 type Percent = typ.Annotated[
     int | None,
     Parameter(converter=_decimal_percent, n_tokens=-1, metavar="INT"),
+]
+
+
+def _artefact_age(_target: object, tokens: cabc.Sequence[Token]) -> str:
+    """Check every occurrence of the artefact age; the last one wins.
+
+    The last is returned unchecked: the configuration loader checks it, as it
+    does the value of an option given once.
+
+    Returns
+    -------
+    str
+        The last age given, as written.
+
+    Raises
+    ------
+    cyclopts.CoercionError
+        If an earlier occurrence is not a positive whole number of days.
+    """
+    for token in tokens[:-1]:
+        try:
+            age_in_days(token.value, "earlier value")
+        except ConfigError as error:
+            raise cyclopts.CoercionError(msg=str(error), token=token) from error
+    return tokens[-1].value
+
+
+type ArtefactAge = typ.Annotated[
+    str | None,
+    Parameter(converter=_artefact_age, n_tokens=-1, metavar="DURATION"),
+]
+
+# A flag's earlier occurrences are dropped before any converter or validator
+# runs, except in a list, which keeps one boolean for each.
+type Switch = typ.Annotated[
+    list[bool] | None, Parameter(negative=(), show_default=False)
 ]

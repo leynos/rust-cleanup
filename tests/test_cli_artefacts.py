@@ -24,6 +24,7 @@ if typ.TYPE_CHECKING:
 _LONGEST = 2**1024 - 2**970 - 1
 _ON = "--artefacts"
 _OFF = "--no-artefacts"
+_AGE = "--artefact-stale-after"
 
 
 def _command(tmp_path: Path, body: str, *options: str) -> list[str]:
@@ -89,6 +90,9 @@ def _policy_of(argv: cabc.Sequence[str]) -> tuple[bool, int]:
         ((_OFF,), "enabled = false", False),
         ((f"{_ON}=true",), "enabled = false", True),
         ((f"{_OFF}=true",), "enabled = true", False),
+        ((_ON, _ON), "enabled = false", True),
+        ((f"{_ON}=true", _ON), "enabled = false", True),
+        ((_OFF, _OFF), "enabled = true", False),
     ],
 )
 def test_the_switches_outrank_the_file(
@@ -110,6 +114,7 @@ def test_the_switches_outrank_the_file(
         ((), 'stale_after = "3d"', 3),
         (("--artefact-stale-after", "7d"), "", 7),
         (("--artefact-stale-after=7d",), 'stale_after = "3d"', 7),
+        ((_AGE, "9d", f"{_AGE}=4d"), 'stale_after = "3d"', 4),
     ],
 )
 def test_the_age_option_outranks_the_file_and_enables_nothing(
@@ -130,6 +135,10 @@ def test_the_age_option_outranks_the_file_and_enables_nothing(
         ((_OFF, _ON), "cannot be used together"),
         ((f"{_ON}=false",), "take no value; give the switch alone"),
         ((f"{_OFF}=false",), "take no value; give the switch alone"),
+        ((f"{_ON}=false", _ON), "take no value; give the switch alone"),
+        ((_ON, f"{_ON}=false"), "take no value; give the switch alone"),
+        ((f"{_OFF}=false", _OFF), "take no value; give the switch alone"),
+        ((_OFF, f"{_OFF}=false"), "take no value; give the switch alone"),
     ],
 )
 def test_unclear_switches_are_a_usage_error(
@@ -172,8 +181,17 @@ def test_an_artefact_option_cannot_accompany_trust_output(
         ("", ("--artefact-stale-after", "0d")),
         ("", (_OFF, "--artefact-stale-after", "5h")),
         ("", ("--normal-stale-after", f"{_LONGEST + 1}s")),
+        ("", (_AGE, "48h", _AGE, "7d")),
+        ("", (_AGE, "7d", _AGE, "48h")),
+        ("", (_AGE, "7d", f"{_AGE}=0d", _AGE, "3d")),
+        ("", (f"{_ON}=false", _ON)),
+        ("", (_OFF, f"{_OFF}=false")),
+        ("", (f"{_ON}=none",)),
     ],
-    ids=["file-age", "file-age-off", "file-switch", "hours", "zero", "off", "long"],
+    ids=[
+        *("file-age", "file-age-off", "file-switch", "hours", "zero", "off", "long"),
+        *("age-first", "age-last", "age-middle", "on-false", "off-false", "none"),
+    ],
 )
 def test_an_invalid_setting_stops_the_command_before_anything_changes(
     tmp_path: Path, body: str, options: tuple[str, ...]
@@ -181,7 +199,10 @@ def test_an_invalid_setting_stops_the_command_before_anything_changes(
     """The removable target survives and no mode state is written."""
     target = _old_target(tmp_path)
 
-    status = cli.main(_command(tmp_path, body, *options))
+    try:
+        status = cli.main(_command(tmp_path, body, *options))
+    except SystemExit as stop:  # a usage error leaves the parser this way
+        status = stop.code
 
     assert status == 2, "not the configuration status"
     assert target.exists(), "a target was removed"
