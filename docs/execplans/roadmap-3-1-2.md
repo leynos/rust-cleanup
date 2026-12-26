@@ -497,6 +497,12 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
 - 2026-12-26: replayed onto `21a7e64`, with no conflict. Its `revalidate`
   gives `nested-target-root` and `shared-fingerprint` for a group listed with
   either; two built-target cases hold that each stops the group alone.
+- 2026-12-26: two pull requests. Part 1 ends at `69d35a2` on branch
+  `roadmap-3-1-2-part1`; part 2 was replayed onto it. Two built cases rested on
+  the change time moving within a clock tick and could have flaked: the used
+  case now sets the record's access time, and the second name is followed by
+  restamping until the change time has moved. Part 2's tests are 854 lines,
+  within the 20% rule over 830.
 - 2026-12-26: the attempt asks for neither "lease held or unknown" nor "whole
   target in unit". ADR 001 takes the lease once a batch, outside the guard, and
   gives it to 3.2.1 and 4.1.1; `attempt_group` says what its caller owes.

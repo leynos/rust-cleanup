@@ -8,6 +8,7 @@ import fcntl
 import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs a copy of a system program.
+import time
 import typing as typ
 
 import pytest
@@ -27,19 +28,29 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import ArtefactGroup
 
 LEGACY = f"debug/deps/libp-{planning.HASH}.rlib"
+RECORD = f"debug/.fingerprint/p-{planning.HASH}/lib-p"
 
 
 def _used(target: Path) -> None:
-    """Move an output's access time, as a read does."""
-    path = target / LEGACY
+    """Move the fingerprint record's access time, as a read does."""
+    path = target / RECORD
     found = path.stat()
     os.utime(path, ns=(found.st_atime_ns + 1_000_000_000, found.st_mtime_ns))
 
 
 def _shared(target: Path) -> None:
-    """Give a fingerprint file a second name outside the target."""
-    record = target / f"debug/.fingerprint/p-{planning.HASH}/lib-p"
+    """Give a fingerprint file a second name outside the target.
+
+    Only the change time shows a new name to the digest, and it is stamped by
+    the tick: stamp it again until it has moved from the planned one.
+    """
+    record = target / RECORD
+    before = record.stat()
     (target.parent / "another-name").hardlink_to(record)
+    deadline = time.monotonic() + 5
+    while record.stat().st_ctime_ns == before.st_ctime_ns:
+        assert time.monotonic() < deadline, "the change time never moved"
+        record.chmod(before.st_mode)
 
 
 def _nested(target: Path) -> None:
