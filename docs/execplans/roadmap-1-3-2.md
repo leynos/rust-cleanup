@@ -8,8 +8,7 @@ be kept up to date as work proceeds.
 Status: DRAFT (awaiting approval)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`d0c7569`; 1.3.1's documentation milestone lands below it, after which this
-branch is replayed and the boundary updated.
+`603c078`.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
