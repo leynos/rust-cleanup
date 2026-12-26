@@ -569,7 +569,9 @@ Tests script the ports instead of patching module attributes.
 
 `rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
-tokens and lock-set rule. The command uses only `TargetInventory`, for a
+tokens, the lock-set rule, the layout's names, and `preserves`.
+`order_key` (`artefact_contracts`) is the one planning order: `GroupBudget` and
+whatever plans must both use it, so add no other. The command uses only `TargetInventory`, for a
 target's activity, and no group contract yet. `activity.partial_inventory`
 translates a whole-target inspection into an inventory without groups, so the
 contracts do not depend on the adapter. `tests/test_combined_contracts.py`
@@ -591,7 +593,9 @@ it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
 anything that lists a group again must apply `member_reason`.
 `assemble` (`artefact_inventory`) marks what is kept
 (`artefact_kinds` holds the rules on a unit's own files) and records only
-candidates, and `GroupBudget` bounds them over a run. `unit_reason` judges `Member.nlink`, so whoever lists a group again
+candidates, and `GroupBudget` bounds them over a run. A budget serves one run, and its byte count is an estimate measured
+on CPython. `assemble` asks its mount lookup and walk result through the
+`MountLookup` and `WalkResult` protocols. `unit_reason` judges `Member.nlink`, so whoever lists a group again
 must fill it; set the collector's
 `renewed` first when the fallback survey had to read a record normally. A new
 unit kind becomes eligible only with a real-Cargo witness, in
@@ -651,7 +655,8 @@ crate there. A `build.target` in a Cargo configuration file moves the profile
 directory, so the harness fails and names the setting; unset it for the run.
 
 The `cargo-witness` workflow runs each version on changes to the matrix, the
-set, or the witnesses, and weekly. The weekly run also holds current stable to
+set, the witnesses, `rust_cleanup/artefact_*.py`, `atime_mounts.py`, or
+`mount_table.py`, and weekly. The weekly run also holds current stable to
 the newest row. To certify a version, add it to `observed` and
 `certified_rows`, run the witnesses, and update design §11.6 in the same change.
 
@@ -686,7 +691,9 @@ cmd-mox; the witnesses run the real tools.
 - `rust_cleanup/atime_mounts.py` is the mount classifier of design §11.7. Make
   one `MountClassifier` for each invocation: it looks a mount up again only
   when its ID, device, or flags differ, and answers `unavailable` rather than
-  raising. `preserves` says which classes keep partial candidates.
+  raising. `MountClassifier.locate` also gives the mount point, or `None`, from
+  the same per-invocation cache: it is for a person to act on and must not reach
+  structured events.
   `tests/test_atime_mounts.py` covers it with crafted tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`, through
   `bounded_reads.open_without_renewal`. Only on `EPERM` does it call

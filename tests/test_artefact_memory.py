@@ -4,7 +4,6 @@ import dataclasses
 import gc
 import itertools
 import os
-import sys
 import tracemalloc
 import typing as typ
 from pathlib import Path
@@ -183,6 +182,44 @@ def test_a_record_is_charged_for_its_link_groups() -> None:
     assert budget.dropped == 1, f"{many - one} bytes retained, and charged less"
 
 
+def _long_profiles(count: int) -> TargetInventory:
+    """Assemble one candidate in each of many profiles with long names.
+
+    Returns
+    -------
+    TargetInventory
+        ``count`` candidates, no two sharing a profile.
+    """
+    records = trees.Records()
+    for number in range(count):
+        profile = "/".join([f"{number:06}".ljust(200, "x")] * 2)
+        for lock in LOCKS:
+            records.add(f"{profile}/{lock}")
+        trees.per_unit(records, profile, f"{number:016x}")
+    offered = trees.assembled(trees.collected(records))
+    assert len(offered.groups) == count, "not the candidates built"
+    return offered
+
+
+def test_a_long_profile_name_is_charged() -> None:
+    """A budget one byte short of what a run retains does not take it all."""
+    _long_profiles(1)  # What a first assembly caches is not the run's.
+    kept = inventories.GroupBudget()
+    tracemalloc.start()
+    try:
+        before, _ = _traced()
+        kept.offer(_long_profiles(200))
+        after, _ = _traced()
+    finally:
+        tracemalloc.stop()
+    short = inventories.GroupBudget(max_bytes=after - before - 1)
+
+    short.offer(_long_profiles(200))
+
+    assert short.dropped, f"{after - before} bytes retained, and charged less"
+    assert not kept.dropped, kept.dropped
+
+
 @pytest.mark.timeout(120)
 def test_a_run_of_recent_groups_retains_almost_nothing() -> None:
     """Nothing is kept for a group that age leaves."""
@@ -318,8 +355,12 @@ def test_nothing_newer_than_a_dropped_candidate_slips_in(
     """A short record that would still fit is newer than one left out."""
     offered = {day: _sized("p" * (200 if day == 8 else 1), day) for day in order}
     # The oldest and the long one together are one byte too many.
-    charged = (offered[day].groups[0].roots[0] for day in (10, 8))
-    limit = sum(400 + sys.getsizeof(root) for root in charged) - 1
+    charged = (offered[day].groups[0] for day in (10, 8))
+    limit = sum(
+        inventories._charge(group) + inventories._profile_charge(group.profile)
+        for group in charged
+    )
+    limit -= 1
     budget = inventories.GroupBudget(max_bytes=limit)
 
     for day in order:
