@@ -110,12 +110,16 @@ caller's others, which removes the difference in number that was seen to
 matter. The values of `PATH`, `HOME` and `TMPDIR` are still the caller's. With
 the cause unknown, this does not promise the same answer everywhere.
 
-A claim therefore counts only after it has been confirmed with each of 24
-environment sizes: 6 to 82 variables in steps of four, and 67, 79, 83 and 87,
-made up with variables that nothing reads. Repeated runs in one environment are
-one sample. Do this when a claim, the code under it or a pinned tool changes;
-it is not a gate. A claim that fails at any size is restated over parts that
-cover exactly the same inputs, and measured again.
+A claim therefore counts only after `make spread-contracts` has confirmed it at
+every size in `scripts/spread_contracts.py`: 6 to 82 variables in steps of
+four, and 67, 79, 83 and 87, made up with variables that nothing reads. Name
+claims to search only those, as in
+`make spread-contracts CLAIM=pressure_contracts.critical_is_held`. It runs at
+most four searches at once and stops each claim at its first failure. Repeated
+runs in one environment are one sample. Do this when a claim, the code under it
+or a pinned tool changes; it is not a gate and no workflow runs it. A claim
+that fails at any size is restated over parts that cover exactly the same
+inputs, and measured again.
 
 If a run leaves a claim unconfirmed, do not raise limits or add retries. First
 record the `argv`, working directory, environment variable names, load,
