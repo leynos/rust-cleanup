@@ -57,6 +57,7 @@ class MountEntry(typ.NamedTuple):
     point: bytes
     options: bytes
     filesystem_type: bytes
+    super_options: bytes
 
 
 def parse_mount_entries(table: bytes) -> tuple[MountEntry, ...] | None:
@@ -160,7 +161,11 @@ def _entry(line: bytes) -> MountEntry | None:
     fields = line.split(b" ")
     separator = fields.index(_SEPARATOR, _FIXED_FIELDS)
     return MountEntry(
-        int(fields[0]), point, fields[_FIXED_FIELDS - 1], fields[separator + 1]
+        int(fields[0]),
+        point,
+        fields[_FIXED_FIELDS - 1],
+        fields[separator + 1],
+        fields[separator + _TRAILING_FIELDS],
     )
 
 

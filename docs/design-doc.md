@@ -1209,28 +1209,31 @@ approval list. Open the fingerprint directory and read `mnt_id` from
 `/proc/self/fdinfo/<fd>`, then find the entry of `/proc/self/mountinfo` whose
 field 1, the mount ID, equals it. Exactly one entry must match. The key is not
 `st_dev`, which is shared by bind mounts and anonymous for btrfs subvolumes.
-Take the class from that entry's per-mount options (`noatime` is disabled,
-`relatime` is coalesced, neither is strict) and again from `os.fstatvfs` on the
-same descriptor (`ST_NOATIME` is disabled, `ST_RELATIME` is coalesced, neither
-is strict). The result is:
+Take the class from that entry's options (`noatime`, a per-mount `ro`, or a
+superblock `ro` is disabled, else `relatime` is coalesced, else strict) and
+again from `os.fstatvfs` on the same descriptor (`ST_NOATIME` or `ST_RDONLY` is
+disabled, else `ST_RELATIME` is coalesced, else strict). An entry of filesystem
+type `overlay` is not classed: a read renews no access time of a file held only
+in a lower layer, and no attempt is made to tell the layers apart. The result
+is:
 
 - `disabled` when both sources say disabled: preserve partial candidates and
-  report it, so the user can remount with `relatime` or `strictatime` or leave
-  partial cleanup off.
+  report it, so the user can remount read-write with `relatime` or
+  `strictatime`, or leave partial cleanup off.
 - `coalesced` when both say coalesced: candidates are eligible at the age limit,
   and the report carries the coalesced-confidence marker.
 - `strict` when both say strict: candidates are eligible at the age limit.
-- `unavailable` otherwise (no match, disagreeing sources, or an unreadable
-  `fdinfo`, `mountinfo`, or `statvfs`): preserve partial candidates and report
-  why.
+- `unavailable` otherwise (an overlay, no match, disagreeing sources, or an
+  unreadable `fdinfo`, `mountinfo`, or `statvfs`): preserve partial candidates
+  and report why.
 
 Human-readable output names the mount, the reason, and what to change;
 structured events carry no mount path. The reason codes are `atime-disabled`,
-`atime-mount-unmatched`, `atime-sources-disagree`, `atime-unreadable`, and, for
-the fallback reader below, `atime-evidence-read-refused`. `nodiratime` is
-irrelevant, because atime is read from regular files. Modification times only
-move last use later. They do not make a `disabled` mount usable, because they
-show writes but not reuse.
+`atime-overlay`, `atime-mount-unmatched`, `atime-sources-disagree`,
+`atime-unreadable`, and, for the fallback reader below,
+`atime-evidence-read-refused`. `nodiratime` is irrelevant, because atime is
+read from regular files. Modification times only move last use later. They do
+not make a `disabled` mount usable, because they show writes but not reuse.
 
 Under `relatime` the kernel updates atime on a read only when the old atime is
 not newer than mtime or ctime, or is more than 24 hours old, so after the first
