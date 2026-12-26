@@ -776,6 +776,14 @@ cmd-mox; the witnesses run the real tools.
   `tests/baseline_share.py`; the record and its commit are handled in
   `tests/baseline_record.py`, and the child's refusals in
   `tests/baseline_admission.py`.
+- `uv run --group dev python tests/preview_baseline.py` measures a dry run with
+  the artefact preview and appends to the record's `previews`; it is not part of
+  `make baseline`, and also refuses to run while `rust_cleanup/` or `tests/`
+  differ from `HEAD`. Its `vetoed` cases drop the records of every build tree
+  at the tree's last target, so that the interleaved order holds them all
+  first. Times include the harness's audit hook, which sees more events with
+  the preview on, since the preview reads every kept target's entries. Each
+  figure is recorded as smallest, median, and largest of three runs.
 
 ## Metrics export
 
