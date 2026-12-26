@@ -157,10 +157,11 @@ attempt records exactly once, with `cancelled` for an interrupt and
 `remove_group`, which appends a name, removes it, and only then takes the next;
 the attempt is its only reader. When `remove_group` returns, every entry was
 removed. When an exception passes through, every entry but the last was
-removed, and the last was only attempted: the attempt looks for it by handle
-and records it as removed only if it is gone. So no record calls a member
-removed that is still there. The record is `failed` if a confirmed member
-remains in the list, and `preserved` otherwise.
+removed, and the last may or may not have been (it may not even have been
+attempted, since an interrupt can land between the append and the call): the
+attempt looks for it by handle and records it as removed only if it is gone. So
+no record calls a member removed that is still there. The record is `failed` if
+a confirmed member remains in the list, and `preserved` otherwise.
 
 ### Time under the guard
 
@@ -255,7 +256,8 @@ Limits, stated in A5 and later the users' guide: another user's process; one of
 ours that refuses and names itself relatively; a process in another mount
 namespace, which shows its own path; a program started after the check, since
 `exec` takes no lock; a script or a program elsewhere that only reads or loads
-files here; and a hard link run from outside.
+files here; a hard link run from outside; and a process whose first thread has
+exited while others run.
 
 Cost measured on 2026-12-26 (load average 66, 32 CPUs, about 430 processes):
 reading every link takes 0.02 s at the median and 0.04 s at worst; the build
@@ -354,7 +356,13 @@ change; any command path would need the new code; a gate fails three times.
   meet: 25 cases over the five certified rows, 93 s. Seven wrong records, each
   seeded in a copy of the matrix on 1.100.1, each failed its witness on an
   assertion. No production code; about 165 lines of tests.
-- [ ] `EP-M2` the group attempt and its preservation cases.
+- [x] (2026-12-26) `EP-M2`, part 1: `runs_within`, ADR 001 A5, and the
+  unreachability test. Thirteen faults seeded in a copy each failed a test;
+  one, counting a relative first argument, survived until its cases ran from
+  inside the profile. 105 lines of production code and 403 of tests, against
+  `EP-M2`'s 420 and 600 for both parts.
+- [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
+  3.1.1's interfaces exist in code.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
@@ -443,7 +451,7 @@ revert.
 `tests/test_group_attempt.py` over built trees, one for each row of Table 1,
 and the unreachability test: the import graph, read from the source of every
 module reachable from each entry of `[project.scripts]` (every `import`
-statement, those inside functions included, and no string that names a module),
+statement, those inside functions included, and every string that names one),
 holds none of the new modules, nor 3.1.1's. Its control plants an import in a
 copy and the check finds it. It reports the rate of attempts. Remaining:
 failures part way and the properties.

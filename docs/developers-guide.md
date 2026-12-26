@@ -443,6 +443,11 @@ Tests script the ports instead of patching module attributes.
   `tests/activity_trees.py` draws the trees on which the two walks are
   compared, and `tests/listing_probe.py` counts, in a child process, the
   directories one planning sweep lists.
+- `runs_within` (`running_programs.py`) says whether a process's executable
+  lies below a directory, under ADR 001 A5. Nothing calls it yet;
+  `tests/test_unreached_modules.py` follows the imports of every console entry
+  point and fails if one reaches it. Name there each module built ahead of its
+  first caller.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
