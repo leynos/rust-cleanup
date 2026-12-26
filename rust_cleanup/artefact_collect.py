@@ -7,26 +7,21 @@ Positions are judged by name alone, keeping more than
 :mod:`rust_cleanup.artefact_layout` will group.
 """
 
-import re
 import stat
 import typing as typ
 
 from rust_cleanup.artefact_contracts import Member
-from rust_cleanup.artefact_vocabulary import FileType
+from rust_cleanup.artefact_vocabulary import (
+    CONTAINERS,
+    HASHED,
+    PROFILE_DEPTHS,
+    SKIPPED,
+    FileType,
+)
 
 if typ.TYPE_CHECKING:
     import os
     from pathlib import Path
-
-# The containers of either layout inside a profile.
-CONTAINERS = frozenset({".fingerprint", "build", "deps", "native"})
-# Cargo's and rustdoc's trees that no group reaches into.
-_SKIPPED = frozenset({"incremental", "examples", "doc"})
-# The final dash-separated component before a name's first dot (design §11.2).
-HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
-# A profile is the first or second part of a path below the target.
-_PROFILE_DEPTHS = (1, 2)
-
 
 def _is_relevant(parts: list[str]) -> bool:
     """Say whether an entry could matter to grouping, by its position.
@@ -37,16 +32,16 @@ def _is_relevant(parts: list[str]) -> bool:
         ``True`` for the entries of the target and of every profile position,
         and for what lies in a container or under a hashed name of a profile.
     """
-    for part in parts[: max(_PROFILE_DEPTHS) + 1]:
+    for part in parts[: max(PROFILE_DEPTHS) + 1]:
         if part in CONTAINERS or HASHED.fullmatch(part):
             break
-        if part in _SKIPPED:
+        if part in SKIPPED:
             return False
-    if len(parts) <= max(_PROFILE_DEPTHS) + 1:
+    if len(parts) <= max(PROFILE_DEPTHS) + 1:
         return True
     return any(
         parts[depth] in CONTAINERS or HASHED.fullmatch(parts[depth])
-        for depth in _PROFILE_DEPTHS
+        for depth in PROFILE_DEPTHS
     )
 
 

@@ -285,4 +285,5 @@ def walked(target: Path) -> Layout:
     collector = ArtefactCollector(target)
     inventory_target(target, collector)
     # The walk lists the target itself first, which gives the device.
+    assert not collector.partial, "a partial walk supplies no group"
     return find_groups(typ.cast("int", collector.device), collector.members)
