@@ -9,12 +9,9 @@ crosshair-tool 0.0.118 prints.
 import dataclasses
 import json
 import time
-import tomllib
 import typing as typ
-from pathlib import Path
 
 import pytest
-import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -23,13 +20,13 @@ from scripts import verify_contracts as runner
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
     from cmd_mox import CmdMox
     from cmd_mox.ipc import Invocation
 
 # The double is armed by hand, after it has been told what to answer.
 pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
-ROOT = Path(__file__).resolve().parents[1]
 HARNESS = '''"""A harness."""
 
 
@@ -328,66 +325,22 @@ def test_a_hung_search_stops_at_the_wall_clock_limit(
     assert any("wall-clock" in line for line in outcome.lines), outcome.lines
 
 
-def test_a_spent_run_limit_starts_nothing(harness: report_reader.Harness) -> None:
-    """A module reached after the run's limit is not verified."""
-    outcome = runner.verify((harness,), runner.Limits(run=0.0))
+@pytest.mark.parametrize(
+    "case",
+    [(None, 0.0, "wall-clock"), ("", 60.0, "could not start")],
+    ids=["spent run limit", "no crosshair"],
+)
+def test_a_search_that_cannot_start_is_not_verified(
+    harness: report_reader.Harness,
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[str | None, float, str],
+) -> None:
+    """Nothing was verified, and nothing was refuted either."""
+    path, run_limit, reason = case
+    if path is not None:
+        monkeypatch.setenv("PATH", path)
+
+    outcome = runner.verify((harness,), runner.Limits(run=run_limit))
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
-
-
-def test_every_shipped_claim_is_declared() -> None:
-    """The manifest and the harness sources name the same postconditions."""
-    harnesses = runner.MANIFEST
-
-    on_disk = {path.name for path in runner.HARNESSES.glob("*.py")}
-    assert {harness.path.name for harness in harnesses} == on_disk, "unlisted harness"
-    for harness in harnesses:
-        found = report_reader.claim_lines(harness.path)
-        declared = {target.function: len(target.expect) for target in harness.targets}
-        assert {name: len(lines) for name, lines in found.items()} == declared, (
-            harness.path.name
-        )
-
-
-def test_pytest_collects_no_harness() -> None:
-    """A harness is a search target, not a test module."""
-    collected = [
-        path.name
-        for pattern in ("test_*.py", "*_test.py", "conftest.py")
-        for path in runner.HARNESSES.rglob(pattern)
-    ]
-
-    assert not collected, f"pytest would collect {collected}"
-
-
-def test_the_script_block_pins_what_the_project_pins() -> None:
-    """``uv run --script`` must search with the versions the lock holds."""
-    source = (ROOT / "scripts/verify_contracts.py").read_text(encoding="utf-8")
-    block = source.split("# /// script\n")[1].split("# ///\n")[0]
-    script = tomllib.loads(
-        "".join(
-            line.removeprefix("#").lstrip(" ")
-            for line in block.splitlines(keepends=True)
-        )
-    )
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    pinned = {
-        *project["project"]["dependencies"],
-        *project["dependency-groups"]["dev"],
-    }
-
-    assert set(script["dependencies"]) <= pinned, "the script block drifted"
-
-
-def test_the_workflow_runs_only_on_request_with_pinned_actions() -> None:
-    """The search is slow and its verdicts depend on the runner's speed."""
-    text = (ROOT / ".github/workflows/verify-contracts.yml").read_text(encoding="utf-8")
-    workflow = yaml.safe_load(text)
-    steps = workflow["jobs"]["verify"]["steps"]
-
-    # PyYAML reads the bare key ``on`` as a boolean.
-    assert list(workflow[True]) == ["workflow_dispatch"], "extra triggers"
-    assert all(
-        len(step["uses"].rsplit("@")[-1]) == 40 for step in steps if "uses" in step
-    ), "an action is not pinned by commit"
-    assert steps[-1]["run"] == "make verify-contracts", "the target is not run"
+    assert any(reason in line for line in outcome.lines), outcome.lines

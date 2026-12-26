@@ -746,9 +746,6 @@ packages = ["rust_cleanup"]
 unit = "tests/contracts/control_contracts.py"
 reason = "Each control is a separate claim CrossHair searches on its own; they share only the call into production they exist to reach."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_mutation_workflow.py", "tests/test_verify_contracts.py"]
-reason = "An import block matches by shape alone: both check a workflow with PyYAML and state properties with Hypothesis."
-[[tool.duplication_gate.allow]]
 unit = "tests/contracts/pressure_contracts.py"
 reason = "Each harness function is one claim CrossHair searches on its own, with its own domain; merged claims were not confirmed within the budget."
 [[tool.duplication_gate.allow]]
