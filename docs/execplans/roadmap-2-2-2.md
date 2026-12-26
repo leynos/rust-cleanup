@@ -63,7 +63,7 @@ targets.
   Estimated size of those files: 1.4 MiB (not a measure of space freed)
   Old groups it would keep, by reason: 8
     5: a build holds this build tree
-    3: access times are not recorded on /mnt/cache
+    3: access times are not recorded (on /mnt/cache)
   Targets not examined: 1 (part of it could not be read); their groups are not
   counted above
   Entries not recognized as groups, and kept: 0
@@ -502,9 +502,12 @@ The check found these, to be settled in this task:
 - EP-M3 needs phrases for `unwitnessed-kind`, `no-output`, and
   `shared-fingerprint`.
 
-And one for 2.1.2: `GroupBudget` breaks ties of last use by the target and
-profile as strings, then layout, then hash; `order_key` here compares paths by
-component, then hash, then layout. Both should use one key.
+And one order for both: `GroupBudget` broke ties of last use differently from
+`order_key`. The key moves to `artefact_contracts.py`, as written here, and the
+budget uses it (desk, 2026-12-26). EP-M2 deletes `order_key` from
+`artefact_selection.py` and imports that one; EP-M1's ordering tests stay and
+cover both. A reason is shown with one count, and the mounts it concerns are
+named beside it.
 
 Owned here: planning order, `artefact_selection`, `artefact_preview`,
 `OperationPlan`'s groups, `GroupDisposition`, `GroupCounts`, the rendering, and
