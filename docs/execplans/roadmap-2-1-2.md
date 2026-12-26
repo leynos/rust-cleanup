@@ -69,7 +69,7 @@ test code counts where it lands and is credited where it leaves.
 | `EP-M1`   | 270        | 300   | 30            | 3             | 12    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 820        | 1,200 | 90            | 0             | 18    |
-| `EP-M4`   | 485        | 960   | 80            | 3             | 12    |
+| `EP-M4`   | 490        | 960   | 80            | 3             | 17    |
 
 Also stop and report when:
 
@@ -430,6 +430,12 @@ Proposed, for approval.
   production lines; and a test runs from the sweep's checker to the inventory.
   Nothing in the command sets `renewed` yet: 2.2.2 wires `checker_for`'s
   `on_normal_read` to it and tests that where it does so.
+
+- (2026-12-26) `EP-M4` accepted, 17 files and 490 production lines granted.
+  `EP-M1` to `EP-M4` then replayed above 2.2.1 (`cdbb613`) without conflicts.
+  2.2.1 adds the settings and leaves the inventory to its callers: `assemble`
+  does not read `policy.enabled`, so 2.2.2 must not call it for a disabled
+  policy.
 
 ## Surprises & discoveries
 
