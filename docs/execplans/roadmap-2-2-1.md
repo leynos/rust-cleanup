@@ -137,6 +137,13 @@ Stop and report to the team lead when any of these is reached.
   new tests failed first. The duplication gate matched the import block of the
   new module against `config.py`, so it imports `artefact_contracts` as a
   module; no exception was added.
+- [x] (2026-12-26) Added by the desk before EP-M2: an integer of more than
+  4,300 digits under any key was a traceback with exit 1, because `tomllib`
+  raises `ValueError`. `_load_toml` now catches it (1 net production line;
+  `tests/test_cli_config_errors.py`, seen to fail first on a retention, a
+  `[scan]`, and an unknown key). This changes behaviour for existing settings:
+  a crash becomes the configuration error. Nothing that loads changes. It goes
+  in the pull request body under its own heading.
 - [ ] EP-M2: command-line switches, help, and behaviour tests.
 - [ ] EP-M3: documents and example.
 - [ ] EP-M4: replay above 1.3.4, extend its properties, tick the roadmap.
