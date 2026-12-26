@@ -731,8 +731,8 @@ it does not replace current whole-target safety checks with a new model.
 
 ## 11. Proposed combined target and artefact cleanup
 
-This section is accepted design that is not yet implemented; it does not
-describe functionality available in the current command.
+This section is accepted design. Only its dry-run preview is implemented: the
+current command removes no artefact.
 [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the accepted
 architectural choice. The [implementation roadmap](roadmap.md) orders its
 delivery and compatibility gates.
@@ -858,9 +858,10 @@ allowed, but an artefact in daily use can briefly pass one day before its next
 read refreshes it. Partial cleanup therefore does not free artefacts used
 within the limit, even when the disk is nearly full.
 
-The settings are accepted and checked, and have no effect until partial cleanup
-is implemented. The [policy file](design/artefact-policy-proposal.toml) shows
-them:
+The settings are accepted and checked. A dry run previews what they select; no
+artefact is removed until partial cleanup is implemented, and a real run given
+`--artefacts` or `--artefact-stale-after` says so on standard error. The
+[policy file](design/artefact-policy-proposal.toml) shows them:
 
 ```toml
 [cleanup.artefacts]
@@ -1378,6 +1379,13 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
   `member-link`, and `member-other-device`;
 - `unwitnessed-kind` (split debug information and build script run units among
   them), `no-output`, `shared-fingerprint`, and `run-group-cap`.
+
+The preview that precedes removal holds a record for each planned group only,
+and counts the groups it would keep by reason. It walks each target once,
+judges targets in the order whole-target planning does, and settles a reclaim
+unit's state from its targets on one filesystem, so a unit that spans two can
+show groups beside a target removed whole on the other; removal checks again
+under its guards. It adds no structured event.
 
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns

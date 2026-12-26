@@ -9,8 +9,8 @@ and [technical design](design-doc.md).
 The current command removes whole target directories. Artefact-level pruning
 inside retained targets is
 [proposed](design-doc.md#11-proposed-combined-target-and-artefact-cleanup) and
-tracked in the [draft implementation roadmap](roadmap.md); the proposed
-configuration keys and flags are not available yet.
+tracked in the [draft implementation roadmap](roadmap.md). A dry run already
+[previews](#the-artefact-preview) what it could remove.
 
 ## Install from a checkout
 
@@ -69,6 +69,45 @@ each filesystem. It writes neither target deletions nor mode changes. It still
 inspects the host and acquires the invocation lock, so it can create a lock
 file and its parent directory. A real run performs fresh checks and can stop
 when usage recovers, so it can delete fewer targets than the preview lists.
+
+### The artefact preview
+
+Unless artefact cleanup is [turned off](#artefact-settings), a dry run prints a
+preview after its usual lines. It covers old *groups*, the files of one
+compiled item, in the targets that are kept. **This release removes none of
+them.** Targets that would be removed whole are not counted again.
+
+```plaintext
+Artefact preview: this release removes none of these. It removes only whole targets.
+  Old groups a later release could remove: 214, in 2 kept target(s)
+  Estimated size of those files: 3.2 GiB (not a measure of space freed)
+  Old groups it would keep, by reason: 37
+    22: a build might not restore this kind of file
+    12: over the limit of one run for one build tree
+    3: a build lock file is missing
+  Entries not recognized as groups, and kept: 4
+```
+
+The estimate adds up the sizes of the files in each group. It is not the space
+a removal would free: a file also linked from outside its group is counted,
+although removing the group frees nothing of it. A later run under disk
+pressure may stop as soon as there is enough space, so the preview is the most
+it could take.
+
+`Targets not examined` appears when some targets' groups could not be assessed,
+with the reason; the other figures leave those targets out. A target on a file
+system whose usage cannot be read is one of them.
+
+With `--verbose` the preview also names each target that has planned groups,
+with their count and estimated size, then each group by its fingerprint
+directory (or, in Cargo's per-unit layout, its unit directory) and the days
+since its last use. Groups that would be kept are counted, not named. One run
+plans at most 512 groups for each build tree and 100,000 in all, so the verbose
+output is at most that many group lines and one line for each target.
+
+The preview reads each kept target once, in the same pass as the age check, and
+reads no file in a way that changes its access time. It uses more processor
+time and memory than a dry run with `--no-artefacts`.
 
 ## Run a cleanup
 
@@ -326,11 +365,17 @@ when selecting a custom policy.
 
 ## Artefact settings
 
-**These settings have no effect in this release: `rust-cleanup` removes only
-whole target directories.** They are accepted and checked so that they can be
-set before a later release also removes old build artefacts (the files of one
-compiled item) from targets that are kept. That release will have the strategy
-on unless it is turned off.
+**This release removes no artefact: `rust-cleanup` removes only whole target
+directories.** These settings govern the [preview](#the-artefact-preview) in a
+dry run, and can be set before a later release also removes old build artefacts
+(the files of one compiled item) from targets that are kept. The strategy is on
+unless it is turned off.
+
+A real run given `--artefacts` or `--artefact-stale-after` prints
+`rust-cleanup: artefact cleanup is not available in this release; only whole
+targets are removed`
+on standard error. The file's settings, the default, and `--no-artefacts`
+print nothing.
 
 ```toml
 [cleanup.artefacts]
@@ -1241,9 +1286,9 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--critical-enter-percent INTEGER` | Override the critical entry threshold.                                                                                           |
 | `--critical-exit-percent INTEGER`  | Override the critical recovery threshold.                                                                                        |
 | `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                                                                               |
-| `--artefacts`                      | Enable the artefact strategy; no effect in this release.                                                                         |
-| `--no-artefacts`                   | Disable the artefact strategy; no effect in this release.                                                                        |
-| `--artefact-stale-after DURATION`  | Override the artefact age in whole days; no effect in this release.                                                              |
+| `--artefacts`                      | Enable the artefact strategy, previewed by `--dry-run`.                                                                          |
+| `--no-artefacts`                   | Disable the artefact strategy and its preview.                                                                                   |
+| `--artefact-stale-after DURATION`  | Override the artefact age in whole days, previewed by `--dry-run`.                                                               |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
 

@@ -407,16 +407,15 @@ Tests script the ports instead of patching module attributes.
 
 `rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
-tokens and lock-set rule. The command uses only `TargetInventory`, for a
-target's activity, and no group contract yet. `activity.partial_inventory`
-translates a whole-target inspection into an inventory without groups, so the
-contracts do not depend on the adapter. `tests/test_combined_contracts.py`
-fails when the contract cases disagree with the code, and
-`tests/test_combined_design.py` when the proposed policy file or design §11
-does, so change them together. `tests/test_combined_properties.py` holds the
-rules over generated inputs.
+tokens and lock-set rule. A dry run uses them for its preview; nothing removes
+a group. `activity.partial_inventory` translates a whole-target inspection into
+an inventory without groups, so the contracts do not depend on the adapter.
+`tests/test_combined_contracts.py` fails when the contract cases disagree with
+the code, and `tests/test_combined_design.py` when the proposed policy file or
+design §11 does, so change them together. `tests/test_combined_properties.py`
+holds the rules over generated inputs.
 
-Grouping is in five modules, which nothing in the command calls yet.
+Grouping is in five modules, which the dry-run preview calls.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
 keeps what a group could hold. `find_groups` (`artefact_layout`) arranges those
 records by design §11.2; do not pass it a partial set. `manifest_of`
@@ -428,6 +427,13 @@ candidates, and `GroupBudget` bounds them over a run; set the collector's
 unit kind becomes eligible only with a real-Cargo witness, in
 `docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
 `tests/artefact_trees.py` builds records with known groups.
+
+In a dry run with the strategy enabled the sweep plans through
+`artefact_preview.PreviewPlanner`, which plans whole targets as `Planner` does
+and collects groups on the same walk. `artefact_selection` settles a reclaim
+unit's state and orders what the run's budget keeps, and `render_artefacts`
+prints the result. A new `PreservationReason` needs a phrase there, or
+`tests/test_artefact_preview_output.py` fails.
 
 ### Selection and pressure properties
 
@@ -504,9 +510,10 @@ child with cmd-mox; the witnesses run the real tools.
   tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`
   (`bounded_reads`). `fallback_survey.checker_for` takes `on_normal_read`,
-  which is given each target whose read the kernel would not leave alone;
-  nothing collects them yet. `tests/test_fallback_noatime.py` covers it, and
-  fails rather than skips on a GitHub runner where access times do not move.
+  which is given each target whose read the kernel would not leave alone; the
+  sweep collects them for the preview. `tests/test_fallback_noatime.py` covers
+  it, and fails rather than skips on a GitHub runner where access times do not
+  move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
