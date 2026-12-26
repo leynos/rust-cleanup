@@ -55,18 +55,19 @@ This is the first production change of the combined-cleanup feature.
   target.
 - A caller's injected `activity_getter` keeps working. No second walk of the
   host is made behind it (design §11.4).
-- The inventory opens no file of a target's build output, so it renews no access
-  time there. (Reworded 2026-12-26; this first said that no file content is
-  opened, which was too broad.) The one thing it reads, as the walk before it
-  did, is rust-cleanup's own holding marker, `.rust-cleanup-holding`, and only
-  in a directory whose name starts with `.rust-cleanup-removing-`, to tell
-  whether the directory is held content. No Cargo file is opened. A valid
-  holding directory is not offered to the collector; a half-marked one is
-  entered, so its marker is offered after that read. A read can only move an
-  access time forward, so whatever judges age by it keeps something longer and
-  never takes it for older. No path of the build output is opened; the marker's
-  own inode is read, and if someone has hard-linked it to an output file, that
-  output looks newer and is kept longer, never older.
+- The inventory opens no path of a target's build output. (Reworded 2026-12-26;
+  this first said that no file content is opened, which was too broad.) The one
+  thing it reads, as the walk before it did, is rust-cleanup's own holding
+  marker, `.rust-cleanup-holding`, and only in a directory whose name starts
+  with `.rust-cleanup-removing-`, to tell whether the directory is held
+  content. No Cargo file is opened. A valid holding directory is not offered to
+  the collector; a half-marked one is entered, so its marker is offered after
+  that read. A read leaves an access time as it was or sets it to the moment of
+  the read, never earlier. So a past one can only move forward, and one dated
+  in the future becomes the present: the file then counts as used just now, not
+  as long unused. The same holds for an output file that someone has
+  hard-linked to a marker, because the two share an inode; nothing else in the
+  build output has its access time renewed.
 - No new dependency, no new command-line option, no change to a persisted
   format, and no change to reporting.
 - `rust_cleanup/sweep.py` is at the 400-line module limit and must not grow.
@@ -82,7 +83,7 @@ The comparison base is the tip of the task 1.3.3 layer this branch sits on,
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
 | Production    | `rust_cleanup/`                  | 180   |
-| Test code     | `tests/`                         | 1,162 |
+| Test code     | `tests/`                         | 1,165 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
 | Files         | all counted paths                | 18    |
@@ -97,7 +98,8 @@ when:
 On 2026-12-26 the tests of the first review round took the test code from 1,009
 to 1,101 lines, taken under the desk's standing rule that review work may pass
 a test limit by up to a fifth. The second round's two tests took it to 1,162
-under the same rule; production is then 171 of 180.
+and the third's case to 1,165 under the same rule; production is then 172 of
+180.
 
 - any existing test needs a changed assertion;
 - the new and frozen walks disagree on any tree for a reason other than the
@@ -192,6 +194,9 @@ task changes. `INV-decisions` below covers that method.
   marker hard-linked to an output, with a test; the activity source chosen once
   for both passes; the files limit set to the 18 that D15 granted. Against
   `0152338`: production 171 net lines, tests 1,162, documentation 29, 18 files.
+- [x] (2026-12-26) Third review round: the access-time guarantee corrected for a
+  time in the future, which a read sets back to the present; the test covers
+  that case and failed under the earlier wording. Production 172, tests 1,165.
 
 ## Surprises & discoveries
 
