@@ -579,7 +579,7 @@ found by the tests and fixed: a link or other device at a hashed `build` entry
 kept that entry but still grouped the rest of its hash, and a per-unit package
 whose only unit was a link was called an unrecognized name. A `Member` costs
 400 bytes retained (`tracemalloc`, 20,000 members). Net lines after the
-reviews, without this plan: production 929, tests 1,201, documentation 42,
+reviews, without this plan: production 929, tests 1,201, documentation 50,
 configuration 1, 26 files with this plan. The desk granted up to 930 production
 lines on 2026-12-26; the excess over 820 is the rule for marks, the walk
 change, the container bar, and the refusal of a partial walk, all of which only
