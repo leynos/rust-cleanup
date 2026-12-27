@@ -280,6 +280,10 @@ That includes a record that a build running at the same time removed between
 being listed and being opened, so a single such warning beside an active build
 is no sign of a fault.
 
+The warning covers the reads that decide whether a directory is admitted. The
+check for nested source trees that precedes a removal also passes over these
+files, but its answer does not depend on them, and it reports none.
+
 A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see
 [record verified output](#record-verified-output). Every other safeguard still

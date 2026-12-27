@@ -376,6 +376,21 @@ D1 to D9 were approved with the plan; the rest were decided as recorded.
   exceed 64 bits for times that ext4 and tmpfs keep, and the error stopped the
   run. The digest is stored nowhere. Date/Author: 2026-12-27, desk.
 
+- D24, amended 2026-12-27. The warning covers reads made to decide admission,
+  including those the sweep's checker makes again at enrolment and before a
+  removal. The structural veto, applied to a directory that has gained a cache
+  marker since its admission, walks records only in passing: a record that
+  cannot be opened leaves its answer the same, so it reports none. Date/Author:
+  2026-12-27, desk.
+- D27. Decision: a target whose file system could not be identified is counted
+  as not examined under `inventory-unavailable` (D13). It does not withhold its
+  unit, as a unit spanning two file systems is not withheld: a unit is settled
+  from the targets on one file system. Date/Author: 2026-12-27, desk.
+- D28. Decision: the preview carries the time the run judged with, and
+  `CleanupRun.mounts` supplies the mount lookup. Rationale: ages are told by
+  one clock, and tests need no patched mount table. Date/Author: 2026-12-27,
+  desk.
+
 ## Outcomes & retrospective
 
 Delivered: a dry run lists what a later release could remove from the targets
