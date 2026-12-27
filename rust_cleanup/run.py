@@ -19,6 +19,7 @@ from rust_cleanup.config import DEFAULT_CONFIG, CleanupConfig
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.artefact_inventory import MountLookup
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.filesystem import (
@@ -122,6 +123,9 @@ class CleanupRun:
     warn : collections.abc.Callable[[str], None] | None
         Sink for bounded warnings, or ``None`` to write them through the
         module logger.
+    mounts : MountLookup | None
+        What the preview asks about the mounts holding a target's files, or
+        ``None`` to ask the kernel. Keyword-only.
     """
 
     config: CleanupConfig = DEFAULT_CONFIG
@@ -153,3 +157,4 @@ class CleanupRun:
     events: EventPort | None = None
     correlation: str | None = None
     warn: cabc.Callable[[str], None] | None = None
+    mounts: MountLookup | None = dataclasses.field(default=None, kw_only=True)

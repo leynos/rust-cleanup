@@ -1,7 +1,18 @@
-"""Print what a dry run found of old artefact groups; a line may name a path."""
+"""Print what a dry run found of old artefact groups; a line may name a path.
+
+This module renders the artefact part of a dry run's report, after the lines of
+:mod:`rust_cleanup.render`. :func:`render_preview` writes to standard output
+the summary of an :class:`~rust_cleanup.artefact_preview.ArtefactPreview`: how
+many old groups a later release could remove, their size, and what would be
+kept or was not examined. With ``verbose`` it first names each target with
+planned groups, and each group. :data:`PHRASES` holds the text for every reason
+a group or target is kept.
+
+:mod:`rust_cleanup.cli` calls it on a dry run that previewed. Every line passes
+through :func:`rust_cleanup.render.shown`.
+"""
 
 import sys
-import time
 import typing as typ
 
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
@@ -107,7 +118,7 @@ def _group_path(group: contracts.ArtefactGroup) -> pathlib.Path:
 
 
 def _group_lines(
-    planned: cabc.Sequence[contracts.GroupDisposition],
+    planned: cabc.Sequence[contracts.GroupDisposition], now: float
 ) -> cabc.Iterator[str]:
     """Name each target with planned groups, then its groups in their order.
 
@@ -119,7 +130,6 @@ def _group_lines(
     targets: dict[pathlib.Path, list[contracts.GroupDisposition]] = {}
     for record in planned:
         targets.setdefault(record.group.target, []).append(record)
-    now = time.time()
     for target, records in targets.items():
         size = _size(sum(record.estimated_bytes for record in records))
         yield f"  Target {target}: {len(records)} old group(s), about {size}"
@@ -180,7 +190,7 @@ def _lines(preview: ArtefactPreview, *, verbose: bool) -> cabc.Iterator[str]:
         "It removes only whole targets."
     )
     if verbose:
-        yield from _group_lines(preview.planned)
+        yield from _group_lines(preview.planned, preview.judged_at)
     planned = len(preview.planned)
     targets = len({record.group.target for record in preview.planned})
     size = _size(preview.estimated_bytes)

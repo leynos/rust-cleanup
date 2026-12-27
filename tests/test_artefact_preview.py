@@ -160,7 +160,8 @@ def test_a_target_planned_whole_yields_no_group(tmp_path: Path) -> None:
     whole = _sweep(tmp_path)
 
     assert whole.planned_deletions == (target,), whole
-    assert whole.artefacts == artefact_preview.ArtefactPreview(), whole.artefacts
+    nothing = artefact_preview.ArtefactPreview(judged_at=NOW)
+    assert whole.artefacts == nothing, whole.artefacts
     os.utime(target / "build.o", (RECENT, RECENT))
     assert _found(_preview(tmp_path)) == ([("one", "a")], {}, {}), "the control"
 
@@ -308,27 +309,22 @@ def test_a_target_read_normally_is_not_examined(
     assert _found(preview) == ([("one", "b")], {}, refused), preview
 
 
-def test_a_mount_without_access_times_is_named_in_no_event(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Only the table says ``noatime``; the mount is named, in no event."""
+def test_a_mount_without_access_times_is_named_in_no_event(tmp_path: Path) -> None:
+    """The mount is named in the preview, and in no event."""
     make_group(_target(tmp_path, "one"))
-    table = tmp_path / "mountinfo"
-    lines = Path("/proc/self/mountinfo").read_bytes()
-    table.write_bytes(lines.replace(b"relatime", b"noatime"))
-    monkeypatch.setattr(atime_mounts, "MOUNTINFO", table)
+    found = atime_mounts.MountClass(
+        atime_mounts.AtimeClass.DISABLED, Reason.ATIME_DISABLED
+    )
+    mounts = mock.Mock(locate=lambda _directory: (found, Path("/srv/quiet")))
     sink = RecordingSink()
 
-    preview = _preview(tmp_path, events=EventEmitter(sink=sink))
+    preview = _preview(tmp_path, mounts=mounts, events=EventEmitter(sink=sink))
 
-    points = [Path(os.fsdecode(line.split()[4])) for line in lines.splitlines()]
-    above = [point for point in points if tmp_path.resolve().is_relative_to(point)]
-    holding = max(above, key=lambda point: len(point.parts))
-    assert preview.disabled_mounts == ((holding, Reason.ATIME_SOURCES_DISAGREE),), (
+    assert preview.disabled_mounts == ((Path("/srv/quiet"), Reason.ATIME_DISABLED),), (
         preview
     )
-    assert preview.preserved == {Reason.ATIME_SOURCES_DISAGREE: 1}, preview
-    assert str(tmp_path) not in repr(sink.records), sink.records
+    assert preview.preserved == {Reason.ATIME_DISABLED: 1}, preview
+    assert "/srv/quiet" not in repr(sink.records), sink.records
 
 
 @pytest.mark.parametrize(

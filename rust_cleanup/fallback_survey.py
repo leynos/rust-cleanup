@@ -381,7 +381,8 @@ def structural_veto(path: Path) -> str | None:
     str | None
         The veto token, or ``None`` when no structural veto applies.
     """
-    # A veto is not age evidence, so nothing about the reads is reported.
+    # The walk reads records only in passing, and none can change the veto, so
+    # an unread one is not reported.
     accumulator = _Survey(notices=DISCARD)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:

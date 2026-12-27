@@ -3,14 +3,17 @@
 Each case is a tree built on the disk, with its expected counts written by hand.
 """
 
+import errno
 import gc
 import os
 import typing as typ
 from unittest import mock
 
 import pytest
-from conftest import make_target
+from conftest import make_target, synthetic_identity
+from fallback_support import partial_target
 from test_artefact_preview import (
+    DAY,
     RECENT,
     _found,
     _preview,
@@ -19,6 +22,7 @@ from test_artefact_preview import (
 )
 from test_artefact_preview_output import _run
 
+from rust_cleanup import fallback_survey
 from rust_cleanup.artefact_contracts import ArtefactGroup
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.reclaim import BuildStatus
@@ -126,3 +130,92 @@ def test_a_build_reason_claims_no_more_than_is_known(
 
     lines = capsys.readouterr().out.splitlines()
     assert "    1: a build may be using this build tree" in lines, lines
+
+
+@pytest.mark.parametrize(
+    "lost",
+    [{"one"}, {"one", "two"}, {"one", "two", "three"}],
+    ids=["one", "several", "all"],
+)
+def test_a_target_of_unknown_file_system_is_not_examined(
+    tmp_path: Path, lost: set[str]
+) -> None:
+    """D13: a run that could examine nothing does not look clean."""
+    for digit, name in zip("abc", ("one", "two", "three"), strict=True):
+        make_group(_target(tmp_path, name), digit)
+
+    def identify(path: Path) -> object:
+        """Fail for the lost targets.
+
+        Returns
+        -------
+        object
+            The identity every other target shares.
+
+        Raises
+        ------
+        OSError
+            For a lost target.
+        """
+        if path.parent.name in lost:
+            raise OSError(errno.EIO, "no identity", str(path))
+        return synthetic_identity(tmp_path)
+
+    planned, kept, unexamined = _found(_preview(tmp_path, identity_getter=identify))
+
+    assert unexamined == {Reason.INVENTORY_UNAVAILABLE: len(lost)}, unexamined
+    assert {name for name, _ in planned} == {"one", "two", "three"} - lost, planned
+    assert not kept, kept
+
+
+def test_ages_are_told_from_the_time_the_run_judged_with(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A run given its own clock says ages by it, not by the wall clock."""
+    then = 1_000_000_000.0
+    target = make_target(tmp_path / "root", "one", then - 60)
+    make_group(target, "a", then - 30 * DAY - 60)
+
+    render_preview(_preview(tmp_path, now=then), verbose=True)
+
+    out = capsys.readouterr().out
+    assert "(not used for 30 days)" in out, out
+
+
+@pytest.mark.parametrize("vetoed", [False, True], ids=["clear", "vetoed"])
+def test_an_unreadable_record_leaves_the_structural_veto_as_it_was(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    vetoed: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+) -> None:
+    """D24: the veto reads records only in passing, so it reports none."""
+    candidate = partial_target(tmp_path)
+    if vetoed:
+        (candidate / "debug" / "link").symlink_to("nowhere")
+    before = fallback_survey.structural_veto(candidate)
+    refused: list[str] = []
+    opened = os.open
+
+    def refusing(path: Path, flags: int, *rest: int, **named: int) -> int:
+        """Refuse every fingerprint record.
+
+        Returns
+        -------
+        int
+            The descriptor of anything else.
+
+        Raises
+        ------
+        OSError
+            For a record.
+        """
+        if str(path).endswith(".json"):
+            refused.append(str(path))
+            raise OSError(errno.EACCES, "refused", str(path))
+        return opened(path, flags, *rest, **named)
+
+    monkeypatch.setattr(os, "open", refusing)
+
+    assert fallback_survey.structural_veto(candidate) == before, "the veto moved"
+    assert (before is not None) is vetoed, before
+    assert refused, "the walk read no record"
