@@ -609,6 +609,11 @@ it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
 anything that lists a group again must apply `member_reason`.
 `tests/artefact_trees.py` builds records with known groups.
 
+`artefact_vocabulary` also holds the names of Cargo's layout (`CONTAINERS`,
+`HASHED`, `SKIPPED` and `PROFILE_DEPTHS`), `CACHEDIR_TAG` and `HOLDING_PREFIX`;
+`holding` and `cargo_layout` take theirs from there. So the grouping modules do
+not import `artefact_collect`, or any module that walks a target.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
