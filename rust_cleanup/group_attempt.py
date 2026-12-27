@@ -220,7 +220,13 @@ def _attempted(
         if isinstance(checked, tuple):
             return Attempt(_left(planned, checked[0], completed), checked[1])
         reason = ports.remove(checked, completed)
-    stops = Stops.NOTHING if reason is None else Stops.PROFILE
+        # Refused with nothing gone, the locks held and the group still listing
+        # as checked: the trouble is the group's own, and the next may go.
+        alone = reason is None or (not completed and outcome.held.current())
+        if alone and reason is not None:
+            again = ports.revalidate(outcome.held, group, ports.invocation)
+            alone = not isinstance(again, PreservationReason)
+    stops = Stops.NOTHING if alone else Stops.PROFILE
     return Attempt(_left(planned, reason, completed), stops)
 
 
