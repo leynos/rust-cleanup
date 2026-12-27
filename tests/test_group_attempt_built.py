@@ -158,7 +158,6 @@ def _while_running(
     tuple[PreservationReason | None, Stops]
         What the attempt gave.
     """
-    program.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(shutil.which("sleep") or "/bin/sleep", program)
     program.chmod(0o700)
     with subprocess.Popen([program, "60"]) as process:  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed path.
@@ -187,6 +186,7 @@ def test_a_cross_builds_script_keeps_the_triples_profile(tmp_path: Path) -> None
     (group,) = planning.planned(target, planning.invocation())
     script = target / f"debug/build/p-{planning.HASH}/build-script-build"
     reached: list[object] = []
+    script.parent.mkdir(parents=True)
 
     found = _while_running(script, group, reached)
 

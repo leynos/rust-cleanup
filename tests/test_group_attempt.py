@@ -6,6 +6,7 @@ Every expected value is written by hand from Table 2 of the 3.1.2 plan.
 import dataclasses
 import errno
 import typing as typ
+from unittest import mock
 
 import pytest
 from attempt_world import FIRST, IDENTITY, PROFILE, SECOND, World
@@ -363,17 +364,8 @@ def test_an_entry_that_cannot_be_told_is_not_called_gone(
     """An interrupt is followed by a look at the last name that fails."""
     world = World(tmp_path, ending=KeyboardInterrupt())
 
-    def unreadable(*_arguments: object) -> int:
-        """Fail as a directory on a failing disk does.
-
-        Raises
-        ------
-        OSError
-            Always.
-        """
-        raise OSError(errno.EIO, "input/output error")
-
-    monkeypatch.setattr(anchored, "open_below", unreadable)
+    failing = mock.Mock(side_effect=OSError(errno.EIO, "input/output error"))
+    monkeypatch.setattr(anchored, "open_below", failing)
 
     with pytest.raises(KeyboardInterrupt):
         attempt_group(_planned(tmp_path), IDENTITY, world.ports())
