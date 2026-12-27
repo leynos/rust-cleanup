@@ -1,7 +1,6 @@
 """The preview over generated reclaim units, candidates in any order (§11.5).
 
-The walk and the grouping are replaced, so that only the planner's handling of
-units is at work; the expected groups come from a plain sort made here.
+Walk and grouping are replaced; the expected groups come from a plain sort.
 """
 
 import collections
@@ -37,27 +36,34 @@ WHY = {
     "unread": Reason.INVENTORY_UNAVAILABLE,
 }
 _LEASES = {"held": LeaseStatus.BUSY, "unsure": LeaseStatus.UNKNOWN}
-_UNITS = st.lists(
+# Each target is named "unit/number" and given a state, in candidate order.
+_CASES = st.lists(
     st.lists(st.sampled_from(["free", *WHY]), min_size=1, max_size=3),
     min_size=1,
     max_size=3,
+).flatmap(
+    lambda units: st.permutations([
+        (f"{u}/{n}", state)
+        for u, states in enumerate(units)
+        for n, state in enumerate(states)
+    ])
 )
-Where = tuple[int, int]
 
 
-def _cases(units: list[list[str]]) -> st.SearchStrategy[tuple]:
-    every = [(u, t) for u, states in enumerate(units) for t in range(len(states))]
-    return st.tuples(st.just(units), st.permutations(every))
+def _groups(target: Path) -> tuple:
+    """Make the two groups of a target.
 
-
-def _path(where: Where) -> Path:
-    return Path(f"/w/{where[0]}/t{where[1]}")
-
-
-def _groups(where: Where) -> tuple:
-    # The ages interleave the targets, so no one target holds the oldest.
+    Returns
+    -------
+    tuple
+        The groups, with their ages.
+    """
     return tuple(
-        _group(f"{where[0]}{where[1]}{n}", float(10 * n + where[1]), str(_path(where)))
+        _group(
+            f"{target.parent.name}{target.name}{n}",
+            float(10 * n + int(target.name)),
+            str(target),
+        )
         for n in range(2)
     )
 
@@ -79,7 +85,7 @@ def _planner(
         config=DEFAULT_CONFIG,
         store=memory_store(),
         usage_getter=lambda _path: 1.0,
-        inventory_getter=lambda path: walk(path, None),
+        inventory_getter=walk,
         detector=mock.Mock(
             detect=lambda p: BuildStatus.ACTIVE if p in busy else detector.detect(p)
         ),
@@ -93,7 +99,7 @@ def _planner(
     )
 
 
-def _preview(units: list[list[str]], order: list[Where]) -> tuple[list, dict, dict]:
+def _preview(case: list[tuple[str, str]]) -> tuple[list, dict, dict]:
     """Run the planner over the targets, and give what it planned and counted.
 
     Returns
@@ -101,28 +107,29 @@ def _preview(units: list[list[str]], order: list[Where]) -> tuple[list, dict, di
     tuple[list, dict, dict]
         The planned hashes, the groups kept, and the targets not examined.
     """
-    states = {_path((u, t)): state for u, found in enumerate(units)
-              for t, state in enumerate(found)}  # fmt: skip
-    groups = {_path(where): _groups(where) for where in order}
+    states = {Path(f"/w/{name}"): state for name, state in case}
     activity = {"removed": OLD, "unread": None}
-
-    def walk(path: Path, _collect: object) -> TargetInventory:
-        return TargetInventory(path, activity.get(states[path], RECENT))
-
-    def assemble(
-        inventory: TargetInventory, *_rest: object, **_named: object
-    ) -> TargetInventory:
-        if inventory.newest_mtime is None:
-            return dataclasses.replace(inventory, unavailable=WHY["unread"])
-        return dataclasses.replace(inventory, groups=groups[inventory.target])
-
-    planner = _planner(states, walk)
-    targets = [
-        dataclasses.replace(candidate("w", None), path=_path(where)) for where in order
-    ]
+    planner = _planner(
+        states,
+        lambda path, _=None: TargetInventory(path, activity.get(states[path], RECENT)),
+    )
+    targets = [dataclasses.replace(candidate("w", None), path=path) for path in states]
     with (
-        mock.patch.object(artefact_preview, "inventory_target", walk),
-        mock.patch.object(artefact_preview, "assemble", assemble),
+        mock.patch.object(
+            artefact_preview, "inventory_target", planner.inventory_getter
+        ),
+        mock.patch.object(
+            artefact_preview,
+            "assemble",
+            lambda found, *_rest, **_named: dataclasses.replace(
+                found,
+                **(
+                    {"unavailable": WHY["unread"]}
+                    if found.newest_mtime is None
+                    else {"groups": _groups(found.target)}
+                ),
+            ),
+        ),
         mock.patch.object(artefact_preview, "reclaim_unit", lambda p: p.parent),
         mock.patch.object(
             artefact_selection.UnitCandidates.__init__, "__defaults__", (LIMIT,)
@@ -135,42 +142,51 @@ def _preview(units: list[list[str]], order: list[Where]) -> tuple[list, dict, di
     return planned, dict(found.preserved), dict(found.unexamined)
 
 
-def _expected(units: list[list[str]]) -> tuple[list, dict, dict]:
+def _expected(case: list[tuple[str, str]]) -> tuple[list, dict, dict]:
+    """Sort each unit's groups as its targets' states allow.
+
+    Returns
+    -------
+    tuple[list, dict, dict]
+        As :func:`_preview` gives it.
+    """
+    units: dict[Path, dict[Path, str]] = collections.defaultdict(dict)
+    for name, state in case:
+        units[Path(f"/w/{name}").parent][Path(f"/w/{name}")] = state
     planned: list[str] = []
     kept: collections.Counter[Reason] = collections.Counter()
-    for u, states in enumerate(units):
+    unread: collections.Counter[Reason] = collections.Counter()
+    for states in units.values():
         # A target removed whole is not examined for groups, nor one unread.
+        unread[WHY["unread"]] += list(states.values()).count("unread")
         found = sorted(
-            (group for t, state in enumerate(states)
-             if state not in {"removed", "unread"} for group in _groups((u, t))),
+            (
+                group
+                for target, state in states.items()
+                if state not in {"removed", "unread"}
+                for group in _groups(target)
+            ),
             key=lambda group: group.last_used,
-        )  # fmt: skip
-        why = next((why for state, why in WHY.items() if state in states), None)
+        )
+        why = next(
+            (why for state, why in WHY.items() if state in states.values()), None
+        )
         if why is None:
             planned += [group.hash for group in found[:LIMIT]]
             why, found = Reason.BATCH_GROUP_CAP, found[LIMIT:]
         kept[why] += len(found)
-    unread = sum(states.count("unread") for states in units)
-    return (
-        sorted(planned),
-        dict(+kept),
-        dict(+collections.Counter({WHY["unread"]: unread})),
-    )
+    return sorted(planned), dict(+kept), dict(+unread)
 
 
 # The veto comes last in its unit; and two units interleave, one vetoed.
-@example(case=([["free", "free", "held"]], [(0, 0), (0, 1), (0, 2)]))
-@example(
-    case=([["free", "free"], ["free", "active"]], [(0, 0), (1, 0), (0, 1), (1, 1)])
-)
-@given(case=_UNITS.flatmap(_cases))
+@example(case=[("0/0", "free"), ("0/1", "free"), ("0/2", "held")])
+@example(case=[("0/0", "free"), ("1/0", "free"), ("0/1", "free"), ("1/1", "active")])
+@given(case=_CASES)
 def test_a_unit_is_settled_on_the_state_of_all_its_targets(
-    case: tuple[list[list[str]], list[Where]],
+    case: list[tuple[str, str]],
 ) -> None:
     """``INV-veto`` and ``INV-order``: any state but free withholds the unit."""
-    units, order = case
+    found = _preview(case)
 
-    found = _preview(units, typ.cast("list[Where]", order))
-
-    assert found == _expected(units), "not what the units' states allow"
-    assert found == _preview(units, sorted(order)), "the order changed the result"
+    assert found == _expected(case), "not what the units' states allow"
+    assert found == _preview(sorted(case)), "the order changed the result"
