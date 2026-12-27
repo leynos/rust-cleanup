@@ -3,7 +3,6 @@
 import dataclasses
 import os
 import typing as typ
-from pathlib import PurePosixPath
 
 import group_removal_support as removal
 import pytest
@@ -13,18 +12,23 @@ from profile_guard_support import held_guard, tree
 from rust_cleanup import group_removal
 from rust_cleanup.artefact_collect import file_type
 from rust_cleanup.artefact_contracts import Member
-from rust_cleanup.artefact_vocabulary import FileType, GroupLayout
+from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_relisting import CheckedGroup
 from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
-    from pathlib import Path
+    from pathlib import Path, PurePosixPath
 
 
 def _member(target: Path, relative: str) -> Member:
-    """Describe an entry exactly as it is now."""
+    """Describe an entry exactly as it is now.
+
+    Returns
+    -------
+    Member
+        Its identity and link count.
+    """
     status = (target / relative).lstat()
     return Member(
         relative,
@@ -39,7 +43,13 @@ def _member(target: Path, relative: str) -> Member:
 
 
 def _claiming(checked: CheckedGroup, relative: str, *, root: bool) -> CheckedGroup:
-    """Add one true entry to the listing, and to the roots if asked."""
+    """Add one true entry to the listing, and to the roots if asked.
+
+    Returns
+    -------
+    CheckedGroup
+        The same group, claiming that entry too.
+    """
     extra = _member(checked.held.target, relative)
     listing = dataclasses.replace(
         checked.listing, members=(*checked.listing.members, extra)
@@ -49,49 +59,41 @@ def _claiming(checked: CheckedGroup, relative: str, *, root: bool) -> CheckedGro
     return dataclasses.replace(checked, group=group, listing=listing)
 
 
-def _lock(profile: Path) -> None:
-    (profile / "unit/.cargo-lock").touch()
-
-
-def _fifo(profile: Path) -> None:
-    os.mkfifo(profile / "unit/pipe")
-
-
-def _beside(profile: Path) -> None:
-    (profile / "other").write_text("kept", "utf-8")
-
-
-def _elsewhere(profile: Path) -> None:
-    (profile.parent / "release").mkdir()
-    (profile.parent / "release/other").write_text("kept", "utf-8")
+def _make(profile: Path, relative: str) -> None:
+    """Write an entry below the target; one named ``pipe`` is a FIFO."""
+    path = profile.parent / relative
+    path.parent.mkdir(exist_ok=True)
+    if path.name == "pipe":
+        os.mkfifo(path)
+    else:
+        path.write_text("kept", "utf-8")
 
 
 @pytest.mark.parametrize(
-    ("made", "claimed", "root"),
+    ("made", "claim"),
     [
-        (_lock, None, False),
-        (_fifo, None, False),
-        (_beside, "debug/other", False),
-        (_elsewhere, "release/other", True),
+        ("debug/unit/.cargo-lock", None),
+        ("debug/unit/pipe", None),
+        ("debug/other", ("debug/other", False)),
+        ("release/other", ("release/other", True)),
     ],
     ids=["lock-name", "file-type", "outside-roots", "outside-profile"],
 )
 def test_each_veto_refuses_alone(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    made: cabc.Callable[[Path], None],
-    claimed: str | None,
-    root: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+    made: str,
+    claim: tuple[str, bool] | None,
 ) -> None:
     """With the members unjudged, the veto is all that stands."""
     profile = removal.make_unit(tmp_path / "target")
-    made(profile)
+    _make(profile, made)
     monkeypatch.setattr(group_removal, "member_reason", lambda *_: None)
 
     with held_guard(profile.parent) as held:
         checked = removal.listed(held)
-        if claimed is not None:
-            checked = _claiming(checked, claimed, root=root)
+        if claim is not None:
+            checked = _claiming(checked, claim[0], root=claim[1])
         answer, unchanged = removal.refused(checked)
 
     assert answer == (Reason.REVALIDATION_CHANGED, []), answer

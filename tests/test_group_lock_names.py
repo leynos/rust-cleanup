@@ -22,7 +22,9 @@ def test_a_lock_named_file_in_a_unit_is_planned_nowhere(tmp_path: Path) -> None:
     (target / OUT / ".cargo-ok-lock").touch()
 
     assert not planning.planned(target, planning.invocation()), "planned"
-    assert planning.checked(planning.as_listed(group)) == Reason.UNRECOGNIZED_UNIT_ENTRY
+    answer = planning.checked(planning.as_listed(group))
+
+    assert answer == Reason.UNRECOGNIZED_UNIT_ENTRY, answer
 
 
 def test_a_lock_named_file_made_after_planning_keeps_the_group(tmp_path: Path) -> None:
@@ -31,7 +33,9 @@ def test_a_lock_named_file_made_after_planning_keeps_the_group(tmp_path: Path) -
     group = planning.one_legacy(target)
     (target / OUT / ".cargo-ok-lock").touch()
 
-    assert planning.checked(group) == Reason.REVALIDATION_CHANGED
+    answer = planning.checked(group)
+
+    assert answer == Reason.REVALIDATION_CHANGED, answer
 
 
 @pytest.mark.parametrize(

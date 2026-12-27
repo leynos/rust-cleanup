@@ -529,8 +529,8 @@ a container any mark does.
   revalidation in a profile with many names.
 - (2026-12-27) Independent review, F1: the remover refused a lock-named member
   that planning and `revalidate` passed, so such a unit was attempted for ever.
-  `member_reason` asks it now (`unrecognized-unit-entry`), and the remover keeps
-  its own refusal. F4: the mount table is asked at the second look only.
+  `member_reason` asks it now (`unrecognized-unit-entry`), and the remover
+  keeps its own refusal. F4: the mount table is asked at the second look only.
 - (2026-12-27) Lines granted by the desk for the container rule: 31 added and 3
   removed in `group_relisting`. The remover creates and renames nothing, so it
   cannot leave a mark in a container that would keep the next group of a batch.

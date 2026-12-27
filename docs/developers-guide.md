@@ -712,10 +712,10 @@ stay so.
 `rust_cleanup.group_removal.remove_group` takes only a `CheckedGroup`, under
 its open guard. Before anything goes it asks again whether the locks are
 current and whether the directories above the members may be looked into; the
-mount table is not read again. It removes what the group lists and nothing else: outputs, then the fingerprint,
-then the directories that are left empty, the deepest first. It fills the
-caller's list as it goes, so that an empty list means nothing was removed; an
-interrupt can leave the list one name ahead.
+mount table is not read again. It removes what the group lists and nothing
+else: outputs, then the fingerprint, then the directories that are left empty,
+the deepest first. It fills the caller's list as it goes, so that an empty list
+means nothing was removed; an interrupt can leave the list one name ahead.
 
 ### Selection and pressure properties
 
