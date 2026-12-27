@@ -15,8 +15,9 @@ Roadmap item: `2.1.1` in `docs/roadmap.md`.
 `EP-M1` is tests only and is built on `f68e5e9`, the tip of the 1.2.2 layer.
 `EP-M2` waits until the ordering and isolation properties of 1.3.3 (its
 `EP-M2`) are accepted. The finished branch is `roadmap-2-1-1-r1`, replayed
-above 1.3.2 (`0152338`), which is the replay boundary now:
-`git rebase --onto <new-base> 0152338`.
+above 1.3.2 (`0152338`), and published as `roadmap-2-1-1`. On 2026-12-27 the
+stack was replayed onto main; the boundary is now the head of the layer below,
+`roadmap-1-3-2`, and commit names below are those of before that replay.
 
 ## Purpose / big picture
 
@@ -76,8 +77,8 @@ This is the first production change of the combined-cleanup feature.
 
 ## Tolerances (exception triggers)
 
-The comparison base is the tip of the task 1.3.3 layer this branch sits on,
-`fefbda5`, until the branch is replayed. Limits are net lines
+The comparison base is the tip of the layer this branch sits on,
+`origin/roadmap-1-3-2` (at first the task 1.3.3 layer). Limits are net lines
 (`git diff --numstat`, additions minus deletions), excluding this file.
 
 | Category      | Paths                            | Limit |
@@ -366,7 +367,8 @@ offered every entry, and nothing collects yet.
 
 One `make baseline` on each side (three repeats each), in separate worktrees,
 base `0152338` then head `22d6419`, on one machine under other work. Later
-commits on this branch change documentation only.
+commits on this branch change documentation, docstrings included, and add one
+test; the measured code is unchanged.
 
 | Figure (median of three)      | Base       | Head       |
 | ----------------------------- | ---------- | ---------- |
