@@ -91,7 +91,9 @@ def _assemble_each(
         collector = _collected(target, moment)
         members = max(members, len(collector.members))
         inventory = TargetInventory(collector.target, 0.0)
-        budget.offer(inventories.assemble(inventory, collector, invocation))
+        budget.offer(
+            inventories.assemble(inventory, collector, invocation, renewed=False)
+        )
         del collector
         current, peak = _traced()
         transient = max(transient, peak - max(current, before))

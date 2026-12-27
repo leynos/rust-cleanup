@@ -538,6 +538,10 @@ Proposed, for approval.
   production lines; and a test runs from the sweep's checker to the inventory.
   Nothing in the command sets `renewed` yet: 2.2.2 wires `checker_for`'s
   `on_normal_read` to it and tests that where it does so.
+- (2026-12-27) `renewed` is a required keyword of `assemble`, not an attribute
+  of the collector with a `False` default, which a caller could forget to set
+  and so accept renewed times without knowing. `WalkResult` no longer has it.
+  Decided at the desk after the architecture checks on `EP-M4`.
 
 - (2026-12-26) `EP-M4` accepted, 17 files and 490 production lines granted.
   `EP-M1` to `EP-M4` then replayed above 2.2.1 (`cdbb613`) without conflicts.
@@ -830,10 +834,10 @@ For 2.2.2, the first consumer (names as built):
 
 - `ArtefactCollector(target)`, given to `inventory_target`; it is the target's
   listing;
-- `assemble(inventory, listing, invocation)` (`EP-M4`) returns that
+- `assemble(inventory, listing, invocation, *, renewed)` (`EP-M4`) returns that
   `TargetInventory` with its candidates, touching no budget; `Invocation` holds
-  `now`, `policy`, and `mounts`, and a caller whose survey needed a normal read
-  sets `listing.renewed` first;
+  `now`, `policy`, and `mounts`, and `renewed`, with no default, says whether
+  the survey needed a normal read of the target;
 - `order_key(group)` in `artefact_contracts`: last use, target, profile, hash,
   then layout, the planning order of design §11.5, which the budget uses;
 - `GroupBudget` (`EP-M4`) with `offer(inventory)`, `finish()`, which returns the

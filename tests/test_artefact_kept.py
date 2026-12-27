@@ -152,7 +152,9 @@ def _candidates(records: trees.Records, now: float) -> int:
     collector = trees.collected(records)
     invocation = inventories.Invocation(now, ArtefactPolicy(), trees.WORKING)
     offered = TargetInventory(collector.target, 0.0)
-    return len(inventories.assemble(offered, collector, invocation).groups)
+    return len(
+        inventories.assemble(offered, collector, invocation, renewed=False).groups
+    )
 
 
 def test_a_read_through_another_name_ages_from_the_read() -> None:
