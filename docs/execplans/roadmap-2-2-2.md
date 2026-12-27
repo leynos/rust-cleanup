@@ -403,6 +403,10 @@ D1 to D9 were approved with the plan; the rest were decided as recorded.
   marker since its admission, walks records only in passing: a record that
   cannot be opened leaves its answer the same, so it reports none. Date/Author:
   2026-12-27, desk.
+- D24, corrected 2026-12-27. Only the refusal of `O_NOATIME` itself, which the
+  normal open answers, is left out of the warning. An `EPERM` from that open or
+  from a later read counts the record as unread, as the reader does.
+  Date/Author: 2026-12-27, desk.
 - D27. Decision: a target whose file system could not be identified is counted
   as not examined under `inventory-unavailable` (D13). It does not withhold its
   unit, as a unit spanning two file systems is not withheld: a unit is settled
