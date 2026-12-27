@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+import half_full_disk
 import pytest
 from ext4_support import ext4_or_skip, requires_ext4
 from removal_support import make_target, stop_after_two_moves
@@ -26,25 +27,26 @@ NAMES = [
     pytest.param(rb"a\b c", r"a\b c", id="backslash"),
 ]
 NOT_UTF8 = os.fsdecode(b"a\xffb")
-# Watermarks that the host's disk does not reach, for a run whose status must
-# not say how full it is.
-_OUT_OF_REACH = (
-    "[cleanup.pressure]\nenter_percent = 99\nexit_percent = 98\n"
-    "[cleanup.critical]\nenter_percent = 100\nexit_percent = 99\n"
-)
 
 
 def _command(
-    home: Path, *argv: str, encoding: str = "utf-8"
+    home: Path, *argv: str, encoding: str = "utf-8", half_full: bool = False
 ) -> subprocess.CompletedProcess[str]:
-    """Run the console script with a private home and a strict output encoding.
+    """Run the command with a private home and a strict output encoding.
+
+    It is the console script, or with ``half_full`` the same entry point in a
+    child that takes the disk to be half full.
 
     Returns
     -------
     subprocess.CompletedProcess[str]
         The finished process.
     """
-    script = str(Path(sys.executable).parent / "rust-cleanup")
+    command = (
+        [sys.executable, "-P", "-c", half_full_disk.PROGRAM]
+        if half_full
+        else [str(Path(sys.executable).parent / "rust-cleanup")]
+    )
     environment = {"PATH": "/usr/bin:/bin", "HOME": str(home)}
     environment["PYTHONIOENCODING"] = f"{encoding}:strict"
     for kind in ("config", "state", "runtime"):
@@ -53,7 +55,7 @@ def _command(
         variable = "RUNTIME_DIR" if kind == "runtime" else f"{kind.upper()}_HOME"
         environment[f"XDG_{variable}"] = str(home / kind)
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the argument vector is the test's own.
-        [script, *argv],
+        [*command, *argv],
         env=environment,
         capture_output=True,
         encoding="utf-8",
@@ -102,11 +104,8 @@ def test_a_real_run_still_reports_what_it_deleted(tmp_path: Path, kept: str) -> 
         os.utime(work / NOT_UTF8 / "target" / "artefact")
     if kept == "omitted":
         (work / NOT_UTF8 / "target").mkdir(parents=True)
-    config = tmp_path / "home/config/rust-cleanup/config.toml"
-    config.parent.mkdir(mode=0o700, parents=True)
-    config.write_text(_OUT_OF_REACH, encoding="utf-8")
 
-    done = _command(tmp_path / "home", "--verbose", str(work))
+    done = _command(tmp_path / "home", "--verbose", str(work), half_full=True)
 
     assert not (doomed / "target").exists(), "the old target is deleted"
     assert done.returncode == 0, done.stderr
@@ -125,7 +124,7 @@ def test_a_stopped_removal_is_named_and_so_is_its_failure(
     previewed = _command(tmp_path / "home", "--dry-run", str(work))
     (holding / "doc").chmod(0)
     try:
-        failed = _command(tmp_path / "home", str(work))
+        failed = _command(tmp_path / "home", str(work), half_full=True)
     finally:
         (holding / "doc").chmod(0o700)
 

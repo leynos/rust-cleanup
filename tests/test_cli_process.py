@@ -2,9 +2,11 @@
 
 The other command-line tests call ``cli.main`` with the sweep, the lock, and
 the loader replaced. These start the console script itself, so the exit status,
-the streams, and ``sys.argv`` handling are the real ones. The child gets an
-environment built from nothing, so it reads no configuration, state, or lock
-of the user running the tests, and it is only ever pointed at temporary trees.
+the streams, and ``sys.argv`` handling are the real ones; a run whose sweep must
+not depend on the host's disk makes the script's own call with the usage given.
+The child gets an environment built from nothing, so it reads no configuration,
+state, or lock of the user running the tests, and it is only ever pointed at
+temporary trees.
 """
 
 import os
@@ -16,6 +18,7 @@ import time
 import typing as typ
 from pathlib import Path
 
+import half_full_disk
 import pytest
 
 from rust_cleanup import CACHEDIR_TAG
@@ -31,18 +34,14 @@ _ATTEMPTS = 10
 # before a deletion.
 _INCOMPLETE = re.compile(r'"outcome": "uncertain"|"uncertain_inspections": [1-9]')
 
-# No host filesystem is this full, so a sweep stays in normal mode and its exit
-# status does not depend on how full the disk under the temporary tree is.
-_NEVER_UNDER_PRESSURE = (
-    "--pressure-enter-percent=99",
-    "--pressure-exit-percent=98",
-    "--critical-enter-percent=100",
-    "--critical-exit-percent=99",
-)
 
+def _run_command(
+    home: Path, *argv: str, half_full: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Run the command with a private home and XDG layout.
 
-def _run_command(home: Path, *argv: str) -> subprocess.CompletedProcess[str]:
-    """Run the installed console script with a private home and XDG layout.
+    It is the installed console script, or with ``half_full`` the same entry
+    point in a child that takes the disk to be half full.
 
     Returns
     -------
@@ -51,6 +50,7 @@ def _run_command(home: Path, *argv: str) -> subprocess.CompletedProcess[str]:
     """
     command = shutil.which("rust-cleanup", path=str(Path(sys.executable).parent))
     assert command is not None, "the rust-cleanup script is not installed"
+    start = [sys.executable, "-P", "-c", half_full_disk.PROGRAM]
     environment = {"PATH": "/usr/bin:/bin", "COLUMNS": "80", "HOME": str(home)}
     for variable, name in (
         ("XDG_CONFIG_HOME", "config"),
@@ -61,7 +61,7 @@ def _run_command(home: Path, *argv: str) -> subprocess.CompletedProcess[str]:
         (home / name).mkdir(parents=True, exist_ok=True)
         environment[variable] = str(home / name)
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the argument vector is the test's own.
-        [command, *argv],
+        [*(start if half_full else [command]), *argv],
         cwd=home.parent,
         env=environment,
         capture_output=True,
@@ -116,7 +116,7 @@ def run(tmp_path: Path) -> cabc.Callable[..., subprocess.CompletedProcess[str]]:
         _seed_workspace(tmp_path / name)
     home = tmp_path / "home"
 
-    def invoke(*argv: str) -> subprocess.CompletedProcess[str]:
+    def invoke(*argv: str, half_full: bool = False) -> subprocess.CompletedProcess[str]:
         """Run the command with ``argv``.
 
         Returns
@@ -124,7 +124,7 @@ def run(tmp_path: Path) -> cabc.Callable[..., subprocess.CompletedProcess[str]]:
         subprocess.CompletedProcess[str]
             The finished process.
         """
-        return _run_command(home, *argv)
+        return _run_command(home, *argv, half_full=half_full)
 
     return invoke
 
@@ -190,7 +190,7 @@ def test_a_dry_run_reports_both_roots_and_changes_neither(
     """A dry run exits 0, visits every path given, and alters nothing."""
     before = {name: _tree(tmp_path / name) for name in ("root", "other")}
 
-    done = run(*_NEVER_UNDER_PRESSURE, *argv)
+    done = run(*argv, half_full=True)
 
     assert done.returncode == 0, done.stderr
     for name in ("root", "other"):
@@ -219,7 +219,7 @@ def test_a_dry_run_keeps_a_target_the_same_command_would_delete(
     flags = ("--dry-run",) if dry_run else ()
 
     for _ in range(_ATTEMPTS):
-        done = run(*_NEVER_UNDER_PRESSURE, "--verbose", *flags, "root")
+        done = run("--verbose", *flags, "root", half_full=True)
         assert done.returncode == 0, done.stderr
         if not _INCOMPLETE.search(done.stderr):
             break
