@@ -8,6 +8,10 @@ No command calls this yet.
 
 The guarantee is A3's and no more: nothing excludes a process that takes no
 lock between a member's check and its unlink.
+
+A directory of the group that such a process moves during a removal, out of the
+target too, is followed, as members are unlinked by handle: only the group's own
+unchanged files go, but at the new place, and the list names the old path.
 """
 
 import errno
