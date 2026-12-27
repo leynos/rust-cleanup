@@ -347,7 +347,7 @@ def remove_group(
     try:
         _require(holds=checked.held.current())
         # A change above the members moves none of them, so it is asked here.
-        _require(holds=barred_above(checked.held, checked.group)[0] is None)
+        _require(holds=barred_above(checked.held, checked.group).reason is None)
         places = _places(checked, opened)
         groups = _link_groups(checked)
         _refuse_shared_fingerprint(checked, groups)
