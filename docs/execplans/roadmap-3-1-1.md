@@ -382,6 +382,7 @@ repeats on the whole target before and between groups.
 | link, other device, nested target root      | `revalidate`: members by the listing, above them by `barred`  |
 | unrecognized or ambiguous entry, orphan     | `revalidate`: it changes the members, roots, or digest        |
 | unsupported layout                          | `revalidate`: losing what makes a profile changes the listing |
+| nothing below a directory that is a profile | `barred_above`: the directory above a nested profile          |
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
 | not stale                                   | `revalidate`: last use and eligibility                        |
@@ -532,6 +533,18 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) Assessment of `EP-M2`: one interrupt during the release left
   locks open. `lease_lock.close_all` now closes the rest and then raises it,
   for every caller. A second interrupt can still leave some open.
+- (2026-12-27) Assessment of `EP-M3`, three repairs. Planning looks no deeper
+  than a profile, so the second look keeps a nested profile whose parent holds a
+  `.fingerprint` or a `build`: more than planning keeps, as Cargo puts neither
+  there otherwise. A container that was a directory at the look above the
+  members, and is not one at the listing, keeps the group. A differential test
+  changes a target after planning, row by row of the table above, and holds
+  that whatever the second look accepts a fresh walk lists with the same roots
+  and digest. `barred_above` moved to `group_surroundings`, as the relisting
+  module was full.
+- (2026-12-27) File count: `EP-M3` had 15 files besides this plan against a
+  limit of 13, within the 20% rule; the assessment's repair adds three
+  (`group_surroundings`, its differential test, and the repository layout).
 - (2026-12-27) Second assessment of `EP-M2`. An interrupt raised after a close
   had returned made the retry close that number again, which another file may
   have taken. `close_all` now notes each file before closing it, and leaves a

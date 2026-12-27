@@ -19,24 +19,16 @@ import typing as typ
 from pathlib import PurePosixPath
 
 from rust_cleanup import anchored, atime_mounts, lease_lock, mount_table
-from rust_cleanup.artefact_collect import CONTAINERS, HASHED, file_type
+from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import Member, is_artefact_eligible, path_order
 from rust_cleanup.artefact_kinds import unit_reason
-from rust_cleanup.artefact_manifest import (
-    Listing,
-    barred,
-    group_shape,
-    manifest_of,
-)
-from rust_cleanup.artefact_members import ROOT_MARKER, marks_a_target
-from rust_cleanup.artefact_vocabulary import (
-    CACHEDIR_TAG,
-    HOLDING_PREFIX,
-    GroupLayout,
-    PreservationReason,
-)
+from rust_cleanup.artefact_manifest import Listing, group_shape, manifest_of
+from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
+from rust_cleanup.group_surroundings import barred_above, record_of
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
     from rust_cleanup.artefact_contracts import ArtefactGroup
     from rust_cleanup.artefact_inventory import Invocation
     from rust_cleanup.profile_guard import HeldProfile
@@ -64,27 +56,6 @@ class CheckedGroup:
     held: HeldProfile
     listing: Listing
     links: tuple[tuple[str, ...], ...]
-
-
-def _record(path: str, status: os.stat_result) -> Member:
-    """Make the record planning would make of one entry.
-
-    Returns
-    -------
-    Member
-        Its path, type, identity, and access time.
-    """
-    return Member(
-        path,
-        file_type(status.st_mode),
-        status.st_dev,
-        status.st_ino,
-        status.st_size,
-        status.st_mtime_ns,
-        status.st_ctime_ns,
-        status.st_atime_ns,
-        status.st_nlink,
-    )
 
 
 def _names_below(held: HeldProfile, directory: str) -> frozenset[str]:
@@ -124,7 +95,11 @@ def _status_below(held: HeldProfile, path: str) -> os.stat_result:
         lease_lock.close_all(opened)
 
 
-def _root_names(held: HeldProfile, group: ArtefactGroup) -> tuple[str, ...]:
+def _root_names(
+    held: HeldProfile,
+    group: ArtefactGroup,
+    directories: cabc.Container[PurePosixPath],
+) -> tuple[str, ...]:
     """Find the top-level members a group has now, relative to the profile.
 
     A legacy group's are whatever carries its hash in the profile and its
@@ -135,6 +110,11 @@ def _root_names(held: HeldProfile, group: ArtefactGroup) -> tuple[str, ...]:
     -------
     tuple[str, ...]
         The paths, in no order.
+
+    Raises
+    ------
+    FileNotFoundError
+        If a container that was among ``directories`` is one no longer.
     """
     if group.layout is GroupLayout.PER_UNIT:
         prefix = f"{group.profile.as_posix()}/"
@@ -144,6 +124,8 @@ def _root_names(held: HeldProfile, group: ArtefactGroup) -> tuple[str, ...]:
         try:
             names = _names_below(held, container)
         except FileNotFoundError, NotADirectoryError:
+            if group.profile / container in directories:
+                raise FileNotFoundError(container) from None
             continue
         found.extend(
             f"{container}/{name}" if container else name
@@ -170,13 +152,17 @@ def _members_below(held: HeldProfile, root: str) -> list[Member]:
     while pending:
         path = pending.pop()
         status = _status_below(held, path)
-        found.append(_record(f"{prefix}/{path}", status))
+        found.append(record_of(f"{prefix}/{path}", status))
         if stat.S_ISDIR(status.st_mode) and status.st_dev == device:
             pending.extend(f"{path}/{name}" for name in _names_below(held, path))
     return found
 
 
-def relist(held: HeldProfile, group: ArtefactGroup) -> Listing:
+def relist(
+    held: HeldProfile,
+    group: ArtefactGroup,
+    directories: cabc.Container[PurePosixPath] = frozenset(),
+) -> Listing:
     """List a group again from the held profile.
 
     Parameters
@@ -185,6 +171,9 @@ def relist(held: HeldProfile, group: ArtefactGroup) -> Listing:
         The guard on the group's profile.
     group : ArtefactGroup
         What planning kept.
+    directories : collections.abc.Container[pathlib.PurePosixPath]
+        The directories seen above the members; a container among them must
+        still be one.
 
     Returns
     -------
@@ -197,7 +186,7 @@ def relist(held: HeldProfile, group: ArtefactGroup) -> Listing:
         If an entry cannot be read, or has gone since it was listed.
     """  # ruff: ignore[extraneous-docstring-exception] - the handle reads raise it.
     profile = group.profile.as_posix()
-    names = _root_names(held, group)
+    names = _root_names(held, group, directories)
     roots = tuple(sorted((f"{profile}/{name}" for name in names), key=path_order))
     members = tuple(member for name in names for member in _members_below(held, name))
     paths = (member.relative_path for member in members)
@@ -238,86 +227,6 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
     return None
 
 
-def barred_above(held: HeldProfile, group: ArtefactGroup) -> PreservationReason | None:
-    """Ask planning's question of every place a group's members can lie.
-
-    Each directory from below the target down to the roots, and each container
-    of a legacy profile, may have become a link, a mount, or a target of its
-    own, which no member's identity shows.
-
-    Parameters
-    ----------
-    held : HeldProfile
-        The guard on the group's profile.
-    group : ArtefactGroup
-        What planning kept.
-
-    Returns
-    -------
-    PreservationReason | None
-        The first reason found, from the top down.
-
-    Raises
-    ------
-    OSError
-        If a directory cannot be read.
-    """  # ruff: ignore[extraneous-docstring-exception] - the handle reads raise it.
-    above = {
-        parent
-        for root in group.roots
-        for parent in PurePosixPath(root).parents
-        if parent.parts
-    }
-    if group.layout is GroupLayout.LEGACY:
-        above |= {group.profile / name for name in CONTAINERS}
-    opened: list[int] = []
-    try:
-        top = anchored.open_directory(held.target, opened)
-        device = os.fstat(top).st_dev
-        for path in sorted(above, key=lambda path: path.parts):
-            parent = top
-            if path.parent.parts:
-                parent = anchored.open_below(top, path.parent, opened)
-            if path.name not in anchored.names_at(parent):
-                continue
-            status = anchored.stat_at(parent, path.name)
-            entry = _record(path.as_posix(), status)
-            if reason := barred(entry, device, marked=False):
-                return reason
-            if not stat.S_ISDIR(status.st_mode):
-                continue
-            inside = anchored.open_below(top, path, opened)
-            container = path.parent == group.profile and path.name in CONTAINERS
-            marked = _is_marked(inside, container=container)
-            if reason := barred(entry, device, marked=marked):
-                return reason
-        return None
-    finally:
-        lease_lock.close_all(opened)
-
-
-def _is_marked(directory: int, *, container: bool) -> bool:
-    """Ask planning's question of a directory's entries.
-
-    A directory above a profile, where Cargo writes its cache marker, is a
-    target of its own only with a root marker. A container is barred by any mark
-    that would keep a member. Only names that could be one are interrogated.
-
-    Returns
-    -------
-    bool
-        Whether an entry marks a target, or a removal from one.
-    """
-    names = anchored.names_at(directory)
-    if not container:
-        return ROOT_MARKER in names
-    return any(
-        marks_a_target(_record(name, anchored.stat_at(directory, name)))
-        for name in names
-        if name in {ROOT_MARKER, CACHEDIR_TAG} or name.startswith(HOLDING_PREFIX)
-    )
-
-
 def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationReason:
     """List a group again, if the profile is still fit to be read.
 
@@ -331,7 +240,9 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
     if reason := _mount_reason(held):
         return reason
     try:
-        return barred_above(held, group) or relist(held, group)
+        directories: dict[PurePosixPath, tuple[int, int]] = {}
+        reason = barred_above(held, group, directories)
+        return reason or relist(held, group, directories)
     except FileNotFoundError:
         return PreservationReason.REVALIDATION_CHANGED
     except OSError:
