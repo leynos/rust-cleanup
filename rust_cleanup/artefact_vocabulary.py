@@ -15,6 +15,8 @@ import typing as typ
 CONTAINERS = frozenset({".fingerprint", "build", "deps", "native"})
 SKIPPED = frozenset({"incremental", "examples", "doc"})
 HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
+# What a directory holds, one or the other, to be a profile.
+PROFILE_ENTRIES = (".fingerprint", "build")
 PROFILE_DEPTHS = (1, 2)
 # Cargo writes this marker only when it creates the target directory itself.
 CACHEDIR_TAG = "CACHEDIR.TAG"
@@ -27,6 +29,18 @@ class GroupLayout(enum.StrEnum):
 
     LEGACY = "legacy"
     PER_UNIT = "per-unit"
+
+
+def hash_of(name: str) -> str | None:
+    """Give the hash that joins an entry to its group.
+
+    Returns
+    -------
+    str | None
+        ``None`` for a name that carries none.
+    """
+    match = HASHED.fullmatch(name)
+    return match[1] if match else None
 
 
 class FileType(enum.StrEnum):

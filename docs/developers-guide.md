@@ -691,10 +691,21 @@ the guard share them.
 
 `rust_cleanup.group_relisting.revalidate` lists a planned group again through
 the held profile and answers `CheckedGroup`, or why to keep it. It opens no
-file, so it renews no file's access time. It takes the directories that date a
-group from `artefact_manifest.group_shape`; planning records them as it groups,
-and `tests/test_group_relisting.py` holds that an unchanged group is listed as
-planning listed it.
+artefact file, so it renews no file's access time; its mount check does read
+`/proc/self/mountinfo`. It takes the directories that date a group from
+`artefact_manifest.group_shape`; planning records them as it groups, and
+`tests/test_group_relisting.py` holds that an unchanged group is listed as
+planning listed it. What it then decides is
+`artefact_manifest.revalidation_verdict`, which takes the group, the listing,
+the profile's device, and the invocation, reads nothing, and answers why to
+keep the group, or the listing's manifest.
+
+The second look keeps no copy of a rule planning has. Both take the container
+names and `hash_of` from `artefact_vocabulary`, the names that make a profile
+from `PROFILE_ENTRIES` there, and `ABOVE_MARKS` and `may_mark_a_target` from
+`artefact_members`. The second look asks less on purpose in one place: any
+entry of a profile's name keeps a group below it, where planning also asks what
+is under it. `tests/test_group_rules.py` holds that the two agree.
 
 Two rules are asked about what is not a member.
 `artefact_manifest.barred(entry, device, marked=...)` is the one rule for a

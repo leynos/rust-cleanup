@@ -14,6 +14,7 @@ from unittest import mock
 import pytest
 import relisting_support as planning
 
+from rust_cleanup import group_relisting
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_relisting import CheckedGroup
@@ -222,17 +223,36 @@ def test_a_read_of_a_fingerprint_file_keeps_the_group(
     assert answer == Reason.REVALIDATION_CHANGED, answer
 
 
+@pytest.mark.parametrize("read", ["listdir", "fstat"])
 def test_a_profile_that_cannot_be_read_is_unavailable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read: str
 ) -> None:
-    """The guard raises what it cannot read, which confirms nothing."""
+    """In the listing, or at the last read after it, which confirms nothing."""
     target = tmp_path / "target"
     planning.write_unit(target, GroupLayout.LEGACY)
     (group,) = planning.planned(target, planning.invocation())
+    listing = group_relisting.relist
+    unreadable = mock.Mock(side_effect=OSError(errno.EIO, "unreadable"))
 
-    with planning.guarded(group) as held:
-        unreadable = OSError(errno.EIO, "unreadable")
-        monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=unreadable))
+    # Undone before the runner reads its own captured output.
+    with monkeypatch.context() as patch, planning.guarded(group) as held:
+
+        def then_unreadable(*asked: typ.Any) -> object:  # ruff: ignore[any-type] - relist's.
+            """List, and fail every later ``fstat``.
+
+            Returns
+            -------
+            object
+                What the listing gives.
+            """
+            found = listing(*asked)
+            patch.setattr(os, "fstat", unreadable)
+            return found
+
+        if read == "fstat":
+            patch.setattr(group_relisting, "relist", then_unreadable)
+        else:
+            patch.setattr(os, "listdir", unreadable)
         answer = planning.revalidate(held, group, planning.invocation())
 
     assert answer == Reason.INVENTORY_UNAVAILABLE, answer

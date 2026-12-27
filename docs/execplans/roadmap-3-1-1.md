@@ -606,6 +606,13 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   `.cargo-build-lock` before `.cargo-lock`; the conditional lock is now made as
   the second required one is taken, so that a look between the two would miss
   it.
+- (2026-12-27) Sixth assessment of `EP-M3`. The verdict on a fresh listing is a
+  pure function, `revalidation_verdict`; it answers the manifest where nothing
+  keeps the group, so that the listing is reduced once. The second look takes
+  planning's rules from the domain and keeps no copy. The read of the profile's
+  device moved inside the handler, where a failure is `inventory-unavailable`;
+  nothing else behaves differently. Declined: injecting the mount table and the
+  `/proc/self/fd` read.
 
 ## Outcomes & retrospective
 

@@ -2,7 +2,7 @@
 
 A group's members show nothing of what has happened above them, so the second
 look and the remover ask here. Names are read through held handles, following
-no link; no file is opened.
+no link; no artefact file is opened.
 """
 
 import dataclasses
@@ -15,11 +15,14 @@ from rust_cleanup import anchored, lease_lock
 from rust_cleanup.artefact_collect import file_type
 from rust_cleanup.artefact_contracts import Member
 from rust_cleanup.artefact_manifest import barred
-from rust_cleanup.artefact_members import ROOT_MARKER, marks_a_target
+from rust_cleanup.artefact_members import (
+    ABOVE_MARKS,
+    marks_a_target,
+    may_mark_a_target,
+)
 from rust_cleanup.artefact_vocabulary import (
-    CACHEDIR_TAG,
     CONTAINERS,
-    HOLDING_PREFIX,
+    PROFILE_ENTRIES,
     GroupLayout,
     PreservationReason,
 )
@@ -29,9 +32,6 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
     from rust_cleanup.profile_guard import HeldProfile
-
-# What makes a directory a profile, or may: planning then looks no deeper.
-_LAYOUT = frozenset({".fingerprint", "build"})
 
 
 def record_of(path: str, status: os.stat_result) -> Member:
@@ -164,7 +164,9 @@ def _asked(
     # What is recorded is the directory whose marks are asked.
     status = os.fstat(inside)
     entry = record_of(path.as_posix(), status)
-    if path == group.profile.parent and _LAYOUT & anchored.names_at(inside):
+    # Deliberately shallower than planning, which asks what is under them.
+    above = path == group.profile.parent
+    if above and not anchored.names_at(inside).isdisjoint(PROFILE_ENTRIES):
         return PreservationReason.REVALIDATION_CHANGED, None
     container = path.parent == group.profile and path.name in CONTAINERS
     marked = _marked_container if container else _marked_above
@@ -182,7 +184,7 @@ def _marked_above(directory: int) -> bool:
     bool
         Whether it holds a root marker.
     """
-    return ROOT_MARKER in anchored.names_at(directory)
+    return not anchored.names_at(directory).isdisjoint(ABOVE_MARKS)
 
 
 def _marked_container(directory: int) -> bool:
@@ -199,5 +201,5 @@ def _marked_container(directory: int) -> bool:
     return any(
         marks_a_target(record_of(name, anchored.stat_at(directory, name)))
         for name in anchored.names_at(directory)
-        if name in {ROOT_MARKER, CACHEDIR_TAG} or name.startswith(HOLDING_PREFIX)
+        if may_mark_a_target(name)
     )

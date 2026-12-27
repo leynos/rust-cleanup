@@ -19,7 +19,13 @@ import os
 import struct
 import typing as typ
 
-from rust_cleanup.artefact_contracts import UseEvidence, path_order
+from rust_cleanup.artefact_contracts import (
+    UseEvidence,
+    is_artefact_eligible,
+    path_order,
+)
+from rust_cleanup.artefact_kinds import unit_reason
+from rust_cleanup.artefact_members import member_reason
 from rust_cleanup.artefact_vocabulary import (
     FileType,
     GroupLayout,
@@ -29,7 +35,12 @@ from rust_cleanup.artefact_vocabulary import (
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.artefact_contracts import Member, PreservedEntry
+    from rust_cleanup.artefact_contracts import (
+        ArtefactGroup,
+        Member,
+        PreservedEntry,
+    )
+    from rust_cleanup.artefact_inventory import Invocation
 
 _TAG = b"rust-cleanup-manifest-v1\x00"
 _COUNT = struct.Struct(">Q")
@@ -293,3 +304,37 @@ def barred(member: Member, device: int, *, marked: bool) -> PreservationReason |
     if member.device != device:
         return PreservationReason.MEMBER_OTHER_DEVICE
     return PreservationReason.NESTED_TARGET_ROOT if marked else None
+
+
+def revalidation_verdict(
+    group: ArtefactGroup, listing: Listing, device: int, invocation: Invocation
+) -> Manifest | PreservationReason:
+    """Say whether a fresh listing still is what planning kept.
+
+    Parameters
+    ----------
+    group : ArtefactGroup
+        What planning kept.
+    listing : Listing
+        The group as it is now.
+    device : int
+        The device of its profile.
+    invocation : Invocation
+        The time and age limit the group was selected by.
+
+    Returns
+    -------
+    Manifest | PreservationReason
+        Why to keep the group, or the listing's manifest if nothing does.
+    """
+    if listing.roots != group.roots:
+        return PreservationReason.REVALIDATION_CHANGED
+    manifest = manifest_of(listing)
+    seen = (manifest.digest, manifest.use.last_used)
+    if seen != (group.digest, group.last_used) or not is_artefact_eligible(
+        manifest.use, invocation.now, invocation.policy
+    ):
+        return PreservationReason.REVALIDATION_CHANGED
+    tops = [m for m in listing.members if m.relative_path in listing.roots]
+    reason = member_reason(device, tops, listing.members) or unit_reason(listing)
+    return reason or manifest
