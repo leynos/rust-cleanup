@@ -156,10 +156,12 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 `--hypothesis-profile` replaces the profile, deadline and all. pytest's time
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
-No test may depend on how full the machine's filesystem is, unless that is its
-subject. A test that sweeps replaces `sweep.usage_percent` with a fixed value:
-in process by patching it, and for a run of the command in the child's own
-start, before it calls the command's entry point.
+No test may depend on how full the machine's filesystem is, or on which
+processes are running on it, unless that is its subject. A test that sweeps in
+process replaces `sweep.usage_percent` with a fixed value and, where the result
+depends on it, supplies the build detector. A test that asserts what a run of
+the command does starts it through `tests/fixed_host.py`, which gives the child
+both before it calls the command's entry point.
 
 ## Command-line parser
 

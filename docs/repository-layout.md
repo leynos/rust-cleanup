@@ -67,9 +67,9 @@ names), and `tests/baseline_share.py` (the run-unit share of a target);
 record's writes and the access-time observation.
 `tests/test_baseline_share_properties.py` checks the run-unit share over
 generated targets, and `tests/test_cargo_removal_properties.py` checks that
-removing a unit whole takes that unit and nothing else.
-`tests/half_full_disk.py` starts the command in a child that is told how full
-the disk is, for tests that sweep for real.
+removing a unit whole takes that unit and nothing else. `tests/fixed_host.py`
+starts the command in a child that is given the disk's usage and the process
+inspection, for tests that assert what a run does.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
 template for opt-in host acceptance tests. `examples/systemd/` contains
 copyable user service and timer units based on the dev-env-rocky deployment;
