@@ -1217,9 +1217,11 @@ never holds two partial-cleanup build-tree leases at once.
 Known limit of the process checks (2026-12-26). A Cargo whose lock files were
 removed under it, as by `cargo clean`, is not stopped by the guard, and only
 looking at processes can find it. Started elsewhere with `--manifest-path=` or
-a relative `--manifest-path`, it is seen by neither check between running a
-compiler and running a program of the profile. ADR 001 A3's promise then
-applies: a later build recovers.
+a relative `--manifest-path`, neither check sees it while it runs no program
+from the target and nothing that names the workspace or the target, as a
+compiler does. A program of any profile is seen, so a build for a triple, whose
+build script is the host's, is too. ADR 001 A3's promise applies to the rest: a
+later build recovers.
 
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's

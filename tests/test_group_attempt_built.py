@@ -148,20 +148,50 @@ def test_a_mount_that_stopped_recording_use_stops_the_target(
     assert not reached, "removal was reached"
 
 
-def test_a_program_running_from_the_profile_stops_it(built: ArtefactGroup) -> None:
-    """The production check of running programs, on a real process."""
-    program = built.target / "debug" / "program"
+def _while_running(
+    program: Path, group: ArtefactGroup, reached: list[object]
+) -> tuple[Reason | None, Stops]:
+    """Attempt a group while a program runs from the path given.
+
+    Returns
+    -------
+    tuple[PreservationReason | None, Stops]
+        What the attempt gave.
+    """
+    program.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(shutil.which("sleep") or "/bin/sleep", program)
     program.chmod(0o700)
-    reached: list[object] = []
-
     with subprocess.Popen([program, "60"]) as process:  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed path.
         try:
-            found = _attempt(built, reached)
+            return _attempt(group, reached)
         finally:
             process.kill()
 
-    assert found == (Reason.ACTIVE_BUILD, Stops.PROFILE), "the program was unseen"
+
+def test_a_program_running_from_the_profile_stops_the_target(
+    built: ArtefactGroup,
+) -> None:
+    """The production check of running programs, on a real process."""
+    reached: list[object] = []
+
+    found = _while_running(built.target / "debug/program", built, reached)
+
+    assert found == (Reason.ACTIVE_BUILD, Stops.TARGET), "the program was unseen"
+    assert not reached, "removal was reached"
+
+
+def test_a_cross_builds_script_keeps_the_triples_profile(tmp_path: Path) -> None:
+    """A build for a triple runs its build script from the host's profile."""
+    target, triple = tmp_path / "target", "riscv64gc-unknown-linux-gnu"
+    planning.write_unit(target, GroupLayout.LEGACY, f"{triple}/debug")
+    (group,) = planning.planned(target, planning.invocation())
+    script = target / f"debug/build/p-{planning.HASH}/build-script-build"
+    reached: list[object] = []
+
+    found = _while_running(script, group, reached)
+
+    assert group.profile.as_posix() == f"{triple}/debug", "another profile"
+    assert found == (Reason.ACTIVE_BUILD, Stops.TARGET), "the script was unseen"
     assert not reached, "removal was reached"
 
 

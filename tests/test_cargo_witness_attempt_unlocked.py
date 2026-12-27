@@ -2,7 +2,9 @@
 
 ``cargo clean`` and a second build leave a first ``cargo build``, held in its
 build script, with locks on unlinked files: the guard is then acquired. Only
-looking at processes can see it, however it was started. Set
+looking at processes can see it, however it was started. A build for a triple
+runs its build script from ``debug`` and writes to ``<triple>/debug``; the
+host's own triple gives that layout with no other standard library. Set
 ``RUST_CLEANUP_CARGO_WITNESS`` to run these; see the developers' guide.
 """
 
@@ -17,9 +19,12 @@ from attempt_support import Disturbed, attempt
 
 from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.group_attempt import Stops
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
+
+    from rust_cleanup.artefact_contracts import ArtefactGroup
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
 
@@ -46,15 +51,25 @@ _WAYS = {
 }
 
 
-def _start(crate: support.Crate, way: str, elsewhere: Path) -> subprocess.Popen[bytes]:
-    """Start a build of the crate in one of the ways.
+class _Build(typ.NamedTuple):
+    """How a case builds, and the profile whose group it attempts."""
+
+    way: str
+    triple: tuple[str, ...]
+    profile: str
+
+
+def _start(
+    crate: support.Crate, build: _Build, elsewhere: Path
+) -> subprocess.Popen[bytes]:
+    """Start a build of the crate in one of the ways, for a triple if given.
 
     Returns
     -------
     subprocess.Popen[bytes]
         The Cargo that will lose its locks.
     """
-    place, options = _WAYS[way]
+    place, options = _WAYS[build.way]
     manifest = crate.path / "Cargo.toml"
     words = {
         "manifest": manifest,
@@ -62,8 +77,8 @@ def _start(crate: support.Crate, way: str, elsewhere: Path) -> subprocess.Popen[
         "target": crate.path / "target",
     }
     if place == "crate":
-        return crate.start(["build"])
-    arguments = [str(crate.toolchain.cargo), "build", "--offline"]
+        return crate.start(["build", *build.triple])
+    arguments = [str(crate.toolchain.cargo), "build", "--offline", *build.triple]
     arguments += [option.format_map(words) for option in options]
     return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - resolved cargo, no shell.
         arguments,
@@ -73,32 +88,67 @@ def _start(crate: support.Crate, way: str, elsewhere: Path) -> subprocess.Popen[
     )
 
 
+def _group(target: Path, profile: str) -> ArtefactGroup:
+    """Plan the target and keep the group of one profile.
+
+    Returns
+    -------
+    ArtefactGroup
+        The first group there.
+    """
+    found = planning.planned(target, planning.invocation())
+    return next(group for group in found if group.profile.as_posix() == profile)
+
+
+def _wait_for_gate(first: subprocess.Popen[bytes], gate: Path) -> None:
+    """Wait until the first build script is held."""
+    end = time.monotonic() + support.DEADLINE_SECONDS
+    while not gate.with_name(f"{gate.name}.in").exists():
+        assert first.poll() is None, "the first Cargo ended before its gate"
+        assert time.monotonic() < end, "no gate"
+        time.sleep(0.02)
+
+
+def _build(case: str, host: str) -> _Build:
+    """Read a case's name.
+
+    Returns
+    -------
+    _Build
+        For the host's triple if the name ends in ``-cross``.
+    """
+    way = case.removesuffix("-cross")
+    if way == case:
+        return _Build(way, (), "debug")
+    return _Build(way, ("--target", host), f"{host}/debug")
+
+
+# The detector does not see a joined manifest path: only the program does.
+_CASES = (*_WAYS, "joined-manifest-cross")
+
+
 @support.ROWS
-@pytest.mark.parametrize("way", _WAYS)
+@pytest.mark.parametrize("case", _CASES)
 def test_an_unlocked_cargo_keeps_the_profile(
-    row: dict, way: str, tmp_path: Path
+    row: dict, case: str, tmp_path: Path
 ) -> None:
     """``INV-unlocked``; once it has gone, the same attempt reaches removal."""
     gate, elsewhere = tmp_path / "gate", tmp_path / "elsewhere"
     elsewhere.mkdir()
     with support.probe_crate(support.require(row["cargo"])) as crate:
         (crate.path / "build.rs").write_text(_BUILD_RS.format(gate=gate), "utf-8")
-        first = _start(crate, way, elsewhere)
+        build = _build(case, crate.toolchain.host)
+        first = _start(crate, build, elsewhere)
         try:
-            end = time.monotonic() + support.DEADLINE_SECONDS
-            while not gate.with_name("gate.in").exists():
-                assert first.poll() is None, "the first Cargo ended before its gate"
-                assert time.monotonic() < end, "no gate"
-                time.sleep(0.02)
+            _wait_for_gate(first, gate)
             crate.cargo("clean")
-            crate.cargo("build")
-            if way == "deleted-directory":
+            crate.cargo("build", *build.triple)
+            if build.way == "deleted-directory":
                 elsewhere.rmdir()
             target = crate.path / "target"
-            group = planning.planned(target, planning.invocation())[0]
             reached: list[object] = []
             while_alive = attempt(
-                group,
+                _group(target, build.profile),
                 reached,
                 Disturbed(
                     detect=lambda path: ProcActiveBuildDetector.snapshot().detect(path)
@@ -109,10 +159,11 @@ def test_an_unlocked_cargo_keeps_the_profile(
             gate.touch()
             first.wait(timeout=support.DEADLINE_SECONDS)
         after: list[object] = []
-        crate.cargo("build")
-        group = planning.planned(target, planning.invocation())[0]
-        attempt(group, after)
+        crate.cargo("build", *build.triple)
+        attempt(_group(target, build.profile), after)
 
-    assert while_alive[0] is Reason.ACTIVE_BUILD, support.advice(row["cargo"])
+    assert while_alive == (Reason.ACTIVE_BUILD, Stops.TARGET), support.advice(
+        row["cargo"]
+    )
     assert not reached, "removal was reached under a live Cargo"
     assert len(after) == 1, "the control never reached removal"

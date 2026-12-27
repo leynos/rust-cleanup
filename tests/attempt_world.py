@@ -47,13 +47,15 @@ class World:
     checked: Reason | None = None
     locks_current: bool = True
     seconds: float = 0.0
+    inspect_seconds: float = 0.0
     removes: tuple[PurePosixPath, ...] = (FIRST, SECOND)
     ending: Reason | BaseException | None = None
     calls: list[str] = dataclasses.field(default_factory=list)
     records: list[GroupDisposition] = dataclasses.field(default_factory=list)
+    asked: dict[str, tuple[object, ...]] = dataclasses.field(default_factory=dict)
 
     def said[Answer](self, name: str, answer: Answer) -> cabc.Callable[..., Answer]:
-        """Make a port that notes its call and gives a fixed answer.
+        """Make a port that notes its call and arguments, with a fixed answer.
 
         Returns
         -------
@@ -61,7 +63,7 @@ class World:
             The port.
         """
 
-        def port(*_arguments: object) -> Answer:
+        def port(*arguments: object) -> Answer:
             """Note the call.
 
             Returns
@@ -70,6 +72,7 @@ class World:
                 The fixed answer.
             """
             self.calls.append(name)
+            self.asked[name] = arguments
             return answer
 
         return port
@@ -101,7 +104,7 @@ class World:
         Returns
         -------
         AttemptPorts
-            With a clock that revalidation moves on.
+            With a clock that inspection and revalidation move on.
         """
         now = [0.0]
         found = MountClass(AtimeClass.COALESCED, self.atime)
@@ -134,8 +137,21 @@ class World:
                 raise self.ending
             return self.ending
 
+        inspect = self.said("inspect", self.build)
+
+        def detect(directory: Path) -> BuildStatus:
+            """Take the time set for the inspection, and answer as set.
+
+            Returns
+            -------
+            BuildStatus
+                As set.
+            """
+            now[0] += self.inspect_seconds
+            return inspect(directory)
+
         checks = DeletionChecks(
-            detector_factory=lambda: stub(detect=self.said("inspect", self.build)),
+            detector_factory=lambda: stub(detect=detect),
             lock_probe=typ.cast("typ.Any", None),
             path_identity=self.said("identity", self.identity),
             activity_getter=typ.cast("typ.Any", None),

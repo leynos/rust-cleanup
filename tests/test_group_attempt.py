@@ -4,11 +4,13 @@ Every expected value is written by hand from Table 2 of the 3.1.2 plan.
 """
 
 import dataclasses
+import errno
 import typing as typ
 
 import pytest
 from attempt_world import FIRST, IDENTITY, PROFILE, SECOND, World
 
+from rust_cleanup import anchored
 from rust_cleanup.artefact_contracts import ArtefactGroup, GroupDisposition
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import GroupState as State
@@ -128,13 +130,19 @@ BEFORE_REMOVAL: dict[str, tuple[dict[str, typ.Any], Reason, Stops]] = {
         Reason.ACTIVE_BUILD,
         Stops.TARGET,
     ),
-    "program-running": ({"running": True}, Reason.ACTIVE_BUILD, Stops.PROFILE),
+    "program-running": ({"running": True}, Reason.ACTIVE_BUILD, Stops.TARGET),
     "locks-changed": (
         {"checked": Reason.REVALIDATION_CHANGED, "locks_current": False},
         Reason.REVALIDATION_CHANGED,
         Stops.PROFILE,
     ),
     "too-slow": ({"seconds": 5.5}, Reason.BATCH_HOLD_TIME, Stops.PROFILE),
+    # The hold runs from the guard's acquisition, not from the second listing.
+    "slow-inspection": (
+        {"inspect_seconds": 5.5},
+        Reason.BATCH_HOLD_TIME,
+        Stops.PROFILE,
+    ),
 }
 
 
@@ -234,6 +242,41 @@ def test_the_order_of_one_attempt(tmp_path: Path) -> None:
     assert world.calls == ORDER, "asked in another order"
 
 
+def test_what_each_look_is_asked_of(tmp_path: Path) -> None:
+    """Processes and programs of the whole target, access times of the profile."""
+    world = World(tmp_path)
+
+    _attempt(world)
+
+    asked = {name: world.asked[name] for name in ("inspect", "running", "atime")}
+    assert asked == {
+        "inspect": (tmp_path,),
+        "running": (tmp_path,),
+        "atime": (tmp_path / "debug",),
+    }, "asked of another directory"
+
+
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        (State.PRESERVED, Reason.BATCH_GROUP_CAP),
+        (State.COMPLETED, None),
+        (State.FAILED, Reason.REMOVAL_FAILED),
+    ],
+)
+def test_only_a_planned_group_is_attempted(
+    state: State, reason: Reason | None, tmp_path: Path
+) -> None:
+    """Anything else is refused before a port is asked, and records nothing."""
+    world = World(tmp_path)
+    disposition = dataclasses.replace(_planned(tmp_path), state=state, reason=reason)
+
+    with pytest.raises(ValueError, match="planned"):
+        attempt_group(disposition, IDENTITY, world.ports())
+
+    assert (world.calls, world.records) == ([], []), "something was asked"
+
+
 # Names listed by the remover, those really gone, and what may be recorded: a
 # record with members is ``failed``, one without is ``preserved``.
 INTERRUPTED = [
@@ -312,3 +355,28 @@ def test_a_later_attempt_counts_only_what_it_removed(tmp_path: Path) -> None:
 
     assert _attempt(halfway) == _failed(Reason.REMOVAL_FAILED), "not failed"
     assert _attempt(later)[2] == (SECOND,), "an earlier attempt's entry was counted"
+
+
+def test_an_entry_that_cannot_be_told_is_not_called_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An interrupt is followed by a look at the last name that fails."""
+    world = World(tmp_path, ending=KeyboardInterrupt())
+
+    def unreadable(*_arguments: object) -> int:
+        """Fail as a directory on a failing disk does.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        raise OSError(errno.EIO, "input/output error")
+
+    monkeypatch.setattr(anchored, "open_below", unreadable)
+
+    with pytest.raises(KeyboardInterrupt):
+        attempt_group(_planned(tmp_path), IDENTITY, world.ports())
+
+    [record] = world.records
+    assert record.completed_members == (FIRST,), "called gone without knowing"

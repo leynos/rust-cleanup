@@ -9,7 +9,9 @@ Design §§11.4 to 11.6 describe the checks. No command calls this yet.
 The order is fixed. The target's identity, scope, evidence and mount, and the
 access-time class of the profile's mount, are asked before the guard, so that
 no build waits for them. Under it come a fresh process inspection, the running
-programs of the profile, the second listing, the time spent, and the removal.
+programs of the target, the second listing, the time spent, and the removal.
+The programs of the whole target are asked about because a build for a triple
+runs its build script from ``debug`` while it writes ``<triple>/debug``.
 A target exchanged between the first questions and the guard is left to the
 second listing, which compares every member's device and inode.
 
@@ -176,8 +178,9 @@ def _checked(
     # A Cargo whose lock files were removed holds no lock the guard can see.
     if ports.checks.detector_factory().detect(group.target) is not BuildStatus.FREE:
         return PreservationReason.ACTIVE_BUILD, Stops.TARGET
-    if ports.running(group.target / group.profile):
-        return PreservationReason.ACTIVE_BUILD, Stops.PROFILE
+    # Nor need its program lie in the profile: a build script is the host's.
+    if ports.running(group.target):
+        return PreservationReason.ACTIVE_BUILD, Stops.TARGET
     checked = ports.revalidate(held, group, ports.invocation)
     if isinstance(checked, PreservationReason):
         # A mount or changed locks are the profile's trouble, not the group's.
@@ -249,6 +252,9 @@ def attempt_group(
     """Attempt one planned group and record what became of it.
 
     The caller must hold the unit's lease and have applied the whole-target veto.
+    One record is made however an attempt ends, save that a second interrupt
+    while the first is recorded, or one between the last check and the record,
+    leaves none.
 
     Parameters
     ----------
@@ -266,9 +272,14 @@ def attempt_group(
 
     Raises
     ------
+    ValueError
+        If the group's state is not ``planned``; nothing is asked or recorded.
     BaseException
         Whatever a port raised, an interrupt included, once the record is made.
     """  # ruff: ignore[extraneous-docstring-exception] - the ports raise it.
+    if planned.state is not GroupState.PLANNED:
+        msg = f"only a planned group is attempted, not a {planned.state} one"
+        raise ValueError(msg)
     completed: list[PurePosixPath] = []
     try:
         attempt = _attempted(planned, identity, ports, completed)

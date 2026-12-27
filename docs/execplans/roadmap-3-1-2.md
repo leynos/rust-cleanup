@@ -88,7 +88,7 @@ for them. Steps 6 to 10 run under it.
    asked of a new classifier;
 5. take the profile guard, without waiting;
 6. a fresh process inspection of the target;
-7. running programs of the profile (Q4);
+7. running programs of the target (Q4, amended 2026-12-27);
 8. `revalidate`: the group listed again, its digest and last use equal to the
    plan's, still old enough, an eligible kind, no mount in the profile;
 9. the time spent so far (Q3);
@@ -126,13 +126,25 @@ come after the guard is held. Probed on 1.101.0 for how that Cargo was started
 | elsewhere, `--target-dir=` the project's | active    | yes    |
 
 *Table 1: What answers for an unlocked Cargo held in its build script. "Yes":
-the build script runs from the profile, so step 7 finds it.*
+the build script runs from below the target, so step 7 finds it.*
 
-Where step 6 says free, step 7 answers only while that Cargo runs a program
-from the profile; while it runs `rustc`, step 6 sees the compiler's working
-directory. Between the two jobs neither sees it. That Cargo takes, in effect,
-no lock, so ADR 001 A3's promise is what bounds the harm: a later build
-recovers.
+**Step 7 asks of the whole target** (2026-12-27, after an independent review).
+A build for a triple runs its build script from `debug` while it writes
+`<triple>/debug`. Asked of the profile, step 7 missed it: with real Cargo
+1.100.1, started with a joined manifest path and `--target`, a unit of
+`<triple>/debug` was removed under it. The real-Cargo witness has such a case
+for the host's own triple, and `test_group_attempt_built.py` one that needs no
+Cargo.
+
+**What `INV-unlocked` does not cover.** Neither step sees an unlocked Cargo
+that the detector cannot place, at a moment when no program of the target runs.
+Probed on 1.100.1 (2026-12-27, `uncovered_probe.py` in the scratch directory),
+the first Cargo started elsewhere with a joined manifest path. Held inside
+`rustc`, it was seen through the compiler, with the target inside the workspace
+and outside it. Held while its only other process had `/` for a working
+directory and named neither workspace nor target, it was not, and a unit was
+removed under it. That Cargo takes, in effect, no lock, so ADR 001 A3's promise
+is what bounds the harm: the probe's later build succeeded.
 
 The whole-target checks of the Cargo lock probe and of target-wide activity are
 **not** run. The probe would see our own lock. The target's newest modification
@@ -169,7 +181,7 @@ the whole target. The batch (3.2.1) obeys it.
 | the target's identity, scope, evidence, or mount            | `preserved` | the target            |
 | the access-time class, asked afresh, is not usable          | `preserved` | the target            |
 | build inspection says active or uncertain                   | `preserved` | the target            |
-| a running program lies under the profile                    | `preserved` | the profile           |
+| a running program lies under the target                     | `preserved` | the target            |
 | step 9: checks and listing took too long, `batch-hold-time` | `preserved` | the profile           |
 | `remove_group` gives a reason and has removed nothing       | `preserved` | the profile           |
 | it gives a reason after a removal, `removal-failed` too     | `failed`    | the profile           |
@@ -181,16 +193,25 @@ waits or retries. A guard's answer is the profile's: a running build is about
 to use these groups, and A3 ends work there.*
 
 Where the profile or the target stops, its groups not attempted are recorded
-`preserved` with the reason that stopped it. A profile whose checks and listing
-take longer than `BATCH_MAX_HOLD_SECONDS` is therefore kept, after holding its
-locks once, and is reported as `batch-hold-time`; without the stop it would
-hold them that long for every group and remove nothing.
+`preserved` with the reason that stopped it. Some troubles of a whole profile
+stop nothing: a target's marker in a shared directory, or a mount table that
+cannot be read, reaches `revalidate` with the locks current. Each later group
+is then refused again, and a batch may pay a guard for each.
+
+`attempt_group` refuses a disposition whose state is not `planned` with
+`ValueError`, before anything is asked. A group that the batch cap withheld has
+to be planned again before it can be attempted. A profile whose checks and
+listing take longer than `BATCH_MAX_HOLD_SECONDS` is therefore kept, after
+holding its locks once, and is reported as `batch-hold-time`; without the stop
+it would hold them that long for every group and remove nothing.
 
 An interrupt or unexpected exception is never swallowed, but partial work is
 reported first (the `cancelled-batch` contract case): the attempt hands its
 record to `ports.record` on the way out and the exception propagates. Every
-attempt records exactly once, with `cancelled` for an interrupt and
-`removal-failed` for anything else.
+attempt records once, with `cancelled` for an interrupt and `removal-failed`
+for anything else. Two moments are not covered, and leave no record: a second
+interrupt while the first is being recorded, and one between the last check and
+the call that records. Closing either would risk two records.
 
 **The list of removed members.** The attempt owns it and passes it to
 `remove_group`, which appends a name, removes it, and only then takes the next;
@@ -206,7 +227,7 @@ a confirmed member remains in the list, and `preserved` otherwise.
 
 A `cargo` started while we hold the guard waits for it. The bound is one group
 attempt: the next attempt takes the guard again, sees the waiting `cargo` in
-its inspection, and stops the profile. An attempt has no deadline once it has
+its inspection, and stops the target. An attempt has no deadline once it has
 unlinked, because abandoning it leaves a part-removed group (design §11.6).
 Before its first unlink it may be abandoned freely (step 9).
 
@@ -281,7 +302,9 @@ age limit less one day: Cargo read the fingerprints when it built, which under
 `stale_after = "1d"` that margin can be nothing.** Step 7 closes the common
 case.
 
-**Step 7.** `runs_within(directory, proc_root)` takes a directory and no
+**Step 7.** The attempt asks it of the target, so that a long-running program
+from any profile keeps every profile (2026-12-27; it keeps more, and that is
+accepted). `runs_within(directory, proc_root)` takes a directory and no
 artefact type, so that whole-target removal can use it later. It is true when a
 process's executable lies below the directory, compared by whole path
 components, so `debug-old` is not below `debug`. After an unlink the link reads
@@ -300,11 +323,12 @@ Limits, stated in A5 and later the users' guide: a process of any user that
 refuses and names itself relatively or falsely; one whose first argument is
 refused too, as under `hidepid=1`, where counting it would keep every directory
 for ever; one the table does not show, as under `hidepid=2` or 4; one in
-another mount namespace, which shows its own path; a program started after the
-check, since `exec` takes no lock; a script or a program elsewhere that only
-reads or loads files here; a hard link run from outside; and a process whose
-first thread has exited while others run. Any user can keep a directory by
-naming a process after it, which loses nothing.
+another mount namespace, which shows its own path; a program run through a bind
+mount, which shows another path; a program started after the check, since
+`exec` takes no lock; a script or a program elsewhere that only reads or loads
+files here; a hard link run from outside; and a process whose first thread has
+exited while others run. Any user can keep a directory by naming a process
+after it, which loses nothing.
 
 Cost measured on 2026-12-26 (load average 66, 32 CPUs, about 430 processes):
 reading every link takes 0.02 s at the median and 0.04 s at worst; the build
@@ -507,6 +531,15 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   target in unit". ADR 001 takes the lease once a batch, outside the guard, and
   gives it to 3.2.1 and 4.1.1; `attempt_group` says what its caller owes.
 
+- 2026-12-27, the desk, on the independent review of 3.1.2. Step 7 asks of the
+  target and stops the target. The inspections' arguments, the untellable
+  entry, and the start of the hold time each have a test that the reviewer's
+  fault fails; the access-time class is still asked of the profile. A
+  disposition that is not `planned` is refused. The two moments without a
+  record are stated, not closed. A profile's trouble that stops nothing stays
+  as it is. The production limit of `EP-M2` rose by 20 lines, to 410; the two
+  modules are 400.
+
 ## Outcomes & retrospective
 
 2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
@@ -623,23 +656,23 @@ from the code under test. Every claim that something survives has a planted
 fault that removes it, and every claim that something is refused has a control
 in the same test where it is allowed.
 
-| Invariant       | Claim                                                                                                                                                   | Planted fault                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                              | Skip each step 1 to 4, 6 to 9, in turn.                       |
-| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                              | Compare the digest only.                                      |
-| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                  | Remove in plain path order; continue after an error.          |
-| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                      | Count the failed member; report `completed`.                  |
-| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                              | Remove empty parents up to the target.                        |
-| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                             | Remove a directory that emptied.                              |
-| `INV-locks`     | Lock files survive with their inodes.                                                                                                                   | Add a lock name to the listing.                               |
-| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                        | Remove the unit's directory recursively.                      |
-| `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.                                                     | Unlink by path; follow a link when listing.                   |
-| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                        | Take roots by name prefix instead of by hash.                 |
-| `INV-running`   | A profile with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, keeps nothing. | Do not look; look before the guard; compare by string prefix. |
-| `INV-unlocked`  | A Cargo alive with unlinked locks gives `active-build`, however it was started; the processes are read while the guard is held.                         | Look before the guard; skip step 6; skip step 7.              |
-| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                       | Use the invocation's classifier.                              |
-| `INV-nowait`    | A held lock preserves at once.                                                                                                                          | Take the lock without `LOCK_NB`.                              |
-| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                             | Import `group_attempt` inside a function of the sweep.        |
+| Invariant       | Claim                                                                                                                                                                                      | Planted fault                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                                                                 | Skip each step 1 to 4, 6 to 9, in turn.                                     |
+| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                                                                 | Compare the digest only.                                                    |
+| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                                                     | Remove in plain path order; continue after an error.                        |
+| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                                                         | Count the failed member; report `completed`.                                |
+| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                                                                 | Remove empty parents up to the target.                                      |
+| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                                                                | Remove a directory that emptied.                                            |
+| `INV-locks`     | Lock files survive with their inodes.                                                                                                                                                      | Add a lock name to the listing.                                             |
+| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                                                           | Remove the unit's directory recursively.                                    |
+| `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.                                                                                        | Unlink by path; follow a link when listing.                                 |
+| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                                                           | Take roots by name prefix instead of by hash.                               |
+| `INV-running`   | A directory with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, does not count. The attempt asks of the target. | Do not look; look before the guard; compare by string prefix.               |
+| `INV-unlocked`  | A Cargo alive with unlinked locks, for the host or a triple, gives `active-build` while the detector can place it or it runs a program of the target; both are asked under the guard.      | Look before the guard; skip step 6; skip step 7; ask step 7 of the profile. |
+| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                                                          | Use the invocation's classifier.                                            |
+| `INV-nowait`    | A held lock preserves at once.                                                                                                                                                             | Take the lock without `LOCK_NB`.                                            |
+| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                                                                | Import `group_attempt` inside a function of the sweep.                      |
 
 *Table 6: Invariants and the faults that must be caught.*
 
