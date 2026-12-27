@@ -403,6 +403,9 @@ in one keeps the legacy groups of the profile, so the two agree.
   guard, the second listing, and the remover. This branch's layers were
   replayed onto 1.2.3 at `2ca5e1c`, where ADR 001 already had an A4, so this
   task's amendment is A5.
+- (2026-12-27) On replay, planning records a group's fingerprint and own
+  directories as it groups (2.1.2's `_Found`), so only the relisting asks
+  `group_shape`; `INV-same` holds the two together.
 - (2026-12-27) `os.closerange(-1, 0)` closes every descriptor on a Python built
   with `close_range(2)`: it clamps the first number to 0 and passes -1 as the
   last, which the kernel reads as the largest. The Pythons `uv` installs here
@@ -711,7 +714,7 @@ Remaining after it: the second listing and removal.
 ### `EP-M3` The second listing
 
 `group_relisting`: `_root_names`, `_members_below`, `_shape`, `relist`,
-`revalidate`, `CheckedGroup`. `artefact_layout` shares the shape function.
+`revalidate`, `CheckedGroup`.
 
 | Test                                                                 | Stated fault                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------- |
