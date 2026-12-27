@@ -861,14 +861,18 @@ preparation callables bind a positional-only policy, so a caller cannot
 override the selected mode through a keyword argument. `start_custodian`
 validates once and reports a `CustodianStart` endpoint or bounded failure.
 Protocol constants and envelope translation belong to `custody_protocol`.
-`lease_batch.acquire_all` returns a named `Acquisition` whose marker collision
-result represents a distinct batch refusal. Tuple access remains available to
-older callers. `lease_batch.release_all` releases held leases in reverse
+`lease_batch.acquire_all` returns an `Acquisition` with one stored
+`AcquisitionOutcome` for success and refusal. Its legacy `status` and
+three-value unpacking view derive from that outcome without storing a second
+collision flag. `lease_batch.release_all` releases held leases in reverse
 acquisition order, including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared
-`fault_support.fail_with_os_error` injector for operating-system failures.
+`fault_support.fail_with_os_error` injector for operating-system failures. The
+`custody_support` pytest plugin shares the isolated custody target and records
+forked child PIDs for packet and lifecycle tests. Each caller retains
+responsibility for observing completion and reaping its recorded children.
 
 A custodian reports nonzero child status when setup or arm fails. Successful
 scope completion exits zero. The control socket still gates execution through
@@ -891,3 +895,17 @@ and `EMPTY`. Unknown records preserve custody and pending links until the
 original scope reports verified emptiness. The custodian attempts one bounded
 `scope-unknown` diagnostic per wait, and diagnostic transport failure does not
 end that wait.
+
+For an already validated original `cgroup.events` descriptor, `ENODEV` means
+that its cgroup has been removed. The classification follows Linux v6.12's
+[kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146),
+which returns `ENODEV` when the original node cannot acquire an active
+reference. The
+[cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666)
+returns the population without another error path. Before
+[removing the node](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965),
+the kernel rejects populated cgroups and live children, then marks the group
+offline to prevent later migration. This chain establishes emptiness for the
+original handle even if the scope pathname is reused. Injected custody adapters
+must preserve that errno meaning. Other read errors propagate without removing
+pending links. Boundary tests cover `ENODEV`, `EIO`, `EBADF` and `EACCES`.

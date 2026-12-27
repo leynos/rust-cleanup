@@ -1,9 +1,11 @@
 """Acquire and unwind shared leases for the workload launcher.
 
 LeaseRegistry supplies the locks. Refusals and marker collisions unwind
-partial acquisition in reverse order before synchronous diagnostics.
+partial acquisition in reverse order before synchronous diagnostics. One stored
+outcome feeds launcher policy and derived compatibility views.
 """
 
+import dataclasses as dc
 import enum
 import typing as typ
 
@@ -18,17 +20,63 @@ if typ.TYPE_CHECKING:
 
 
 class AcquisitionFailure(enum.Enum):
-    """Batch-only refusal distinct from successful kernel lock acquisition."""
+    """Legacy refusal status retained by the derived compatibility views."""
 
     MARKER_COLLISION = enum.auto()
 
 
-class Acquisition(typ.NamedTuple):
-    """Named batch outcome, retaining tuple access for existing callers."""
+class AcquisitionOutcome(enum.Enum):
+    """One stored outcome for batch success and every refusal category."""
 
-    status: LeaseStatus | AcquisitionFailure
+    ACQUIRED = LeaseStatus.ACQUIRED
+    BUSY = LeaseStatus.BUSY
+    FENCED = LeaseStatus.FENCED
+    UNKNOWN = LeaseStatus.UNKNOWN
+    MARKER_COLLISION = AcquisitionFailure.MARKER_COLLISION
+
+
+@dc.dataclass(frozen=True, slots=True)
+class Acquisition:
+    """One batch outcome with derived legacy status and unpacking views."""
+
+    outcome: AcquisitionOutcome
     leases: list[Lease]
-    collided: bool = False
+
+    @property
+    def status(self) -> LeaseStatus | AcquisitionFailure:
+        """The existing status view derived from the sole stored outcome.
+
+        Returns
+        -------
+        LeaseStatus | AcquisitionFailure
+            The legacy status corresponding to the sole stored outcome.
+
+        Examples
+        --------
+        >>> Acquisition(AcquisitionOutcome.BUSY, []).status is LeaseStatus.BUSY
+        True
+        """
+        return self.outcome.value
+
+    def __iter__(
+        self,
+    ) -> cabc.Iterator[LeaseStatus | AcquisitionFailure | list[Lease] | bool]:
+        """Retain the existing three-value unpacking view.
+
+        Yields
+        ------
+        LeaseStatus | AcquisitionFailure | list[Lease] | bool
+            Legacy status, held leases, then the derived collision indicator.
+
+        Examples
+        --------
+        >>> _, held, collided = Acquisition(AcquisitionOutcome.MARKER_COLLISION, [])
+        >>> held, collided
+        ([], True)
+        """
+        yield self.status
+        yield self.leases
+        yield self.outcome is AcquisitionOutcome.MARKER_COLLISION
 
 
 def acquire_all(
@@ -60,8 +108,8 @@ def acquire_all(
     Returns
     -------
     Acquisition
-        The outcome, the held leases, and whether the marker named a lease. A
-        failed or colliding outcome holds none.
+        The primary outcome and held leases. Failed outcomes hold none.
+        Three-value unpacking derives the existing status and collision views.
     """
     held: list[Lease] = []
     try:
@@ -69,18 +117,16 @@ def acquire_all(
             status, lease = registry.acquire_shared(unit, wait=wait)
             if status is not LeaseStatus.ACQUIRED or lease is None:
                 release_all(held)
-                return Acquisition(status, [])
+                return Acquisition(AcquisitionOutcome(status), [])
             if names_a_lease(marker, lease.descriptors):
                 lease.release()
                 release_all(held)
-                return Acquisition(
-                    AcquisitionFailure.MARKER_COLLISION, [], collided=True
-                )
+                return Acquisition(AcquisitionOutcome.MARKER_COLLISION, [])
             held.append(lease)
     except BaseException:
         release_all(held)
         raise
-    return Acquisition(LeaseStatus.ACQUIRED, held)
+    return Acquisition(AcquisitionOutcome.ACQUIRED, held)
 
 
 def release_all(held: cabc.Sequence[Lease]) -> None:

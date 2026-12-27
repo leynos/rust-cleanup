@@ -15,6 +15,12 @@ from rust_cleanup.custody_policy import ScopePopulation
 def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
     """Read scope state through its original descriptor.
 
+    For a validated cgroup v2 events handle, ``ENODEV`` establishes emptiness.
+    Linux removes the original kernfs node only after rejecting populated
+    cgroups and live children and preventing further migration. Other read
+    failures propagate and do not authorize fence removal. See the developer
+    guide for the versioned kernel source chain supporting this classification.
+
     Returns
     -------
     bool | None
@@ -60,8 +66,9 @@ def read_population(
 ) -> ScopePopulation:
     """Name unknown observations separately from known live work.
 
-    Unrecognized records map to ``UNKNOWN``. Kernel read errors propagate
-    without establishing emptiness or authorizing fence removal.
+    Unrecognized records map to ``UNKNOWN``. A removed original cgroup maps
+    ``ENODEV`` to ``EMPTY``. Other kernel read errors propagate without
+    establishing emptiness or authorizing fence removal.
 
     Returns
     -------

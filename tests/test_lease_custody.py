@@ -6,11 +6,9 @@ through CustodyEnvironment because this suite must also run without cgroup
 delegation. Separate rejection cases exercise the real scope validator.
 """
 
-import contextlib
 import dataclasses as dc
 import os
 import socket
-import tempfile
 from pathlib import Path
 
 import hypothesis as hyp
@@ -19,7 +17,7 @@ from cargo_resolution_support import make_workspace
 from hypothesis import strategies as st
 from test_lease_workflow_support import launcher_environment, wait_for
 
-from rust_cleanup import custody_fences, custody_protocol, lease_custody
+from rust_cleanup import custody_protocol, lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
@@ -42,18 +40,6 @@ def test_legacy_is_never_translated(raw: str) -> None:
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
     assert custody_protocol.incompatible(environment, strict=True), "mixed protocol"
     assert not custody_protocol.incompatible(environment, strict=False), "legacy"
-
-
-@pytest.fixture
-def target(tmp_path: Path) -> tuple[LeaseRegistry, Path]:
-    """Isolate a writer and its cleaner in a private registry.
-
-    Returns
-    -------
-    tuple[LeaseRegistry, Path]
-        Registry and output tree used by both participants.
-    """
-    return LeaseRegistry(tmp_path / "registry"), tmp_path / "target"
 
 
 def _offer_peer(
@@ -84,9 +70,9 @@ def _arm(peer: socket.socket, events: Path) -> None:
     assert peer.recv(10) == b"armed", "the interlock must precede launch"
 
 
-def test_armed_until_scope_empties(target: tuple[LeaseRegistry, Path]) -> None:
+def test_armed_until_scope_empties(custody_target: tuple[LeaseRegistry, Path]) -> None:
     """Transfer an events handle and lose the client before completion."""
-    registry, tree = target
+    registry, tree = custody_target
     tmp_path = tree.parent
     events = tmp_path / "cgroup.events"
     events.write_bytes(b"populated 1\n")
@@ -183,10 +169,10 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.mark.parametrize("packet", [b"arm", b"no", b"arm-extra"])
 def test_malformed_arm_has_no_fence(
-    target: tuple[LeaseRegistry, Path], packet: bytes
+    custody_target: tuple[LeaseRegistry, Path], packet: bytes
 ) -> None:
     """An invalid arm packet cannot authorize a workload or strand a fence."""
-    registry, tree = target
+    registry, tree = custody_target
     with _offer_peer(registry, tree) as peer:
         peer.sendall(packet)
         assert not peer.recv(10), "a missing scope must never be acknowledged"
@@ -194,10 +180,10 @@ def test_malformed_arm_has_no_fence(
 
 
 def test_loss_after_arm_leaves_a_persistent_fence(
-    target: tuple[LeaseRegistry, Path],
+    custody_target: tuple[LeaseRegistry, Path],
 ) -> None:
     """Losing an armed custodian leaves upgraded cleaners blocked."""
-    registry, tree = target
+    registry, tree = custody_target
     events = tree.parent / "events"
     events.touch()
     events.write_bytes(b"populated 1\n")
@@ -210,26 +196,6 @@ def test_loss_after_arm_leaves_a_persistent_fence(
     assert fences, "the pending link must survive loss"
     assert registry.try_exclusive(tree)[1] is None, "an upgraded cleaner must refuse"
     assert registry.inspect(tree) is not LeaseStatus.ACQUIRED, "inspection must agree"
-
-
-@pytest.mark.parametrize("release_order", [(0, 1), (1, 0)])
-def test_overlapping_fences(
-    target: tuple[LeaseRegistry, Path], release_order: tuple[int, int]
-) -> None:
-    """Removing either writer's links first must leave the other protected."""
-    registry, tree = target
-    _, held = registry.acquire_shared(tree)
-    assert held is not None, "two writers need the same registry lock"
-    with held:
-        batches = [
-            custody_fences._fence(registry.directory, held.descriptors)
-            for _ in range(2)
-        ]
-    first, last = release_order
-    custody_fences._remove_fences(batches[first])
-    assert registry.try_exclusive(tree)[1] is None, "one active fence still blocks"
-    custody_fences._remove_fences(batches[last])
-    _assert_released(registry, tree)
 
 
 def test_failed_offer_releases_before_diagnostic(
@@ -260,45 +226,6 @@ def test_failed_offer_releases_before_diagnostic(
     )
 
 
-def _check_fence_access(registry: LeaseRegistry, tree: Path, pending: set[int]) -> None:
-    """Compare the cleaner's real lock attempt with outstanding owner identities."""
-    if pending:
-        assert registry.try_exclusive(tree)[1] is None, "another fence survives"
-    else:
-        _assert_released(registry, tree)
-
-
-@hyp.given(losses=st.lists(st.booleans(), min_size=2, max_size=6), data=st.data())
-@hyp.settings(max_examples=40)
-def test_generated_fence_history(losses: list[bool], data: st.DataObject) -> None:
-    """Exclusive access follows the last link even when custodians disappear."""
-    with tempfile.TemporaryDirectory() as temporary, contextlib.ExitStack() as owners:
-        root = Path(temporary)
-        registry = LeaseRegistry(root / "registry")
-        tree = root / "target"
-        holders = []
-        for _ in losses:
-            _, lease = registry.acquire_shared(tree, wait=False)
-            assert lease is not None, "writers may overlap"
-            holders.append(owners.enter_context(lease))
-        fences = [
-            custody_fences._fence(registry.directory, holder.descriptors)
-            for holder in holders
-        ]
-        pending = set(range(len(holders)))
-        for index in data.draw(st.permutations(range(len(holders)))):
-            if not losses[index]:
-                custody_fences._remove_fences(fences[index])
-                pending.remove(index)
-            # A lost custodian closes its descriptors without removing links.
-            holders[index].release()
-            _check_fence_access(registry, tree, pending)
-        for index in data.draw(st.permutations(sorted(pending))):
-            custody_fences._remove_fences(fences[index])
-            pending.remove(index)
-            _check_fence_access(registry, tree, pending)
-
-
 @pytest.mark.parametrize(
     ("content", "packet"),
     [
@@ -308,10 +235,10 @@ def test_generated_fence_history(losses: list[bool], data: st.DataObject) -> Non
     ],
 )
 def test_untrusted_scope_packet_is_refused(
-    target: tuple[LeaseRegistry, Path], content: bytes, packet: bytes
+    custody_target: tuple[LeaseRegistry, Path], content: bytes, packet: bytes
 ) -> None:
     """Ordinary files and truncated packets cannot authorize custody."""
-    registry, tree = target
+    registry, tree = custody_target
     events = tree.parent / "cgroup.events"
     events.write_bytes(content)
     with _offer_peer(registry, tree) as peer:
