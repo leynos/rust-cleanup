@@ -196,6 +196,11 @@ as unused. The new module also offers `Percent`, `ArtefactAge` and `Switch`.
   values are each checked, and `=false` or `=none` among repeated switches is
   refused. Seven new cases failed first. `--artefacts=none` had been read as
   "not given".
+- [x] (2026-12-27) Replayed onto main with the stack. The inventory now covers
+  68 generated properties, main's three among them. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
+  all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,236 passed,
+  513 skipped.
 
 ## Surprises & discoveries
 
