@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE
 
 Branch: `roadmap-1-2-3`, a layer of a stack over task 2.2.2. Its boundary is
-`15778a9`, exclusive.
+`7536ccc`, exclusive.
 
 Roadmap item: `1.2.3` in `docs/roadmap.md`.
 
@@ -199,6 +199,8 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 - 2026-12-26, desk: 500 test lines against 450, and 19 files against 16, are
   granted. Both come from review's additions: the open guard's cases and the
   refusal case for each kind of read.
+- 2026-12-27, desk: 26 files and the test lines from splitting the open guard
+  and the warning's cases into modules of their own are granted as they stand.
 
 - 2026-12-26: replayed above 2.2.2's warning for unread files, which now
   covers all the survey's reads. `ReadNotices` carries both notices, `unread`
