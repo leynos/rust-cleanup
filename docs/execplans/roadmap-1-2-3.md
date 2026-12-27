@@ -45,7 +45,7 @@ renews no file's access time, and a witness on real Cargo output shows it.
 | Roadmap: on real Cargo output every file's access time stays               | `test_cargo_witness_atime.py::test_a_dry_run_renews_no_file_of_a_fallback_target`                                                                                                                                                                                                                                                                                                                                                                          |
 | Roadmap: or the target's access-time evidence is reported unavailable      | `test_fallback_noatime.py::test_a_target_read_normally_supplies_no_group`                                                                                                                                                                                                                                                                                                                                                                                  |
 | A refusal on a read of Cargo output is noted for its target                | `test_fallback_noatime.py::test_a_refused_flag_is_read_normally_and_noted`, `::test_a_refusal_of_one_read_alone_is_noted`                                                                                                                                                                                                                                                                                                                                  |
-| A refused holding marker is recognized, noted                              | `test_fallback_noatime.py::test_a_refused_marker_is_still_recognized`, `::test_a_refused_marker_inside_a_target_is_noted`                                                                                                                                                                                                                                                                                                                                  |
+| A refused holding marker is recognized, noted                              | `test_fallback_noatime.py::test_a_refused_marker_is_still_recognized`, `::test_a_refused_marker_inside_a_target_is_noted`; on its own marker, end to end: `test_holding_readers.py::test_a_refusal_on_a_candidates_own_marker_is_noted`                                                                                                                                                                                                                    |
 | Admits and declines as before                                              | `test_fallback_noatime.py::test_only_eperm_is_retried_without_the_flag`, `::test_a_refused_flag_leaves_the_sweep_as_it_was`, `::test_another_error_leaves_the_other_evidence_to_admit`; `test_fallback_discovery.py`, unchanged; `test_unread_evidence_properties.py::test_a_refusal_changes_no_decision_and_is_noted_when_it_happens`; the one difference: `test_holding_readers.py::test_a_marker_replaced_before_its_open_declines_unless_it_is_a_file` |
 | No widening for the per-unit layout                                        | the witness, which requires that layout to be declined                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Directory access times are outside the claim                               | the witness: a directory's time moves and no group's last use does                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -115,6 +115,16 @@ files', and that it saw a fingerprint record, a `.rmeta`, a `.d` (only read in
 a target with no `.rmeta`), an incremental file and the holding marker. That
 the notice reaches the recorder is shown for each kind of read by refusing the
 flag for that kind alone, the marker inside a candidate included.
+
+On a dry run the only files in a target that are read are the evidence files,
+which the fallback survey reads with notices, and the markers of holding
+directories, which discovery, `classify`, the activity and inventory walks and
+the lock probe read without one; the survey reads every such marker of a
+candidate it admits, its own included, so a refusal is noted there. The
+inventory and preview otherwise only `stat`, the lock probe reads nothing from
+a lock file, and a target the base rule admits is not surveyed, so a refusal on
+a holding marker inside one is reported nowhere; that is outside the criterion,
+which is about fallback targets.
 
 ## Limit: Cargo's per-unit layout
 
@@ -239,6 +249,13 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 - [x] 2026-12-27: assessment `rc-116-execplan-4`. The marker claim is limited
   to replacements that are not regular files, `is_holding` requires its notice,
   and design §11.7 describes the marker's open.
+
+- [x] 2026-12-27: assessment `rc-116-execplan-5`. The survey asks about the
+  candidate's own marker as about a child's, so a refusal there is noted and a
+  root that holds by then is declined. `structural_veto` is left as it is: no
+  dry run calls it, only enrolment and the re-check before a deletion.
+- [x] 2026-12-27: granted by the desk, up to 1,100 test lines, 75 production
+  lines and 42 files. As built from `7536ccc`: 1,097, 62 and 41.
 
 ## Surprises & discoveries
 
