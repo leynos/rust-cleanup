@@ -136,7 +136,7 @@ class UnreadEvidence:
         self._missed: dict[Path, set[Path]] = {}
 
     def __call__(self, target: Path, record: Path) -> None:
-        """Note that ``record``, a file of ``target`` could not be read."""
+        """Note that ``record``, a file of ``target``, could not be read."""
         self._missed.setdefault(target, set()).add(record)
 
     def warn_of_unread(self, warn: cabc.Callable[[str], object]) -> None:
