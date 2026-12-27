@@ -6,12 +6,14 @@ planning has, and compares the two.
 
 import os
 import shutil
+import time
 import typing as typ
 
 import pytest
 import relisting_support as planning
 
 from rust_cleanup.artefact_vocabulary import GroupLayout
+from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_relisting import CheckedGroup
 
 if typ.TYPE_CHECKING:
@@ -100,6 +102,11 @@ def _used(profile: Path) -> None:
     os.utime(record, ns=(2**62, record.stat().st_mtime_ns))
 
 
+def _directory_in_fingerprint(profile: Path) -> None:
+    """Put a directory beside the fingerprint's files."""
+    (profile / f".fingerprint/p-{planning.HASH}/inside").mkdir()
+
+
 CASES: tuple[tuple[str, cabc.Callable[[Path], None], bool], ...] = (
     ("nothing", _nothing, True),
     ("another-unit", _another_unit, True),
@@ -116,6 +123,7 @@ CASES: tuple[tuple[str, cabc.Callable[[Path], None], bool], ...] = (
     ("no-output", _no_output, False),
     ("shared-fingerprint", _shared_fingerprint, False),
     ("used", _used, False),
+    ("directory-in-fingerprint", _directory_in_fingerprint, False),
 )
 
 
@@ -146,3 +154,40 @@ def test_what_is_accepted_is_still_planned(
     if accepted:
         listed = fresh.get((group.profile, group.hash))
         assert listed == (group.roots, group.digest), listed
+
+
+# Each layout's fingerprint directory, below the target.
+_FINGERPRINTS = {
+    GroupLayout.LEGACY: f"debug/.fingerprint/p-{planning.HASH}",
+    GroupLayout.PER_UNIT: f"debug/build/p/{planning.HASH}/fingerprint",
+}
+
+
+@pytest.mark.parametrize("files", ["kept", "gone"])
+@pytest.mark.parametrize("entry", ["directory", "link"])
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_anything_but_files_in_a_fingerprint_directory_keeps(
+    tmp_path: Path, layout: GroupLayout, entry: str, files: str
+) -> None:
+    """No witness covers one, and its access time would count as use."""
+    target = tmp_path / "target"
+    planning.write_unit(target, layout)
+    (group,) = planning.planned(target, planning.invocation())
+    fingerprint = target / _FINGERPRINTS[layout]
+    if files == "gone":
+        for record in fingerprint.iterdir():
+            record.unlink()
+    match entry:
+        case "directory":
+            (fingerprint / "inside").mkdir()
+        case "link":
+            (fingerprint / "inside").symlink_to("elsewhere")
+    # Read after written, so that no listing moves the access time again.
+    now = time.time()
+    os.utime(fingerprint / "inside", (now, now - 100), follow_symlinks=False)
+
+    assert not planning.planned(target, planning.invocation()), "planning kept it"
+    answer = planning.checked(planning.as_listed(group))
+
+    # A link is also refused as a link, wherever members are asked for one.
+    assert answer in {Reason.UNWITNESSED_KIND, Reason.MEMBER_LINK}, answer

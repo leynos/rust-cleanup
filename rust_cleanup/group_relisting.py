@@ -1,7 +1,8 @@
 """List one group again under its profile's guard, and compare (design §11.4).
 
 Everything is read through the held profile directory, by name and without
-following a link. No file is opened, so no access time moves. Nothing here
+following a link. No file is opened, so no access time of a file moves; no
+directory's is evidence for a unit that is planned. Nothing here
 removes anything; the command does not call it yet.
 
 The listing is compared with what planning kept: the top-level members, the
