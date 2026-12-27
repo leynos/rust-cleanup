@@ -28,6 +28,8 @@ dev = [
     "ty==0.0.56",
     "pytest-timeout",
     "pytest-xdist",
+    "cuprum>=0.1.0,<0.2",
+    "cmd-mox>=0.2.0,<0.3",
 ]
 
 [tool.ruff]
@@ -376,6 +378,12 @@ markers = [
 package = true
 
 
+[[tool.duplication_gate.allow]]
+members = ["tests/baseline_record.py", "tests/mount_images.py"]
+reason = "An import block matches by shape alone: both run programs through cuprum and name them in a catalogue of their own."
+[[tool.duplication_gate.allow]]
+members = ["tests/atime_support.py", "tests/test_upstream_corpus.py"]
+reason = "An import block of standard-library names matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
 unit = "tests/test_private_directory.py"
 reason = "Two one-line refusals of an untrusted ancestor, each with its own arrangement and message; there is no logic to share."

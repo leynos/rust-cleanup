@@ -1,0 +1,47 @@
+name: sweep-witness
+
+# The pinned cargo-sweep, run with --dry-run on the upstream corpus. The default
+# test run skips these cases, so this workflow is where CI runs them.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/sweep-witness.yml
+      - Makefile
+      - docs/design/upstream-corpus.json
+      - rust_cleanup/artefact_contracts.py
+      - tests/upstream_corpus_support.py
+      - tests/checked_run.py
+      - tests/test_upstream_corpus.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - id: pinned
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PYTHON'
+          import json
+          corpus = json.load(open("docs/design/upstream-corpus.json"))
+          print("sha256=" + corpus["cargo_sweep"]["sha256"])
+          PYTHON
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/cargo-sweep
+          key: cargo-sweep-${{ runner.os }}-${{ steps.pinned.outputs.sha256 }}
+      - run: make cargo-sweep-pinned
+      - run: make sweep-witness
+        env:
+          RUST_CLEANUP_SWEEP_WITNESS: required

@@ -87,7 +87,7 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     other commands and versions, `--target`, and a separate `build.build-dir`.
     A full `cargo clean` waited for none of the profile locks tested; ADR 001
     amendment A3 covers it.
-- [ ] 1.2.2. Establish a pinned upstream comparison corpus and workload
+- [x] 1.2.2. Establish a pinned upstream comparison corpus and workload
       baseline.
   - Requires 1.1.2.
   - See
@@ -99,12 +99,24 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     Record evidence that atime detection and selection behave correctly on the
     common Linux filesystems and access-time modes, including mount-ID lookup on
     btrfs subvolumes and bind mounts. This tests the feature; it does not decide
-    where users may run it. Confirm that the cleaner's own dry run and
-    pruning do not refresh the times it judges by, and label the last-use
-    rule's difference from cargo-sweep.
+    where users may run it. Confirm that pruning, and the cleaner's own dry
+    run of a marked target, do not refresh the times it judges by, and label
+    the last-use rule's difference from cargo-sweep.
     Answer whether a unit just written can have only old access times, and what
     the access-time rule and the last-use rule of ADR 001 (A2) each decide
     then.
+- [ ] 1.2.3. Confirm that a dry run leaves a fallback-admitted target's access
+      times alone.
+  - Requires 1.2.2 and 2.1.2, which reads the partial-output fallback's evidence
+    with `O_NOATIME`.
+  - See
+    [design §11.7](design-doc.md#117-access-time-and-resource-limits).
+  - Success: the dry-run witness, which today requires an access time to advance
+    for a fallback-admitted target, requires every one to stay, or that target's
+    access-time evidence is reported unavailable.
+  - Candidate approach: open the fallback's evidence with `O_NOATIME`, and on
+    `EPERM`, which the kernel gives for another user's file, open it without and
+    report the evidence unavailable.
 
 ### 1.3. Establish a stronger verification baseline for existing cleanup code
 
@@ -204,15 +216,23 @@ planner. See design-doc.md §11.4.
   - See
     [design §§11.2–11.4](design-doc.md#112-cargo-sweep-reference-and-compatibility-boundary).
   - Success: supported direct, custom, and target-triple profiles match the
-    pinned time-selection corpus. Orphans, links, cross-device members, empty
+    pinned time-selection corpus,
+    [`upstream-corpus.json`](design/upstream-corpus.json): the extracted
+    grouping gives its recorded selections from the same data, and the
+    test-local grouping in `tests/upstream_corpus_support.py` is deleted.
+    Orphans, links, cross-device members, empty
     fingerprints, and unsupported atime/layout evidence remain unselected. A
-    sweep that admits a target through the partial-output fallback leaves every
-    fingerprint access time unchanged, or reports that target's access-time
-    evidence as unavailable. The manifest records each member's device, inode,
-    size, modification time, and change time, records each unit's link groups,
-    and classifies each unit's kind:
-    kinds with no recovery witness, build script run units among them, are
-    marked preserved with their own reason
+    sweep that admits a target through the partial-output fallback, reading with
+    `O_NOATIME`, leaves every fingerprint access time unchanged, or reports
+    that target's access-time evidence as unavailable. The production access-time
+    classifier of design §11.7 passes the crafted `mountinfo` cases and the
+    mount-image witnesses that the test one passes, which is then deleted, and
+    preserves partial candidates on `disabled` and `unavailable` mounts; a test
+    of the production classifier fails if either is relaxed. The manifest records
+    each member's device, inode, size, modification time, and change time,
+    records each unit's link groups, and classifies each unit's kind: kinds
+    with no recovery witness, build script run units among them, are marked
+    preserved with their own reason
     ([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
 
 ### 2.2. Make artefact retention and disjoint plans inspectable
