@@ -18,6 +18,13 @@ _HASH = re.compile(r"[0-9a-f]{16}")
 def _unit_directories(marker: Path) -> tuple[Path, ...]:
     """List a run unit's directories, if ``marker`` is where Cargo puts one.
 
+    In the legacy layout that is
+    ``<profile>/.fingerprint/<name>-<hash>/run-build-script-*``, and the unit
+    is that directory with ``<profile>/build/<name>-<hash>``. In the per-unit
+    layout it is ``<profile>/build/<name>/<hash>/fingerprint/run-build-script-*``,
+    with a hash of 16 hexadecimal digits, and the unit is ``<hash>``. A
+    profile may lie at any depth.
+
     Returns
     -------
     tuple[Path, ...]

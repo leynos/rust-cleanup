@@ -82,7 +82,7 @@ JSON; *configuration* is `Makefile`, `pyproject.toml`, and workflows;
 | Category         | `EP-M1` | `EP-M2` |
 | ---------------- | ------- | ------- |
 | Production code  | 0       | 0       |
-| Test and harness | 720     | 2,600   |
+| Test and harness | 720     | 3,000   |
 | Data             | 350     | 300     |
 | Configuration    | 100     | 150     |
 | Documentation    | 90      | 140     |
@@ -376,9 +376,9 @@ Desk decisions, 2026-12-24.
   not kept, so it is not measured again; nothing the record holds uses the
   share. Admission and record handling have modules of their own, and `observe`
   takes its time from its caller.
-- D38. (2026-12-27) Tolerance exceeded, awaiting the desk: the test and harness
-  lines of both milestones stand at 3,649 net against limits of 3,320 together,
-  nearly all of the excess from the tests and module split D37 records.
+- D38. (2026-12-27, desk) The `EP-M2` test limit is 3,000 net lines, up from
+  2,600. The cause is the full review D37 records, whose tests and module split
+  took the two milestones to 3,649 net lines against 3,320 together.
 
 ## Outcomes & retrospective
 
