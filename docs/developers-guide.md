@@ -616,17 +616,17 @@ holds the rules on a unit's own files) and records only candidates, and
 `GroupBudget` bounds them over a run. A budget serves one run, and its byte
 count is an estimate measured on CPython. `assemble` asks its mount lookup and
 walk result through the `MountLookup` and `WalkResult` protocols. `unit_reason`
-judges `Member.nlink`, so whoever lists a group again must fill it. Its keyword
-`renewed`, which has no default, says whether the fallback survey had to read a
-record of the target normally. A new unit kind becomes eligible only with a
-real-Cargo witness, in `docs/design/cargo-lock-matrix.json` and
-`ELIGIBLE_KINDS` together. A `TargetInventory` says what was kept in four
-fields. `preserved` lists some of the entries that yield no group, each with
-its reason. `preserved_entries` counts all of those by reason.
-`preserved_groups` counts by reason the groups that age selects and a mark
-keeps, and those over the run's budget. `unusable_mounts` names each mount
-whose access times kept a group, for a person to act on.
-`tests/artefact_trees.py` builds records with known groups.
+judges `Member.nlink`, so whoever lists a group again must fill it.
+`assemble`'s keyword `renewed`, which has no default, says whether the fallback
+survey had to read a record of the target normally. A new unit kind becomes
+eligible only with a real-Cargo witness, in
+`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together. A
+`TargetInventory` says what was kept in four fields. `preserved` lists some of
+the entries that yield no group, each with its reason. `preserved_entries`
+counts all of those by reason. `preserved_groups` counts by reason the groups
+that age selects and a mark keeps, and those over the run's budget.
+`unusable_mounts` names each mount whose access times kept a group, for a
+person to act on. `tests/artefact_trees.py` builds records with known groups.
 
 `artefact_vocabulary` also holds the names of Cargo's layout (`CONTAINERS`,
 `HASHED`, `SKIPPED` and `PROFILE_DEPTHS`), `CACHEDIR_TAG` and `HOLDING_PREFIX`;

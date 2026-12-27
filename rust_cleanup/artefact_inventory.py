@@ -61,7 +61,10 @@ class MountLookup(typ.Protocol):
     """What the assembler asks about a fingerprint directory's mount."""
 
     def locate(self, directory: Path) -> tuple[MountClass, Path | None]:
-        """Class the mount holding ``directory``, and say where it is mounted."""
+        """Class the mount holding ``directory``, and say where it is mounted.
+
+        It reads the filesystem, and may answer from a cache.
+        """
 
 
 class WalkResult(typ.Protocol):

@@ -8,9 +8,11 @@ import typing as typ
 
 import artefact_trees as trees
 import pytest
+from test_fallback_noatime import _backdate, _require_moving_times
 
 from rust_cleanup import artefact_inventory as inventories
 from rust_cleanup import artefact_kinds as kinds
+from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
 from rust_cleanup.artefact_contracts import ArtefactPolicy, TargetInventory
 from rust_cleanup.artefact_vocabulary import AtimeClass
@@ -348,6 +350,27 @@ def test_assembling_changes_nothing(tmp_path: Path) -> None:
     assert found.groups, found
     assert not seen, seen
     assert _CHANGES, "the hook saw nothing of a write"
+
+
+def test_assembling_moves_no_time(tmp_path: Path) -> None:
+    """``INV-no-mutation``: assembly reads no file, so no time moves."""
+    _require_moving_times(tmp_path)
+    target = tmp_path / "target"
+    _on_disk(target)
+    paths = [target, *target.rglob("*")]
+    for path in paths:
+        _backdate(path)
+    collector = ArtefactCollector(target)
+    inventory = inventory_target(target, collector)
+    later = time.time() + 10 * trees.DAY_NS / 1e9
+    invocation = inventories.Invocation(later, ArtefactPolicy(), trees.WORKING)
+    before = [(path.stat().st_atime_ns, path.stat().st_mtime_ns) for path in paths]
+
+    found = inventories.assemble(inventory, collector, invocation, renewed=False)
+
+    after = [(path.stat().st_atime_ns, path.stat().st_mtime_ns) for path in paths]
+    assert found.groups, found
+    assert after == before, "assembling moved a time"
 
 
 def test_a_disabled_policy_supplies_no_candidate() -> None:
