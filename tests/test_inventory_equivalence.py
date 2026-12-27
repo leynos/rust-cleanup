@@ -58,7 +58,7 @@ def _expected_entries(target: Path) -> collections.Counter[Path]:
     )
 
 
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=200)
 @given(entries=ENTRIES, directory_time=TIMES)
 def test_the_walk_agrees_with_the_frozen_walk(
     entries: list[Entry], directory_time: int

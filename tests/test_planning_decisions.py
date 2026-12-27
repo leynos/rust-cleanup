@@ -110,7 +110,7 @@ def _hold_to_the_ages(
         assert item.deleted_paths == oldest[: len(item.deleted_paths)], targets
 
 
-@settings(max_examples=30, deadline=None)
+@settings(max_examples=30)
 @given(targets=_TARGETS, usage=_USAGE)
 # Eligible, recent, unknown, and tied targets, on both filesystems.
 @example(
