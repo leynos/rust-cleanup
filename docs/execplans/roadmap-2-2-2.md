@@ -203,6 +203,13 @@ The warning of D24 was added by assignment after the second replay. It takes
 - [x] (2026-12-27) Second assessment answered (D24 amended, D27, D28).
   `render_artefacts.py` is 219 lines against 210, by the module docstring it
   asked for; `artefact_preview.py` is 318 of 330; `sweep.py` stays at 399.
+- [x] (2026-12-27) Replayed onto main with the stack. The borrowed commits are
+  dropped, the preview's measurement uses the reviewed record, and the
+  inventory covers 82 generated properties. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass.
+  `test`, on four workers (`PYTEST_XDIST_WORKERS=4`): 2,597 passed, 528
+  skipped, and 4 real sweeps ended with status 3 on a host whose disk was over
+  the pressure threshold; their files pass with `--basetemp` on tmpfs.
 
 ## Surprises & discoveries
 
