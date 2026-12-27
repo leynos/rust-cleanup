@@ -902,3 +902,13 @@ The property inventory and the classification of surviving mutants moved to
   and read against the final code.
 - 2026-12-27: replayed with the stack onto main; the gate run is under
   `Progress`. No milestone changed.
+
+## Addendum (2026-12-27)
+
+This plan was complete when roadmap 1.3.2 corrected two of its passages in
+`Surprises & discoveries`, in place. The first, on the solver's clock, said
+that the clock was not the cause of the failure. The second, the "Excluded:"
+paragraph on the same CrossHair failure, listed machine load, the path limit,
+the length of environment values, and the way the runner starts the process as
+excluded. The observations do not show any of these to be excluded, so the
+cause stays unknown.
