@@ -379,6 +379,15 @@ Legacy build script units hold such a pair (`build-script-build` and its hashed
 name). A group is therefore removed whole when nothing intrudes, and may not be
 when something does.
 
+**A moved directory is followed** (added 2026-12-27). Members are unlinked
+through handles opened before the first removal, so a directory of the group
+that a process taking no lock moves during a removal, out of the target too, is
+followed: only the group's own unchanged files go, but at the new place, and
+the list of removed members names the old path. The lock check, asked again
+before the fingerprint, walks only from the target to the profile, so it stops
+at a moved profile or target and not at a moved directory below the profile. A
+walk before each unlink would narrow the window and could not close it.
+
 **Witnessed order.** Members are removed in path order (compared component by
 component), outputs before fingerprint files, a link group together at the
 place of its first name. On every certified row, for every eligible unit, an

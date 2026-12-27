@@ -371,6 +371,13 @@ the new code; a gate fails three times.
   not block; and `listing.roots != group.roots` is implied by the digest, which
   covers every root.
 
+- (2026-12-27) An independent review of the finished task found nothing that
+  blocks. Two removal checks had no test and now have one each, each failing
+  with its line taken out: a later name of a link group replaced after the
+  first unlink, and a listed directory swapped for another empty one. It also
+  found that a directory moved during a removal is followed; ADR 001 A3 and the
+  remover's docstring state that limit.
+
 ### Where each of planning's refusals is asked again
 
 The list the review showed to be missing. "Target checks" are the ones 3.1.2
@@ -389,10 +396,13 @@ taken outside the guard, once a batch, by 3.2.1.
 | unsupported layout                          | `revalidate`: losing what makes a profile changes the listing |
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
-| nested target, cache marker, or holding     | `revalidate` lists and refuses all three; the remover too     |
+| mark below a root: target, cache, holding   | `revalidate` lists and refuses all three; the remover too     |
 | fingerprint file with a second name         | `revalidate`: the link count of each such file                |
 | not stale                                   | `revalidate`: last use and eligibility                        |
 | group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
+
+Above the roots only `.rustc_info.json` marks a target, as in planning: a
+`CACHEDIR.TAG` added to the profile or a container does not keep a group.
 
 When the review ran, `revalidate` was stricter than planning for a marked or
 linked container. 2.1.2 has since given planning the same rules (fcf7cba,
