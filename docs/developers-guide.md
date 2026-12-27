@@ -765,7 +765,9 @@ cmd-mox; the witnesses run the real tools.
   caller to whom neither means anything passes `bounded_reads.DISCARD`, or
   `bounded_reads.unheeded` to `open_read`. A file that cannot be opened or read
   for any other reason, an `EPERM` from that plain open or a later read among them, is passed to `ReadNotices.unread`, and the target then
-  needs its other evidence. `fallback_survey.checker_for` requires
+  needs its other evidence. A holding marker is the exception: an error there
+  is not passed to `ReadNotices.unread` but makes the survey unreadable, and
+  the fallback declines the target. `fallback_survey.checker_for` requires
   `on_normal_read`, given the target's path, and `on_unread_file`, given the
   target and the file. The sweep collects the first for the preview and gives
   the second to `UnreadEvidence`, which warns once for each target when the

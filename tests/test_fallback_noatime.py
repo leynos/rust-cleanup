@@ -298,7 +298,8 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
     """``EPERM`` gives one plain retry and one notice; other errors give neither."""
     asked: list[bool] = []
     notices: list[None] = []
-    failed: int | None = None
+    failed: OSError | None = None
+    error_raised = OSError(code, "refused")
 
     def refusing(_path: Path, flags: int) -> int:
         """Refuse the flag, and otherwise answer with a stand-in descriptor.
@@ -307,15 +308,10 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
         -------
         int
             The stand-in.
-
-        Raises
-        ------
-        OSError
-            With ``code``, for a request with the flag.
         """
         asked.append(bool(flags & os.O_NOATIME))
         if asked[-1]:
-            raise OSError(code, "refused")
+            raise error_raised
         return 7
 
     with pytest.MonkeyPatch.context() as patched:
@@ -325,16 +321,15 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
                 Path("record"), os.O_RDONLY, lambda: notices.append(None)
             )
         except OSError as error:
-            failed = error.errno
+            failed = error
 
     if code == errno.EPERM:
         assert (asked, len(notices), failed) == ([True, False], 1, None), (
             "EPERM was not retried once, plainly, with one notice"
         )
     else:
-        assert (asked, notices, failed) == ([True], [], code), (
-            "another error was retried, noted or swallowed"
-        )
+        assert (asked, notices) == ([True], []), "another error was retried or noted"
+        assert failed is error_raised, "another error was not raised unchanged"
 
 
 @requires_git
