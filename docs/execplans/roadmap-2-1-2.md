@@ -420,6 +420,9 @@ Proposed, for approval.
   main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
   `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
   on four workers (`PYTEST_XDIST_WORKERS=4`): 2,300 passed, 513 skipped.
+- [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
+  One now classes two directories alike but for that ID; with the ID dropped
+  from the key, it alone of the classifier's tests fails.
 
 ## Outcomes & retrospective
 
