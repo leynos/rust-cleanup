@@ -246,8 +246,9 @@ class PreviewPlanner:
         verdict = self._planner.judge(candidate, plan.cutoff_time)
         unit.states.add(verdict)
         if verdict is not None:
-            listing.renewed = candidate.path in renewed
-            self._assemble(inventory, listing, unit.found)
+            self._assemble(
+                inventory, listing, unit.found, renewed=candidate.path in renewed
+            )
         return candidate, verdict
 
     def _assemble(
@@ -255,9 +256,11 @@ class PreviewPlanner:
         inventory: TargetInventory,
         listing: ArtefactCollector,
         found: UnitCandidates,
+        *,
+        renewed: bool,
     ) -> None:
         """Group one kept target, or count it as not examined."""
-        assembled = assemble(inventory, listing, self._invocation)
+        assembled = assemble(inventory, listing, self._invocation, renewed=renewed)
         if assembled.unavailable is not None:
             self._unexamined[assembled.unavailable] += 1
             return
