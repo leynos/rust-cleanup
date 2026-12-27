@@ -23,7 +23,7 @@ from pathlib import PurePosixPath
 from rust_cleanup import anchored, lease_lock
 from rust_cleanup.artefact_collect import file_type
 from rust_cleanup.artefact_contracts import path_order
-from rust_cleanup.artefact_members import member_reason
+from rust_cleanup.artefact_members import is_lock_name, member_reason
 from rust_cleanup.artefact_vocabulary import FileType, PreservationReason
 from rust_cleanup.group_relisting import barred_above
 
@@ -46,17 +46,6 @@ class _StoppedError(Exception):
         self.reason = reason
 
 
-def _is_lock_name(name: str) -> bool:
-    """Say whether a name is one Cargo's lock files could have.
-
-    Returns
-    -------
-    bool
-        Whether it reads like ``.cargo-lock``.
-    """
-    return name.startswith(".cargo") and name.endswith("lock")
-
-
 def _may_go(checked: CheckedGroup, member: Member) -> bool:
     """Say whether a listed member is one removal may ever touch.
 
@@ -75,7 +64,7 @@ def _may_go(checked: CheckedGroup, member: Member) -> bool:
         member.file_type in {FileType.FILE, FileType.DIRECTORY}
         and path.is_relative_to(profile)
         and not roots.isdisjoint((path, *path.parents))
-        and not any(map(_is_lock_name, path.parts))
+        and not any(map(is_lock_name, path.parts))
     )
 
 
