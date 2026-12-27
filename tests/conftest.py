@@ -26,6 +26,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.active_build import ActiveBuildDetector
+    from rust_cleanup.artefact_inventory import MountLookup
     from rust_cleanup.cargo_locks import LockProbe
     from rust_cleanup.config import CleanupConfig
     from rust_cleanup.discovery import FallbackChecker
@@ -244,6 +245,7 @@ class RunOptions(typ.TypedDict, total=False):
     monotonic: Monotonic
     events: EventEmitter
     correlation: str
+    mounts: MountLookup
 
 
 def without_correlation(record: cabc.Mapping[str, object]) -> dict[str, object]:

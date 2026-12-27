@@ -75,6 +75,8 @@ class ArtefactPreview:
         Logical size of the planned groups, not a measure of space freed.
     disabled_mounts : tuple[tuple[pathlib.Path, PreservationReason], ...]
         Mounts whose access times kept a group; for standard output only.
+    judged_at : float
+        The time the run judged ages with. Keyword-only.
     """
 
     planned: tuple[GroupDisposition, ...] = ()
@@ -87,6 +89,7 @@ class ArtefactPreview:
     )
     estimated_bytes: int = 0
     disabled_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
+    judged_at: float = dataclasses.field(kw_only=True)
 
 
 @dataclasses.dataclass(slots=True)
@@ -127,7 +130,7 @@ class PreviewPlanner:
         self._adapted = run.activity_getter is not None
         self._normal_reads = normal_reads
         self._invocation = Invocation(
-            planner.now, planner.config.artefacts, MountClassifier()
+            planner.now, planner.config.artefacts, run.mounts or MountClassifier()
         )
         self._budget = GroupBudget()
         self._preserved: collections.Counter[PreservationReason] = collections.Counter()
@@ -269,8 +272,14 @@ class PreviewPlanner:
         for target, groups in itertools.groupby(ordered, lambda group: group.target):
             self._budget.offer(TargetInventory(target, 0.0, tuple(groups)))
 
-    def result(self) -> ArtefactPreview:
+    def result(self, unidentified: cabc.Sized) -> ArtefactPreview:
         """Give the preview of everything planned, ending the run's budget.
+
+        Parameters
+        ----------
+        unidentified : collections.abc.Sized
+            The targets left out because their file system could not be
+            identified; they are counted as not examined.
 
         Returns
         -------
@@ -296,7 +305,14 @@ class PreviewPlanner:
             records,
             dict(+preserved),
             self._skipped,
-            dict(self._unexamined),
+            # One of unknown file system was never walked, so not examined.
+            dict(
+                self._unexamined
+                + collections.Counter({
+                    PreservationReason.INVENTORY_UNAVAILABLE: len(unidentified)
+                })
+            ),
             sum(record.estimated_bytes for record in records),
             tuple(self._mounts),
+            judged_at=self._invocation.now,
         )
