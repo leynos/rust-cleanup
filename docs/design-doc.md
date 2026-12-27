@@ -1471,8 +1471,8 @@ Three rules keep what could not be seen from looking clean:
 - Every sweep, real or dry, warns once on standard error for each target whose
   files of Cargo output, read as evidence in deciding admission, could not be
   opened or read, with the number of files. Only the refusal of `O_NOATIME`
-  itself, which a normal open answers, is left out; an `EPERM` from that open or
-  a later read counts. No event carries the path.
+  itself, which a normal open answers, is left out; an `EPERM` from that open
+  or a later read counts. No event carries the path.
 - A target of unknown activity withholds its reclaim unit, as
   `inventory-unavailable`, the weakest of the unit's states, because nothing
   has asked whether a build is using it.
