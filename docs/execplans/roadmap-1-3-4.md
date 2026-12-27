@@ -8,7 +8,9 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-25)
 
 Branch: `roadmap-1-3-4`, created from `roadmap-1-2-2` at `f68e5e9` and replayed
-on 2026-12-26 onto the roadmap 1.3.3 branch at `fefbda5`.
+on 2026-12-26 onto the roadmap 1.3.3 branch at `fefbda5`. On 2026-12-27 it was
+replayed with the stack onto main, above the replayed 1.3.3 layer. Commit names
+below are those of before that replay.
 
 Roadmap item: `1.3.4` in `docs/roadmap.md`.
 
@@ -43,9 +45,9 @@ full, where it lost digits of a float below `0.0001` and wrote negative zero as
 
 ## Tolerances (exception triggers)
 
-The comparison base is `fefbda5` (`f68e5e9` before the replay). Lines are net
-(additions minus deletions), counted with `git diff --numstat fefbda5...HEAD`,
-excluding `docs/execplans/`.
+The comparison base is the head of the 1.3.3 layer, `roadmap-1-3-3`. Lines are
+net (additions minus deletions), counted with
+`git diff --numstat origin/roadmap-1-3-3...HEAD`, excluding `docs/execplans/`.
 
 - Production code: anything beyond the D4 change, or over 6 net lines, stop.
 - Scripts, workflows, configuration: any change, stop.
@@ -498,9 +500,9 @@ Gates run one at a time, in that order, with four test workers.
 
 - `make test` passes.
 - Each planted fault above makes its named property fail.
-- `git diff --stat fefbda5...HEAD` shows only `tests/`, `docs/roadmap.md`,
-  `docs/developers-guide.md` (D10), `rust_cleanup/statsd_lines.py` and this
-  plan.
+- `git diff --stat origin/roadmap-1-3-3...HEAD` shows only `tests/`,
+  `docs/roadmap.md`, `docs/developers-guide.md` (D10),
+  `rust_cleanup/statsd_lines.py` and this plan.
 
 ## Idempotence and recovery
 
