@@ -60,9 +60,9 @@ targets.
   Old groups a later release could remove: 1, in 1 kept target(s)
   Estimated size of those files: 1.4 MiB (not a measure of space freed)
   Old groups it would keep, by reason: 8
-    5: a build is using this build tree
+    5: a build may be using this build tree
     3: access times are not recorded (on /mnt/cache)
-  Targets not examined: 1 (part of it, or its disk usage, could not be read);
+  Targets not examined: 1 (part of this build tree, or its disk usage, could not be read);
   their groups are not counted above
   Entries not recognized as groups, and kept: 0
 ```
@@ -194,6 +194,10 @@ The warning of D24 was added by assignment after the second replay. It takes
 - [x] (2026-12-26) Moved onto `23e6126`. The no-write test's control skips where
   a read moves no access time, and the repository layout says what a dry run
   calls.
+- [x] (2026-12-27) Four faults of the published layer's assessment repaired:
+  times past 64 bits of nanoseconds, a build hidden by unknown activity,
+  settled units' records held, and a build reported as certain. Each has a test
+  that failed first. `artefact_preview.py` may now reach 330 lines, by approval.
 
 ## Surprises & discoveries
 
@@ -358,6 +362,19 @@ D1 to D9 were approved with the plan; the rest were decided as recorded.
   `fallback_survey.py`, which 2.1.2 owns, and adds no structured event.
   `ReadNotices` carries both notices, so no function passes four parameters.
   Date/Author: 2026-12-26, desk.
+
+- D25. Decision: a target of unknown activity withholds its unit under
+  `inventory-unavailable`, weakest of the unit's states. Rationale: the
+  whole-target judge stops there before it asks about builds, so a build in
+  that target would go unseen. The reason's phrase becomes "part of this build
+  tree, or its disk usage, could not be read", which is true of the unit's
+  other targets too. "A build may be using this build tree" replaces "a build
+  is using": an inspection that could not tell gives the same reason.
+  Date/Author: 2026-12-27, desk.
+- D26. Decision: the manifest packs modification and change times in 16 bytes,
+  a repair of 2.1.2 made in this layer. Rationale: nanoseconds since the epoch
+  exceed 64 bits for times that ext4 and tmpfs keep, and the error stopped the
+  run. The digest is stored nowhere. Date/Author: 2026-12-27, desk.
 
 ## Outcomes & retrospective
 
@@ -533,7 +550,7 @@ control in the same test that shows it can.
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `INV-recent`   | A recent target's old groups are planned; its young ones are not.                                                       | The young group is planned when the age is made to include it.                                                          | Judge groups by the target's activity.                                      |
 | `INV-disjoint` | No group of a target planned whole is planned or counted.                                                               | The same target, made recent, yields its groups.                                                                        | Assemble before the whole decision.                                         |
-| `INV-veto`     | A unit with a whole target, a held or unknown lease, or a build plans none.                                             | For a lease or a build, the same unit, free, plans them.                                                                | Ignore the unit's state.                                                    |
+| `INV-veto`     | A unit with a whole target, a held or unknown lease, a build, or a target of unknown activity plans none.               | For a lease, a build, or unknown activity, the same unit, free, plans them.                                             | Ignore the unit's state.                                                    |
 | `INV-budget`   | Withheld and whole targets take no budget. A unit over its limit keeps its oldest; over the run limit, the oldest stay. | Lowered limits: a kept group survives an older vetoed one and displaces a younger kept one; a unit over a limit of two. | Offer before the veto; keep the newest of a unit; keep the newest of a run. |
 | `INV-names`    | A printed name stays on one line and never raises: a newline, an escape sequence, and bytes that are not UTF-8.         | A plain name prints as it is (the verbose snapshot).                                                                    | Print the line unescaped.                                                   |
 | `INV-order`    | Unit-batched order; 512 a unit; lock shortfall uses no slot.                                                            | The preview cases.                                                                                                      | Global order; count shortfalls against the cap.                             |

@@ -33,6 +33,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_CARGO_LOCK,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
+    PROTECT_UNKNOWN_ACTIVITY,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
 from rust_cleanup.planning import CandidateSnapshot, Planner, record_verdicts
@@ -50,6 +51,8 @@ _UNIT_STATES = {
     PROTECT_LEASE_UNKNOWN: PreservationReason.LEASE_UNKNOWN,
     PROTECT_ACTIVE_BUILD: PreservationReason.ACTIVE_BUILD,
     PROTECT_CARGO_LOCK: PreservationReason.ACTIVE_BUILD,
+    # Unknown activity is judged before builds, so it may hide one.
+    PROTECT_UNKNOWN_ACTIVITY: PreservationReason.INVENTORY_UNAVAILABLE,
 }
 
 
@@ -184,6 +187,8 @@ class PreviewPlanner:
                 judged.append(self._examine(plan, snapshot, renewed, unit))
                 unit.waiting -= 1
                 if not unit.waiting:
+                    # Dropped with its records; only open units hold any.
+                    del units[self._units[snapshot.path]]
                     self._offer(unit.found.settle(_veto(unit.states)))
         return record_verdicts(plan, judged)
 
