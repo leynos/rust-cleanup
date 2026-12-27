@@ -237,15 +237,25 @@ def test_a_lock_replaced_during_acquisition_is_seen(
 def test_locks_lost_after_the_outputs_keep_the_fingerprint(
     profile: Path, held: HeldProfile, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The locks are checked again before the first fingerprint file goes."""
+    """As when ``cargo clean`` takes the locks while the outputs are going.
+
+    No fingerprint entry goes after that; outputs still as listed may.
+    """
     (profile / "unit/fingerprint").mkdir()
     (profile / "unit/fingerprint/lib").touch()
+    (profile / "unit/second").touch()
     checked = removal.listed(held)
-    _before_unlink(monkeypatch, "output", (profile / REQUIRED[0]).unlink)
+
+    def clean() -> None:
+        """Remove every required lock file."""
+        for name in REQUIRED:
+            (profile / name).unlink(missing_ok=True)
+
+    _before_unlink(monkeypatch, "output", clean)
 
     answer = removal.remove(checked)
 
-    assert answer == (Reason.REVALIDATION_CHANGED, ["output"]), answer
+    assert answer == (Reason.REVALIDATION_CHANGED, ["output", "second"]), answer
     assert (profile / "unit/fingerprint/lib").exists(), "gone under lost locks"
 
 

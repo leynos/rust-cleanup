@@ -52,12 +52,16 @@ class CheckedGroup:
         Every member as it is now.
     links : tuple[tuple[str, ...], ...]
         Members that share a file, in path order.
+    passed : collections.abc.Mapping[pathlib.PurePosixPath, tuple[int, int]]
+        The device and inode of each directory above the members, by its path
+        below the target.
     """
 
     group: ArtefactGroup
     held: HeldProfile
     listing: Listing
     links: tuple[tuple[str, ...], ...]
+    passed: cabc.Mapping[PurePosixPath, tuple[int, int]]
 
 
 def _names_below(held: HeldProfile, directory: str) -> frozenset[str]:
@@ -229,13 +233,16 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
     return None
 
 
-def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationReason:
+def _listed(
+    held: HeldProfile, group: ArtefactGroup
+) -> tuple[Listing, cabc.Mapping[PurePosixPath, tuple[int, int]]] | PreservationReason:
     """List a group again, if the profile is still fit to be read.
 
     Returns
     -------
-    Listing | PreservationReason
-        The group as it is now, or why it could not be listed.
+    tuple[Listing, dict[pathlib.PurePosixPath, tuple[int, int]]] | PreservationReason
+        The group as it is now with the directories passed above it, or why it
+        could not be listed.
     """
     try:
         if not held.current():
@@ -243,7 +250,10 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
         if reason := _mount_reason(held):
             return reason
         above = barred_above(held, group)
-        return above.reason or relist(held, group, above.directories)
+        return above.reason or (
+            relist(held, group, above.directories),
+            above.directories,
+        )
     except FileNotFoundError:
         return PreservationReason.REVALIDATION_CHANGED
     except OSError:
@@ -286,9 +296,10 @@ def revalidate(
     if (held.target, held.profile) != (group.target, group.profile):
         msg = f"the guard is on {held.target / held.profile}, not the group's"
         raise ValueError(msg)
-    listing = _listed(held, group)
-    if isinstance(listing, PreservationReason):
-        return listing
+    found = _listed(held, group)
+    if isinstance(found, PreservationReason):
+        return found
+    listing, passed = found
     if listing.roots != group.roots:
         return PreservationReason.REVALIDATION_CHANGED
     manifest = manifest_of(listing)
@@ -300,4 +311,4 @@ def revalidate(
     device = os.fstat(held.directory).st_dev
     tops = [m for m in listing.members if m.relative_path in listing.roots]
     reason = member_reason(device, tops, listing.members) or unit_reason(listing)
-    return reason or CheckedGroup(group, held, listing, manifest.links)
+    return reason or CheckedGroup(group, held, listing, manifest.links, passed)

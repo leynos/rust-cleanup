@@ -779,8 +779,8 @@ reason = "The examples are the inputs that refuted a contract, kept apart from t
 members = ["scripts/verify_contracts.py", "scripts/spread_contracts.py"]
 reason = "Each script declares its own uv metadata, which must be in the file it describes."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/lease_unleased.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
-reason = "An import block matches by shape alone; the three modules share no behaviour."
+members = ["rust_cleanup/lease_unleased.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+reason = "An import block matches by shape alone; the four modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/durability.py", "tests/test_group_containers.py"]
 reason = "One call to Path.rmdir, in unrelated code."
@@ -802,8 +802,8 @@ reason = "An import block matches by shape alone; the two modules share no behav
 members = ["tests/test_spread_contracts.py", "tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "An import and marker block matches by shape; each module arms the same crosshair double."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/lease_unleased.py", "tests/cargo_removal_support.py", "tests/test_sweep_enrolment.py"]
-reason = "An import block matches by shape alone; the three modules share no behaviour."
+members = ["tests/test_cargo_witness_clean.py", "tests/test_group_vetoes.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_group_removal.py", "tests/test_removal_interleavings.py"]
 reason = "Two modules that test one remover import the same names; the import block holds no logic."

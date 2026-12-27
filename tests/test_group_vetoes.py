@@ -18,7 +18,10 @@ from rust_cleanup.group_relisting import CheckedGroup
 from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path, PurePosixPath
+
+    from rust_cleanup.artefact_contracts import ArtefactGroup
 
 
 def _member(target: Path, relative: str) -> Member:
@@ -100,6 +103,22 @@ def test_each_veto_refuses_alone(
     assert unchanged, "something changed"
 
 
+def _nothing_goes_after(
+    target: Path, group: ArtefactGroup, change: cabc.Callable[[], object]
+) -> None:
+    """Change the target between the second look and the removal."""
+    completed: list[PurePosixPath] = []
+    with planning.guarded(group) as held:
+        checked = planning.revalidate(held, group, planning.invocation())
+        assert isinstance(checked, CheckedGroup), checked
+        change()
+        before = tree(target)
+        reason = remove_group(checked, completed)
+
+    assert (reason, completed) == (Reason.REVALIDATION_CHANGED, []), completed
+    assert tree(target) == before, "part of the group went"
+
+
 def test_every_name_of_a_link_group_is_checked_before_the_first_unlink(
     tmp_path: Path,
 ) -> None:
@@ -117,16 +136,54 @@ def test_every_name_of_a_link_group_is_checked_before_the_first_unlink(
         record.unlink()
     (fingerprint / "build-script-build-script-build").write_bytes(b"x")
     (group,) = planning.planned(target, planning.invocation())
-    completed: list[PurePosixPath] = []
 
-    with planning.guarded(group) as held:
-        checked = planning.revalidate(held, group, planning.invocation())
-        assert isinstance(checked, CheckedGroup), checked
+    def replace_the_later_name() -> None:
+        """Put another file behind a new directory."""
         other.parent.rename(tmp_path / "aside")
         other.parent.mkdir()
         other.write_bytes(b"new")
-        before = tree(target)
-        reason = remove_group(checked, completed)
 
-    assert (reason, completed) == (Reason.REVALIDATION_CHANGED, []), completed
-    assert tree(target) == before, "part of the group went"
+    _nothing_goes_after(target, group, replace_the_later_name)
+
+
+def _twin(directory: Path, prepared: Path) -> None:
+    """Make the same tree again, its outputs second links to the first's.
+
+    A fingerprint file may have no second name, so those are left out.
+    """
+    for path in [directory, *sorted(directory.rglob("*"))]:
+        twin = prepared / path.relative_to(directory)
+        if path.is_dir():
+            twin.mkdir()
+        elif "fingerprint" not in path.as_posix():
+            twin.hardlink_to(path)
+
+
+@pytest.mark.parametrize(
+    ("layout", "swapped"),
+    [
+        (GroupLayout.LEGACY, "debug/deps"),
+        (GroupLayout.LEGACY, f"debug/build/p-{planning.HASH}"),
+        (GroupLayout.PER_UNIT, "debug/build/p"),
+    ],
+    ids=["container", "unit-directory", "package-directory"],
+)
+def test_nothing_is_taken_from_a_directory_swapped_in(
+    tmp_path: Path, layout: GroupLayout, swapped: str
+) -> None:
+    """The names match and the files are the same; the directory is not.
+
+    The links are made before planning, as making one moves the change time.
+    """
+    target = tmp_path / "target"
+    planning.write_unit(target, layout)
+    prepared = tmp_path / "prepared"
+    _twin(target / swapped, prepared)
+    (group,) = planning.planned(target, planning.invocation())
+
+    def swap() -> None:
+        """Move the directory aside and the prepared one into its place."""
+        (target / swapped).rename(tmp_path / "aside")
+        prepared.rename(target / swapped)
+
+    _nothing_goes_after(target, group, swap)
