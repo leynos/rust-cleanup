@@ -208,7 +208,9 @@ def test_an_error_at_any_step_stops_there(
 
     ran = _run(tmp_path, layout, (step, error, False), beside=beside)
 
-    assert ran.answer == (Reason.REMOVAL_FAILED, Stops.PROFILE), "not stopped"
+    # A refusal that took nothing is the group's own; after that, the profile's.
+    stops = Stops.PROFILE if step else Stops.NOTHING
+    assert ran.answer == (Reason.REMOVAL_FAILED, stops), "not stopped"
     _says_what_went(ran, layout, step)
     later = _expected_later(layout, step, beside=beside)
     assert _later(ran.target) == later, "later sweep"
