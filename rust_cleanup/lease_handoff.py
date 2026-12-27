@@ -11,6 +11,7 @@ descriptors are refused, and an unrepresentable number is ignored rather than
 aborting the launcher.
 """
 
+import contextlib
 import itertools
 import os
 import stat
@@ -83,23 +84,54 @@ def _inherit_selected(
     tuple[int, ...] | None
         The descriptor numbers, or ``None`` when the hand-off failed.
     """
+    original: dict[int, bool] = {}
     seen: set[tuple[int, int]] = set()
     descriptors: list[int] = []
     batches = (lease.descriptors for lease in leases)
     for descriptor in itertools.chain.from_iterable(batches):
         try:
-            if strict:
-                info = os.fstat(descriptor)
-                identity = (info.st_dev, info.st_ino)
-                if identity in seen:
-                    os.set_inheritable(descriptor, _CLOSE_ON_EXEC)
-                    continue
-                seen.add(identity)
-            os.set_inheritable(descriptor, _INHERITABLE)
+            if _prepare_descriptor(descriptor, original, seen, strict=strict):
+                descriptors.append(descriptor)
         except OSError:
+            _restore_inheritance(original)
             return None
-        descriptors.append(descriptor)
     return tuple(descriptors)
+
+
+def _prepare_descriptor(
+    descriptor: int,
+    original: dict[int, bool],
+    seen: set[tuple[int, int]],
+    *,
+    strict: bool,
+) -> bool:
+    """Record rollback state and prepare one inheritance decision.
+
+    Returns
+    -------
+    bool
+        Whether this descriptor belongs in the offer.
+
+    Descriptor query and flag errors propagate to the batch rollback boundary.
+    """
+    if descriptor not in original:
+        original[descriptor] = os.get_inheritable(descriptor)
+    if strict:
+        info = os.fstat(descriptor)
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen:
+            os.set_inheritable(descriptor, _CLOSE_ON_EXEC)
+            return False
+        seen.add(identity)
+    os.set_inheritable(descriptor, _INHERITABLE)
+    return True
+
+
+def _restore_inheritance(original: cabc.Mapping[int, bool]) -> None:
+    """Restore prior flags on every descriptor that preparation inspected."""
+    for descriptor, inheritable in original.items():
+        with contextlib.suppress(OSError):
+            os.set_inheritable(descriptor, inheritable)
 
 
 def inherit_descriptors(descriptors: cabc.Iterable[int]) -> bool:

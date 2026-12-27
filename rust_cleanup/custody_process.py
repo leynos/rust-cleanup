@@ -7,10 +7,10 @@ without changing the offered lease protocol.
 import dataclasses as dc
 import os
 import socket
-import syslog
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.custody_diagnostics import record
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 
 if typ.TYPE_CHECKING:
@@ -26,13 +26,6 @@ def _descriptors() -> tuple[int, ...]:
         Kernel descriptor numbers, possibly already closed.
     """
     return tuple(int(entry.name) for entry in Path("/proc/self/fd").iterdir())
-
-
-def _report(category: str) -> None:
-    """Record a fixed custody failure category without paths or rights."""
-    syslog.syslog(
-        syslog.LOG_WARNING, f"lease custody operation=custody outcome={category}"
-    )
 
 
 def _socketpair() -> tuple[socket.socket, socket.socket]:
@@ -55,7 +48,7 @@ class CustodyProcess:
     fork: cabc.Callable[[], int] = os.fork
     setsid: cabc.Callable[[], None] = os.setsid
     descriptors: cabc.Callable[[], tuple[int, ...]] = _descriptors
-    report: cabc.Callable[[str], None] = _report
+    report: cabc.Callable[[str], None] = record
 
 
 PROCESS = CustodyProcess()

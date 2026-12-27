@@ -1173,3 +1173,11 @@ successful acquisition. Tuple access remains available to older callers.
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared
 `fault_support.fail_with_os_error` injector for operating-system failures.
+
+A custodian reports nonzero child status when setup or arm fails. Successful
+scope completion exits zero. The control socket still gates execution through
+its existing acknowledgement. Descriptor preparation restores prior inheritance
+flags after a later preparation failure, and the launcher refuses the workload.
+The custodian records bounded offer acceptance and preparation cleanup
+outcomes. Failed cleanup leaves its remaining pending links visible to the
+cleaner's `lease-custody-pending` protection reason.

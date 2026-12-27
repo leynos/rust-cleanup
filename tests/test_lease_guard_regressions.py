@@ -4,10 +4,11 @@ import os
 import socket
 import typing as typ
 
+from lease_support import held_shared_lease
+
 from rust_cleanup import lease_custody, lease_launcher
 from rust_cleanup.lease_refusal import RefusalChannel
 from rust_cleanup.lease_registry import LeaseRegistry
-from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -50,12 +51,7 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The strict exec boundary closes the marker before starting work."""
-    registry = LeaseRegistry(tmp_path / "registry")
-    unit = tmp_path / "target"
-    unit.mkdir()
-    status, lease = registry.acquire_shared(unit)
-    assert status is LeaseStatus.ACQUIRED, "the fixture requires an acquired lease"
-    assert lease is not None, "the fixture requires a live descriptor"
+    registry, unit, lease = held_shared_lease(tmp_path)
     marker_read, marker_write = os.pipe()
     control_child = socket.socketpair()[1]
     observed: list[bool] = []
