@@ -778,6 +778,12 @@ reason = "The examples are the inputs that refuted a contract, kept apart from t
 members = ["scripts/verify_contracts.py", "scripts/spread_contracts.py"]
 reason = "Each script declares its own uv metadata, which must be in the file it describes."
 [[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_unleased.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+reason = "An import block matches by shape alone; the three modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/durability.py", "tests/test_group_containers.py"]
+reason = "One call to Path.rmdir, in unrelated code."
+[[tool.duplication_gate.allow]]
 members = ["tests/test_profile_guard_properties.py", "tests/test_profile_guard_races.py"]
 reason = "An import block matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
