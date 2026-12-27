@@ -522,7 +522,9 @@ supplied; it does not enforce the absolute-path validation used for config and
 state roots. All scheduled and manual invocations must use consistent
 configuration, state, and runtime environments to share a lock. A missing file,
 even one named by `--config`, uses defaults. Unknown TOML keys and invalid
-values fail validation before deletion.[^cli]
+values fail validation before deletion. `config_loading` reads the file and
+decides precedence between sources, `config_values` checks each value, and an
+integer too long to read is a configuration error, exit status 2.[^cli]
 
 ### 7.3 Reporting and telemetry
 
@@ -1614,7 +1616,8 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 [^state]: [State format and replacement protocol](../rust_cleanup/state.py).
 [^reclamation]: [Ordered reclamation guards](../rust_cleanup/reclamation.py), [activity revalidation](../rust_cleanup/reclaim.py),
                 and [recoverable removal](../rust_cleanup/removal.py).
-[^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration validation](../rust_cleanup/config_loading.py),
+[^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration loading](../rust_cleanup/config_loading.py),
+        [configuration validation](../rust_cleanup/config_values.py),
         and [invocation lock](../rust_cleanup/locking.py).
 [^xdg]: [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/),
         consulted 2026-11-12;

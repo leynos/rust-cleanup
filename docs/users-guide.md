@@ -324,9 +324,10 @@ overrides are applied before the merged settings are validated; an unknown key
 is always rejected. The `[cleanup.artefacts]` table is stricter: see
 [Artefact settings](#artefact-settings). A missing config file uses defaults,
 including when its path was supplied with `--config`; check the file exists
-when selecting a custom policy. An integer of more than 4,300 decimal digits in
-the file is a configuration error that names the file, exit status 2, and no
-command-line setting replaces it.
+when selecting a custom policy. An integer in the file that is longer than
+Python will read, by default more than 4,300 decimal digits (Python's own
+limit), is a configuration error that names the file, exit status 2. In that
+case no command-line setting replaces it, because the file is not read.
 
 ## Artefact settings
 
