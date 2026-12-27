@@ -558,6 +558,12 @@ Proposed, for approval.
   (`PYTEST_XDIST_WORKERS=4`): 2,302 passed, 513 skipped, and 4 real sweeps
   ended with status 3 on a host whose disk was over the pressure threshold;
   their files pass with `--basetemp` on tmpfs.
+- [x] (2026-12-27) Replayed onto main with the stack. The leftover
+  `deadline=None` settings are removed. Final gate run: `make fmt`, `check-fmt`,
+  `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass. `test`, on four
+  workers (`PYTEST_XDIST_WORKERS=4`): 2,434 passed, 513 skipped, and 4 real
+  sweeps ended with status 3 on a host whose disk was over the pressure
+  threshold; their files pass with `--basetemp` on tmpfs.
 - [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
   One now classes two directories alike but for that ID; with the ID dropped
   from the key, it alone of the classifier's tests fails.
