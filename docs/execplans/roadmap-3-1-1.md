@@ -628,6 +628,9 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   lines and 135 net test lines, in place of 45 and 90. Keeping one exported
   copy of each rule the second look asks is the point of the change, and most
   of the excess is docstrings that lint requires.
+- (2026-12-27) Review of part 2: the differential case that builds a second unit
+  put it outside the nested profile, so it tested nothing there. It now builds
+  it beside the first, and asserts that planning finds both.
 
 ## Outcomes & retrospective
 
