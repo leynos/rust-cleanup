@@ -13,6 +13,8 @@ import typing as typ
 from unittest import mock
 
 from cargo_witness_holding import lock_state
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from rust_cleanup import lease_lock
 
@@ -174,3 +176,19 @@ def test_a_number_is_closed_once_with_its_file_opened_again_under_it(
     assert calls == [number], calls
     assert lock_state(lock) == "exclusive", "the new holder lost its lock"
     closerange(number, number + 1)
+
+
+@given(numbers=st.lists(st.integers(-4, 4) | st.integers()))
+@example(numbers=[])  # nothing to close
+@example(numbers=[-1])  # every descriptor, where close_range(2) is used
+@example(numbers=[0, 3, 3])  # a number listed twice
+@example(numbers=[5, -1, 2])  # out of order, with a negative between
+def test_every_number_from_zero_up_is_given_once_in_order(numbers: list[int]) -> None:
+    """``closerange`` is a recorder, so no drawn number reaches the kernel."""
+    listed = list(numbers)
+    with mock.patch.object(os, "closerange") as closerange:
+        lease_lock.close_all(listed)
+
+    wanted = [mock.call(n, n + 1) for n in numbers if n >= 0]
+    assert closerange.call_args_list == wanted, closerange.call_args_list
+    assert not listed, "some are still listed"

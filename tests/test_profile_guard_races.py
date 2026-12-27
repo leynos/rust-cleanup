@@ -112,16 +112,20 @@ def test_an_exception_in_the_block_frees_everything(tmp_path: Path) -> None:
     assert kept[0].closed, "the guard reads as open"
 
 
-def test_a_conditional_lock_made_while_the_required_are_taken_is_held(
+def test_a_conditional_lock_made_as_the_last_required_is_taken_is_held(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """It is looked for only once no admitted writer can make it."""
+    """It is looked for only once both required locks are held."""
     profile = guarded.make_profile(tmp_path / "target", guarded.REQUIRED)
-    guarded.before_call(
-        monkeypatch,
-        (fcntl, "flock"),
-        lambda _args: (profile / guarded.CONDITIONAL).write_bytes(b"x"),
-    )
+    taken: list[object] = []
+
+    def appear(args: tuple[object, ...]) -> None:
+        """Make the conditional lock as the second required one is taken."""
+        taken.append(args)
+        if len(taken) == len(guarded.REQUIRED):
+            (profile / guarded.CONDITIONAL).write_bytes(b"x")
+
+    guarded.before_call(monkeypatch, (fcntl, "flock"), appear)
 
     with profile_guard(tmp_path / "target", guarded.DEBUG) as outcome:
         assert outcome.held is not None, outcome.reason
