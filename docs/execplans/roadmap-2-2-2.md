@@ -10,7 +10,9 @@ to D9) with five conditions, recorded as D10 to D14.
 
 Branch: `roadmap-2-2-2`, a layer of a stack. Its boundary is
 `23e6126465a81f89eeb54d4d71291c989586c011`, exclusive: the head of task 2.1.2's
-EP-M4, over 2.2.1.
+EP-M4, over 2.2.1. On 2026-12-27 the stack was replayed onto main; the boundary
+is now the head of that layer, `roadmap-2-1-2-m4`, and commit names in this
+plan are those of before that replay.
 
 Roadmap item: `2.2.2` in `docs/roadmap.md`.
 
@@ -602,7 +604,7 @@ groups. No proof tooling: the selection is a sort, a filter, and a count.
 Every step is an edit and a test run. Each milestone is a commit. Each replay
 was recorded with its old head and boundary before it started.
 
-The layer sits over two commits borrowed from main unchanged:
+The layer sat over two commits borrowed from main unchanged:
 
 | On main                      | Copy on the branch | What it brings         |
 | ---------------------------- | ------------------ | ---------------------- |
@@ -611,9 +613,11 @@ The layer sits over two commits borrowed from main unchanged:
 
 *Table 5: Borrowed commits.*
 
-They are not this task's, and stay while the layers below do not hold main's
-two commits. When the stack is replayed onto main, drop them with
-`git rebase --onto`.
+They were not this task's. At the replay onto main on 2026-12-27 they were
+dropped, since main holds both. At the same replay the preview's measurement
+was brought up to the record's lock, replacement and recheck, which the review
+of 1.2.2 added, and its workload test moved to
+`tests/test_preview_baseline.py`.
 
 ## Interfaces and dependencies
 
