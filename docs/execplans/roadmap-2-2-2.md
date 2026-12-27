@@ -644,11 +644,12 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 
 - `artefact_collect.ArtefactCollector(target)`, the listing, given to
   `inventory_target`;
-- from its EP-M4, `artefact_inventory.assemble(inventory, listing, invocation)`
+- from its EP-M4,
+  `artefact_inventory.assemble(inventory, listing, invocation, *, renewed)`
   with `Invocation(now, policy, mounts)`, returning a `TargetInventory` of all
   candidates, without a budget; `mounts` is one `MountClassifier` for the
-  invocation, and `ArtefactCollector.renewed` is set first when the fallback
-  survey had to read normally;
+  invocation, and `renewed`, with no default since 2026-12-27, says whether the
+  fallback survey had to read the target normally;
 - from the same, `GroupBudget` with `offer(inventory)` and `finish()`, which
   returns the inventories in offer order; `dropped` counts the groups over the
   run cap, which the preview records as `run-group-cap`;
@@ -670,9 +671,9 @@ otherwise.
 | Call or field                                                           | Test that shows it                                                                                                                           |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtefactCollector(target)` as `inventory_target`'s collector           | The probe lists each directory once, with the preview on or off (`INV-walk`, in the listing test).                                           |
-| `collector.renewed`, set from `checker_for(..., on_normal_read=)`       | A fallback target whose no-atime open is refused is not examined, for that reason; its neighbour is.                                         |
+| `assemble(renewed=)`, set from `checker_for(..., on_normal_read=)`      | A fallback target whose no-atime open is refused is not examined, for that reason; its neighbour is.                                         |
 | `Invocation(now, policy, mounts)`, one `MountClassifier` a run          | A group just over a day old is planned at an age of one day and not at the default. One lookup for each mount is tested with the classifier. |
-| `assemble(inventory, listing, invocation)`, for kept targets only       | A target planned whole is never assembled (`INV-disjoint`); an unreadable entry makes one not examined.                                      |
+| `assemble(...)`, for kept targets only                                  | A target planned whole is never assembled (`INV-disjoint`); an unreadable entry makes one not examined.                                      |
 | `unavailable`                                                           | `inventory-unavailable` and `atime-evidence-read-refused` are counted apart; the exit status is unchanged.                                   |
 | `groups`                                                                | An old group of a recent target is planned, with its `logical_bytes` as the estimate (`INV-recent`).                                         |
 | `preserved_groups`                                                      | A profile short of a lock counts its old group. That it takes no place is in the selection tests.                                            |
