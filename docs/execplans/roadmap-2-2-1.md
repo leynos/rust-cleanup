@@ -201,6 +201,9 @@ as unused. The new module also offers `Percent`, `ArtefactAge` and `Switch`.
   `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
   all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,236 passed,
   513 skipped.
+- [x] (2026-12-27) The two real sweeps in `test_cli_artefacts.py` now give the
+  command a filesystem under no pressure: on a host over the pressure threshold
+  they ended with status 3.
 
 ## Surprises & discoveries
 

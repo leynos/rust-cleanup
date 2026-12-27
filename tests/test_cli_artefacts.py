@@ -12,7 +12,7 @@ from unittest import mock
 import pytest
 import upstream_corpus_support as corpus
 
-from rust_cleanup import CleanupOutcome, cli
+from rust_cleanup import CleanupOutcome, cli, sweep
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 
 if typ.TYPE_CHECKING:
@@ -219,8 +219,20 @@ def test_the_longest_cutoffs_survive_a_real_sweep(tmp_path: Path) -> None:
         for word in (f"--{mode}-stale-after", f"{_LONGEST}s")
     ]
 
-    assert cli.main([*options, str(tmp_path)]) == 0, "the sweep failed"
+    assert _sweep_quiet_disk([*options, str(tmp_path)]) == 0, "the sweep failed"
     assert target.exists(), "a target newer than the cutoff was removed"
+
+
+def _sweep_quiet_disk(argv: list[str]) -> int:
+    """Run the command with its filesystem under no pressure, whatever the host's.
+
+    Returns
+    -------
+    int
+        The exit status of the command.
+    """
+    with mock.patch.object(sweep, "usage_percent", return_value=50.0):
+        return cli.main(argv)
 
 
 def _files(target: Path) -> set[str]:
@@ -258,7 +270,7 @@ def test_this_release_removes_no_artefact_group_from_a_kept_target(
         entry.startswith("debug/build/") and entry.count("/") == 3 for entry in selected
     ), "no per-unit group"
 
-    status = cli.main(["--artefact-stale-after", "1d", _ON, str(tmp_path)])
+    status = _sweep_quiet_disk(["--artefact-stale-after", "1d", _ON, str(tmp_path)])
 
     assert status == 0, "the sweep failed"
     assert not control.exists(), "the sweep removed nothing, so proves nothing"
