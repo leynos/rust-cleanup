@@ -17,7 +17,9 @@ On 2026-12-26 it was replayed, as local branch `roadmap-2-2-1-r1` and published
 as `roadmap-2-2-1`, above the accepted end of task 2.1.1, which now sits above
 1.3.4, with every commit unchanged at each move. The exclusive boundary of this
 layer is `a8a72ec`; before it `22d6419`, `89ec577` and, first, `ace1a16`. The
-old head was `cdbb613`.
+old head was `cdbb613`. On 2026-12-27 the stack was replayed onto main; the
+boundary is now the head of the layer below, `roadmap-2-1-1`, and commit names
+below are those of before that replay.
 
 Roadmap item: `2.2.1` in `docs/roadmap.md`.
 
