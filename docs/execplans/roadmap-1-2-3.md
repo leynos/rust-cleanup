@@ -276,6 +276,15 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   planted faults (the `|=`, the `except`, the two open flags) failed a case.
 - [x] 2026-12-27: granted by the desk, up to 1,250 test lines. As built from
   `7536ccc`: 1,202 test lines, 62 production lines, 41 files.
+- [x] (2026-12-27) Replayed onto main with the stack. The inventory covers 84
+  generated properties, main's three among them. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass.
+  `test`, on four workers (`PYTEST_XDIST_WORKERS=4`): 2,644 passed, 533
+  skipped, and 4 real sweeps ended with status 3 on a host whose disk was over
+  the pressure threshold; their files pass with `--basetemp` on tmpfs.
+- [x] (2026-12-27) On the replayed code, `tests/test_cargo_witness_atime.py`
+  and `tests/test_atime_evidence.py` with `RUST_CLEANUP_CARGO_WITNESS=1`: 25
+  passed, none skipped.
 
 ## Surprises & discoveries
 
