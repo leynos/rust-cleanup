@@ -48,9 +48,10 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object]) -> bool:
     renewed : collections.abc.Callable[[], object]
         Called if the marker needed a plain open; see :func:`open_read`. Only
         the fallback survey listens, and others pass :func:`unheeded`: it reads
-        the marker in every directory of a candidate it admits, so a refusal
-        that another reader of that candidate meets, it meets too. A target the
-        base rule admits is not surveyed, and no such promise is made of it.
+        the marker of every directory of a candidate it admits, its own
+        included, so a refusal that another reader of that candidate meets, it
+        meets too. A target the base rule admits is not surveyed, and no such
+        promise is made of it.
 
     Returns
     -------
