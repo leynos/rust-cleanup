@@ -305,8 +305,9 @@ is unchanged.
 | design §§11.2–11.4, developers' guide, roadmap                            | M4   | +50       |
 | `cargo-witness` path filter, if it needs the new module                   | M4   | +1        |
 
-Totals: production about 1,200 (M1 232 actual, M2 85, M3 560, M4 340), tests
-about 1,800, documentation about 140.
+Totals as estimated: production about 1,200 (M1 232, M2 85, M3 560, M4 340),
+tests about 1,800, documentation about 140. The M1 figure was a measurement
+before its reviews; it ended at 305 (`Outcomes & retrospective`).
 
 Existing assertions expected to change: the corpus tests and
 `test_inventory_reuse.py`, which move to the production grouping, and in
