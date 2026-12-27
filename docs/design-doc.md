@@ -860,8 +860,10 @@ following is barred in the same way, as Cargo puts none there; a
 whole when anything strictly inside one of its roots is named
 `.rustc_info.json` or `CACHEDIR.TAG`, or is a directory with the holding
 prefix, at any depth: it is a target of its own, or the remains of removing
-one, and is reported as a nested target root. Names are judged; nothing is
-opened.
+one, and is reported as a nested target root. A group with a member named
+`.cargo…lock`, as Cargo's lock files are, is kept whole as
+`unrecognized-unit-entry`: the remover never removes such a file. Names are
+judged; nothing is opened.
 
 ### 11.3. Retention policy and proposed configuration
 
@@ -1201,6 +1203,10 @@ NFS. No check of the type can see a local filesystem that is exported and
 written by a client on another host, or a container's overlay that the host
 writes through its upper directory, where the two sides lock different inodes.
 Both are limits.
+
+The mount table is asked when a group is listed again, not between that and its
+unlinks. The remover asks again for the locks, links, other devices, and marks,
+but a bind mount of the same file system made in between is not seen.
 
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,

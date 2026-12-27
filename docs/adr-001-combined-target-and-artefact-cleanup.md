@@ -355,6 +355,10 @@ cleaned. With [A1](#a1-required-and-conditional-guard-locks), it now reads:
 > output and fail, but a later ordinary build recovers without a manual clean.
 > It does not promise that no file such a build wrote is ever removed.
 
+Added 2026-12-27: a unit holding a file named `.cargo…lock`, as Cargo's own
+lock files are, is preserved whole. No remover removes such a file, so the unit
+could never go.
+
 Added 2026-12-26: the lock check cannot see a Cargo that took its locks before
 such a remover deleted the files. It goes on writing while the cleaner holds
 the new ones, so only process inspection can find it (design §11.6).
