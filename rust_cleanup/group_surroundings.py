@@ -60,10 +60,8 @@ def record_of(path: str, status: os.stat_result) -> Member:
 
 
 def barred_above(
-    held: HeldProfile,
-    group: ArtefactGroup,
-    directories: dict[PurePosixPath, tuple[int, int]] | None = None,
-) -> PreservationReason | None:
+    held: HeldProfile, group: ArtefactGroup
+) -> tuple[PreservationReason | None, dict[PurePosixPath, tuple[int, int]]]:
     """Ask planning's question of every place a group's members can lie.
 
     Each directory from below the target down to the roots, and each container
@@ -77,14 +75,12 @@ def barred_above(
         The guard on the group's profile.
     group : ArtefactGroup
         What planning kept.
-    directories : dict[pathlib.PurePosixPath, tuple[int, int]] | None
-        Receives the device and inode of each directory passed, by its path
-        below the target.
 
     Returns
     -------
-    PreservationReason | None
-        The first reason found, from the top down.
+    tuple[PreservationReason | None, dict[pathlib.PurePosixPath, tuple[int, int]]]
+        The first reason found, from the top down, and the device and inode of
+        each directory passed, by its path below the target.
 
     Raises
     ------
@@ -100,15 +96,16 @@ def barred_above(
     if group.layout is GroupLayout.LEGACY:
         above |= {group.profile / name for name in CONTAINERS}
     opened: list[int] = []
+    directories: dict[PurePosixPath, tuple[int, int]] = {}
     try:
         top = anchored.open_directory(held.target, opened)
         for path in sorted(above, key=lambda path: path.parts):
             reason, identity = _asked(top, path, group, opened)
             if reason:
-                return reason
-            if identity and directories is not None:
+                return reason, directories
+            if identity:
                 directories[path] = identity
-        return None
+        return None, directories
     finally:
         lease_lock.close_all(opened)
 
@@ -153,27 +150,37 @@ def _asked(
     if path == group.profile.parent and _LAYOUT & anchored.names_at(inside):
         return PreservationReason.REVALIDATION_CHANGED, None
     container = path.parent == group.profile and path.name in CONTAINERS
-    reason = barred(entry, device, marked=_is_marked(inside, container=container))
+    marked = _marked_container if container else _marked_above
+    reason = barred(entry, device, marked=marked(inside))
     return reason, (status.st_dev, status.st_ino)
 
 
-def _is_marked(directory: int, *, container: bool) -> bool:
-    """Ask planning's question of a directory's entries.
+def _marked_above(directory: int) -> bool:
+    """Ask whether a directory above a profile is a target of its own.
 
-    A directory above a profile, where Cargo writes its cache marker, is a
-    target of its own only with a root marker. A container is barred by any mark
-    that would keep a member. Only names that could be one are interrogated.
+    Cargo writes its cache marker there, so only a root marker makes it one.
+
+    Returns
+    -------
+    bool
+        Whether it holds a root marker.
+    """
+    return ROOT_MARKER in anchored.names_at(directory)
+
+
+def _marked_container(directory: int) -> bool:
+    """Ask planning's question of a container's entries.
+
+    A container is barred by any mark that would keep a member. Only names that
+    could be one are interrogated.
 
     Returns
     -------
     bool
         Whether an entry marks a target, or a removal from one.
     """
-    names = anchored.names_at(directory)
-    if not container:
-        return ROOT_MARKER in names
     return any(
         marks_a_target(record_of(name, anchored.stat_at(directory, name)))
-        for name in names
+        for name in anchored.names_at(directory)
         if name in {ROOT_MARKER, CACHEDIR_TAG} or name.startswith(HOLDING_PREFIX)
     )
