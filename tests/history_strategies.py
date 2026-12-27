@@ -59,7 +59,6 @@ def round_settings(
         parent,
         max_examples=examples,
         stateful_step_count=steps,
-        deadline=None,
         derandomize=False,
         phases=PHASES,
     )
