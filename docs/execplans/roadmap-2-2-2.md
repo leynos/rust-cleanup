@@ -407,6 +407,10 @@ D1 to D9 were approved with the plan; the rest were decided as recorded.
   normal open answers, is left out of the warning. An `EPERM` from that open or
   from a later read counts the record as unread, as the reader does.
   Date/Author: 2026-12-27, desk.
+- D29. Decision: the preview's walk does not go through the injected
+  `activity_getter`. That seam is the library caller's activity adapter, which
+  gives a time and no listing (D17). Date/Author: 2026-12-27, desk, declining
+  an architecture check's wish.
 - D27. Decision: a target whose file system could not be identified is counted
   as not examined under `inventory-unavailable` (D13). It does not withhold its
   unit, as a unit spanning two file systems is not withheld: a unit is settled
