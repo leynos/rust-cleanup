@@ -10,6 +10,7 @@ Discovery finds the directories on its one walk of the scan roots.
 import dataclasses
 import typing as typ
 
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.diagnostics import (
     DECISION_LEFTOVER_DELETED,
     DECISION_LEFTOVER_FAILED,
@@ -204,7 +205,7 @@ def _finish_one(holding: Path, request: LeftoverRequest) -> tuple[str, bool]:
     if status is not LeaseStatus.ACQUIRED or lease is None:
         return _lease_reason(status), False
     try:
-        unchanged = identity is not None and is_holding(holding)
+        unchanged = identity is not None and is_holding(holding, unheeded)
         if not unchanged or request.path_identity(holding) != identity:
             return PROTECT_PATH_REPLACED, False
         mounted = request.mount_check(target)
