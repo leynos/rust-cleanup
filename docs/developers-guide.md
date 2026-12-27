@@ -669,6 +669,22 @@ checks no owner or permission: a private per-user directory stays with
 `private_directory.open_private_directory`. The single-level `dir_fd` opens of
 the lease and provenance modules need none of this.
 
+`lease_lock.close_all(descriptors)` closes each number once with
+`os.closerange`, ignoring errors, and empties the caller's list, all in one
+call into C, so no interrupt leaves some closed. A negative number is skipped:
+where Python uses `close_range(2)`, `os.closerange(-1, 0)` closes every
+descriptor of the process. `profile_guard`, `lease_registry`, `lease_unleased`,
+and `lease_unleased_locks` release through it.
+
+`HeldProfile.current()` says whether the held locks are still the profile's. It
+is `False` when the profile has gone or moved, or its lock names or files have
+changed, and raises `OSError` when a read fails. It cannot see a Cargo that
+took its locks before `cargo clean` removed them.
+
+`cargo_locks.HELD_ERRNOS` and `UNAVAILABLE_ERRNOS` say which `flock` errors
+mean a lock is held and which that locking is unavailable. The lock probe and
+the guard share them.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
