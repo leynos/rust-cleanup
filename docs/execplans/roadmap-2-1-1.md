@@ -202,6 +202,11 @@ task changes. `INV-decisions` below covers that method.
   real-Cargo witnesses run in CI there. The repository layout, which still said
   that the command uses no contract record, corrected, and the two test helpers
   described in the developers' guide.
+- [x] (2026-12-27) Replayed onto main with the stack. The leftover
+  `deadline=None` settings are removed; line counts are unchanged. Final gate
+  run: `make fmt`, `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`,
+  `audit` and `test` all pass, the tests on four workers
+  (`PYTEST_XDIST_WORKERS=4`): 2,159 passed, 513 skipped.
 
 ## Surprises & discoveries
 
