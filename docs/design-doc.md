@@ -1027,10 +1027,11 @@ revalidation has no fallback partial plan in that invocation.
 Only retained targets enter artefact planning. Aggregate recency alone permits
 that planning; active or uncertain build ownership and unresolved target safety
 do not. Sort eligible groups by oldest last use, then canonical target path,
-relative profile, and hash. Whole-target operations retain priority, so
-existing reclamation order does not depend on interpreting atime and mtime as
-comparable activity measures. Within one filesystem plan, whole-target
-operations keep priority and their existing order. Reclaim units, which
+relative profile, and hash; the canonical path is a target's identity in the
+planning order. Whole-target operations retain priority, so existing
+reclamation order does not depend on interpreting atime and mtime as comparable
+activity measures. Within one filesystem plan, whole-target operations keep
+priority and their existing order. Reclaim units, which
 [section 12.1](#121-shared-reclaim-unit-identity) defines, are ordered by the
 position of their first group in this sort, and the groups of one unit follow
 the same sort: the *unit-batched order*. This departs from a strict global
