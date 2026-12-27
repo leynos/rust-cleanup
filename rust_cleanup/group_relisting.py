@@ -163,7 +163,7 @@ def _members_below(held: HeldProfile, root: str) -> list[Member]:
 def relist(
     held: HeldProfile,
     group: ArtefactGroup,
-    directories: cabc.Container[PurePosixPath] = frozenset(),
+    directories: cabc.Container[PurePosixPath],
 ) -> Listing:
     """List a group again from the held profile.
 
@@ -242,8 +242,7 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
             return PreservationReason.REVALIDATION_CHANGED
         if reason := _mount_reason(held):
             return reason
-        directories: dict[PurePosixPath, tuple[int, int]] = {}
-        reason = barred_above(held, group, directories)
+        reason, directories = barred_above(held, group)
         return reason or relist(held, group, directories)
     except FileNotFoundError:
         return PreservationReason.REVALIDATION_CHANGED

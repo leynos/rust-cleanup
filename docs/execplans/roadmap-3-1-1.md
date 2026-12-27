@@ -589,6 +589,11 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   interrupt during it closes everything, and only one before it starts can
   leave a lock held until the process ends. A test sends real `SIGINT`s to a
   child.
+- (2026-12-27) Third assessment of `EP-M3`. `barred_above` returns what it
+  found rather than filling its caller's dictionary, `relist` requires the
+  directories, and the marks are read by two named functions. The second look
+  still reads its own `/proc/self/fd` link: the bytes of the kernel's path are
+  what the mount table is matched against, and the row is answered, not changed.
 - (2026-12-27) The desk extends the test tolerance of `EP-M2` to the lines added
   by the third and fourth rounds of review. The signal test now counts the
   interrupts raised by the release itself and fails when there is none, and the

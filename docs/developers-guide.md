@@ -700,15 +700,16 @@ Two rules are asked about what is not a member.
 directory above members, for planning and the second look alike. It takes the
 entry's record, the target's device, and whether the directory holds a mark,
 and answers `member-link`, `member-other-device`, `nested-target-root`, or
-`None`. `group_surroundings.barred_above(held, group, directories)` asks it of
-every directory above the group's roots and, for a legacy group, of every
-container; `_is_marked` reads the marks, where a container is barred by any and
-another directory only by a root marker. It answers the first reason from the
-top down, `revalidation-changed` for a nested profile whose parent now holds a
-`.fingerprint` or a `build`, or `None`, and raises `OSError` for what it cannot
-read. It records the device and inode of each directory it passes. A container
-recorded there must still be a directory when it is listed, or the group is
-kept as `revalidation-changed`; one that was absent or a file then may stay so.
+`None`. `group_surroundings.barred_above(held, group)` asks it of every
+directory above the group's roots and, for a legacy group, of every container.
+`_marked_container` reads a container's marks, any of which bars it;
+`_marked_above` reads another directory's, barred only by a root marker. It
+returns two things: the first reason from the top down, `revalidation-changed`
+for a nested profile whose parent now holds a `.fingerprint` or a `build`, or
+`None`; and the device and inode of each directory it passed. It raises
+`OSError` for what it cannot read. A container recorded there must still be a
+directory when it is listed, or the group is kept as `revalidation-changed`;
+one that was absent or a file then may stay so.
 
 ### Selection and pressure properties
 
