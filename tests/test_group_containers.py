@@ -37,9 +37,13 @@ def test_any_mark_in_a_container_keeps(
     assert planning.checked(group) == Reason.NESTED_TARGET_ROOT, container
 
 
-@pytest.mark.parametrize("name", ["CACHEDIR.TAG", f"{HOLDING_PREFIX}x"])
+@pytest.mark.parametrize(
+    ("name", "marks"), [("CACHEDIR.TAG", True), (f"{HOLDING_PREFIX}x", False)]
+)
 def test_a_file_named_like_a_holding_directory_marks_only_as_planning_says(
-    tmp_path: Path, name: str
+    tmp_path: Path,
+    name: str,
+    marks: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
 ) -> None:
     """A tag marks; a plain file with the holding prefix does not."""
     target = tmp_path / "target"
@@ -47,6 +51,7 @@ def test_a_file_named_like_a_holding_directory_marks_only_as_planning_says(
     (target / "debug/deps" / name).touch()
 
     selected = bool(planning.planned(target, planning.invocation()))
-
     refused = planning.checked(group) == Reason.NESTED_TARGET_ROOT
-    assert refused is not selected, "the two looks disagree"
+
+    assert selected is not marks, "what planning says"
+    assert refused is marks, "what the second look says"
