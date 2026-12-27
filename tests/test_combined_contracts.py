@@ -66,6 +66,7 @@ OPTIONAL_KEYS = {
 # Every reason a preview must be shown to report.
 PREVIEW_REASONS = {
     "lease-held",
+    "lease-custody-pending",
     "lease-unknown",
     "whole-target-in-unit",
     "batch-group-cap",

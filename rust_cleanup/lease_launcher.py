@@ -31,10 +31,13 @@ import typing as typ
 from pathlib import Path
 
 from rust_cleanup import lease_batch, lease_custody
+from rust_cleanup.custody_policy import OfferKind, refuses_offer
+from rust_cleanup.custody_protocol import child_environment
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
-    inherited_descriptors,
+    legacy_descriptors,
+    strict_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_lock_targets import Workload
@@ -95,7 +98,7 @@ def _run(
     int
         A refusal or start-failure status. A started workload does not return.
     """
-    own = inherited_descriptors(leases, strict=execution.strict)
+    own = strict_descriptors(leases) if execution.strict else legacy_descriptors(leases)
     if own is None:
         return _refuse(
             execution,
@@ -105,7 +108,10 @@ def _run(
         )
     if execution.strict:
         _withhold(execution.channel.descriptor)
-        peer = lease_custody.offer(execution.environment, lock_directory, own)
+        started = lease_custody.start_custodian(
+            execution.environment, lock_directory, own
+        )
+        peer = started.channel
         if peer is None:
             return _refuse(
                 execution,
@@ -114,9 +120,7 @@ def _run(
                 held=leases,
             )
         with peer:
-            child = dict(execution.environment)
-            child[lease_custody.OFFER] = "v1:" + ",".join(map(str, own))
-            child[lease_custody.CONTROL] = f"v1:{peer.fileno()}"
+            child = child_environment(execution.environment, own, peer.fileno())
             return start_workload(execution.command, child)
     environment = handoff_environment(execution.environment, lock_directory, own)
     if environment is None:
@@ -220,7 +224,9 @@ def _preflight(
     )
     if collision is not None:
         return collision
-    unsafe_fallback = strict and unleased_on_refusal is not None
+    unsafe_fallback = refuses_offer(
+        OfferKind.ABSENT, strict=strict, fallback=unleased_on_refusal is not None
+    )
     if unsafe_fallback or lease_custody.incompatible(environment, strict=strict):
         return channel.report(
             RefusalClass.DESCRIPTOR_HANDOFF,
@@ -356,14 +362,15 @@ def _execute(execution: _Execution) -> int:
         A refusal or start-failure status. A started workload does not return.
     """
     registry = execution.registry or LeaseRegistry()
-    status, leases, collided = lease_batch.acquire_all(
+    acquisition = lease_batch.acquire_all(
         registry,
         execution.units,
         wait=execution.wait,
         marker=execution.channel.descriptor,
     )
-    if collided:
+    if isinstance(acquisition.status, lease_batch.AcquisitionFailure):
         return report_lease_collision(EXIT_REFUSED)
+    status, leases = acquisition.status, acquisition.leases
     if status is not LeaseStatus.ACQUIRED:
         refusal_class, message = _describe(status)
         if status is LeaseStatus.BUSY:

@@ -14,6 +14,7 @@ from rust_cleanup.diagnostics import (
     DECISION_LEFTOVER_DELETED,
     DECISION_LEFTOVER_FAILED,
     DECISION_LEFTOVER_WOULD_DELETE,
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
@@ -225,5 +226,8 @@ def _lease_reason(status: LeaseStatus) -> str:
     str
         The receipt decision.
     """
-    busy = status is LeaseStatus.BUSY
-    return PROTECT_LEASE_HELD if busy else PROTECT_LEASE_UNKNOWN
+    if status is LeaseStatus.BUSY:
+        return PROTECT_LEASE_HELD
+    if status is LeaseStatus.FENCED:
+        return PROTECT_LEASE_CUSTODY_PENDING
+    return PROTECT_LEASE_UNKNOWN

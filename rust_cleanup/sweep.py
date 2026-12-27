@@ -1,13 +1,9 @@
-"""Pressure-aware orchestration of one cleanup sweep.
+"""Compose and sequence one pressure-aware cleanup sweep.
 
-The sweep discovers candidates once, decides per backing filesystem, and only
-then reclaims. Policy transitions stay pure in :mod:`rust_cleanup.pressure`;
-the query half of a decision lives in :mod:`rust_cleanup.planning` and the
-ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
-is sequencing and composition.
-
-This is the library entry point's composition point: it wires missing adapters,
-deletes what is allowed and prints nothing; callers render `CleanupOutcome`.
+Candidates are discovered once, then decided per backing filesystem before
+reclamation. Pressure policy, planning queries and ordered deletion remain in
+``pressure``, ``planning`` and ``reclamation``. This library entry point wires
+missing adapters and returns ``CleanupOutcome`` for callers to render.
 """
 
 import functools
@@ -18,6 +14,7 @@ from rust_cleanup.active_build import active_build_factory, inspect_active_build
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
@@ -387,6 +384,9 @@ class _CleanupSweep:
             ),
             protected_lease_held=diagnostics.protection_reasons.get(
                 PROTECT_LEASE_HELD, 0
+            ),
+            protected_lease_custody_pending=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_CUSTODY_PENDING, 0
             ),
             protected_lease_unknown=diagnostics.protection_reasons.get(
                 PROTECT_LEASE_UNKNOWN, 0
