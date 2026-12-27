@@ -523,8 +523,10 @@ state roots. All scheduled and manual invocations must use consistent
 configuration, state, and runtime environments to share a lock. A missing file,
 even one named by `--config`, uses defaults. Unknown TOML keys and invalid
 values fail validation before deletion. `config_loading` reads the file and
-decides precedence between sources, `config_values` checks each value, and an
-integer too long to read is a configuration error, exit status 2.[^cli]
+decides precedence between sources. `config_values` gives the checks that
+settings share; `artefact_config` checks artefact ages with them, and
+`scan_config` checks scan roots. An integer too long to read is a configuration
+error, exit status 2.[^cli]
 
 ### 7.3 Reporting and telemetry
 
