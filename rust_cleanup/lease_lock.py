@@ -11,51 +11,36 @@ lock table, a bad descriptor - leaves the question unanswered, so it maps to
 ``UNKNOWN`` rather than to free.
 """
 
-import contextlib
+import collections
 import errno
 import fcntl
+import functools
+import operator
 import os
 import typing as typ
 
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 _HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
 
 
 def close_all(descriptors: list[int]) -> None:
-    """Close every descriptor and empty the list, one interrupt notwithstanding.
+    """Close every descriptor and empty the list, in one call into C.
 
-    An interrupted close is made again with the rest, and the interrupt raised
-    afterwards. A second interrupt can still leave some open.
+    Python raises an interrupt only between bytecodes, so none can split this:
+    one raised during it arrives with everything closed, and only one raised
+    before it leaves all of them open. Errors are ignored.
     """
-    files: dict[int, tuple[int, int] | None] = {}
-    try:
-        _close_each(descriptors, files)
-    except BaseException:
-        _close_each(descriptors, files)
-        raise
-
-
-def _close_each(
-    descriptors: list[int], files: dict[int, tuple[int, int] | None]
-) -> None:
-    """Close from the front, noting each file first and forgetting it last.
-
-    An interrupted close may have been made, and the number taken again: one
-    that no longer shows the file noted is left alone.
-    """
-    while descriptors:
-        number, seen = descriptors[0], None
-        with contextlib.suppress(OSError):
-            status = os.fstat(number)
-            seen = status.st_dev, status.st_ino
-        if files.setdefault(number, seen) == seen:
-            with contextlib.suppress(OSError):
-                os.close(number)
-        del descriptors[0]
+    steps: list[cabc.Callable[[], None]] = [
+        functools.partial(os.closerange, n, n + 1) for n in descriptors
+    ]
+    steps.append(descriptors.clear)
+    # ``operator.call`` is typed over one signature, which ``ty`` cannot fit here.
+    collections.deque(map(operator.call, steps), maxlen=0)  # ty: ignore[invalid-argument-type]
 
 
 def inside(registry: Path, candidate: Path) -> bool:

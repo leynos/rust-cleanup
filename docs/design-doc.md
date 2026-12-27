@@ -1185,11 +1185,11 @@ Limits of the guard found in review (2026-12-26):
   while the guard holds the `debug` locks.
 - A process forked while the guard is held, without an exec, keeps the locks
   until it ends.
-- One interrupt raised during a close still closes every lock. One raised
-  before the release starts, or a second one during it, can leave a lock held
-  until the process ends, when the kernel frees it: no signal is masked.
-  Nothing in the command catches an interrupt and goes on. Either way a lock is
-  held longer, never less.
+- The release is one call into C, so an interrupt during it is raised once
+  every lock is closed. One raised before the release starts can leave a lock
+  held until the process ends, when the kernel frees it: no signal is masked.
+  Nothing in the command catches an interrupt and goes on. A lock is then held
+  longer, never less.
 
 The guard accepts a profile only on `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`,
 `f2fs`, `bcachefs`, `zfs`, `tmpfs`, or `overlay`. Elsewhere it answers
