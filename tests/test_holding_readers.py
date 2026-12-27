@@ -10,6 +10,7 @@ from fallback_support import partial_target
 from git_repo_support import init_repository
 from removal_support import make_target, stop_after_two_moves
 
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.discovery import scan_target_dirs
 from rust_cleanup.fallback import OMIT_FALLBACK_UNREADABLE, fallback_check
 from rust_cleanup.holding import (
@@ -42,15 +43,17 @@ def _arrange(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _replace(marker: Path, kind: str, elsewhere: Path) -> None:
-    """Put something that is not the marker's file in the marker's place."""
+    """Put something else, or nothing, in the marker's place."""
     marker.unlink()
     match kind:
         case "link":
             marker.symlink_to(elsewhere)
         case "fifo":
             os.mkfifo(marker)  # No writer: a plain open of it would wait.
-        case _:
+        case "directory":
             marker.mkdir()
+        case "another-file":
+            marker.write_bytes(b"not the marker")
 
 
 @requires_git
@@ -61,16 +64,18 @@ def _replace(marker: Path, kind: str, elsewhere: Path) -> None:
         ("link", OMIT_FALLBACK_UNREADABLE),
         ("fifo", OMIT_FALLBACK_UNREADABLE),
         ("directory", OMIT_FALLBACK_UNREADABLE),
+        ("another-file", None),
+        ("gone", None),
     ],
-    ids=["left-alone", "link", "fifo", "directory"],
+    ids=["left-alone", "link", "fifo", "directory", "another-file", "gone"],
 )
-def test_a_marker_replaced_before_its_open_declines_the_target(
+def test_a_marker_replaced_before_its_open_declines_unless_it_is_a_file(
     swap: str | None,
     declined: str | None,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Replaced between the look and the open, and a link is not followed."""
+    """Not a file declines; a file is judged by content, and gone is not ours."""
     candidate = partial_target(init_repository(tmp_path / "repo"))
     holding = candidate / "debug" / f"{HOLDING_PREFIX}left"
     holding.mkdir()
@@ -143,7 +148,7 @@ def _snapshot(root: Path) -> list[tuple[str, int, int, bytes]]:
 def _ask_each(target: Path) -> None:
     """Ask about every entry."""
     for entry in target.iterdir():
-        is_holding(entry)
+        is_holding(entry, unheeded)
 
 
 @pytest.mark.parametrize(

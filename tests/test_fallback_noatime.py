@@ -231,7 +231,7 @@ def test_a_refused_marker_is_still_recognized(
     asked: list[Path] = []
     monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, asked))
 
-    assert holding.is_holding(left), "not recognized"
+    assert holding.is_holding(left, bounded_reads.unheeded), "not recognized"
     assert asked, "the marker was not asked for without renewal"
 
 

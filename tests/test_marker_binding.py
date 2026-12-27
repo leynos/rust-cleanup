@@ -5,6 +5,7 @@ import typing as typ
 from removal_support import make_target, stop_after_two_moves
 from sweep_support import inert_sweep
 
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding, marker_text
 
 if typ.TYPE_CHECKING:
@@ -25,7 +26,7 @@ def test_the_marker_bytes_are_fixed(tmp_path: Path) -> None:
     (holding / MARKER_NAME).write_bytes(_BYTES)
 
     assert marker_text(holding) == _BYTES, "the format is pinned"
-    assert is_holding(holding), "and it is read back"
+    assert is_holding(holding, unheeded), "and it is read back"
 
 
 def test_a_marker_copied_elsewhere_recognizes_nothing(
@@ -40,6 +41,6 @@ def test_a_marker_copied_elsewhere_recognizes_nothing(
 
     outcome = inert_sweep(tmp_path, tmp_path)
 
-    assert not is_holding(copy), "the name inside does not match"
+    assert not is_holding(copy, unheeded), "the name inside does not match"
     assert copy not in outcome.leftovers.removed, "not taken for a stopped removal"
     assert (copy / "notes").is_file(), "left alone"
