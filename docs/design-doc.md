@@ -1508,6 +1508,12 @@ evidence, and scope. The existing checks remain for unmanaged callers. Pressure
 and critical modes change which unleased trees are eligible, never whether a
 leased tree may be removed.
 
+For supervised custody, the cleaner checks the lock inode's link count after
+obtaining the exclusive lease. A custody link makes the lease pending and
+prevents reclamation, even when the kernel lock is no longer held. The check
+and the exclusive acquisition interlock with fence creation, so a cleaner
+cannot pass the check while a custodian is arming a fence.
+
 ### 12.4. Receipts and telemetry
 
 Every protected or deleted candidate is offered a bounded local receipt under
@@ -1522,22 +1528,38 @@ recorded: `recovery-watermark` when the exit threshold stopped it, and
 size-capped, and only the newest files are retained; a sweep that reaches its
 byte cap writes one truncation marker, so later decisions in that sweep are
 omitted rather than overflowing the file. Exported telemetry keeps aggregate
-counters including `protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`; it never carries a path. An unresolved pressure
-warning names how many candidates were protected, distinguishing protected
-space from a reclaim that freed too little.
+counters including `protected_lease_held`, `protected_lease_unknown`,
+`protected_lease_custody_pending`, and `protected_path_replaced`. It never
+carries a path. An unresolved pressure warning names how many candidates were
+protected, distinguishing protected space from a reclaim that freed too little.
 
 ### 12.5. Guarantee boundary and verification
 
 The strict guarantee applies only to trees whose writers and cleaner all
 participate and whose workload preserves or explicitly passes on the lease
-descriptors. Unmanaged writers remain covered only by the process snapshot,
-Cargo-lock probe, activity, evidence, and scope checks. The registry must be
-private, outside every deletion candidate, on a filesystem with working
+descriptors. The supervised extension is limited to contained, uncached writers
+under the trusted direct adapter path. Detached writers and cache writers are
+outside its guarantee. Unmanaged writers remain covered only by the process
+snapshot, Cargo-lock probe, activity, evidence, and scope checks. The registry
+must be private, outside every deletion candidate, on a filesystem with working
 advisory locks, and shared by every participant; a different marker version is
 reported as unknown and preserves the tree. Planning reads the kernel lock
 table, so launcher and cleaner must share a PID namespace for the read-only
 query to observe a shared holder; deletion takes the exclusive lock regardless.
+
+Custodian loss can drop the physical kernel locks while a writer remains.
+Pending hard links remain on the registry lock inodes and block upgraded
+cleaners through the link-count interlock. They do not preserve kernel lock
+ownership, and older cleaners do not honour them. Recovery is safe only after
+all writers are verified to have exited. An operator then inspects the private
+registry, identifies the pending links for that invocation, and removes only
+those reviewed links. Do not remove a lock inode or registry marker.
+
+Roll out cleaner support before enabling supervised producers. For rollback,
+disable new producers first and retain upgraded cleaners until existing writers
+have exited and their pending links have been reviewed and cleared. This
+sequence documents the compatibility boundary and does not authorize a
+deployment.
 
 The suite exercises real registries and child processes: an equally old leased
 tree survives while an unleased control is reclaimed; the held build then
@@ -1609,7 +1631,10 @@ The
 [ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
 separates process membership from registry ownership. The producer owns the
 locks and durable fence. The supervisor owns placement and launch gating. The
-cleaner still requires an exclusive lock and refuses linked locks.
+cleaner still requires an exclusive lock and refuses linked locks. It checks
+link count after acquiring that lock, then reports `lease-custody-pending` for
+a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
+aggregate and carries no path.
 
 Custody compatibility decisions are pure functions in `custody_policy`.
 `custody_protocol` translates environment envelopes and arm packets.

@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 
 from rust_cleanup.lease_batch import acquire_all
 from rust_cleanup.lease_handle import Lease
-from rust_cleanup.lease_handoff import inherited_descriptors
+from rust_cleanup.lease_handoff import strict_descriptors
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -47,7 +47,7 @@ def _assert_strict_groups(
             info = os.fstat(primary)
             identities[info.st_dev, info.st_ino] = [primary, *duplicates]
 
-        selected = inherited_descriptors(leases, strict=True)
+        selected = strict_descriptors(leases)
 
         assert selected is not None, "open lock descriptors should be transferable"
         assert len(selected) == len(identities), "each lock identity appears once"

@@ -53,9 +53,9 @@ def test_child_failure_status_is_nonzero_and_owned(
     )
 
     try:
-        peer = lease_custody.offer(
+        peer = lease_custody.start_custodian(
             {}, registry.directory, lease.descriptors, process=process
-        )
+        ).channel
         assert peer is not None, "valid held lease starts the custodian"
         with peer:
             if failure == "arm":
