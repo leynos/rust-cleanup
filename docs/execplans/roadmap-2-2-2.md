@@ -415,6 +415,10 @@ D1 to D9 were approved with the plan; the rest were decided as recorded.
   as not examined under `inventory-unavailable` (D13). It does not withhold its
   unit, as a unit spanning two file systems is not withheld: a unit is settled
   from the targets on one file system. Date/Author: 2026-12-27, desk.
+- D30. Decision: `tests/test_artefact_preview_units.py` holds 192 lines
+  against the 160 granted, within the desk's margin of a fifth for test lines
+  that a review causes; the lint and docstring-coverage gates made most of the
+  difference. Date/Author: 2026-12-27, desk rule.
 - D28. Decision: the preview carries the time the run judged with, and
   `CleanupRun.mounts` supplies the mount lookup. Rationale: ages are told by
   one clock, and tests need no patched mount table. Date/Author: 2026-12-27,
