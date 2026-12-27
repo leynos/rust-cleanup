@@ -306,10 +306,10 @@ def test_a_closed_guard_is_not_current_with_its_numbers_in_use_again(
             os.close(number)
 
 
-def test_a_failed_read_is_not_current(
+def test_a_failed_read_is_raised(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What cannot be read is not confirmed."""
+    """What cannot be read is neither confirmed nor called changed."""
     guarded.make_profile(tmp_path / "target")
 
     with profile_guard(tmp_path / "target", guarded.DEBUG) as outcome:
@@ -317,7 +317,8 @@ def test_a_failed_read_is_not_current(
         error = OSError(errno.EIO, "unreadable")
         monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=error))
 
-        assert not outcome.held.current(), "current unread"
+        with pytest.raises(OSError, match="unreadable"):
+            outcome.held.current()
 
 
 def test_a_name_on_another_device_is_not_the_held_file(

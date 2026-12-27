@@ -295,6 +295,10 @@ cleanup. See design-doc.md §11.6.
     manifest lists no output, preserve a unit whose fingerprint file shares an
     inode,
     and decide whether a failed record carries a reason.
+  - Clarified 2026-12-27: "cancellation leaves no lock held" covers one
+    interrupt raised during a close. One raised before the release starts, or a
+    second during it, can leave a lock held until the process ends
+    ([design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol)).
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.

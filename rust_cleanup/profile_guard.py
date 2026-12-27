@@ -104,13 +104,20 @@ class HeldProfile:
             ``True`` only while the guard is open, the target and profile still
             lead to the held directory, the profile's lock names are those held,
             and each name leads to the held file.
-        """
+
+        Raises
+        ------
+        OSError
+            If something cannot be read. A directory gone from the path cannot
+            be confused with that: the answer is ``False``.
+        """  # ruff: ignore[extraneous-docstring-exception] - the reads raise it.
         if self.closed:
             return False
         try:
-            return _still_reached(self) and _still_leads(self.directory, self.locks)
-        except OSError:
+            reached = _still_reached(self)
+        except FileNotFoundError, NotADirectoryError:
             return False
+        return reached and _still_leads(self.directory, self.locks)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

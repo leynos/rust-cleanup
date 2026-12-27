@@ -29,20 +29,32 @@ def close_all(descriptors: list[int]) -> None:
     """Close every descriptor and empty the list, one interrupt notwithstanding.
 
     An interrupted close is made again with the rest, and the interrupt raised
-    afterwards; a second interrupt can still leave some open.
+    afterwards. A second interrupt can still leave some open.
     """
+    files: dict[int, tuple[int, int] | None] = {}
     try:
-        _close_each(descriptors)
+        _close_each(descriptors, files)
     except BaseException:
-        _close_each(descriptors)
+        _close_each(descriptors, files)
         raise
 
 
-def _close_each(descriptors: list[int]) -> None:
-    """Close from the front, forgetting each only once it is closed."""
+def _close_each(
+    descriptors: list[int], files: dict[int, tuple[int, int] | None]
+) -> None:
+    """Close from the front, noting each file first and forgetting it last.
+
+    An interrupted close may have been made, and the number taken again: one
+    that no longer shows the file noted is left alone.
+    """
     while descriptors:
+        number, seen = descriptors[0], None
         with contextlib.suppress(OSError):
-            os.close(descriptors[0])
+            status = os.fstat(number)
+            seen = status.st_dev, status.st_ino
+        if files.setdefault(number, seen) == seen:
+            with contextlib.suppress(OSError):
+                os.close(number)
         del descriptors[0]
 
 
