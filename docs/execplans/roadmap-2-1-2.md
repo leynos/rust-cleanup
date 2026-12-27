@@ -415,6 +415,10 @@ Proposed, for approval.
 - [ ] `EP-M2`.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
+- [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
+  main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
+  `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
+  on four workers (`PYTEST_XDIST_WORKERS=4`): 2,300 passed, 513 skipped.
 
 ## Outcomes & retrospective
 
