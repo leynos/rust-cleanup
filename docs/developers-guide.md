@@ -159,6 +159,11 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 `--hypothesis-profile` replaces the profile, deadline and all. pytest's time
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
+No test may depend on how full the machine's filesystem is, unless that is its
+subject: an in-process test patches `sweep.usage_percent`, and one that runs
+the command sets watermarks the disk does not reach, in a configuration file
+under its own `XDG_CONFIG_HOME`.
+
 ## Command-line parser
 
 `rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing

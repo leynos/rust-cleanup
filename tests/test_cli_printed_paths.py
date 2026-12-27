@@ -26,6 +26,12 @@ NAMES = [
     pytest.param(rb"a\b c", r"a\b c", id="backslash"),
 ]
 NOT_UTF8 = os.fsdecode(b"a\xffb")
+# Watermarks that the host's disk does not reach, for a run whose status must
+# not say how full it is.
+_OUT_OF_REACH = (
+    "[cleanup.pressure]\nenter_percent = 99\nexit_percent = 98\n"
+    "[cleanup.critical]\nenter_percent = 100\nexit_percent = 99\n"
+)
 
 
 def _command(
@@ -96,6 +102,9 @@ def test_a_real_run_still_reports_what_it_deleted(tmp_path: Path, kept: str) -> 
         os.utime(work / NOT_UTF8 / "target" / "artefact")
     if kept == "omitted":
         (work / NOT_UTF8 / "target").mkdir(parents=True)
+    config = tmp_path / "home/config/rust-cleanup/config.toml"
+    config.parent.mkdir(mode=0o700, parents=True)
+    config.write_text(_OUT_OF_REACH, encoding="utf-8")
 
     done = _command(tmp_path / "home", "--verbose", str(work))
 
