@@ -117,18 +117,27 @@ def test_locks_gone_before_the_group_keep_it_all(profile: Path) -> None:
     assert answer == (Reason.REVALIDATION_CHANGED, []), answer
 
 
+@pytest.mark.parametrize(
+    ("code", "reason"),
+    [
+        (errno.EIO, Reason.INVENTORY_UNAVAILABLE),
+        (errno.EACCES, Reason.INVENTORY_UNAVAILABLE),
+        (errno.ENOENT, Reason.REVALIDATION_CHANGED),
+        (errno.ENOTDIR, Reason.REVALIDATION_CHANGED),
+        (errno.ELOOP, Reason.REVALIDATION_CHANGED),
+    ],
+)
 def test_a_profile_that_cannot_be_read_keeps_it_all(
-    profile: Path, monkeypatch: pytest.MonkeyPatch
+    profile: Path, monkeypatch: pytest.MonkeyPatch, code: int, reason: Reason
 ) -> None:
-    """The guard raises what it cannot read, and nothing is confirmed."""
+    """Gone or swapped is a change; anything else leaves it unanswered."""
     with held_guard(profile.parent) as held:
         checked = removal.listed(held)
-        unreadable = OSError(errno.EIO, "unreadable")
-        monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=unreadable))
+        monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=OSError(code, "no")))
 
         answer = removal.remove(checked)
 
-    assert answer == (Reason.REVALIDATION_CHANGED, []), answer
+    assert answer == (reason, []), answer
 
 
 def _marked(profile: Path) -> None:

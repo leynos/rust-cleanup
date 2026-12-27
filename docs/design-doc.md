@@ -1487,9 +1487,10 @@ the hold-time cutoff.
 A preview and a run record each group once, as `planned`, `completed`,
 `failed`, or `preserved` with a reason, and derive every counter from those
 records. A failed record may carry one too: `revalidation-changed` when a check
-failed, `removal-failed` on an error. An inventory lists each skipped entry or
-profile with a reason, so nothing skipped looks clean. Besides the access-time
-codes, the reasons are:
+failed, `inventory-unavailable` when one could not be made, and
+`removal-failed` when a removal failed. An inventory lists each skipped entry
+or profile with a reason, so nothing skipped looks clean. Besides the
+access-time codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
   `batch-group-cap`, `batch-hold-time`, and `cancelled`;
