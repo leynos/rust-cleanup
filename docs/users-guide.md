@@ -116,10 +116,12 @@ uses more processor time and memory than a dry run with `--no-artefacts`: on
 300 targets holding 12,000 old groups, 11.2 s of processor time against 6.4 s,
 and 45 MiB of memory against 36 MiB. Memory grows with the number of build
 trees whose targets are named apart from each other on the command line, by at
-most 512 records of about 515 bytes for each. A dry run renews no file's access
-time. Where the kernel refuses to leave one alone, for a file of a
-[partially cleaned target](#partially-cleaned-output) that another user owns,
-the file is read normally and the target is reported as not examined.
+most 512 records of about 515 bytes for each. A dry run asks the kernel to
+leave every file's access time alone. The kernel can refuse, as it does to an
+unprivileged process for another user's file. A file of a
+[partially cleaned target](#partially-cleaned-output) is then read normally,
+and the target is reported as not examined. A filesystem that accepts the
+request and ignores it is not detected.
 
 ## Run a cleanup
 
@@ -292,10 +294,12 @@ The fallback looks for fingerprints in `.fingerprint/` and for compiler output
 in `deps/`. Cargo's per-unit build layout has neither, so a partially cleaned
 target of that layout may not be recognized. It is then kept.
 
-Reading these files does not renew their access times. The exception is a file
-that another user owns: the kernel refuses to leave its access time alone, and
-it is read normally, and the [artefact preview](#the-artefact-preview) does not
-examine that target. Listing a directory renews its access time, as `ls` does.
+Reading these files does not renew their access times, with two exceptions. The
+kernel can refuse the request, as it does to an unprivileged process for
+another user's file: the file is then read normally, and the
+[artefact preview](#the-artefact-preview) does not examine that target. And a
+filesystem may accept the request and ignore it, which is not detected. Listing
+a directory renews its access time, as `ls` does.
 
 The fallback is deliberately conservative and makes no promise of zero false
 positives. It declines these partially cleaned Cargo trees, which are remaining

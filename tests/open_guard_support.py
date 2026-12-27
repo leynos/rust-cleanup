@@ -3,6 +3,9 @@
 A read renews a file's access time unless it is opened with ``O_NOATIME``. The
 guard wraps ``os.open``, ``io.open`` and ``builtins.open``, so that a reader
 cannot slip past it by the way it opens.
+
+It watches this process only. What a child process opens, such as Git, is not
+seen.
 """
 
 import builtins
@@ -32,7 +35,7 @@ def _named(file: object, dir_fd: object) -> Path | None:
     path = Path(os.fsdecode(file))
     if isinstance(dir_fd, int):
         return Path(f"/proc/self/fd/{dir_fd}").readlink() / path
-    return path
+    return path.absolute()
 
 
 def _note(seen: dict[str, bool], below: Path, path: Path, *, unrenewed: bool) -> None:
