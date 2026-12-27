@@ -22,7 +22,7 @@ dev = [
     "interrogate",
     "pip-audit",
     "ruff==0.17.8",
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.5",
     "types-pyyaml",
     "pyright",
     "ty==0.0.56",
