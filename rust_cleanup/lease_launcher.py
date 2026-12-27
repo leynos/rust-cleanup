@@ -20,8 +20,8 @@ from rust_cleanup.custody_protocol import child_environment
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
-    inherited_descriptors,
-    strict_descriptors,
+    prepare_inherited_descriptors,
+    prepare_strict_descriptors,
 )
 from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.lease_lock_targets import Workload
@@ -88,9 +88,9 @@ def _run(
         A refusal or start-failure status. A started workload does not return.
     """
     own = (
-        strict_descriptors(leases)
+        prepare_strict_descriptors(leases)
         if execution.strict
-        else inherited_descriptors(leases)
+        else prepare_inherited_descriptors(leases)
     )
     if own is None:
         return _refuse(

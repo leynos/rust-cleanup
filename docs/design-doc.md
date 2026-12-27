@@ -1569,11 +1569,12 @@ evidence, and scope. The existing checks remain for unmanaged callers. Pressure
 and critical modes change which unleased trees are eligible, never whether a
 leased tree may be removed.
 
-For supervised custody, the cleaner checks the lock inode's link count after
-obtaining the exclusive lease. A custody link makes the lease pending and
-prevents reclamation, even when the kernel lock is no longer held. The check
-and the exclusive acquisition interlock with fence creation, so a cleaner
-cannot pass the check while a custodian is arming a fence.
+For supervised custody, `lease_inspection.is_link_fenced` classifies a lock
+inode as fenced when `st_nlink > 1`. More than one hard link therefore prevents
+reclamation, even when the kernel lock is no longer held. The cleaner applies
+this rule after obtaining the exclusive lease. The check and the exclusive
+acquisition interlock with fence creation, so a cleaner cannot pass the check
+while a custodian is arming a fence.
 
 ### 12.4. Receipts and telemetry
 
