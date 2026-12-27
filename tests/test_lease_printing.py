@@ -1,4 +1,18 @@
-"""``rust-cleanup-lease`` prints names that are not UTF-8, under strict output."""
+"""What ``rust-cleanup-lease`` prints, and does when it has nowhere to print.
+
+Four things are held, some in process and some through the installed launcher:
+
+- ``--print-units`` writes each path as its own bytes, UTF-8 or not, and
+  nothing at all without a standard output.
+- A diagnostic is exactly its line. With a missing, closed, or dead standard
+  error it is dropped, and never reaches standard output.
+- A refusal is one line and keeps its exit status, and an unleased build keeps
+  its lock, whether or not the message could be written.
+- A workload finds every standard descriptor open, none of them a lock file.
+
+The writers are ``rust_cleanup.lease_streams``, the descriptors before the exec
+are ``rust_cleanup.lease_workload``'s, and the launcher joins the two.
+"""
 
 import contextlib
 import io
