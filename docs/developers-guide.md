@@ -157,11 +157,13 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
 No test may depend on how full the machine's filesystem is, or on which
-processes are running on it, unless that is its subject. A test that sweeps in
-process replaces `sweep.usage_percent` with a fixed value and, where the result
-depends on it, supplies the build detector. A test that asserts what a run of
-the command does starts it through `tests/fixed_host.py`, which gives the child
-both before it calls the command's entry point.
+processes are running on it, unless that is its subject. A test that calls the
+sweep supplies both through the ports of `CleanupRun`. The command itself takes
+no ports, so a test of the command has to replace the adapters behind them: in
+process it replaces `sweep.usage_percent` with a fixed value, and a test that
+asserts what a run in a child process does starts it through
+`tests/fixed_host.py`, which also replaces the process inspection before it
+calls the command's entry point.
 
 ## Command-line parser
 
@@ -219,7 +221,9 @@ the installed command instead, with a private home and XDG directories.
 
 The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
-Tests script the ports instead of patching module attributes.
+Tests script the ports instead of patching module attributes. The command
+exposes no ports, so its tests follow the exception under
+[Local workflow](#local-workflow).
 
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
