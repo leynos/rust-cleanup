@@ -545,8 +545,9 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   and digest. `barred_above` moved to `group_surroundings`, as the relisting
   module was full.
 - (2026-12-27) File count: `EP-M3` had 15 files besides this plan against a
-  limit of 13, within the 20% rule; the assessment's repair adds three
-  (`group_surroundings`, its differential test, and the repository layout).
+  limit of 13, within the 20% rule. The repairs on assessment add five, to 20:
+  `group_surroundings` and its differential test, the repository layout, and,
+  for the ruling on fingerprint directories, `artefact_kinds` and the design.
 - (2026-12-27) Ruling on assessment: a unit with anything but files in a
   fingerprint directory is kept as `unwitnessed-kind`, at planning and at the
   second look. The last use takes every member there, a directory too, and
