@@ -7,8 +7,10 @@ and requires an equal digest and a last use that has not moved.
 
 The digest is over a version tag, the number of entries, and then each entry in
 path order: a type byte, the path's bytes, a NUL, and five fixed-width
-integers. The count comes first and no path holds a NUL, so no two listings
-encode alike. It is never stored, so the tag promises no compatibility.
+integers. The times take 16 bytes each, as nanoseconds since the epoch exceed 64
+bits for times a file system can hold. The count comes first and no path holds a
+NUL, so no two listings encode alike. It is never stored, so the tag promises no
+compatibility.
 """
 
 import dataclasses
@@ -28,8 +30,10 @@ if typ.TYPE_CHECKING:
 
 _TAG = b"rust-cleanup-manifest-v1\x00"
 _COUNT = struct.Struct(">Q")
-# Device, inode, size, modification time, and change time.
-_IDENTITY = struct.Struct(">QQQqq")
+# Device, inode, and size, each unsigned 64-bit in a ``stat``.
+_IDENTITY = struct.Struct(">QQQ")
+# Seconds are a signed 64-bit number, so nanoseconds need more than that.
+_TIME_BYTES = 16
 _TYPE_BYTES = {
     FileType.FILE: b"f",
     FileType.DIRECTORY: b"d",
@@ -133,12 +137,10 @@ def _digest(members: list[Member]) -> bytes:
     """
     state = hashlib.sha256(_TAG + _COUNT.pack(len(members)))
     for member in members:
-        identity = _IDENTITY.pack(
-            member.device,
-            member.inode,
-            member.size,
-            member.mtime_ns,
-            member.ctime_ns,
+        identity = _IDENTITY.pack(member.device, member.inode, member.size)
+        identity += b"".join(
+            time.to_bytes(_TIME_BYTES, "big", signed=True)
+            for time in (member.mtime_ns, member.ctime_ns)
         )
         name = os.fsencode(member.relative_path)
         state.update(_TYPE_BYTES[member.file_type] + name + b"\x00" + identity)

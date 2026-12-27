@@ -88,13 +88,13 @@ def test_the_summary_reads_as_the_plan_shows_it(
     [
         (
             {Reason.INVENTORY_UNAVAILABLE: 1},
-            "1 (part of it, or its disk usage, could not be read)",
+            "1 (part of this build tree, or its disk usage, could not be read)",
         ),
         (
             {Reason.INVENTORY_UNAVAILABLE: 1, Reason.ATIME_EVIDENCE_READ_REFUSED: 2},
             (
                 "3 (2: its access times could not be read without changing them; "
-                "1: part of it, or its disk usage, could not be read)"
+                "1: part of this build tree, or its disk usage, could not be read)"
             ),
         ),
     ],
