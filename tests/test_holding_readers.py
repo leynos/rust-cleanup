@@ -1,15 +1,17 @@
 """Asking what a tree holds changes nothing in it."""
 
+import errno
 import os
 import stat
 import typing as typ
 
 import pytest
 from ext4_support import requires_git
-from fallback_support import partial_target
+from fallback_support import old_partial_target, partial_target, previewed
 from git_repo_support import init_repository
 from removal_support import make_target, stop_after_two_moves
 
+from rust_cleanup.artefact_vocabulary import PreservationReason
 from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.discovery import scan_target_dirs
 from rust_cleanup.fallback import OMIT_FALLBACK_UNREADABLE, fallback_check
@@ -119,6 +121,66 @@ def test_a_marker_replaced_before_its_open_declines_unless_it_is_a_file(
 
     assert found == declined, found
     assert elsewhere.stat().st_ino not in seen, "the link's target was opened"
+
+
+def _named_like_a_holding_directory(repository: Path) -> Path:
+    """Make a candidate only the fallback admits, whose own marker is half made.
+
+    Its profile lies too deep for the base rule, and ``.rustc_info.json`` is
+    what makes discovery offer a directory of such a name.
+
+    Returns
+    -------
+    Path
+        The candidate.
+    """
+    candidate = old_partial_target(
+        repository, f"{HOLDING_PREFIX}mine", "metadata", below="a/b/debug"
+    )
+    (candidate / ".rustc_info.json").write_text("{}", encoding="utf-8")
+    (candidate / MARKER_NAME).write_bytes(b"rust")
+    return candidate
+
+
+@requires_git
+@pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
+def test_a_refusal_on_a_candidates_own_marker_is_noted(
+    refused: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dry run reports the candidate as not examined, or examines it."""
+    repository = init_repository(tmp_path / "repo", ignore=f"{HOLDING_PREFIX}*/\n")
+    candidate = _named_like_a_holding_directory(repository)
+    marker, opened, asked = candidate / MARKER_NAME, os.open, []
+
+    def refusing(path: Path, flags: int, *rest: int, **named: int) -> int:
+        """Refuse the flag for the candidate's own marker, when asked to.
+
+        Returns
+        -------
+        int
+            The descriptor.
+
+        Raises
+        ------
+        OSError
+            With ``EPERM``.
+        """
+        if flags & os.O_NOATIME and str(path) == str(marker):
+            asked.append(path)
+            if refused:
+                raise OSError(errno.EPERM, "refused")
+        return opened(path, flags, *rest, **named)
+
+    monkeypatch.setattr(os, "open", refusing)
+
+    preview = previewed(repository, tmp_path / "state.json")
+
+    expected = {PreservationReason.ATIME_EVIDENCE_READ_REFUSED: 1} if refused else {}
+    assert asked, "the marker was never read"
+    assert fallback_check(candidate) is None, "the fallback does not admit it"
+    assert preview.unexamined == expected, preview
 
 
 def _state(path: Path) -> tuple[int, int, bytes]:
