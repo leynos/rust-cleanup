@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 72 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 71 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
