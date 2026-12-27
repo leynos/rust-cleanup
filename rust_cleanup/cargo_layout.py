@@ -26,6 +26,7 @@ import typing as typ
 
 # Re-exported: this module is where the whole-target rules look for it.
 from rust_cleanup.artefact_vocabulary import CACHEDIR_TAG as CACHEDIR_TAG
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.holding import is_holding
 
 if typ.TYPE_CHECKING:
@@ -162,7 +163,9 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
     OSError
         If a directory that would provide the evidence cannot be read.
     """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
-    profiles = [target / name for name in entries if not is_holding(target / name)]
+    profiles = [
+        target / name for name in entries if not is_holding(target / name, unheeded)
+    ]
     return any(
         _is_plain_directory(profile)
         and (
