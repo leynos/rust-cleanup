@@ -9,7 +9,7 @@ import hypothesis as hyp
 import pytest
 from hypothesis import strategies as st
 
-from rust_cleanup.lease_batch import acquire_all
+from rust_cleanup.lease_batch import AcquisitionOutcome, acquire_all
 from rust_cleanup.lease_handle import Lease
 from rust_cleanup.lease_handoff import strict_descriptors
 from rust_cleanup.reclaim import LeaseStatus
@@ -119,13 +119,15 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
     registry = _FailingRegistry(fail_at, released)
     units = [root / f"unit-{index}" for index in range(unit_count)]
 
-    status, held, collided = acquire_all(
-        typ.cast("LeaseRegistry", registry), units, wait=False
-    )
+    acquisition = acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)
 
+    status, held, collided = acquisition
+    assert acquisition.outcome is AcquisitionOutcome.BUSY, (
+        "the primary outcome represents the configured refusal"
+    )
     assert status is LeaseStatus.BUSY, "the configured acquisition refuses"
     assert held == [], "partial acquisition is never returned to the caller"
-    assert not collided, "the refusal marker did not collide"
+    assert collided is False, "the refusal marker did not collide"
     assert released == list(reversed(range(fail_at))), (
         "every acquired lease is released in reverse order"
     )
@@ -167,10 +169,15 @@ def test_marker_collision_unwinds_the_complete_acquired_prefix(
             wait=False,
             marker=31,
         )
+    _, _, has_collided = result
+    assert has_collided is True, "legacy unpacking derives the collision indicator"
+    assert result.outcome is AcquisitionOutcome.MARKER_COLLISION, (
+        "the primary outcome represents the collision"
+    )
     assert result.status is lease_batch.AcquisitionFailure.MARKER_COLLISION, (
         "marker collisions must have a distinct refusal status"
     )
-    assert result.leases == [], "a marker collision must return no held leases"
+    assert not result.leases, "a marker collision must return no held leases"
     assert released == list(reversed(range(position + 1))), (
         "collision must unwind every acquired lease in reverse order"
     )
