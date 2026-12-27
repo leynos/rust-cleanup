@@ -598,6 +598,9 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   by the third and fourth rounds of review. The signal test now counts the
   interrupts raised by the release itself and fails when there is none, and the
   walk by handle has a generated property.
+- (2026-12-27) Fourth assessment of `EP-M3`. `barred_above` returns a
+  `Surroundings` of named fields, and `CheckedGroup` and `revalidate` say that
+  their answer is a snapshot and not a permission.
 - (2026-12-27) Sixth assessment of `EP-M2`. `close_all` has a generated property
   over its list, with `closerange` recorded. The order test already held
   `.cargo-build-lock` before `.cargo-lock`; the conditional lock is now made as

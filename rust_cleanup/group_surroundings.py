@@ -5,6 +5,7 @@ look and the remover ask here. Names are read through held handles, following
 no link; no file is opened.
 """
 
+import dataclasses
 import os
 import stat
 import typing as typ
@@ -24,6 +25,8 @@ from rust_cleanup.artefact_vocabulary import (
 )
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
     from rust_cleanup.artefact_contracts import ArtefactGroup
     from rust_cleanup.profile_guard import HeldProfile
 
@@ -59,9 +62,24 @@ def record_of(path: str, status: os.stat_result) -> Member:
     )
 
 
-def barred_above(
-    held: HeldProfile, group: ArtefactGroup
-) -> tuple[PreservationReason | None, dict[PurePosixPath, tuple[int, int]]]:
+@dataclasses.dataclass(frozen=True, slots=True)
+class Surroundings:
+    """What was found above a group's members.
+
+    Attributes
+    ----------
+    reason : PreservationReason | None
+        The first reason to keep the group, from the top down.
+    directories : collections.abc.Mapping[pathlib.PurePosixPath, tuple[int, int]]
+        The device and inode of each directory passed, by its path below the
+        target.
+    """
+
+    reason: PreservationReason | None
+    directories: cabc.Mapping[PurePosixPath, tuple[int, int]]
+
+
+def barred_above(held: HeldProfile, group: ArtefactGroup) -> Surroundings:
     """Ask planning's question of every place a group's members can lie.
 
     Each directory from below the target down to the roots, and each container
@@ -78,9 +96,8 @@ def barred_above(
 
     Returns
     -------
-    tuple[PreservationReason | None, dict[pathlib.PurePosixPath, tuple[int, int]]]
-        The first reason found, from the top down, and the device and inode of
-        each directory passed, by its path below the target.
+    Surroundings
+        The first reason found, and the directories passed on the way to it.
 
     Raises
     ------
@@ -102,10 +119,10 @@ def barred_above(
         for path in sorted(above, key=lambda path: path.parts):
             reason, identity = _asked(top, path, group, opened)
             if reason:
-                return reason, directories
+                return Surroundings(reason, directories)
             if identity:
                 directories[path] = identity
-        return None, directories
+        return Surroundings(None, directories)
     finally:
         lease_lock.close_all(opened)
 
