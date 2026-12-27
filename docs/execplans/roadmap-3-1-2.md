@@ -508,6 +508,9 @@ change; any command path would need the new code; a gate fails three times.
 - [x] (2026-12-26) `EP-M4` real-Cargo stages, documents, roadmap: every unit
   planning selects, on five certified rows and three commands, let finish and
   stopped before each removal; 15 cases passed in 644 s with four workers.
+- [x] (2026-12-27) `EP-M4` replayed onto `b1ac266` (old boundary `128293f`,
+  old head `b844f22`); 3.1.1's clarification of its roadmap entry is kept
+  beside the tick of 3.1.2.
 
 ## Surprises & discoveries
 
@@ -780,6 +783,9 @@ replay is recorded with the boundary below this layer before it starts; the
 present one is `21a7e64`.
 
 ## Revision note
+
+2026-12-27: the fourth layer replayed; only the roadmap and this plan
+conflicted.
 
 2026-12-27: the third layer replayed: the verification inventory lists the
 survival property.
