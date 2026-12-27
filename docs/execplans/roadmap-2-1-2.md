@@ -438,9 +438,11 @@ reviews then added the read-only, overlay, cache, parsing, and empty-type
 repairs, with seven planted faults for the first and properties over generated
 tables for the second, and a third the refusal of a NUL and of odd types. Net
 lines from `git diff --numstat origin/roadmap-2-2-1...HEAD` (then from
-`39eed7b`), additions minus deletions: production 305, tests 422, documentation
-20, configuration 3. This plan's lines are left out of those; the 18 files
-include it.
+`39eed7b`), additions minus deletions: production 305, tests 443, documentation
+20, configuration 3. The tests stood at 422 until a replay check added the
+mount-ID case on 2026-12-27; 443 is 13 over the 430 granted, within the desk's
+margin of a fifth for test lines that a review causes. This plan's lines are
+left out of those; the 18 files include it.
 
 ## Conformance basis
 
