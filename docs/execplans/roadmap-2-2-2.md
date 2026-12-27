@@ -198,6 +198,9 @@ The warning of D24 was added by assignment after the second replay. It takes
   times past 64 bits of nanoseconds, a build hidden by unknown activity,
   settled units' records held, and a build reported as certain. Each has a test
   that failed first. `artefact_preview.py` may now reach 330 lines, by approval.
+- [x] (2026-12-27) Second assessment answered (D24 amended, D27, D28).
+  `render_artefacts.py` is 219 lines against 210, by the module docstring it
+  asked for; `artefact_preview.py` is 318 of 330; `sweep.py` stays at 399.
 
 ## Surprises & discoveries
 
