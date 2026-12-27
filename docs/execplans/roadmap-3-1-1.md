@@ -749,6 +749,11 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) Fourth assessment of `EP-M3`. `barred_above` returns a
   `Surroundings` of named fields, and `CheckedGroup` and `revalidate` say that
   their answer is a snapshot and not a permission.
+- (2026-12-27) Fourth assessment of `EP-M4`. The developers' guide says that the
+  guard, the second look, and the remover are adapters, faulted at the system
+  call in their own tests, and that the port above them is 3.1.2's. Declined:
+  an injected `unlink` and `rmdir` inside the remover, a result object in place
+  of `completed`, and injected reads of `mountinfo` and `/proc/self/fd`.
 
 ## Outcomes & retrospective
 
@@ -835,9 +840,9 @@ Agreed with the author of the 3.1.2 plan on 2026-12-26.
   a reason means `failed`; after an interrupt it may name one more than went,
   never fewer. `None` means every listed file is gone; a directory left because
   it holds unlisted content is no failure. Reasons: `revalidation-changed`,
-  `shared-fingerprint`, `removal-failed`. `OSError` is caught;
-  `KeyboardInterrupt` and the rest propagate, and the guard's context manager
-  releases.
+  `shared-fingerprint`, `removal-failed`, `inventory-unavailable`. `OSError` is
+  caught; `KeyboardInterrupt` and the rest propagate, and the guard's context
+  manager releases.
 - One name is appended, removed, and only then is the next appended. On a
   normal return every entry of `completed` was removed; when an exception
   passes through, every entry but the last was, and the last may or may not

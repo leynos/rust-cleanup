@@ -395,6 +395,12 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
+- `profile_guard`, `revalidate`, and `remove_group` are adapters, not ports:
+  each is written against the system calls. Roadmap 3.1.2 puts the port above
+  them, in `AttemptPorts`, and scripts it there. An adapter's own tests inject
+  faults at the system call, by patching `os` as those of `removal.py` do, and
+  give the second look a mount table by its path.
+
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
