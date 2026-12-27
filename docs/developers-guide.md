@@ -404,8 +404,15 @@ holds the rules over generated inputs.
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
 readings and ages on and beside each boundary. `tests/planner_doubles.py`
 builds the production `Planner` and `Reclaimer` over in-memory ports. Use both
-for a property over pressure, ordering or reclamation; a property that needs a
-lock, build or filesystem answer to vary should inject its own port instead.
+for a property over pressure, ordering or reclamation. Its `MemorySweep` takes
+every other port answer from a `planner_doubles.Host`, whose defaults are the
+unremarkable ones; a property that needs a lock, build or filesystem answer to
+vary should inject its own port there, by passing a `Host` that holds it.
+
+In `pressure_strategies`, `configs()` draws a configuration as the loader
+builds it, and is the one a property should use. `thresholds()` draws the
+numbers behind it, the pressure and critical entry, exit and cutoff, for a
+caller that builds the configuration another way.
 
 ### Histories of the sweep
 
@@ -415,6 +422,18 @@ made. `tests/history_rules.py` predicts each sweep's outcome from the design
 alone, so keep it free of production functions and reason constants. Both
 properties fail if a class in their `FLOOR` is never reached. A changed floor,
 strategy or round limit means measuring again, as each module's docstring says.
+
+`tests/history_facts.py` holds their plain data. `Facts` is everything a port
+can be asked about one target, a `Script` is what one sweep is told (readings,
+interruptions and whether it is a dry run), and a `Record` is what the ports
+saw the sweep do. `history_world` answers the ports from the facts through a
+`Host`.
+
+`tests/history_strategies.py` draws them: `target_facts`, `readings`,
+`interruptions` and `scripts`, with `CHANGES` for one change to a fact. Its
+`configs()` gives the default configuration or one built in memory, with
+`policy`, from `pressure_strategies.thresholds()`, so that a history reads no
+file; `described` shows such a configuration in a failing history.
 
 Build each round's settings with `history_strategies.round_settings`. It turns
 off `derandomize`, which Hypothesis's CI profile sets and which would make

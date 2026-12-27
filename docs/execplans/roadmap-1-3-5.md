@@ -197,6 +197,12 @@ near 780 lines.
   on the final code, five runs at a load of 33 to 50: one sweep 1.9 to 5.9
   seconds (median 2.3), machine 2.0 to 7.2 seconds (median 4.1). 1,640 net test
   lines.
+- [x] (2026-12-27) Replayed onto main above the replayed 1.3.4 layer, and the
+  leftover `deadline=None` setting removed. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
+  all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,042 passed,
+  513 skipped. Net test lines, from `git diff --numstat` against the 1.3.4
+  layer: 1,639.
 
 ## Surprises & discoveries
 
@@ -319,7 +325,7 @@ near 780 lines.
 
 One property searches single sweeps whose facts change between planning and
 removal, and one state machine searches histories of sweeps. No production
-defect was found. Against the constraints at the end: 1,640 net test lines of
+defect was found. Against the constraints at the end: 1,639 net test lines of
 1,650, 2 lines of configuration of 4, 12 files, documentation within 40 lines,
 and no change under `rust_cleanup/`.
 
@@ -565,9 +571,10 @@ in-memory properties took under 1 second each on a quiet machine and under 2
 seconds at a load of about 30 on 32 processors, for up to 300 examples of up to
 four sweeps. Each round of the machine here has 50 histories of 20 steps. Each
 new test must take typically under 5 seconds and never over 10, measured with
-`--durations` at a load of at least 30, which leaves three times that before
-the 30-second timeout; the load observed while planning reached 63. No health
-check is suppressed; if one trips, the generator is made cheaper.
+`--durations` at a load of at least 30. Both generated tests carry a 300-second
+timeout mark in place of the suite's 30 seconds; the load observed while
+planning reached 63. No health check is suppressed; if one trips, the generator
+is made cheaper.
 
 ## Plan of work
 
@@ -650,3 +657,5 @@ is test support.
 - 2026-12-25: first draft.
 - 2026-12-26: brought into line with the code and the pull request's
   description after the third assessment.
+- 2026-12-27: replayed with the stack onto main. The line count, gate run and
+  timeout text brought up to date. No milestone changed.
