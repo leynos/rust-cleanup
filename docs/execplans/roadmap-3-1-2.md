@@ -6,7 +6,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). all four milestones are done.
+corrections, all recorded below). All four milestones are done.
 
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
@@ -729,7 +729,7 @@ Accepted when each scenario below passes as a test, each planted fault of Table
 - Given a removal whose third unlink fails, when it ends, then it is `failed`,
   lists two members, and the fingerprint files are all there.
 - Given a `cargo build` waiting for the guard, when the next group is
-  attempted, then it is `preserved` as `active-build` and the profile stops.
+  attempted, then it is `preserved` as `active-build` and the target stops.
 - Given a fixture with an old group, when `rust-cleanup` runs, dry or real,
   then the group is still there.
 
