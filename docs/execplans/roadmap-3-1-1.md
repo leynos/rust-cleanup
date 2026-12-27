@@ -345,7 +345,7 @@ the new code; a gate fails three times.
   above 2.2.2 and 1.2.3, onto 062ebfa, on 2026-12-26, before `EP-M3`.
 - [x] (2026-12-26) `EP-M3` second listing and revalidation, above 062ebfa.
 - [x] (2026-12-26) `EP-M4` confined remover, above the review's fixes.
-- [x] (2026-12-27) Changes from three assessments; task complete.
+- [x] (2026-12-27) Changes from the assessments; task complete.
 
 ## Surprises & discoveries
 
@@ -810,9 +810,8 @@ Follow-up (21a7e64): nested trees at any depth, linked fingerprint files, and
 one directory handle for each directory. The whole layer above 062ebfa adds
 1,462 production lines and 2,821 test lines over 42 files.
 
-Assessments (2026-12-27): the release of descriptors is one call into C, the
-second look keeps a tree of its own and says what is unreadable, and so does
-the remover. No command calls any of it until 3.1.2.
+Assessments (2026-12-27): the second look keeps a tree of its own and says what
+is unreadable, and so does the remover. No command calls any of it until 3.1.2.
 
 Lessons: the estimates were low by about a half again, mostly docstrings; the
 gaps review found were questions planning asks that the second look did not,
