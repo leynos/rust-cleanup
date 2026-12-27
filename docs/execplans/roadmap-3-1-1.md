@@ -375,6 +375,13 @@ the new code; a gate fails three times.
   not block; and `listing.roots != group.roots` is implied by the digest, which
   covers every root.
 
+- (2026-12-27) An independent review of the finished task found nothing that
+  blocks. Two removal checks had no test and now have one each, each failing
+  with its line taken out: a later name of a link group replaced after the
+  first unlink, and a listed directory swapped for another empty one. It also
+  found that a directory moved during a removal is followed; ADR 001 A3 and the
+  remover's docstring state that limit.
+
 ### Where each of planning's refusals is asked again
 
 The list the review showed to be missing. "Target checks" are the ones 3.1.2
@@ -394,7 +401,7 @@ taken outside the guard, once a batch, by 3.2.1.
 | nothing below a directory that is a profile | `barred_above`: the directory above a nested profile          |
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
-| nested target, cache marker, or holding     | `revalidate` lists and refuses all three; the remover too     |
+| mark below a root: target, cache, holding   | `revalidate` lists and refuses all three; the remover too     |
 | fingerprint file with a second name         | `revalidate`: the link count of each such file                |
 | non-file in a fingerprint directory         | `revalidate`: `unit_reason`                                   |
 | not stale                                   | `revalidate`: last use and eligibility                        |
@@ -402,6 +409,10 @@ taken outside the guard, once a batch, by 3.2.1.
 
 Planning now asks the same of the containers: a link, another device, or a mark
 in one keeps the legacy groups of the profile, so the two agree.
+
+In a directory on the way to the roots only `.rustc_info.json` marks a target,
+as in planning: a `CACHEDIR.TAG` added to the profile does not keep a group. In
+a container any mark does.
 
 - (2026-12-26) With `deps` a link, planning selects a legacy group by its
   visible outputs, and removing them with the fingerprint would orphan the rest

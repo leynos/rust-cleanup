@@ -140,6 +140,48 @@ def test_a_replacement_after_the_member_check_is_removed(
     assert not output.exists(), "the replacement survived"
 
 
+def test_a_later_name_replaced_after_the_first_unlink_stays(
+    profile: Path, held: HeldProfile, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each later name of a link group is checked again before it goes."""
+    (profile / "unit/twin").hardlink_to(profile / "unit/output")
+    checked = removal.listed(held)
+
+    def replace() -> None:
+        """Replace the second name after the group was checked."""
+        (profile / "new").write_text("newer build", "utf-8")
+        (profile / "new").replace(profile / "unit/twin")
+
+    _before_unlink(monkeypatch, "output", replace)
+
+    answer = removal.remove(checked)
+
+    assert answer == (Reason.REVALIDATION_CHANGED, ["output"]), answer
+    assert (profile / "unit/twin").read_text("utf-8") == "newer build", "unlisted"
+
+
+def test_a_directory_swapped_for_another_stays(
+    profile: Path, held: HeldProfile, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A listed directory is compared before its ``rmdir``, empty or not."""
+    (profile / "unit/first").mkdir()
+    (profile / "unit/second").mkdir()
+    checked = removal.listed(held)
+
+    def swap(arguments: tuple[object, ...]) -> None:
+        """Swap the second directory as the first is removed."""
+        if arguments[0] == "first":
+            (profile / "unit/second").rename(profile / "aside")
+            (profile / "unit/second").mkdir()
+
+    before_call(monkeypatch, (os, "rmdir"), swap)
+
+    answer = removal.remove(checked)
+
+    assert answer == (Reason.REVALIDATION_CHANGED, ["output", "first"]), answer
+    assert (profile / "unit/second").is_dir(), "another directory was removed"
+
+
 def test_linked_members_are_removed_together(profile: Path, held: HeldProfile) -> None:
     """The cleaner's own unlink moves the other name's change time: no intruder."""
     (profile / "unit/twin").hardlink_to(profile / "unit/output")
