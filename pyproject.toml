@@ -782,5 +782,8 @@ reason = "Each script declares its own uv metadata, which must be in the file it
 members = ["tests/test_profile_guard_properties.py", "tests/test_profile_guard_races.py"]
 reason = "An import block matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_lock.py", "tests/lease_support.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+[[tool.duplication_gate.allow]]
 members = ["tests/test_spread_contracts.py", "tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "An import and marker block matches by shape; each module arms the same crosshair double."

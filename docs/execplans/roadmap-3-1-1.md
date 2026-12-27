@@ -475,6 +475,14 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   repairs, granted 25 production and 120 test lines, add a net 19 production
   and 170 test lines to `EP-M2`, most of the tests in the property over the
   locks: 540 and 1,055. The test grant is passed by 50.
+- (2026-12-27) Third assessment of `EP-M2`. The retry could still close a
+  stranger that had opened the same file under the number, and free its lock
+  early. The retry and the comparison are gone: `close_all` closes each number
+  once with `os.closerange`, and empties the list, in one call into C, which no
+  interrupt splits. This replaces the two entries above on the release: an
+  interrupt during it closes everything, and only one before it starts can
+  leave a lock held until the process ends. A test sends real `SIGINT`s to a
+  child.
 
 ## Outcomes & retrospective
 

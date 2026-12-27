@@ -112,32 +112,6 @@ def test_an_exception_in_the_block_frees_everything(tmp_path: Path) -> None:
     assert kept[0].closed, "the guard reads as open"
 
 
-# The target, the profile, and one descriptor for each lock.
-_HELD = 2 + len(guarded.EVERY_LOCK)
-
-
-@pytest.mark.parametrize("at", range(1, _HELD + 1))
-def test_one_interrupt_during_the_release_leaves_nothing_held(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, at: int
-) -> None:
-    """The close it stops is made again, and so are the ones after it."""
-    profile = guarded.make_profile(tmp_path / "target")
-    opened = open_descriptors()
-    calls: list[str] = []
-    interrupt = _interrupter(calls, at)
-
-    with (
-        monkeypatch.context() as patch,
-        pytest.raises(KeyboardInterrupt),
-        profile_guard(tmp_path / "target", guarded.DEBUG),
-    ):
-        guarded.before_call(patch, (os, "close"), interrupt)
-
-    assert len(calls) == _HELD + 1, calls
-    assert open_descriptors() == opened, "left open"
-    assert set(guarded.states(profile).values()) == {"free"}, "a lock was kept"
-
-
 def test_a_conditional_lock_made_while_the_required_are_taken_is_held(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

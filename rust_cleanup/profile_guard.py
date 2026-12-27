@@ -359,9 +359,9 @@ def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardO
     Nothing is waited for. An outcome other than ``acquired`` holds nothing by
     the time the block starts. Leaving the block, on an exception or an
     interrupt too, closes every descriptor. A process forked inside the block
-    keeps them until it ends or execs. One interrupt during the release is raised
-    once they are closed; a second can leave some open, so that a lock is held
-    longer, never less.
+    keeps them until it ends or execs. An interrupt during the release is raised
+    once all are closed; one before it starts can leave a lock held until the
+    process ends.
 
     Parameters
     ----------
