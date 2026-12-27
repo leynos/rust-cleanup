@@ -17,7 +17,7 @@ if typ.TYPE_CHECKING:
 _DAY: typ.Final = 86400
 
 PHRASES: typ.Final[dict[Reason, str]] = {
-    Reason.ACTIVE_BUILD: "a build is using this build tree",
+    Reason.ACTIVE_BUILD: "a build may be using this build tree",
     Reason.LEASE_HELD: "another process holds this build tree's lease",
     Reason.LEASE_UNKNOWN: "this build tree's lease could not be checked",
     Reason.WHOLE_TARGET_IN_UNIT: "a whole target in this build tree is to be removed",
@@ -38,7 +38,9 @@ PHRASES: typ.Final[dict[Reason, str]] = {
     ),
     Reason.FINGERPRINT_UNKNOWN: "its fingerprint is not recognized",
     Reason.REVALIDATION_CHANGED: "it changed during the run",
-    Reason.INVENTORY_UNAVAILABLE: "part of it, or its disk usage, could not be read",
+    Reason.INVENTORY_UNAVAILABLE: (
+        "part of this build tree, or its disk usage, could not be read"
+    ),
     Reason.ORPHAN_ENTRY: "no fingerprint accounts for it",
     Reason.UNRECOGNIZED_NAME: "its name is not recognized",
     Reason.AMBIGUOUS_BUILD_ENTRY: "a build directory entry could mean two things",
