@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 61 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 64 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -78,6 +78,9 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `telemetry_properties`: `a_record_holds_exactly_the_fields_within_the_vocabulary`                     | Kept fields survive, refused ones are absent, output is strict JSON                                            | Unknown operation or lifecycle; scalar subclasses; the sink                    |
 | `statsd_properties`: `a_refused_field_changes_no_line`                                                | Accepted numbers and labels are written; refused additions alter no line                                       | Records that are not exportable; field order; the socket                       |
 | `statsd_properties`: `a_written_value_reads_back_as_the_record_value`                                 | Counter and timer text reads back to the value, without sign or exponent                                       | Integers; values outside 0 to `10**12`                                         |
+| `render_properties`: `any_text_becomes_one_writable_line`                                             | The result is printable and the stream accepts it                                                              | Encodings other than the three drawn; streams with other error handlers        |
+| `render_properties`: `only_what_cannot_be_written_is_changed`                                         | Writable characters stay; each other becomes its own escape                                                    | Encodings other than the three drawn; that escapes read back unambiguously     |
+| `hypothesis_profile`: `check`                                                                         | Under the profile given, a first call over 200 ms passes; under `default` it fails                             | One sleeping example; it tests the suite's settings, not the cleaner           |
 | `sweep_interruptions`: `each_sweep_satisfies_both_judges`                                             | Removals are allowed at their instant; the outcome matches the design; each target ends in exactly one account | Changes between two checks of one target; real races, locks, leases and mounts |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
