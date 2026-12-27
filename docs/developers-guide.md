@@ -157,9 +157,9 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
 No test may depend on how full the machine's filesystem is, unless that is its
-subject: an in-process test patches `sweep.usage_percent`, and one that runs
-the command sets watermarks the disk does not reach, in a configuration file
-under its own `XDG_CONFIG_HOME`.
+subject. A test that sweeps replaces `sweep.usage_percent` with a fixed value:
+in process by patching it, and for a run of the command in the child's own
+start, before it calls the command's entry point.
 
 ## Command-line parser
 
