@@ -12,6 +12,8 @@ aborting the launcher.
 """
 
 import contextlib
+import enum
+import functools
 import itertools
 import os
 import stat
@@ -35,30 +37,15 @@ _CLOSE_ON_EXEC = False
 _FIRST_LEASE_DESCRIPTOR = 3
 
 
-def strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-    """Select one inheritable descriptor per strict lease identity.
+class _InheritancePolicy(enum.Enum):
+    """The descriptor inheritance policy bound by each public command."""
 
-    Returns
-    -------
-    tuple[int, ...] | None
-        Deduplicated rights, or None when a descriptor cannot be prepared.
-    """
-    return _inherit_selected(leases, strict=True)
-
-
-def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-    """Preserve every legacy lease descriptor for the workload.
-
-    Returns
-    -------
-    tuple[int, ...] | None
-        All rights, or None when a descriptor cannot be prepared.
-    """
-    return _inherit_selected(leases, strict=False)
+    STRICT = enum.auto()
+    LEGACY = enum.auto()
 
 
 def _inherit_selected(
-    leases: cabc.Sequence[Lease], *, strict: bool = False
+    policy: _InheritancePolicy, /, leases: cabc.Sequence[Lease]
 ) -> tuple[int, ...] | None:
     """Select descriptors for workload inheritance.
 
@@ -77,12 +64,35 @@ def _inherit_selected(
     batches = (lease.descriptors for lease in leases)
     for descriptor in itertools.chain.from_iterable(batches):
         try:
-            if _prepare_descriptor(descriptor, original, seen, strict=strict):
+            if _prepare_descriptor(
+                descriptor, original, seen, strict=policy is _InheritancePolicy.STRICT
+            ):
                 descriptors.append(descriptor)
         except OSError:
             _restore_inheritance(original)
             return None
     return tuple(descriptors)
+
+
+# Bind the positional-only policy so callers cannot change modes by keyword.
+prepare_strict_descriptors = functools.partial(
+    _inherit_selected, _InheritancePolicy.STRICT
+)
+prepare_strict_descriptors.__doc__ = """Prepare one right per strict identity.
+
+Return the prepared descriptor numbers, or None after rolling back a failure.
+"""
+prepare_inherited_descriptors = functools.partial(
+    _inherit_selected, _InheritancePolicy.LEGACY
+)
+prepare_inherited_descriptors.__doc__ = """Make every legacy lease right inheritable.
+
+Return the prepared descriptor numbers, or None after rolling back a failure.
+"""
+
+# Preserve the exposed names for callers while new code names the side effect.
+strict_descriptors = prepare_strict_descriptors
+inherited_descriptors = prepare_inherited_descriptors
 
 
 def _prepare_descriptor(

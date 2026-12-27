@@ -5,10 +5,16 @@ import typing as typ
 
 import pytest
 
-from rust_cleanup.lease_handoff import inherited_descriptors, strict_descriptors
+from rust_cleanup.lease_handoff import (
+    inherited_descriptors,
+    prepare_inherited_descriptors,
+    prepare_strict_descriptors,
+    strict_descriptors,
+)
 from rust_cleanup.lease_registry import Lease
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 
@@ -49,3 +55,22 @@ def test_a_late_preparation_failure_restores_all_prior_flags(
         assert {fd: os.get_inheritable(fd) for fd in lease.descriptors} == before, (
             "failed preparation must restore caller flags"
         )
+
+
+@pytest.mark.parametrize(
+    "preparation",
+    [
+        prepare_inherited_descriptors,
+        prepare_strict_descriptors,
+        inherited_descriptors,
+        strict_descriptors,
+    ],
+)
+@pytest.mark.parametrize("keyword", ["strict", "policy"])
+def test_preparation_policy_cannot_be_overridden(
+    preparation: cabc.Callable[..., object],
+    keyword: str,
+) -> None:
+    """Public preparation entry points reject caller-selected policy."""
+    with pytest.raises(TypeError, match=keyword):
+        preparation([], **{keyword: False})

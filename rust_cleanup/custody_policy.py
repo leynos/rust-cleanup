@@ -26,3 +26,11 @@ def refuses_offer(kind: OfferKind, *, strict: bool, fallback: bool = False) -> b
     return kind is OfferKind.NEUTRAL or (
         strict and (kind is OfferKind.LEGACY or fallback)
     )
+
+
+class ScopePopulation(enum.Enum):
+    """The observed population boundary that controls custody release."""
+
+    UNKNOWN = enum.auto()
+    POPULATED = enum.auto()
+    EMPTY = enum.auto()
