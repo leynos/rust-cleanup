@@ -520,9 +520,10 @@ planted faults each fail a test. A later planted fault, `ELOOP` retried like
 `EPERM`, fails the errno property. Net lines from
 `git diff --numstat origin/roadmap-2-1-2-m1...HEAD` (then from `ef6c67e`),
 after three reviews and without this plan: production 122, tests 273,
-documentation 23; 18 files with it. The 18 are over the first limit, because
-the required notice reaches `sweep.py` and four test modules. Locally 2,274
-tests passed and 513 were skipped.
+documentation 38; 19 files with it. The 19 are over the first limit, because
+the required notice reaches `sweep.py` and four test modules. On 2026-12-27 the
+desk granted `EP-M2` 40 documentation lines and 19 files. Locally 2,274 tests
+passed and 513 were skipped.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
