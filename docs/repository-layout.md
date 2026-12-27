@@ -59,10 +59,16 @@ runs.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. `tests/fixtures/rust-cleanup.timer.j2` is
-a copy of the upstream Ansible timer template for opt-in host acceptance tests.
-`examples/systemd/` contains copyable user service and timer units based on the
-dev-env-rocky deployment; installation and operation are documented in the
+existing repository automation tests. The workload baseline is
+`tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
+its child may sweep), `tests/baseline_record.py` (the record and the commit it
+names), and `tests/baseline_share.py` (the run-unit share of a target);
+`tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
+record's writes and the access-time observation.
+`tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
+template for opt-in host acceptance tests. `examples/systemd/` contains
+copyable user service and timer units based on the dev-env-rocky deployment;
+installation and operation are documented in the
 [users' guide](users-guide.md#install-a-systemd-user-timer). It also holds the
 optional metrics collector unit and the service drop-in that enables the export.
 `examples/statsd_exporter/mapping.yml` maps the exported series to Prometheus

@@ -136,9 +136,9 @@ def test_an_own_directory_alone_can_keep_a_unit(
     (target / "debug" / fingerprint / "lib-probe").touch()
     atime.backdate(tmp_path)
 
-    assert not atime.observe(target)["ours_keeps"], "old throughout"
+    assert not atime.observe(target, time.time())["ours_keeps"], "old throughout"
     os.utime(target / "debug" / directory)
-    seen = atime.observe(target)
+    seen = atime.observe(target, time.time())
 
     assert not seen["upstream_keeps"], "a file's atime moved"
     assert seen["ours_keeps"], "the directory's mtime was not counted"

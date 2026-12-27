@@ -7,10 +7,13 @@ configuration.
 import asyncio
 import contextlib
 import os
+import shlex
 import signal
 import time
 import typing as typ
 
+import baseline_admission as admission
+import baseline_record
 import checked_run
 import pytest
 import test_baseline_counts as counts
@@ -44,14 +47,14 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Harness:
         The tree the child would admit.
     """
     work = tmp_path.resolve() / "work"
-    monkeypatch.setattr(baseline, "WORK", work)
+    monkeypatch.setattr(admission, "WORK", work)
     tree = work / "run" / "tree"
     baseline.generate(tree, 1, 1)
-    for name, value in baseline.environment(work / "run" / "xdg", os.environ).items():
+    for name, value in admission.environment(work / "run" / "xdg", os.environ).items():
         monkeypatch.setenv(name, value)
     swept: list[object] = []
     monkeypatch.setattr(baseline.cli, "main", swept.append)
-    return _Harness(tree, baseline.mark(tree), swept)
+    return _Harness(tree, admission.mark(tree), swept)
 
 
 def _child(tree: Path, token: str, message: str) -> None:
@@ -63,12 +66,12 @@ def _child(tree: Path, token: str, message: str) -> None:
 def _refused_revision(error: type[Exception], message: str) -> None:
     """Require that no revision is named."""
     with pytest.raises(error, match=message):
-        baseline.measured_revision()
+        baseline_record.measured_revision(baseline.ROOT)
 
 
 def test_the_harness_tree_is_admitted(harness: _Harness) -> None:
     """The refusals below are not refusals of everything."""
-    baseline.admit(harness.tree, harness.token, os.environ)
+    admission.admit(harness.tree, harness.token, os.environ)
 
 
 def test_an_outside_tree_is_refused(
@@ -78,7 +81,7 @@ def test_an_outside_tree_is_refused(
     outside = tmp_path.resolve() / "outside" / "run" / "tree"
     baseline.generate(outside, 1, 1)
 
-    _child(outside, baseline.mark(outside), "not a tree the harness")
+    _child(outside, admission.mark(outside), "not a tree the harness")
 
     assert not harness.swept, "the cleanup command was called"
 
@@ -88,9 +91,9 @@ def test_a_tree_without_the_marker_is_refused(
     marker: str | None, harness: _Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only the token the parent wrote admits the tree."""
-    (harness.tree / baseline.MARKER).unlink()
+    (harness.tree / admission.MARKER).unlink()
     if marker is not None:
-        (harness.tree / baseline.MARKER).write_text(marker, "utf-8")
+        (harness.tree / admission.MARKER).write_text(marker, "utf-8")
 
     _child(harness.tree, harness.token, "marker")
 
@@ -102,7 +105,7 @@ def test_a_symlink_is_refused(
     linked: str, harness: _Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Neither the tree nor its marker may lead elsewhere."""
-    path = harness.tree if linked == "tree" else harness.tree / baseline.MARKER
+    path = harness.tree if linked == "tree" else harness.tree / admission.MARKER
     moved = tmp_path.resolve() / "moved"
     path.rename(moved)
     path.symlink_to(moved)
@@ -144,7 +147,7 @@ def test_the_child_admits_what_the_parent_hands_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cmd_mox: CmdMox
 ) -> None:
     """The parent's words and environment pass the child's refusal."""
-    monkeypatch.setattr(baseline, "WORK", tmp_path / "work")
+    monkeypatch.setattr(admission, "WORK", tmp_path / "work")
     monkeypatch.setitem(baseline.SIZES, "tiny", (1, 1))
     stand_in = Program("measured-child")
     project = ProjectSettings("stand-in", (stand_in,), (), ())
@@ -161,7 +164,7 @@ def test_the_child_admits_what_the_parent_hands_it(
             A finished process that reports nothing.
         """
         tree, token = baseline.Path(invocation.args[-3]), invocation.args[-1]
-        baseline.admit(tree, token, invocation.env)
+        admission.admit(tree, token, invocation.env)
         admitted.append(tree)
         return "{}\n", "", 0
 
@@ -194,7 +197,9 @@ def test_a_revision_is_named_only_for_committed_code(
     cmd_mox.stub("git").runs(git)
 
     if not changed:
-        assert baseline.measured_revision() == head, "another revision"
+        assert baseline_record.measured_revision(baseline.ROOT) == head, (
+            "another revision"
+        )
         return
     _refused_revision(ValueError, "commit before measuring")
 
@@ -232,7 +237,7 @@ def test_a_command_that_is_stopped_leaves_no_child(
 ) -> None:
     """The child starts, and is gone when the call returns."""
     noted = tmp_path / "pid"
-    script = f"echo $$ > {noted}; {first}exec sleep 60"
+    script = f"echo $$ > {shlex.quote(str(noted))}; {first}exec sleep 60"
 
     with pytest.raises(stopped):
         checked_run.run_checked(_shell(script), timeout=limit)
@@ -250,7 +255,8 @@ def _holding_a_pipe(noted: Path, child: str) -> SafeCmd:
     SafeCmd
         A command whose own shell then runs ``child``.
     """
-    script = f"(trap '' TERM; exec sleep 20) & echo $! > {noted}; {child}"
+    pid_file = shlex.quote(str(noted))
+    script = f"(trap '' TERM; exec sleep 20) & echo $! > {pid_file}; {child}"
     return _shell(script)
 
 
@@ -362,7 +368,7 @@ def test_the_baseline_refuses_a_configuration_naming_another_root(
     """The measurement deletes, so only the generated tree may be named."""
     home = _config(tmp_path / "config", str(tmp_path / "elsewhere"))
     monkeypatch.setattr(
-        baseline, "environment", lambda *_: {"XDG_CONFIG_HOME": str(home)}
+        admission, "environment", lambda *_: {"XDG_CONFIG_HOME": str(home)}
     )
     generated: list[object] = []
     monkeypatch.setattr(baseline, "generate", lambda *made: generated.append(made))
@@ -380,9 +386,9 @@ def test_the_baseline_does_not_read_the_users_configuration(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
     in_force = load_config(default_config_path(os.environ)).scan.roots
 
-    private = baseline.environment(tmp_path / "private", os.environ)
+    private = admission.environment(tmp_path / "private", os.environ)
 
     config = load_config(default_config_path(private))
-    baseline.check_roots(config, tmp_path / "tree")
+    admission.check_roots(config, tmp_path / "tree")
     assert in_force, "the user's configuration was never in force"
     assert config.scan.roots is None, "a configured root survived"

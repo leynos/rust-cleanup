@@ -8,6 +8,8 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs the measu
 import sys
 import typing as typ
 
+import baseline_admission as admission
+import baseline_record
 import baseline_share
 import mount_entry
 import pytest
@@ -37,6 +39,7 @@ CONTEXT_FIELDS = {"kernel", "filesystem", "cpus", "memory_gib"}
 _DRIVER = """
 import os, sys
 from pathlib import Path
+import baseline_admission as admission
 import workload_baseline as baseline
 from rust_cleanup import active_build, deletion_checks, reclaim
 
@@ -75,7 +78,7 @@ deletion_checks.DeletionChecks.protection = protection
 # planning, and there would be no deletion pass to measure.
 active_build.ProcActiveBuildDetector._scan = scripted
 active_build.ProcActiveBuildDetector.detect = detect
-baseline.WORK = tree.parents[1]
+admission.WORK = tree.parents[1]
 baseline._measure(tree, token, os.environ)
 """
 
@@ -96,14 +99,14 @@ def _measured(work: Path, extra: int, planning: str = "") -> dict[str, typ.Any]:
             "-c",
             _DRIVER,
             str(tree),
-            baseline.mark(tree),
+            admission.mark(tree),
             str(extra),
             planning,
         ],
         capture_output=True,
         check=True,
         cwd=baseline.ROOT / "tests",
-        env=baseline.environment(work / "xdg", os.environ),
+        env=admission.environment(work / "xdg", os.environ),
         text=True,
         timeout=60,
     )
@@ -238,6 +241,31 @@ def test_the_share_under_build_script_run_units(
     assert baseline_share.build_script_share(tmp_path) == pytest.approx(0.4), "share"
 
 
+@pytest.mark.parametrize(
+    ("marker", "expected"),
+    [
+        ("debug/build/a/0123456789abcdef/out/run-build-script-generated", 1.0),
+        ("debug/build/a/0123456789abcdef/out/.fingerprint/b/run-build-script-b", 1.0),
+        # A legacy unit named as the per-unit package directory holds that unit.
+        ("debug/.fingerprint/a/run-build-script-b", 1.0),
+    ],
+    ids=["generated-output", "nested-build", "overlapping-units"],
+)
+def test_the_share_counts_each_file_of_a_cargo_unit_once(
+    marker: str, expected: float, tmp_path: Path
+) -> None:
+    """Only Cargo's fingerprint places mark a unit, and it never exceeds one."""
+    unit = tmp_path / "debug/build/a/0123456789abcdef"
+    real = unit / "fingerprint/run-build-script-build-script-build"
+    for path, size in ((real, 10), (tmp_path / marker, 30)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * size)
+
+    assert baseline_share.build_script_share(tmp_path) == pytest.approx(expected), (
+        marker
+    )
+
+
 @pytest.mark.parametrize("linked", ["output", "marker"])
 def test_a_link_is_not_a_file_of_a_run_unit(linked: str, tmp_path: Path) -> None:
     """A link's size is not counted, and a linked marker marks no unit."""
@@ -294,7 +322,7 @@ def test_an_unmatched_mount_stops_the_run_before_any_sweep(
     table = tmp_path / "mountinfo"
     table.write_text("", "utf-8")
     monkeypatch.setattr(mount_entry, "MOUNTINFO", table)
-    monkeypatch.setattr(baseline, "WORK", tmp_path / "work")
+    monkeypatch.setattr(admission, "WORK", tmp_path / "work")
     swept: list[str] = []
     monkeypatch.setattr(baseline, "_sweep_once", swept.append)
 
@@ -335,7 +363,7 @@ def test_a_measurement_is_appended_to_the_record(
     record = tmp_path / "record.json"
     record.write_text('{"note": "kept", "records": [{"revision": "old"}]}', "utf-8")
     monkeypatch.setattr(baseline, "RECORD", record)
-    monkeypatch.setattr(baseline, "measured_revision", lambda: "new")
+    monkeypatch.setattr(baseline_record, "measured_revision", lambda _: "new")
     monkeypatch.setattr(baseline, "run", lambda size: {"size": size})
 
     with contextlib.suppress(SystemExit):  # how the command line ends

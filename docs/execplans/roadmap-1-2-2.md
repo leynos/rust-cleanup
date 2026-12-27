@@ -365,6 +365,20 @@ Desk decisions, 2026-12-24.
   an audit hook, in a process that measures once and exits, because an explicit
   sink means changing production code, which this plan excludes. Roadmap work
   that adds an outcome observer to the command line should replace the patch.
+- D37. (2026-12-27) Full review of f68e5e9. The record is read again and
+  replaced whole under a lock on its directory. A measurement is now refused if
+  `HEAD` moved, or `rust_cleanup/` or `tests/` changed, while it ran; the
+  entries already in the record were made without that second check, so each
+  names the commit its run started on. The share counts a marker only in
+  Cargo's legacy or per-unit fingerprint place, at any depth, and each file
+  once. On ten real targets on one machine this and the earlier rule gave equal
+  shares and no marker lay elsewhere. The sample behind the design's figure was
+  not kept, so it is not measured again; nothing the record holds uses the
+  share. Admission and record handling have modules of their own, and `observe`
+  takes its time from its caller.
+- D38. (2026-12-27) Tolerance exceeded, awaiting the desk: the test and harness
+  lines of both milestones stand at 3,649 net against limits of 3,320 together,
+  nearly all of the excess from the tests and module split D37 records.
 
 ## Outcomes & retrospective
 
@@ -446,12 +460,13 @@ change access time.
   fingerprint directory, which only the last-use rule counts. The record says,
   per mount class, whether any child's `atime` is new. The probe case (rewrite
   without read) is the positive control that the two rules can disagree.
-- INV-NOATIME: the records say what a `noatime` mount means. `atime` never moves
-  there, so the access-time rule says nothing about use and the last-use rule
-  reduces to `mtime`. A no-op build, which only reads, is recorded with both
-  rules' decisions. If it leaves both times old, that is a finding for design
-  §11.7, reported before `EP-M2` closes; the rule is not changed. §11.7 already
-  preserves candidates on a mount classed `disabled`.
+- INV-NOATIME: the records say what a `noatime` mount means. Reads do not update
+  `atime` there (explicit timestamp changes still can, and a new file has a
+  recent one), so the access-time rule says nothing about reads and the
+  last-use rule sees only `mtime` for them. A no-op build, which only reads, is
+  recorded with both rules' decisions. If it leaves both times old, that is a
+  finding for design §11.7, reported before `EP-M2` closes; the rule is not
+  changed. §11.7 already preserves candidates on a mount classed `disabled`.
 - INV-QUIET: snapshot every fingerprint file's `atime`, run
   `rust-cleanup --dry-run`, and compare. Include a target admitted by the
   partial-output fallback, which is expected to renew access times today;
@@ -509,7 +524,11 @@ harness before either is added.
 - `tests/workload_baseline.py`: generate, measure, remove; `--large`. Its
   child refuses any tree the parent did not generate and mark.
 - `tests/baseline_share.py`: the run-unit share report.
-  `tests/baseline_record.py`: reading and appending to the record.
+  `tests/baseline_record.py`: the record, its lock and replacement, and the
+  commit a measurement names.
+- `tests/baseline_admission.py`: which tree the measured child may sweep.
+- `tests/test_baseline_record.py`: the record's writes and refusals;
+  `tests/test_atime_observe.py`: an observation at a given time.
 - `tests/mount_entry.py`: the `mountinfo` entry of a directory, by mount ID.
 - `tests/sweep_events.py`: what the child sees of its own sweep;
   `tests/test_baseline_counts.py` checks it and the record's shape.

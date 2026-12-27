@@ -12,7 +12,7 @@ import shutil
 import tempfile
 import time
 import typing as typ
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import cargo_witness_support as support
 import mount_entry
@@ -168,8 +168,10 @@ def backdate(crate: Path) -> None:
         os.utime(path, (old, old))
 
 
-def observe(target: Path) -> dict[str, typ.Any]:
-    """Record which times are recent and what each age rule would keep.
+def observe(target: Path, now: float) -> dict[str, typ.Any]:
+    """Record which times are recent at ``now`` and what each age rule would keep.
+
+    ``now`` is in seconds since the epoch: ``observe(target, time.time())``.
 
     Returns
     -------
@@ -178,7 +180,7 @@ def observe(target: Path) -> dict[str, typ.Any]:
         the two decisions for the library's units together. Ours also counts
         the modification times of the units' own directories (design §11.2).
     """
-    recent = time.time() - LIMIT_DAYS * contracts.SECONDS_PER_DAY
+    recent = now - LIMIT_DAYS * contracts.SECONDS_PER_DAY
     found = fingerprints(target)
     stats = {name: path.stat() for name, path in found.items()}
     moved = {
@@ -190,9 +192,9 @@ def observe(target: Path) -> dict[str, typ.Any]:
         for field in ("atime", "mtime")
     }
     # ``cargo doc`` alone writes no ``lib`` unit for the package itself.
-    kinds = {name.split("/")[1] for name in found}
+    kinds = {PurePosixPath(name).parts[1] for name in found}
     kind = "lib-probe" if "lib-probe" in kinds else "doc-lib-probe"
-    library = [name for name in found if name.split("/")[1] == kind]
+    library = [name for name in found if PurePosixPath(name).parts[1] == kind]
     directories = {d for n in library for d in own_directories(found[n].parent)}
     use = contracts.UseEvidence(
         tuple((stats[n].st_atime, stats[n].st_mtime) for n in library),
@@ -329,7 +331,7 @@ def expected(mount_class: str, scenario: str, layout: str) -> dict[str, typ.Any]
     if layout == "per-unit":
         return record
     return {
-        field: [n for n in value if not n.rsplit("/")[-1].startswith("output-")]
+        field: [n for n in value if not PurePosixPath(n).name.startswith("output-")]
         if isinstance(value, list)
         else value
         for field, value in record.items()
@@ -356,7 +358,7 @@ def check_records(path: Path, toolchain: Toolchain, mount_class: str) -> None:
             crate.cargo(prepare)
             backdate(crate.path)
             target = act(crate, crate.path / "target")
-            layout, seen = layout_of(target / "debug"), observe(target)
+            layout, seen = layout_of(target / "debug"), observe(target, time.time())
             if seen != expected(mount_class, name, layout):
                 differing[name] = seen
         finally:
