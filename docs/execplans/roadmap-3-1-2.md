@@ -173,20 +173,20 @@ fingerprint, so under the guard no admitted build reads one unseen.
 The attempt returns, with its record, what it stops: nothing, the profile, or
 the whole target. The batch (3.2.1) obeys it.
 
-| What happened                                                   | Record      | Stops                 |
-| --------------------------------------------------------------- | ----------- | --------------------- |
-| guard `busy`, `unsupported`, or `unknown`                       | `preserved` | the profile           |
-| `revalidate` gives the group's own reason, locks current        | `preserved` | nothing               |
-| `revalidate` gives a mount, or the held locks have changed      | `preserved` | the profile           |
-| the target's identity, scope, evidence, or mount                | `preserved` | the target            |
-| the access-time class, asked afresh, is not usable              | `preserved` | the target            |
-| build inspection says active or uncertain                       | `preserved` | the target            |
-| a running program lies under the target                         | `preserved` | the target            |
-| step 9: checks and listing took too long, `batch-hold-time`     | `preserved` | the profile           |
-| the same, nothing removed, locks held, group still as checked   | `preserved` | nothing               |
-| `remove_group` otherwise gives a reason, having removed nothing | `preserved` | the profile           |
-| it gives a reason after a removal, `removal-failed` too         | `failed`    | the profile           |
-| an interrupt, `cancelled`; any other exception, the latter      | either      | the exception goes on |
+| What happened                                                                      | Record      | Stops                 |
+| ---------------------------------------------------------------------------------- | ----------- | --------------------- |
+| guard `busy`, `unsupported`, or `unknown`                                          | `preserved` | the profile           |
+| `revalidate` gives the group's own reason, locks current                           | `preserved` | nothing               |
+| `revalidate` gives a mount, or the held locks have changed                         | `preserved` | the profile           |
+| the target's identity, scope, evidence, or mount                                   | `preserved` | the target            |
+| the access-time class, asked afresh, is not usable                                 | `preserved` | the target            |
+| build inspection says active or uncertain                                          | `preserved` | the target            |
+| a running program lies under the target                                            | `preserved` | the target            |
+| step 9: checks and listing took too long, `batch-hold-time`                        | `preserved` | the profile           |
+| `remove_group` gives a reason, nothing removed, locks held, group still as checked | `preserved` | nothing               |
+| `remove_group` gives a reason, nothing removed, otherwise                          | `preserved` | the profile           |
+| it gives a reason after a removal, `removal-failed` too                            | `failed`    | the profile           |
+| an interrupt, `cancelled`; any other exception, the latter                         | either      | the exception goes on |
 
 *Table 2: An exception out of the remover with nothing removed therefore gives
 `preserved` with `removal-failed`. A busy guard preserves at once; nothing
@@ -205,6 +205,13 @@ to be planned again before it can be attempted. A profile whose checks and
 listing take longer than `BATCH_MAX_HOLD_SECONDS` is therefore kept, after
 holding its locks once, and is reported as `batch-hold-time`; without the stop
 it would hold them that long for every group and remove nothing.
+
+**Known limit: a group too large to check in time** (2026-12-27). If a group
+needs longer than `BATCH_MAX_HOLD_SECONDS` to check and is the oldest of its
+profile, every run attempts it first, keeps it, and stops the profile, so the
+younger groups are never cleaned. It only keeps too much, and needs one group
+with a very large listing or a very slow disk. It is for 3.2.1, which decides
+the order and the batch bounds; 4.2.2 measures whether it occurs.
 
 An interrupt or unexpected exception is never swallowed, but partial work is
 reported first (the `cancelled-batch` contract case): the attempt hands its
@@ -557,8 +564,17 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   first two conditions; the journeyman added the third, so that a refusal that
   found something changed still ends work in the profile, as A3 rules. Anything
   after a removal stops the profile as before. This amends Q2.
-  `batch-hold-time` (Q3) has the same shape and is not changed: a group too
-  large to check in time, if oldest, still keeps its profile.
+  `batch-hold-time` (Q3) has the same shape. The desk ruled no change in this
+  task: a group that needs more than the hold time to check would also use up
+  the batch's own hold time, which is asked between groups, so stopping nothing
+  would not let the next group go in that run, and the next run would begin
+  with the same oldest group. It has to be solved where the order and the batch
+  bounds are decided, and is handed to 3.2.1, whose roadmap entry now asks for
+  it. The desk approved this rule and ADR 001's exception at `47fc68f`.
+- 2026-12-27: the desk granted `EP-M2` part 2 test lines up to 1,250 without
+  the real-Cargo witness module, for the harness that ends the witness's Cargo
+  and for the refusal tests, both asked for after the earlier figure of 1,115.
+  The production limit stays 410.
 
 ## Outcomes & retrospective
 
