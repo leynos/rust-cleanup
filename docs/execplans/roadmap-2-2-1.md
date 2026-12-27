@@ -122,6 +122,9 @@ as `PolicyOverrides.as_mapping`. That method became the function
 `cli_arguments.loader_values`, because the dead-code check reports the method
 as unused. The new module also offers `Percent`, `ArtefactAge` and `Switch`.
 
+2026-12-27, scope: the desk approved `docs/v0-1-0-migration-guide.md`, a file
+outside Table 1, for a signpost to the artefact settings.
+
 - Scope: a change to any file not in Table 1 (other than this plan) needs
   approval.
 - Behaviour: an existing test must change its expectation, other than the three
@@ -292,7 +295,9 @@ D1 to D8 were approved with the plan. D9 to D14 are the desk's conditions.
   integer that the file accepts for mode cutoffs, and to the artefact age in
   seconds. The users' guide does not mention it: it has 309 digits, so nobody
   meets it by meaning to. This completes D6, which caught only numbers too long
-  to read. Date/Author: 2026-12-26, desk (condition); journeyman (bound).
+  to read. Date/Author: 2026-12-26, desk (condition); journeyman (bound). Added
+  2026-12-27, desk: the users' guide now states the bound, after the
+  User-Facing Documentation check.
 - D10. Decision: the help of `--no-artefacts` also ends "No effect yet in this
   release". Date/Author: 2026-12-26, desk.
 - D11. Decision: an error in `[cleanup.artefacts]` names the file, the key, and
