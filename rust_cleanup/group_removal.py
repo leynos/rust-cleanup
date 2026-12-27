@@ -90,11 +90,6 @@ def _link_groups(checked: CheckedGroup) -> list[list[Member]]:
     -------
     list[list[Member]]
         The groups.
-
-    Raises
-    ------
-    _StoppedError
-        If a fingerprint file shares its inode: such a unit is kept whole.
     """
     files = sorted(
         (m for m in checked.listing.members if m.file_type is FileType.FILE),
@@ -103,10 +98,22 @@ def _link_groups(checked: CheckedGroup) -> list[list[Member]]:
     groups: dict[tuple[int, int], list[Member]] = {}
     for member in files:
         groups.setdefault((member.device, member.inode), []).append(member)
-    for names in groups.values():
+    return list(groups.values())
+
+
+def _refuse_shared_fingerprint(
+    checked: CheckedGroup, groups: list[list[Member]]
+) -> None:
+    """Keep a unit whole when a fingerprint file of it shares its inode.
+
+    Raises
+    ------
+    _StoppedError
+        ``shared-fingerprint``.
+    """
+    for names in groups:
         if len(names) > 1 and any(_is_fingerprint(checked, m) for m in names):
             raise _StoppedError(PreservationReason.SHARED_FINGERPRINT)
-    return list(groups.values())
 
 
 def _handle(
@@ -325,8 +332,8 @@ def remove_group(
     -------
     PreservationReason | None
         ``None`` when every listed file is gone, else
-        ``revalidation-changed``, ``shared-fingerprint``, or
-        ``removal-failed``.
+        ``revalidation-changed``, ``shared-fingerprint``, ``removal-failed``,
+        or ``inventory-unavailable`` when something could not be read.
 
     Raises
     ------
@@ -343,6 +350,7 @@ def remove_group(
         _require(holds=barred_above(checked.held, checked.group)[0] is None)
         places = _places(checked, opened)
         groups = _link_groups(checked)
+        _refuse_shared_fingerprint(checked, groups)
         for names in groups:
             if _is_fingerprint(checked, names[0]):
                 _require(holds=checked.held.current())
@@ -350,9 +358,11 @@ def remove_group(
         _remove_directories(checked, places, completed)
     except _StoppedError as stopped:
         return stopped.reason
-    except OSError:
-        # Something on the way could not be read, so nothing is confirmed.
-        return PreservationReason.REVALIDATION_CHANGED
+    except OSError as error:
+        # Gone or swapped is a change; else something could not be read.
+        if error.errno in {errno.ENOENT, errno.ENOTDIR, errno.ELOOP}:
+            return PreservationReason.REVALIDATION_CHANGED
+        return PreservationReason.INVENTORY_UNAVAILABLE
     finally:
         lease_lock.close_all(opened)
     return None
