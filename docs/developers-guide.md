@@ -446,9 +446,10 @@ child with cmd-mox; the witnesses run the real tools.
   to `docs/design/cleanup-baseline.json`, and removes them. The child that
   sweeps refuses any tree but one marked by its parent, with the run's own XDG
   directories. It records the commit it measured, so it refuses to run while
-  `rust_cleanup/` or `tests/` differ from `HEAD`, and refuses to record if
-  either they or `HEAD` changed during the measurements. The record is replaced
-  whole under a lock. `BASELINE_LARGE=1` takes a larger size.
+  `rust_cleanup/` or `tests/` differ from `HEAD`, and refuses to record if they
+  differ from it, or `HEAD` has moved, when the measurements end; an edit
+  undone before then is not seen. The record is replaced whole under a lock.
+  `BASELINE_LARGE=1` takes a larger size.
   `python tests/workload_baseline.py --share DIR` reads a target and reports
   the share under build script run units. That report is in
   `tests/baseline_share.py`; the record and its commit are handled in

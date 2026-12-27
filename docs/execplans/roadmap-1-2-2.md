@@ -367,15 +367,17 @@ Desk decisions, 2026-12-24.
   that adds an outcome observer to the command line should replace the patch.
 - D37. (2026-12-27) Full review of f68e5e9. The record is read again and
   replaced whole under a lock on its directory. A measurement is now refused if
-  `HEAD` moved, or `rust_cleanup/` or `tests/` changed, while it ran; the
-  entries already in the record were made without that second check, so each
-  names the commit its run started on. The share counts a marker only in
-  Cargo's legacy or per-unit fingerprint place, at any depth, and each file
-  once. On ten real targets on one machine this and the earlier rule gave equal
-  shares and no marker lay elsewhere. The sample behind the design's figure was
-  not kept, so it is not measured again; nothing the record holds uses the
-  share. Admission and record handling have modules of their own, and `observe`
-  takes its time from its caller.
+  `HEAD` has moved, or `rust_cleanup/` or `tests/` differ from it, when it
+  ends. An edit made and undone during the run is not seen: the check guards
+  against a forgotten change, and does not measure a snapshot. The entries
+  already in the record were made without that second check, so each names the
+  commit its run started on. The share counts a marker only in Cargo's legacy
+  or per-unit fingerprint place, at any depth, and each file once. On ten real
+  targets on one machine this and the earlier rule gave equal shares and no
+  marker lay elsewhere. The sample behind the design's figure was not kept, so
+  it is not measured again; nothing the record holds uses the share. Admission
+  and record handling have modules of their own, and `observe` takes its time
+  from its caller.
 - D38. (2026-12-27, desk) The `EP-M2` test limit is 3,000 net lines, up from
   2,600. The cause is the full review D37 records, whose tests and module split
   took the two milestones to 3,649 net lines against 3,320 together.

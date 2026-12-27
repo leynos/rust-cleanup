@@ -139,7 +139,8 @@ def record_measurement(
     Raises
     ------
     ValueError
-        If the code is not committed, or changed while it was measured.
+        If the code is not committed when the measurement starts or ends, or
+        ``HEAD`` moved between. An edit undone before the end is not seen.
 
     Examples
     --------
