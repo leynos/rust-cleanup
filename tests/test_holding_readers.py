@@ -1,5 +1,7 @@
 """Asking what a tree holds changes nothing in it."""
 
+import errno
+import os
 import typing as typ
 
 import pytest
@@ -10,6 +12,7 @@ from rust_cleanup.holding import (
     HOLDING_PREFIX,
     MARKER_NAME,
     is_holding,
+    marker_text,
     walk_outside_holdings,
 )
 
@@ -32,6 +35,54 @@ def _arrange(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     half.mkdir()
     (half / MARKER_NAME).write_bytes(b"rust")
     return target
+
+
+def test_a_marker_swapped_for_a_link_is_not_followed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Replaced between the look and the open: an error, and the target unread."""
+    holding = tmp_path / f"{HOLDING_PREFIX}left"
+    holding.mkdir()
+    marker = holding / MARKER_NAME
+    marker.write_bytes(marker_text(holding))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.write_bytes(marker_text(holding))
+    looked, opened, seen = type(marker).lstat, os.open, set()
+
+    def swapping(path: Path) -> os.stat_result:
+        """Look, and then put a link where the marker was.
+
+        Returns
+        -------
+        os.stat_result
+            What was there.
+        """
+        found = looked(path)
+        if path == marker:
+            marker.unlink()
+            marker.symlink_to(elsewhere)
+        return found
+
+    def noting(path: Path, flags: int) -> int:
+        """Open, and note which file it was.
+
+        Returns
+        -------
+        int
+            The descriptor.
+        """
+        descriptor = opened(path, flags)
+        seen.add(os.fstat(descriptor).st_ino)
+        return descriptor
+
+    monkeypatch.setattr(type(marker), "lstat", swapping)
+    monkeypatch.setattr(os, "open", noting)
+
+    with pytest.raises(OSError, match="symbolic link") as raised:
+        is_holding(holding)
+
+    assert raised.value.errno == errno.ELOOP, raised.value
+    assert elsewhere.stat().st_ino not in seen, "the link's target was opened"
 
 
 def _state(path: Path) -> tuple[int, int, bytes]:
