@@ -231,10 +231,10 @@ def test_bad_evidence_gives_no_group(
 ) -> None:
     """An incomplete walk, or times that a normal read moved."""
     collector = trees.collected(_records())
-    if flag:
-        setattr(collector, flag, True)
+    if flag == "partial":
+        collector.partial = True
 
-    found = trees.assembled(collector, newest=newest)
+    found = trees.assembled(collector, newest=newest, renewed=flag == "renewed")
 
     assert (found.unavailable, found.groups) == (reason, ()), found
 
@@ -361,7 +361,9 @@ def test_a_disabled_policy_supplies_no_candidate() -> None:
         trees.NOW_NS / 1e9, ArtefactPolicy(enabled=False), classifier
     )
 
-    found = inventories.assemble(inventory, trees.collected(records), invocation)
+    found = inventories.assemble(
+        inventory, trees.collected(records), invocation, renewed=False
+    )
 
     assert found.unavailable is Reason.INVENTORY_UNAVAILABLE, found
     assert not found.groups, found

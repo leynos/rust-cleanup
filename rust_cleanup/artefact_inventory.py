@@ -79,10 +79,6 @@ class WalkResult(typ.Protocol):
     def partial(self) -> bool:
         """Whether anything could not be read."""
 
-    @property
-    def renewed(self) -> bool:
-        """Whether a fingerprint record had to be read normally."""
-
 
 class Invocation(typ.NamedTuple):
     """What one invocation judges every target by."""
@@ -180,7 +176,7 @@ class _Judge:
 
 
 def _unavailable(
-    inventory: TargetInventory, listing: WalkResult
+    inventory: TargetInventory, listing: WalkResult, *, renewed: bool
 ) -> PreservationReason | None:
     """Say why a target's evidence supplies no group at all.
 
@@ -192,13 +188,17 @@ def _unavailable(
     # ``device`` stays unset when nothing was walked, as with an activity adapter.
     if listing.partial or None in {listing.device, inventory.newest_mtime}:
         return PreservationReason.INVENTORY_UNAVAILABLE
-    if listing.renewed:
+    if renewed:
         return PreservationReason.ATIME_EVIDENCE_READ_REFUSED
     return None
 
 
 def assemble(
-    inventory: TargetInventory, listing: WalkResult, invocation: Invocation
+    inventory: TargetInventory,
+    listing: WalkResult,
+    invocation: Invocation,
+    *,
+    renewed: bool,
 ) -> TargetInventory:
     """Add a target's candidates to its activity, touching no run budget.
 
@@ -208,10 +208,12 @@ def assemble(
         What ``inventory_target`` gave for the target. Its mark of unavailable
         evidence, there for want of groups, is replaced by what this finds.
     listing : WalkResult
-        The collector that the same walk filled. Set its ``renewed`` first if a
-        fingerprint record had to be read normally.
+        The collector that the same walk filled.
     invocation : Invocation
         The captured time, the artefact policy, and the mount classifier.
+    renewed : bool
+        Whether a fingerprint record of this target had to be read normally,
+        which moved an access time, so that the times are no evidence.
 
     Returns
     -------
@@ -223,7 +225,7 @@ def assemble(
     if not invocation.policy.enabled:
         why = inventory.unavailable or PreservationReason.INVENTORY_UNAVAILABLE
         return dataclasses.replace(inventory, unavailable=why, groups=())
-    if reason := _unavailable(inventory, listing):
+    if reason := _unavailable(inventory, listing, renewed=renewed):
         return dataclasses.replace(inventory, unavailable=reason)
     found = find_groups(listing.device, listing.members, partial=listing.partial)
     judge = _Judge(inventory.target, listing, invocation)
