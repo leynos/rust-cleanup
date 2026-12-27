@@ -133,7 +133,7 @@ def as_listed(group: ArtefactGroup) -> ArtefactGroup:
         With the roots, digest, and last use of what is there.
     """
     with guarded(group) as held:
-        listing = relist(held, group)
+        listing = relist(held, group, frozenset())
     manifest = manifest_of(listing)
     return dataclasses.replace(
         group,
