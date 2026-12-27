@@ -8,13 +8,13 @@ script runs from ``debug``, outside the profile written. Set
 """
 
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - starts the resolved cargo.
-import time
 import typing as typ
 
 import cargo_witness_support as support
 import pytest
 import relisting_support as planning
 from attempt_support import Disturbed, attempt
+from held_process import held_at_gate
 
 from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
@@ -25,7 +25,10 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
 
-pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
+pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(900)]
+
+# Only a hang meets it: a loaded host takes minutes to reach a build script.
+_HANG_SECONDS = 600.0
 
 # The first build script to run waits for the gate; later ones pass it.
 _BUILD_RS = """fn main() {{
@@ -82,8 +85,9 @@ def _start(
     return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - resolved cargo, no shell.
         arguments,
         cwd=elsewhere,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
 
 
@@ -97,15 +101,6 @@ def _group(target: Path, profile: str) -> ArtefactGroup:
     """
     found = planning.planned(target, planning.invocation())
     return next(group for group in found if group.profile.as_posix() == profile)
-
-
-def _wait_for_gate(first: subprocess.Popen[bytes], gate: Path) -> None:
-    """Wait until the first build script is held."""
-    end = time.monotonic() + support.DEADLINE_SECONDS
-    while not gate.with_name(f"{gate.name}.in").exists():
-        assert first.poll() is None, "the first Cargo ended before its gate"
-        assert time.monotonic() < end, "no gate"
-        time.sleep(0.02)
 
 
 def _build(case: str, host: str) -> _Build:
@@ -138,8 +133,7 @@ def test_an_unlocked_cargo_keeps_the_profile(
         (crate.path / "build.rs").write_text(_BUILD_RS.format(gate=gate), "utf-8")
         build = _build(case, crate.toolchain.host)
         first = _start(crate, build, elsewhere)
-        try:
-            _wait_for_gate(first, gate)
+        with held_at_gate(first, gate, _HANG_SECONDS):
             crate.cargo("clean")
             crate.cargo("build", *build.triple)
             if build.way == "deleted-directory":
@@ -154,9 +148,6 @@ def test_an_unlocked_cargo_keeps_the_profile(
                 ),
             )
             assert first.poll() is None, "the first Cargo ended too soon"
-        finally:
-            gate.touch()
-            first.wait(timeout=support.DEADLINE_SECONDS)
         after: list[object] = []
         crate.cargo("build", *build.triple)
         attempt(_group(target, build.profile), after)
