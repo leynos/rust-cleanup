@@ -59,6 +59,35 @@ def _groups(where: Where) -> tuple:
     )
 
 
+def _planner(states: dict[Path, str], walk: typ.Callable) -> planning.Planner:
+    """Make the whole-target planner, its ports answering from ``states``.
+
+    Returns
+    -------
+    rust_cleanup.planning.Planner
+        With usage low enough to remove only what is stale.
+    """
+    leases = granted_leases()
+    detector = InactiveBuilds()
+    busy = {path for path, state in states.items() if state == "active"}
+    return planning.Planner(
+        config=DEFAULT_CONFIG,
+        store=memory_store(),
+        usage_getter=lambda _path: 1.0,
+        inventory_getter=lambda path: walk(path, None),
+        detector=mock.Mock(
+            detect=lambda p: BuildStatus.ACTIVE if p in busy else detector.detect(p)
+        ),
+        lock_probe=mock.Mock(holds_lock=lambda _path: False),
+        lease_probe=mock.Mock(
+            inspection_pass=leases.inspection_pass,
+            inspect=lambda p: _LEASES.get(states[p], LeaseStatus.ACQUIRED),
+        ),
+        now=NOW,
+        warn=lambda _message: None,
+    )
+
+
 def _preview(units: list[list[str]], order: list[Where]) -> tuple[list, dict, dict]:
     """Run the planner over the targets, and give what it planned and counted.
 
@@ -82,25 +111,7 @@ def _preview(units: list[list[str]], order: list[Where]) -> tuple[list, dict, di
             return dataclasses.replace(inventory, unavailable=WHY["unread"])
         return dataclasses.replace(inventory, groups=groups[inventory.target])
 
-    leases = granted_leases()
-    detector = InactiveBuilds()
-    busy = {p for p, state in states.items() if state == "active"}
-    planner = planning.Planner(
-        config=DEFAULT_CONFIG,
-        store=memory_store(),
-        usage_getter=lambda _path: 1.0,
-        inventory_getter=lambda path: walk(path, None),
-        detector=mock.Mock(
-            detect=lambda p: BuildStatus.ACTIVE if p in busy else detector.detect(p)
-        ),
-        lock_probe=mock.Mock(holds_lock=lambda _path: False),
-        lease_probe=mock.Mock(
-            inspection_pass=leases.inspection_pass,
-            inspect=lambda p: _LEASES.get(states[p], LeaseStatus.ACQUIRED),
-        ),
-        now=NOW,
-        warn=lambda _message: None,
-    )
+    planner = _planner(states, walk)
     targets = [
         dataclasses.replace(candidate("w", None), path=_path(where)) for where in order
     ]
