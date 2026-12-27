@@ -10,9 +10,9 @@
     Old groups a later release could remove: 3, in 2 kept target(s)
     Estimated size of those files: 1.4 MiB (not a measure of space freed)
     Old groups it would keep, by reason: 8
-      5: a build is using this build tree
+      5: a build may be using this build tree
       3: access times are not recorded (on mnt/cache)
-    Targets not examined: 1 (part of it, or its disk usage, could not be read); their groups are not counted above
+    Targets not examined: 1 (part of this build tree, or its disk usage, could not be read); their groups are not counted above
     Entries not recognized as groups, and kept: 0
   
   '''

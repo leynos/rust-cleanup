@@ -98,6 +98,12 @@ it could take.
 with the reason; the other figures leave those targets out. A target on a file
 system whose usage cannot be read is one of them.
 
+Every old group of a build tree is kept when one of its targets is to be
+removed whole, when a build may be using it, or when its lease is held or could
+not be checked. It is also kept when part of one of its targets could not be
+read, so that the target's last use is unknown: such a target is not asked
+about builds, so one may be running there.
+
 With `--verbose` the preview also names each target that has planned groups,
 with their count and estimated size, then each group by its fingerprint
 directory (or, in Cargo's per-unit layout, its unit directory) and the days
