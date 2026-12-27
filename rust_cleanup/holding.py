@@ -57,12 +57,13 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object]) -> bool:
     -------
     bool
         Whether it carries our prefix and a complete marker. An empty or
-        half-marked directory is not ours.
+        half-marked directory is not ours, nor one whose marker is no file.
 
     Raises
     ------
     OSError
-        If an entry with our prefix, or its marker, cannot be read.
+        If an entry with our prefix, or its marker, cannot be read, or the
+        marker stops being a regular file between that check and its open.
 
     Examples
     --------
@@ -78,7 +79,6 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object]) -> bool:
             return False
         if not stat.S_ISREG(marker.lstat().st_mode):
             return False
-        # The marker dates nothing, but its time is a file's time in a target.
         descriptor = open_read(marker, renewed)
         # A link swapped in fails the open; anything else swapped in fails here.
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
