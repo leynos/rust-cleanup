@@ -43,7 +43,8 @@ def test_any_mark_in_a_container_keeps(
 def test_a_file_named_like_a_holding_directory_marks_only_as_planning_says(
     tmp_path: Path,
     name: str,
-    marks: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
+    *,
+    marks: bool,
 ) -> None:
     """A tag marks; a plain file with the holding prefix does not."""
     target = tmp_path / "target"
