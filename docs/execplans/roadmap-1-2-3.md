@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE
 
 Branch: `roadmap-1-2-3`, a layer of a stack over task 2.2.2. Its boundary is
-`eca0873`, exclusive.
+`15778a9`, exclusive.
 
 Roadmap item: `1.2.3` in `docs/roadmap.md`.
 
