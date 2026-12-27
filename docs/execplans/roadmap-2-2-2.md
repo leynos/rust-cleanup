@@ -616,8 +616,7 @@ The layer sat over two commits borrowed from main unchanged:
 They were not this task's. At the replay onto main on 2026-12-27 they were
 dropped, since main holds both. At the same replay the preview's measurement
 was brought up to the record's lock, replacement and recheck, which the review
-of 1.2.2 added, and its workload test moved to
-`tests/test_preview_baseline.py`.
+of 1.2.2 added, and its workload test moved to `tests/test_preview_baseline.py`.
 
 ## Interfaces and dependencies
 
