@@ -321,7 +321,7 @@ def _still_reached(held: HeldProfile) -> bool:
         again = anchored.open_below(root, held.profile, opened)
         return os.path.samestat(os.fstat(again), os.fstat(held.directory))
     finally:
-        _release(opened)
+        lease_lock.close_all(opened)
 
 
 def _acquire(target: Path, profile: PurePosixPath, opened: list[int]) -> GuardOutcome:
@@ -352,8 +352,9 @@ def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardO
     Nothing is waited for. An outcome other than ``acquired`` holds nothing by
     the time the block starts. Leaving the block, on an exception or an
     interrupt too, closes every descriptor. A process forked inside the block
-    keeps them until it ends or execs, and a second interrupt during the release
-    can leave some open: a lock is then held longer, never less.
+    keeps them until it ends or execs. One interrupt during the release is raised
+    once they are closed; a second can leave some open, so that a lock is held
+    longer, never less.
 
     Parameters
     ----------
@@ -377,15 +378,9 @@ def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardO
     try:
         outcome = _acquire(target, profile, opened)
         if outcome.held is None:
-            _release(opened)
+            lease_lock.close_all(opened)
         yield outcome
     finally:
         if outcome is not None and outcome.held is not None:
             outcome.held.closed = True
-        _release(opened)
-
-
-def _release(opened: list[int]) -> None:
-    """Close every descriptor, which releases its lock, and forget them."""
-    lease_lock.close_all(opened)
-    opened.clear()
+        lease_lock.close_all(opened)

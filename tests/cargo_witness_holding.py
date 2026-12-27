@@ -2,20 +2,22 @@
 
 A *gate* is a file a program writes to say it has arrived, and waits on. The
 programs are the crate's build script, tests and binary, and wrappers around
-``rustc`` and ``rustdoc``.
+``rustc`` and ``rustdoc``. A wrapper stops before its compiler starts, so the
+real compilers are held by a source file of theirs that is a FIFO.
 """
 
+import contextlib
 import dataclasses
 import fcntl
 import os
 import time
 import typing as typ
+from pathlib import Path
 
 from cargo_witness_profile import lock_names
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     from cargo_witness_support import Crate, Toolchain
 
@@ -77,6 +79,30 @@ def gated(crate: Crate, gates: Path) -> Crate:
     return dataclasses.replace(crate, toolchain=toolchain)
 
 
+def _watched(
+    crate: Crate, arguments: cabc.Sequence[str], step: cabc.Callable[[], object]
+) -> tuple[int, str]:
+    """Run a command, taking ``step`` over and over until it ends.
+
+    Returns
+    -------
+    tuple[int, str]
+        The exit status and the output.
+    """
+    process = crate.start(arguments)
+    end = time.monotonic() + _PATIENCE_SECONDS
+    try:
+        while process.poll() is None and time.monotonic() < end:
+            step()
+            time.sleep(0.01)
+        output = process.communicate(timeout=_PATIENCE_SECONDS)[0]
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
+    return process.returncode, output.decode(errors="replace")
+
+
 def at_each_gate[Seen](
     crate: Crate,
     arguments: cabc.Sequence[str],
@@ -91,22 +117,92 @@ def at_each_gate[Seen](
         What was seen at each stage, the exit status, and the output.
     """
     seen: dict[str, Seen] = {}
-    process = crate.start(arguments)
-    end = time.monotonic() + _PATIENCE_SECONDS
-    try:
-        while process.poll() is None and time.monotonic() < end:
-            for ready in gates.glob("ready-*"):
-                stage = ready.name.removeprefix("ready-")
-                if stage not in seen:
-                    seen[stage] = look()
-                    (gates / f"go-{stage}").touch()
-            time.sleep(0.01)
-        output = process.communicate(timeout=_PATIENCE_SECONDS)[0]
-    finally:
-        if process.poll() is None:
-            process.kill()
-            process.communicate()
-    return seen, process.returncode, output.decode(errors="replace")
+
+    def step() -> None:
+        """Look at each gate newly arrived at, and let it go."""
+        for ready in gates.glob("ready-*"):
+            stage = ready.name.removeprefix("ready-")
+            if stage not in seen:
+                seen[stage] = look()
+                (gates / f"go-{stage}").touch()
+
+    status, output = _watched(crate, arguments, step)
+    return seen, status, output
+
+
+def held_by_a_fifo(crate: Crate) -> Path:
+    """Make the library include a FIFO, so that compiling it can be held.
+
+    Returns
+    -------
+    pathlib.Path
+        The FIFO.
+    """
+    fifo = crate.path / "held"
+    os.mkfifo(fifo)
+    (crate.path / "src/lib.rs").write_text(
+        "//! ```\n//! probe::probe();\n//! ```\npub const HELD: &str = "
+        'include_str!("../held");\npub fn probe() {}\n',
+        "utf-8",
+    )
+    return fifo
+
+
+def _readers(fifo: Path) -> set[str]:
+    """Name the programs of other processes that have the FIFO open.
+
+    Returns
+    -------
+    set[str]
+        The base name of each one's first argument.
+    """
+    found = set()
+    for process in Path("/proc").glob("[0-9]*"):
+        with contextlib.suppress(OSError):
+            if process.name != str(os.getpid()) and any(
+                entry.readlink() == fifo for entry in (process / "fd").iterdir()
+            ):
+                command = (process / "cmdline").read_bytes().split(b"\0")[0]
+                found.add(Path(os.fsdecode(command)).name)
+    return found
+
+
+def while_compilers_read[Seen](
+    crate: Crate,
+    arguments: cabc.Sequence[str],
+    fifo: Path,
+    look: cabc.Callable[[], Seen],
+) -> tuple[dict[str, list[Seen]], int, str]:
+    """Run a command, looking whenever a compiler is reading the FIFO.
+
+    A writer can be opened without waiting only once a reader is there, and
+    the reader waits until the writer closes.
+
+    Returns
+    -------
+    tuple[dict[str, list[Seen]], int, str]
+        What was seen while each compiler read, the exit status, and the output.
+    """
+    seen: dict[str, list[Seen]] = {}
+
+    def step() -> None:
+        """Look once if a compiler is reading, then let it finish."""
+        try:
+            writer = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+        except OSError:
+            return
+        try:
+            end = time.monotonic() + _PATIENCE_SECONDS
+            readers: set[str] = set()
+            while not readers and time.monotonic() < end:
+                readers = _readers(fifo)
+            for reader in readers:
+                seen.setdefault(reader, []).append(look())
+        finally:
+            os.close(writer)
+
+    status, output = _watched(crate, arguments, step)
+    return seen, status, output
 
 
 def lock_state(path: Path) -> str:

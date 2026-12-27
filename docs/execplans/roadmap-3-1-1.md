@@ -142,9 +142,10 @@ Three consequences.
 3. `cargo clean` without `-p` waits for nothing (A3); the held-lock check is
    what notices it.
 
-Not witnessed: the lock state while `rustc` and `rustdoc` themselves run
-(`EP-M1` adds it), `cargo fix`, `cargo run` below the newest row for exclusion,
-other operating systems, and filesystems other than the one the probes ran on.
+Not witnessed by these probes: the lock state while `rustc` and `rustdoc`
+themselves run (witnessed since, see the Decision log), `cargo fix`,
+`cargo run` below the newest row for exclusion, other operating systems, and
+filesystems other than the one the probes ran on.
 
 ## Design
 
@@ -449,6 +450,13 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   tests 747, 13 files. The cause: the estimates were about 1.6 times low in
   both columns, mostly docstrings that lint requires, on the tests' nested
   functions too.
+- (2026-12-27) Assessment of `EP-M1`: the compiler witnesses stopped before
+  `rustc` ran. The library now includes a FIFO in one more witness, so that the
+  real `rustc` and `rustdoc` wait on it while the locks are read, on every row
+  and command; the modes are those recorded.
+- (2026-12-27) Assessment of `EP-M2`: one interrupt during the release left
+  locks open. `lease_lock.close_all` now closes the rest and then raises it,
+  for every caller. A second interrupt can still leave some open.
 
 ## Outcomes & retrospective
 

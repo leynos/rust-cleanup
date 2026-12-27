@@ -48,6 +48,20 @@ def _compiling(command: str, stage: str) -> bool:
     return stage in {"build-script", "rustc"} or (command, stage) == ("doc", "rustdoc")
 
 
+def _expected_modes(command: str) -> tuple[dict[str, str], dict[str, str]]:
+    """Give the lock modes while a command compiles, and once it does not.
+
+    Returns
+    -------
+    tuple[dict[str, str], dict[str, str]]
+        By lock name; ``check`` makes no ``.cargo-artifact-lock``.
+    """
+    held = dict(support.EVERY_ROW["modes_while_compiling"])
+    if command == "check":
+        held[".cargo-artifact-lock"] = "absent"
+    return held, dict.fromkeys(NAMES, support.EVERY_ROW["locks_while_programs_run"])
+
+
 @support.ROWS
 @pytest.mark.parametrize("command", STAGES)
 def test_locks_and_detector_while_cargo_works(
@@ -75,16 +89,55 @@ def test_locks_and_detector_while_cargo_works(
 
     assert status == 0, output
     assert set(seen) == set(STAGES[command]), f"stages reached: {sorted(seen)}"
-    held = dict(support.EVERY_ROW["modes_while_compiling"])
-    if command == "check":
-        held[".cargo-artifact-lock"] = "absent"
-    free = dict.fromkeys(NAMES, support.EVERY_ROW["locks_while_programs_run"])
+    held, free = _expected_modes(command)
     verdicts = support.EVERY_ROW["detector_while_programs_run"]
     for stage, (states, verdict) in seen.items():
         expected = held if _compiling(command, stage) else free
         assert states == expected, f"{stage}: {support.advice(row['cargo'])}"
         if stage in verdicts:
             assert verdict == verdicts[stage], f"detector at {stage}"
+
+
+# The compilers that read the library's source under each command.
+READERS = {
+    "check": {"rustc"},
+    "build": {"rustc"},
+    "doc": {"rustdoc"},
+    "test": {"rustc", "rustdoc"},
+    "run": {"rustc"},
+}
+
+
+@support.ROWS
+@pytest.mark.parametrize("command", READERS)
+def test_locks_while_a_real_compiler_reads(row: dict, command: str) -> None:
+    """The same modes hold while ``rustc`` and ``rustdoc`` themselves run."""
+    toolchain = support.require(row["cargo"])
+    with support.probe_crate(toolchain) as crate:
+        fifo = holding.held_by_a_fifo(crate)
+        profile = crate.profile()
+
+        def look() -> dict[str, str]:
+            """Read the lock states.
+
+            Returns
+            -------
+            dict[str, str]
+                Each lock's state.
+            """
+            return {name: holding.lock_state(profile / name) for name in NAMES}
+
+        seen, status, output = holding.while_compilers_read(
+            crate, [command], fifo, look
+        )
+
+    assert status == 0, output
+    assert set(seen) == READERS[command], f"readers: {sorted(seen)}"
+    held, free = _expected_modes(command)
+    for tool, looks in seen.items():
+        expected = held if _compiling(command, tool) else free
+        advice = support.advice(row["cargo"])
+        assert all(states == expected for states in looks), f"{tool}: {looks} {advice}"
 
 
 def _host_crate(plain: support.Crate) -> None:
