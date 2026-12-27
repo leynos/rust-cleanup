@@ -620,22 +620,29 @@ Proposed, for approval.
 - [x] (2026-12-26) `EP-M4`: implemented and gated locally (2,493 passed, 528
   skipped), real units classed as recorded on all five toolchains; roadmap box
   checked. Over its file limit (see "Outcomes").
-- [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
-  main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
-  `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
-  on four workers (`PYTEST_XDIST_WORKERS=4`): 2,300 passed, 513 skipped.
-- [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
-  main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
-  `typecheck`, `markdownlint`, `nixie`, `audit` pass. `test`, on four workers
-  (`PYTEST_XDIST_WORKERS=4`): 2,302 passed, 513 skipped, and 4 real sweeps
-  ended with status 3 on a host whose disk was over the pressure threshold;
-  their files pass with `--basetemp` on tmpfs.
-- [x] (2026-12-27) Replayed onto main with the stack. The leftover
-  `deadline=None` settings are removed. Final gate run: `make fmt`, `check-fmt`,
-  `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass. `test`, on four
-  workers (`PYTEST_XDIST_WORKERS=4`): 2,434 passed, 513 skipped, and 4 real
-  sweeps ended with status 3 on a host whose disk was over the pressure
-  threshold; their files pass with `--basetemp` on tmpfs.
+- [x] (2026-12-27) Replayed onto main with the stack: the `EP-M1` layer. The
+  inventory holds main's three properties. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
+  all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,300 passed,
+  513 skipped.
+- [x] (2026-12-27) Replayed onto main with the stack: the `EP-M2` layer. The
+  inventory holds main's three properties. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass.
+  `test`, on four workers (`PYTEST_XDIST_WORKERS=4`): 2,302 passed, 513
+  skipped, and 4 real sweeps ended with status 3 on a host whose disk was over
+  the pressure threshold; their files pass with `--basetemp` on tmpfs.
+- [x] (2026-12-27) Replayed onto main with the stack: the `EP-M3` layer. The
+  leftover `deadline=None` settings are removed. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass.
+  `test`, on four workers (`PYTEST_XDIST_WORKERS=4`): 2,434 passed, 513
+  skipped, and 4 real sweeps ended with status 3 on a host whose disk was over
+  the pressure threshold; their files pass with `--basetemp` on tmpfs.
+- [x] (2026-12-27) Replayed onto main with the stack: the `EP-M4` layer. Its
+  leftover `deadline=None` settings are removed. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` pass.
+  `test`, on four workers (`PYTEST_XDIST_WORKERS=4`): 2,521 passed, 528
+  skipped, and 4 real sweeps ended with status 3 on a host whose disk was over
+  the pressure threshold; their files pass with `--basetemp` on tmpfs.
 
 ## Outcomes & retrospective
 
