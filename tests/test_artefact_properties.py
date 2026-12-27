@@ -41,7 +41,7 @@ def test_every_group_holds_exactly_what_it_was_built_from() -> None:
     """
     drawn: set[str] = set()
 
-    @settings(max_examples=200, deadline=None)
+    @settings(max_examples=200)
     @given(units=trees.units())
     def the_groups_are_those_built(units: list[trees.Unit]) -> None:
         """Compare what is found with what was built."""
@@ -129,7 +129,7 @@ def test_one_recent_source_keeps_a_group() -> None:
     drawn: set[tuple[GroupLayout, str]] = set()
     sources = [(layout, name) for layout, names in SOURCES.items() for name in names]
 
-    @settings(max_examples=150, deadline=None)
+    @settings(max_examples=150)
     @given(source=st.sampled_from(sources), age=st.integers(0, 2 * 86400 - 1))
     def one_recent_time_keeps_a_group(
         source: tuple[GroupLayout, str], age: int
@@ -256,7 +256,7 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
     profiles = st.sampled_from(["debug", "tri/release"])
     unit = st.tuples(profiles, st.sampled_from(list(GroupLayout)))
 
-    @settings(max_examples=60, deadline=None)
+    @settings(max_examples=60)
     @given(
         units=st.sets(unit, min_size=1, max_size=3),
         inner=st.lists(st.sampled_from(NAMES), min_size=1, max_size=3),
