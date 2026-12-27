@@ -125,8 +125,8 @@ def group_shape(
 ) -> Shape:
     """Name a group's fingerprint directories and the directories it owns.
 
-    Planning and the listing made again before a removal both ask this, so that
-    the two date a group alike.
+    The listing made again before a removal asks this. Planning records the same
+    as it groups, and a test holds that the two date a group alike.
 
     Parameters
     ----------
