@@ -278,7 +278,7 @@ This step answers whether mutation remains confined and coordinated while
 agents start work and filesystem entries change. It unlocks real combined
 cleanup. See design-doc.md §11.6.
 
-- [ ] 3.1.1. Implement non-blocking profile mutation leases for the certified
+- [x] 3.1.1. Implement non-blocking profile mutation leases for the certified
   lock protocols, reusing existing enumeration and safety helpers.
   - Requires 1.2.1 and 2.1.2.
   - See

@@ -5,8 +5,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (2026-12-26, at `894fc5d`, with conditions; Q1 to Q3 are
-answered in the Decision log)
+Status: COMPLETE (2026-12-26; `EP-M4` accepted at `d54ac01`, with the follow-up
+`21a7e64` and the review fixes of 2026-12-27). Approved at `894fc5d`, with
+conditions; Q1 to Q3 are answered in the Decision log.
 
 Branch: `roadmap-3-1-1`, a layer of a stack. It was cut from `126efc9`, the
 head of `roadmap-2-1-2-m4-r2`, which holds the inventory, configuration, and
@@ -344,6 +345,7 @@ the new code; a gate fails three times.
   above 2.2.2 and 1.2.3, onto 062ebfa, on 2026-12-26, before `EP-M3`.
 - [x] (2026-12-26) `EP-M3` second listing and revalidation, above 062ebfa.
 - [x] (2026-12-26) `EP-M4` confined remover, above the review's fixes.
+- [x] (2026-12-27) Changes from three assessments; task complete.
 
 ## Surprises & discoveries
 
@@ -743,6 +745,14 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   directories, and the marks are read by two named functions. The second look
   still reads its own `/proc/self/fd` link: the bytes of the kernel's path are
   what the mount table is matched against, and the row is answered, not changed.
+- (2026-12-27) Third assessment of `EP-M4`. `remove_group` answers
+  `inventory-unavailable`, as the second look does, for what it could not read;
+  what is gone or swapped (`ENOENT`, `ENOTDIR`, `ELOOP`) stays
+  `revalidation-changed`. This adds a third reason to D6. The veto on a shared
+  fingerprint is now asked by the remover, not by the grouping of links.
+  Declined: a result object in place of `completed`, which could not leave an
+  interrupted caller an exact list; and an injected remover, as faults are
+  injected by patching.
 - (2026-12-27) The desk extends the test tolerance of `EP-M2` to the lines added
   by the third and fourth rounds of review. The signal test now counts the
   interrupts raised by the release itself and fails when there is none, and the
@@ -794,6 +804,10 @@ helpers the duplication gate asked to be shared, the exceptions it records in
 Follow-up (21a7e64): nested trees at any depth, linked fingerprint files, and
 one directory handle for each directory. The whole layer above 062ebfa adds
 1,462 production lines and 2,821 test lines over 42 files.
+
+Assessments (2026-12-27): the release of descriptors is one call into C, the
+second look keeps a tree of its own and says what is unreadable, and so does
+the remover. No command calls any of it until 3.1.2.
 
 Lessons: the estimates were low by about a half again, mostly docstrings; the
 gaps review found were questions planning asks that the second look did not,
@@ -1037,4 +1051,5 @@ recorded with its old head and boundary before it starts.
 Outcomes, and the replay boundary brought up to date.
 
 2026-12-27: the changes asked for by assessment are recorded in the Decision
-log. Progress, Outcomes, and the bases brought up to date.
+log. Progress, Outcomes, and the bases brought up to date. Status is now
+COMPLETE and the roadmap entry is ticked.
