@@ -67,6 +67,7 @@ def test_the_summary_reads_as_the_plan_shows_it(
 ) -> None:
     """Reasons come largest first, and equal counts by phrase."""
     preview = ArtefactPreview(
+        judged_at=time.time(),
         planned=_planned("/a", "/a", "/b"),
         preserved={
             Reason.GUARD_LOCK_MISSING: 3,
@@ -104,7 +105,7 @@ def test_a_target_not_examined_never_looks_clean(
     capsys: pytest.CaptureFixture[str], unexamined: dict[Reason, int], why: str
 ) -> None:
     """Its own line says how many, and that the figures leave them out."""
-    render_preview(ArtefactPreview(unexamined=unexamined), verbose=False)
+    render_preview(ArtefactPreview(unexamined=unexamined, judged_at=0.0), verbose=False)
 
     line = f"  Targets not examined: {why}; their groups are not counted above"
     assert line in capsys.readouterr().out.splitlines(), "no such line"
@@ -143,6 +144,7 @@ def test_verbose_names_each_target_and_group(
     other = _record("work/lib/target", "log-0123456789abcdef", 1, 2048)
     again = _record("work/app/target", "syn-fedcba9876543210", 3, 16)
     preview = ArtefactPreview(
+        judged_at=time.time(),
         planned=(first, other, again),
         preserved={Reason.ACTIVE_BUILD: 5, Reason.ATIME_DISABLED: 3},
         unexamined={Reason.INVENTORY_UNAVAILABLE: 1},
