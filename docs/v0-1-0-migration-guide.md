@@ -45,6 +45,15 @@ inside the target. If it stops partway,
 [a later sweep finishes it](users-guide.md#stopped-removals). A target with
 something [mounted inside it is kept](users-guide.md#mounted-directories).
 
+## Artefact settings, the `d` unit, and stricter validation
+
+A `[cleanup.artefacts]` table and three options are accepted and checked, and
+have no effect yet: see [Artefact settings](users-guide.md#artefact-settings).
+Durations also take `d`, for days. A duration too large to convert, and an
+integer too long to read in the configuration file, are now configuration
+errors: see
+[Configure retention and pressure](users-guide.md#configure-retention-and-pressure).
+
 ## Process-lifetime build-tree leases
 
 The same unreleased `0.1.0` version also adds the `rust-cleanup-lease` console
