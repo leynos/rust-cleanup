@@ -34,8 +34,9 @@ def _named(file: object, dir_fd: object) -> Path | None:
         return None
     path = Path(os.fsdecode(file))
     if isinstance(dir_fd, int):
-        return Path(f"/proc/self/fd/{dir_fd}").readlink() / path
-    return path.absolute()
+        path = Path(f"/proc/self/fd/{dir_fd}").readlink() / path
+    # The file really opened: ``..`` and linked directories are followed.
+    return path.resolve()
 
 
 def _note(seen: dict[str, bool], below: Path, path: Path, *, unrenewed: bool) -> None:
