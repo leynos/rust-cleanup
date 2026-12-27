@@ -414,6 +414,17 @@ in one keeps the legacy groups of the profile, so the two agree.
   last, which the kernel reads as the largest. The Pythons `uv` installs here
   are built without it, so only CI showed it. `close_all` skips negative
   numbers; `/usr/bin/python3` (3.14.8), built with it, confirms both behaviours.
+- (2026-12-27) A second look at a record made from a listing may answer
+  `revalidation-changed` or the unit's own reason for the same tree, in old
+  code as in new. It happens where the newest thing in the group is a directory
+  that no listing has read yet. The listing records its access time and then
+  reads it, which under `relatime` moves that time only once the file system's
+  clock has ticked (about 4 ms here) since the directory was made. If the time
+  moves past every other time in the group, the last use differs and is
+  compared first. Setting the access time after the modification time, as the
+  differential test does, makes the answer the same every time.
+- (2026-12-27) `rust_cleanup/artefact_layout.py` is at 395 of the 400 lines
+  allowed. Whatever adds to it next should plan a split first.
 
 ## Decision log
 
@@ -613,6 +624,10 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   device moved inside the handler, where a failure is `inventory-unavailable`;
   nothing else behaves differently. Declined: injecting the mount table and the
   `/proc/self/fd` read.
+- (2026-12-27) The desk granted part 2, for the sixth round, 85 net production
+  lines and 135 net test lines, in place of 45 and 90. Keeping one exported
+  copy of each rule the second look asks is the point of the change, and most
+  of the excess is docstrings that lint requires.
 
 ## Outcomes & retrospective
 
