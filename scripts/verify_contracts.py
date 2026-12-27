@@ -17,7 +17,8 @@ an explicit report for every postcondition, and treats anything else as not
 verified.
 
 Exit status: 0 when every required claim is confirmed and every control is
-rejected, 1 for a counterexample, 2 for anything unverified or broken.
+rejected, 1 for a counterexample, 2 for anything unverified or broken,
+including a harness that cannot be read and any failure of this runner.
 
 The claims are in ``tests/contracts/`` and ``MANIFEST`` lists them;
 :mod:`scripts.contract_report` judges what CrossHair prints, and
@@ -32,6 +33,7 @@ import sys
 import sysconfig
 import tempfile
 import time
+import traceback
 from importlib import metadata
 from pathlib import Path
 
@@ -53,12 +55,14 @@ from scripts.contract_report import (
     REFUTED,
     UNVERIFIED,
     VERIFIED,
+    Claims,
     Expect,
     Harness,
     Target,
     UnverifiedError,
     Verdict,
     check_targets,
+    claim_lines,
     describe,
     read_report,
 )
@@ -200,8 +204,28 @@ def _crosshair(
     return result.exit_code, result.stdout or "", result.stderr or ""
 
 
+def _claims(path: Path) -> Claims:
+    """Read and parse a harness, once.
+
+    Returns
+    -------
+    Claims
+        Its contract lines.
+
+    Raises
+    ------
+    UnverifiedError
+        If it cannot be read, is not UTF-8, or is not Python.
+    """
+    try:
+        return claim_lines(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, SyntaxError) as error:
+        message = f"unreadable harness: {error}"
+        raise UnverifiedError(message) from error
+
+
 def _search(
-    harness: Harness, source: Path, deadline: float
+    harness: Harness, claims: Claims, source: Path, deadline: float
 ) -> tuple[dict[int, tuple[Verdict, str]], list[str]]:
     """List a harness's targets and then check each one's contracts.
 
@@ -239,14 +263,14 @@ def _search(
     if status != 0 or stderr:
         message = f"could not list targets:\n{stderr[-2000:]}"
         raise UnverifiedError(message)
-    check_targets(harness, stdout)
+    check_targets(harness, claims, stdout)
     reports: dict[int, tuple[Verdict, str]] = {}
     faults: list[str] = []
     for target in harness.targets:
         name = f"{harness.path.stem}.{target.function}"
         try:
             said = check(name, "--report_all", _BUDGET)
-            reports |= read_report(harness, target.function, said)
+            reports |= read_report(harness, claims, target.function, said)
         except UnverifiedError as fault:
             faults.append(f"not verified: {name}: {fault}")
     return reports, faults
@@ -287,8 +311,9 @@ def verify(
     for harness in harnesses:
         deadline = min(run_ends, time.monotonic() + limits.module)
         try:
-            reports, faults = _search(harness, source, deadline)
-            described, status = describe(harness, reports)
+            claims = _claims(harness.path)
+            reports, faults = _search(harness, claims, source, deadline)
+            described, status = describe(harness, claims, reports)
         except UnverifiedError as fault:
             described, status = [], UNVERIFIED
             faults = [f"not verified: {harness.path.stem}: {fault}"]
@@ -353,4 +378,9 @@ def run(
 
 
 if __name__ == "__main__":
-    app()
+    try:
+        app()
+    # Python would exit 1, which means refuted here; this is no verdict.
+    except Exception:  # ruff: ignore[blind-except] - whatever else went wrong.
+        traceback.print_exc()
+        sys.exit(UNVERIFIED)

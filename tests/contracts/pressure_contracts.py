@@ -10,9 +10,6 @@ integers, and the previous mode is named in the code, because symbolic
 configurations and modes beside a float search badly.
 """
 
-# Each symbolic input is a parameter of its own.
-# pylint: disable=too-many-arguments,too-many-positional-arguments
-
 from rust_cleanup.config import CleanupConfig, PressurePolicy, RetentionPolicy
 from rust_cleanup.pressure import (
     Mode,

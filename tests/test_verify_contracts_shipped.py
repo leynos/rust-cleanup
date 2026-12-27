@@ -36,7 +36,8 @@ def test_every_shipped_claim_is_declared() -> None:
     on_disk = {path.name for path in runner.HARNESSES.rglob("*.py")}
     assert {harness.path.name for harness in harnesses} == on_disk, "unlisted harness"
     for harness in harnesses:
-        found = report_reader.claim_lines(harness.path)
+        source = harness.path.read_text(encoding="utf-8")
+        found = report_reader.claim_lines(source)["post:"]
         declared = {target.function: len(target.expect) for target in harness.targets}
         assert {name: len(lines) for name, lines in found.items()} == declared, (
             harness.path.name
@@ -188,7 +189,8 @@ def _double(directory: Path, told: str) -> None:
             elif report_reader.Expect.UNMET in target.expect:
                 said, key = "info: Unable to meet precondition.", "pre:"
             said = told if target.function == spoilt else said
-            lines = report_reader.claim_lines(harness.path, key)[target.function]
+            source = harness.path.read_text(encoding="utf-8")
+            lines = report_reader.claim_lines(source)[key][target.function]
             printed = "".join(f"{harness.path}:{n}: {said}\n" for n in lines)
             name = f"{harness.path.stem}.{target.function}"
             answers[name] = (printed, int(said.startswith("error")))
@@ -253,3 +255,61 @@ def test_make_passes_the_script_nothing_from_the_environment() -> None:
 
     run = "scripts/uv_gate.py run --python 3.14 -- python scripts/verify_contracts.py\n"
     assert planned.endswith(run), planned
+
+
+@pytest.mark.parametrize(
+    "broken", [b"def (:\n", b"\xff\xfe", None], ids=["syntax", "encoding", "missing"]
+)
+def test_an_unreadable_harness_is_not_verified(
+    tmp_path: Path, broken: bytes | None
+) -> None:
+    """A harness that cannot be read or parsed must not look like a refutation."""
+    for part in ("scripts", "tests/contracts"):
+        shutil.copytree(ROOT / part, tmp_path / part)
+    shutil.copy(ROOT / "tests/checked_run.py", tmp_path / "tests")
+    harness = tmp_path / "tests/contracts/control_contracts.py"
+    harness.unlink()
+    if broken is not None:
+        harness.write_bytes(broken)
+    script = str(tmp_path / "scripts/verify_contracts.py")
+
+    targets = runner.MANIFEST[0].targets
+    outcome = runner.verify(
+        (report_reader.Harness(harness, targets),), runner.Limits()
+    )
+    ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
+        [sys.executable, script, f"--source={ROOT}", "--module=control_contracts"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    assert "unreadable harness" in outcome.lines[0], outcome.lines
+    assert ended.returncode == report_reader.UNVERIFIED, ended.stderr
+    assert "unreadable harness" in ended.stdout, ended.stdout
+
+
+@pytest.mark.parametrize(
+    ("spoil", "option"),
+    [("m.version=None;", "--run-limit=9"), ("", "--run-limit=never")],
+    ids=["unforeseen", "usage"],
+)
+def test_a_failure_to_run_is_not_a_counterexample(spoil: str, option: str) -> None:
+    """Python's own exit status for a crash is 1, which means refuted here."""
+    launcher = (
+        f"import importlib.metadata as m,runpy,sys;{spoil}"
+        "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
+    )
+    script = str(ROOT / "scripts/verify_contracts.py")
+    ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
+        [sys.executable, "-c", launcher, script, option],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert ended.returncode == report_reader.UNVERIFIED, ended.stderr
+    assert ("Traceback" in ended.stderr) is bool(spoil), ended.stderr

@@ -71,6 +71,17 @@ def trio(tmp_path: Path) -> report_reader.Harness:
     )
 
 
+def _claims(harness: report_reader.Harness) -> report_reader.Claims:
+    """Find the contract lines of a harness on disk.
+
+    Returns
+    -------
+    report_reader.Claims
+        By keyword and function.
+    """
+    return report_reader.claim_lines(harness.path.read_text(encoding="utf-8"))
+
+
 def _line(harness: report_reader.Harness, name: str, message: str) -> str:
     """Write what CrossHair prints about the claim of ``name``.
 
@@ -79,7 +90,7 @@ def _line(harness: report_reader.Harness, name: str, message: str) -> str:
     str
         One report line.
     """
-    number = report_reader.claim_lines(harness.path)[name][0]
+    number = _claims(harness)["post:"][name][0]
     return f"{harness.path}:{number}: {message}\n"
 
 
@@ -210,7 +221,7 @@ def test_a_process_is_heard_only_about_its_own_target(
     printed = _line(trio, about, CONFIRMED) if about else ""
 
     with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, "one", (status, printed, ""))
+        report_reader.read_report(trio, _claims(trio), "one", (status, printed, ""))
 
 
 def test_a_search_does_not_inherit_the_callers_environment(
@@ -273,7 +284,7 @@ def test_a_report_must_agree_with_how_the_process_ended(
     printed = _line(trio, "one", message) if message else ""
 
     with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, "one", (status, printed, stderr))
+        report_reader.read_report(trio, _claims(trio), "one", (status, printed, stderr))
 
 
 @pytest.mark.parametrize(
@@ -290,7 +301,7 @@ def test_one_report_from_the_harness_itself_is_believed(
     printed = _line(trio, "one", message).replace(str(trio.path), elsewhere) * times
 
     with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, "one", (int(message == REFUTED), printed, ""))
+        report_reader.read_report(trio, _claims(trio), "one", (int(message == REFUTED), printed, ""))
 
 
 def test_a_report_through_a_link_is_the_same_file(
@@ -301,7 +312,7 @@ def test_a_report_through_a_link_is_the_same_file(
     linked.symlink_to(trio.path)
     printed = _line(trio, "one", CONFIRMED).replace(str(trio.path), str(linked))
 
-    assert report_reader.read_report(trio, "one", (0, printed, "")), "refused"
+    assert report_reader.read_report(trio, _claims(trio), "one", (0, printed, "")), "refused"
 
 
 @pytest.mark.parametrize("lack", ["harnesses", "targets", "package", "separator"])
