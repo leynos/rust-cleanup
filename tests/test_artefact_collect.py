@@ -7,6 +7,8 @@ import pytest
 
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
+from rust_cleanup.artefact_layout import find_groups
+from rust_cleanup.artefact_vocabulary import FileType, PreservationReason
 from rust_cleanup.holding import MARKER_NAME, marker_text
 
 HASH = "0" * 16
@@ -56,6 +58,37 @@ def test_the_collector_is_offered_marks_that_give_no_activity(
     assert {p for p in paths if p.startswith(f"{within}/")} == expected, paths
     assert "CACHEDIR.TAG" not in paths, sorted(paths)
     assert walked == newest, "a mark counted as activity"
+
+
+def test_a_link_or_a_pipe_on_disk_keeps_its_group(tmp_path: Path) -> None:
+    """A link is typed as a link, not as what it leads to."""
+    target = tmp_path / "target"
+    fingerprint = target / f"debug/.fingerprint/p-{HASH}"
+    for name in (fingerprint / "lib-p", tmp_path / "elsewhere/file"):
+        name.parent.mkdir(parents=True, exist_ok=True)
+        name.touch()
+    replaced = {
+        f"debug/deps/libp-{HASH}.rlib": FileType.LINK,
+        f"debug/native/p-{HASH}": FileType.LINK,
+        f"debug/p-{HASH}.d": FileType.OTHER,
+    }
+    to_file, to_directory, pipe = (target / path for path in replaced)
+    for path in (to_file, to_directory):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    to_file.symlink_to(tmp_path / "elsewhere/file")
+    to_directory.symlink_to(tmp_path / "elsewhere")
+    os.mkfifo(pipe)
+    collector = ArtefactCollector(target)
+
+    inventory_target(target, collector)
+
+    typed = {m.relative_path: m.file_type for m in collector.members}
+    assert {path: typed[path] for path in replaced} == replaced, typed
+    layout = find_groups(collector.device, collector.members, partial=collector.partial)
+    assert not layout.listings, layout
+    kept = {str(entry.relative_path): entry.reason for entry in layout.preserved}
+    assert set(kept.values()) == {PreservationReason.MEMBER_LINK}, kept
+    assert set(replaced) <= set(kept), kept
 
 
 @pytest.mark.parametrize(

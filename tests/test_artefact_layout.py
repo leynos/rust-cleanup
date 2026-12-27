@@ -347,6 +347,17 @@ def test_a_container_with_a_mark_keeps_the_groups_that_could_lie_in_it(
         assert preserved[f"debug/{container}"] == "nested-target-root", preserved
 
 
+@pytest.mark.parametrize("container", [".fingerprint", "build", "deps", "native"])
+def test_a_plain_file_with_a_holding_name_bars_no_container(container: str) -> None:
+    """Only a directory holds a removal; a file of that name marks nothing."""
+    records = _both_layouts()
+    records.add(f"debug/{container}/.rust-cleanup-removing-1")
+
+    hashes, preserved = _found(records)
+
+    assert hashes == {HASH, OTHER}, preserved
+
+
 def test_a_target_triple_keeps_its_cache_marker() -> None:
     """Cargo writes ``CACHEDIR.TAG`` into ``<target>/<triple>``."""
     records = trees.Records()
