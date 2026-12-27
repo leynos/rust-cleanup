@@ -1208,6 +1208,13 @@ The mount table is asked when a group is listed again, not between that and its
 unlinks. The remover asks again for the locks, links, other devices, and marks,
 but a bind mount of the same file system made in between is not seen.
 
+A group's link groups are checked whole before their first unlink. A rewrite
+between that check and the last unlink which restores size and modification
+time is not seen on the second and later names, and neither is a name outside
+the unit added or removed in that window: the group's remaining names are
+removed
+([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
 and check cancellation between groups. The protocol must not remove or replace

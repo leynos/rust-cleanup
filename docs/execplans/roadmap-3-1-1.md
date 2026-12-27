@@ -260,12 +260,13 @@ last recorded one moves nothing; the age limit's whole days are what cover it.
 `remove_group(checked, completed)` follows A3. Before anything goes it asks
 `current()` and `barred_above`, and refuses a listing that `member_reason`
 keeps, a lock name, or anything outside the group's roots. It opens each
-directory once, from its parent's handle, checks each link group in full before
-its first unlink (later names without the change time), checks and unlinks each
-member by its final name, asks `current()` again before each link group of the
-fingerprint, and removes the listed directories after the files, deepest first.
-The harness that showed A3 is deleted and its cases run against this remover,
-so there is one implementation.
+directory once, from its parent's handle, and compares it with what the second
+listing saw there, all before anything is removed. It checks each link group in
+full before its first unlink (later names without the change time), checks and
+unlinks each member by its final name, asks `current()` again before each link
+group of the fingerprint, and removes the listed directories after the files,
+deepest first. The harness that showed A3 is deleted and its cases run against
+this remover, so there is one implementation.
 
 ## Constraints
 
@@ -711,6 +712,19 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   guide says any second listing must. A profile that cannot be read makes the
   second look `inventory-unavailable`. A test reads a fingerprint file on disk
   and shows an equal digest, a moved last use, and a kept group.
+- (2026-12-27) Assessment of `EP-M4`. A name is not a directory: one swapped in
+  after the second listing, holding a second link to a listed output, passed
+  the member comparison. The remover now compares the device and inode of every
+  directory it opens, before anything goes: a listed one with its record, a
+  container or package directory with what the look above the members saw. A
+  directory moved after its handle is opened is still followed (ADR 001, A3).
+- (2026-12-27) File count: `EP-M4`'s layer has 29 files besides this plan, 28
+  granted on assessment and `group_surroundings`, where the walk above the
+  members now lives. Above 21 (18 granted and the 20% rule) are one helper
+  module of the milestone itself (`profile_guard_support`), shared at the
+  duplication gate's asking; six from the repairs after review
+  (`artefact_members`, the verification inventory, and the nested, container,
+  lock-name, and veto tests); and `group_surroundings`.
 - (2026-12-27) Sizes, accepted on assessment. Before the second repairs: `EP-M1`
   tests 572 of 560, `EP-M2` tests 885 of 750 and production 521 of 520. Those
   repairs, granted 25 production and 120 test lines, add a net 19 production
@@ -975,7 +989,10 @@ framework:
 - Given a planned group that a build has since rewritten, when it is
   revalidated, then it is kept as `revalidation-changed`.
 - Given a removal under way, when `cargo clean` removes the lock files, then
-  nothing further is removed.
+  nothing further is removed. (Corrected 2026-12-27: A3 promises less. The
+  locks are asked before the group and before each link group of the
+  fingerprint, so no fingerprint entry is removed; outputs already listed and
+  unchanged may still go. A file rebuilt since has another inode, and stays.)
 
 ## Verification plan
 
