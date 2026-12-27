@@ -26,10 +26,24 @@ _HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
 
 
 def close_all(descriptors: list[int]) -> None:
-    """Close every descriptor in a partial acquisition."""
-    for descriptor in descriptors:
+    """Close every descriptor and empty the list, one interrupt notwithstanding.
+
+    An interrupted close is made again with the rest, and the interrupt raised
+    afterwards; a second interrupt can still leave some open.
+    """
+    try:
+        _close_each(descriptors)
+    except BaseException:
+        _close_each(descriptors)
+        raise
+
+
+def _close_each(descriptors: list[int]) -> None:
+    """Close from the front, forgetting each only once it is closed."""
+    while descriptors:
         with contextlib.suppress(OSError):
-            os.close(descriptor)
+            os.close(descriptors[0])
+        del descriptors[0]
 
 
 def inside(registry: Path, candidate: Path) -> bool:

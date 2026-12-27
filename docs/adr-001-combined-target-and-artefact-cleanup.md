@@ -359,6 +359,11 @@ Added 2026-12-26: the lock check cannot see a Cargo that took its locks before
 such a remover deleted the files. It goes on writing while the cleaner holds
 the new ones, so only process inspection can find it (design §11.6).
 
+Added 2026-12-27: nor does a lock show a running test, doc test, or `cargo run`
+program, for Cargo holds none while they run. The limits of the guard are
+listed in
+[design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol).
+
 **Why not a stronger promise.** No check can exclude a process that takes no
 lock. After the locks are removed, such a build can open a listed output
 without changing its metadata; the member check passes, the file is unlinked,
