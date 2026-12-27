@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 82 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 84 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -23,7 +23,9 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `pressure_cleanup`: `oldest_first_order_is_monotonic_for_many_synthetic_targets`                      | Deletion order follows activity time                                                                           | Ties; unknown activity; several filesystems; other modes                          |
 | `unresolved_pressure_state`: `a_sweep_saves_its_mode_unless_a_reread_fails`                           | Deletions, unresolved flag, and saved mode follow the rereads                                                  | Non-critical starts; custom thresholds; more than four targets; dry run           |
 | `fallback_rule`: `acceptance_matches_the_documented_predicate`                                        | Accepts exactly on the predicate; reason is a known token                                                      | Families only as prefixes; reason order when several vetoes hold                  |
-| `fallback_noatime`: `only_eperm_is_retried_without_the_flag`                                          | `EPERM` retries once, plainly, with one notice; other errno propagate at once                                  | Errors without an `errno`; a failing retry; a flag accepted and ignored           |
+| `fallback_noatime`: `only_eperm_is_retried_without_the_flag`                                          | `EPERM` retries once, plainly, with one notice; any other errno is raised unchanged after one call                  | Errors without an `errno`; a failing retry; a flag accepted and ignored             |
+| `unread_evidence_properties`: `each_target_is_warned_of_once_for_what_went_unread`                    | One warning per target, counting each unread file once; an absent cache file never; one that failed then went still | One session per target; only `EIO`; a directory that cannot be searched             |
+| `unread_evidence_properties`: `a_refusal_changes_no_decision_and_is_noted_when_it_happens`            | Whichever reads are refused, the target is admitted, and noted exactly if a refused file was read                   | One layout with and without rustc metadata; a declined target; real kernel refusals |
 | `provenance_properties`: `revalidation_reports_the_first_differing_fact`                              | Reason and match flag follow scripted facts                                                                    | One record; scripted resolve and identity; two identity fields differing          |
 | `mount_table`: `every_escaped_mount_point_is_read_back`                                               | Parsed set equals the generated mount points                                                                   | More than six lines; fields besides mount point and optional tags                 |
 | `mount_table`: `containment_is_by_whole_path_components`                                              | Containment equals component-prefix test                                                                       | Root `/`; several points at once; the empty set                                   |

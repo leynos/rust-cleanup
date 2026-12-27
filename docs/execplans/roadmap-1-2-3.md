@@ -40,17 +40,17 @@ renews no file's access time, and a witness on real Cargo output shows it.
 
 ## Acceptance
 
-| Criterion or constraint                                                    | Held by                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Roadmap: on real Cargo output every file's access time stays               | `test_cargo_witness_atime.py::test_a_dry_run_renews_no_file_of_a_fallback_target`                                                                                                                                                                                          |
-| Roadmap: or the target's access-time evidence is reported unavailable      | `test_fallback_noatime.py::test_a_target_read_normally_supplies_no_group`                                                                                                                                                                                                  |
-| A refusal on a read of Cargo output is noted for its target                | `test_fallback_noatime.py::test_a_refused_flag_is_read_normally_and_noted`, `::test_a_refusal_of_one_read_alone_is_noted`                                                                                                                                                  |
-| A refused holding marker is recognized, noted                              | `test_fallback_noatime.py::test_a_refused_marker_is_still_recognized`, `::test_a_refused_marker_inside_a_target_is_noted`                                                                                                                                                  |
-| Admits and declines as before                                              | `test_fallback_noatime.py::test_only_eperm_is_retried_without_the_flag`, `::test_a_refused_flag_leaves_the_sweep_as_it_was`, `::test_another_error_leaves_the_other_evidence_to_admit`; `test_fallback_discovery.py`, unchanged                                            |
-| No widening for the per-unit layout                                        | the witness, which requires that layout to be declined                                                                                                                                                                                                                     |
-| Directory access times are outside the claim                               | the witness: a directory's time moves and no group's last use does                                                                                                                                                                                                         |
-| No later reader opens a file of a target without the flag, in this process | `test_noatime_guard.py`, with the guard's controls in `test_open_guard_support.py`                                                                                                                                                                                         |
-| A file of evidence that cannot be read is warned of, once removed or not   | `test_unread_evidence.py::test_a_sweep_counts_the_files_it_could_not_read`, `::test_a_cache_file_that_fails_and_then_goes_is_still_unread`, `::test_a_session_that_cannot_be_searched_is_unread`; never written: `::test_a_cache_file_a_session_never_wrote_is_not_unread` |
+| Criterion or constraint                                                    | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roadmap: on real Cargo output every file's access time stays               | `test_cargo_witness_atime.py::test_a_dry_run_renews_no_file_of_a_fallback_target`                                                                                                                                                                                                                                                                                                                                                       |
+| Roadmap: or the target's access-time evidence is reported unavailable      | `test_fallback_noatime.py::test_a_target_read_normally_supplies_no_group`                                                                                                                                                                                                                                                                                                                                                               |
+| A refusal on a read of Cargo output is noted for its target                | `test_fallback_noatime.py::test_a_refused_flag_is_read_normally_and_noted`, `::test_a_refusal_of_one_read_alone_is_noted`                                                                                                                                                                                                                                                                                                               |
+| A refused holding marker is recognized, noted                              | `test_fallback_noatime.py::test_a_refused_marker_is_still_recognized`, `::test_a_refused_marker_inside_a_target_is_noted`                                                                                                                                                                                                                                                                                                               |
+| Admits and declines as before                                              | `test_fallback_noatime.py::test_only_eperm_is_retried_without_the_flag`, `::test_a_refused_flag_leaves_the_sweep_as_it_was`, `::test_another_error_leaves_the_other_evidence_to_admit`; `test_fallback_discovery.py`, unchanged; `test_unread_evidence_properties.py::test_a_refusal_changes_no_decision_and_is_noted_when_it_happens`; the one difference: `test_holding_readers.py::test_a_marker_swapped_for_a_link_is_not_followed` |
+| No widening for the per-unit layout                                        | the witness, which requires that layout to be declined                                                                                                                                                                                                                                                                                                                                                                                  |
+| Directory access times are outside the claim                               | the witness: a directory's time moves and no group's last use does                                                                                                                                                                                                                                                                                                                                                                      |
+| No later reader opens a file of a target without the flag, in this process | `test_noatime_guard.py`, with the guard's controls in `test_open_guard_support.py`                                                                                                                                                                                                                                                                                                                                                      |
+| A file of evidence that cannot be read is warned of, once removed or not   | `test_unread_evidence.py::test_a_sweep_counts_the_files_it_could_not_read`, `::test_a_cache_file_that_fails_and_then_goes_is_still_unread`, `::test_a_session_that_cannot_be_searched_is_unread`; never written: `::test_a_cache_file_a_session_never_wrote_is_not_unread`; over file states: `test_unread_evidence_properties.py::test_each_target_is_warned_of_once_for_what_went_unread`                                             |
 
 "Admits and declines as before" compares the fallback's decline token, and for
 a sweep the paths it deletes. The reads open with the flags they had at
@@ -58,6 +58,21 @@ a sweep the paths it deletes. The reads open with the flags they had at
 same. open(2) gives `EPERM` as the one error that `O_NOATIME` adds; no other
 error is retried. A filesystem that answers the flag with another error breaks
 that contract and lies outside this claim.
+
+The one deliberate difference is the holding marker's open, which also gained
+`O_NOFOLLOW` and `O_NONBLOCK`. Neither does anything to a regular file, so they
+count only if another process replaces the marker between the `lstat` and the
+open. A link is then not followed: the open fails with `ELOOP`, and the survey
+declines the candidate, where it followed the link before. A FIFO with no
+writer reads as empty at once, so the directory is not taken for a holding one,
+where the open waited for a writer before. The other readers of the marker take
+the `ELOOP` as any other error: the walks skip the directory, the lock probe
+answers "unknown", discovery counts a failure, and a removal or leftover
+records a failure for its one target.
+
+The other reads open with the flags they had, but for one: the provenance store
+now asks for `O_NOATIME` too, through `DISCARD`, and `EPERM` is retried, so it
+reads the same bytes.
 
 ## Tolerances (exception triggers)
 
@@ -206,6 +221,11 @@ Design §11.7 and §4.1; roadmap 1.2.3.
   open(2); the open guard compares the path really opened. The developers'
   guide no longer lists the witness workflow's paths.
 
+- [x] 2026-12-27: assessment `rc-116-execplan-3` and two pre-merge rows. A
+  marker swapped for a link has a regression test; two properties cover the
+  unread warning and refused reads; 2.2.2's plan keeps its constraint and gains
+  an addendum.
+
 ## Surprises & discoveries
 
 - The existing dry-run witness passed because it compared fingerprint files
@@ -238,6 +258,9 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 - 2026-12-26, desk: 500 test lines against 450, and 19 files against 16, are
   granted. Both come from review's additions: the open guard's cases and the
   refusal case for each kind of read.
+- 2026-12-27, desk: the holding marker stays opened without following a link.
+  It is safer than the old open and can only decline where a link was swapped
+  in (see `Acceptance`).
 - 2026-12-27, desk: 26 files and the test lines from splitting the open guard
   and the warning's cases into modules of their own are granted as they stand.
 
