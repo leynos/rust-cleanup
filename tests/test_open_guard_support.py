@@ -1,6 +1,7 @@
 """The open guard sees each way of opening, and sees it renew."""
 
 import builtins
+import contextlib
 import os
 import typing as typ
 
@@ -39,10 +40,33 @@ def _by_relative_name(path: Path) -> None:
         pass
 
 
+def _from_a_sibling(path: Path) -> None:
+    """Read by a name that climbs out of another directory with ``..``."""
+    elsewhere = path.parents[2] / "elsewhere"
+    elsewhere.mkdir()
+    with contextlib.chdir(elsewhere):
+        _by_relative_name(path)
+
+
+def _through_a_link(path: Path) -> None:
+    """Read by a name that goes through a linked directory."""
+    link = path.parents[2] / "link"
+    link.symlink_to(path.parent)
+    with (link / path.name).open("rb"):
+        pass
+
+
 @pytest.mark.parametrize(
     "read",
-    [_by_builtin_open, _by_descriptor, _by_path_open, _by_relative_name],
-    ids=["builtins.open", "dir_fd", "io.open", "relative"],
+    [
+        _by_builtin_open,
+        _by_descriptor,
+        _by_path_open,
+        _by_relative_name,
+        _from_a_sibling,
+        _through_a_link,
+    ],
+    ids=["builtins.open", "dir_fd", "io.open", "relative", "sibling", "linked"],
 )
 def test_the_guard_notes_a_reader_that_forgets_the_flag(
     read: cabc.Callable[[Path], None],
