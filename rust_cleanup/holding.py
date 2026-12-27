@@ -38,15 +38,19 @@ def marker_text(holding: Path) -> bytes:
     return b"rust-cleanup holding directory v1\n" + os.fsencode(holding.name) + b"\n"
 
 
-def is_holding(path: Path, renewed: cabc.Callable[[], object] = unheeded) -> bool:
+def is_holding(path: Path, renewed: cabc.Callable[[], object]) -> bool:
     """Return whether ``path`` is one of our holding directories.
 
     Parameters
     ----------
     path : pathlib.Path
         Entry to inspect. Links are never followed.
-    renewed : collections.abc.Callable[[], object], optional
-        Called if the marker needed a plain open; see :func:`open_read`.
+    renewed : collections.abc.Callable[[], object]
+        Called if the marker needed a plain open; see :func:`open_read`. Only
+        the fallback survey listens, and others pass :func:`unheeded`: it reads
+        the marker in every directory of a candidate it admits, so a refusal
+        that another reader of that candidate meets, it meets too. A target the
+        base rule admits is not surveyed, and no such promise is made of it.
 
     Returns
     -------
@@ -61,7 +65,7 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object] = unheeded) -> boo
 
     Examples
     --------
-    >>> is_holding(Path("debug"))
+    >>> is_holding(Path("debug"), unheeded)
     False
     """
     if not path.name.startswith(HOLDING_PREFIX):
@@ -74,8 +78,6 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object] = unheeded) -> boo
         if not stat.S_ISREG(marker.lstat().st_mode):
             return False
         # The marker dates nothing, but its time is a file's time in a target.
-        # The fallback survey passes its notice: it reads every directory of a
-        # target it admits, with a stored record or without.
         descriptor = open_read(marker, renewed)
         # A link swapped in fails the open; anything else swapped in fails here.
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
@@ -122,7 +124,7 @@ def entered_directories(
     entered: list[str] = []
     for name in names:
         try:
-            held = is_holding(here / name)
+            held = is_holding(here / name, unheeded)
         except OSError as error:
             onerror(error)
             continue

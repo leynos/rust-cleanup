@@ -1368,13 +1368,18 @@ is admitted only on its other evidence. open(2) gives `EPERM` as the one error
 the flag adds; a filesystem that answers the flag with another is outside this
 claim. The fallback's other reads, of rustc metadata, dep-info, incremental
 cache files, and the marker of a holding directory left inside the candidate,
-ask the same way and note the same refusal. Before partial cleanup is enabled,
-the inventory must mark a noted target's access-time evidence as `unavailable`,
-so that its partial candidates are preserved and the reason is reported. A
-filesystem that accepts the flag and ignores it is not detected. A read there
-can set a time to the moment of the read: newer than a past time, which keeps
-the group longer, but older than a future one, which the age rule treats as age
-zero (section 11.3) and so would have kept until then.
+ask the same way and note the same refusal. The marker is opened without
+following a link and without waiting, then checked to be a regular file. If
+something that is not one has replaced it since it was looked at, the candidate
+is declined; another regular file is judged by its content, and no file means
+no holding directory. Before, a link was followed and a FIFO made the sweep
+wait. Before partial cleanup is enabled, the inventory must mark a noted
+target's access-time evidence as `unavailable`, so that its partial candidates
+are preserved and the reason is reported. A filesystem that accepts the flag
+and ignores it is not detected. A read there can set a time to the moment of
+the read: newer than a past time, which keeps the group longer, but older than
+a future one, which the age rule treats as age zero (section 11.3) and so would
+have kept until then.
 
 Some things keep no access time although the mount says it does, and the
 classifier cannot see them. A file or directory marked not to record access

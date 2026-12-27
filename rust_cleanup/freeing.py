@@ -7,6 +7,7 @@ nothing else that it can see; the removal calls it, then tries once more.
 import shutil
 import typing as typ
 
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.durability import discard, sync_directory
 from rust_cleanup.holding import HOLDING_PREFIX, is_holding
 
@@ -56,7 +57,9 @@ def free_rebuildable_space(target: Path) -> None:
         If a tree cannot be removed.
     """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise them.
     canonical = target.resolve(strict=True)
-    for holding in [entry for entry in canonical.iterdir() if is_holding(entry)]:
+    for holding in [
+        entry for entry in canonical.iterdir() if is_holding(entry, unheeded)
+    ]:
         discard(holding)
     for patterns in (_PROFILE_FINGERPRINTS, _UNIT_FINGERPRINTS):
         for parent in _remove_matching(canonical, patterns):
