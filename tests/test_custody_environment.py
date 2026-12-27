@@ -77,13 +77,17 @@ def test_fence_persists_identity_checked_links_before_return(tmp_path: Path) -> 
     assert not pending[0].exists(), "the completed fence must be removed"
 
 
-def test_failed_persistence_unwinds_only_prepared_fences(tmp_path: Path) -> None:
+@pytest.mark.parametrize("unlink_fails", [False, True])
+def test_failed_persistence_unwinds_only_prepared_fences(
+    tmp_path: Path, *, unlink_fails: bool
+) -> None:
     """Preparation failure precedes arm, so its own links can be unwound."""
     lock = tmp_path / "unit.lock"
     lock.touch()
     unrelated = tmp_path / "other.pending"
     unrelated.touch()
 
+    reports: list[str] = []
     fail = fail_with_os_error("fixture sync failure")
 
     kernel = dc.replace(
@@ -92,8 +96,78 @@ def test_failed_persistence_unwinds_only_prepared_fences(tmp_path: Path) -> None
         token=lambda: "prepared",
         descriptor_stat=lambda _: lock.stat(),
         sync_directory=fail,
+        report=reports.append,
     )
+    if unlink_fails:
+        kernel = dc.replace(kernel, unlink=fail)
     with pytest.raises(OSError, match="sync failure"):
         custody_fences._fence(tmp_path, (41,), kernel)
     assert unrelated.exists(), "another invocation must remain protected"
-    assert not (tmp_path / "unit.prepared.pending").exists(), "unarmed links unwind"
+    assert (tmp_path / "unit.prepared.pending").exists() is unlink_fails, (
+        "successful unlink removes only the prepared link"
+    )
+    expected = (
+        "preparation-cleanup-failed" if unlink_fails else "preparation-cleanup-complete"
+    )
+    assert reports == [expected], "report the preparation cleanup outcome without paths"
+
+
+@pytest.mark.parametrize(
+    ("path", "open_flags"),
+    [
+        (Path("/sys/fs/cgroup/service/cgroup.events"), os.O_WRONLY),
+        (Path("/sys/fs/cgroup/service/events"), os.O_RDONLY),
+    ],
+    ids=["writable", "wrong-name"],
+)
+def test_scope_rejects_non_read_only_events(path: Path, open_flags: int) -> None:
+    """Writable and wrongly named handles fail their independent checks."""
+    calls: list[str] = []
+    kernel = dc.replace(
+        KERNEL,
+        readlink=lambda _fd: path,
+        flags=lambda _fd: calls.append("flags") or open_flags,
+        read_events=lambda _fd: calls.append("events") or b"populated 1\n",
+    )
+
+    assert not custody_scope._scope(31, kernel), "scope handle is not acceptable"
+    if path.name != "cgroup.events":
+        assert not calls, "reject a wrong name before reading the handle"
+    else:
+        assert calls == ["flags"], "reject writable scope before reading it"
+
+
+def test_fence_rejects_foreign_and_wrong_suffix_sources(tmp_path: Path) -> None:
+    """Only a lock in the selected registry can acquire a pending link."""
+    registry = tmp_path / "registry"
+    registry.mkdir()
+    foreign = tmp_path / "foreign.lock"
+    foreign.touch()
+    wrong_suffix = registry / "unit.data"
+    wrong_suffix.touch()
+
+    for source in (foreign, wrong_suffix):
+        kernel = dc.replace(KERNEL, readlink=lambda _fd, source=source: source)
+        with pytest.raises(OSError, match="unrecognized registry lock"):
+            custody_fences._fence(registry, (45,), kernel)
+        assert not list(registry.glob("*.pending")), "invalid source made a fence"
+
+
+def test_fence_unwinds_a_changed_inode(tmp_path: Path) -> None:
+    """An identity race cannot leave an acknowledgement-like pending link."""
+    registry = tmp_path / "registry"
+    registry.mkdir()
+    lock = registry / "unit.lock"
+    lock.touch()
+    replacement = registry / "replacement"
+    replacement.touch()
+    kernel = dc.replace(
+        KERNEL,
+        readlink=lambda _fd: lock,
+        token=lambda: "changed",
+        descriptor_stat=lambda _fd: replacement.stat(),
+    )
+
+    with pytest.raises(OSError, match="registry lock changed"):
+        custody_fences._fence(registry, (45,), kernel)
+    assert not list(registry.glob("*.pending")), "changed identity retained a link"

@@ -6,6 +6,7 @@ import typing as typ
 from pathlib import Path
 
 import hypothesis as hyp
+import pytest
 from hypothesis import strategies as st
 
 from rust_cleanup.lease_batch import acquire_all
@@ -172,4 +173,60 @@ def test_marker_collision_unwinds_the_complete_acquired_prefix(
     assert result.leases == [], "a marker collision must return no held leases"
     assert released == list(reversed(range(position + 1))), (
         "collision must unwind every acquired lease in reverse order"
+    )
+
+
+class _AcquisitionFailureError(Exception):
+    """The original registry failure that must escape after cleanup."""
+
+
+class _RaisingRegistry(_FailingRegistry):
+    """Grant a prefix, then raise one stable exception instance."""
+
+    def __init__(
+        self, fail_at: int, released: list[int], failure: _AcquisitionFailureError
+    ) -> None:
+        """Bind the generated failure position and original exception."""
+        super().__init__(fail_at, released)
+        self.failure = failure
+
+    def acquire_shared(
+        self, _unit: Path, *, wait: bool
+    ) -> tuple[LeaseStatus, _TrackedLease | None]:
+        """Acquire the prefix or raise the exact configured failure.
+
+        Returns
+        -------
+        tuple[LeaseStatus, _TrackedLease | None]
+            The inherited successful prefix acquisition result.
+
+        The configured exception propagates at the selected position.
+        """
+        if self.calls == self.fail_at:
+            self.calls += 1
+            raise self.failure
+        return super().acquire_shared(_unit, wait=wait)
+
+
+@hyp.given(
+    unit_count=st.integers(min_value=1, max_value=8),
+    failure_index=st.integers(min_value=0, max_value=7),
+)
+def test_acquisition_exception_unwinds_and_preserves_original_exception(
+    unit_count: int, failure_index: int
+) -> None:
+    """Every generated exception point unwinds prior leases before reraising."""
+    fail_at = min(failure_index, unit_count - 1)
+    root = Path(tempfile.mkdtemp())
+    released: list[int] = []
+    failure = _AcquisitionFailureError("injected registry failure")
+    registry = _RaisingRegistry(fail_at, released, failure)
+    units = [root / f"unit-{index}" for index in range(unit_count)]
+
+    with pytest.raises(_AcquisitionFailureError) as observed:
+        acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)
+    assert observed.value is failure, "the original registry exception is propagated"
+
+    assert released == list(reversed(range(fail_at))), (
+        "every acquired lease is released in reverse order"
     )

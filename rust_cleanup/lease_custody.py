@@ -32,8 +32,13 @@ def _watch(
     directory: Path,
     locks: tuple[int, ...],
     process: CustodyProcess = PROCESS,
-) -> None:
+) -> bool:
     """Hold until the original scope empties, failing closed on ambiguity.
+
+    Returns
+    -------
+    bool
+        Whether custody completed after an accepted arm.
 
     Raises
     ------
@@ -43,7 +48,7 @@ def _watch(
     events = _received_scope(control, process.kernel)
     if events is None:
         process.report("arm-rejected")
-        return
+        return False
     try:
         pending = _fence(directory, locks, process.kernel)
     except OSError:
@@ -59,6 +64,7 @@ def _watch(
         process.report("fence-removal-failed")
         raise
     process.report("fences-removed")
+    return True
 
 
 def _close_unrelated_descriptors(
@@ -85,16 +91,19 @@ def _child(
     locks: tuple[int, ...],
     process: CustodyProcess = PROCESS,
 ) -> typ.NoReturn:
-    """Drop unrelated pipe ends and jobserver rights before waiting for arm."""
+    """Drop unrelated pipe ends and report failures through nonzero child status."""
+    exit_status = 1
     try:
         process.setsid()
         _close_unrelated_descriptors(control, locks, process)
-        _watch(control, directory, locks, process)
+        process.report("offer-accepted")
+        if _watch(control, directory, locks, process):
+            exit_status = 0
     except OSError:
         process.report("custody-failed")
     finally:
         # Never unwind into the workload launcher, even on a signal.
-        os._exit(0)
+        os._exit(exit_status)
 
 
 def offer(
