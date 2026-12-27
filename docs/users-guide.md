@@ -305,10 +305,12 @@ stop when the recovery threshold is crossed. Normal runs apply retention to all
 eligible targets. Only filesystems containing discovered output are assessed.
 
 Durations require a positive integer followed by `s`, `m`, `h`, or `d`;
-examples are `90s`, `10m`, `2h`, and `7d`. A day is 86,400 seconds. Percentages
-must be integers from 0 through 100. Recovery thresholds must be lower than
-their respective entry thresholds, and the critical entry threshold must exceed
-the pressure entry threshold. Activity at exactly the cutoff remains protected.
+examples are `90s`, `10m`, `2h`, and `7d`. A day is 86,400 seconds. A duration
+whose number of seconds is too large for planning to convert, above about
+`1.8e308`, is refused as a configuration error, exit status 2. Percentages must
+be integers from 0 through 100. Recovery thresholds must be lower than their
+respective entry thresholds, and the critical entry threshold must exceed the
+pressure entry threshold. Activity at exactly the cutoff remains protected.
 
 Command-line settings override TOML settings, which override defaults:
 
@@ -322,7 +324,9 @@ overrides are applied before the merged settings are validated; an unknown key
 is always rejected. The `[cleanup.artefacts]` table is stricter: see
 [Artefact settings](#artefact-settings). A missing config file uses defaults,
 including when its path was supplied with `--config`; check the file exists
-when selecting a custom policy.
+when selecting a custom policy. An integer of more than 4,300 decimal digits in
+the file is a configuration error that names the file, exit status 2, and no
+command-line setting replaces it.
 
 ## Artefact settings
 
