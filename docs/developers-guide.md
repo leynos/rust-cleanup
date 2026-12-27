@@ -759,8 +759,9 @@ cmd-mox; the witnesses run the real tools.
   `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
   `on_atime_renewed` and then retry without the flag, so that notice says that
   a plain open was needed, not that the read succeeded. A record that cannot be
-  opened or read for any other reason is passed to `ReadNotices.unread`, and
-  the target then needs its other evidence. Giving `bounded_reads.read_prefix` a
+  opened or read for any other reason, an `EPERM` from that plain open or a
+  later read among them, is passed to `ReadNotices.unread`, and the target then
+  needs its other evidence. Giving `bounded_reads.read_prefix` a
   `ReadNotices` selects this open; without one it opens plainly and reports
   nothing. `cargo_artefacts.has_fingerprint_record`,
   `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
