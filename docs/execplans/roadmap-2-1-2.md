@@ -468,6 +468,12 @@ Proposed, for approval.
   main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
   `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
   on four workers (`PYTEST_XDIST_WORKERS=4`): 2,300 passed, 513 skipped.
+- [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
+  main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
+  `typecheck`, `markdownlint`, `nixie`, `audit` pass. `test`, on four workers
+  (`PYTEST_XDIST_WORKERS=4`): 2,302 passed, 513 skipped, and 4 real sweeps
+  ended with status 3 on a host whose disk was over the pressure threshold;
+  their files pass with `--basetemp` on tmpfs.
 
 ## Outcomes & retrospective
 
