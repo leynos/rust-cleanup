@@ -19,7 +19,7 @@ from cargo_resolution_support import make_workspace
 from hypothesis import strategies as st
 from test_lease_workflow_support import launcher_environment, wait_for
 
-from rust_cleanup import custody_fences, lease_custody
+from rust_cleanup import custody_fences, custody_protocol, lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
@@ -28,18 +28,20 @@ from rust_cleanup.reclaim import LeaseStatus
 
 
 @pytest.mark.parametrize("offer", ["v1:3", "v1:1", "v1:03", "v1:9,9", "v2:7", ""])
-def test_nested_offers_refused(monkeypatch: pytest.MonkeyPatch, offer: str) -> None:
+def test_nested_offers_refused(offer: str) -> None:
     """Even plausible numbers cannot establish custody for a nested launch."""
-    monkeypatch.setenv("BUILD_RESOURCE_LEASE_FDS", offer)
-    assert main(["--", "/usr/bin/false"]) == EXIT_REFUSED, "nested launch"
+    assert (
+        main(["--", "/usr/bin/false"], environment={custody_protocol.OFFER: offer})
+        == EXIT_REFUSED
+    ), "nested launch"
 
 
 @hyp.given(st.text())
 def test_legacy_is_never_translated(raw: str) -> None:
     """No number list alone establishes the v1 custody agreement."""
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
-    assert lease_custody.incompatible(environment, strict=True), "mixed protocol"
-    assert not lease_custody.incompatible(environment, strict=False), "legacy"
+    assert custody_protocol.incompatible(environment, strict=True), "mixed protocol"
+    assert not custody_protocol.incompatible(environment, strict=False), "legacy"
 
 
 @pytest.fixture
@@ -67,9 +69,9 @@ def _offer_peer(
     _, held = registry.acquire_shared(tree)
     assert held is not None, "producer needs a lease"
     with held:
-        peer = lease_custody.offer(
+        peer = lease_custody.start_custodian(
             {}, registry.directory, held.descriptors, process=process
-        )
+        ).channel
         assert peer is not None, "control socket required"
         peer.settimeout(10)
         return peer
@@ -82,9 +84,7 @@ def _arm(peer: socket.socket, events: Path) -> None:
     assert peer.recv(10) == b"armed", "the interlock must precede launch"
 
 
-def test_armed_until_scope_empties(
-    target: tuple[LeaseRegistry, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_armed_until_scope_empties(target: tuple[LeaseRegistry, Path]) -> None:
     """Transfer an events handle and lose the client before completion."""
     registry, tree = target
     tmp_path = tree.parent
@@ -113,27 +113,28 @@ def _assert_released(registry: LeaseRegistry, tree: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "variable", ["RUST_CLEANUP_LEASE_FDS", lease_custody.OFFER, lease_custody.CONTROL]
+    "variable",
+    ["RUST_CLEANUP_LEASE_FDS", custody_protocol.OFFER, custody_protocol.CONTROL],
 )
 @pytest.mark.parametrize("collision", [False, True])
-def test_preflight_marker(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str, *, collision: bool
-) -> None:
+def test_preflight_marker(tmp_path: Path, variable: str, *, collision: bool) -> None:
     """An incompatible handoff reports refusal only on an independent marker."""
     marker = tmp_path / "marker"
     with marker.open("wb") as stream, marker.open("ab") as alias:
         token = str(alias.fileno()) if collision else ""
         prefix = "" if variable == "RUST_CLEANUP_LEASE_FDS" else "v1:"
-        monkeypatch.setenv(variable, prefix + token)
-        status = main([
-            "--lease-handoff",
-            "v1",
-            "--refusal-fd",
-            str(stream.fileno()),
-            "--",
-            "cargo",
-            "build",
-        ])
+        status = main(
+            [
+                "--lease-handoff",
+                "v1",
+                "--refusal-fd",
+                str(stream.fileno()),
+                "--",
+                "cargo",
+                "build",
+            ],
+            environment={variable: prefix + token},
+        )
     assert status == EXIT_REFUSED, "a mixed or nested offer must be refused"
     expected = b"" if collision else b"refusal=descriptor-handoff\n"
     assert marker.read_bytes() == expected, "respect the independent marker"
@@ -145,7 +146,6 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     env = launcher_environment(tmp_path, workspace)
     env["CARGO_TARGET_DIR"] = str(workspace / "target" / "nested")
     monkeypatch.chdir(workspace)
-    monkeypatch.setattr(os, "environ", env)
     registry = LeaseRegistry(tmp_path / "registry")
 
     def inspect(_command: object, child: dict[str, str]) -> int:
@@ -156,7 +156,7 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         int
             A recognizable workload status.
         """
-        raw = child[lease_custody.OFFER].removeprefix("v1:")
+        raw = child[custody_protocol.OFFER].removeprefix("v1:")
         offered = tuple(map(int, raw.split(",")))
         identities = {os.fstat(fd).st_ino for fd in offered}
         locks = {path.stat().st_ino for path in registry.directory.glob("*.lock")}
@@ -174,7 +174,9 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr("rust_cleanup.lease_launcher.start_workload", inspect)
     status = main(
-        ["--lease-handoff", "v1", "--", "cargo", "build"], lease_registry=registry
+        ["--lease-handoff", "v1", "--", "cargo", "build"],
+        lease_registry=registry,
+        environment=env,
     )
     assert status == 17, "nested output must reach the adapter"
 
@@ -192,7 +194,7 @@ def test_malformed_arm_has_no_fence(
 
 
 def test_loss_after_arm_leaves_a_persistent_fence(
-    target: tuple[LeaseRegistry, Path], monkeypatch: pytest.MonkeyPatch
+    target: tuple[LeaseRegistry, Path],
 ) -> None:
     """Losing an armed custodian leaves upgraded cleaners blocked."""
     registry, tree = target
@@ -236,7 +238,7 @@ def test_failed_offer_releases_before_diagnostic(
     """A stalled diagnostic must not keep an abandoned workload's tree busy."""
     workspace = make_workspace(tmp_path / "ws")
     monkeypatch.chdir(workspace)
-    monkeypatch.setattr(os, "environ", launcher_environment(tmp_path, workspace))
+    env = launcher_environment(tmp_path, workspace)
     registry = LeaseRegistry(tmp_path / "registry")
     diagnostics: list[str] = []
 
@@ -245,10 +247,12 @@ def test_failed_offer_releases_before_diagnostic(
         diagnostics.append(message)
         _assert_released(registry, workspace / "target")
 
-    monkeypatch.setattr(lease_custody, "offer", lambda *_args: None)
     monkeypatch.setattr("rust_cleanup.lease_refusal._say", inspect_during_write)
     status = main(
-        ["--lease-handoff", "v1", "--", "cargo", "build"], lease_registry=registry
+        ["--lease-handoff", "v1", "--", "cargo", "build"],
+        lease_registry=registry,
+        environment=env,
+        custodian_start=lambda *_: lease_custody.CustodianStart(None, "unavailable"),
     )
     assert status == EXIT_REFUSED, "a failed offer cannot start the workload"
     assert any("cannot establish lease custody" in line for line in diagnostics), (

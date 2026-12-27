@@ -12,11 +12,7 @@ import typing as typ
 
 from rust_cleanup.custody_fences import _fence, _remove_fences
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
-from rust_cleanup.custody_protocol import CONTROL as CONTROL
-from rust_cleanup.custody_protocol import OFFER as OFFER
 from rust_cleanup.custody_protocol import _received_scope, offer_is_locally_valid
-from rust_cleanup.custody_protocol import incompatible as incompatible
-from rust_cleanup.custody_protocol import marker_conflicts as marker_conflicts
 from rust_cleanup.custody_scope import _wait_for_empty
 
 if typ.TYPE_CHECKING:
@@ -106,8 +102,7 @@ def _child(
         os._exit(exit_status)
 
 
-def offer(
-    environment: cabc.Mapping[str, str],
+def _open_custodian(
     directory: Path,
     locks: tuple[int, ...],
     *,
@@ -120,8 +115,6 @@ def offer(
     socket.socket | None
         Inheritable endpoint for the verified adapter, or None on refusal.
     """
-    if not offer_is_locally_valid(environment, locks):
-        return None
     try:
         guard, peer = process.socketpair()
         with guard:
@@ -144,12 +137,16 @@ class CustodianStart(typ.NamedTuple):
 
 
 def start_custodian(
-    environment: cabc.Mapping[str, str], directory: Path, locks: tuple[int, ...]
+    environment: cabc.Mapping[str, str],
+    directory: Path,
+    locks: tuple[int, ...],
+    *,
+    process: CustodyProcess = PROCESS,
 ) -> CustodianStart:
     """Fork a custodian and return its adapter endpoint before workload exec.
 
-    This explicit command name is used by new callers. ``offer`` remains the
-    compatibility interface. Both create persistent links only after arm.
+    Validate the offer once, then create the socket and child process.
+    Persistent links are created only after the supervisor supplies its scope.
 
     Returns
     -------
@@ -158,5 +155,5 @@ def start_custodian(
     """
     if not offer_is_locally_valid(environment, locks):
         return CustodianStart(None, "invalid-offer")
-    peer = offer(environment, directory, locks)
+    peer = _open_custodian(directory, locks, process=process)
     return CustodianStart(peer, None if peer is not None else "unavailable")

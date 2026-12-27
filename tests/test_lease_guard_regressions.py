@@ -27,7 +27,6 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
     journal = tmp_path / "unleased.log"
     started = tmp_path / "started"
     command = ("/bin/sh", "-c", f"touch {started}")
-    monkeypatch.setattr(lease_custody, "offer", lambda *_args: None)
     registry = LeaseRegistry(tmp_path / "registry")
 
     status = lease_launcher.main(
@@ -67,7 +66,6 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         observed.append(os.get_inheritable(marker_write))
         return 0
 
-    monkeypatch.setattr(lease_custody, "offer", lambda *_args: control_child)
     monkeypatch.setattr(lease_launcher, "start_workload", inspect)
     execution = lease_launcher._Execution(
         strict=True,
@@ -77,6 +75,7 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         environment={},
         registry=registry,
         channel=RefusalChannel(marker_write),
+        custodian_start=lambda *_: lease_custody.CustodianStart(control_child),
     )
     try:
         result = lease_launcher._run(execution, [lease], registry.directory)

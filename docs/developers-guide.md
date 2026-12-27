@@ -767,7 +767,9 @@ The ratified contained, uncached v1 path separates offer compatibility in
 `lease_custody.py` owns process supervision. `custody_scope.py` validates and
 polls the original events handle, and `custody_fences.py` creates persistent
 links before the `armed` acknowledgement. `custody_environment.py` supplies
-kernel operations for deterministic tests.
+kernel operations for deterministic tests. `custody_process.py` groups the
+injectable fork, session, descriptor-discovery and diagnostic operations used
+by the supervisor.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes
@@ -785,11 +787,11 @@ session creation, inherited descriptor inspection and diagnostics. Kernel
 failures preserve the fence and emit bounded syslog categories without paths or
 descriptor numbers.
 
-`lease_handoff.inherited_descriptors(..., strict=True)` retains exactly one
-inheritable descriptor per device and inode. Other aliases become
-close-on-exec. Acquisition may publish a synced advisory sidecar before taking
-a lock. Its failure callback describes publication failure while lock safety
-remains independent. Inspection creates no registry, lock, marker or sidecar.
+`lease_handoff.strict_descriptors` retains exactly one inheritable descriptor
+per device and inode. Other aliases become close-on-exec. Acquisition may
+publish a synced advisory sidecar before taking a lock. Its failure callback
+describes publication failure while lock safety remains independent. Inspection
+creates no registry, lock, marker or sidecar.
 
 To repeat the installed launcher contract, set `BUILDLIMITS_CONTRACT_ROOT` to
 the verified companion checkout and `BUILD_LIMITS_HOST_ACCEPTANCE=1`. Run
@@ -799,12 +801,14 @@ creates disposable units and a local pool. It checks ordinary completion and
 verified custodian plus supervisor loss, then removes only its own pending
 links after its writer exits.
 
-New callers select `strict_descriptors` or `legacy_descriptors` explicitly.
-`inherited_descriptors` retains the earlier keyword interface for compatibility.
-`start_custodian` reports a `CustodianStart` endpoint or bounded failure. The
-earlier `offer` interface remains available. `lease_batch.acquire_all` returns
-a named `Acquisition`; marker collision is a distinct batch refusal, not
-successful acquisition. Tuple access remains available to older callers.
+Strict execution calls `strict_descriptors`. Legacy execution keeps the
+pre-existing `inherited_descriptors(leases)` interface. `start_custodian`
+validates once and reports a `CustodianStart` endpoint or bounded failure.
+Protocol constants and envelope translation belong to `custody_protocol`.
+`lease_batch.acquire_all` returns a named `Acquisition` whose marker collision
+result represents a distinct batch refusal. Tuple access remains available to
+older callers. `lease_batch.release_all` releases held leases in reverse
+acquisition order, including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared
@@ -817,3 +821,10 @@ flags after a later preparation failure, and the launcher refuses the workload.
 The custodian records bounded offer acceptance and preparation cleanup
 outcomes. Failed cleanup leaves its remaining pending links visible to the
 cleaner's `lease-custody-pending` protection reason.
+
+`lease_preflight.inspect_preflight` returns a read-only refusal decision.
+`lease_launcher.main` owns marker reporting and accepts an explicit environment
+and custodian-start command for embedded callers and tests. The execution
+record carries that command into the strict path. `_run_strict` and
+`_run_legacy` own their separate startup responsibilities. Unknown scope state
+continues to retain custody until emptiness can be established.

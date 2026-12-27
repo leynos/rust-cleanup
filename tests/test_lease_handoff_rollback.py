@@ -5,7 +5,7 @@ import typing as typ
 
 import pytest
 
-from rust_cleanup.lease_handoff import inherited_descriptors
+from rust_cleanup.lease_handoff import inherited_descriptors, strict_descriptors
 from rust_cleanup.lease_registry import Lease
 
 if typ.TYPE_CHECKING:
@@ -42,9 +42,9 @@ def test_a_late_preparation_failure_restores_all_prior_flags(
             setter(descriptor, bool(inheritable))
 
         monkeypatch.setattr(os, "set_inheritable", refuse_once)
-        assert inherited_descriptors([lease], strict=strict) is None, (
-            "a failed handoff must refuse"
-        )
+        assert (strict_descriptors if strict else inherited_descriptors)([
+            lease
+        ]) is None, "a failed handoff must refuse"
         assert failed, "the late failure was exercised"
         assert {fd: os.get_inheritable(fd) for fd in lease.descriptors} == before, (
             "failed preparation must restore caller flags"
