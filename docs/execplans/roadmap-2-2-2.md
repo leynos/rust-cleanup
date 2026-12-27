@@ -128,10 +128,10 @@ against the base after the replay.
 *Table 1: Estimates and limits, in lines.*
 
 Added by approval during EP-M4: `tests/preview_baseline.py`, limit 235, 185
-lines at the end. `render_artefacts.py` rose from 180 to 210 and the listing
-test from +110 to +170, each by approval. The borrowed commits of Table 5
-change other files, `render.py` (264 lines) among them; their lines do not
-count here.
+lines at the end, and 191 after the replay onto main. `render_artefacts.py`
+rose from 180 to 210 and the listing test from +110 to +170, each by approval.
+The borrowed commits of Table 5 change other files, `render.py` (264 lines)
+among them; their lines do not count here.
 
 The warning of D24 was added by assignment after the second replay. It takes
 `sweep.py` to 399 lines of 400 and changes files outside Table 1:
