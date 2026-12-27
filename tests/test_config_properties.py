@@ -10,7 +10,7 @@ import dataclasses
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hypothesis import event, example, given, settings
+from hypothesis import event, example, given
 from hypothesis import strategies as st
 
 from rust_cleanup.config import parse_duration
@@ -169,7 +169,6 @@ def _layered_policies(draw: st.DrawFn) -> _Layered:
 
 
 @given(_layered_policies())
-@settings(deadline=None)
 def test_the_command_line_outranks_the_file_and_the_file_the_defaults(
     layered: _Layered,
 ) -> None:

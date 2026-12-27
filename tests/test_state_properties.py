@@ -10,7 +10,7 @@ import string
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from rust_cleanup import state
@@ -80,7 +80,6 @@ def _write(path: Path, entries: _Entries) -> None:
 
 
 @given(_spoilt_documents())
-@settings(deadline=None)
 def test_one_invalid_entry_rejects_the_whole_document(
     documents: tuple[_Entries, _Entries],
 ) -> None:
