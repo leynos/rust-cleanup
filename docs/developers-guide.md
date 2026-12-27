@@ -766,20 +766,20 @@ cmd-mox; the witnesses run the real tools.
   notice of a refusal alone, and so does `holding.is_holding`, for the marker
   it reads: only the fallback survey listens. A caller to whom neither means
   anything passes `bounded_reads.DISCARD`, or `bounded_reads.unheeded` to
-  `open_read`. A file that cannot be opened or read for any other reason, an `EPERM` from that plain open or a later read among them, is
-  passed to `ReadNotices.unread`, and the target then needs its other evidence.
-  A holding marker is the exception: an error there, other than the marker's
-  absence, is not passed to `ReadNotices.unread` but makes the survey
-  unreadable, and the fallback declines the target.
-  `fallback_survey.checker_for` requires `on_normal_read`, given the target's
-  path, and `on_unread_file`, given the target and the file. The sweep collects
-  the first for the preview and gives the second to `UnreadEvidence`, which
-  warns once for each target when the sweep ends. The preview counts a target
-  of the first as not examined. `tests/test_unread_evidence.py` covers the
-  warning, and `tests/test_fallback_noatime.py` covers the access times, and
-  fails rather than skips on a GitHub runner where access times do not move.
-  The open guard is in `tests/test_noatime_guard.py`, over
-  `tests/open_guard_support.py`.
+  `open_read`. A file that cannot be opened or read for any other reason, an
+  `EPERM` from that plain open or a later read among them, is passed to
+  `ReadNotices.unread`, and the target then needs its other evidence. A holding
+  marker is the exception: an error there, other than the marker's absence, is
+  not passed to `ReadNotices.unread` but makes the survey unreadable, and the
+  fallback declines the target. `fallback_survey.checker_for` requires
+  `on_normal_read`, given the target's path, and `on_unread_file`, given the
+  target and the file. The sweep collects the first for the preview and gives
+  the second to `UnreadEvidence`, which warns once for each target when the
+  sweep ends. The preview counts a target of the first as not examined.
+  `tests/test_unread_evidence.py` covers the warning, and
+  `tests/test_fallback_noatime.py` covers the access times, and fails rather
+  than skips on a GitHub runner where access times do not move. The open guard
+  is in `tests/test_noatime_guard.py`, over `tests/open_guard_support.py`.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
