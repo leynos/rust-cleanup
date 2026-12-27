@@ -453,7 +453,7 @@ variable or configuration names a directory. The set is closed rather than
 inferred: `install` builds in a temporary directory, and an unknown subcommand
 may build.
 
-## Proposed extension for supervised writers
+## Addendum: 2026-12-27 (supervised lease custody)
 
 [Buildlimits RFC 0004](https://github.com/leynos/buildlimits/issues/138) and
 [rust-cleanup issue 70](https://github.com/leynos/rust-cleanup/issues/70)

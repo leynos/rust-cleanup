@@ -73,6 +73,20 @@ def test_the_lock_table_matches_an_inode_across_devices(tmp_path: Path) -> None:
     )
 
 
+def test_a_persistent_hard_link_is_reported_as_a_custody_fence(
+    tmp_path: Path,
+) -> None:
+    """Extra registry links identify a fence rather than a live lock holder."""
+    lock = tmp_path / "entry.lock"
+    lock.touch()
+    fence = tmp_path / "entry.pending"
+    os.link(lock, fence)
+
+    assert inspect_lock(lock, frozenset()) is LeaseStatus.FENCED, (
+        "a persistent custody link was counted as an active lock holder"
+    )
+
+
 def test_a_sidecar_write_failure_is_non_fatal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

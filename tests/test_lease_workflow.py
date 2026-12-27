@@ -209,7 +209,9 @@ def test_sweep_after_custodian_loss(tmp_path: Path) -> None:
     assert registry.try_exclusive(tree)[1] is None, "the cleaner must refuse"
     options = SweepOptions(registry.directory, fixture.state_path)
     run_sweep(fixture.leased.parent, options)
-    _assert_lease_held_receipted(fixture.state_path, fixture.leased)
+    assert (str(tree), "lease-custody-pending") in _decisions(fixture.state_path), (
+        "a stranded fence has its own receipt reason"
+    )
     assert tree.is_dir(), "the pending tree was deleted"
     assert not (fixture.control / "target").exists(), "control was retained"
     marker.unlink()

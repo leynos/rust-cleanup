@@ -1340,7 +1340,7 @@ must tell the two apart.
 
 The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
 requires a directly invoked adapter and supervisor verified together against
-[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#proposed-extension-for-supervised-writers).
+[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
 Use only in isolated tests with a verified pin, a known output tree and
 contained uncached work. Never pass this option to Cargo, a legacy adapter, a
 shell or a shared cache. The launcher cannot identify an incompatible
@@ -1354,3 +1354,10 @@ blocked even if the kernel lock is released. Wait until an operator verifies
 all associated scopes and writers have ended. Remove only the reviewed pending
 link, never its lock. Legacy process-lifetime leases remain the default for
 participating processes.
+
+A `lease-custody-pending` protection reason means that persistent custody links
+prevent reclamation. It can describe an active custodian or a link left after
+custodian loss. Inspect the private lease registry for `.pending` links. Match
+each link's inode to its `.lock` entry. Verify that every writer has exited and
+that no custodian still owns that invocation before removing only the reviewed
+pending links. Never remove the lock files or registry marker.

@@ -1120,5 +1120,56 @@ verified completion. Detached work must be refused.
 The launcher sends one `BUILD_RESOURCE_LEASE_FDS=v1:7,9` offer and a
 `BUILD_RESOURCE_LEASE_CONTROL=v1:10` Unix sequenced-packet endpoint. Numbers in
 this example are illustrative. Legacy and neutral offers cannot coexist. Keep
-protocol operations inside `lease_custody` and registry validation in the
+protocol translation inside `custody_protocol` and registry validation in the
 existing lease acquisition path.
+
+### Custody implementation boundaries
+
+The ratified contained, uncached v1 path separates offer compatibility in
+`custody_policy.py` from environment and packet translation in
+`custody_protocol.py`. The launcher composes an offer before replacing itself.
+`lease_custody.py` owns process supervision. `custody_scope.py` validates and
+polls the original events handle, and `custody_fences.py` creates persistent
+links before the `armed` acknowledgement. `custody_environment.py` supplies
+kernel operations for deterministic tests.
+
+The supervisor owns placement and launch gating. The custodian owns registry
+locks and fences. An uncertain read or failed acknowledgement never authorizes
+launch. A populated scope retains custody. An empty scope allows removal of
+only that invocation's links. The cleaner reports `lease-custody-pending` for
+linked locks, including links surviving custodian loss. Operators must verify
+writer exit before removing reviewed `.pending` links.
+
+The ordinary custody suite injects cgroup reads through `CustodyEnvironment`.
+It uses real sockets, registry locks and link fences. It also tests rejection
+of ordinary files through the real scope validator. The real cgroup and adapter
+trials require the companion Buildlimits systemd harness and must be repeated
+at the pinned revisions before integration. `CustodyProcess` supplies fork,
+session creation, inherited descriptor inspection and diagnostics. Kernel
+failures preserve the fence and emit bounded syslog categories without paths or
+descriptor numbers.
+
+`lease_handoff.inherited_descriptors(..., strict=True)` retains exactly one
+inheritable descriptor per device and inode. Other aliases become
+close-on-exec. Acquisition may publish a synced advisory sidecar before taking
+a lock. Its failure callback describes publication failure while lock safety
+remains independent. Inspection creates no registry, lock, marker or sidecar.
+
+To repeat the installed launcher contract, set `BUILDLIMITS_CONTRACT_ROOT` to
+the verified companion checkout and `BUILD_LIMITS_HOST_ACCEPTANCE=1`. Run
+`tests/test_lease_companion_systemd.py` with the companion's Python environment
+and this checkout and its `tests/` directory on `PYTHONPATH`. The fixture
+creates disposable units and a local pool. It checks ordinary completion and
+verified custodian plus supervisor loss, then removes only its own pending
+links after its writer exits.
+
+New callers select `strict_descriptors` or `legacy_descriptors` explicitly.
+`inherited_descriptors` retains the earlier keyword interface for compatibility.
+`start_custodian` reports a `CustodianStart` endpoint or bounded failure. The
+earlier `offer` interface remains available. `lease_batch.acquire_all` returns
+a named `Acquisition`; marker collision is a distinct batch refusal, not
+successful acquisition. Tuple access remains available to older callers.
+
+`DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
+operations extend that port with persistence and waiting. Tests use the shared
+`fault_support.fail_with_os_error` injector for operating-system failures.

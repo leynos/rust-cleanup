@@ -1,6 +1,13 @@
-"""Behaviour of the opt-in producer and its durable deletion interlock."""
+"""Behaviour of the opt-in producer and its durable deletion interlock.
+
+Real sockets and registry locks cover offer refusal, inheritance, arm ordering,
+client loss and persistent fences. Lifecycle scenarios inject cgroup reads
+through CustodyEnvironment because this suite must also run without cgroup
+delegation. Separate rejection cases exercise the real scope validator.
+"""
 
 import contextlib
+import dataclasses as dc
 import os
 import socket
 import tempfile
@@ -12,7 +19,9 @@ from cargo_resolution_support import make_workspace
 from hypothesis import strategies as st
 from test_lease_workflow_support import launcher_environment, wait_for
 
-from rust_cleanup import lease_custody
+from rust_cleanup import custody_fences, lease_custody
+from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
@@ -45,7 +54,9 @@ def target(tmp_path: Path) -> tuple[LeaseRegistry, Path]:
     return LeaseRegistry(tmp_path / "registry"), tmp_path / "target"
 
 
-def _offer_peer(registry: LeaseRegistry, tree: Path) -> socket.socket:
+def _offer_peer(
+    registry: LeaseRegistry, tree: Path, process: CustodyProcess = PROCESS
+) -> socket.socket:
     """Pass the lease to the custodian and drop the producer's copy.
 
     Returns
@@ -56,7 +67,9 @@ def _offer_peer(registry: LeaseRegistry, tree: Path) -> socket.socket:
     _, held = registry.acquire_shared(tree)
     assert held is not None, "producer needs a lease"
     with held:
-        peer = lease_custody.offer({}, registry.directory, held.descriptors)
+        peer = lease_custody.offer(
+            {}, registry.directory, held.descriptors, process=process
+        )
         assert peer is not None, "control socket required"
         peer.settimeout(10)
         return peer
@@ -77,13 +90,10 @@ def test_armed_until_scope_empties(
     tmp_path = tree.parent
     events = tmp_path / "cgroup.events"
     events.write_bytes(b"populated 1\n")
-    monkeypatch.setattr(
-        lease_custody,
-        "_scope",
-        lambda fd: os.path.samestat(os.fstat(fd), events.stat()),
-    )
+    kernel = _fixture_scope(events)
+    process = dc.replace(PROCESS, kernel=kernel)
     try:
-        with _offer_peer(registry, tree) as peer:
+        with _offer_peer(registry, tree, process) as peer:
             _arm(peer, events)
         assert registry.try_exclusive(tree)[1] is None, "client loss cannot release"
     finally:
@@ -188,11 +198,12 @@ def test_loss_after_arm_leaves_a_persistent_fence(
     registry, tree = target
     events = tree.parent / "events"
     events.touch()
-    monkeypatch.setattr(lease_custody, "_scope", lambda _fd: True)
-    monkeypatch.setattr(lease_custody, "_wait_for_empty", lambda _fd: os._exit(1))
-    with _offer_peer(registry, tree) as peer:
+    events.write_bytes(b"populated 1\n")
+    kernel = dc.replace(_fixture_scope(events), sleep=lambda _delay: os._exit(1))
+    process = dc.replace(PROCESS, kernel=kernel)
+    with _offer_peer(registry, tree, process) as peer:
         _arm(peer, events)
-        assert not peer.recv(10), "the custodian must exit before checking custody"
+        assert not peer.recv(10), "the custodian exits before checking custody"
     fences = list(registry.directory.glob("*.pending"))
     assert fences, "the pending link must survive loss"
     assert registry.try_exclusive(tree)[1] is None, "an upgraded cleaner must refuse"
@@ -209,12 +220,13 @@ def test_overlapping_fences(
     assert held is not None, "two writers need the same registry lock"
     with held:
         batches = [
-            lease_custody._fence(registry.directory, held.descriptors) for _ in range(2)
+            custody_fences._fence(registry.directory, held.descriptors)
+            for _ in range(2)
         ]
     first, last = release_order
-    lease_custody._remove_fences(batches[first])
+    custody_fences._remove_fences(batches[first])
     assert registry.try_exclusive(tree)[1] is None, "one active fence still blocks"
-    lease_custody._remove_fences(batches[last])
+    custody_fences._remove_fences(batches[last])
     _assert_released(registry, tree)
 
 
@@ -266,18 +278,59 @@ def test_generated_fence_history(losses: list[bool], data: st.DataObject) -> Non
             assert lease is not None, "writers may overlap"
             holders.append(owners.enter_context(lease))
         fences = [
-            lease_custody._fence(registry.directory, holder.descriptors)
+            custody_fences._fence(registry.directory, holder.descriptors)
             for holder in holders
         ]
         pending = set(range(len(holders)))
         for index in data.draw(st.permutations(range(len(holders)))):
             if not losses[index]:
-                lease_custody._remove_fences(fences[index])
+                custody_fences._remove_fences(fences[index])
                 pending.remove(index)
             # A lost custodian closes its descriptors without removing links.
             holders[index].release()
             _check_fence_access(registry, tree, pending)
         for index in data.draw(st.permutations(sorted(pending))):
-            lease_custody._remove_fences(fences[index])
+            custody_fences._remove_fences(fences[index])
             pending.remove(index)
             _check_fence_access(registry, tree, pending)
+
+
+@pytest.mark.parametrize(
+    ("content", "packet"),
+    [
+        (b"populated 1\n", b"arm"),
+        (b"populated 0\n", b"arm"),
+        (b"populated 1\n", b"arm-extra"),
+    ],
+)
+def test_untrusted_scope_packet_is_refused(
+    target: tuple[LeaseRegistry, Path], content: bytes, packet: bytes
+) -> None:
+    """Ordinary files and truncated packets cannot authorize custody."""
+    registry, tree = target
+    events = tree.parent / "cgroup.events"
+    events.write_bytes(content)
+    with _offer_peer(registry, tree) as peer:
+        with events.open("rb") as stream:
+            socket.send_fds(peer, [packet], [stream.fileno()])
+        assert peer.recv(10) == b"", "untrusted scope must not be acknowledged"
+    assert not list(registry.directory.glob("*.pending")), "rejection cannot fence"
+    _assert_released(registry, tree)
+
+
+def _fixture_scope(events: Path) -> CustodyEnvironment:
+    """Use a real events file with a simulated cgroup location.
+
+    Returns
+    -------
+    CustodyEnvironment
+        Kernel operations changing only the fixture events path.
+    """
+    return dc.replace(
+        KERNEL,
+        readlink=lambda fd: (
+            Path("/sys/fs/cgroup/fixture/cgroup.events")
+            if os.path.samestat(os.fstat(fd), events.stat())
+            else KERNEL.readlink(fd)
+        ),
+    )

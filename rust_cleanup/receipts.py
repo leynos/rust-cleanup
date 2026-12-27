@@ -1,15 +1,10 @@
-"""Bounded local decision receipts for cleanup candidates.
+"""Bounded private decision receipts for cleanup candidates.
 
-The exported telemetry schema deliberately carries aggregate counters and no
-target paths. An operator investigating a skip or a deletion still needs to
-know which candidate was decided, in which mode, and why, so each sweep also
-writes a private local receipt beside its persisted state. A receipt line
-names the sweep, the candidate path, the selected mode, and one bounded
-decision token. It never carries command lines, environment contents, or raw
-exception text. Receipts are bounded in both directions: one file per sweep is
-capped at a fixed number of bytes, and only a fixed number of sweep files is
-retained. Writing one can fail without endangering cleanup, so a failure warns
-once and disables receipts for that sweep rather than raising.
+Aggregate telemetry excludes target paths. Local receipts beside sweep state
+record candidate paths, mode and bounded decision tokens for investigation.
+They exclude commands, environment contents and raw exception text. Each file
+has a byte cap and retention limits the file count. Write failure warns once
+and disables that sweep's receipts while cleanup continues.
 """
 
 import contextlib
@@ -29,6 +24,7 @@ from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
     PROTECT_EVIDENCE_LOST,
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_MOUNT_POINT,
@@ -68,6 +64,7 @@ DECISIONS = frozenset({
     PROTECT_EVIDENCE_LOST,
     PROTECT_USAGE_UNAVAILABLE,
     PROTECT_LEASE_HELD,
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_MOUNT_POINT,
     PROTECT_MOUNT_UNKNOWN,
