@@ -85,11 +85,9 @@ are wrapped above only for this document.
 - At most one planning traversal of each target. A target planned for whole
   removal never yields a group.
 - A dry run writes no mode state, and the preview writes no file in a target and
-  reads none of a group's files. Where admission has to read one of a target's
-  evidence files normally, because the kernel refuses to leave its access time
-  alone, that time is renewed and the target is not examined. Before 1.2.3 this
-  was so for the fingerprint record only; other evidence files were read
-  plainly.
+  reads none of a group's files. Where admission has to read a fingerprint
+  record normally, as it did before this task, that record's access time is
+  renewed and its target is not examined.
 - Structured events carry no path, and this task adds no event or field (D5).
 - Two-value unpacking of `CleanupOutcome` and its target counters keep their
   meaning.
@@ -739,3 +737,10 @@ class ArtefactPreview:
 ```
 
 No new dependency.
+
+## Addendum (2026-12-27, 1.2.3)
+
+From 1.2.3, every evidence file read in a target asks for `O_NOATIME`, and a
+refused read leaves the target unexamined. The constraint above on a dry run
+describes this task as it was built, when only the fingerprint record asked. See
+[roadmap-1-2-3.md](roadmap-1-2-3.md).
