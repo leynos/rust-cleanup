@@ -19,25 +19,23 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.profile_guard import HeldProfile
 
 
-def _tagged(container: Path) -> None:
-    """Mark a container as a cache of its own."""
-    (container / "CACHEDIR.TAG").touch()
+def _make(container: Path, name: str) -> None:
+    """Put a tag, or a directory a removal holds things in, into a container."""
+    if name.startswith(HOLDING_PREFIX):
+        (container / name).mkdir()
+    else:
+        (container / name).touch()
 
 
-def _held(container: Path) -> None:
-    """Put in it a directory a removal holds things in."""
-    (container / f"{HOLDING_PREFIX}x").mkdir()
-
-
-@pytest.mark.parametrize("mark", [_tagged, _held])
+@pytest.mark.parametrize("mark", ["CACHEDIR.TAG", f"{HOLDING_PREFIX}x"])
 @pytest.mark.parametrize("container", ["deps", "build", "native", ".fingerprint"])
 def test_any_mark_in_a_container_keeps(
-    tmp_path: Path, container: str, mark: cabc.Callable[[Path], None]
+    tmp_path: Path, container: str, mark: str
 ) -> None:
     """Planning bars a container that holds one, so the check does too."""
     target = tmp_path / "target"
     group = planning.one_legacy(target)
-    mark(target / "debug" / container)
+    _make(target / "debug" / container, mark)
 
     assert not planning.planned(target, planning.invocation()), "planning kept it"
     assert planning.checked(group) == Reason.NESTED_TARGET_ROOT, container
