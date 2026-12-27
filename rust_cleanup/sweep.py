@@ -309,7 +309,7 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
-                artefacts=self.preview.result() if self.previewing else None,
+                artefacts=self.preview.result(unresolved) if self.previewing else None,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
