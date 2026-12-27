@@ -228,7 +228,7 @@ class _Tree:
 @given(scenario=_scenarios())
 # Every example synchronizes state and provenance files to disk, so the count
 # is kept low enough for a slow disk to finish inside the test timeout.
-@settings(max_examples=30, deadline=None)
+@settings(max_examples=30)
 def test_a_filesystem_is_decided_as_if_it_were_swept_alone(
     scenario: _Scenario,
 ) -> None:

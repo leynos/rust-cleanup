@@ -60,7 +60,7 @@ def _histories(draw: st.DrawFn) -> tuple[CleanupConfig, list[float]]:
 @example(history=(DEFAULT_CONFIG, [80.0, 75.0, 74.0]))
 @example(history=(_CRITICAL_EXIT_LOWEST, [95.0, 72.0, 70.0, 69.0]))
 @given(history=_histories())
-@settings(max_examples=300, deadline=None)
+@settings(max_examples=300)
 def test_each_reading_selects_the_latched_mode(
     history: tuple[CleanupConfig, list[float]],
 ) -> None:
@@ -205,7 +205,7 @@ def _expected_run(
     )
 )
 @given(scenario=_sweeps())
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=200)
 def test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode(
     scenario: tuple[CleanupConfig, list[_Sweep]],
 ) -> None:
