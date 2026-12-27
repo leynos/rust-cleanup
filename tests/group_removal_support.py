@@ -14,6 +14,7 @@ from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_relisting import CheckedGroup, relist
 from rust_cleanup.group_removal import remove_group
+from rust_cleanup.group_surroundings import barred_above
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -58,9 +59,10 @@ def listed(
     """
     roots = (f"{held.profile.as_posix()}/{root}",)
     stub = ArtefactGroup(held.target, held.profile, unit_hash, layout, 0.0, roots)
-    listing = relist(held, stub)
+    listing = relist(held, stub, frozenset())
     group = dataclasses.replace(stub, roots=listing.roots)
-    return CheckedGroup(group, held, listing, manifest_of(listing).links)
+    passed = barred_above(held, group).directories
+    return CheckedGroup(group, held, listing, manifest_of(listing).links, passed)
 
 
 def gone(completed: list[PurePosixPath], root: str = "debug/unit") -> list[str]:

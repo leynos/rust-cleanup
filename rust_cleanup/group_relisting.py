@@ -59,12 +59,16 @@ class CheckedGroup:
         Every member as it is now.
     links : tuple[tuple[str, ...], ...]
         Members that share a file, in path order.
+    passed : collections.abc.Mapping[pathlib.PurePosixPath, tuple[int, int]]
+        The device and inode of each directory above the members, by its path
+        below the target.
     """
 
     group: ArtefactGroup
     held: HeldProfile
     listing: Listing
     links: tuple[tuple[str, ...], ...]
+    passed: cabc.Mapping[PurePosixPath, tuple[int, int]]
 
 
 def _names_below(held: HeldProfile, directory: str) -> frozenset[str]:
@@ -238,14 +242,17 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
 
 def _listed(
     held: HeldProfile, group: ArtefactGroup
-) -> tuple[Listing, int] | PreservationReason:
+) -> (
+    tuple[Listing, cabc.Mapping[PurePosixPath, tuple[int, int]], int]
+    | PreservationReason
+):
     """List a group again, if the profile is still fit to be read.
 
     Returns
     -------
-    tuple[Listing, int] | PreservationReason
-        The group as it is now with the profile's device, or why it could not
-        be listed.
+    tuple[Listing, dict[PurePosixPath, tuple[int, int]], int] | PreservationReason
+        The group as it is now, the directories passed above it, and the
+        profile's device, or why it could not be listed.
     """
     try:
         if not held.current():
@@ -255,6 +262,7 @@ def _listed(
         above = barred_above(held, group)
         return above.reason or (
             relist(held, group, above.directories),
+            above.directories,
             os.fstat(held.directory).st_dev,
         )
     except FileNotFoundError:
@@ -305,8 +313,8 @@ def revalidate(
     found = _listed(held, group)
     if isinstance(found, PreservationReason):
         return found
-    listing, device = found
+    listing, passed, device = found
     verdict = revalidation_verdict(group, listing, device, invocation)
     if isinstance(verdict, PreservationReason):
         return verdict
-    return CheckedGroup(group, held, listing, verdict.links)
+    return CheckedGroup(group, held, listing, verdict.links, passed)

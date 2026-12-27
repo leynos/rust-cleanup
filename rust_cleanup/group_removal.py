@@ -25,7 +25,7 @@ from rust_cleanup.artefact_collect import file_type
 from rust_cleanup.artefact_contracts import path_order
 from rust_cleanup.artefact_members import is_lock_name, member_reason
 from rust_cleanup.artefact_vocabulary import FileType, PreservationReason
-from rust_cleanup.group_relisting import barred_above
+from rust_cleanup.group_surroundings import barred_above
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -110,19 +110,32 @@ def _link_groups(checked: CheckedGroup) -> list[list[Member]]:
 
 
 def _handle(
-    directory: PurePosixPath, parents: dict[PurePosixPath, int], opened: list[int]
+    directory: PurePosixPath,
+    parents: dict[PurePosixPath, int],
+    seen: cabc.Mapping[PurePosixPath, tuple[int, int]],
+    opened: list[int],
 ) -> int:
     """Open a directory from its parent's handle, keeping each only once.
+
+    A name is not the directory: each one opened has the device and inode the
+    second look saw there.
 
     Returns
     -------
     int
         Its handle; ``parents`` holds those opened so far.
-    """
+
+    Raises
+    ------
+    _StoppedError
+        If another directory is there.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by _require.
     for step in (*reversed(directory.parents), directory):
         if step not in parents:
             name = PurePosixPath(step.name)
             parents[step] = anchored.open_below(parents[step.parent], name, opened)
+            status = os.fstat(parents[step])
+            _require(holds=(status.st_dev, status.st_ino) == seen.get(step))
     return parents[directory]
 
 
@@ -149,12 +162,24 @@ def _places(checked: CheckedGroup, opened: list[int]) -> dict[str, _Place]:
     members, device = checked.listing.members, os.fstat(held.directory).st_dev
     tops = [m for m in members if m.relative_path in checked.group.roots]
     _require(holds=member_reason(device, tops, members) is None)
+    # Listed directories by their records; a container is not a member.
+    seen = dict(checked.passed)
+    seen |= {
+        PurePosixPath(m.relative_path): (m.device, m.inode)
+        for m in members
+        if m.file_type is FileType.DIRECTORY
+    }
+    below = {
+        path.relative_to(held.profile): identity
+        for path, identity in seen.items()
+        if path.is_relative_to(held.profile)
+    }
     for member in members:
         if not _may_go(checked, member):
             raise _StoppedError(PreservationReason.REVALIDATION_CHANGED)
         path = PurePosixPath(member.relative_path).relative_to(held.profile)
         places[member.relative_path] = (
-            _handle(path.parent, parents, opened),
+            _handle(path.parent, parents, below, opened),
             path.name,
         )
     return places
@@ -315,7 +340,7 @@ def remove_group(
     try:
         _require(holds=checked.held.current())
         # A change above the members moves none of them, so it is asked here.
-        _require(holds=barred_above(checked.held, checked.group) is None)
+        _require(holds=barred_above(checked.held, checked.group)[0] is None)
         places = _places(checked, opened)
         groups = _link_groups(checked)
         for names in groups:
