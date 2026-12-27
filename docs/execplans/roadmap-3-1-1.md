@@ -402,7 +402,7 @@ taken outside the guard, once a batch, by 3.2.1.
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
 | mark below a root: target, cache, holding   | `revalidate` lists and refuses all three; the remover too     |
-| fingerprint file with a second name         | `revalidate`: the link count of each such file                |
+| fingerprint file with a second name         | `revalidate`: `unit_reason`, from each member's link count    |
 | non-file in a fingerprint directory         | `revalidate`: `unit_reason`                                   |
 | not stale                                   | `revalidate`: last use and eligibility                        |
 | group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
