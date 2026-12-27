@@ -30,12 +30,9 @@ def _nothing(profile: Path) -> None:
 
 def _another_unit(profile: Path) -> None:
     """Build a second unit beside the first."""
-    planning.write_unit(
-        profile.parents[1] if profile.parent.name == "tri" else profile.parent,
-        GroupLayout.LEGACY,
-        profile.name,
-        "f" * 16,
-    )
+    target = profile.parents[1] if profile.parent.name == "tri" else profile.parent
+    relative = profile.relative_to(target).as_posix()
+    planning.write_unit(target, GroupLayout.LEGACY, relative, "f" * 16)
 
 
 def _nested_parent_is_a_profile(profile: Path) -> None:
@@ -153,6 +150,9 @@ def test_what_is_accepted_is_still_planned(
         for found in planning.planned(target, planning.invocation())
     }
 
+    if change is _another_unit:
+        beside = {unit for profile, unit in fresh if profile == group.profile}
+        assert beside == {group.hash, "f" * 16}, "the second unit is not beside"
     assert isinstance(answer, CheckedGroup) is accepted, answer
     if accepted:
         listed = fresh.get((group.profile, group.hash))
