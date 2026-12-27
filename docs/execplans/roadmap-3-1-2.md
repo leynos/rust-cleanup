@@ -11,10 +11,10 @@ done; the group attempt is not yet written.
 
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
-head `1a425b3`), and later onto 3.1.1's last planned commit (`21a7e64`), which
-is the exclusive boundary of this layer. It will be replayed again as the
-layers below merge: 3.1.1 and, below it, tasks 2.2.2 and 1.3.5, which the
-roadmap requires.
+head `1a425b3`), later onto `21a7e64`, and on 2026-12-27 onto the head of
+3.1.1's third part (`b1ac266`), which is the exclusive boundary of this layer.
+It will be replayed again as the layers below merge: 3.1.1 and, below it, tasks
+2.2.2 and 1.3.5, which the roadmap requires.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -291,7 +291,7 @@ would keep every profile for ever: `systemd` and `(sd-pam)` always refuse.
 (2026-12-26: first approved for our own processes only; the desk widened it to
 all, which only keeps more.)
 
-Limits, stated in A5 and later the users' guide: a process of any user that
+Limits, stated in A6 and later the users' guide: a process of any user that
 refuses and names itself relatively or falsely; one whose first argument is
 refused too, as under `hidepid=1`, where counting it would keep every directory
 for ever; one the table does not show, as under `hidepid=2` or 4; one in
@@ -402,7 +402,7 @@ change; any command path would need the new code; a gate fails three times.
   meet: 25 cases over the five certified rows, 93 s. Seven wrong records, each
   seeded in a copy of the matrix on 1.100.1, each failed its witness on an
   assertion. No production code; about 165 lines of tests.
-- [x] (2026-12-26) `EP-M2`, part 1: `runs_within`, ADR 001 A5, and the
+- [x] (2026-12-26) `EP-M2`, part 1: `runs_within`, ADR 001 A6, and the
   unreachability test. Thirteen faults seeded in a copy each failed a test;
   one, counting a relative first argument, survived until its cases ran from
   inside the profile. 105 lines of production code and 403 of tests, against
@@ -410,6 +410,8 @@ change; any command path would need the new code; a gate fails three times.
   later made them 102 and about 440; the host's table then gave no unexpected
   error (296 links read, 84 refused) and an empty directory answered no 20
   times.
+- [x] (2026-12-27) Replayed onto `b1ac266` (old boundary `21a7e64`, old head
+  `69d35a2`). 3.1.1's amendment takes A5, so this task's is A6.
 - [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
   3.1.1's interfaces exist in code. With it: `INV-unlocked`, witnessed with
   real Cargo on every certified row for each way of Table 1; `INV-atime`; and
@@ -451,22 +453,24 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
 - **Q3.** Checks and listing over `BATCH_MAX_HOLD_SECONDS` with nothing
   unlinked preserve with `batch-hold-time`, and stop the profile.
 - **Q4.** A profile with a running executable under it is preserved
-  (`active-build`), with ADR 001 amendment A5, and `runs_within` written for
-  any directory.
+  (`active-build`), with ADR 001 amendment A6 (A5 until the replay of
+  2026-12-27), and `runs_within` written for any directory.
 - **Q5.** A later sweep may remove the rest of a part-removed group whose
   fingerprint is whole.
 - **Q6.** Steps 1 to 4 run before the guard.
 
 ## Outcomes & retrospective
 
-None yet.
+`EP-M1` and the first part of `EP-M2`: the witnesses hold what a running
+program and a waiting build meet, and `runs_within` answers for any directory.
+Nothing calls it yet.
 
 ## Conformance basis
 
-Design §§11.4 to 11.6; ADR 001 with A1 to A4; ADR 002; roadmap 3.1.2; the
-contracts of 1.1.2 (`GroupDisposition`, `PreservationReason`); 3.1.1's plan,
-D13 (the split) and its note that 3.1.2 must test that a waiting `cargo` is
-seen.
+Design §§11.4 to 11.6; ADR 001 with A1 to A5, and A6 added here; ADR 002;
+roadmap 3.1.2; the contracts of 1.1.2 (`GroupDisposition`,
+`PreservationReason`); 3.1.1's plan, D13 (the split) and its note that 3.1.2
+must test that a waiting `cargo` is seen.
 
 | Requirement                                           | Milestone |
 | ----------------------------------------------------- | --------- |
@@ -507,7 +511,7 @@ revert.
 
 ### `EP-M2` The group attempt
 
-`group_attempt.py`, `running_programs.py`, and ADR 001 A5. Tests in
+`group_attempt.py`, `running_programs.py`, and ADR 001 A6. Tests in
 `tests/test_group_attempt.py` over built trees, one for each row of Table 2,
 and the unreachability test: the import graph, read from the source of every
 module reachable from each entry of `[project.scripts]` (every `import`
@@ -605,6 +609,9 @@ replay is recorded with its old head and the boundary `20d3b76` before it
 starts.
 
 ## Revision note
+
+2026-12-27: replayed onto `b1ac266`; the amendment on running programs is
+renumbered A6, and the outcomes of the first layer are stated.
 
 2026-12-26: approval recorded: Table 2's stops, the list of removed members,
 step 7's rules and cost, the remains left for good, the unreachability test,

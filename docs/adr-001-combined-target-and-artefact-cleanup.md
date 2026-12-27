@@ -262,7 +262,7 @@ withholds partial cleanup from all of its retained targets for that plan.
 
 ## Amendments
 
-A1 to A3 and the two notes are dated 2026-12-24, and A4 and A5 are dated
+A1 to A3 and the two notes are dated 2026-12-24, and A4 to A6 are dated
 2026-12-26.
 
 ### A1: required and conditional guard locks
@@ -496,7 +496,7 @@ file, says nothing for a profile with no uplifted output, as one built only by
 A separate build directory is still not discovered or cleaned: its own profiles
 lack `.cargo-lock`.
 
-### A5: a profile with a running program is preserved
+### A6: a profile with a running program is preserved
 
 Dated 2026-12-26. This amendment adds a veto to those under
 [Profile mutation guard](#profile-mutation-guard) above. A guard stops Cargo,
