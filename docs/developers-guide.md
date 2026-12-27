@@ -598,28 +598,27 @@ disagree with the code, and `tests/test_combined_design.py` when the proposed
 policy file or design §11 does, so change them together.
 `tests/test_combined_properties.py` holds the rules over generated inputs.
 
-Grouping is in six modules, which the dry-run preview calls.
-`ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
-keeps what a group could hold; its `device` and `partial` say what the walk saw.
-`find_groups` (`artefact_layout`) arranges those records by design §11.2. It
-requires the device, the records, and the keyword `partial`, and raises
-`ValueError` for a partial walk or one without a device. `manifest_of`
-(`artefact_manifest`) reduces one `Listing` to a digest and returns its last
-use with it, so compare both. `artefact_members` has `member_reason`, which
-takes the device, a group's roots, and all its members and says why they keep
-it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
-anything that lists a group again must apply `member_reason`. `assemble`
-(`artefact_inventory`) takes a target's inventory, its walk result, and an
-`Invocation` of the time, the policy, and the mount lookup; with the policy
-disabled it supplies no candidate. It marks what is kept (`artefact_kinds`
-holds the rules on a unit's own files) and records only candidates, and
-`GroupBudget` bounds them over a run. A budget serves one run, and its byte
-count is an estimate measured on CPython. `assemble` asks its mount lookup and
-walk result through the `MountLookup` and `WalkResult` protocols. `unit_reason`
-judges `Member.nlink`, so whoever lists a group again must fill it.
-`assemble`'s keyword `renewed`, which has no default, says whether the fallback
-survey had to read a record of the target normally. A new unit kind becomes
-eligible only with a real-Cargo witness, in
+Grouping is in six modules, which the dry-run preview calls. `ArtefactCollector`
+(`artefact_collect`) is given to `inventory_target` and keeps what a group
+could hold; its `device` and `partial` say what the walk saw. `find_groups`
+(`artefact_layout`) arranges those records by design §11.2. It requires the
+device, the records, and the keyword `partial`, and raises `ValueError` for a
+partial walk or one without a device. `manifest_of` (`artefact_manifest`)
+reduces one `Listing` to a digest and returns its last use with it, so compare
+both. `artefact_members` has `member_reason`, which takes the device, a group's
+roots, and all its members and says why they keep it whole, `marks_a_target`,
+the rule it applies to each, and `name_of`; anything that lists a group again
+must apply `member_reason`. `assemble` (`artefact_inventory`) takes a target's
+inventory, its walk result, and an `Invocation` of the time, the policy, and
+the mount lookup; with the policy disabled it supplies no candidate. It marks
+what is kept (`artefact_kinds` holds the rules on a unit's own files) and
+records only candidates, and `GroupBudget` bounds them over a run. A budget
+serves one run, and its byte count is an estimate measured on CPython.
+`assemble` asks its mount lookup and walk result through the `MountLookup` and
+`WalkResult` protocols. `unit_reason` judges `Member.nlink`, so whoever lists a
+group again must fill it. `assemble`'s keyword `renewed`, which has no default,
+says whether the fallback survey had to read a record of the target normally. A
+new unit kind becomes eligible only with a real-Cargo witness, in
 `docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together. A
 `TargetInventory` says what was kept in four fields. `preserved` lists some of
 the entries that yield no group, each with its reason. `preserved_entries`
