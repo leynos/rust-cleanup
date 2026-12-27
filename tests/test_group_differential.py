@@ -4,10 +4,12 @@ Each case changes a target after planning, one for each kind of refusal that
 planning has, and compares the two.
 """
 
+import errno
 import os
 import shutil
 import time
 import typing as typ
+from unittest import mock
 
 import pytest
 import relisting_support as planning
@@ -191,3 +193,46 @@ def test_anything_but_files_in_a_fingerprint_directory_keeps(
 
     # A link is also refused as a link, wherever members are asked for one.
     assert answer in {Reason.UNWITNESSED_KIND, Reason.MEMBER_LINK}, answer
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_a_read_of_a_fingerprint_file_keeps_the_group(
+    tmp_path: Path, layout: GroupLayout
+) -> None:
+    """Only its access time moves, which the digest does not hold."""
+    target = tmp_path / "target"
+    planning.write_unit(target, layout)
+    old = time.time() - 30 * 86400
+    for path in target.rglob("*"):
+        os.utime(path, (old, old))
+    (group,) = planning.planned(target, planning.invocation())
+    fingerprint = next(target.rglob("lib-p"))
+
+    fingerprint.read_bytes()
+
+    if fingerprint.stat().st_atime < old + 86400:
+        # A hosted runner's mount moves access times, so there it must not skip.
+        assert os.environ.get("GITHUB_ACTIONS") != "true", "no access time moved"
+        pytest.skip("this mount does not move access times")
+    now = planning.as_listed(group)
+    assert now.digest == group.digest, "a read changed the digest"
+    assert now.last_used > group.last_used, "the read was not seen"
+    answer = planning.checked(group)
+
+    assert answer == Reason.REVALIDATION_CHANGED, answer
+
+
+def test_a_profile_that_cannot_be_read_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The guard raises what it cannot read, which confirms nothing."""
+    target = tmp_path / "target"
+    planning.write_unit(target, GroupLayout.LEGACY)
+    (group,) = planning.planned(target, planning.invocation())
+
+    with planning.guarded(group) as held:
+        unreadable = OSError(errno.EIO, "unreadable")
+        monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=unreadable))
+        answer = planning.revalidate(held, group, planning.invocation())
+
+    assert answer == Reason.INVENTORY_UNAVAILABLE, answer

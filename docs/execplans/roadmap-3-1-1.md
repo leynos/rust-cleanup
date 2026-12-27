@@ -571,6 +571,11 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) `HeldProfile.current` lets an `OSError` out instead of answering
   `False`. A directory gone from the path is still `False`: that is an answer,
   not a failed read.
+- (2026-12-27) Second assessment of `EP-M3`. `member_reason` moved down from
+  `EP-M4` with its test: the second look applies it here, as the developers'
+  guide says any second listing must. A profile that cannot be read makes the
+  second look `inventory-unavailable`. A test reads a fingerprint file on disk
+  and shows an equal digest, a moved last use, and a kept group.
 - (2026-12-27) Sizes, accepted on assessment. Before the second repairs: `EP-M1`
   tests 572 of 560, `EP-M2` tests 885 of 750 and production 521 of 520. Those
   repairs, granted 25 production and 120 test lines, add a net 19 production
@@ -747,7 +752,7 @@ Remaining after it: the second listing and removal.
 | a new same-hash root keeps                                           | only `group.roots` are read                     |
 | run build script, shared fingerprint, no output keep under the guard | `unit_reason` is not called                     |
 | a mount below the profile keeps                                      | the mount check is removed                      |
-| revalidation moves no access time                                    | a fingerprint file is read                      |
+| revalidation moves no file's access time; a directory's may move     | a fingerprint file is read                      |
 | `FileLockProbe` is never called under the guard                      | the whole-target check list is reused unchanged |
 
 Remaining after it: removal. Recovery: revert; nothing calls it.

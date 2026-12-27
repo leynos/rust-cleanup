@@ -955,9 +955,12 @@ the digest must be equal, last use is computed again, and each member of that
 listing is checked immediately before its unlink. A group whose last use has
 moved, or that no longer passes the age limit, is kept, even with an equal
 digest: the digest holds no access time, so a build that only reads a group
-would otherwise go unseen. Unknown files contribute to whole-target activity
-but need not become artefact records. Memory should scale with groups and
-necessary member metadata rather than retaining a second copy of every
+would otherwise go unseen. The second look also asks about every directory
+above the members and every container: a container that was a directory then,
+and is not one when it is listed, keeps the group, and so does a nested profile
+whose parent has become a profile. Unknown files contribute to whole-target
+activity but need not become artefact records. Memory should scale with groups
+and necessary member metadata rather than retaining a second copy of every
 directory tree.
 
 Only a candidate is recorded: a group that age selects and that nothing
