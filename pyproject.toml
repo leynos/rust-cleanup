@@ -749,9 +749,6 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
 reason = "An import block matches by shape alone; the modules share no behaviour."
-[[tool.duplication_gate.allow]]
-members = ["rust_cleanup/group_attempt.py", "rust_cleanup/planning.py"]
-reason = "An import block matches by shape alone; the two modules share no behaviour."
 
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]

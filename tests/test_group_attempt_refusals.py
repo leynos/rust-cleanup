@@ -5,6 +5,7 @@ cleaned: the oldest group is attempted first, on every run. Every expected value
 is written by hand from Table 2 of the 3.1.2 plan.
 """
 
+import contextlib
 import errno
 import os
 import resource
@@ -22,6 +23,7 @@ from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_attempt import Stops, attempt_group
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 _OLDEST, _NEXT = "0" * 16, "1" * 16
@@ -29,16 +31,57 @@ _OLDEST, _NEXT = "0" * 16, "1" * 16
 _DIRECTORIES, _SPARE_HANDLES = 80, 30
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root unlinks from any directory")
-def test_a_group_refused_for_good_lets_the_next_one_go(tmp_path: Path) -> None:
-    """The remover cannot unlink the oldest group's first output, ever."""
+class _Units(typ.NamedTuple):
+    """A target with two planned units, in the order they are attempted."""
+
+    target: Path
+    oldest: ArtefactGroup
+    following: ArtefactGroup
+
+
+def _two_units(tmp_path: Path, spoil: cabc.Callable[[Path], None]) -> _Units:
+    """Write two units, spoil the oldest's build output, then plan both.
+
+    Returns
+    -------
+    _Units
+        The target and its groups.
+    """
     target = tmp_path / "target"
     for unit in (_OLDEST, _NEXT):
         planning.write_unit(target, GroupLayout.LEGACY, unit_hash=unit)
-    stuck = target / f"debug/build/p-{_OLDEST}/out/deep"
-    stuck.chmod(0o500)
+    spoil(target / f"debug/build/p-{_OLDEST}/out")
     found = planning.planned(target, planning.invocation())
     oldest, following = sorted(found, key=lambda group: group.hash)
+    return _Units(target, oldest, following)
+
+
+def _many_directories(out: Path) -> None:
+    """Give a build output more directories than the handles left."""
+    for number in range(_DIRECTORIES):
+        (out / str(number)).mkdir()
+        (out / str(number) / "made").write_text("by a build script")
+
+
+@contextlib.contextmanager
+def _few_handles() -> cabc.Generator[None]:
+    """Leave the process only a few descriptors more than it has."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    highest = max(map(int, os.listdir("/proc/self/fd")))  # ruff: ignore[os-listdir] - descriptor numbers.
+    resource.setrlimit(resource.RLIMIT_NOFILE, (highest + _SPARE_HANDLES, hard))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root unlinks from any directory")
+def test_a_group_refused_for_good_lets_the_next_one_go(tmp_path: Path) -> None:
+    """The remover cannot unlink the oldest group's first output, ever."""
+    target, oldest, following = _two_units(
+        tmp_path, lambda out: (out / "deep").chmod(0o500)
+    )
+    stuck = target / f"debug/build/p-{_OLDEST}/out/deep"
     reached: list[typ.Any] = []
 
     try:
@@ -57,25 +100,12 @@ def test_a_group_too_wide_for_the_handles_lets_the_next_one_go(
     tmp_path: Path,
 ) -> None:
     """The remover cannot open the oldest group's directories at once, ever."""
-    target = tmp_path / "target"
-    for unit in (_OLDEST, _NEXT):
-        planning.write_unit(target, GroupLayout.LEGACY, unit_hash=unit)
-    for number in range(_DIRECTORIES):
-        directory = target / f"debug/build/p-{_OLDEST}/out/{number}"
-        directory.mkdir()
-        (directory / "made").write_text("by a build script")
-    found = planning.planned(target, planning.invocation())
-    oldest, following = sorted(found, key=lambda group: group.hash)
+    _, oldest, following = _two_units(tmp_path, _many_directories)
     reached: list[typ.Any] = []
-    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-    highest = max(map(int, os.listdir("/proc/self/fd")))  # ruff: ignore[os-listdir] - descriptor numbers.
 
-    resource.setrlimit(resource.RLIMIT_NOFILE, (highest + _SPARE_HANDLES, hard))
-    try:
+    with _few_handles():
         first = attempt(oldest, reached, Disturbed(remove_for_real=True))
         second = attempt(following, reached, Disturbed(remove_for_real=True))
-    finally:
-        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
 
     assert first == (Reason.INVENTORY_UNAVAILABLE, Stops.NOTHING), "profile stopped"
     assert not reached[0].completed_members, "something of the refused group went"

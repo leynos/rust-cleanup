@@ -67,11 +67,11 @@ class World:
         ------
         OSError
             As set.
-        """
-        self.calls.append("current")
-        if isinstance(self.locks_current, OSError):
-            raise self.locks_current
-        return self.locks_current
+        """  # ruff: ignore[extraneous-docstring-exception] - the set value is one.
+        answer = self.said("current", self.locks_current)()
+        if isinstance(answer, OSError):
+            raise answer
+        return answer
 
     def said[Answer](self, name: str, answer: Answer) -> cabc.Callable[..., Answer]:
         """Make a port that notes its call and arguments, with a fixed answer.
