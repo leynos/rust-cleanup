@@ -28,8 +28,13 @@ from rust_cleanup.artefact_manifest import (
     group_shape,
     manifest_of,
 )
-from rust_cleanup.artefact_members import ROOT_MARKER
-from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
+from rust_cleanup.artefact_members import ROOT_MARKER, marks_a_target
+from rust_cleanup.artefact_vocabulary import (
+    CACHEDIR_TAG,
+    HOLDING_PREFIX,
+    GroupLayout,
+    PreservationReason,
+)
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import ArtefactGroup
@@ -282,12 +287,35 @@ def barred_above(held: HeldProfile, group: ArtefactGroup) -> PreservationReason 
             if not stat.S_ISDIR(status.st_mode):
                 continue
             inside = anchored.open_below(top, path, opened)
-            marked = ROOT_MARKER in anchored.names_at(inside)
+            container = path.parent == group.profile and path.name in CONTAINERS
+            marked = _is_marked(inside, container=container)
             if reason := barred(entry, device, marked=marked):
                 return reason
         return None
     finally:
         lease_lock.close_all(opened)
+
+
+def _is_marked(directory: int, *, container: bool) -> bool:
+    """Ask planning's question of a directory's entries.
+
+    A directory above a profile, where Cargo writes its cache marker, is a
+    target of its own only with a root marker. A container is barred by any mark
+    that would keep a member. Only names that could be one are interrogated.
+
+    Returns
+    -------
+    bool
+        Whether an entry marks a target, or a removal from one.
+    """
+    names = anchored.names_at(directory)
+    if not container:
+        return ROOT_MARKER in names
+    return any(
+        marks_a_target(_record(name, anchored.stat_at(directory, name)))
+        for name in names
+        if name in {ROOT_MARKER, CACHEDIR_TAG} or name.startswith(HOLDING_PREFIX)
+    )
 
 
 def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationReason:
