@@ -210,7 +210,7 @@ def _child_directories(
         if survey.unreadable:
             return None
         try:
-            if entry.is_dir and not is_holding(child):
+            if entry.is_dir and not is_holding(child, survey.notices.renewed):
                 below.append(child)
         except OSError:
             survey.unreadable = True

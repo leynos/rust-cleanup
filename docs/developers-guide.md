@@ -716,11 +716,11 @@ Crates are written below `build/cargo-witness/`; a failing case leaves its
 crate there. A `build.target` in a Cargo configuration file moves the profile
 directory, so the harness fails and names the setting; unset it for the run.
 
-The `cargo-witness` workflow runs each version on changes to the matrix, the
-set, the witnesses, `rust_cleanup/artefact_*.py`, `atime_mounts.py`, or
-`mount_table.py`, and weekly. The weekly run also holds current stable to the
-newest row. To certify a version, add it to `observed` and `certified_rows`,
-run the witnesses, and update design §11.6 in the same change.
+The `cargo-witness` workflow runs each version on changes to the paths named in
+the workflow (the matrix, the witnesses and their support, and the modules that
+read or date Cargo output), and weekly. The weekly run also holds current
+stable to the newest row. To certify a version, add it to `observed` and
+`certified_rows`, run the witnesses, and update design §11.6 in the same change.
 
 ### Comparing with cargo-sweep
 
@@ -763,19 +763,20 @@ cmd-mox; the witnesses run the real tools.
   a plain open was needed, not that the read succeeded. `read_prefix` and
   `opened_regular` require a `ReadNotices`, and so do the four readers of
   `cargo_artefacts` and `fallback_survey.survey`; `open_read` requires the
-  notice of a refusal alone. A caller to whom neither means anything passes
-  `bounded_reads.DISCARD`, or `bounded_reads.unheeded` to `open_read`. A file
-  that cannot be opened or read for any other reason, an `EPERM` from that plain open or a later read among them, is passed to
-  `ReadNotices.unread`, and the target then needs its other evidence.
-  `fallback_survey.checker_for` requires `on_normal_read`, given the target's
-  path, and `on_unread_file`, given the target and the file. The sweep collects
-  the first for the preview and gives the second to `UnreadEvidence`, which
-  warns once for each target when the sweep ends. The preview counts a target
-  of the first as not examined. `tests/test_unread_evidence.py` covers the
-  warning, and `tests/test_fallback_noatime.py` covers the access times, and
-  fails rather than skips on a GitHub runner where access times do not move.
-  The open guard is in `tests/test_noatime_guard.py`, over
-  `tests/open_guard_support.py`.
+  notice of a refusal alone, and `holding.is_holding` takes it as an optional
+  argument, which the fallback survey supplies for the marker it reads. A
+  caller to whom neither means anything passes `bounded_reads.DISCARD`, or
+  `bounded_reads.unheeded` to `open_read`. A file that cannot be opened or read
+  for any other reason, an `EPERM` from that plain open or a later read among them, is passed to `ReadNotices.unread`, and the target then
+  needs its other evidence. `fallback_survey.checker_for` requires
+  `on_normal_read`, given the target's path, and `on_unread_file`, given the
+  target and the file. The sweep collects the first for the preview and gives
+  the second to `UnreadEvidence`, which warns once for each target when the
+  sweep ends. The preview counts a target of the first as not examined.
+  `tests/test_unread_evidence.py` covers the warning, and
+  `tests/test_fallback_noatime.py` covers the access times, and fails rather
+  than skips on a GitHub runner where access times do not move. The open guard
+  is in `tests/test_noatime_guard.py`, over `tests/open_guard_support.py`.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.

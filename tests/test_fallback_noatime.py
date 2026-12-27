@@ -236,6 +236,29 @@ def test_a_refused_marker_is_still_recognized(
 
 
 @requires_git
+@pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
+def test_a_refused_marker_inside_a_target_is_noted(
+    refused: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The marker's time can move too, so its target is reported."""
+    _repository, candidate = _admitted(tmp_path)
+    left = candidate / "debug" / f"{holding.HOLDING_PREFIX}left"
+    left.mkdir()
+    (left / holding.MARKER_NAME).write_bytes(holding.marker_text(left))
+    asked: list[Path] = []
+    if refused:
+        refusing = _open_refusing(errno.EPERM, asked, holding.MARKER_NAME)
+        monkeypatch.setattr(os, "open", refusing)
+
+    expected = {candidate} if refused else set()
+
+    assert _checked(candidate) == (None, expected), "the marker was not accounted"
+    assert bool(asked) is refused, asked
+
+
+@requires_git
 def test_another_error_is_not_retried(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

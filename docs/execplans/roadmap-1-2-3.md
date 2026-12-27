@@ -27,15 +27,14 @@ renews no file's access time, and a witness on real Cargo output shows it.
 
 ## Constraints
 
-- A kernel refusal (`EPERM`) on a read of a file of Cargo output leaves the
-  target unexamined, as it does for the fingerprint record. (Narrowed
-  2026-12-27 from "any of the reads": the holding marker is our own file, dates
-  nothing and decides no group's age, so a refusal reads it normally.) For
-  rustc output and incremental files this is stricter than the age rule needs.
-  The criterion asks for unmoved times or evidence reported unavailable, and it
-  errs towards keeping.
+- A kernel refusal (`EPERM`) on any of the reads leaves the target unexamined,
+  as it does for the fingerprint record. (2026-12-27: this includes the holding
+  marker inside a candidate. It dates nothing, but the criterion is every
+  file's time, so an earlier narrowing to Cargo output is withdrawn.) For rustc
+  output, incremental files and the marker this is stricter than the age rule
+  needs. It errs towards keeping.
 - The fallback admits and declines exactly what it did before. What that
-  compares is in `Acceptance`, with the one error case that could differ.
+  compares, and what it rests on, is in `Acceptance`.
 - No widening of admission for the per-unit layout.
 - Directory access times are outside the claim (see `Decision log`).
 
@@ -46,7 +45,7 @@ renews no file's access time, and a witness on real Cargo output shows it.
 | Roadmap: on real Cargo output every file's access time stays               | `test_cargo_witness_atime.py::test_a_dry_run_renews_no_file_of_a_fallback_target`                                                                                                                                                                                          |
 | Roadmap: or the target's access-time evidence is reported unavailable      | `test_fallback_noatime.py::test_a_target_read_normally_supplies_no_group`                                                                                                                                                                                                  |
 | A refusal on a read of Cargo output is noted for its target                | `test_fallback_noatime.py::test_a_refused_flag_is_read_normally_and_noted`, `::test_a_refusal_of_one_read_alone_is_noted`                                                                                                                                                  |
-| A refused holding marker is still recognized                               | `test_fallback_noatime.py::test_a_refused_marker_is_still_recognized`                                                                                                                                                                                                      |
+| A refused holding marker is recognized, noted                              | `test_fallback_noatime.py::test_a_refused_marker_is_still_recognized`, `::test_a_refused_marker_inside_a_target_is_noted`                                                                                                                                                  |
 | Admits and declines as before                                              | `test_fallback_noatime.py::test_only_eperm_is_retried_without_the_flag`, `::test_a_refused_flag_leaves_the_sweep_as_it_was`, `::test_another_error_leaves_the_other_evidence_to_admit`; `test_fallback_discovery.py`, unchanged                                            |
 | No widening for the per-unit layout                                        | the witness, which requires that layout to be declined                                                                                                                                                                                                                     |
 | Directory access times are outside the claim                               | the witness: a directory's time moves and no group's last use does                                                                                                                                                                                                         |
@@ -56,11 +55,9 @@ renews no file's access time, and a witness on real Cargo output shows it.
 "Admits and declines as before" compares the fallback's decline token, and for
 a sweep the paths it deletes. The reads open with the flags they had at
 `d6b17ec`, plus `O_NOATIME`. `EPERM` is retried without it, so it decides the
-same. No other error is retried. So if a filesystem failed the flagged open
-with another error where a plain one would succeed, that file would now give no
-evidence and be warned of, and a target could be declined that was admitted,
-never the reverse; for the holding marker the directory would be reported and
-not entered. No such filesystem is known here, and none was tested.
+same. open(2) gives `EPERM` as the one error that `O_NOATIME` adds; no other
+error is retried. A filesystem that answers the flag with another error breaks
+that contract and lies outside this claim.
 
 ## Tolerances (exception triggers)
 
@@ -78,7 +75,7 @@ Found by reading every `open`, `read_prefix` and `opened_regular` in
 | `cargo_artefacts._holds_fingerprint_record` | fingerprint `.json`                      | `O_NOATIME`, refusal noted       | none                                   |
 | `cargo_artefacts.has_rustc_output`          | `deps/*.rmeta`, then `deps/*.d`          | plain read                       | `O_NOATIME`, refusal noted             |
 | `cargo_artefacts._holds_session`            | incremental `dep-graph.bin`, query cache | plain read                       | `O_NOATIME`, refusal noted             |
-| `holding.is_holding`                        | our own marker in a holding directory    | plain `Path.open`                | `O_NOATIME`; a refusal reads normally  |
+| `holding.is_holding`                        | our own marker in a holding directory    | plain `Path.open`                | `O_NOATIME`; refusal noted by survey   |
 | `cargo_locks._lock_state`                   | `.cargo-lock`, `.cargo-build-lock`       | `os.open`, `flock`, nothing read | none: no read, so no access time moves |
 | `durability` (real runs)                    | writes the holding marker; syncs         | write and directory descriptors  | none: nothing read                     |
 | `atime_mounts`                              | the target's mount identity              | directory descriptor             | none: nothing read                     |
@@ -99,7 +96,7 @@ removes, and a marked one. It requires `O_NOATIME` of each open but the lock
 files', and that it saw a fingerprint record, a `.rmeta`, a `.d` (only read in
 a target with no `.rmeta`), an incremental file and the holding marker. That
 the notice reaches the recorder is shown for each kind of read by refusing the
-flag for that kind alone, and for the marker by its still being recognized.
+flag for that kind alone, the marker inside a candidate included.
 
 ## Limit: Cargo's per-unit layout
 
@@ -203,6 +200,11 @@ Design §11.7 and §4.1; roadmap 1.2.3.
 - [x] 2026-12-27: net lines from `7536ccc` after those five points: tests 640,
   production 40, in the same 26 files. The added test lines are the
   assessment's cases.
+
+- [x] 2026-12-27: three points of assessment `rc-116-execplan-2`. The survey
+  notes a refused holding marker; the claim about other errors rests on
+  open(2); the open guard compares the path really opened. The developers'
+  guide no longer lists the witness workflow's paths.
 
 ## Surprises & discoveries
 
