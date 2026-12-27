@@ -46,7 +46,7 @@ class World:
     running: bool = False
     checked: Reason | None = None
     later: Reason | None = None
-    locks_current: bool = True
+    locks_current: bool | OSError = True
     seconds: float = 0.0
     inspect_seconds: float = 0.0
     removes: tuple[PurePosixPath, ...] = (FIRST, SECOND)
@@ -54,6 +54,24 @@ class World:
     calls: list[str] = dataclasses.field(default_factory=list)
     records: list[GroupDisposition] = dataclasses.field(default_factory=list)
     asked: dict[str, tuple[object, ...]] = dataclasses.field(default_factory=dict)
+
+    def current(self) -> bool:
+        """Answer for the held locks, or raise what was set instead.
+
+        Returns
+        -------
+        bool
+            As set.
+
+        Raises
+        ------
+        OSError
+            As set.
+        """
+        self.calls.append("current")
+        if isinstance(self.locks_current, OSError):
+            raise self.locks_current
+        return self.locks_current
 
     def said[Answer](self, name: str, answer: Answer) -> cabc.Callable[..., Answer]:
         """Make a port that notes its call and arguments, with a fixed answer.
@@ -93,7 +111,7 @@ class World:
         result, reason = self.guard
         held = None
         if result is Guard.ACQUIRED:
-            held = typ.cast("typ.Any", _Held(self.said("current", self.locks_current)))
+            held = typ.cast("typ.Any", _Held(self.current))
         try:
             yield GuardOutcome(result, reason, held)
         finally:

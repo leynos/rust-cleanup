@@ -137,6 +137,14 @@ BEFORE_REMOVAL: dict[str, tuple[dict[str, typ.Any], Reason, Stops]] = {
         Reason.REVALIDATION_CHANGED,
         Stops.PROFILE,
     ),
+    "locks-unread": (
+        {
+            "checked": Reason.REVALIDATION_CHANGED,
+            "locks_current": OSError(errno.EIO, "no"),
+        },
+        Reason.REVALIDATION_CHANGED,
+        Stops.PROFILE,
+    ),
     "too-slow": ({"seconds": 5.5}, Reason.BATCH_HOLD_TIME, Stops.PROFILE),
     # The hold runs from the guard's acquisition, not from the second listing.
     "slow-inspection": (
@@ -167,7 +175,7 @@ PLACED = """
 active-build lease-held lease-unknown whole-target-in-unit batch-group-cap
 batch-hold-time cancelled guard-busy guard-lock-missing guard-lock-unlisted
 guard-unknown guard-filesystem-unsupported atime-disabled atime-mount-unmatched
-atime-sources-disagree atime-unreadable atime-evidence-read-refused
+atime-overlay atime-sources-disagree atime-unreadable atime-evidence-read-refused
 fingerprint-unknown revalidation-changed removal-failed inventory-unavailable
 orphan-entry unrecognized-name ambiguous-build-entry unrecognized-unit-entry
 unsupported-layout nested-target-root member-link member-other-device

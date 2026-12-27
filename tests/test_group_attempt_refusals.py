@@ -5,7 +5,9 @@ cleaned: the oldest group is attempted first, on every run. Every expected value
 is written by hand from Table 2 of the 3.1.2 plan.
 """
 
+import errno
 import os
+import resource
 import typing as typ
 
 import pytest
@@ -23,6 +25,8 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 _OLDEST, _NEXT = "0" * 16, "1" * 16
+# More directories than the handles the process is left may open.
+_DIRECTORIES, _SPARE_HANDLES = 80, 30
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root unlinks from any directory")
@@ -49,6 +53,35 @@ def test_a_group_refused_for_good_lets_the_next_one_go(tmp_path: Path) -> None:
     assert not (target / f"debug/deps/libp-{_NEXT}.rlib").exists(), "left behind"
 
 
+def test_a_group_too_wide_for_the_handles_lets_the_next_one_go(
+    tmp_path: Path,
+) -> None:
+    """The remover cannot open the oldest group's directories at once, ever."""
+    target = tmp_path / "target"
+    for unit in (_OLDEST, _NEXT):
+        planning.write_unit(target, GroupLayout.LEGACY, unit_hash=unit)
+    for number in range(_DIRECTORIES):
+        directory = target / f"debug/build/p-{_OLDEST}/out/{number}"
+        directory.mkdir()
+        (directory / "made").write_text("by a build script")
+    found = planning.planned(target, planning.invocation())
+    oldest, following = sorted(found, key=lambda group: group.hash)
+    reached: list[typ.Any] = []
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    highest = max(map(int, os.listdir("/proc/self/fd")))  # ruff: ignore[os-listdir] - descriptor numbers.
+
+    resource.setrlimit(resource.RLIMIT_NOFILE, (highest + _SPARE_HANDLES, hard))
+    try:
+        first = attempt(oldest, reached, Disturbed(remove_for_real=True))
+        second = attempt(following, reached, Disturbed(remove_for_real=True))
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+    assert first == (Reason.INVENTORY_UNAVAILABLE, Stops.NOTHING), "profile stopped"
+    assert not reached[0].completed_members, "something of the refused group went"
+    assert second == (None, Stops.NOTHING), "the next group was not removed"
+
+
 # What differs from a refusal that leaves the group as checked, and what stops.
 _REFUSALS: dict[str, tuple[dict[str, typ.Any], Stops]] = {
     "unchanged": ({}, Stops.NOTHING),
@@ -56,6 +89,15 @@ _REFUSALS: dict[str, tuple[dict[str, typ.Any], Stops]] = {
     "found-changed": ({"later": Reason.REVALIDATION_CHANGED}, Stops.PROFILE),
     "locks-lost": ({"locks_current": False}, Stops.PROFILE),
     "after-a-removal": ({"removes": (FIRST,)}, Stops.PROFILE),
+    "locks-unread": ({"locks_current": OSError(errno.EIO, "no")}, Stops.PROFILE),
+    "unread": ({"ending": Reason.INVENTORY_UNAVAILABLE}, Stops.NOTHING),
+    "still-unread": (
+        {
+            "ending": Reason.INVENTORY_UNAVAILABLE,
+            "later": Reason.INVENTORY_UNAVAILABLE,
+        },
+        Stops.PROFILE,
+    ),
 }
 
 
@@ -74,5 +116,6 @@ def test_what_a_refusal_stops(name: str, tmp_path: Path) -> None:
         GroupDisposition(group, State.PLANNED), IDENTITY, world.ports()
     )
 
+    assert "remove" in world.calls, "the remover was not reached"
     assert found.stops is stops, name
     assert found.record.reason is world.ending, "not the remover's reason"

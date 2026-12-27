@@ -393,10 +393,10 @@ adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
 - `profile_guard`, `revalidate`, and `remove_group` are adapters, not ports:
-  each is written against the system calls. Roadmap 3.1.2 puts the port above
-  them, in `AttemptPorts`, and scripts it there. An adapter's own tests inject
-  faults at the system call, by patching `os` as those of `removal.py` do, and
-  give the second look a mount table by its path.
+  each is written against the system calls. `AttemptPorts` (`group_attempt.py`)
+  is the port above them, and `tests/attempt_world.py` scripts it. An adapter's
+  own tests inject faults at the system call, by patching `os` as those of
+  `removal.py` do, and give the second look a mount table by its path.
 
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
@@ -446,8 +446,13 @@ Tests script the ports instead of patching module attributes.
   point and fails if one reaches it. Name there each module built ahead of its
   first caller.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
-  its outcome stops. Its ports default to the production guard, second listing
-  and running-program check; give it the remover and the record.
+  its outcome stops: nothing, the profile, or the target, by Table 2 of the
+  3.1.2 plan. Its `AttemptPorts` default to the production guard, second
+  listing, remover, and running-program check, so a caller gives the target
+  checks, the invocation, and where records go. Locks that cannot be read count
+  as changed, and a remover's `inventory-unavailable` is judged like any other
+  refusal: the group alone stops when nothing went, the locks are current, and
+  it lists again as checked.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;

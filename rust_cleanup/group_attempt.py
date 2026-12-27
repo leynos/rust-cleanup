@@ -16,7 +16,11 @@ A target exchanged between the first questions and the guard is left to the
 second listing, which compares every member's device and inode.
 
 A group can be ``preserved`` with ``removal-failed``: the remover raised before
-anything had gone.
+anything had gone. Locks that cannot be read are not known to be held, so they
+count as changed. A remover that could not read something is refused like any
+other: the second listing tells the group's trouble from the profile's, so that
+a group with more directories than the process may open does not keep its
+profile from ever being cleaned.
 """
 
 import dataclasses
@@ -40,6 +44,7 @@ if typ.TYPE_CHECKING:
     import contextlib
     from pathlib import Path, PurePosixPath
 
+    from rust_cleanup.artefact_contracts import ArtefactGroup
     from rust_cleanup.artefact_inventory import Invocation
     from rust_cleanup.deletion_checks import DeletionChecks
     from rust_cleanup.group_relisting import CheckedGroup
@@ -109,11 +114,34 @@ class AttemptPorts:
     guard: cabc.Callable[
         [Path, PurePosixPath], contextlib.AbstractContextManager[GuardOutcome]
     ] = profile_guard
-    revalidate: cabc.Callable[..., CheckedGroup | PreservationReason] = revalidate
+    revalidate: cabc.Callable[
+        [HeldProfile, ArtefactGroup, Invocation], CheckedGroup | PreservationReason
+    ] = revalidate
     running: cabc.Callable[[Path], bool] = runs_within
     classifier: cabc.Callable[[], atime_mounts.MountClassifier] = (
         atime_mounts.MountClassifier
     )
+
+
+class _Kept(typ.NamedTuple):
+    """Why a group is kept under its guard, and what that stops."""
+
+    reason: PreservationReason
+    stops: Stops
+
+
+def _locks_held(held: HeldProfile) -> bool:
+    """Say whether the locks are certainly still the profile's.
+
+    Returns
+    -------
+    bool
+        ``False`` also when they cannot be read.
+    """
+    try:
+        return held.current()
+    except OSError:
+        return False
 
 
 def _left(
@@ -165,31 +193,30 @@ def _target_reason(
 
 def _checked(
     planned: contracts.GroupDisposition, held: HeldProfile, ports: AttemptPorts
-) -> CheckedGroup | tuple[PreservationReason, Stops]:
+) -> CheckedGroup | _Kept:
     """Ask everything that must be asked while the guard is held.
 
     Returns
     -------
-    CheckedGroup | tuple[PreservationReason, Stops]
+    CheckedGroup | _Kept
         The group as listed now, or why it is kept and what that stops.
     """
     group = planned.group
     started = ports.clock()
     # A Cargo whose lock files were removed holds no lock the guard can see.
     if ports.checks.detector_factory().detect(group.target) is not BuildStatus.FREE:
-        return PreservationReason.ACTIVE_BUILD, Stops.TARGET
+        return _Kept(PreservationReason.ACTIVE_BUILD, Stops.TARGET)
     # Nor need its program lie in the profile: a build script is the host's.
     if ports.running(group.target):
-        return PreservationReason.ACTIVE_BUILD, Stops.TARGET
+        return _Kept(PreservationReason.ACTIVE_BUILD, Stops.TARGET)
     checked = ports.revalidate(held, group, ports.invocation)
     if isinstance(checked, PreservationReason):
         # A mount or changed locks are the profile's trouble, not the group's.
         mounted = checked is PreservationReason.MEMBER_OTHER_DEVICE
-        return checked, Stops.PROFILE if mounted or not held.current() else (
-            Stops.NOTHING
-        )
+        stops = Stops.PROFILE if mounted or not _locks_held(held) else Stops.NOTHING
+        return _Kept(checked, stops)
     if ports.clock() - started > contracts.BATCH_MAX_HOLD_SECONDS:
-        return PreservationReason.BATCH_HOLD_TIME, Stops.PROFILE
+        return _Kept(PreservationReason.BATCH_HOLD_TIME, Stops.PROFILE)
     return checked
 
 
@@ -217,12 +244,12 @@ def _attempted(
         if outcome.held is None:
             return Attempt(_left(planned, outcome.reason, completed), Stops.PROFILE)
         checked = _checked(planned, outcome.held, ports)
-        if isinstance(checked, tuple):
-            return Attempt(_left(planned, checked[0], completed), checked[1])
+        if isinstance(checked, _Kept):
+            return Attempt(_left(planned, checked.reason, completed), checked.stops)
         reason = ports.remove(checked, completed)
         # Refused with nothing gone, the locks held and the group still listing
         # as checked: the trouble is the group's own, and the next may go.
-        alone = reason is None or (not completed and outcome.held.current())
+        alone = reason is None or (not completed and _locks_held(outcome.held))
         if alone and reason is not None:
             again = ports.revalidate(outcome.held, group, ports.invocation)
             alone = not isinstance(again, PreservationReason)

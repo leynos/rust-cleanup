@@ -12,9 +12,11 @@ corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
 Branch: `roadmap-3-1-2`, a layer of a stack. It was cut from `20d3b76` and
 moved on 2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old
 head `1a425b3`), then onto its `EP-M3` (`19ceeea`), `EP-M4` (`d54ac01`) and
-last planned commit (`21a7e64`), which is the exclusive boundary of this layer.
-It will be replayed again as the layers below merge: 3.1.1 and, below it, tasks
-2.2.2 and 1.3.5, which the roadmap requires.
+last planned commit (`21a7e64`), and on 2026-12-27 onto the head of 3.1.1's
+third part (`b1ac266`), which is the exclusive boundary of the first of the
+four layers; each later one starts at the head of the one below. It will be
+replayed again as the layers below merge: 3.1.1 and, below it, tasks 2.2.2 and
+1.3.5, which the roadmap requires.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -177,7 +179,7 @@ the whole target. The batch (3.2.1) obeys it.
 | ---------------------------------------------------------------------------------- | ----------- | --------------------- |
 | guard `busy`, `unsupported`, or `unknown`                                          | `preserved` | the profile           |
 | `revalidate` gives the group's own reason, locks current                           | `preserved` | nothing               |
-| `revalidate` gives a mount, or the held locks have changed                         | `preserved` | the profile           |
+| `revalidate` gives a mount, or the locks have changed or cannot be read            | `preserved` | the profile           |
 | the target's identity, scope, evidence, or mount                                   | `preserved` | the target            |
 | the access-time class, asked afresh, is not usable                                 | `preserved` | the target            |
 | build inspection says active or uncertain                                          | `preserved` | the target            |
@@ -192,6 +194,12 @@ the whole target. The batch (3.2.1) obeys it.
 `preserved` with `removal-failed`. A busy guard preserves at once; nothing
 waits or retries. A guard's answer is the profile's: a running build is about
 to use these groups, and A3 ends work there.*
+
+A remover's `inventory-unavailable` has no row of its own (decided 2026-12-27,
+at the replay). It is judged as any refusal: a group with more directories than
+the process may open gives it on every run, so stopping the profile for it
+would keep every younger group for ever, and a read failure that is the
+profile's fails the second listing too and stops the profile.
 
 Where the profile or the target stops, its groups not attempted are recorded
 `preserved` with the reason that stopped it. Some troubles of a whole profile
@@ -476,6 +484,10 @@ change; any command path would need the new code; a gate fails three times.
   answers for active build (its process inspection) and the access-time class
   (step 4). The row "lease held or unknown, whole target in unit" is not
   answered here: the build-tree lease is 3.2.1's, around the attempts.
+- [x] (2026-12-27) `EP-M2` replayed onto `b1ac266` (old boundary `69d35a2`,
+  old head `a3647e2`) and brought up to 3.1.1 as finished: locks that cannot be
+  read count as changed, the remover's `inventory-unavailable` is placed, and
+  `atime-overlay` is divided with the other reasons.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
@@ -587,6 +599,11 @@ the survival properties (`EP-M3`), and builds after a stopped attempt (`EP-M4`).
 `INV-unreached` and Table 2 are covered; the rest of Table 6 that belongs to
 the attempt's order has its planted faults. Test line estimates ran well under
 the result: the limit was raised four times.
+
+2026-12-27, after the replay onto 3.1.1 as finished: the composition needed two
+changes, both toward keeping: a lock check that cannot read counts as changed,
+and the division of reasons takes in `atime-overlay`. `AttemptPorts` is the
+port above the three adapters, as the developers' guide says.
 
 ## Conformance basis
 
@@ -732,6 +749,9 @@ replay is recorded with the boundary below this layer before it starts; the
 present one is `21a7e64`.
 
 ## Revision note
+
+2026-12-27: the second layer replayed: Table 2 says what an unreadable lock
+check and the remover's `inventory-unavailable` stop, and why.
 
 2026-12-27: replayed onto `b1ac266`; the amendment on running programs is
 renumbered A6, and the outcomes of the first layer are stated.
