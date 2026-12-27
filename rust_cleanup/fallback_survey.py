@@ -336,12 +336,12 @@ def checker_for(
         Store consulted for a revalidated record, or ``None`` to apply the
         live-evidence rule alone.
     on_normal_read : collections.abc.Callable[[Path], object]
-        Given a candidate when one of its records needed a plain open, which
-        can renew its access time, so that its age evidence can be reported as
-        unavailable.
+        Given a candidate when a file of it, of any of the three families,
+        needed a plain open, which can renew its access time, so that its age
+        evidence can be reported as unavailable.
     on_unread_file : collections.abc.Callable[[Path, Path], object]
-        Given a candidate and a record of it that could not be read, for a
-        reason other than a refused ``O_NOATIME``.
+        Given a candidate and a file of it, of any of the three families, that
+        could not be read, for a reason other than a refused ``O_NOATIME``.
 
     Returns
     -------
