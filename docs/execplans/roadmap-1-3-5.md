@@ -8,8 +8,10 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved at `19c04f5`, before the replays)
 
 Branch: `roadmap-1-3-5`, created from `roadmap-1-3-3` at `8dc42fb`, replayed
-onto `4709722` and `fefbda5`, and then onto `roadmap-1-3-4` at `4678347`, which
-is now the comparison base. History stays linear: nothing is merged into it.
+onto `4709722` and `fefbda5`, and then onto `roadmap-1-3-4` at `4678347`. On
+2026-12-27 it was replayed with the stack onto main; the head of the replayed
+`roadmap-1-3-4` is now the comparison base, and commit names below are those of
+before that replay. History stays linear: nothing is merged into it.
 
 Roadmap item: `1.3.5` in `docs/roadmap.md`.
 
@@ -50,8 +52,8 @@ a sequence of actions and checks rules after each.
 
 ## Tolerances (exception triggers)
 
-The comparison base is `8dc42fb`, or the tip of the layer this branch is
-replayed onto. Count with
+The comparison base is the tip of the layer this branch is replayed onto,
+`origin/roadmap-1-3-4` (at first `8dc42fb`). Count with
 `git diff --numstat <base>..HEAD -- . ':(exclude)docs/execplans/'`; lines are
 additions minus deletions.
 
@@ -558,14 +560,14 @@ concurrent sweeps, and the orchestrator's own ordering.
 
 ## Run time under load
 
-Every history is in memory, with `deadline=None`. Task 1.3.3's in-memory
-properties took under 1 second each on a quiet machine and under 2 seconds at a
-load of about 30 on 32 processors, for up to 300 examples of up to four sweeps.
-Each round of the machine here has 50 histories of 20 steps. Each new test must
-take typically under 5 seconds and never over 10, measured with `--durations`
-at a load of at least 30, which leaves three times that before the 30-second
-timeout; the load observed while planning reached 63. No health check is
-suppressed; if one trips, the generator is made cheaper.
+Every history is in memory, with no per-example deadline. Task 1.3.3's
+in-memory properties took under 1 second each on a quiet machine and under 2
+seconds at a load of about 30 on 32 processors, for up to 300 examples of up to
+four sweeps. Each round of the machine here has 50 histories of 20 steps. Each
+new test must take typically under 5 seconds and never over 10, measured with
+`--durations` at a load of at least 30, which leaves three times that before
+the 30-second timeout; the load observed while planning reached 63. No health
+check is suppressed; if one trips, the generator is made cheaper.
 
 ## Plan of work
 
