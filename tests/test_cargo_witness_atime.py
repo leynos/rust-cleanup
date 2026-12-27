@@ -126,18 +126,24 @@ def test_a_dry_run_renews_no_file_of_a_fallback_target(
     with support.probe_crate(support.require(row["cargo"])) as crate:
         _require_moving_times(crate.path)
         target = _partially_cleaned(crate)
+        fresh = target / "fresh"
+        fresh.write_bytes(b"x")
         # Listed once: a directory's time moves when it is listed again.
         entries = [target, *target.rglob("*")]
         _age(entries)
         dated = _last_uses(target)
         _age(entries)
-        # Recent activity, so that the target is previewed and not taken whole.
-        (target / "fresh").touch()
+        # Recent activity, so that the target is previewed and not taken whole;
+        # read long ago, so that a read of it would show.
+        os.utime(fresh, (NOW - 40 * DAY, NOW))
         _age([target])
 
         first, second = _twice_leaving_times(crate.path, entries, tmp_path)
 
         assert _last_uses(target) == dated, "a group's last use changed"
+        unread = _times([fresh], directories=False)
+        fresh.read_bytes()
+        assert _times([fresh], directories=False) != unread, "a read would not show"
         if layout_of(target / "debug") == "legacy":
             assert first, "nothing was planned"
             assert second == first, "the second run planned something else"
