@@ -690,10 +690,25 @@ the guard share them.
 
 `rust_cleanup.group_relisting.revalidate` lists a planned group again through
 the held profile and answers `CheckedGroup`, or why to keep it. It opens no
-file, so it renews no access time. It takes the directories that date a group
-from `artefact_manifest.group_shape`; planning records them as it groups, and
-`tests/test_group_relisting.py` holds that an unchanged group is listed as
+file, so it renews no file's access time. It takes the directories that date a
+group from `artefact_manifest.group_shape`; planning records them as it groups,
+and `tests/test_group_relisting.py` holds that an unchanged group is listed as
 planning listed it.
+
+Two rules are asked about what is not a member.
+`artefact_manifest.barred(entry, device, marked=...)` is the one rule for a
+directory above members, for planning and the second look alike. It takes the
+entry's record, the target's device, and whether the directory holds a mark,
+and answers `member-link`, `member-other-device`, `nested-target-root`, or
+`None`. `group_surroundings.barred_above(held, group, directories)` asks it of
+every directory above the group's roots and, for a legacy group, of every
+container; `_is_marked` reads the marks, where a container is barred by any and
+another directory only by a root marker. It answers the first reason from the
+top down, `revalidation-changed` for a nested profile whose parent now holds a
+`.fingerprint` or a `build`, or `None`, and raises `OSError` for what it cannot
+read. It records the device and inode of each directory it passes. A container
+recorded there must still be a directory when it is listed, or the group is
+kept as `revalidation-changed`; one that was absent or a file then may stay so.
 
 ### Selection and pressure properties
 

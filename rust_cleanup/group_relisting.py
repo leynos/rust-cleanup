@@ -24,6 +24,7 @@ from rust_cleanup.artefact_collect import CONTAINERS, HASHED
 from rust_cleanup.artefact_contracts import Member, is_artefact_eligible, path_order
 from rust_cleanup.artefact_kinds import unit_reason
 from rust_cleanup.artefact_manifest import Listing, group_shape, manifest_of
+from rust_cleanup.artefact_members import member_reason
 from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
 from rust_cleanup.group_surroundings import barred_above, record_of
 
@@ -236,11 +237,11 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
     Listing | PreservationReason
         The group as it is now, or why it could not be listed.
     """
-    if not held.current():
-        return PreservationReason.REVALIDATION_CHANGED
-    if reason := _mount_reason(held):
-        return reason
     try:
+        if not held.current():
+            return PreservationReason.REVALIDATION_CHANGED
+        if reason := _mount_reason(held):
+            return reason
         directories: dict[PurePosixPath, tuple[int, int]] = {}
         reason = barred_above(held, group, directories)
         return reason or relist(held, group, directories)
@@ -296,5 +297,7 @@ def revalidate(
         manifest.use, invocation.now, invocation.policy
     ):
         return PreservationReason.REVALIDATION_CHANGED
-    reason = unit_reason(listing)
+    device = os.fstat(held.directory).st_dev
+    tops = [m for m in listing.members if m.relative_path in listing.roots]
+    reason = member_reason(device, tops, listing.members) or unit_reason(listing)
     return reason or CheckedGroup(group, held, listing, manifest.links)
