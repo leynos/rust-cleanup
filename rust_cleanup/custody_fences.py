@@ -5,7 +5,6 @@ Armed links are removed only after the original scope is confirmed empty.
 Failed preparation unwinds its own links before any acknowledgement.
 """
 
-import contextlib
 import os
 import typing as typ
 
@@ -45,9 +44,7 @@ def _fence(
     except OSError:
         # No acknowledgement was sent, so a failed preparation cannot have
         # authorized a writer. Unwind only links created by this invocation.
-        for marker in pending:
-            with contextlib.suppress(OSError):
-                kernel.unlink(marker)
+        _discard_unarmed(pending, kernel)
         raise
     return pending
 
@@ -92,3 +89,16 @@ def _require_identity(
     if not os.path.samestat(kernel.stat(marker), kernel.descriptor_stat(descriptor)):
         message = "registry lock changed"
         raise OSError(message)
+
+
+def _discard_unarmed(pending: list[pathlib.Path], kernel: CustodyEnvironment) -> None:
+    """Report whether a failed preparation removed all its own links."""
+    failed = False
+    for marker in pending:
+        try:
+            kernel.unlink(marker)
+        except OSError:
+            failed = True
+    kernel.report(
+        "preparation-cleanup-failed" if failed else "preparation-cleanup-complete"
+    )
