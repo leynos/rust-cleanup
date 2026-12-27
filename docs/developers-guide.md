@@ -427,12 +427,13 @@ Tests script the ports instead of patching module attributes.
   is inside a holding directory. Neither a cache marker nor a holding directory
   counts as activity. A call with `None` for the status means that something
   could not be read and the entries are not the complete set. The collector's
-  errors propagate. A collector costs one extra `lstat` per file; the command
-  supplies none yet. `tests/legacy_activity.py` is a frozen copy of the earlier
-  walk, kept until roadmap 2.1.2 is merged. It shares `entered_directories` and
-  the marker name with production. `tests/activity_trees.py` draws the trees on
-  which the two walks are compared, and `tests/listing_probe.py` counts, in a
-  child process, the directories one planning sweep lists.
+  errors propagate. A collector costs one extra `lstat` per file; in the
+  command, only a dry run's preview supplies one. `tests/legacy_activity.py` is
+  a frozen copy of the earlier walk, kept until roadmap 2.1.2 is merged. It
+  shares `entered_directories` and the marker name with production.
+  `tests/activity_trees.py` draws the trees on which the two walks are
+  compared, and `tests/listing_probe.py` counts, in a child process, the
+  directories one planning sweep lists.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;

@@ -138,6 +138,15 @@ The warning of D24 was added by assignment after the second replay. It takes
 `bounded_reads.py` (372 lines), `cargo_artefacts.py` (345), `fallback.py` (367),
 `fallback_survey.py` (398), and their tests.
 
+2026-12-27, desk: `tests/test_cli_artefacts.py` is 332 lines against 320, and
+its limit is raised to 340, for making its real sweeps independent of the
+host's disk.
+
+2026-12-27, desk: a duplication-gate allowance in `pyproject.toml` for
+`tests/test_baseline_record.py` and `tests/test_preview_baseline.py` is
+approved: their import blocks match by shape alone, both testing a
+measurement's record with cmd-mox, and their cases share no arrangement.
+
 - Scope: a file not in Table 1, other than this plan, needs approval.
 - Behaviour: an existing assertion must change, other than the help snapshot
   and the three help lines.
