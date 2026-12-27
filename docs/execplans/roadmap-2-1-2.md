@@ -11,6 +11,10 @@ Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
 branch has since been replayed above the final 2.2.1 (`39eed7b`), which is the
 replay boundary of its first layer: `git rebase --onto <new-base> 39eed7b`.
 
+On 2026-12-27 the stack was replayed onto main. The boundary of each layer is
+now the head of the layer below it (`roadmap-2-2-1` for the first), and commit
+names in this plan are those of before that replay.
+
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
 Each milestone is one or more commits on a single line of history, in order.
@@ -425,9 +429,10 @@ to what the witnesses depend on: the classifier and its two imports. Two
 reviews then added the read-only, overlay, cache, parsing, and empty-type
 repairs, with seven planted faults for the first and properties over generated
 tables for the second, and a third the refusal of a NUL and of odd types. Net
-lines from `git diff --numstat 39eed7b`, additions minus deletions: production
-305, tests 422, documentation 20, configuration 3. This plan's lines are left
-out of those; the 18 files include it.
+lines from `git diff --numstat origin/roadmap-2-2-1...HEAD` (then from
+`39eed7b`), additions minus deletions: production 305, tests 422, documentation
+20, configuration 3. This plan's lines are left out of those; the 18 files
+include it.
 
 ## Conformance basis
 
