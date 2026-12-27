@@ -5,7 +5,7 @@ import typing as typ
 import pytest
 from removal_support import make_target, stop_after_two_moves
 
-from rust_cleanup import cli
+from rust_cleanup import cli, sweep
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -13,6 +13,9 @@ if typ.TYPE_CHECKING:
 
 def _stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     """Leave a stopped removal, with the command's own directories below it.
+
+    The sweep is also told that the disk is half full, so that the outcome does
+    not depend on the machine's.
 
     Returns
     -------
@@ -23,6 +26,7 @@ def _stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
         directory = tmp_path / variable.lower()
         directory.mkdir(mode=0o700)
         monkeypatch.setenv(variable, str(directory))
+    monkeypatch.setattr(sweep, "usage_percent", lambda _: 50.0)
     root = tmp_path / "work"
     return root, stop_after_two_moves(make_target(root), monkeypatch)
 
