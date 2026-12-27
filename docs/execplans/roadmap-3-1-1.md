@@ -533,6 +533,11 @@ a container any mark does.
   writes directories of its own: a build script's run unit, whose `out` can be
   any tree, is not eligible, `incremental` is no member, and the rest of a unit
   is flat.
+- (2026-12-27) On replay, a fingerprint file's other names are counted by
+  planning's own `unit_reason`, from `Member.nlink`, which the relisting fills;
+  the separate look of `revalidate` is gone. The container rule lists each
+  container's names, so the timings above, taken before it, understate a
+  revalidation in a profile with many names.
 
 ## Decision log
 
