@@ -1,6 +1,7 @@
 """List one group again under its profile's guard, and compare (design §11.4).
 
-Everything is read through the held profile directory, by name and without
+The mount check reads the kernel's mount table and the held directory's own
+path from ``/proc/self``; the rest is read through handles, by name and without
 following a link. No file is opened, so no access time of a file moves; no
 directory's is evidence for a unit that is planned. Nothing here
 removes anything; the command does not call it yet.
@@ -260,6 +261,9 @@ def revalidate(
     The answer is a snapshot: a mark or mount appearing later is not seen, and
     processes are the caller's to inspect again, though never with
     ``FileLockProbe``, which would report our own lock as a build's.
+
+    No ``OSError`` leaves: an entry that has gone is ``revalidation-changed``,
+    and any other failure to read is ``inventory-unavailable``.
 
     Parameters
     ----------
