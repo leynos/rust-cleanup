@@ -135,7 +135,11 @@ def _expected(units: list[list[str]]) -> tuple[list, dict, dict]:
             why, found = Reason.BATCH_GROUP_CAP, found[LIMIT:]
         kept[why] += len(found)
     unread = sum(states.count("unread") for states in units)
-    return sorted(planned), dict(+kept), dict(+collections.Counter({WHY["unread"]: unread}))
+    return (
+        sorted(planned),
+        dict(+kept),
+        dict(+collections.Counter({WHY["unread"]: unread})),
+    )
 
 
 # The veto comes last in its unit; and two units interleave, one vetoed.

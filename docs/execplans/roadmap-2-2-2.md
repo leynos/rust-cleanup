@@ -653,8 +653,8 @@ Owned by 2.1.2, read here, as its owner confirmed on 2026-12-26:
 - `artefact_collect.ArtefactCollector(target)`, the listing, given to
   `inventory_target`;
 - from its EP-M4,
-  `artefact_inventory.assemble(inventory, listing, invocation, *, renewed)`
-  with `Invocation(now, policy, mounts)`, returning a `TargetInventory` of all
+  `artefact_inventory.assemble(inventory, listing, invocation, *, renewed)` with
+  `Invocation(now, policy, mounts)`, returning a `TargetInventory` of all
   candidates, without a budget; `mounts` is one `MountClassifier` for the
   invocation, and `renewed`, with no default since 2026-12-27, says whether the
   fallback survey had to read the target normally;

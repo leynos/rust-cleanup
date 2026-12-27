@@ -80,9 +80,9 @@ with `tests/baseline_admission.py` (which tree its child may sweep),
 `tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
 record's writes and the access-time observation. `tests/preview_baseline.py`
 measures a dry run with the artefact preview, and
-`tests/test_preview_baseline.py` checks its workload, child, and record. `tests/test_artefact_preview_units.py`
-holds the preview's settling of reclaim units over generated targets in any
-order.
+`tests/test_preview_baseline.py` checks its workload, child, and record.
+`tests/test_artefact_preview_units.py` holds the preview's settling of reclaim
+units over generated targets in any order.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
 template for opt-in host acceptance tests. `examples/systemd/` contains
 copyable user service and timer units based on the dev-env-rocky deployment;

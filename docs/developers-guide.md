@@ -764,17 +764,16 @@ cmd-mox; the witnesses run the real tools.
   a plain open was needed, not that the read succeeded. A record that cannot be
   opened or read for any other reason, an `EPERM` from that plain open or a
   later read among them, is passed to `ReadNotices.unread`, and the target then
-  needs its other evidence. Giving `bounded_reads.read_prefix` a
-  `ReadNotices` selects this open; without one it opens plainly and reports
-  nothing. `cargo_artefacts.has_fingerprint_record`,
-  `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
-  and a caller with nothing to report passes `bounded_reads.DISCARD`.
-  `fallback_survey.checker_for` requires `on_normal_read`, given the target's
-  path, and `on_unread_record`, given the target and the record. The sweep
-  collects the first for the preview and gives the second to `UnreadEvidence`,
-  which warns once for each target when the sweep ends.
-  `tests/test_fallback_noatime.py` covers it, and fails rather than skips on a
-  GitHub runner where access times do not move.
+  needs its other evidence. Giving `bounded_reads.read_prefix` a `ReadNotices`
+  selects this open; without one it opens plainly and reports nothing.
+  `cargo_artefacts.has_fingerprint_record`, `cargo_artefacts.profile_families`
+  and `fallback_survey.survey` require it, and a caller with nothing to report
+  passes `bounded_reads.DISCARD`. `fallback_survey.checker_for` requires
+  `on_normal_read`, given the target's path, and `on_unread_record`, given the
+  target and the record. The sweep collects the first for the preview and gives
+  the second to `UnreadEvidence`, which warns once for each target when the
+  sweep ends. `tests/test_fallback_noatime.py` covers it, and fails rather than
+  skips on a GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
