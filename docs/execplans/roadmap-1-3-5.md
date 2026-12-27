@@ -667,3 +667,6 @@ the same draw, which `derandomize=False` does not prevent. Each round of a
 seeded run now takes its own seed from the run's seed and its number
 (`history_strategies.round_seeded`). Unseeded runs, CI's among them, are as
 before, and the measured miss rates rest on unseeded rounds.
+
+The desk granted 86 net test lines for this on 2026-12-27, against 60,
+including a test that a seed reaches each round of a state machine.
