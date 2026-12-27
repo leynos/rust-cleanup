@@ -14,7 +14,6 @@ gives the roots round the trees, so that all trees are open at once.
 import datetime as dt
 import json
 import os
-import re
 import resource
 import statistics
 import sys
@@ -22,6 +21,8 @@ import time
 import typing as typ
 from pathlib import Path
 
+import baseline_admission as admission
+import baseline_record
 import sweep_events
 import workload_baseline as baseline
 
@@ -91,7 +92,7 @@ def _measure(tree: Path, token: str) -> None:
     The audit hook and the patch of the renderer are never undone: this runs
     once, in a process that then exits.
     """
-    baseline.admit(tree, token, os.environ)
+    admission.admit(tree, token, os.environ)
     tally = sweep_events.Tally(tree)
     tally.watch_snapshots()
     counts = {"groups_planned": 0, "groups_preserved": 0}
@@ -153,15 +154,18 @@ def summarize(runs: list[dict[str, dict]]) -> dict[str, dict]:
     return cases
 
 
-def record() -> None:
-    """Run the cases in turn, three times, and append what they cost."""
-    document = json.loads(baseline.RECORD.read_text("utf-8"))
-    revision = baseline.measured_revision()
-    baseline.WORK.mkdir(parents=True, exist_ok=True)
-    seen = baseline.context(baseline.WORK)
+def _observe() -> dict[str, typ.Any]:
+    """Run the cases in turn, three times.
+
+    Returns
+    -------
+    dict[str, typing.Any]
+        The entry to record, without its revision.
+    """
+    admission.WORK.mkdir(parents=True, exist_ok=True)
+    seen = baseline.context(admission.WORK)
     runs = [{case: _run_case(case) for case in CASES} for _ in range(3)]
-    entry = {
-        "revision": revision,
+    return {
         "date": dt.datetime.now(dt.UTC).date().isoformat(),
         "targets": TARGETS,
         "units_per_target": UNITS,
@@ -170,11 +174,13 @@ def record() -> None:
         "context": seen,
         "cases": summarize(runs),
     }
-    document.setdefault("previews", []).append(entry)
-    text = json.dumps(document, indent=2) + "\n"
-    # Keep each smallest, median, largest on one line.
-    text = re.sub(r"\[\s+([\d.]+),\s+([\d.]+),\s+([\d.]+)\s+\]", r"[\1, \2, \3]", text)
-    baseline.RECORD.write_text(text, "utf-8")
+
+
+def record() -> None:
+    """Measure the cases, and append what they cost to the record's ``previews``."""
+    entry = baseline_record.record_measurement(
+        baseline.RECORD, baseline.ROOT, _observe, "previews"
+    )
     sys.stdout.write(json.dumps(entry) + "\n")
 
 
