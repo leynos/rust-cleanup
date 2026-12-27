@@ -5,6 +5,7 @@ import errno
 import os
 import typing as typ
 from pathlib import Path, PurePosixPath
+from unittest import mock
 
 import group_removal_support as removal
 import pytest
@@ -110,6 +111,20 @@ def test_locks_gone_before_the_group_keep_it_all(profile: Path) -> None:
     with held_guard(profile.parent) as held:
         checked = removal.listed(held)
         (profile / REQUIRED[1]).unlink()
+
+        answer = removal.remove(checked)
+
+    assert answer == (Reason.REVALIDATION_CHANGED, []), answer
+
+
+def test_a_profile_that_cannot_be_read_keeps_it_all(
+    profile: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The guard raises what it cannot read, and nothing is confirmed."""
+    with held_guard(profile.parent) as held:
+        checked = removal.listed(held)
+        unreadable = OSError(errno.EIO, "unreadable")
+        monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=unreadable))
 
         answer = removal.remove(checked)
 
