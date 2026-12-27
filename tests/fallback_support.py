@@ -29,6 +29,8 @@ from rust_cleanup.state import StateStore
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+    from rust_cleanup.artefact_preview import ArtefactPreview
+
 
 def partial_target(root: Path, name: str = "target") -> Path:
     """Create an ignored candidate holding two validated families.
@@ -91,7 +93,9 @@ def build_candidate(root: Path, *families: str, name: str = "target") -> Path:
 OLD_UNIT = "0123456789abcdef"
 
 
-def old_partial_target(repository: Path, name: str, *families: str) -> Path:
+def old_partial_target(
+    repository: Path, name: str, *families: str, below: str = "debug"
+) -> Path:
     """Make a candidate only the fallback admits, holding one old group.
 
     Parameters
@@ -103,14 +107,16 @@ def old_partial_target(repository: Path, name: str, *families: str) -> Path:
     *families : str
         Families written beside the fingerprint: ``metadata``, ``dep-info``,
         or ``incremental``.
+    below : str, default="debug"
+        Where the profile lies in the candidate.
 
     Returns
     -------
     Path
         The candidate, recently active as a whole and 40 days old file by file.
     """
-    candidate = build_candidate(repository, name=name)
-    profile = candidate / "debug"
+    candidate = repository / name
+    profile = candidate / below
     record = write_fingerprint_record(profile)
     record.with_name("lib-demo").write_text(OLD_UNIT, "utf-8")
     writers = {
@@ -129,7 +135,7 @@ def old_partial_target(repository: Path, name: str, *families: str) -> Path:
     return candidate
 
 
-def previewed_groups(root: Path, state: Path) -> list[str]:
+def previewed(root: Path, state: Path) -> ArtefactPreview:
     """Dry-run a sweep of one root.
 
     Parameters
@@ -141,8 +147,8 @@ def previewed_groups(root: Path, state: Path) -> list[str]:
 
     Returns
     -------
-    list[str]
-        The hash of every group the preview would remove.
+    ArtefactPreview
+        What the preview found.
 
     Raises
     ------
@@ -160,7 +166,25 @@ def previewed_groups(root: Path, state: Path) -> list[str]:
     if preview is None:
         msg = "a dry run previews"
         raise RuntimeError(msg)
-    return [record.group.hash for record in preview.planned]
+    return preview
+
+
+def previewed_groups(root: Path, state: Path) -> list[str]:
+    """Dry-run a sweep of one root, for the groups it would remove.
+
+    Parameters
+    ----------
+    root : Path
+        Scan root.
+    state : Path
+        State file the run may write.
+
+    Returns
+    -------
+    list[str]
+        The hash of every group the preview would remove.
+    """
+    return [record.group.hash for record in previewed(root, state).planned]
 
 
 def omission_reason(root: Path, candidate: Path) -> str | None:

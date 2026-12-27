@@ -300,7 +300,9 @@ another user's file: the file is then read normally, and the
 [artefact preview](#the-artefact-preview) does not examine that target. And a
 filesystem may accept the request and ignore it, which is not detected. Listing
 a directory renews its access time, as `ls` does. The marker of a holding
-directory left inside such a target is read in the same way.
+directory left inside such a target is read in the same way. A target is left
+alone if such a marker, or one of its own, has been replaced by a link or
+anything else that is not a regular file before it is opened.
 
 The fallback is deliberately conservative and makes no promise of zero false
 positives. It declines these partially cleaned Cargo trees, which are remaining
