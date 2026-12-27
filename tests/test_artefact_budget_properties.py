@@ -67,7 +67,7 @@ def _oldest_that_fit(
     return fitting
 
 
-@settings(derandomize=True, deadline=None)
+@settings(derandomize=True)
 @given(offers=_OFFERS, max_groups=st.integers(0, 12), max_bytes=st.integers(0, 20_000))
 # By name: nothing left out, the count limit, the byte limit, and no room.
 @example(offers=[[(1, 0, 1)]], max_groups=12, max_bytes=20_000)
@@ -123,7 +123,7 @@ def _profiled(profiles: int, length: int, pairs: int) -> TargetInventory:
     return assembled(collected(records))
 
 
-@settings(derandomize=True, deadline=None, max_examples=40)
+@settings(derandomize=True, max_examples=40)
 @given(
     profiles=st.integers(1, 4),
     length=st.integers(6, 200),
