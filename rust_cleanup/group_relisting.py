@@ -38,9 +38,11 @@ if typ.TYPE_CHECKING:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class CheckedGroup:
-    """A group found unchanged under a held guard.
+    """A snapshot of a group found unchanged under a held guard, not a permission.
 
-    Only this is accepted for removal, and only while its guard is open.
+    It does not see a mark or a mount that appears after the listing, and
+    processes are the caller's to ask again. A remover takes it only while its
+    guard is open, and confirms the guard and the marks itself.
 
     Attributes
     ----------
@@ -242,8 +244,8 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
             return PreservationReason.REVALIDATION_CHANGED
         if reason := _mount_reason(held):
             return reason
-        reason, directories = barred_above(held, group)
-        return reason or relist(held, group, directories)
+        above = barred_above(held, group)
+        return above.reason or relist(held, group, above.directories)
     except FileNotFoundError:
         return PreservationReason.REVALIDATION_CHANGED
     except OSError:
@@ -253,10 +255,11 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
 def revalidate(
     held: HeldProfile, group: ArtefactGroup, invocation: Invocation
 ) -> CheckedGroup | PreservationReason:
-    """Say whether a planned group may still be removed, under its guard.
+    """Compare a planned group with what is there now, under its guard.
 
-    Process inspection is the caller's to repeat; ``FileLockProbe`` must not be
-    called here, for it would report our own lock as a build's.
+    The answer is a snapshot: a mark or mount appearing later is not seen, and
+    processes are the caller's to inspect again, though never with
+    ``FileLockProbe``, which would report our own lock as a build's.
 
     Parameters
     ----------
