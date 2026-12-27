@@ -542,6 +542,12 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   as it is. The production limit of `EP-M2` rose by 20 lines, to 410; the two
   modules are 400.
 
+- 2026-12-27, the desk: the unlocked witness must not leave a Cargo running,
+  nor fail it for being slow. `tests/held_process.py` lends the first Cargo,
+  ends its process group on every way out, and waits for the gate or for Cargo
+  to exit, ten minutes at most, saying which and giving Cargo's output.
+  `tests/test_held_process.py` holds that without Cargo.
+
 ## Outcomes & retrospective
 
 2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
