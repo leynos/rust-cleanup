@@ -659,3 +659,11 @@ is test support.
   description after the third assessment.
 - 2026-12-27: replayed with the stack onto main. The line count, gate run and
   timeout text brought up to date. No milestone changed.
+
+## Addendum (2026-12-27)
+
+A review found that `--hypothesis-seed` gave every round of both floor loops
+the same draw, which `derandomize=False` does not prevent. Each round of a
+seeded run now takes its own seed from the run's seed and its number
+(`history_strategies.round_seeded`). Unseeded runs, CI's among them, are as
+before, and the measured miss rates rest on unseeded rounds.

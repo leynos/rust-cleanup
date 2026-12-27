@@ -245,13 +245,13 @@ class _Histories(RuleBasedStateMachine):
         ]
 
 
-def reach(seen: set[str]) -> cabc.Callable[[], None]:
-    """Make one round of histories that reports its classes into ``seen``.
+def reach(seen: set[str], run_seed: str | None) -> cabc.Callable[[int], None]:
+    """Make rounds of histories that report their classes into ``seen``.
 
     Returns
     -------
-    collections.abc.Callable[[], None]
-        The round.
+    collections.abc.Callable[[int], None]
+        Runs the round of the given number.
     """
 
     class _Reporting(_Histories):
@@ -259,27 +259,53 @@ def reach(seen: set[str]) -> cabc.Callable[[], None]:
 
         reached = seen
 
-    def run() -> None:
+    def run(number: int) -> None:
         """Run one round."""
         run_state_machine_as_test(
-            _Reporting,
+            histories.round_seeded(_Reporting, run_seed, number),
             settings=histories.round_settings(examples=50, steps=20),
         )
 
     return run
 
 
+def test_a_run_seed_reaches_each_round_of_a_state_machine() -> None:
+    """A Hypothesis upgrade that ignores a seed on the class would show here."""
+    draws: list[int] = []
+
+    class _Recording(RuleBasedStateMachine):
+        """Keep what its one rule draws."""
+
+        @rule(value=st.integers())
+        def keep(self, value: int) -> None:
+            """Keep one draw."""
+            draws.append(value)
+
+    rounds = []
+    for number in (0, 1, 0):
+        draws.clear()
+        run_state_machine_as_test(
+            histories.round_seeded(_Recording, "7", number),
+            settings=histories.round_settings(examples=5, steps=5),
+        )
+        rounds.append(list(draws))
+    assert rounds[0] != rounds[1], "both rounds drew the same histories"
+    assert rounds[0] == rounds[2], "the seed did not reproduce the round"
+
+
 @pytest.mark.timeout(300)
-def test_histories_of_sweeps_stay_safe_and_complete() -> None:
+def test_histories_of_sweeps_stay_safe_and_complete(
+    pytestconfig: pytest.Config,
+) -> None:
     """Every sweep of every history satisfies both judges; every class occurs."""
     seen: set[str] = set()
-    run = reach(seen)
+    run = reach(seen, pytestconfig.getoption("--hypothesis-seed"))
 
     # A broken rule raises out of its round at once; only a missing class leads
     # to another.
     rounds = 0
     while rounds < _ROUNDS and not seen >= FLOOR:
-        run()
+        run(rounds)
         rounds += 1
 
     missing = sorted(FLOOR - seen)

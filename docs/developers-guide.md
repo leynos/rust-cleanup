@@ -628,10 +628,13 @@ file; `described` shows such a configuration in a failing history.
 
 Build each round's settings with `history_strategies.round_settings`. It turns
 off `derandomize`, which Hypothesis's CI profile sets and which would make
-every round the same draw. A failure in CI prints a `@reproduce_failure` line:
-put it on `each_sweep_satisfies_both_judges` for a single sweep, or on the
-`_Reporting` class in `reach` for a history. A class never reached prints no
-such line.
+every round the same draw. `--hypothesis-seed` does so too, whatever the
+settings say, so run each round through `history_strategies.round_seeded` with
+pytest's option and the round's number: the same seed then reproduces the whole
+run, and each round still draws its own. A failure in CI prints a
+`@reproduce_failure` line: put it on `each_sweep_satisfies_both_judges` for a
+single sweep, or on the `_Reporting` class in `reach` for a history. A class
+never reached prints no such line.
 
 ### Witnessing Cargo's profile locks
 

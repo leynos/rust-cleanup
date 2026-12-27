@@ -5,9 +5,11 @@ old and unremarkable, most readings are high, and interruptions name the first
 places of a plan.
 """
 
+import typing as typ
+
 import history_facts as model
 import pressure_strategies as drawn
-from hypothesis import Phase, settings
+from hypothesis import Phase, seed, settings
 from hypothesis import strategies as st
 
 from rust_cleanup.config import (
@@ -16,6 +18,9 @@ from rust_cleanup.config import (
     PressurePolicy,
     RetentionPolicy,
 )
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 # Without the ``explain`` phase a failing history shrinks in far less time.
 PHASES = tuple(phase for phase in Phase if phase is not Phase.explain)
@@ -62,6 +67,35 @@ def round_settings(
         derandomize=False,
         phases=PHASES,
     )
+
+
+def round_seeded[T: cabc.Callable[..., object]](
+    test: T, run_seed: str | None, number: int
+) -> T:
+    """Give a round of a seeded run its own draw, not the one every round shares.
+
+    A seed on a test or a state machine class outranks ``--hypothesis-seed``.
+
+    Parameters
+    ----------
+    test : T
+        A ``@given`` test or a state machine class, changed in place.
+    run_seed : str | None
+        What pytest's ``--hypothesis-seed`` option gives.
+    number : int
+        The round.
+
+    Returns
+    -------
+    T
+        ``test``, unchanged when the run has no seed.
+
+    Examples
+    --------
+    >>> round_seeded(len, None, 1) is len
+    True
+    """
+    return test if run_seed is None else seed(f"{run_seed}-{number}")(test)
 
 
 def described(config: CleanupConfig) -> str:

@@ -122,8 +122,14 @@ def test_built_policy_is_what_the_loader_accepts() -> None:
         assert built == loaded, f"the loader disagrees on {numbers}"
 
 
-def test_each_round_draws_afresh_under_the_ci_profile() -> None:
-    """A second round draws other examples, even from CI's profile."""
+def _two_rounds(run_seed: str | None) -> list[list[int]]:
+    """Run two rounds of a small property from CI's profile.
+
+    Returns
+    -------
+    list[list[int]]
+        What each round drew.
+    """
     draws: list[int] = []
 
     def record(value: int) -> None:
@@ -132,17 +138,37 @@ def test_each_round_draws_afresh_under_the_ci_profile() -> None:
 
     kept = histories.round_settings(settings.get_profile("ci"), examples=20)
     check = kept(given(st.integers())(record))
-    check()
-    split = len(draws)
-    check()
-    assert draws[:split] != draws[split:], "both rounds drew the same examples"
+    rounds = []
+    for number in (0, 1):
+        draws.clear()
+        histories.round_seeded(check, run_seed, number)()
+        rounds.append(list(draws))
+    return rounds
+
+
+def test_each_round_draws_afresh_under_the_ci_profile(
+    pytestconfig: pytest.Config,
+) -> None:
+    """A second round draws other examples, with a run seed or without one."""
+    first, second = _two_rounds(pytestconfig.getoption("--hypothesis-seed"))
+    assert first != second, "both rounds drew the same examples"
+
+
+def test_a_run_seed_reproduces_every_round() -> None:
+    """Rounds of a seeded run differ, and the same seed draws them again."""
+    first, second = rounds = _two_rounds("7")
+    assert first != second, "both rounds drew the same examples"
+    assert _two_rounds("7") == rounds, "the seed did not reproduce the run"
 
 
 # A failure must have time to shrink to a readable history.
 @pytest.mark.timeout(300)
-def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
+def test_one_sweep_is_safe_and_complete_while_its_facts_change(
+    pytestconfig: pytest.Config,
+) -> None:
     """Every generated sweep satisfies both judges, and every class occurs."""
     seen: set[str] = set()
+    run_seed = pytestconfig.getoption("--hypothesis-seed")
 
     @given(sweep=_sweeps())
     @histories.round_settings(examples=200)
@@ -158,7 +184,7 @@ def test_one_sweep_is_safe_and_complete_while_its_facts_change() -> None:
     # to another.
     rounds = 0
     while rounds < _ROUNDS and not seen >= rules.FLOOR:
-        each_sweep_satisfies_both_judges()
+        histories.round_seeded(each_sweep_satisfies_both_judges, run_seed, rounds)()
         rounds += 1
 
     missing = sorted(rules.FLOOR - seen)
