@@ -232,7 +232,8 @@ an unsupported lock as free; nothing here changes it.
    per-unit layout the root is the unit directory.
 2. Walk each root by handle, following no link, into `Member` records relative
    to the target, as the planning collector makes them. No file is opened, so
-   no access time moves.
+   no access time of a file moves. Listing can move a directory's, and no
+   directory's access time is evidence for a unit that is planned.
 3. Derive the fingerprint and own directories from the layout with the same
    function planning uses, and call `manifest_of`.
 4. Keep the group unless all hold: the digest equals `group.digest`; the last
@@ -385,6 +386,7 @@ repeats on the whole target before and between groups.
 | nothing below a directory that is a profile | `barred_above`: the directory above a nested profile          |
 | fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
 | unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
+| non-file in a fingerprint directory         | `revalidate`: `unit_reason`                                   |
 | not stale                                   | `revalidate`: last use and eligibility                        |
 | group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
 
@@ -545,6 +547,16 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) File count: `EP-M3` had 15 files besides this plan against a
   limit of 13, within the 20% rule; the assessment's repair adds three
   (`group_surroundings`, its differential test, and the repository layout).
+- (2026-12-27) Ruling on assessment: a unit with anything but files in a
+  fingerprint directory is kept as `unwitnessed-kind`, at planning and at the
+  second look. The last use takes every member there, a directory too, and
+  listing a directory moves its access time, so the two looks did not agree
+  about one. No witness covers such a unit, and Cargo writes none. With it, no
+  directory's access time is evidence for a unit that is planned. ADR 001 A2
+  stands.
+- (2026-12-27) The look above the members records the device and inode of the
+  directory it opened, the one whose marks it asked. No test: a swap between
+  the status and the open can only be made by interposing on `open`.
 - (2026-12-27) Second assessment of `EP-M2`. An interrupt raised after a close
   had returned made the retry close that number again, which another file may
   have taken. `close_all` now notes each file before closing it, and leaves a

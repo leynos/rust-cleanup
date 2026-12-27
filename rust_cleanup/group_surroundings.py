@@ -147,6 +147,9 @@ def _asked(
     if not stat.S_ISDIR(status.st_mode):
         return None, None
     inside = anchored.open_below(top, path, opened)
+    # What is recorded is the directory whose marks are asked.
+    status = os.fstat(inside)
+    entry = record_of(path.as_posix(), status)
     if path == group.profile.parent and _LAYOUT & anchored.names_at(inside):
         return PreservationReason.REVALIDATION_CHANGED, None
     container = path.parent == group.profile and path.name in CONTAINERS
