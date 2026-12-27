@@ -310,6 +310,7 @@ def test_group_refuses_top_level_paths_that_are_unsafe_or_out_of_order(
         ("preserved", None, 0),
         ("completed", "guard-busy", 0),
         ("planned", None, 1),
+        ("planned", "guard-busy", 0),
     ],
 )
 def test_disposition_rejects_contradictions(
@@ -323,6 +324,17 @@ def test_disposition_rejects_contradictions(
             reason=vocabulary.PreservationReason(reason) if reason else None,
             completed_members=(PurePosixPath("out"),) * members,
         )
+
+
+@pytest.mark.parametrize("reason", [None, vocabulary.PreservationReason.REMOVAL_FAILED])
+def test_a_failed_disposition_may_say_why(
+    reason: vocabulary.PreservationReason | None,
+) -> None:
+    """A failed record is accepted with a reason and without one."""
+    disposition = contracts.GroupDisposition(
+        _group("/t"), vocabulary.GroupState.FAILED, reason=reason
+    )
+    assert disposition.reason is reason, "the reason was not kept"
 
 
 @pytest.mark.parametrize("case", _cases("preview_cases"))

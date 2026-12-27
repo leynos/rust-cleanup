@@ -784,6 +784,9 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) Review of part 2: the differential case that builds a second unit
   put it outside the nested profile, so it tested nothing there. It now builds
   it beside the first, and asserts that planning finds both.
+- (2026-12-27) Sixth assessment of `EP-M4`. A contract test holds that a failed
+  `GroupDisposition` is accepted with a reason and without one, and that a
+  planned one with a reason is rejected. No behaviour changed.
 
 ## Outcomes & retrospective
 
