@@ -970,6 +970,9 @@ directory tree.
 [`artefact_contracts`](../rust_cleanup/artefact_contracts.py) is the one
 representation of these records, their fixed vocabularies, defaults, and
 bounds; the command uses only `TargetInventory` so far.
+[`artefact_vocabulary`](../rust_cleanup/artefact_vocabulary.py) holds the names
+of Cargo's layout with the other fixed tokens, so that grouping, which works on
+collected records, imports no module that walks a target.
 
 These are planned domain and adapter boundaries, not a new generic cleanup
 framework. Reuse or extract the existing Cargo profile enumeration,
