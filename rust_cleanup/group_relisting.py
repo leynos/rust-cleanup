@@ -5,11 +5,10 @@ following a link. No file is opened, so no access time of a file moves; no
 directory's is evidence for a unit that is planned. Nothing here
 removes anything; the command does not call it yet.
 
-The listing is compared with what planning kept: the top-level members, the
-digest of every member's identity, and the last use, which the digest does not
-hold. An equal digest speaks for the members only. What planning asked of the
-directories above them is asked again here; the plan lists where each of its
-other reasons is asked, the mount's access time class being the caller's.
+It is compared with what planning kept: the roots, the digest of every member,
+and the last use. An equal digest speaks for the members only, so planning's
+questions about the directories above them are asked again; the plan lists where
+each other reason is asked, the mount's access time class being the caller's.
 """
 
 import dataclasses
