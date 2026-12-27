@@ -935,12 +935,13 @@ without silently changing whole-target activity semantics.
 
 As of roadmap 2.1.1, planning takes each accepted target's activity from such
 an inventory, which lists every directory once and can hand each entry to a
-collector. No collector is supplied yet, so no profiles, groups, or member
-records are collected. A collector is offered everything below the target
-except the target's own cache marker and what is inside a holding directory: a
-cache marker further down, and a holding directory itself, without giving
-activity. It costs one extra `lstat` per file. It is told when something could
-not be read, so that a partial set of entries is never taken for a complete one.
+collector. A dry run's preview supplies one; a real run supplies none, so it
+collects no profiles, groups, or member records. A collector is offered
+everything below the target except the target's own cache marker and what is
+inside a holding directory: a cache marker further down, and a holding
+directory itself, without giving activity. It costs one extra `lstat` per file.
+It is told when something could not be read, so that a partial set of entries
+is never taken for a complete one.
 
 "One ordinary planning traversal" per target does not cover admission. A target
 admitted through the partial-output fallback is also surveyed, and listed
@@ -979,7 +980,8 @@ CPython: it bounds memory there, and is not a promise for other runtimes.
 
 [`artefact_contracts`](../rust_cleanup/artefact_contracts.py) is the one
 representation of these records, their fixed vocabularies, defaults, and
-bounds; the command uses only `TargetInventory` so far.
+bounds; in the command, a real run uses only `TargetInventory`, and a dry run's
+preview uses the group records too.
 [`artefact_vocabulary`](../rust_cleanup/artefact_vocabulary.py) holds the names
 of Cargo's layout with the other fixed tokens, so that grouping, which works on
 collected records, imports no module that walks a target.
@@ -1453,6 +1455,19 @@ return 1, invalid configuration returns 2, unresolved measured recovery returns
 warnings, including when the overall status is 0. Do not mask status 3 in the
 systemd service. Unknown age or unsupported profiles are preservation outcomes,
 not proof that a filesystem is healthy.
+
+Three rules keep what could not be seen from looking clean:
+
+- Every sweep, real or dry, warns once on standard error for each target whose
+  fingerprint records could not be opened or read, in deciding admission, for a
+  reason other than `EPERM`, with the number of records. No event carries the
+  path.
+- A target of unknown activity withholds its reclaim unit, as
+  `inventory-unavailable`, the weakest of the unit's states, because nothing
+  has asked whether a build is using it.
+- A target whose filesystem cannot be identified is counted as not examined, as
+  `inventory-unavailable`. It does not withhold its unit, since a unit is
+  settled from the targets on one filesystem.
 
 The completed feature is enabled in the ordinary command and existing timer.
 The rollout task must document that behaviour change before release and verify
