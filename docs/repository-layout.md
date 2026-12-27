@@ -61,10 +61,10 @@ runs.
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests. `tests/contracts/` holds the symbolic
 contracts that `scripts/verify_contracts.py` searches with CrossHair; pytest
-does not collect them. The workload baseline is
-`tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
-its child may sweep), `tests/baseline_record.py` (the record and the commit it
-names), and `tests/baseline_share.py` (the run-unit share of a target);
+does not collect them. The workload baseline is `tests/workload_baseline.py`,
+with `tests/baseline_admission.py` (which tree its child may sweep),
+`tests/baseline_record.py` (the record and the commit it names), and
+`tests/baseline_share.py` (the run-unit share of a target);
 `tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
 record's writes and the access-time observation.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
