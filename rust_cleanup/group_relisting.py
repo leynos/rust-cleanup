@@ -2,7 +2,7 @@
 
 The mount check reads the kernel's mount table and the held directory's own
 path from ``/proc/self``; the rest is read through handles, by name and without
-following a link. No file is opened, so no access time of a file moves; no
+following a link. No artefact file is opened, so no access time of a file moves; no
 directory's is evidence for a unit that is planned. Nothing here
 removes anything; the command does not call it yet.
 
@@ -21,12 +21,18 @@ import typing as typ
 from pathlib import PurePosixPath
 
 from rust_cleanup import anchored, atime_mounts, lease_lock, mount_table
-from rust_cleanup.artefact_collect import CONTAINERS, HASHED
-from rust_cleanup.artefact_contracts import Member, is_artefact_eligible, path_order
-from rust_cleanup.artefact_kinds import unit_reason
-from rust_cleanup.artefact_manifest import Listing, group_shape, manifest_of
-from rust_cleanup.artefact_members import member_reason
-from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
+from rust_cleanup.artefact_contracts import Member, path_order
+from rust_cleanup.artefact_manifest import (
+    Listing,
+    group_shape,
+    revalidation_verdict,
+)
+from rust_cleanup.artefact_vocabulary import (
+    CONTAINERS,
+    GroupLayout,
+    PreservationReason,
+    hash_of,
+)
 from rust_cleanup.group_surroundings import barred_above, record_of
 
 if typ.TYPE_CHECKING:
@@ -135,7 +141,7 @@ def _root_names(
         found.extend(
             f"{container}/{name}" if container else name
             for name in names
-            if (match := HASHED.fullmatch(name)) and match[1] == group.hash
+            if hash_of(name) == group.hash
         )
     return tuple(found)
 
@@ -232,13 +238,16 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
     return None
 
 
-def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationReason:
+def _listed(
+    held: HeldProfile, group: ArtefactGroup
+) -> tuple[Listing, int] | PreservationReason:
     """List a group again, if the profile is still fit to be read.
 
     Returns
     -------
-    Listing | PreservationReason
-        The group as it is now, or why it could not be listed.
+    tuple[Listing, int] | PreservationReason
+        The group as it is now with the profile's device, or why it could not
+        be listed.
     """
     try:
         if not held.current():
@@ -246,7 +255,10 @@ def _listed(held: HeldProfile, group: ArtefactGroup) -> Listing | PreservationRe
         if reason := _mount_reason(held):
             return reason
         above = barred_above(held, group)
-        return above.reason or relist(held, group, above.directories)
+        return above.reason or (
+            relist(held, group, above.directories),
+            os.fstat(held.directory).st_dev,
+        )
     except FileNotFoundError:
         return PreservationReason.REVALIDATION_CHANGED
     except OSError:
@@ -292,18 +304,11 @@ def revalidate(
     if (held.target, held.profile) != (group.target, group.profile):
         msg = f"the guard is on {held.target / held.profile}, not the group's"
         raise ValueError(msg)
-    listing = _listed(held, group)
-    if isinstance(listing, PreservationReason):
-        return listing
-    if listing.roots != group.roots:
-        return PreservationReason.REVALIDATION_CHANGED
-    manifest = manifest_of(listing)
-    seen = (manifest.digest, manifest.use.last_used)
-    if seen != (group.digest, group.last_used) or not is_artefact_eligible(
-        manifest.use, invocation.now, invocation.policy
-    ):
-        return PreservationReason.REVALIDATION_CHANGED
-    device = os.fstat(held.directory).st_dev
-    tops = [m for m in listing.members if m.relative_path in listing.roots]
-    reason = member_reason(device, tops, listing.members) or unit_reason(listing)
-    return reason or CheckedGroup(group, held, listing, manifest.links)
+    found = _listed(held, group)
+    if isinstance(found, PreservationReason):
+        return found
+    listing, device = found
+    verdict = revalidation_verdict(group, listing, device, invocation)
+    if isinstance(verdict, PreservationReason):
+        return verdict
+    return CheckedGroup(group, held, listing, verdict.links)
