@@ -10,9 +10,11 @@ and completed on 2026-12-26). One thing is open: the hosted workflow has not
 run.
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-3-5`. Its exclusive boundary is
-`4da6d7b`, the head of the roadmap 1.3.5 layer: every commit after it belongs
-to this task. The trials were made at `a83bf20`; the inventory was brought up
-to date on 2026-12-26 with the rows of 1.3.3, 1.3.4 and 1.3.5.
+the head of that layer: every commit after it belongs to this task. On
+2026-12-27 the stack was replayed onto main (this layer's boundary before was
+`4da6d7b`), and commit names below are those of before that replay. The trials
+were made at `a83bf20`; the inventory was brought up to date on 2026-12-26 with
+the rows of 1.3.3, 1.3.4 and 1.3.5.
 
 Roadmap item: `1.3.1` in `docs/roadmap.md`.
 
@@ -68,9 +70,9 @@ what to do if it regresses.
 ## Tolerances (exception triggers)
 
 Count against the stack boundary with
-`git diff --numstat 4da6d7b...HEAD -- . ':(exclude)docs/execplans/'`. Net lines
-are additions minus deletions. `uv.lock` is generated and is checked by package
-name instead.
+`git diff --numstat origin/roadmap-1-3-5...HEAD -- . ':(exclude)docs/execplans/'`.
+Net lines are additions minus deletions. `uv.lock` is generated and is checked
+by package name instead.
 
 - Files: more than 21, not counting `uv.lock`, stop and escalate (raised from
   16; D17, D20).
