@@ -360,6 +360,11 @@ the new code; a gate fails three times.
   guard, the second listing, and the remover. This branch's layers were
   replayed onto 1.2.3 at `2ca5e1c`, where ADR 001 already had an A4, so this
   task's amendment is A5.
+- (2026-12-27) `os.closerange(-1, 0)` closes every descriptor on a Python built
+  with `close_range(2)`: it clamps the first number to 0 and passes -1 as the
+  last, which the kernel reads as the largest. The Pythons `uv` installs here
+  are built without it, so only CI showed it. `close_all` skips negative
+  numbers; `/usr/bin/python3` (3.14.8), built with it, confirms both behaviours.
 
 ## Decision log
 
@@ -483,6 +488,10 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   interrupt during it closes everything, and only one before it starts can
   leave a lock held until the process ends. A test sends real `SIGINT`s to a
   child.
+- (2026-12-27) The desk extends the test tolerance of `EP-M2` to the lines added
+  by the third and fourth rounds of review. The signal test now counts the
+  interrupts raised by the release itself and fails when there is none, and the
+  walk by handle has a generated property.
 
 ## Outcomes & retrospective
 

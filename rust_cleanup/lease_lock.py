@@ -33,10 +33,11 @@ def close_all(descriptors: list[int]) -> None:
 
     Python raises an interrupt only between bytecodes, so none can split this:
     one raised during it arrives with everything closed, and only one raised
-    before it leaves all of them open. Errors are ignored.
+    before it leaves all of them open. Errors and negative numbers are ignored.
     """
+    # Where Python uses close_range(2), closerange(-1, 0) closes every descriptor.
     steps: list[cabc.Callable[[], None]] = [
-        functools.partial(os.closerange, n, n + 1) for n in descriptors
+        functools.partial(os.closerange, n, n + 1) for n in descriptors if n >= 0
     ]
     steps.append(descriptors.clear)
     # ``operator.call`` is typed over one signature, which ``ty`` cannot fit here.
