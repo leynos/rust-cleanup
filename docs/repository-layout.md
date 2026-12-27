@@ -78,7 +78,9 @@ with `tests/baseline_admission.py` (which tree its child may sweep),
 `tests/baseline_record.py` (the record and the commit it names), and
 `tests/baseline_share.py` (the run-unit share of a target);
 `tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
-record's writes and the access-time observation.
+record's writes and the access-time observation. `tests/preview_baseline.py`
+measures a dry run with the artefact preview, and
+`tests/test_preview_baseline.py` checks its workload, child, and record.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
 template for opt-in host acceptance tests. `examples/systemd/` contains
 copyable user service and timer units based on the dev-env-rocky deployment;
