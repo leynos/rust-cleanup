@@ -1,5 +1,6 @@
 """The dry-run preview workload, its measured child, and its record."""
 
+import contextlib
 import json
 import typing as typ
 
@@ -47,28 +48,11 @@ def record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-def test_a_preview_entry_is_added_under_its_revision(
-    record: Path, monkeypatch: pytest.MonkeyPatch, cmd_mox: CmdMox
+@pytest.mark.parametrize("edited", ["", " M tests/sweep_events.py"])
+def test_a_preview_is_recorded_only_for_code_that_stayed(
+    edited: str, record: Path, monkeypatch: pytest.MonkeyPatch, cmd_mox: CmdMox
 ) -> None:
-    """It joins ``previews``, with each three figures on one line."""
-    cmd_mox.stub("git").runs(
-        lambda call: ("" if "status" in call.args else f"{_HEAD}\n", "", 0)
-    )
-    monkeypatch.setattr(preview_baseline, "_run_case", _case)
-
-    preview_baseline.record()
-
-    text = record.read_text("utf-8")
-    document = json.loads(text)
-    assert document["records"] == [{"revision": "old"}], "the sweeps changed"
-    assert [entry["revision"] for entry in document["previews"]] == [_HEAD], text
-    assert '"cpu_seconds": [1, 1, 1]' in text, text
-
-
-def test_a_preview_of_code_that_changed_is_not_recorded(
-    record: Path, monkeypatch: pytest.MonkeyPatch, cmd_mox: CmdMox
-) -> None:
-    """Later cases may have run code the entry's commit does not hold."""
+    """It joins ``previews``, unless the tree changed while it was measured."""
     changes = [""]
 
     def git(call: Invocation) -> tuple[str, str, int]:
@@ -83,23 +67,31 @@ def test_a_preview_of_code_that_changed_is_not_recorded(
         return answer, "", 0
 
     def case(name: str) -> dict[str, float]:
-        """Edit the tree while measuring.
+        """Leave the tree as the case says while measuring.
 
         Returns
         -------
         dict[str, float]
             The figures.
         """
-        changes[0] = " M tests/sweep_events.py"
+        changes[0] = edited
         return _case(name)
 
     cmd_mox.stub("git").runs(git)
     monkeypatch.setattr(preview_baseline, "_run_case", case)
 
-    with pytest.raises(ValueError, match="commit before measuring"):
+    refusal = pytest.raises(ValueError, match="commit before measuring")
+    with refusal if edited else contextlib.nullcontext():
         preview_baseline.record()
 
-    assert record.read_text("utf-8") == _OLD, "it was recorded"
+    text = record.read_text("utf-8")
+    if edited:
+        assert text == _OLD, "it was recorded"
+        return
+    document = json.loads(text)
+    assert document["records"] == [{"revision": "old"}], "the sweeps changed"
+    assert [entry["revision"] for entry in document["previews"]] == [_HEAD], text
+    assert '"cpu_seconds": [1, 1, 1]' in text, text
 
 
 @pytest.mark.usefixtures("isolate_xdg")
