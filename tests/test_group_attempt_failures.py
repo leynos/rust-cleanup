@@ -53,7 +53,7 @@ def _later(target: Path) -> Sweep:
     bare = TargetInventory(
         target, found.newest_mtime, unavailable=Reason.INVENTORY_UNAVAILABLE
     )
-    read = inventories.assemble(bare, collector, planning.invocation(20))
+    read = inventories.assemble(bare, collector, planning.invocation(20), renewed=False)
     kept = (*read.preserved_groups, *read.preserved_entries)
     return Sweep(len(read.groups), tuple(sorted({reason for reason, _ in kept})))
 

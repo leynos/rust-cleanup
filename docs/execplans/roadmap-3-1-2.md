@@ -502,6 +502,10 @@ change; any command path would need the new code; a gate fails three times.
   neighbours, unowned files and changes drawn around one unit. No production
   code. Ten planted faults each caught three times in three. 513 lines of tests
   against 520.
+- [x] (2026-12-27) `EP-M3` replayed onto `b1ac266` (old boundary `a3647e2`,
+  old head `128293f`). The survival property takes its row in the verification
+  inventory, 89 `@given` functions in all, and the later sweep passes
+  `assemble` the `renewed` keyword.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
 ## Surprises & discoveries
@@ -770,6 +774,9 @@ replay is recorded with the boundary below this layer before it starts; the
 present one is `21a7e64`.
 
 ## Revision note
+
+2026-12-27: the third layer replayed: the verification inventory lists the
+survival property.
 
 2026-12-27: the second layer replayed: Table 2 says what an unreadable lock
 check and the remover's `inventory-unavailable` stop, and why.
