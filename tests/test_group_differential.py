@@ -1,0 +1,148 @@
+"""Whatever the second look accepts, a fresh walk lists too.
+
+Each case changes a target after planning, one for each kind of refusal that
+planning has, and compares the two.
+"""
+
+import os
+import shutil
+import typing as typ
+
+import pytest
+import relisting_support as planning
+
+from rust_cleanup.artefact_vocabulary import GroupLayout
+from rust_cleanup.group_relisting import CheckedGroup
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+
+def _nothing(profile: Path) -> None:
+    """Change nothing at all."""
+
+
+def _another_unit(profile: Path) -> None:
+    """Build a second unit beside the first."""
+    planning.write_unit(
+        profile.parents[1] if profile.parent.name == "tri" else profile.parent,
+        GroupLayout.LEGACY,
+        profile.name,
+        "f" * 16,
+    )
+
+
+def _nested_parent_is_a_profile(profile: Path) -> None:
+    """Make the directory above the profile one of the earlier layout."""
+    (profile.parent / ".fingerprint").mkdir()
+
+
+def _nested_parent_has_units(profile: Path) -> None:
+    """Make the directory above the profile one of the later layout."""
+    unit = profile.parent / f"build/q/{planning.HASH}/fingerprint"
+    unit.mkdir(parents=True)
+    (unit / "lib-q").write_bytes(b"x")
+
+
+def _touched(name: str) -> cabc.Callable[[Path], None]:
+    """Give the change that makes an empty file at a place in the profile.
+
+    Returns
+    -------
+    collections.abc.Callable[[pathlib.Path], None]
+        Called with the profile.
+    """
+    return lambda profile: (profile / name).touch()
+
+
+def _linked_container(profile: Path) -> None:
+    """Move a container aside and leave a link to it."""
+    (profile / "deps").rename(profile / "aside")
+    (profile / "deps").symlink_to("aside")
+
+
+def _linked_member(profile: Path) -> None:
+    """Put a link inside the unit."""
+    (profile / f"build/p-{planning.HASH}/out/link").symlink_to("deep")
+
+
+def _no_fingerprint(profile: Path) -> None:
+    """Lose what makes the directory a profile."""
+    shutil.rmtree(profile / ".fingerprint")
+
+
+def _empty_fingerprint(profile: Path) -> None:
+    """Empty the unit's fingerprint directory."""
+    for record in (profile / f".fingerprint/p-{planning.HASH}").iterdir():
+        record.unlink()
+
+
+def _no_output(profile: Path) -> None:
+    """Take every output away."""
+    for found in (
+        profile / f"deps/libp-{planning.HASH}.rlib",
+        profile / f"native/p-{planning.HASH}",
+    ):
+        found.unlink()
+    (profile / f"p-{planning.HASH}.d").unlink()
+    shutil.rmtree(profile / f"build/p-{planning.HASH}")
+
+
+def _shared_fingerprint(profile: Path) -> None:
+    """Give a fingerprint file a second name."""
+    os.link(profile / f".fingerprint/p-{planning.HASH}/lib-p", profile / "kept")
+
+
+def _used(profile: Path) -> None:
+    """Read a fingerprint file now."""
+    record = profile / f".fingerprint/p-{planning.HASH}/lib-p"
+    os.utime(record, ns=(2**62, record.stat().st_mtime_ns))
+
+
+CASES: tuple[tuple[str, cabc.Callable[[Path], None], bool], ...] = (
+    ("nothing", _nothing, True),
+    ("another-unit", _another_unit, True),
+    ("parent-is-a-profile", _nested_parent_is_a_profile, False),
+    ("parent-has-units", _nested_parent_has_units, False),
+    ("marked-above", _touched(".rustc_info.json"), False),
+    ("marked-container", _touched("deps/CACHEDIR.TAG"), False),
+    ("linked-container", _linked_container, False),
+    ("linked-member", _linked_member, False),
+    ("foreign-name", _touched("deps/notes"), True),
+    ("no-fingerprint", _no_fingerprint, False),
+    ("empty-fingerprint", _empty_fingerprint, False),
+    ("split-debug", _touched(f"deps/p-{planning.HASH}.dwo"), False),
+    ("no-output", _no_output, False),
+    ("shared-fingerprint", _shared_fingerprint, False),
+    ("used", _used, False),
+)
+
+
+@pytest.mark.parametrize(
+    ("change", "accepted"),
+    [case[1:] for case in CASES],
+    ids=[case[0] for case in CASES],
+)
+def test_what_is_accepted_is_still_planned(
+    tmp_path: Path,
+    change: cabc.Callable[[Path], None],
+    *,
+    accepted: bool,
+) -> None:
+    """A nested profile, so that the directory above it can change too."""
+    target = tmp_path / "target"
+    planning.write_unit(target, GroupLayout.LEGACY, "tri/release")
+    (group,) = planning.planned(target, planning.invocation())
+    change(target / "tri/release")
+
+    answer = planning.checked(group)
+    fresh = {
+        (found.profile, found.hash): (found.roots, found.digest)
+        for found in planning.planned(target, planning.invocation())
+    }
+
+    assert isinstance(answer, CheckedGroup) is accepted, answer
+    if accepted:
+        listed = fresh.get((group.profile, group.hash))
+        assert listed == (group.roots, group.digest), listed
