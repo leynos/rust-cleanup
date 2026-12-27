@@ -7,6 +7,7 @@ such a directory is ever deleted for what it is. Everything that reads a target
 as build output skips what is recognized here.
 """
 
+import errno
 import os
 import stat
 import typing as typ
@@ -62,7 +63,7 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object] = unheeded) -> boo
     --------
     >>> is_holding(Path("debug"))
     False
-    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise it.
+    """
     if not path.name.startswith(HOLDING_PREFIX):
         return False
     expected = marker_text(path)
@@ -75,7 +76,12 @@ def is_holding(path: Path, renewed: cabc.Callable[[], object] = unheeded) -> boo
         # The marker dates nothing, but its time is a file's time in a target.
         # The fallback survey passes its notice: it reads every directory of a
         # target it admits, with a stored record or without.
-        with os.fdopen(open_read(marker, renewed), "rb") as stream:
+        descriptor = open_read(marker, renewed)
+        # A link swapped in fails the open; anything else swapped in fails here.
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            os.close(descriptor)
+            raise OSError(errno.EINVAL, "the marker is no longer a file", str(marker))
+        with os.fdopen(descriptor, "rb") as stream:
             return stream.read(len(expected) + 1) == expected
     except FileNotFoundError, NotADirectoryError:
         return False
