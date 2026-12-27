@@ -8,7 +8,9 @@ be kept up to date as work proceeds.
 Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
-`214af2e`.
+the head of that layer. On 2026-12-27 the stack was replayed onto main (this
+layer's boundary before was `214af2e`), and commit names below are those of
+before that replay.
 
 Roadmap item: `1.3.2` in `docs/roadmap.md`.
 
