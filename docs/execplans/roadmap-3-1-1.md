@@ -12,7 +12,9 @@ Branch: `roadmap-3-1-1`, a layer of a stack. It was cut from `126efc9`, the
 head of `roadmap-2-1-2-m4-r2`, which holds the inventory, configuration, and
 groups this task consumes. It has since been replayed onto the finished roadmap
 1.2.3, whose head is now the exclusive boundary of this layer; commit hashes in
-the dated entries below name the earlier history.
+the dated entries below name the earlier history. The published stack stands on
+`b4fd483`. `126efc9`, `33fca88`, `692493b`, and `062ebfa` are earlier bases and
+heads, kept as history.
 
 Roadmap item: `3.1.1` in `docs/roadmap.md`.
 
@@ -329,8 +331,8 @@ the new code; a gate fails three times.
   seeded faults fail.
 - [x] (2026-12-26) `EP-M1` amendment of D11: ADR 001 A5 (drafted as A4), design
   §11.6, and the roadmap entry.
-- [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88; the
-  replay above 2.2.2 and 1.2.3 comes before `EP-M3`.
+- [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88. Replayed
+  above 2.2.2 and 1.2.3, onto 062ebfa, on 2026-12-26, before `EP-M3`.
 - [ ] `EP-M3` second listing and revalidation.
 - [ ] `EP-M4` confined remover.
 
@@ -499,9 +501,13 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 requirement to preserve a moved profile is dropped. Production changed by one
 docstring. 423 test lines of 560.
 
+`EP-M2` (2026-12-26): accepted at 692493b, within the raised limits in the
+Decision log. The guard takes every certified lock of one profile without
+waiting, and no command calls it. Its release of descriptors is one call into C.
+
 ## Context and orientation
 
-Base `126efc9`.
+Read at `126efc9`; the published base is `b4fd483`.
 
 - `rust_cleanup/artefact_vocabulary.py`: `CERTIFIED_LOCKS`, `LockSet`,
   `lock_file_shortfall`, `GuardResult`, `PreservationReason`.
@@ -724,3 +730,6 @@ recorded with its old head and the boundary `126efc9` before it starts.
 ## Revision note
 
 2026-12-26: first draft.
+
+2026-12-27: the changes asked for by assessment are recorded in the Decision
+log. Progress, Outcomes, and the bases brought up to date.

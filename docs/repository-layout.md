@@ -31,6 +31,8 @@ of an option.
   targets, `artefact_selection.py` settles each reclaim unit and orders what
   the run's budget keeps, and `render_artefacts.py` prints the preview. Nothing
   removes a group.
+- `profile_guard.py` holds one profile's Cargo locks, and `anchored.py` walks
+  below a directory by handle. The command calls neither.
 - `active_build.py`, `proc_inspection.py`, `proc_exit.py`,
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,
   `path_resolution.py`, and `cargo_locks.py` protect live build output.
