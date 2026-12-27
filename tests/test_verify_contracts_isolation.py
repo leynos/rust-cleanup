@@ -301,7 +301,9 @@ def test_one_report_from_the_harness_itself_is_believed(
     printed = _line(trio, "one", message).replace(str(trio.path), elsewhere) * times
 
     with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, _claims(trio), "one", (int(message == REFUTED), printed, ""))
+        report_reader.read_report(
+            trio, _claims(trio), "one", (int(message == REFUTED), printed, "")
+        )
 
 
 def test_a_report_through_a_link_is_the_same_file(
@@ -312,7 +314,9 @@ def test_a_report_through_a_link_is_the_same_file(
     linked.symlink_to(trio.path)
     printed = _line(trio, "one", CONFIRMED).replace(str(trio.path), str(linked))
 
-    assert report_reader.read_report(trio, _claims(trio), "one", (0, printed, "")), "refused"
+    assert report_reader.read_report(trio, _claims(trio), "one", (0, printed, "")), (
+        "refused"
+    )
 
 
 @pytest.mark.parametrize("lack", ["harnesses", "targets", "package", "separator"])

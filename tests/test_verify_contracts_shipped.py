@@ -274,9 +274,7 @@ def test_an_unreadable_harness_is_not_verified(
     script = str(tmp_path / "scripts/verify_contracts.py")
 
     targets = runner.MANIFEST[0].targets
-    outcome = runner.verify(
-        (report_reader.Harness(harness, targets),), runner.Limits()
-    )
+    outcome = runner.verify((report_reader.Harness(harness, targets),), runner.Limits())
     ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
         [sys.executable, script, f"--source={ROOT}", "--module=control_contracts"],
         check=False,

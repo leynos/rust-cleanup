@@ -898,3 +898,14 @@ The property inventory and the classification of surviving mutants moved to
   and read against the final code.
 - 2026-12-27: replayed with the stack onto main; the gate run is under
   `Progress`. No milestone changed.
+
+## Addendum (2026-12-27): review findings on the runner
+
+A harness that could not be read, decoded, or parsed ended the runner with
+status 1, which means refuted. The runner now reads and parses each harness
+once, before searching it, and `scripts/contract_report.py` is given the claims
+rather than the path. Anything else unforeseen also gives status 2, with its
+traceback. Design section 9.1 records D1, D2, D5, and the command line as the
+only source of options. The module-wide Pylint suppression in
+`pressure_contracts.py` was removed: the configuration does not enable those
+messages.

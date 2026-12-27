@@ -70,9 +70,28 @@ The script takes its options from the command line only. This departs from the
 variables: an inherited `INPUT_MODULE` or `INPUT_SOURCE` would narrow the run,
 or search another tree, and it would still report `verified`.
 
-A new contract needs an entry in the runner's `MANIFEST`. A harness module
-imports every annotated type at run time, because CrossHair silently skips a
-function whose annotations it cannot resolve.
+`scripts/verify_contracts.py` reads each harness, starts CrossHair, and gives
+the verdict. `scripts/contract_report.py` judges what CrossHair prints and runs
+no process. `run_within`, in `tests/checked_run.py`, runs CrossHair under a
+wall-clock deadline. The runner's tests answer for CrossHair with a double, and
+the `let_the_stub_answer` fixture, in `tests/crosshair_double.py`, lets the
+runner find it. A harness that cannot be read or parsed, and any failure of the
+runner itself, give status 2.
+
+### Writing a contract
+
+1. Add a function to a module in `tests/contracts/`. It calls the production
+   predicate, with each symbolic input a parameter of its own.
+2. State the claim in its docstring as PEP 316 lines, `pre:` for the domain and
+   `post:` for what `__return__` must satisfy. The runner passes
+   `--analysis_kind=PEP316`.
+3. Import every annotated type at run time, not under `TYPE_CHECKING`:
+   CrossHair silently skips a function whose annotations it cannot resolve.
+4. List the function in the runner's `MANIFEST`, with one `Expect` for each
+   `post:` line, in order: `CONFIRMED` for a required claim, `OPTIONAL` for one
+   that may stay unconfirmed, and `REFUTED` or `UNMET` for a control that shows
+   the search can fail.
+5. Run `make verify-contracts`.
 
 Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
 before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,

@@ -650,7 +650,7 @@ verification does not establish scheduler installation or production host
 behaviour. That boundary remains explicit rather than being inferred from a
 passing host-independent suite.
 
-### 9.1. Planned validation of existing code
+### 9.1. Validation of existing code
 
 [Roadmap step 1.3](roadmap.md#13-establish-a-stronger-verification-baseline-for-existing-cleanup-code)
 adds assurance for the current whole-target implementation before combined
@@ -666,55 +666,62 @@ failed-reading veto. `make verify-contracts` runs them on demand; the
 domains, and limits. These are bounded searches over a model of floating point,
 not proofs, and most of the sweep is outside them.[^verification]
 
-**CrossHair scope.** Qualify small, deterministic production predicates first:
-`initial_mode`, `transition_mode`, `mode_cutoff`, `exit_watermark`,
-`is_eligible`, and `is_recovered`. Contract domains must state valid policy
-constraints, finite usage/cutoff ranges, and supported special activity values
-such as the empty-target negative-infinity sentinel. Check threshold
-inclusivity, non-premature critical recovery, selected-mode retention windows,
-unknown/equal-age eligibility, and recovery's usage-failure veto. Do not spend
-symbolic search on live `/proc`, filesystem traversal, advisory locks, or the
-entire sweep. Regex-heavy parsers and broad mixed-type payloads instead start
-with generated examples.
+**CrossHair scope.** Only small, deterministic production predicates are
+searched: the six above. Contract domains state valid policy constraints,
+finite usage/cutoff ranges, and supported special activity values such as the
+empty-target negative-infinity sentinel. They check threshold inclusivity,
+non-premature critical recovery, selected-mode retention windows,
+unknown/equal-age eligibility, and recovery's usage-failure veto. No symbolic
+search is spent on live `/proc`, filesystem traversal, advisory locks, or the
+entire sweep. Regex-heavy parsers and broad mixed-type payloads are tested with
+generated examples instead.
 
-A symbolic contract must reach the actual production predicate; a copied model
-or an impure operation hidden behind a pure-looking wrapper does not validate
-that predicate. CrossHair only analyses code reachable from an active contract.
-Use explicit supported contract syntax or its selected assertion-analysis mode,
-and put search limits in CLI options or source directives rather than an
-unsupported `pyproject.toml` section.[^crosshair-contracts] Verify tool and
-Python 3.14 compatibility before claiming coverage. A failed import,
-unsupported operation, timeout, or inconclusive result remains a recorded gap.
-Preserve any counterexample as a normal regression and use bounded
-`diffbehavior` where a qualified pure refactor must preserve behaviour.
+A symbolic contract reaches the actual production predicate; a copied model or
+an impure operation hidden behind a pure-looking wrapper would not validate it,
+and CrossHair only analyses code reachable from an active contract. Three
+decisions fix how the contracts are written and run:
 
-**Hypothesis scope.** Extend existing properties only for new semantics or
-domains. Construct valid custom pressure configurations instead of rejecting
-most generated inputs. Add selection idempotence, survivor order, and
-filesystem-isolation relations alongside the existing ordering and
-outermost-set properties. For current duration, precedence, state-decoding, and
-telemetry boundaries, prefer small built-in strategies with independent or
-metamorphic assertions: unit scaling, higher-precedence override dominance,
-whole-document rejection after an invalid state entry, and bounded event-schema
-preservation. Do not duplicate valid state round trips merely to increase
-property counts.
+- Contracts are PEP 316 docstring lines in harness modules under
+  `tests/contracts/`, searched with `--analysis_kind=PEP316`, so that
+  production code carries no contract and gains no
+  dependency.[^crosshair-contracts] `assert` mode and contract libraries are
+  not used.
+- A runner, `scripts/verify_contracts.py`, owns the manifest, the budgets, and
+  the verdicts, because CrossHair's exit status cannot carry them. It takes its
+  search limits and its choices from the command line only: not from a
+  `pyproject.toml` section, which CrossHair does not read, nor from the
+  environment, which could narrow a run that still reported `verified`.
+- `hypothesis-crosshair` is not used: it is the same engine, so no fallback,
+  and it would put symbolic search inside pytest.
 
-For whole-target reclamation, begin with bounded generated histories of build,
-lock, activity, usage, and dry-run changes through the existing injected ports.
-Use a rule-based state machine only when cross-step state exposes a gap that a
-simple generated sequence cannot express clearly.[^hypothesis-stateful]
-Exercise the real planner and reclaimer with recording adapters and reset their
-state between examples. Modelled interleavings can check protection, recovery
-stops, and filesystem isolation; they do not reproduce arbitrary OS scheduling.
-Real lock, filesystem, subprocess, and systemd tests remain necessary.
+A failed import, unsupported operation, timeout, or inconclusive result is
+reported as not verified. A counterexample is preserved as a normal regression
+test.
 
-Keep cheap properties in the ordinary pytest gate. Run qualified symbolic
-searches under explicit per-target budgets on demand or for relevant changes,
-with separately recorded scope, versions, contracts, result classifications,
-and exclusions. Do not add CrossHair or a contract library as a runtime
-dependency. Preserve shrunk failures with named examples rather than relying on
-the disposable Hypothesis database. Later artefact work extends this baseline;
-it does not replace current whole-target safety checks with a new model.
+**Hypothesis scope.** Properties are added for new semantics or domains, not to
+raise a count. Custom pressure configurations are constructed valid rather than
+rejected after drawing. Selection idempotence, survivor order, and filesystem
+isolation are related alongside the ordering and outermost-set properties.
+Duration, precedence, state-decoding, and telemetry boundaries use small
+built-in strategies with independent or metamorphic assertions: unit scaling,
+higher-precedence override dominance, whole-document rejection after an invalid
+state entry, and bounded event-schema preservation.
+
+Whole-target reclamation is tested with bounded generated histories of build,
+lock, activity, usage, and dry-run changes through the injected ports. A
+rule-based state machine is used only for the cross-step state that a simple
+generated sequence cannot express clearly.[^hypothesis-stateful] The real
+planner and reclaimer run with recording adapters, reset between examples.
+Modelled interleavings check protection, recovery stops, and filesystem
+isolation; they do not reproduce arbitrary OS scheduling. Real lock,
+filesystem, subprocess, and systemd tests remain necessary.
+
+Cheap properties run in the ordinary pytest gate. Symbolic searches run on
+demand or for relevant changes, under explicit per-target budgets. CrossHair is
+a development dependency only. Shrunk failures are kept as named examples, not
+left to the disposable Hypothesis database. Later artefact work extends this
+baseline; it does not replace current whole-target safety checks with a new
+model.
 
 ## 10. Rationale and references
 
