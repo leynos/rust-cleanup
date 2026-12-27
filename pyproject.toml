@@ -330,7 +330,8 @@ strict = true
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
 from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
-current = "HeldProfile.current in rust_cleanup/profile_guard.py is what roadmap 3.1.1 EP-M3 and EP-M4 ask before each removal; no production code does yet. Exercised by tests/test_profile_guard_races.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+current = "HeldProfile.current in rust_cleanup/profile_guard.py is what roadmap 3.1.1 EP-M3 and EP-M4 ask before a removal; no production code does yet. Exercised by tests/test_profile_guard_races.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+_still_reached = "_still_reached in rust_cleanup/profile_guard.py is called only by HeldProfile.current, which no production code calls until roadmap 3.1.1 EP-M3. Exercised by tests/test_profile_guard_races.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"

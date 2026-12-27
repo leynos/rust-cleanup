@@ -228,11 +228,12 @@ contention, or why importing `CompletedProcess` is harmless.
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
 tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `current`, which is
-`HeldProfile.current` in `rust_cleanup.profile_guard`, until the remover of
-roadmap task 3.1.1 asks it; remove that entry then. It also records `_fields_`,
-which `ctypes` reads from a structure's class body to define its layout.
-`df12-skylos prune` lists entries that no longer hide anything, and
-`df12-skylos prune --write` removes them.
+`HeldProfile.current` in `rust_cleanup.profile_guard`, and `_still_reached`,
+which only it calls, until the second listing of roadmap task 3.1.1 asks them;
+remove both entries then. It also records `_fields_`, which `ctypes` reads from
+a structure's class body to define its layout. `df12-skylos prune` lists
+entries that no longer hide anything, and `df12-skylos prune --write` removes
+them.
 
 ### Import duplication follow-up
 
@@ -649,7 +650,8 @@ together (`unit_batched`), and records what the run's budget keeps (`planned`).
 `rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
 `unknown` with the reason to keep. No command calls it yet. It is not proof of
-safety: design §11.6 says when Cargo holds no lock.
+safety: design §11.6 says when Cargo holds no lock, and what else the guard
+cannot see.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for

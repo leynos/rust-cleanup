@@ -31,7 +31,7 @@ from rust_cleanup import anchored, atime_mounts
 from rust_cleanup.artefact_vocabulary import CERTIFIED_LOCKS
 from rust_cleanup.artefact_vocabulary import GuardResult as Result
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.profile_guard import GuardOutcome, profile_guard
+from rust_cleanup.profile_guard import ACCEPTED_TYPES, GuardOutcome, profile_guard
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -131,6 +131,13 @@ def test_every_lock_present_is_held_exclusively(
     assert current, "an untouched profile is current"
     assert states(profile) == dict.fromkeys(locks, "free"), "a lock was kept"
     assert not outcome.held.current(), "a closed guard is never current"
+
+
+def test_the_accepted_file_systems_are_the_ten_of_the_design() -> None:
+    """A type added without a decision fails here."""
+    ten = b"bcachefs btrfs ext2 ext3 ext4 f2fs overlay tmpfs xfs zfs".split()
+
+    assert frozenset(ten) == ACCEPTED_TYPES, "the accepted types moved"
 
 
 @pytest.mark.usefixtures("made")
@@ -234,7 +241,7 @@ def test_a_failing_flock_never_passes_for_free(
 @pytest.mark.parametrize("name", EVERY_LOCK)
 @pytest.mark.parametrize("kind", ["link", "fifo", "directory", "unwritable"])
 def test_a_lock_that_cannot_be_opened_as_a_file_is_unknown(
-    tmp_path: Path, name: str, kind: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, kind: str
 ) -> None:
     """A link is not followed, and a FIFO is not waited on."""
     profile = make_profile(tmp_path / "target")
@@ -250,7 +257,15 @@ def test_a_lock_that_cannot_be_opened_as_a_file_is_unknown(
             "directory": lock.mkdir,
         }[kind]()
 
+    touched: list[str] = []
+    before_call(
+        monkeypatch,
+        (fcntl, "flock"),
+        lambda args: touched.append(str(Path(f"/proc/self/fd/{args[0]}").readlink())),
+    )
+
     assert _answer(tmp_path / "target") == UNKNOWN, kind
+    assert str(tmp_path / "elsewhere") not in touched, "the link was followed"
 
 
 @pytest.mark.parametrize(
