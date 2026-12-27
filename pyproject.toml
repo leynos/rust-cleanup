@@ -790,5 +790,13 @@ reason = "An import block matches by shape alone; the two modules share no behav
 members = ["rust_cleanup/lease_lock.py", "tests/lease_support.py"]
 reason = "An import block matches by shape alone; the two modules share no behaviour."
 [[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_surroundings.py", "rust_cleanup/artefact_layout.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_relisting.py", "rust_cleanup/group_surroundings.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+
+[[tool.duplication_gate.allow]]
 members = ["tests/test_spread_contracts.py", "tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "An import and marker block matches by shape; each module arms the same crosshair double."
