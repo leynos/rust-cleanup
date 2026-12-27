@@ -78,7 +78,8 @@ about 30% contingency.
   "kept" or "refused" by the strategy that built it, or two inputs are compared
   with each other; no test recomputes the rule.
 - Risk: per-example file writing makes a property slow under the 30-second
-  timeout. Severity: low. Likelihood: low. Mitigation: `deadline=None`, small
+  timeout. Severity: low. Likelihood: low. Mitigation: the suite's Hypothesis
+  profile sets no per-example deadline (`tests/hypothesis_support.py`), small
   documents, default example counts.
 - Risk: roadmap 1.3.1 plans an inventory test that fails for any `@given`
   function without a row in `docs/verification-inventory.md`. That file does
@@ -142,7 +143,7 @@ about 30% contingency.
   by a second `deleted` counter; `Mode` gains a member) each passed the earlier
   tests 0 of 3 times caught, and are now caught 3 of 3 times. The refusal
   property also identifies each series by name and type. All eight gates pass,
-  2,000 passed and 513 skipped on four workers. Net test lines: 702.
+  2,000 passed and 513 skipped on four workers. Net test lines then: 702.
 - [x] (2026-12-26) The assessment of the pull request found two acceptance
   gaps: the precedence oracle called the parser it was judging, and a refused
   label was compared with an absent one and never with `unset`. Both are fixed.
@@ -157,6 +158,12 @@ about 30% contingency.
   seven property faults among them were also caught 6 of 6 times without
   examples. All earlier faults were run again: caught 3 of 3, and 6 of 6
   without examples, except the renderer's strict upper bound, 3 of 6 this time.
+- [x] (2026-12-27) Replayed onto main above the replayed 1.3.3 layer, and the
+  leftover `deadline=None` settings removed. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
+  all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,032 passed,
+  513 skipped. Net test lines, from `git diff --numstat` against the 1.3.3 layer
+  (`e9973bf`): 700.
 
 ## Surprises & discoveries
 
@@ -252,10 +259,10 @@ What the properties do not cover is stated beside each obligation under
 `Verification plan`. The weakest point is the renderer's upper bound, which
 random data alone finds only sometimes; explicit examples hold it.
 
-Net test lines came to 702 of the 730 allowed, and net production lines to 0.
-Boundary `@example` lines exist for the duration amount, the emitter's fields,
-the refusal property and the written value; the composite precedence and state
-strategies have none.
+Net test lines came to 700 of the 730 allowed (measured against the 1.3.3 layer,
+`e9973bf`), and net production lines to 0. Boundary `@example` lines exist for
+the duration amount, the emitter's fields, the refusal property and the written
+value; the composite precedence and state strategies have none.
 
 Rows for the inventory that roadmap 1.3.1 adds in
 `docs/verification-inventory.md`. Its completeness test will fail until they
@@ -529,3 +536,6 @@ No new interface or dependency.
   and the test limit raised (D7). No milestone changed.
 - 2026-12-26: replayed onto 1.3.3; the comparison base and acceptance diff
   changed to match. No milestone changed.
+- 2026-12-27: replayed with the stack onto main. Leftover deadline settings
+  removed, and the line count, gate run and timeout risk brought up to date. No
+  milestone changed.
