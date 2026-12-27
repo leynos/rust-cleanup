@@ -789,8 +789,9 @@ cmd-mox; the witnesses run the real tools.
   `tests/baseline_admission.py`.
 - `uv run --group dev python tests/preview_baseline.py` measures a dry run with
   the artefact preview and appends to the record's `previews`; it is not part of
-  `make baseline`, and also refuses to run while `rust_cleanup/` or `tests/`
-  differ from `HEAD`. Its `vetoed` cases drop the records of every build tree
+  `make baseline`, and, like it, refuses to run while `rust_cleanup/` or
+  `tests/` differ from `HEAD`, or to record if they or `HEAD` changed while it
+  ran. Its `vetoed` cases drop the records of every build tree
   at the tree's last target, so that the interleaved order holds them all
   first. Times include the harness's audit hook, which sees more events with
   the preview on, since the preview reads every kept target's entries. Each
