@@ -2,9 +2,8 @@
 
 ``cargo clean`` and a second build leave a first ``cargo build``, held in its
 build script, with locks on unlinked files: the guard is then acquired. Only
-looking at processes can see it, however it was started. A build for a triple
-runs its build script from ``debug`` and writes to ``<triple>/debug``; the
-host's own triple gives that layout with no other standard library. Set
+looking at processes can see it, however it was started; for a triple its build
+script runs from ``debug``, outside the profile written. Set
 ``RUST_CLEANUP_CARGO_WITNESS`` to run these; see the developers' guide.
 """
 
