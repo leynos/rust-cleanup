@@ -965,7 +965,8 @@ and its listing dropped. An inventory lists at most 64 entries that yield no
 group, and counts the rest. A run holds at most 100,000 candidates and 90 MB of
 their records, constants and not settings, keeping the oldest across every
 target; each one left out is counted against its target under `run-group-cap`,
-and a later run reaches it.
+and a later run reaches it. The byte limit counts object sizes as measured on
+CPython: it bounds memory there, and is not a promise for other runtimes.
 
 | Boundary                       | Responsibility and reuse rule                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
