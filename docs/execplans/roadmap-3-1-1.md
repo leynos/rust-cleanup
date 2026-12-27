@@ -457,6 +457,24 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) Assessment of `EP-M2`: one interrupt during the release left
   locks open. `lease_lock.close_all` now closes the rest and then raises it,
   for every caller. A second interrupt can still leave some open.
+- (2026-12-27) Second assessment of `EP-M2`. An interrupt raised after a close
+  had returned made the retry close that number again, which another file may
+  have taken. `close_all` now notes each file before closing it, and leaves a
+  number that no longer shows it. A stranger that opens the same file in that
+  window would still be closed.
+- (2026-12-27) Release, narrowed: one interrupt raised during a close is
+  covered. One before the release starts, or a second during it, can leave a
+  lock held until the process ends. No signal is masked, and nothing in the
+  command catches `KeyboardInterrupt` and goes on. The roadmap entry carries
+  the same clarification.
+- (2026-12-27) `HeldProfile.current` lets an `OSError` out instead of answering
+  `False`. A directory gone from the path is still `False`: that is an answer,
+  not a failed read.
+- (2026-12-27) Sizes, accepted on assessment. Before the second repairs: `EP-M1`
+  tests 572 of 560, `EP-M2` tests 885 of 750 and production 521 of 520. Those
+  repairs, granted 25 production and 120 test lines, add a net 19 production
+  and 170 test lines to `EP-M2`, most of the tests in the property over the
+  locks: 540 and 1,055. The test grant is passed by 50.
 
 ## Outcomes & retrospective
 
