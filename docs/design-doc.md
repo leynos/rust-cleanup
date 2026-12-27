@@ -1173,6 +1173,20 @@ limit, which only the age rule narrows. Holding the host profile's locks also
 stops `build`, `check`, and `test --no-run` with `--target`, which write build
 scripts and procedural macros there.
 
+Limits of the guard found in review (2026-12-26):
+
+- A Cargo that took its locks before `cargo clean` removed the files holds
+  them on files with no name. A guard taken afterwards locks the new files,
+  reports itself current, and that Cargo still writes into the profile. No lock
+  can show it; only process inspection can.
+- A lock file with a second hard link is one lock under two names, so the guard
+  answers `busy` for that profile for ever and its groups are kept.
+- Where `release/deps` is a link to `debug/deps`, a release build writes there
+  while the guard holds the `debug` locks.
+- A process forked while the guard is held, without an exec, keeps the locks
+  until it ends, and a second interrupt during the release can leave some held.
+  Both only keep other writers out for longer.
+
 The guard accepts a profile only on `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`,
 `f2fs`, `bcachefs`, `zfs`, `tmpfs`, or `overlay`. Elsewhere it answers
 `unsupported`, because a lock there may exclude nobody: Cargo takes none on

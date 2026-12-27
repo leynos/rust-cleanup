@@ -1,17 +1,19 @@
 """Disturb the profile guard while it takes its locks, and after."""
 
 import contextlib
+import errno
 import fcntl
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - a child to inherit descriptors.
 import sys
 import typing as typ
+from unittest import mock
 
 import profile_guard_support as guarded
 import pytest
 from fault_support import open_descriptors
 
-from rust_cleanup import atime_mounts
+from rust_cleanup import anchored, atime_mounts
 from rust_cleanup.artefact_vocabulary import GuardResult
 from rust_cleanup.profile_guard import HeldProfile, profile_guard
 
@@ -220,3 +222,100 @@ def test_a_child_started_inside_the_guard_holds_nothing(tmp_path: Path) -> None:
 
     assert set(held_after.values()) == {"free"}, f"the child holds: {held_after}"
     assert guarded.tree(tmp_path) == before, "the guard changed the tree"
+
+
+def _moved(profile: Path) -> None:
+    """Move the profile elsewhere."""
+    profile.rename(profile.parent / "elsewhere")
+
+
+def _replaced(profile: Path) -> None:
+    """Rename the target away, and put a new one with its locks in its place."""
+    target = profile.parent
+    target.rename(target.parent / "old")
+    guarded.make_profile(target)
+
+
+def _linked(profile: Path) -> None:
+    """Move the profile, and leave a link at its path."""
+    _moved(profile)
+    profile.symlink_to(profile.parent / "elsewhere")
+
+
+@pytest.mark.parametrize("moved", [_moved, _replaced, _linked])
+def test_a_profile_no_longer_at_its_path_is_not_current(
+    tmp_path: Path, moved: cabc.Callable[[Path], None]
+) -> None:
+    """The held files are all there still, somewhere else."""
+    profile = guarded.make_profile(tmp_path / "target")
+
+    with profile_guard(tmp_path / "target", guarded.DEBUG) as outcome:
+        assert outcome.held is not None, outcome.reason
+        moved(profile)
+
+        assert not outcome.held.current(), "current for a profile that moved"
+
+
+def test_a_closed_guard_is_not_current_with_its_numbers_in_use_again(
+    tmp_path: Path,
+) -> None:
+    """The same numbers then lead to the same files."""
+    profile = guarded.make_profile(tmp_path / "target")
+    with profile_guard(tmp_path / "target", guarded.DEBUG) as outcome:
+        assert outcome.held is not None, outcome.reason
+    held = outcome.held
+    numbers = {held.directory: profile} | {
+        number: profile / name for name, number in held.locks.items()
+    }
+    for number, path in numbers.items():
+        source = os.open(path, os.O_RDONLY)
+        if source != number:
+            os.dup2(source, number)
+            os.close(source)
+
+    try:
+        assert not held.current(), "a closed guard is current"
+    finally:
+        for number in numbers:
+            os.close(number)
+
+
+def test_a_failed_read_is_not_current(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What cannot be read is not confirmed."""
+    guarded.make_profile(tmp_path / "target")
+
+    with profile_guard(tmp_path / "target", guarded.DEBUG) as outcome:
+        assert outcome.held is not None, outcome.reason
+        error = OSError(errno.EIO, "unreadable")
+        monkeypatch.setattr(os, "listdir", mock.Mock(side_effect=error))
+
+        assert not outcome.held.current(), "current unread"
+
+
+def test_a_name_on_another_device_is_not_the_held_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An inode number says nothing without its device."""
+    target = tmp_path / "target"
+    guarded.make_profile(target)
+    real = anchored.stat_at
+
+    def elsewhere(directory: int, name: str) -> os.stat_result:
+        """Report a lock as on another device.
+
+        Returns
+        -------
+        os.stat_result
+            With the same inode.
+        """
+        fields = list(real(directory, name))
+        fields[2] += 1
+        return os.stat_result(fields)
+
+    with profile_guard(target, guarded.DEBUG) as outcome:
+        assert outcome.held is not None, outcome.reason
+        monkeypatch.setattr(anchored, "stat_at", elsewhere)
+
+        assert not outcome.held.current(), "another device passed"

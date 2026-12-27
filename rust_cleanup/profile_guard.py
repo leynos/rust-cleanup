@@ -7,7 +7,9 @@ no file. Design §11.6 says what Cargo holds and when.
 **It is not proof of safety.** Cargo frees every profile lock while a test
 binary, a doc test, or a ``cargo run`` program executes, and ``rustdoc``
 compiles doc tests with them free; ``cargo clean`` without ``-p`` takes none.
-A caller must also inspect processes and list again what it means to remove.
+A Cargo that took its locks before a ``clean`` removed the files still writes,
+while this guard holds the new ones. A caller must also inspect processes and
+list again what it means to remove.
 
 **Lock order.** A build takes its build-tree lease (``rust-cleanup-lease``)
 and then Cargo's locks, and may wait for either. The cleaner takes the
@@ -46,7 +48,7 @@ _REQUIRED_IN_ORDER: typ.Final = (".cargo-build-lock", ".cargo-lock")
 _CONDITIONAL: typ.Final = ".cargo-artifact-lock"
 # File systems on which a lock excludes the writers this host can see. Cargo
 # takes none on NFS, and no list of what does not exclude would be complete.
-_ACCEPTED_TYPES: typ.Final = frozenset({
+ACCEPTED_TYPES: typ.Final = frozenset({
     b"bcachefs",
     b"btrfs",
     b"ext2",
@@ -93,16 +95,20 @@ class HeldProfile:
         ``cargo clean`` removes lock files without taking them, and a later
         build then locks new ones.
 
+        A profile moved away takes its locks with it, so the path is walked
+        again too.
+
         Returns
         -------
         bool
-            ``True`` only while the guard is open, the profile's lock names are
-            those held, and each name leads to the held file.
+            ``True`` only while the guard is open, the target and profile still
+            lead to the held directory, the profile's lock names are those held,
+            and each name leads to the held file.
         """
         if self.closed:
             return False
         try:
-            return _still_leads(self.directory, self.locks)
+            return _still_reached(self) and _still_leads(self.directory, self.locks)
         except OSError:
             return False
 
@@ -153,7 +159,7 @@ def _filesystem_reason(directory: int) -> PreservationReason | None:
     types = {entry.filesystem_type for entry in entries if entry.mount_id == wanted}
     if not types:
         return PreservationReason.GUARD_UNKNOWN
-    if types <= _ACCEPTED_TYPES:
+    if types <= ACCEPTED_TYPES:
         return None
     return PreservationReason.GUARD_FILESYSTEM_UNSUPPORTED
 
@@ -301,6 +307,23 @@ def _still_leads(directory: int, locks: dict[str, int]) -> bool:
     )
 
 
+def _still_reached(held: HeldProfile) -> bool:
+    """Say whether the profile's path still leads to the held directory.
+
+    Returns
+    -------
+    bool
+        ``True`` when a walk without following links ends where it did.
+    """
+    opened: list[int] = []
+    try:
+        root = anchored.open_directory(held.target, opened)
+        again = anchored.open_below(root, held.profile, opened)
+        return os.path.samestat(os.fstat(again), os.fstat(held.directory))
+    finally:
+        _release(opened)
+
+
 def _acquire(target: Path, profile: PurePosixPath, opened: list[int]) -> GuardOutcome:
     """Open the profile and take its locks.
 
@@ -328,7 +351,9 @@ def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardO
 
     Nothing is waited for. An outcome other than ``acquired`` holds nothing by
     the time the block starts. Leaving the block, on an exception or an
-    interrupt too, releases everything.
+    interrupt too, closes every descriptor. A process forked inside the block
+    keeps them until it ends or execs, and a second interrupt during the release
+    can leave some open: a lock is then held longer, never less.
 
     Parameters
     ----------

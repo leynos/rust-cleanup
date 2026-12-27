@@ -325,8 +325,8 @@ the new code; a gate fails three times.
 - [x] (2026-12-26) Plan approved by the desk, with Q1 to Q3 answered.
 - [x] (2026-12-26) `EP-M1` witnesses: 90 cases pass on the five rows; seven
   seeded faults fail.
-- [x] (2026-12-26) `EP-M1` amendment of D11: ADR 001 A5 (drafted as A4), design §11.6, and the
-  roadmap entry.
+- [x] (2026-12-26) `EP-M1` amendment of D11: ADR 001 A5 (drafted as A4), design
+  §11.6, and the roadmap entry.
 - [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88; the
   replay above 2.2.2 and 1.2.3 comes before `EP-M3`.
 - [ ] `EP-M3` second listing and revalidation.
@@ -350,6 +350,14 @@ the new code; a gate fails three times.
   fault planted in a copy is not imported unless the copy leads `PYTHONPATH`.
   The first `EP-M2` fault run passed every fault for this reason; the run now
   includes a case that fails unless the copy is what is imported.
+
+- (2026-12-26) Review found that `current()` stayed true for a profile moved
+  away, so it now walks target and profile again. It also found limits of the
+  guard that no lock can close; design §11.6 lists them.
+- (2026-12-27) Delivered as three stacked pull requests: the lock witnesses and
+  guard, the second listing, and the remover. This branch's layers were
+  replayed onto 1.2.3 at `2ca5e1c`, where ADR 001 already had an A4, so this
+  task's amendment is A5.
 
 ## Decision log
 
