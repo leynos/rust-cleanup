@@ -487,7 +487,7 @@ record it here from the pull request's run (locally: ext4, `relatime`). Four
 planted faults each fail a test. A later planted fault, `ELOOP` retried like
 `EPERM`, fails the errno property. Net lines from
 `git diff --numstat origin/roadmap-2-1-2-m1...HEAD` (then from `ef6c67e`),
-after three reviews and without this plan: production 121, tests 273,
+after three reviews and without this plan: production 122, tests 273,
 documentation 23; 18 files with it. The 18 are over the first limit, because
 the required notice reaches `sweep.py` and four test modules. Locally 2,274
 tests passed and 513 were skipped.
