@@ -1,5 +1,10 @@
-"""Acquire and unwind an ordered set of build-side shared leases."""
+"""Acquire and unwind shared leases for the workload launcher.
 
+LeaseRegistry supplies the locks. Refusals and marker collisions unwind
+partial acquisition in reverse order before synchronous diagnostics.
+"""
+
+import enum
 import typing as typ
 
 from rust_cleanup.lease_refusal import names_a_lease
@@ -12,19 +17,33 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.lease_registry import Lease, LeaseRegistry
 
 
+class AcquisitionFailure(enum.Enum):
+    """Batch-only refusal distinct from successful kernel lock acquisition."""
+
+    MARKER_COLLISION = enum.auto()
+
+
+class Acquisition(typ.NamedTuple):
+    """Named batch outcome, retaining tuple access for existing callers."""
+
+    status: LeaseStatus | AcquisitionFailure
+    leases: list[Lease]
+    collided: bool = False
+
+
 def acquire_all(
     registry: LeaseRegistry,
     units: cabc.Sequence[Path],
     *,
     wait: bool,
     marker: int | None = None,
-) -> tuple[LeaseStatus, list[Lease], bool]:
+) -> Acquisition:
     """Acquire every unit's shared lease in order, releasing partial success.
 
     A partial acquisition is released before its outcome is reported, so its
     descriptor identities are gone by then. The marker is therefore checked
     against each newly acquired lease while it is still open, and a collision
-    releases everything and reports ``ACQUIRED`` with no lease, so the caller
+    releases everything and reports ``MARKER_COLLISION`` with no lease, so the caller
     refuses without writing into a lock file.
 
     Parameters
@@ -40,7 +59,7 @@ def acquire_all(
 
     Returns
     -------
-    tuple[LeaseStatus, list[Lease], bool]
+    Acquisition
         The outcome, the held leases, and whether the marker named a lease. A
         failed or colliding outcome holds none.
     """
@@ -50,16 +69,18 @@ def acquire_all(
             status, lease = registry.acquire_shared(unit, wait=wait)
             if status is not LeaseStatus.ACQUIRED or lease is None:
                 release_all(held)
-                return status, [], False
+                return Acquisition(status, [])
             if names_a_lease(marker, lease.descriptors):
                 lease.release()
                 release_all(held)
-                return LeaseStatus.ACQUIRED, [], True
+                return Acquisition(
+                    AcquisitionFailure.MARKER_COLLISION, [], collided=True
+                )
             held.append(lease)
     except BaseException:
         release_all(held)
         raise
-    return LeaseStatus.ACQUIRED, held, False
+    return Acquisition(LeaseStatus.ACQUIRED, held)
 
 
 def release_all(held: cabc.Sequence[Lease]) -> None:

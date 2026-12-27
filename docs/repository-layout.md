@@ -79,3 +79,9 @@ names; see
 
 Import provenance and validation conventions are recorded in the
 [Developers' guide](developers-guide.md#source-import).
+
+The supervised lease path uses `lease_custody.py` for process supervision,
+`custody_protocol.py` for offer translation, `custody_policy.py` for pure
+compatibility decisions, `custody_scope.py` for cgroup validation and
+`custody_fences.py` for durable registry interlocks. Kernel operations are
+provided by `custody_environment.py`.

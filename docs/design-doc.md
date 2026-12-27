@@ -1331,8 +1331,8 @@ A preview and a run record each group once, as `planned`, `completed`,
 records. An inventory lists each skipped entry or profile with a reason, so
 nothing skipped looks clean. Besides the access-time codes, the reasons are:
 
-- `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
-  `batch-group-cap`, `batch-hold-time`, and `cancelled`;
+- `active-build`, `lease-held`, `lease-custody-pending`, `lease-unknown`,
+  `whole-target-in-unit`, `batch-group-cap`, `batch-hold-time`, and `cancelled`;
 - `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`, and
   `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
@@ -1606,7 +1606,15 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 ## Supervised lease custody
 
 The
-[proposed supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#proposed-extension-for-supervised-writers)
+[ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
 separates process membership from registry ownership. The producer owns the
 locks and durable fence. The supervisor owns placement and launch gating. The
 cleaner still requires an exclusive lock and refuses linked locks.
+
+Custody compatibility decisions are pure functions in `custody_policy`.
+`custody_protocol` translates environment envelopes and arm packets.
+`CustodyEnvironment` supplies descriptor identity, persistence and scope reads.
+`CustodyProcess` supplies fork, session creation, inherited descriptor
+discovery and bounded diagnostics. The kernel adapters implement these ports.
+The custodian acknowledges execution only after persistence succeeds, then
+retains ownership until the original scope is empty.

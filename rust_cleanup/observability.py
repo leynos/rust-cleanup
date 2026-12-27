@@ -1,10 +1,6 @@
-"""Bounded, secret-safe telemetry records for rust-cleanup sweeps.
+"""Bounded, secret-safe JSON telemetry for cleanup sweeps.
 
-Records are single-line JSON documents with a fixed vocabulary, so journal
-output can be aggregated without leaking target paths, mount points, user
-names, command lines, environment values, or configuration contents. A field
-whose name or value falls outside that vocabulary is dropped with a warning
-rather than written.
+Fixed tokens exclude secrets. Unknown fields or values are dropped and warned.
 """
 
 import json
@@ -14,7 +10,11 @@ import secrets
 import sys
 import typing as typ
 
-from rust_cleanup.diagnostics import PROTECT_LEASE_HELD, PROTECT_LEASE_UNKNOWN
+from rust_cleanup.diagnostics import (
+    PROTECT_LEASE_CUSTODY_PENDING,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+)
 from rust_cleanup.render import LineFormatter
 
 if typ.TYPE_CHECKING:
@@ -66,6 +66,7 @@ _PROTECTION_COUNTERS = frozenset({
     "protected_active_build",
     "protected_changed",
     "protected_lease_held",
+    "protected_lease_custody_pending",
     "protected_lease_unknown",
     "protected_path_replaced",
 })
@@ -357,7 +358,8 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
     _DIAGNOSTICS_LOGGER.info(
         "rust-cleanup filesystem=%s usage=%.2f%%->%.2f%% previous=%s mode=%s "
         "cutoff=%ss scanned=%d protected=%d unknown-activity=%d eligible=%d "
-        "%s=%d failed=%d lease-held=%d lease-unknown=%d exit-watermark=%s",
+        "%s=%d failed=%d lease-held=%d lease-custody-pending=%d "
+        "lease-unknown=%d exit-watermark=%s",
         mount,
         diagnostics.usage_before,
         diagnostics.usage_after,
@@ -372,6 +374,7 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
         diagnostics.deleted,
         diagnostics.failed,
         diagnostics.protection_reasons.get(PROTECT_LEASE_HELD, 0),
+        diagnostics.protection_reasons.get(PROTECT_LEASE_CUSTODY_PENDING, 0),
         diagnostics.protection_reasons.get(PROTECT_LEASE_UNKNOWN, 0),
         exit_status,
     )
