@@ -169,6 +169,11 @@ under review, so the runner and its tests carry about 30% contingency.
   `--module`, and `make -n` showing that nothing from the environment reaches
   its command line. With the status dropped at the script's exit, the three
   cases that expect a non-zero status failed.
+- [x] (2026-12-27) Replayed onto main with the stack. Main's three properties
+  are listed in the inventory, so it now covers 64. Final gate run: `make fmt`,
+  `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
+  all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,105 passed,
+  513 skipped.
 
 ## Surprises & discoveries
 
@@ -557,7 +562,7 @@ whole-module run, before D15.
 
 `make verify-contracts` confirms 20 required claims over the six targets and
 rejects both controls, in about a minute on a loaded 32-core machine, and each
-claim confirms at all 24 environment sizes. The inventory covers all 61
+claim confirms at all 24 environment sizes. The inventory covers all 64
 generated properties and the one state machine, and a test keeps the properties
 complete. No production code changed and no production defect was found. The
 hosted workflow has not run: it can be dispatched only once it is on the
@@ -891,3 +896,5 @@ The property inventory and the classification of surviving mutants moved to
   CrossHair process per target (D15); limits raised (D14).
 - 2026-12-26: reopened for D19 to D21, replayed onto the roadmap 1.3.5 layer,
   and read against the final code.
+- 2026-12-27: replayed with the stack onto main; the gate run is under
+  `Progress`. No milestone changed.
