@@ -45,6 +45,7 @@ class World:
     build: BuildStatus = BuildStatus.FREE
     running: bool = False
     checked: Reason | None = None
+    later: Reason | None = None
     locks_current: bool = True
     seconds: float = 0.0
     inspect_seconds: float = 0.0
@@ -121,7 +122,8 @@ class World:
             """
             self.calls.append("revalidate")
             now[0] += self.seconds
-            return self.checked or group
+            again = self.calls.count("revalidate") > 1
+            return (self.later if again else self.checked) or group
 
         def remove(_checked: object, completed: list[PurePosixPath]) -> Reason | None:
             """List what is set as removed, then end as set.

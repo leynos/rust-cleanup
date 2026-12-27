@@ -173,19 +173,20 @@ fingerprint, so under the guard no admitted build reads one unseen.
 The attempt returns, with its record, what it stops: nothing, the profile, or
 the whole target. The batch (3.2.1) obeys it.
 
-| What happened                                               | Record      | Stops                 |
-| ----------------------------------------------------------- | ----------- | --------------------- |
-| guard `busy`, `unsupported`, or `unknown`                   | `preserved` | the profile           |
-| `revalidate` gives the group's own reason, locks current    | `preserved` | nothing               |
-| `revalidate` gives a mount, or the held locks have changed  | `preserved` | the profile           |
-| the target's identity, scope, evidence, or mount            | `preserved` | the target            |
-| the access-time class, asked afresh, is not usable          | `preserved` | the target            |
-| build inspection says active or uncertain                   | `preserved` | the target            |
-| a running program lies under the target                     | `preserved` | the target            |
-| step 9: checks and listing took too long, `batch-hold-time` | `preserved` | the profile           |
-| `remove_group` gives a reason and has removed nothing       | `preserved` | the profile           |
-| it gives a reason after a removal, `removal-failed` too     | `failed`    | the profile           |
-| an interrupt, `cancelled`; any other exception, the latter  | either      | the exception goes on |
+| What happened                                                   | Record      | Stops                 |
+| --------------------------------------------------------------- | ----------- | --------------------- |
+| guard `busy`, `unsupported`, or `unknown`                       | `preserved` | the profile           |
+| `revalidate` gives the group's own reason, locks current        | `preserved` | nothing               |
+| `revalidate` gives a mount, or the held locks have changed      | `preserved` | the profile           |
+| the target's identity, scope, evidence, or mount                | `preserved` | the target            |
+| the access-time class, asked afresh, is not usable              | `preserved` | the target            |
+| build inspection says active or uncertain                       | `preserved` | the target            |
+| a running program lies under the target                         | `preserved` | the target            |
+| step 9: checks and listing took too long, `batch-hold-time`     | `preserved` | the profile           |
+| the same, nothing removed, locks held, group still as checked   | `preserved` | nothing               |
+| `remove_group` otherwise gives a reason, having removed nothing | `preserved` | the profile           |
+| it gives a reason after a removal, `removal-failed` too         | `failed`    | the profile           |
+| an interrupt, `cancelled`; any other exception, the latter      | either      | the exception goes on |
 
 *Table 2: An exception out of the remover with nothing removed therefore gives
 `preserved` with `removal-failed`. A busy guard preserves at once; nothing
@@ -545,6 +546,17 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   ends its process group on every way out, and waits for the gate or for Cargo
   to exit, ten minutes at most, saying which and giving Cargo's output.
   `tests/test_held_process.py` holds that without Cargo.
+
+- 2026-12-27, the desk, on the review of 3.1.1: a group that the remover
+  refuses every time must not keep its profile from being cleaned past it, as
+  one wider than the descriptor limit would, the oldest being attempted first.
+  A refusal that removed nothing, with the held locks current and the group
+  listing as checked when asked again, now stops nothing. The desk proposed the
+  first two conditions; the journeyman added the third, so that a refusal that
+  found something changed still ends work in the profile, as A3 rules. Anything
+  after a removal stops the profile as before. This amends Q2.
+  `batch-hold-time` (Q3) has the same shape and is not changed: a group too
+  large to check in time, if oldest, still keeps its profile.
 
 ## Outcomes & retrospective
 

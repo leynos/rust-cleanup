@@ -359,6 +359,19 @@ Added 2026-12-26: the lock check cannot see a Cargo that took its locks before
 such a remover deleted the files. It goes on writing while the cleaner holds
 the new ones, so only process inspection can find it (design §11.6).
 
+Added 2026-12-27: the sentence above that a failed check ends work in that
+profile has one exception. A remover that refuses one group for good would then
+keep every younger group of the profile for ever. So a refusal ends work for
+that group only, when all of these hold:
+
+- nothing of the group has been removed;
+- every held lock is still the file at its name; and
+- listing the group again finds it as it was checked.
+
+Any other refusal ends work in the profile, as before. The groups that follow
+are checked in full, the processes among them, so what may be removed is
+unchanged.
+
 **Why not a stronger promise.** No check can exclude a process that takes no
 lock. After the locks are removed, such a build can open a listed output
 without changing its metadata; the member check passes, the file is unlinked,

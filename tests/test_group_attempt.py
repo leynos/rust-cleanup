@@ -192,10 +192,6 @@ def test_a_reason_from_the_second_listing(reason: str, tmp_path: Path) -> None:
 
 ENDINGS: dict[str, tuple[dict[str, typ.Any], tuple[object, ...]]] = {
     "removed": ({}, (State.COMPLETED, None, (FIRST, SECOND), Stops.NOTHING)),
-    "nothing-removed": (
-        {"removes": (), "ending": Reason.REVALIDATION_CHANGED},
-        _kept(Reason.REVALIDATION_CHANGED, Stops.PROFILE),
-    ),
     "changed-after-one": (
         {"removes": (FIRST,), "ending": Reason.REVALIDATION_CHANGED},
         _failed(Reason.REVALIDATION_CHANGED),
