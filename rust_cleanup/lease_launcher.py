@@ -1,8 +1,9 @@
 """Run managed workloads under process-lifetime shared leases.
 
 Resolve Cargo output units and acquire them in order before replacing the
-launcher with the workload. Legacy descriptors remain inheritable. Strict v1
-custody gates execution on a supervisor acknowledgement. Refusals exit 2 and
+launcher with the workload. Legacy descriptors remain inheritable. A trusted
+strict v1 adapter waits for custody acknowledgement before starting writers.
+Refusals exit 2 and
 name their class on ``--refusal-fd``. The optional unleased fallback is owned by
 :mod:`rust_cleanup.lease_unleased` and is unavailable to strict custody.
 """
@@ -365,9 +366,9 @@ def _execute(execution: _Execution) -> int:
         wait=execution.wait,
         marker=execution.channel.descriptor,
     )
-    if isinstance(acquisition.status, lease_batch.AcquisitionFailure):
+    if acquisition.outcome is lease_batch.AcquisitionOutcome.MARKER_COLLISION:
         return report_lease_collision(EXIT_REFUSED)
-    status, leases = acquisition.status, acquisition.leases
+    status, leases = LeaseStatus(acquisition.outcome.value), acquisition.leases
     if status is not LeaseStatus.ACQUIRED:
         refusal_class, message = _describe(status)
         if status is LeaseStatus.BUSY:

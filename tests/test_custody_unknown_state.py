@@ -1,6 +1,8 @@
 """Unknown scope readings keep the real custody fence in place."""
 
+import contextlib
 import dataclasses as dc
+import errno
 import fcntl
 import os
 import socket
@@ -51,14 +53,14 @@ def custody_state(tmp_path: Path) -> cabc.Iterator[_CustodyState]:
         lease.release()
 
 
-class _UnknownScopeScenario:
-    """Drive unknown observations while checking real lease resources."""
+class _ScopeReadScenario:
+    """Drive scope observations while checking real lease resources."""
 
     def __init__(self, state: _CustodyState, *, reporter_fails: bool) -> None:
         """Initialize scripted reads and diagnostic behaviour."""
         self.state = state
         self.reporter_fails = reporter_fails
-        self.readings = iter([
+        self.readings: cabc.Iterator[bytes | OSError] = iter([
             b"populated 1\n",
             b"unknown\n",
             b"unknown\n",
@@ -70,7 +72,7 @@ class _UnknownScopeScenario:
         self.event_identity = os.fstat(state.events)
 
     def _read_events(self, descriptor: int) -> bytes:
-        """Return the next population observation through the received fd.
+        """Return the next observation, propagating scripted read failures.
 
         Returns
         -------
@@ -78,7 +80,10 @@ class _UnknownScopeScenario:
             Next scripted population reading.
         """
         self.received_events.append(descriptor)
-        return next(self.readings)
+        reading = next(self.readings)
+        if isinstance(reading, OSError):
+            raise reading
+        return reading
 
     def _readlink(self, descriptor: int) -> Path:
         """Identify the original events descriptor as a cgroup events path.
@@ -141,6 +146,22 @@ class _UnknownScopeScenario:
             report=self._report,
         )
 
+    def watch(self) -> None:
+        """Drive the real arm receiver and custody lifecycle with owned rights."""
+        process = dc.replace(PROCESS, kernel=self.kernel(), report=self._report)
+        control, peer = socket.socketpair()
+        try:
+            with control, peer:
+                socket.send_fds(peer, [b"arm"], [self.state.events])
+                lease_custody._watch(
+                    control,
+                    self.state.registry.directory,
+                    self.state.lease.descriptors,
+                    process,
+                )
+        finally:
+            self.close_received_events()
+
     def close_received_events(self) -> None:
         """Close descriptor copies received over the arm socket."""
         for descriptor in set(self.received_events):
@@ -152,28 +173,48 @@ def test_unknown_population_preserves_fence_until_verified_empty(
     custody_state: _CustodyState, *, reporter_fails: bool
 ) -> None:
     """Unknown reads retain rights and fence until the empty reading."""
-    scenario = _UnknownScopeScenario(custody_state, reporter_fails=reporter_fails)
-    process = dc.replace(PROCESS, kernel=scenario.kernel(), report=scenario._report)
-    control, peer = socket.socketpair()
-    try:
-        with control, peer:
-            socket.send_fds(peer, [b"arm"], [custody_state.events])
-            lease_custody._watch(
-                control,
-                custody_state.registry.directory,
-                custody_state.lease.descriptors,
-                process,
-            )
-        assert scenario.sleep_count == 2, "both unknown states retain custody"
-        assert not tuple(custody_state.registry.directory.glob("*.pending")), (
-            "verified empty removes the fence"
-        )
-        custody_state.lease.release()
-        assert (
-            custody_state.registry.inspect(custody_state.unit) is LeaseStatus.ACQUIRED
-        ), "verified empty restores cleaner eligibility"
-        assert scenario.reports.count("scope-unknown") == 1, (
-            "unknown reporting is attempted once even when the reporter fails"
-        )
-    finally:
-        scenario.close_received_events()
+    scenario = _ScopeReadScenario(custody_state, reporter_fails=reporter_fails)
+    scenario.watch()
+    assert scenario.sleep_count == 2, "both unknown states retain custody"
+    assert not tuple(custody_state.registry.directory.glob("*.pending")), (
+        "verified empty removes the fence"
+    )
+    custody_state.lease.release()
+    assert custody_state.registry.inspect(custody_state.unit) is LeaseStatus.ACQUIRED, (
+        "verified empty restores cleaner eligibility"
+    )
+    assert scenario.reports.count("scope-unknown") == 1, (
+        "unknown reporting is attempted once even when the reporter fails"
+    )
+
+
+@pytest.mark.parametrize(
+    "error_number", [errno.ENODEV, errno.EIO, errno.EBADF, errno.EACCES]
+)
+def test_original_scope_read_errors_have_distinct_release_authority(
+    custody_state: _CustodyState, error_number: int
+) -> None:
+    """Only a removed original cgroup authorizes release on a read error."""
+    scenario = _ScopeReadScenario(custody_state, reporter_fails=False)
+    scenario.readings = iter([
+        b"populated 1\n",
+        OSError(error_number, os.strerror(error_number)),
+    ])
+    has_removed_scope = error_number == errno.ENODEV
+    expectation = (
+        contextlib.nullcontext()
+        if has_removed_scope
+        else pytest.raises(OSError, match=os.strerror(error_number))
+    )
+    with expectation:
+        scenario.watch()
+    pending = tuple(custody_state.registry.directory.glob("*.pending"))
+    assert bool(pending) is not has_removed_scope, "only ENODEV releases fences"
+    assert ("scope-empty" in scenario.reports) is has_removed_scope, (
+        "other failures cannot report established emptiness"
+    )
+    custody_state.lease.release()
+    expected = LeaseStatus.ACQUIRED if has_removed_scope else LeaseStatus.FENCED
+    assert custody_state.registry.inspect(custody_state.unit) is expected, (
+        "read failures preserve the cleaner interlock unless removal is proven"
+    )

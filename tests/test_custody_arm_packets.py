@@ -11,10 +11,11 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from custody_support import track_custody_process
 
 from rust_cleanup import lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
-from rust_cleanup.custody_process import PROCESS, CustodyProcess
+from rust_cleanup.custody_process import PROCESS
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
 
@@ -49,34 +50,6 @@ def _opened_events(
         mode = "r+b" if access == os.O_RDWR else "rb"
         streams.append(path.open(mode))
     return streams
-
-
-def _tracking_process(kernel: CustodyEnvironment) -> tuple[CustodyProcess, list[int]]:
-    """Return a real process adapter and a parent-side child PID receipt.
-
-    Returns
-    -------
-    tuple[CustodyProcess, list[int]]
-        Adapter and PIDs forked by its parent process.
-    """
-    child_pids: list[int] = []
-
-    def fork_and_record() -> int:
-        """Fork and retain the child's PID in the parent.
-
-        Returns
-        -------
-        int
-            Zero in the child or the child PID in the parent.
-        """
-        child = os.fork()
-        if child:
-            child_pids.append(child)
-        return child
-
-    return dc.replace(
-        PROCESS, kernel=kernel, fork=fork_and_record, report=lambda _: None
-    ), child_pids
 
 
 def _fixture_kernel(temporary: Path) -> CustodyEnvironment:
@@ -131,7 +104,9 @@ def _rejected_arm(
     _, lease = registry.acquire_shared(tree)
     assert lease is not None, "the fixture needs an offered lock"
     streams = _opened_events(tmp_path, filenames, contents, access)
-    process, child_pids = _tracking_process(_fixture_kernel(tmp_path))
+    process, child_pids = track_custody_process(
+        dc.replace(PROCESS, kernel=_fixture_kernel(tmp_path), report=lambda _: None)
+    )
     started = lease_custody.start_custodian(
         {}, registry.directory, lease.descriptors, process=process
     )
