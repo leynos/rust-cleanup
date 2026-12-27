@@ -1208,6 +1208,10 @@ The mount table is asked when a group is listed again, not between that and its
 unlinks. The remover asks again for the locks, links, other devices, and marks,
 but a bind mount of the same file system made in between is not seen.
 
+The locks are asked again before the group and before each link group of its
+fingerprint. A loss still visible then keeps what has not gone, the fingerprint
+among it; one between that question and the unlink is not seen.
+
 A group's link groups are checked whole before their first unlink. A rewrite
 between that check and the last unlink which restores size and modification
 time is not seen on the second and later names, and neither is a name outside

@@ -993,6 +993,9 @@ framework:
   locks are asked before the group and before each link group of the
   fingerprint, so no fingerprint entry is removed; outputs already listed and
   unchanged may still go. A file rebuilt since has another inode, and stays.)
+  (Narrowed 2026-12-27: "no fingerprint entry" holds for a loss still visible
+  when the locks are asked before a fingerprint link group; one between that
+  question and the unlink is not seen (A3).)
 
 ## Verification plan
 
