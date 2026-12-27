@@ -27,7 +27,6 @@ reports itself as incomplete rather than quietly shrinking the evidence.
 """
 
 import json
-import os
 import re
 import typing as typ
 
@@ -308,17 +307,30 @@ def _holds_session(session: Path, notices: ReadNotices) -> bool:
     bool
         Whether a documented cache file opens with the magic.
     """
-
-    def unread(path: Path) -> None:
-        """Pass on a failure to read, unless the session has no such file."""
-        if os.path.lexists(path):
-            notices.unread(path)
-
-    listed = notices._replace(unread=unread)
+    # Asked before reading, so that no failure of a read is passed over.
     return any(
-        read_prefix(session / name, len(INCREMENTAL_MAGIC), listed) == INCREMENTAL_MAGIC
+        read_prefix(session / name, len(INCREMENTAL_MAGIC), notices)
+        == INCREMENTAL_MAGIC
         for name in INCREMENTAL_CACHE_FILES
+        if _is_there(session / name)
     )
+
+
+def _is_there(path: Path) -> bool:
+    """Say whether there is a file to read, or whether that cannot be told.
+
+    Returns
+    -------
+    bool
+        ``False`` only where nothing has the name.
+    """
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        pass  # Cannot tell: the read is tried, and its failure reported.
+    return True
 
 
 def profile_families(profile: Path, *, notices: ReadNotices) -> frozenset[str]:
