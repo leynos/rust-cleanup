@@ -348,6 +348,8 @@ def assembled(
     collector: ArtefactCollector,
     classifier: MountLookup = WORKING,
     newest: float | None = 0.0,
+    *,
+    renewed: bool = False,
 ) -> TargetInventory:
     """Assemble a collector's target at the trees' time.
 
@@ -361,7 +363,7 @@ def assembled(
     inventory = TargetInventory(
         collector.target, newest, unavailable=PreservationReason.INVENTORY_UNAVAILABLE
     )
-    return inventories.assemble(inventory, collector, invocation)
+    return inventories.assemble(inventory, collector, invocation, renewed=renewed)
 
 
 def ten_days_on(target: Path, *, renewed: bool = False) -> TargetInventory:
@@ -376,7 +378,6 @@ def ten_days_on(target: Path, *, renewed: bool = False) -> TargetInventory:
     """
     collector = ArtefactCollector(target)
     inventory = inventory_target(target, collector)
-    collector.renewed = renewed
     later = time.time() + 10 * DAY_NS / 1e9
     invocation = inventories.Invocation(later, ArtefactPolicy(), WORKING)
-    return inventories.assemble(inventory, collector, invocation)
+    return inventories.assemble(inventory, collector, invocation, renewed=renewed)
