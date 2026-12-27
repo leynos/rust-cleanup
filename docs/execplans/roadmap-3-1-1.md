@@ -10,8 +10,9 @@ answered in the Decision log)
 
 Branch: `roadmap-3-1-1`, a layer of a stack. It was cut from `126efc9`, the
 head of `roadmap-2-1-2-m4-r2`, which holds the inventory, configuration, and
-groups this task consumes. It will be replayed: the exclusive boundary of this
-layer is `126efc9`.
+groups this task consumes. It has since been replayed onto the finished roadmap
+1.2.3, whose head is now the exclusive boundary of this layer; commit hashes in
+the dated entries below name the earlier history.
 
 Roadmap item: `3.1.1` in `docs/roadmap.md`.
 
