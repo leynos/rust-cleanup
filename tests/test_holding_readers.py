@@ -1,13 +1,17 @@
 """Asking what a tree holds changes nothing in it."""
 
-import errno
 import os
+import stat
 import typing as typ
 
 import pytest
+from ext4_support import requires_git
+from fallback_support import partial_target
+from git_repo_support import init_repository
 from removal_support import make_target, stop_after_two_moves
 
 from rust_cleanup.discovery import scan_target_dirs
+from rust_cleanup.fallback import OMIT_FALLBACK_UNREADABLE, fallback_check
 from rust_cleanup.holding import (
     HOLDING_PREFIX,
     MARKER_NAME,
@@ -37,11 +41,38 @@ def _arrange(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return target
 
 
-def test_a_marker_swapped_for_a_link_is_not_followed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _replace(marker: Path, kind: str, elsewhere: Path) -> None:
+    """Put something that is not the marker's file in the marker's place."""
+    marker.unlink()
+    match kind:
+        case "link":
+            marker.symlink_to(elsewhere)
+        case "fifo":
+            os.mkfifo(marker)  # No writer: a plain open of it would wait.
+        case _:
+            marker.mkdir()
+
+
+@requires_git
+@pytest.mark.parametrize(
+    ("swap", "declined"),
+    [
+        (None, None),
+        ("link", OMIT_FALLBACK_UNREADABLE),
+        ("fifo", OMIT_FALLBACK_UNREADABLE),
+        ("directory", OMIT_FALLBACK_UNREADABLE),
+    ],
+    ids=["left-alone", "link", "fifo", "directory"],
+)
+def test_a_marker_replaced_before_its_open_declines_the_target(
+    swap: str | None,
+    declined: str | None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Replaced between the look and the open: an error, and the target unread."""
-    holding = tmp_path / f"{HOLDING_PREFIX}left"
+    """Replaced between the look and the open, and a link is not followed."""
+    candidate = partial_target(init_repository(tmp_path / "repo"))
+    holding = candidate / "debug" / f"{HOLDING_PREFIX}left"
     holding.mkdir()
     marker = holding / MARKER_NAME
     marker.write_bytes(marker_text(holding))
@@ -50,7 +81,7 @@ def test_a_marker_swapped_for_a_link_is_not_followed(
     looked, opened, seen = type(marker).lstat, os.open, set()
 
     def swapping(path: Path) -> os.stat_result:
-        """Look, and then put a link where the marker was.
+        """Look, and then put something else where the marker was.
 
         Returns
         -------
@@ -58,12 +89,13 @@ def test_a_marker_swapped_for_a_link_is_not_followed(
             What was there.
         """
         found = looked(path)
-        if path == marker:
-            marker.unlink()
-            marker.symlink_to(elsewhere)
+        if swap is None or path != marker:
+            return found
+        if stat.S_ISREG(found.st_mode):
+            _replace(marker, swap, elsewhere)
         return found
 
-    def noting(path: Path, flags: int) -> int:
+    def noting(path: Path, flags: int, *rest: int, **named: int) -> int:
         """Open, and note which file it was.
 
         Returns
@@ -71,17 +103,16 @@ def test_a_marker_swapped_for_a_link_is_not_followed(
         int
             The descriptor.
         """
-        descriptor = opened(path, flags)
+        descriptor = opened(path, flags, *rest, **named)
         seen.add(os.fstat(descriptor).st_ino)
         return descriptor
 
     monkeypatch.setattr(type(marker), "lstat", swapping)
     monkeypatch.setattr(os, "open", noting)
 
-    with pytest.raises(OSError, match="symbolic link") as raised:
-        is_holding(holding)
+    found = fallback_check(candidate)
 
-    assert raised.value.errno == errno.ELOOP, raised.value
+    assert found == declined, found
     assert elsewhere.stat().st_ino not in seen, "the link's target was opened"
 
 
