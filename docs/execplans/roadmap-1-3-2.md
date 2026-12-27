@@ -110,6 +110,10 @@ lines.
   a time, in 455 s at a load of 10 to 17, none taking more than 10.7 s. Python
   3.14.10, CrossHair 0.0.118, Z3 5.5.0.0; status 0, last line `qualified`. This
   includes the claims of roadmap 1.3.1.
+- [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
+  main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
+  `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
+  on four workers (`PYTEST_XDIST_WORKERS=4`): 2,125 passed, 513 skipped.
 
 ## Surprises & discoveries
 
