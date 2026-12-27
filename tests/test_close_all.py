@@ -57,29 +57,35 @@ def _from_the_release(error: BaseException) -> bool:
     return traceback.tb_frame.f_code is lease_lock.close_all.__code__
 
 
-def _trial(delay: float) -> str:
+def _trial() -> str:
     """Release many descriptors while a signal is sent, and say what was left.
+
+    A signal sent while the last number is still open was pending with a close
+    to make, and is handled at that call's return: it arrived during the release.
 
     Returns
     -------
     str
-        ``reached`` when the release raised it with all closed, ``whole`` when
-        all closed or all stayed listed and open otherwise, else what split.
+        ``reached`` when such a signal was raised by the release with all closed,
+        ``whole`` when all closed or all stayed open otherwise, else what split.
     """
     descriptors = [os.dup(0) for _ in range(_DESCRIPTORS)]
-    numbers, go = list(descriptors), threading.Event()
-    main, surfaced = threading.get_ident(), False
+    numbers, ready = list(descriptors), threading.Event()
+    main, surfaced, during = threading.get_ident(), False, False
 
     def shoot() -> None:
-        """Send one interrupt, a little into the release."""
-        go.wait()
-        time.sleep(delay)
+        """Send one interrupt once the first number has gone."""
+        nonlocal during
+        ready.set()
+        while _open_of(numbers[:1]):
+            pass
         signal.pthread_kill(main, signal.SIGINT)
+        during = bool(_open_of(numbers[-1:]))
 
     sender = threading.Thread(target=shoot)
     try:
         sender.start()
-        go.set()
+        ready.wait()
         lease_lock.close_all(descriptors)
         sender.join()
         time.sleep(0.001)
@@ -90,7 +96,7 @@ def _trial(delay: float) -> str:
     if (left, listed) not in {(0, 0), (_DESCRIPTORS, _DESCRIPTORS)}:
         return f"split: {left} open, {listed} listed"
     lease_lock.close_all(descriptors)
-    return "reached" if surfaced and not left else "whole"
+    return "reached" if during and surfaced and not left else "whole"
 
 
 def _run_trials() -> tuple[int, list[str]]:
@@ -104,7 +110,7 @@ def _run_trials() -> tuple[int, list[str]]:
     signal.signal(signal.SIGINT, signal.default_int_handler)
     end, tried, seen = time.monotonic() + _BOUND, 0, collections.Counter[str]()
     while time.monotonic() < end and (tried < _TRIALS or seen["reached"] < _REACHED):
-        seen[_trial(tried % 100 * 1.2e-5)] += 1
+        seen[_trial()] += 1
         tried += 1
     return seen["reached"], sorted(set(seen) - {"reached", "whole"})
 
