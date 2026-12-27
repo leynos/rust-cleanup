@@ -18,7 +18,7 @@ from git_repo_support import init_repository
 from sweep_support import inert_sweep
 from test_fallback_noatime import _open_refusing
 
-from rust_cleanup import bounded_reads
+from rust_cleanup import bounded_reads, cargo_artefacts
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -99,3 +99,53 @@ def test_a_read_that_fails_is_reported_as_unread(
 
     assert bounded_reads.read_prefix(record, 16, notices) is None, "read"
     assert unread == [record], unread
+
+
+def test_a_cache_file_that_fails_and_then_goes_is_still_unread(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build that removes it after the failure does not hide the failure."""
+    session = tmp_path / "incremental" / "crate" / "s-session"
+    session.mkdir(parents=True)
+    cache = session / "dep-graph.bin"
+    cache.write_bytes(b"RSIC")
+    unread: list[Path] = []
+    notices = bounded_reads.ReadNotices(lambda: None, unread.append)
+
+    def removed(*_: object) -> bytes:
+        """Fail a read, and take the file away as a build would.
+
+        Raises
+        ------
+        OSError
+            Always.
+        """
+        cache.unlink()
+        msg = "cannot read"
+        raise OSError(msg)
+
+    monkeypatch.setattr(os, "read", removed)
+
+    found = cargo_artefacts.has_incremental_session(tmp_path, notices=notices)
+
+    assert not found, "a cache that cannot be read was taken as evidence"
+    assert unread == [cache], unread
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root searches any directory")
+def test_a_session_that_cannot_be_searched_is_unread(tmp_path: Path) -> None:
+    """Whether a cache file is there cannot be told, so it is not passed over."""
+    session = tmp_path / "incremental" / "crate" / "s-session"
+    session.mkdir(parents=True)
+    unread: list[Path] = []
+    notices = bounded_reads.ReadNotices(lambda: None, unread.append)
+    session.chmod(0o600)
+
+    try:
+        found = cargo_artefacts.has_incremental_session(tmp_path, notices=notices)
+    finally:
+        session.chmod(0o700)
+
+    assert not found, "a cache that cannot be read was taken as evidence"
+    names = [path.name for path in unread]
+    assert names == ["dep-graph.bin", "query-cache.bin"], names
