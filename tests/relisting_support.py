@@ -84,7 +84,7 @@ def planned(target: Path, judged: inventories.Invocation) -> tuple[ArtefactGroup
         found.newest_mtime,
         unavailable=PreservationReason.INVENTORY_UNAVAILABLE,
     )
-    return inventories.assemble(bare, collector, judged).groups
+    return inventories.assemble(bare, collector, judged, renewed=False).groups
 
 
 @contextlib.contextmanager
