@@ -8,7 +8,9 @@ be kept up to date as work proceeds.
 Status: COMPLETE
 
 Branch: `roadmap-1-2-3`, a layer of a stack over task 2.2.2. Its boundary is
-`7536ccc`, exclusive.
+`7536ccc`, exclusive. On 2026-12-27 the stack was replayed onto main; the
+boundary is now the head of the layer below, `roadmap-2-2-2`, and commit names
+in this plan are those of before that replay.
 
 Roadmap item: `1.2.3` in `docs/roadmap.md`.
 
