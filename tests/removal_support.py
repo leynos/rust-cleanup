@@ -10,8 +10,9 @@ from os import open as _real_open
 from pathlib import Path
 
 from rust_cleanup import CleanupError
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.filesystem import path_identity
-from rust_cleanup.holding import HOLDING_PREFIX
+from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.leftovers import LeftoverRequest
 from rust_cleanup.removal import delete_directory, delete_leftover
@@ -85,6 +86,25 @@ def held(target: Path) -> list[Path]:
         The entries.
     """
     return sorted(target.glob(f"{HOLDING_PREFIX}*"))
+
+
+def unrecognized_holdings(target: Path) -> list[Path]:
+    """Return the holding directories with content that nothing would recognize.
+
+    A stop while one is being made or removed can leave it without a complete
+    marker, but then it holds nothing else.
+
+    Returns
+    -------
+    list[pathlib.Path]
+        Those with content and no complete marker.
+    """
+    return [
+        holding
+        for holding in held(target)
+        if not is_holding(holding, unheeded)
+        and {path.name for path in holding.iterdir()} - {MARKER_NAME}
+    ]
 
 
 def assert_whole_or_absent(target: Path, before: set[str]) -> None:

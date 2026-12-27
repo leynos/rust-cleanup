@@ -17,6 +17,7 @@ from removal_support import (
 )
 
 from rust_cleanup import CleanupError
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.holding import MARKER_NAME, is_holding, marker_text
 from rust_cleanup.removal import delete_directory
 
@@ -56,7 +57,7 @@ def test_a_marker_written_in_pieces_is_completed(
     stop_at(target, monkeypatch, Fault(Killed(), frozenset({1}), steps=("rename",)))
 
     (holding,) = held(target)
-    assert is_holding(holding), "a short write is continued"
+    assert is_holding(holding, unheeded), "a short write is continued"
     assert (holding / MARKER_NAME).read_bytes() == marker_text(holding), "whole"
 
 

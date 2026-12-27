@@ -25,6 +25,7 @@ from removal_support import (
 from sweep_support import inert_sweep
 
 from rust_cleanup import CleanupError
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.removal import delete_directory
@@ -300,7 +301,7 @@ def test_a_failed_sync_after_the_deletions_keeps_the_marker(
         failing.install(patch)
         with pytest.raises(CleanupError, match="cannot sync"):
             delete_directory(target)
-    kept = [is_holding(holding) for holding in held(target)]
+    kept = [is_holding(holding, unheeded) for holding in held(target)]
     inert_sweep(tmp_path, tmp_path)
 
     assert kept == [True], "the marker was still there"
