@@ -686,9 +686,10 @@ the guard share them.
 
 `rust_cleanup.group_relisting.revalidate` lists a planned group again through
 the held profile and answers `CheckedGroup`, or why to keep it. It opens no
-file, so it renews no access time. Which of a group's directories date it is
-said once, by `artefact_manifest.group_shape`, for planning and for this
-listing.
+file, so it renews no access time. It takes the directories that date a group
+from `artefact_manifest.group_shape`; planning records them as it groups, and
+`tests/test_group_relisting.py` holds that an unchanged group is listed as
+planning listed it.
 
 ### Selection and pressure properties
 
