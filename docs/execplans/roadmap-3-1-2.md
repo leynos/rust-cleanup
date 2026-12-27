@@ -588,6 +588,11 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   and for the refusal tests, both asked for after the earlier figure of 1,115.
   The production limit stays 410.
 
+- 2026-12-27, journeyman, at the replay onto `b1ac266`: the second layer's
+  tests are 1,301 lines without the unlocked witness, against the 1,250
+  granted, taken under the 20% rule for test lines. Its production code and the
+  first layer's are 433 lines against 410; the lines are asked of the desk.
+
 ## Outcomes & retrospective
 
 2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
