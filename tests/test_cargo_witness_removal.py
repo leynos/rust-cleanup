@@ -53,6 +53,7 @@ def _eligible(row: dict, found: list) -> list:
     kept = [unit for unit in found if unit.kind not in recorded["preserved_kinds"]]
     unknown = [u.name for u in kept if u.kind not in recorded["eligible_kinds"]]
     assert not unknown, support.advice(row["cargo"])
+    assert kept, "no eligible unit: every loop over them would pass empty"
     return kept
 
 
@@ -114,24 +115,17 @@ def test_eligible_units_recover_with_all_outputs_lost(row: dict) -> None:
 def test_the_protocol_removes_every_eligible_unit_completely(
     row: dict, command: tuple[str, ...]
 ) -> None:
-    """The checks do not stop on the unit's own removal, and Cargo recovers."""
+    """Every file and directory of the unit goes, and Cargo recovers."""
     linked = False
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, command)
         profile = crate.profile()
         for unit in _eligible(row, found):
-            names = [str(path.relative_to(profile)) for path in unit.members]
-            with harness.held_unit(profile, profile, lock_names(profile)) as held:
-                members = {n: harness.identity(n, held.directory) for n in names}
-                linked |= len({m.inode for m in members.values()}) < len(members)
+            names, held_links = removal.remove_whole(profile, unit)
+            linked |= held_links
 
-                removed = harness.remove_members(
-                    held,
-                    members,
-                    fingerprint=str(unit.fingerprint.relative_to(profile)),
-                )
-
-            assert sorted(removed) == sorted(names), f"stopped in {unit.kind}"
+            assert names, unit.kind
+            assert not [n for n in names if (profile / n).exists()], unit.kind
             assert removal.builds(crate, command), unit.kind
 
     # The legacy build script unit holds a hard-linked pair: keep it covered.
@@ -166,26 +160,6 @@ def _remove_first(profile: Path, names: list[str], count: int, inside: str) -> N
             harness.remove_members(held, members, stop, fingerprint=inside)
 
     assert sum(not (profile / n).exists() for n in names) == count, "not that prefix"
-
-
-def _own_directories(profile: Path, unit: removal.Unit) -> list[Path]:
-    """List the directories only this unit uses, the deepest first.
-
-    A legacy unit owns the entry under a shared directory that holds a member;
-    a per-unit one owns its hash directory. Shared directories stay.
-
-    Returns
-    -------
-    list[Path]
-        Those that are still directories.
-    """
-    if unit.fingerprint.name == "fingerprint":
-        roots = {unit.fingerprint.parent}
-    else:
-        parts = [member.relative_to(profile).parts for member in unit.members]
-        roots = {profile / p[0] / p[1] for p in parts if len(p) > 2}
-    found = [d for r in roots for d in (r, *r.rglob("*")) if d.is_dir()]
-    return sorted(found, key=lambda d: (-len(d.parts), d))
 
 
 def _assert_recovered(
@@ -223,7 +197,7 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
                 gone += 1
                 removal.restore(crate, saved)
                 _remove_first(profile, names, len(names), inside)
-                directories = _own_directories(profile, unit)
+                directories = removal.own_directories(profile, unit)
                 assert directories, f"{unit.kind} has no directory to remove"
                 emptied = len(directories)
                 for directory in directories[:gone]:

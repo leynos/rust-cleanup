@@ -10,6 +10,9 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs cp to keep hard links.
 import typing as typ
 
+import removal_harness as harness
+from cargo_witness_profile import lock_names
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -141,6 +144,60 @@ def units(profile: Path) -> list[Unit]:
             members = tuple(sorted(_files(unit)))
             found.append(Unit(name, unit / "fingerprint", members))
     return found
+
+
+def own_directories(profile: Path, unit: Unit) -> list[Path]:
+    """List the directories only this unit uses, the deepest first.
+
+    A legacy unit owns each directory named for its hash under a shared one; a
+    per-unit one owns its hash directory. Shared directories stay.
+
+    Returns
+    -------
+    list[Path]
+        Those that are still directories.
+    """
+    if unit.fingerprint.name == "fingerprint":
+        roots = [unit.fingerprint.parent]
+    else:
+        unit_hash = unit.name.rsplit("-", 1)[1]
+        roots = [
+            entry
+            for container in (".fingerprint", "build", "deps", "native", ".")
+            for entry in (profile / container).glob(f"*-{unit_hash}*")
+        ]
+    found = {d for r in roots for d in (r, *r.rglob("*")) if d.is_dir()}
+    return sorted(found, key=lambda d: (-len(d.parts), d))
+
+
+def remove_whole(profile: Path, unit: Unit) -> tuple[set[str], bool]:
+    """Remove every file of one unit as the protocol does, then its directories.
+
+    Returns
+    -------
+    tuple[set[str], bool]
+        The files and directories that went, relative to the profile, and whether
+        the unit held a link group.
+
+    Raises
+    ------
+    RuntimeError
+        If the protocol stopped before the whole unit was gone.
+    """
+    names = [str(path.relative_to(profile)) for path in unit.members]
+    with harness.held_unit(profile, profile, lock_names(profile)) as held:
+        members = {n: harness.identity(n, held.directory) for n in names}
+        removed = harness.remove_members(
+            held, members, fingerprint=str(unit.fingerprint.relative_to(profile))
+        )
+    if sorted(removed) != sorted(names):
+        msg = f"stopped in {unit.kind}: removed {removed} of {names}"
+        raise RuntimeError(msg)
+    directories = own_directories(profile, unit)
+    for directory in directories:
+        directory.rmdir()
+    names += [str(directory.relative_to(profile)) for directory in directories]
+    return set(names), len({m.inode for m in members.values()}) < len(members)
 
 
 def builds(crate: Crate, command: tuple[str, ...] = BUILD) -> bool:
