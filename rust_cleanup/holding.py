@@ -37,13 +37,15 @@ def marker_text(holding: Path) -> bytes:
     return b"rust-cleanup holding directory v1\n" + os.fsencode(holding.name) + b"\n"
 
 
-def is_holding(path: Path) -> bool:
+def is_holding(path: Path, renewed: cabc.Callable[[], object] = unheeded) -> bool:
     """Return whether ``path`` is one of our holding directories.
 
     Parameters
     ----------
     path : pathlib.Path
         Entry to inspect. Links are never followed.
+    renewed : collections.abc.Callable[[], object], optional
+        Called if the marker needed a plain open; see :func:`open_read`.
 
     Returns
     -------
@@ -70,8 +72,10 @@ def is_holding(path: Path) -> bool:
             return False
         if not stat.S_ISREG(marker.lstat().st_mode):
             return False
-        # Our own file, so its time dates nothing: a refusal is not noted.
-        with os.fdopen(open_read(marker, unheeded), "rb") as stream:
+        # The marker dates nothing, but its time is a file's time in a target.
+        # The fallback survey passes its notice: it reads every directory of a
+        # target it admits, with a stored record or without.
+        with os.fdopen(open_read(marker, renewed), "rb") as stream:
             return stream.read(len(expected) + 1) == expected
     except FileNotFoundError, NotADirectoryError:
         return False
