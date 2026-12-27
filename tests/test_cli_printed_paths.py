@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-import half_full_disk
+import fixed_host
 import pytest
 from ext4_support import ext4_or_skip, requires_ext4
 from removal_support import make_target, stop_after_two_moves
@@ -30,12 +30,12 @@ NOT_UTF8 = os.fsdecode(b"a\xffb")
 
 
 def _command(
-    home: Path, *argv: str, encoding: str = "utf-8", half_full: bool = False
+    home: Path, *argv: str, encoding: str = "utf-8", fixed: bool = False
 ) -> subprocess.CompletedProcess[str]:
     """Run the command with a private home and a strict output encoding.
 
-    It is the console script, or with ``half_full`` the same entry point in a
-    child that takes the disk to be half full.
+    It is the console script, or with ``fixed`` the same entry point in a
+    child that is given the disk's usage and the process inspection.
 
     Returns
     -------
@@ -43,8 +43,8 @@ def _command(
         The finished process.
     """
     command = (
-        [sys.executable, "-P", "-c", half_full_disk.PROGRAM]
-        if half_full
+        [sys.executable, "-P", "-c", fixed_host.PROGRAM]
+        if fixed
         else [str(Path(sys.executable).parent / "rust-cleanup")]
     )
     environment = {"PATH": "/usr/bin:/bin", "HOME": str(home)}
@@ -86,7 +86,13 @@ def test_a_dry_run_shows_every_line_and_the_summary(
     _workspace(work / os.fsdecode(name))
     shown = in_utf8 if encoding == "utf-8" else in_utf8.replace("\u00e9", r"\xe9")
 
-    done = _command(tmp_path / "home", "--dry-run", str(work), encoding=encoding)
+    done = _command(
+        tmp_path / "home",
+        "--dry-run",
+        str(work),
+        encoding=encoding,
+        fixed=True,
+    )
 
     assert done.returncode == 0, done.stderr
     assert f": {work}/{shown}/target\n" in done.stdout, done.stdout
@@ -105,10 +111,11 @@ def test_a_real_run_still_reports_what_it_deleted(tmp_path: Path, kept: str) -> 
     if kept == "omitted":
         (work / NOT_UTF8 / "target").mkdir(parents=True)
 
-    done = _command(tmp_path / "home", "--verbose", str(work), half_full=True)
+    done = _command(tmp_path / "home", "--verbose", str(work), fixed=True)
 
-    assert not (doomed / "target").exists(), "the old target is deleted"
-    assert done.returncode == 0, done.stderr
+    said = f"{done.stdout}\n{done.stderr}"
+    assert not (doomed / "target").exists(), f"the old target is deleted: {said}"
+    assert done.returncode == 0, said
     assert "Deleted 1 of " in done.stdout, done.stdout
     assert (r"a\xffb/target" in done.stdout) is (kept != "plain"), done.stdout
 
@@ -124,7 +131,7 @@ def test_a_stopped_removal_is_named_and_so_is_its_failure(
     previewed = _command(tmp_path / "home", "--dry-run", str(work))
     (holding / "doc").chmod(0)
     try:
-        failed = _command(tmp_path / "home", str(work), half_full=True)
+        failed = _command(tmp_path / "home", str(work), fixed=True)
     finally:
         (holding / "doc").chmod(0o700)
 
