@@ -46,7 +46,7 @@ def strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
     return _inherit_selected(leases, strict=True)
 
 
-def legacy_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
+def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
     """Preserve every legacy lease descriptor for the workload.
 
     Returns
@@ -55,19 +55,6 @@ def legacy_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
         All rights, or None when a descriptor cannot be prepared.
     """
     return _inherit_selected(leases, strict=False)
-
-
-def inherited_descriptors(
-    leases: cabc.Sequence[Lease], *, strict: bool = False
-) -> tuple[int, ...] | None:
-    """Retain the original selection interface for existing callers.
-
-    Returns
-    -------
-    tuple[int, ...] | None
-        Prepared rights for the explicitly selected protocol.
-    """
-    return strict_descriptors(leases) if strict else legacy_descriptors(leases)
 
 
 def _inherit_selected(
