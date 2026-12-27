@@ -8,8 +8,10 @@ be kept up to date as work proceeds.
 Status: COMPLETE
 
 Branch: `roadmap-1-3-3`, created from `f68e5e9`. It is one layer of a stack of
-pull requests and is replayed later with `f68e5e9` as the excluded boundary, so
-its history stays linear and nothing is merged into it.
+pull requests, so its history stays linear and nothing is merged into it. On
+2026-12-27 it was replayed onto main, after the layer below (roadmap 1.2.2) was
+squashed there, with `f68e5e9` as the excluded boundary. Commit names below
+that describe earlier work are those of before the replay.
 
 ## Purpose / big picture
 
@@ -41,8 +43,9 @@ the current properties never draw. The cleaner's behaviour does not change.
 
 ## Tolerances (exception triggers)
 
-Count with `git diff --numstat f68e5e9..HEAD -- . ':(exclude)docs/execplans/'`.
-Net lines are additions minus deletions.
+Count with
+`git diff --numstat origin/main...HEAD -- . ':(exclude)docs/execplans/'`. Net
+lines are additions minus deletions.
 
 - Files: more than 11, stop and escalate.
 - Production code, configuration or lock file: any change, stop and escalate.
@@ -373,7 +376,8 @@ and `test` with `PYTEST_XDIST_WORKERS=4`.
 
 `make test` passes and includes the four new modules. For each row of the fault
 table the named property fails with a shrunk case. Every class label appears in
-the statistics. `git diff --name-only f68e5e9..HEAD -- rust_cleanup` is empty.
+the statistics. `git diff --name-only origin/main...HEAD -- rust_cleanup` is
+empty.
 
 ## Idempotence and recovery
 
