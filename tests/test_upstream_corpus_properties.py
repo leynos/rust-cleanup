@@ -144,7 +144,7 @@ def _boundary(age: int) -> list[Unit]:
     ]
 
 
-@settings(max_examples=60, deadline=None)
+@settings(max_examples=60)
 @given(tree=units(), now=st.integers(1_600_000_000, 2_000_000_000))
 @example(tree=_boundary(LIMIT - 1), now=NOW)
 @example(tree=_boundary(LIMIT), now=NOW)
@@ -165,7 +165,7 @@ def _replaced(tree: list[Unit], index: int, unit: Unit) -> list[Unit]:
     return [*tree[:index], unit, *tree[index + 1 :]]
 
 
-@settings(max_examples=60, deadline=None)
+@settings(max_examples=60)
 @given(
     tree=units(),
     pick=st.tuples(st.integers(0, 2), st.integers(0, 2), st.booleans()),
@@ -189,7 +189,7 @@ def test_a_newer_file_never_adds_a_unit(
     assert _select(newer, NOW) <= _select(tree, NOW), "a newer time added a unit"
 
 
-@settings(max_examples=40, deadline=None)
+@settings(max_examples=40)
 @given(tree=units(OLD), age=st.integers(0, LIMIT - 1))
 @example(tree=_boundary(LIMIT), age=LIMIT - 1)
 def test_a_fresh_own_directory_keeps_the_unit(tree: list[Unit], age: int) -> None:

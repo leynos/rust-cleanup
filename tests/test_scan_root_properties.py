@@ -125,7 +125,7 @@ def _select(home: Path, paths: cabc.Sequence[Path]) -> RootSelection:
 )
 @example(declared=[_Declaration(("ab",)), _Declaration(("a",))])
 @given(declared=_declarations())
-@settings(max_examples=100, deadline=None)
+@settings(max_examples=100)
 def test_selection_accounts_for_every_declaration_in_first_declared_order(
     declared: list[_Declaration],
 ) -> None:
@@ -183,7 +183,7 @@ def test_selection_accounts_for_every_declaration_in_first_declared_order(
     )
 )
 @given(extension=_extensions())
-@settings(max_examples=100, deadline=None)
+@settings(max_examples=100)
 def test_repeats_and_descendants_declared_later_change_no_root(
     extension: tuple[list[_Declaration], list[_Declaration]],
 ) -> None:

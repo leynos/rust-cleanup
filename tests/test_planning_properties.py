@@ -114,7 +114,7 @@ def _plan(case: _Case, targets: list[TargetCandidate]) -> FilesystemPlan:
 
 @example(case=_WITNESS)
 @given(case=_cases())
-@settings(max_examples=300, deadline=None)
+@settings(max_examples=300)
 def test_a_plan_holds_exactly_the_stale_targets_in_a_total_order(
     case: _Case,
 ) -> None:
@@ -157,7 +157,7 @@ def test_a_plan_holds_exactly_the_stale_targets_in_a_total_order(
 
 @example(reordering=(_WITNESS, _WITNESS.targets[::-1]))
 @given(reordering=_reorderings())
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=200)
 def test_the_order_targets_arrive_in_does_not_change_the_plan(
     reordering: tuple[_Case, list[TargetCandidate]],
 ) -> None:
