@@ -273,6 +273,27 @@ def _reports(patch: pytest.MonkeyPatch, *, flags: int, device: int) -> None:
     patch.setattr(os, "fstat", lambda _: status)
 
 
+def test_two_mounts_alike_but_for_their_id_are_classed_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One device and one set of flags do not give two mounts one class."""
+    for name in ("one", "two"):
+        (tmp_path / name).mkdir()
+    merged = b"37 1 8:1 / /merged rw,relatime - overlay overlay rw\n"
+    _relatime(monkeypatch, tmp_path, _line(36, b"/srv") + merged)
+    _reports(monkeypatch, flags=os.ST_RELATIME, device=1)
+    ids = iter([36, 37])
+    monkeypatch.setattr(atime_mounts, "mount_id", lambda _: next(ids))
+    classifier = atime_mounts.MountClassifier()
+
+    first = classifier.classify(tmp_path / "one")
+    assert first == (AtimeClass.COALESCED, None), "the first mount's class"
+    assert classifier.classify(tmp_path / "two") == (
+        AtimeClass.UNAVAILABLE,
+        "atime-overlay",
+    ), "one mount was given another's class"
+
+
 @pytest.mark.parametrize(
     "change",
     [
