@@ -24,6 +24,9 @@ from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.reclaim import BuildStatus, LeaseStatus
 
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
 LIMIT = 3
 # Why a target's state withholds its unit, the strongest first.
 WHY = {
@@ -59,7 +62,9 @@ def _groups(where: Where) -> tuple:
     )
 
 
-def _planner(states: dict[Path, str], walk: typ.Callable) -> planning.Planner:
+def _planner(
+    states: dict[Path, str], walk: cabc.Callable[..., TargetInventory]
+) -> planning.Planner:
     """Make the whole-target planner, its ports answering from ``states``.
 
     Returns
