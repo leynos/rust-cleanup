@@ -4,10 +4,12 @@ The custodian reads through the original descriptor to avoid recycled paths.
 The injected environment isolates cgroup identity and population checks.
 """
 
+import contextlib
 import errno
 import os
 
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_policy import ScopePopulation
 
 
 def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
@@ -53,12 +55,43 @@ def _scope(events: int, kernel: CustodyEnvironment = KERNEL) -> bool:
     )
 
 
-def _wait_for_empty(events: int, kernel: CustodyEnvironment = KERNEL) -> None:
-    """Keep the lease fence until the original cgroup reports empty.
+def read_population(
+    events: int, kernel: CustodyEnvironment = KERNEL
+) -> ScopePopulation:
+    """Name unknown observations separately from known live work.
 
-    Examples
-    --------
-    A populated scope is polled until the descriptor reports ``populated 0``.
+    Unrecognized records map to ``UNKNOWN``. Kernel read errors propagate
+    without establishing emptiness or authorizing fence removal.
+
+    Returns
+    -------
+    ScopePopulation
+        The original handle's current population observation.
     """
-    while _populated(events, kernel) is not False:
+    return {
+        None: ScopePopulation.UNKNOWN,
+        True: ScopePopulation.POPULATED,
+        False: ScopePopulation.EMPTY,
+    }[_populated(events, kernel)]
+
+
+def _wait_for_empty(events: int, kernel: CustodyEnvironment = KERNEL) -> None:
+    """Retain custody on unknown observations and wait for verified emptiness.
+
+    Unknown state is reported once per custody wait. Neither an unreadable
+    population nor a populated scope authorizes removal of persistent links.
+    """
+    has_reported_unknown = False
+    while True:
+        match read_population(events, kernel):
+            case ScopePopulation.EMPTY:
+                return
+            case ScopePopulation.UNKNOWN:
+                if not has_reported_unknown:
+                    # Diagnostic transport failure must not end custody.
+                    with contextlib.suppress(OSError):
+                        kernel.report("scope-unknown")
+                    has_reported_unknown = True
+            case ScopePopulation.POPULATED:
+                pass
         kernel.sleep(0.1)

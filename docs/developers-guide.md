@@ -839,7 +839,7 @@ session creation, inherited descriptor inspection and diagnostics. Kernel
 failures preserve the fence and emit bounded syslog categories without paths or
 descriptor numbers.
 
-`lease_handoff.strict_descriptors` retains exactly one inheritable descriptor
+`lease_handoff.prepare_strict_descriptors` prepares one inheritable descriptor
 per device and inode. Other aliases become close-on-exec. Acquisition may
 publish a synced advisory sidecar before taking a lock. Its failure callback
 describes publication failure while lock safety remains independent. Inspection
@@ -853,8 +853,12 @@ creates disposable units and a local pool. It checks ordinary completion and
 verified custodian plus supervisor loss, then removes only its own pending
 links after its writer exits.
 
-Strict execution calls `strict_descriptors`. Legacy execution keeps the
-pre-existing `inherited_descriptors(leases)` interface. `start_custodian`
+Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
+`prepare_inherited_descriptors`. Both names identify changes to descriptor
+inheritability. The public `strict_descriptors` and `inherited_descriptors`
+names remain compatibility entry points and perform the same preparation. The
+preparation callables bind a positional-only policy, so a caller cannot
+override the selected mode through a keyword argument. `start_custodian`
 validates once and reports a `CustodianStart` endpoint or bounded failure.
 Protocol constants and envelope translation belong to `custody_protocol`.
 `lease_batch.acquire_all` returns a named `Acquisition` whose marker collision
@@ -880,3 +884,10 @@ and custodian-start command for embedded callers and tests. The execution
 record carries that command into the strict path. `_run_strict` and
 `_run_legacy` own their separate startup responsibilities. Unknown scope state
 continues to retain custody until emptiness can be established.
+
+`lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
+interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
+and `EMPTY`. Unknown records preserve custody and pending links until the
+original scope reports verified emptiness. The custodian attempts one bounded
+`scope-unknown` diagnostic per wait, and diagnostic transport failure does not
+end that wait.

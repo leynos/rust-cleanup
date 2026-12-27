@@ -1264,6 +1264,11 @@ all associated scopes and writers have ended. Remove only the reviewed pending
 link, never its lock. Legacy process-lifetime leases remain the default for
 participating processes.
 
+An unrecognized scope population record keeps custody and pending links in
+place until the original scope reports verified emptiness. The custodian
+attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
+leaves custody intact.
+
 A `lease-custody-pending` protection reason means that persistent custody links
 prevent reclamation. It can describe an active custodian or a link left after
 custodian loss. Inspect the private lease registry for `.pending` links. Match
