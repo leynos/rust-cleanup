@@ -9,6 +9,7 @@ from unittest import mock
 
 import group_removal_support as removal
 import pytest
+from attempt_support import marked
 from profile_guard_support import REQUIRED, before_call, held_guard, moved_away, tree
 
 from rust_cleanup.artefact_vocabulary import FileType
@@ -140,12 +141,7 @@ def test_a_profile_that_cannot_be_read_keeps_it_all(
     assert answer == (reason, []), answer
 
 
-def _marked(profile: Path) -> None:
-    """Make the profile a target of its own."""
-    (profile / ".rustc_info.json").touch()
-
-
-@pytest.mark.parametrize("change", [_marked, moved_away])
+@pytest.mark.parametrize("change", [marked, moved_away])
 def test_a_change_above_the_members_keeps_them_all(
     profile: Path, change: cabc.Callable[[Path], None]
 ) -> None:

@@ -368,6 +368,19 @@ program, for Cargo holds none while they run. The limits of the guard are
 listed in
 [design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol).
 
+Added 2026-12-27: the sentence above that a failed check ends work in that
+profile has one exception. A remover that refuses one group for good would then
+keep every younger group of the profile for ever. So a refusal ends work for
+that group only, when all of these hold:
+
+- nothing of the group has been removed;
+- every held lock is still the file at its name; and
+- listing the group again finds it as it was checked.
+
+Any other refusal ends work in the profile, as before. The groups that follow
+are checked in full, the processes among them, so what may be removed is
+unchanged.
+
 **Why not a stronger promise.** No check can exclude a process that takes no
 lock. After the locks are removed, such a build can open a listed output
 without changing its metadata; the member check passes, the file is unlinked,
@@ -496,21 +509,27 @@ file, says nothing for a profile with no uplifted output, as one built only by
 A separate build directory is still not discovered or cleaned: its own profiles
 lack `.cargo-lock`.
 
-### A6: a profile with a running program is preserved
+### A6: a target with a running program is preserved
 
-Dated 2026-12-26. This amendment adds a veto to those under
-[Profile mutation guard](#profile-mutation-guard) above. A guard stops Cargo,
-not what Cargo started: `cargo test` releases its locks before the test
+Dated 2026-12-26, and amended 2026-12-27. This amendment adds a veto to those
+under [Profile mutation guard](#profile-mutation-guard) above. A guard stops
+Cargo, not what Cargo started: `cargo test` releases its locks before the test
 binaries run. Witnesses on every certified row
 (`tests/test_cargo_witness_running.py`) show that a test binary whose files are
 removed under it can no longer start itself again, or open its library by path.
 
-> A profile below which a running process's executable lies is preserved, with
-> the active-build reason. The executable counts after its file is unlinked.
+> No profile of a target below which a running process's executable lies is
+> touched: its groups are preserved, with the active-build reason. The
+> executable counts after its file is unlinked.
+
+The whole target is asked about, not the group's profile: a build for a triple
+runs its build script from `debug` while it writes `<triple>/debug`. So a
+long-running program from any profile keeps every profile of its target.
 
 The check, `runs_within` in `rust_cleanup/running_programs.py`, takes any
-directory, so that whole-target removal can use it too. Nothing calls it yet.
-Roadmap 3.1.2 is to call it under the guard, before a group is removed.
+directory, so that whole-target removal can use it too. The group attempt of
+roadmap 3.1.2 calls it under the guard, before a group is removed; no command
+reaches that attempt yet.
 
 It answers yes when the process table cannot be listed, the directory cannot be
 resolved, or looking at a process fails unexpectedly. The kernel refuses the
@@ -530,6 +549,7 @@ nothing is lost, only kept. The check misses:
 - a process that the process table does not show, as another user's is under
   `hidepid=2` (`invisible`) or `hidepid=4` (`ptraceable`);
 - a process in another mount namespace, which shows its own path;
+- a program run through a bind mount, which shows another path;
 - a process whose first thread has exited while others run;
 - a program started after the check, since `exec` takes no lock;
 - a script, or a program elsewhere, that only reads or loads files here; and
