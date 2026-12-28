@@ -471,3 +471,58 @@ join. Keep its original scope-inode witness. M4 remains open until that
 separate installed boundary and its negative controls complete. Retain the
 historical consumer pin and keep newer #114 source changes outside this
 receipt's claims.
+
+## Revision 2: carry the repaired current producer
+
+The original producer has advanced through separate #140 and #125 without
+rewriting its history. The candidate #125 head is `39fce73d`, runtime
+`e81018ff`, with a new repaired source/wheel companion receipt. The core
+combined branch remains at `cb70631c`, runtime `3a581210`. Do not transfer the
+producer-only acceptance to this combined binary. Its latest exact-candidate
+assessments and the present plan challenge must clear before integration.
+
+- [ ] M2r. Forward-merge the frozen #125 candidate, preserving both histories.
+- [ ] M3r. Reconcile every generated property row and repeat the combined
+  matrix, sole-veto controls, bounded contracts and ordered local gates.
+- [ ] M4r. Qualify this exact combined checkout and installed wheel against the
+  matched private consumer, with source/runtime/wheel refusal controls and
+  independently verified retirement. Repeat applicable installed compatibility
+  and Cargo rebuild boundaries; leave unavailable native lanes blocked.
+
+Use the existing arm receiver, diagnostic boundary, close-failure properties
+and receipt from #125 rather than reimplementing them. Retain this branch's
+stronger `lease_inspection.exclusive_status` call after actual flock
+acquisition. It requires the held descriptor and live registry name to identify
+the same owned regular inode with positive links before fence classification. A
+busy holder, missing/replaced name, symlink, unavailable metadata or pending
+fence must still preserve the unit. Do not replace that call with the
+producer-only hard-link count check. The existing moved-name, metadata,
+same-inode-link and independent reacquisition regressions must remain red
+against the prior defective code.
+
+Resolve conflicts by responsibility: keep combined group/pressure paths and
+stronger guard logic; adopt producer-owned custody/diagnostic/receiver changes,
+original witness and their focused controls. Retain both developer-guide
+additions and exact historical receipts. New producer property rows must enter
+the central verification inventory, including their bounded synthetic histories
+and distinct real-descriptor witnesses. No new port or abstraction is expected.
+If one becomes necessary, sweep existing helpers and record its scope first.
+
+Before mutation save the clean head, frozen incoming head and source identities
+in leased evidence. Perform a no-commit merge, inspect every conflict and
+production delta, then run focused custody/guard and property/inventory suites.
+Repeat all eight ordered gates, bounded predicate searches and the actual
+matrix commands from the existing receipts. Negative controls must prove the
+stronger guard survives; a successful producer-only run cannot substitute.
+Commit and push only validated milestones. Do not repeatedly move descendants
+while this layer is under repair; restack bottom-up after a stable
+qualification.
+
+M4r uses disposable owned trees and the established private Python-writer
+consumer harness. Keep the original scope descriptor, identity, writer and
+cold-control assertions. Label preflight acquisition separately from the
+sweep's own held guard. No native host-pool grant, detached writer or scheduled
+service claim follows. The global native retirement contract remains blocked as
+documented in #142; it is not authorization to attach the private supervisor to
+the host compiler pool. Native gates need actual admission and resource floors.
+Do not publish, repin, install globally or deploy this candidate.
