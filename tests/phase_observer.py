@@ -12,6 +12,7 @@ import typing as typ
 from pathlib import Path
 
 from matrix_contract import require
+from reclamation_effects import key_of
 from sweep_events import place
 
 from rust_cleanup import active_build, activity, artefact_preview, group_batch
@@ -37,7 +38,8 @@ def group_key(group: ArtefactGroup) -> Key:
     tuple[str, ...]
         For example, equal hashes in different targets still have different keys.
     """
-    return str(group.target), str(group.profile), group.layout.value, group.hash
+    target, profile, layout, unit_hash = key_of(group)
+    return str(target), str(profile), layout.value, unit_hash
 
 
 @dataclasses.dataclass(slots=True)
@@ -51,6 +53,7 @@ class Observer:
     listings: collections.Counter = dataclasses.field(
         default_factory=collections.Counter
     )
+    placed: collections.Counter = dataclasses.field(default_factory=collections.Counter)
     groups: list[Key] = dataclasses.field(default_factory=list)
     unplaced: list[str] = dataclasses.field(default_factory=list)
     phase: tuple[str, Key] = ("planning", ())
@@ -90,8 +93,34 @@ class Observer:
         path = Path(named)
         if path == self.processes:
             self.listings["processes", ""] += 1
+            if (self.mode, self.phase[0]) != ("drop-audit", "group"):
+                self.placed[*self.phase, "processes"] += 1
         elif path.is_relative_to(self.root):
             self.listings["target", path.relative_to(self.root).as_posix()] += 1
+            self.placed[*self.phase, "target"] += 1
+
+    def placement(self) -> dict:
+        """Project actual audit intent by phase and complete group identity.
+
+        Returns
+        -------
+        dict
+            Opening enumeration remains separate from each group's enumeration.
+        """
+        return {
+            "opening_process": self.placed["planning", (), "processes"],
+            "group_process": [
+                self.placed["group", key, "processes"] for key in self.groups
+            ],
+            "inventory_targets": {
+                Path(key[0]).relative_to(self.root).as_posix(): value
+                for (phase, key, domain), value in self.placed.items()
+                if (phase, domain) == ("inventory", "target")
+            },
+            "group_targets": [
+                self.placed["group", key, "target"] for key in self.groups
+            ],
+        }
 
     @contextlib.contextmanager
     def during(self, phase: str, key: Key) -> cabc.Generator[None]:

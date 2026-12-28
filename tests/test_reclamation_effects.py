@@ -39,7 +39,24 @@ def _group(root: Path, layout: GroupLayout) -> ArtefactGroup:
     target = root / "target"
     planning.write_unit(target, layout)
     (group,) = planning.planned(target, planning.invocation())
+    assert group.entries == len(ORDER[layout]), (
+        "the handwritten complete member count differs"
+    )
     return group
+
+
+def completed_record(record: object, layout: GroupLayout) -> GroupDisposition:
+    """Require a real complete record with the handwritten member sequence.
+
+    Returns
+    -------
+    GroupDisposition
+        The original result, for example after a complete owned fixture removal.
+    """
+    assert isinstance(record, GroupDisposition), record
+    assert record.state is GroupState.COMPLETED, record
+    assert tuple(map(str, record.completed_members)) == ORDER[layout], record
+    return record
 
 
 def _run(
@@ -47,7 +64,7 @@ def _run(
     effects: Effects,
     home: Path,
     *,
-    fault: tuple[int, BaseException] | None = None,
+    fault: tuple[int, BaseException] | tuple[int, BaseException, bool] | None = None,
 ) -> list[object]:
     """Retain the outer lease and independently rule out leaked holders.
 
@@ -64,7 +81,7 @@ def _run(
         with lease, effects.group(group), pytest.MonkeyPatch.context() as patch:
             effects.watch(patch)
             if fault is not None:
-                failing(patch, fault[0], fault[1], after=False)
+                failing(patch, fault[0], fault[1], after=len(fault) == 3 and fault[2])
             attempt(
                 group, reached, Disturbed(remove_for_real=True, kept=effects.record)
             )
@@ -97,13 +114,9 @@ def test_completed_effects_match_the_physical_complement(
     """Confirmed members, disposition and remaining names agree independently."""
     group = _group(tmp_path, layout)
     before = _everything(group.target)
-    effects = Effects(clock=itertools.count(0, 100).__next__)
+    effects = Effects(clock=itertools.count(0, 100).__next__, limit=len(before))
     (record,) = _run(group, effects, tmp_path / "home")
-    assert isinstance(record, GroupDisposition), record
-    assert record.state is GroupState.COMPLETED, record
-    assert tuple(map(str, record.completed_members)) == ORDER[layout], (
-        "the disposition must retain the witnessed removal order"
-    )
+    completed_record(record, layout)
     _prefix(group, before, effects, ORDER[layout])
     assert effects.first_file is not None, "a real file went"
     assert effects.first_group is not None, "a real completed group was delivered"
@@ -122,7 +135,7 @@ def test_failed_unlinks_never_count_as_completed_groups(
     step %= len(ORDER[layout])
     group = _group(tmp_path, layout)
     before = _everything(group.target)
-    effects = Effects()
+    effects = Effects(limit=len(_everything(group.target)))
     (record,) = _run(
         group,
         effects,
@@ -146,7 +159,7 @@ def test_cancellation_keeps_exception_identity_and_only_confirmed_effects(
     """An interrupt's speculative last member cannot become a completed group."""
     group = _group(tmp_path, layout)
     before = _everything(group.target)
-    effects = Effects()
+    effects = Effects(limit=len(_everything(group.target)))
     cancelled = KeyboardInterrupt("directed cancellation")
     with pytest.raises(KeyboardInterrupt) as caught:
         _run(group, effects, tmp_path / "home", fault=(1, cancelled))
@@ -163,7 +176,7 @@ def test_no_op_return_and_completion_record_cannot_qualify(
     """A lying remover and terminal record fail the independent name probes."""
     group = _group(tmp_path, layout)
     before = _everything(group.target)
-    effects = Effects()
+    effects = Effects(limit=len(_everything(group.target)))
     monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
     _run(group, effects, tmp_path / "home")
     assert _everything(group.target) == before, "the seeded remover did nothing"
@@ -181,15 +194,24 @@ def test_whole_completion_needs_the_real_name_to_disappear(tmp_path: Path) -> No
     target = tmp_path / "target"
     target.mkdir()
     (target / "output").write_bytes(b"owned")
-    false = Effects()
+    false = Effects(limit=2)
     false.whole(target, succeeded=True)
     assert false.first_whole is None, (
         "a false deleter success cannot establish completion time"
     )
     with pytest.raises(ValueError, match="uncertain reclamation"):
         false.require_consistent()
-    actual = Effects()
-    actual.whole(target, succeeded=delete_directory(target))
+    actual = Effects(limit=2)
+    registry = LeaseRegistry(tmp_path / "leases")
+    status, lease = registry.try_exclusive(target)
+    assert status is LeaseStatus.ACQUIRED, status
+    assert lease is not None, status
+    with lease:
+        actual.whole(target, succeeded=delete_directory(target))
+    status, again = registry.try_exclusive(target)
+    assert status is LeaseStatus.ACQUIRED, status
+    assert again is not None, status
+    again.release()
     assert not target.exists(), "the positive control must physically remove the target"
     assert actual.first_whole is not None, (
         "a real completed whole removal must supply its time"
@@ -202,7 +224,7 @@ def test_terminal_only_and_cross_identity_records_do_not_supply_completion(
 ) -> None:
     """Equal hashes in different targets or grammars cannot share observations."""
     group = _group(tmp_path, GroupLayout.LEGACY)
-    effects = Effects()
+    effects = Effects(limit=len(_everything(group.target)))
     with effects.group(group):
         for other in (
             group,
@@ -232,27 +254,33 @@ def test_prior_absence_or_replacement_cannot_be_attributed_to_this_remover(
 ) -> None:
     """The expected inode must still occupy its name before the observed call."""
     group = _group(tmp_path, GroupLayout.LEGACY)
-    effects = Effects()
+    effects = Effects(limit=len(_everything(group.target)))
     monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
-    with planning.guarded(group) as held:
-        listing = group_relisting.relist(held, group, frozenset())
-        member = next(
-            m
-            for m in listing.members
-            if m.relative_path == ORDER[GroupLayout.LEGACY][0]
-        )
-        path = group.target / member.relative_path
-        original = path.with_name(path.name + ".old")
-        path.rename(original)
-        if replacement:
-            path.write_bytes(b"replacement")
-        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            with effects.group(group):
-                effects.watch(monkeypatch)
-                group_removal._take(os.unlink, (parent, path.name), member, [])
-        finally:
-            os.close(parent)
+    status, lease = LeaseRegistry(tmp_path / "leases").try_exclusive(group.target)
+    assert status is LeaseStatus.ACQUIRED, status
+    assert lease is not None, status
+    try:
+        with lease, planning.guarded(group) as held:
+            listing = group_relisting.relist(held, group, frozenset())
+            member = next(
+                m
+                for m in listing.members
+                if m.relative_path == ORDER[GroupLayout.LEGACY][0]
+            )
+            path = group.target / member.relative_path
+            original = path.with_name(path.name + ".old")
+            path.rename(original)
+            if replacement:
+                path.write_bytes(b"replacement")
+            parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                with effects.group(group):
+                    effects.watch(monkeypatch)
+                    group_removal._take(os.unlink, (parent, path.name), member, [])
+            finally:
+                os.close(parent)
+    finally:
+        released_guards(tmp_path, group.target)
     assert original.read_bytes() == b"x", "the prior inode must survive"
     assert effects.first_file is None, (
         "prior absence or replacement cannot supply unlink timing"
@@ -271,7 +299,7 @@ def test_survivor_changes_invalidate_an_otherwise_completed_receipt(
     """Correct removal counts cannot hide changed contents or a replaced lock."""
     group = _group(tmp_path, GroupLayout.LEGACY)
     before = _everything(group.target)
-    effects = Effects()
+    effects = Effects(limit=len(_everything(group.target)))
     _run(group, effects, tmp_path / "home")
     lock = group.target / "debug/.cargo-lock"
     if changed == "bytes":

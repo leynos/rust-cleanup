@@ -94,6 +94,7 @@ class Case:
                 "quiet",
                 "cached",
                 "drop",
+                "drop-audit",
                 "no-process",
                 "cancel-observer",
                 "cancel-attempt",
@@ -268,6 +269,7 @@ class Case:
             },
             "snapshots": _counts(self.observer, "snapshot"),
             "process_listings": self.observer.listings["processes", ""],
+            "placement": self.observer.placement(),
             "target_listings": {
                 path: count
                 for (kind, path), count in self.observer.listings.items()

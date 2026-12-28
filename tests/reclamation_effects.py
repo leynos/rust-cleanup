@@ -29,6 +29,17 @@ if typ.TYPE_CHECKING:
 type GroupKey = tuple[Path, PurePosixPath, GroupLayout, str]
 
 
+def key_of(group: ArtefactGroup) -> GroupKey:
+    """Keep targets, profiles, grammars and hashes distinct in test observations.
+
+    Returns
+    -------
+    GroupKey
+        For example, one hash in two targets produces two observation keys.
+    """
+    return group.target, group.profile, group.layout, group.hash
+
+
 @dataclasses.dataclass(slots=True)
 class Effects:
     """Bounded, source-only confirmations from one disposable invocation.
@@ -46,6 +57,8 @@ class Effects:
     confirmed: dict[GroupKey, list[PurePosixPath]] = dataclasses.field(
         default_factory=dict
     )
+    expected: dict[GroupKey, int] = dataclasses.field(default_factory=dict)
+    delivered: set[GroupKey] = dataclasses.field(default_factory=set)
     uncertain: collections.Counter[str] = dataclasses.field(
         default_factory=collections.Counter
     )
@@ -84,7 +97,7 @@ class Effects:
         --------
         A second target with the same profile and hash gets a different key.
         """
-        key = (group.target, group.profile, group.layout, group.hash)
+        key = key_of(group)
         if self.active is not None or key in self.confirmed:
             message = "duplicate or nested group observation"
             raise ValueError(message)
@@ -92,6 +105,7 @@ class Effects:
             message = "group observation budget exhausted"
             raise ValueError(message)
         self.confirmed[key] = []
+        self.expected[key] = group.entries
         self.active = key
         try:
             yield
@@ -113,11 +127,25 @@ class Effects:
         ) -> None:
             """Observe only after the original removal returns normally."""
             is_original = self._original(place, member)
-            original(remove, place, member, completed)
+            try:
+                original(remove, place, member, completed)
+            except BaseException:
+                if is_original:
+                    self._interrupted(place)
+                raise
             if is_original:
                 self._member(place, member)
 
         patch.setattr(group_removal, "_take", take)
+
+    def _interrupted(self, place: tuple[int, str]) -> None:
+        """Retain uncertainty if an interrupted call may already have acted."""
+        try:
+            os.stat(place[1], dir_fd=place[0], follow_symlinks=False)
+        except FileNotFoundError:
+            self.uncertain["member-call-interrupted"] += 1
+        except OSError:
+            self.uncertain["member-inspection"] += 1
 
     def _original(self, place: tuple[int, str], member: Member) -> bool:
         """Require the expected inode before attributing any later absence.
@@ -178,22 +206,42 @@ class Effects:
             self.uncertain[f"{kind}-still-present"] += 1
         return False
 
+    def _register_delivery(self, key: GroupKey) -> bool:
+        """Accept at most one terminal record per key inside the declared bound.
+
+        Returns
+        -------
+        bool
+            False also after overflow, which makes the whole receipt uncertain.
+        """
+        if key in self.delivered:
+            self.uncertain["duplicate-delivery"] += 1
+            return False
+        if len(self.delivered) >= self.limit:
+            self.uncertain["terminal-budget"] += 1
+            return False
+        self.delivered.add(key)
+        return True
+
     def record(self, record: GroupDisposition) -> None:
         """Observe a delivered terminal record, before any later usage reread.
 
         A completion with no independently confirmed prefix cannot establish
         completed-group time. Failed and preserved dispositions never do so.
         """
+        key = key_of(record.group)
+        if not self._register_delivery(key):
+            return
         if record.state is not GroupState.COMPLETED:
             return
-        key = (
-            record.group.target,
-            record.group.profile,
-            record.group.layout,
-            record.group.hash,
-        )
         observed = self.confirmed.get(key)
-        if not observed or tuple(observed) != record.completed_members:
+        if not observed:
+            self.uncertain["completed-without-prefix"] += 1
+            return
+        if (
+            len(observed) != self.expected.get(key)
+            or tuple(observed) != record.completed_members
+        ):
             self.uncertain["completed-without-prefix"] += 1
             return
         if self.first_group is None:

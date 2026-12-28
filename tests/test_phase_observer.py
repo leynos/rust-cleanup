@@ -95,6 +95,12 @@ def _attributed(seen: dict) -> None:
     assert seen["group_entry_reads"][0] == 0, seen
     assert seen["group_entry_reads"][1] > 0, seen
     assert seen["guards_released"], seen
+    placed = seen["placement"]
+    assert placed["opening_process"] == 1, placed
+    assert placed["group_process"] == [1, 1], placed
+    assert set(placed["inventory_targets"]) == {"first/target", "last/target"}, placed
+    assert all(value > 0 for value in placed["inventory_targets"].values()), placed
+    assert all(value > 0 for value in placed["group_targets"]), placed
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))
@@ -138,7 +144,7 @@ def test_observation_adds_no_target_listing(
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))
-@pytest.mark.parametrize("mode", ["cached", "drop"])
+@pytest.mark.parametrize("mode", ["cached", "drop", "drop-audit"])
 def test_actual_cached_or_dropped_work_fails_its_acceptance_assertion(
     tmp_path: Path, layout: GroupLayout, mode: str
 ) -> None:
@@ -148,7 +154,7 @@ def test_actual_cached_or_dropped_work_fails_its_acceptance_assertion(
     message = "newly busy" if mode == "cached" else None
     with pytest.raises(AssertionError, match=message):
         check(seen)
-    if mode == "drop":
+    if mode != "cached":
         _protected(seen)
 
 

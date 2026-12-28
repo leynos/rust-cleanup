@@ -21,8 +21,9 @@ The contained-writer producer and native admission route are independent work.
 
 - [x] Reconcile the existing inventory, process, attempt and effect observers.
 - [x] Commit and publish this planning checkpoint; obtain a design challenge.
-- [ ] M1c. Implement scoped observation and meaningful failure controls.
-- [ ] Run ordered gates and publish the implementation milestone.
+- [x] M1c. Implement scoped observation and meaningful failure controls.
+- [x] Run ordered gates; publish the implementation milestone after final
+      checks.
 - [ ] Reconcile exact candidate assessments, required checks and formal review.
 
 ## Context and architectural fit
@@ -222,3 +223,37 @@ bounded source rows, source digests and the child-isolation failure control.
 Publish this validated source checkpoint with its marker. The final milestone
 still requires carrying the predecessor repair, repeating integration gates and
 obtaining exact-candidate assessments; the PR remains draft.
+
+Carry predecessor `c87db38e` after its repaired source gates pass. Preserve
+both index entries, both developer-guide additions and all three narrow
+duplication exceptions. Reuse its full typed `key_of` identity in the phase
+observer rather than inventing another tuple boundary. Repeat the bounded rows
+and full source gates on this exact joined candidate. Its runtime remains the
+combined source from this stack, distinct from the independently repaired
+custody producer.
+
+The joined source passed all eight gates with 3,901 tests, 810 explicit skips
+and eleven snapshots. Subsequent inspection found that the independent audit
+series had aggregate counts but lacked the plan's phase placement. Add bounded
+independent audit counters keyed by phase and full group identity, covering
+opening process enumeration, each group process enumeration, inventory target
+listings and group target listings. A dropped phase-audit control must fail the
+attribution assertion even while aggregate listings and physical protection
+remain correct. All 20 focused cases and lint pass after this strengthening;
+these are preliminary results until the stable predecessor repair is carried
+and the final source gates run. No production predicate changes.
+
+The stable predecessor repair is now `1d079f0d`, including its independent
+profile-release checks. Preserve the resolved candidate as a leased patch and
+Git tree before replacing the pending merge with that exact parent. Apply its
+five-file delta to the preserved candidate without rewriting published history.
+Sixteen bounded replay rows retain the new dropped phase-audit control. Repeat
+focused and all ordered gates on this final parent join.
+
+The final parent join passed all eight ordered local gates: 3,903 tests, 810
+explicit optional/native skips and eleven snapshots. All sixteen replay rows,
+twenty focused cases and four source digests are retained in the receipt. Only
+this progress and gate receipt update follow the source run; repeat formatting,
+Markdown/spelling and Nixie, and verify the source digests before publishing
+the M1c milestone. Exact-candidate completeness, proof and hosted checks remain
+outstanding. The whole 4.2.2 programme remains open.

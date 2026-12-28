@@ -1,0 +1,74 @@
+{
+  "controls": [
+    "Partial prefix cannot qualify, whether or not failed delivery was first observed.",
+    "Duplicate terminal delivery invalidates a previously positive receipt.",
+    "Each target, profile, layout and hash distinction is challenged with a real confirmed full removal.",
+    "Group, member and terminal storage budgets are explicit and exercised.",
+    "Real os.unlink of an owned directory emits audit intent then fails in the kernel; independent real file unlink confirms one positive effect.",
+    "Whole deletion holds the real outer lease and independently acquires it afterwards.",
+    "Original cancellation object escapes before or after the real unlink; post-effect interruption remains uncertain.",
+    "Unavailable post-unlink metadata cannot supply positive file or group confirmation.",
+    "Audit and substitution fixtures independently check profile and outer-lease release in finally."
+  ],
+  "focused": {
+    "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_reclamation_effects.py tests/test_reclamation_delivery.py tests/test_effect_audit.py",
+    "log_sha256": "a889b57be582798387b327e12b2fab09a799b254f424f1841488e3f17fb53073",
+    "passed": 32
+  },
+  "full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "passed": 3883,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "0725e39fd72a2f9f86647c250394b6c98e96ced4081ab3012f25b0231f212bc1"
+  },
+  "limits": [
+    "Test-only directed and generated disposable fixtures, not native Cargo or installed-command qualification.",
+    "Complete cardinality is the frozen group entry count, independently checked against the handwritten fixture order.",
+    "A legitimate production completion retaining a non-empty owned directory can have an inconclusive observer row; production semantics remain unchanged.",
+    "No freed-byte or universal filesystem-race claim.",
+    "Additional observer metadata probes require separate on/off resource measurement."
+  ],
+  "negative_reference": {
+    "failed": 8,
+    "file": "tests/reclamation_effects.py",
+    "log_sha256": "195accb803b56f7117f0a943e47e0414cee571fa73743d5d80395098db8b6ced",
+    "passed": 7,
+    "scope": "Expanded delivery controls before the additional terminal-storage budget case; original observer only was temporarily restored and current bytes reinstated in finally."
+  },
+  "previous_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "c87db38ede7dbcfb5afd67ddf6dd9137baf82230",
+    "passed": 3883,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "96435798776c1e0a71de134151ddf2feb9640acd690180704eff02154f5bcde1"
+  },
+  "reference": "1fd68e5b0f1f2d9688846eea5cd9d8b2be578773",
+  "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+  "source_sha256": {
+    "tests/audit_effect_probe.py": "5be2779e6624522b7bf4098a358a67ae11f9d05be9a75c714651ed414a13de01",
+    "tests/reclamation_effects.py": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
+    "tests/test_effect_audit.py": "9827703e081d4aa40c7cbcb200ff1c448bd79113cdd246091abc6328920ac809",
+    "tests/test_reclamation_delivery.py": "d7ff7872538b8da2086e45703084296dec2f87652df57193eefef2ad510cdd4f",
+    "tests/test_reclamation_effects.py": "39bb69d783070d36a3548d762f78bfabf838ae284218a16caa9ff7c021f27d17"
+  }
+}

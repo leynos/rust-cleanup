@@ -22,6 +22,7 @@ join. Its installed qualification is continuing separately.
 - [x] Commit planning checkpoint `a92e1441` after documentation gates.
 - [x] M1b. Implement and qualify confirmed-effect observation.
 - [x] Raise dependent draft #139 at `063acf18`.
+- [x] R1. Complete reviewer-driven observer repair and its ordered gates.
 - [ ] Reconcile the integrated head's checks, assessments and formal review.
 
 On 28 December, carry the predecessor's counter repair after its two bounded
@@ -128,3 +129,77 @@ The integrated source gates passed 3,865 tests and eleven snapshots. A
 duplicate blank line stopped the Markdown gate; the documentation-only repair
 passed formatting, Markdown/spelling and Nixie. Repeat the complete ordered
 gate run on this final recorded plan before the milestone push.
+
+## Revision 2: repair observer qualification findings
+
+Completeness response `8154369600` identifies four genuine gaps before this
+slice can qualify. Completion must require the original group's full expected
+member count, not any matching non-empty prefix; every delivered terminal
+record must be accounted once, including failed/preserved records, and a second
+delivery must invalidate the receipt. Keep expected counts captured at
+observation entry, independently checked against the handwritten fixture order
+and physical complement. Test a failed prefix followed by forged completion, an
+otherwise complete duplicate, and each full identity component against a
+genuine confirmed prefix.
+
+Bind each fixture's explicit observation budget to its declared physical entry
+count. Test group-budget refusal before an attempt and member-budget exhaustion
+after actual removals: uncertain observations block publication but never
+change the production result. Add a child-only audit test using the historical
+Tally. A real failing unlink must emit audit intent while supplying no
+confirmed removal; an injected Python failure before os.unlink is insufficient.
+Use an owned directory with os.unlink for that kernel refusal, and retain a
+separate actual file-unlink positive control. Hold the real outer lease for the
+whole-target deletion control and independently reacquire it afterwards.
+
+Implement these repairs under the existing test-only architecture, preserving
+production runtime and original cancellation identity. Run the defective
+prefix/duplicate/identity controls first, then the repaired focused suite and
+all eight ordered gates before the milestone push. Renew exact-head
+completeness and proof assessments afterwards. This repair does not complete
+the wider programme or transfer old installed/native evidence.
+
+Proof response `8154491515` additionally requires cancellation after a removal
+has acted and unavailable confirmation metadata. The observer now retains
+uncertainty on those boundaries without replacing the original exception. For
+these qualification rows a complete expected entry count is required; a
+legitimate production completion that retains a non-empty owned directory may
+therefore have an inconclusive observation. This conservative publication rule
+does not change production completion semantics or directory removal.
+
+The repaired focused suite passes 32 cases. The original observer fails eight
+expanded regression controls and passes seven others; the current observer was
+restored exactly afterwards. The later terminal-storage budget control is
+additional. The [receipt](../design/confirmed-effect-observer-2026-12-28.json)
+binds the frozen source files and bounded controls. Repeat all eight gates
+before publishing the repair milestone.
+
+R1 passed all eight ordered local gates: 3,883 tests, 810 explicit optional or
+native skips and eleven snapshots. The audit positive control explicitly
+selects the handwritten first output, keeping fingerprint metadata untouched.
+Only this progress and gate receipt change after the complete source run;
+repeat documentation gates and verify source identity before the milestone
+push. Exact-head completeness, proof and formal review remain outstanding.
+
+## Revision 3: independently verify fixture guard release
+
+Completeness response `8155882356` and proof response `8155922331` accept the
+bounded R1 repairs but identify two missing independent release checks. The
+audit child and the prior-absence/replacement fixture must reacquire the outer
+lease and each profile lock after their original contexts exit. Put these
+checks in finally paths so an assertion or cancellation cannot skip them.
+Retain the original real kernel-refusal and replacement controls. This adds no
+production behaviour or broader concurrency claim.
+
+The repaired focused suite passes all 32 cases. The ordered source gates pass
+3,883 tests with 810 explicit optional or native skips and eleven snapshots. A
+local editing mistake replaced this plan with test-source text before the
+Markdown gate; that gate rejected it. Restore the committed plan and append
+this revision, retaining the rejected text in leased evidence. Repeat the
+ordered gates on the restored candidate before publishing the R2 milestone.
+
+R2 passed all eight ordered local gates on the restored candidate: 3,883 tests,
+810 explicit optional/native skips and eleven snapshots. Its five recorded
+source digests match the completed source run. Repeat documentation gates on
+this progress and receipt update, then publish and renew the two exact-head
+assessments. The whole concurrency roadmap remains open.
