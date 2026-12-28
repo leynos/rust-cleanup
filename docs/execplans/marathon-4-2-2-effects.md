@@ -227,3 +227,18 @@ thresholds or observer acceptance rule. Commit this plan before implementing;
 run focused controls and all ordered gates, then renew affected assessments.
 The current assessment conversations remain pending until substantive replies;
 do not duplicate them or request formal review while draft.
+
+R3 passes all 37 focused cases, including the two generated properties. Six
+planted observer defects each fail a targeted control: a removed false-result
+guard, pre-call and post-call link following, missing duplicate refusal,
+missing terminal bound and missing full-cardinality requirement. Restore exact
+observer bytes afterwards. The post-call control uses a dangling owned link; a
+link with an existing referent cannot distinguish the two metadata probes.
+
+The duplication gate identified repeated direct-fixture admission. The shared
+`held_first_output` helper now composes the established lease, profile guard,
+listing and independently checked retirement for both substitution boundaries.
+No existing helper supplied that complete fixture scope. Its documented reuse
+is confined to these tests. Module docstrings explain their callers and roles.
+The focused suite passes after this refactor; repeat the complete ordered gates
+before publishing R3. Runtime and observer rules remain unchanged.

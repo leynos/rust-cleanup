@@ -1752,3 +1752,9 @@ universal filesystem race freedom or qualify a managed Cargo admission path.
 The [observer repair receipt](design/confirmed-effect-observer-2026-12-28.json)
 records source identities and the failing-reference controls. Its child-only
 audit probe uses a real kernel refusal, separately from pre-call Python faults.
+
+The effect tests share `test_reclamation_effects.held_first_output` for direct
+name-substitution controls. It composes the existing real outer lease, profile
+guard and relisting helper, opens the handwritten first output's parent and
+independently checks release in finally. Its scope is these test fixtures;
+production and ordinary full-group attempts continue using their existing ports.

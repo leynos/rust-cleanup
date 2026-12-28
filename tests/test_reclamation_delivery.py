@@ -1,4 +1,9 @@
-"""A confirmed prefix is not a complete, uniquely delivered group."""
+"""Challenge complete and unique delivery of observed reclamation outcomes.
+
+Use reclamation_effects with the real removal fixtures from
+test_reclamation_effects to distinguish full confirmation from forged prefixes,
+duplicate terminals, crossed identities and exhausted observation budgets.
+"""
 
 import dataclasses
 import os

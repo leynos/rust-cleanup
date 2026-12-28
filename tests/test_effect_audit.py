@@ -1,4 +1,9 @@
-"""Permanent audit observation is confined to a bounded disposable child."""
+"""Qualify the effect observer against actual kernel syscall outcomes.
+
+Launch audit_effect_probe.py in a bounded child because its permanent audit
+hook cannot be removed. Require audit intent without confirmation on refusal,
+a real positive unlink and independently released fixture guards.
+"""
 
 import json
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - owned bounded probe.

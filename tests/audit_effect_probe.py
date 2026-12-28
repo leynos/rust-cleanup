@@ -1,4 +1,10 @@
-"""Observe real audit intent before a kernel refusal in one disposable child."""
+"""Observe audit intent and confirmed effects in a disposable child.
+
+Called by test_effect_audit.py with an owned fixture directory and Cargo layout,
+this probe installs an irreversible audit hook, exercises a kernel refusal and
+real output unlink through reclamation_effects, then emits one JSON receipt.
+The hook dies with the child; real guard-release checks precede success.
+"""
 
 import dataclasses
 import json
