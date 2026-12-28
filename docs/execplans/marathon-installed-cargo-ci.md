@@ -5,9 +5,9 @@
 Repeat the existing seventeen installed Cargo recovery cases against the
 current combined producer without running native compilers on the shared
 managed host. This is the installed acceptance repeat required by #136 M4r and
-roadmap3.2.3, not a new cleaner or a replacement for managed concurrency4.2.2.
-The branch starts at #136 `e25fbf8c`, runtime `c46dbe31`. Its immediate PR
-target remains #136 until that predecessor merges. Preserve the existing
+roadmap 3.2.3, not a new cleaner or a replacement for managed concurrency
+4.2.2. The branch starts at #136 `e25fbf8c`, runtime `c46dbe31`. Its immediate
+PR target remains #136 until that predecessor merges. Preserve the existing
 installed cases, corruption controls, whole-target compatibility and all
 production semantics.
 
@@ -59,10 +59,10 @@ There is no existing committed installer/controller for this complete lane. The
 new runner composes these established verification ports only. It does not
 become an application module, add a production dependency, change packaging or
 introduce another command-execution abstraction. Use Cyclopts, pathlib, the
-existing Cuprum catalogue/checked-run conventions and Python3.14. The scripting
-guide's older3.13 statement yields to the repository baseline. Keep every
-module below400lines. Tests live in top-level tests. Add no Verus or proof-only
-duplicate of production predicates.
+existing Cuprum catalogue/checked-run conventions and Python 3.14. The
+scripting guide's older3.13 statement yields to the repository baseline. Keep
+every module below 400lines. Tests live in top-level tests. Add no Verus or
+proof-only duplicate of production predicates.
 
 ## Proof sketch and acceptance
 
@@ -78,18 +78,18 @@ A successful native receipt requires the expected seventeen distinct BDD cases,
 no failures/errors/skips and the existing actual output/removal/rebuild
 assertions. Preserve the corruption controls and semantic diagnostics.
 Provision all five pinned toolchains used by that existing matrix, including
-real1.99.1 and1.100.1, before disabling automatic installation for execution.
+real 1.99.1 and1.100.1, before disabling automatic installation for execution.
 Run one pytest process without xdist and one native command at a time. Keep
 source-only and installed results distinct. A skip or unexecuted lane is
 blocked, not green.
 
 Admission is one explicitly labelled unmanaged serial lane on a fresh isolated
 hosted runner. Before native work, confirm the existing unmanaged-host survey,
-minimum12GiB available and less-than99-percent usage boundary, stage ownership,
-mode and mount. Never delete preinstalled software or other output to make the
-floor pass. If the runner lacks space or a required filesystem property, retain
-that failure and report the unsupported lane. No host token or capacity survey
-is used as evidence of admission.
+minimum12 GiB available and less-than 99-percent usage boundary, stage
+ownership, mode and mount. Never delete preinstalled software or other output
+to make the floor pass. If the runner lacks space or a required filesystem
+property, retain that failure and report the unsupported lane. No host token or
+capacity survey is used as evidence of admission.
 
 The created wheel/venv, native targets and build directories stay in the owning
 checkout's `build/` tree. Noncommitted logs, receipts, JUnit and working
@@ -177,3 +177,127 @@ that an unmanaged hosted build qualifies Buildlimits. Resolve substantive
 findings before execution. Maintain exact head/base, plan revision, gates,
 review outcomes, limitations and next eligible task in the leased marathon
 ledger. This PR remains dependent on #136 until ordinary stack integration.
+
+## Revision 2: precise execution and evidence contract
+
+Design response `8159595743` accepts the separate evidence boundary and
+requires eleven concrete repairs before implementation. Apply the following
+contract. This is the reviewed implementation plan, not a claim that a lane
+executed.
+
+### Candidate, workflow and build inputs
+
+The pull-request workflow explicitly selects its current head SHA; dispatch
+requires an explicit full commit. Record event, workflow ref and revision,
+repository/PR/base/head, checked-out commit and runtime, run ID and attempt.
+The trusted workflow is the repository workflow evaluated by GitHub for that
+run; its revision may differ from the selected candidate and remains separate.
+Check the live PR head before and after qualification using the normal scoped
+workflow credential. Do not pass that credential to build or test commands. A
+moved head fails freshness. Dispatch has no implied current-PR claim.
+
+A receipt qualifies only its exact tested commit. A later documentation commit
+may preserve that receipt but cannot include itself retrospectively. Changes
+after a tested head require the applicable new lane; path-filter silence is
+unqualified, not green. Include all relevant runtime, build configuration,
+lock, runner and installed-harness paths in the pull-request trigger.
+
+Export committed inputs with Git into the owning stage, rejecting unexpected
+archive members and links, and build from that export. This excludes ignored
+and generated working-tree inputs. Bind the committed tree, pyproject, lock and
+README hashes, exported inputs, built wheel, installed runtime/interpreter and
+console-script pins. The existing verifier compares source and installed files;
+add the committed/exported-input check rather than treating clean status as
+proof of completeness. Reverify the subject after all cases.
+
+### Admission and independently expected results
+
+The independent expected set is exactly fifteen workspace cases: host, custom
+and triple for each of 1.96.0,1.97.1,1.98.1,1.99.1,1.100.1; plus the two
+check-only cases for 1.99.1 and1.100.1. Name their actual BDD terminal
+identities. Require exactly one passed terminal record for each, a zero pytest
+exit and matching complete JUnit totals. Reject any extra, missing, duplicate,
+skipped, xfailed, failed, setup-error or teardown-error record. Collection is a
+separate observation and cannot define that expected set.
+
+Inspect prohibited inherited environment before any pytest fixture can remove
+it, including each of the three Cargo directory overrides in
+`isolation_support.py`. Reject inherited pytest options/plugins that could
+change selection, skip the lane or move temporary output. Keep the existing
+unmanaged port unchanged. Establish fresh hosted placement from workflow/run
+identity plus actual host survey, not a PATH-only absence or caller flag.
+Refuse a managed device/helper/configuration or insufficient space before
+toolchain lookup, `rustc -vV` or any native command. Record the actual mount
+and resources. Do not sanitize a managed host into this lane.
+
+Provision the five exact toolchains in a separate workflow step, then disable
+automatic installation and execute offline. Recheck the12 GiB/99-percent disk
+boundary after provisioning and before every existing case. Record observed
+Cargo/rustc/rustdoc versions, full commits, digests, host standard library and
+rustup provenance. The existing port independently pins Cargo versions and
+commit prefixes. Adjacent rustc/rustdoc versions, hosts and observed digests
+are verified, but are not an independently maintained rustc-commit allowlist.
+Keep that trust boundary explicit.
+
+### Bounds, output and failure states
+
+The hosted job has a 210-minute ceiling. Native pytest has a 180-minute
+ceiling, covering seventeen existing 600-second cases and finalization margin.
+Existing per-command115-second and per-case600-second limits remain. One native
+command and one pytest worker run at a time. Keep setup/finalization/upload
+outside the native deadline and reserve at least ten minutes for evidence
+publication. The old receipt records at least 160 Cargo commands; do not
+assume17 tests means 17 compiler invocations.
+
+Use an owned private pytest base inside the stage and validate its original
+identity before pytest may clear it. Include autouse XDG fixture output in that
+owned base. Build inputs, wheels, venvs, native output and pytest temporary
+files stay under the checkout's build stage. Put noncommitted evidence and
+download working data in the expiring scratch task. Provisioned toolchains and
+their normal installer cache retain their explicit isolated-runner tool
+locations; do not delete or repurpose other installations.
+
+Bound the combined streamed log at 16 MiB, JUnit at 4 MiB, each structured
+receipt at 1 MiB and the complete allowlisted evidence bundle at 32 MiB.
+Overflow or truncation is failed qualification. Reuse `checked_run.run_within`
+in its existing echo mode with bounded Cuprum output sinks, so command output
+is not also retained in an unbounded captured string. Add no second deadline or
+command abstraction. The scratch manifest expires after 48 hours for review;
+hosted artefact retention is 14 days. Preserve durable decisions and receipts
+in the repository after verified readback.
+
+Capture passing `recovery-receipt` lines explicitly. Require all 17successful
+case teardown observations as well as terminal results; retain actual version,
+profile, commands, positive removals, preserved output and rebuild
+observations. The allowlisted manifest contains file sizes/hashes, execution
+identity, subject/input/tool pins, terminal cases, resources, controls and
+retirement states. No environment dump, credentials, arbitrary paths or
+unrelated files are included. Verify the actual uploaded files and hashes
+remotely before accepting M2. Missing/truncated evidence, failed upload or
+missing remote readback leaves the lane blocked.
+
+A failed case may already have retired before a later BDD assertion. Report
+that state truthfully; do not claim blanket retention. Stop on the first failed
+case or cleanup doubt. On timeout/cancellation retain the owned stage and any
+remaining cases, record known child outcomes and unknown descendants, and emit
+no successful retirement. The generic runner does not prove descendant death.
+If hosted destruction prevents upload, remote evidence is unavailable. Do not
+claim that local logs or an attempted upload survived it.
+
+### Named controls and implementation sequence
+
+Run the existing host-free semantic controls for omitted/extra deletion,
+altered retained output, empty/wrong/non-fresh rebuild evidence and their
+unmodified passing siblings. Preserve exact failure reasons. Add controller
+controls for each prohibited inherited Cargo directory setting, managed or
+low-space refusal before tool execution, subject substitution, result-set
+identity, bounds and failure retention. Plant a skipped/dropped-result defect
+and a wrong-pin defect and require the intended named regressions to fail.
+Restore exact source before gates. A copy of actual M2 results with one
+terminal case removed must also fail the independent receipt validator.
+
+Commit this addressed planning checkpoint before implementation, then execute
+M1 immediately. The framework is already reviewed for this bounded purpose; no
+fresh owner approval is required. Keep ordinary hosted acceptance separate from
+the managed route in #142; carry its exact runtime receipt into #136 after M2
+succeeds. New substantive findings still require repair and revalidation.
