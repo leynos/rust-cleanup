@@ -399,8 +399,8 @@ independent eligible work.
 - [x] 2026-12-28. Surveyed staged 3.2.1 and the 3.2.2 draft, recovery cases,
   existing predicates, attempt recorder and batch stop boundary.
 - [x] Reconciled the 3.2.2 head and revised the plan after review.
-- [ ] M1. Capture red and green dispatch, reread and release evidence.
-- [ ] M2. Verify the five cases, real command, generated histories and state.
+- [x] M1. Capture red and green dispatch, reread and release evidence.
+- [x] M2. Verify the five cases, real command, generated histories and state.
 - [ ] Record complete gates, reviews, stack references and handoff to 4.1.2.
 
 ## Surprises and discoveries
@@ -435,5 +435,20 @@ follow outer release. A secondary reporting failure during cancellation cannot
 displace the original exception.
 
 Keep 4.1.2 as the next independent check of age and persistence. Installed
-rebuilds are a separate 3.2.3 qualification. Full gate receipts and hosted
-review remain pending.
+rebuilds are a separate 3.2.3 qualification. The functional checkpoint
+`56fe9b9ee5b2601df9ed4bf53884aad24d845ccb` passed all eight ordinary local
+gates. The test job passed 3241 cases, skipped 772 and checked nine snapshots.
+The nine clock, warning and cancellation controls passed. Separate interpreter
+runs detected all eight seeded changes above. A contradictory completed record
+raised at construction. The remaining seven changes failed the corresponding
+assertions. A second series caught five injected timing, warning and exception
+delivery faults. No defect was seeded into a live cleanup command.
+
+The updated reporting base in #131 is
+`6616b6212eb60e8ca1b8e017ca2cede91bdae25f`. It changes verification and
+documentation only. The integrated run also set `WITH_ACT=1`. The Makefile
+supplies `RUN_ACT_VALIDATION` but no tracked Python file reads it. That run
+establishes no additional container execution. Hosted review remains pending.
+Two test methods exceeded the complexity budget. The follow-up separates checks
+of observed files and delivered warnings without changing removal or fault
+injection.

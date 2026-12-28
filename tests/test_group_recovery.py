@@ -19,6 +19,7 @@ from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
+    from rust_cleanup import CleanupOutcome
     from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.lease_handle import Lease
 
@@ -251,6 +252,27 @@ class Trial:
 
         patch.setattr(os, "unlink", remove)
 
+    def check_effects(self, history: History, outcome: CleanupOutcome) -> None:
+        """Compare the measured prefix with actual leases and remaining files."""
+        script, cold, groups = self.script, self.cold, self.groups
+        end = self.calls[-1] if script.stop else len(groups)
+        leases = list(dict.fromkeys(g.target for g in groups[:end]))
+        if cold is not None:
+            assert script.whole is not None, script
+            leases.insert(0, cold)
+            fault = script.whole[0]
+            assert cold.exists() == (fault != "complete"), cold
+            assert (cold / "build.o").exists() == (fault in {"zero", "refused"}), cold
+            assert outcome.deleted == int(fault == "complete"), outcome
+            assert outcome.filesystems[0].failed == int(fault in {"zero", "partial"}), (
+                outcome
+            )
+        assert history.leased == leases, history
+        for i, (group, record) in enumerate(
+            zip(groups, outcome.group_records, strict=True), 1
+        ):
+            group.check(record, script.stop if script.stop and i > end else group.fault)
+
 
 def _exercise(script: Script, size: int) -> list[int]:
     """Compare actual calls, reads, effects and leases with the measured prefix.
@@ -279,26 +301,7 @@ def _exercise(script: Script, size: int) -> list[int]:
         assert trial.calls == [i for i, _ in script.entries], trial
         assert outcome.unresolved_pressure == (script.stop != RECOVERED), outcome
         assert [v for _, v in history.reads] == list(readings), history
-        end = trial.calls[-1] if script.stop else len(groups)
-        leases = list(dict.fromkeys(g.target for g in groups[:end]))
-        if cold and script.whole:
-            leases.insert(0, cold)
-            fault = script.whole[0]
-            assert cold.exists() == (fault != "complete"), (
-                "cold.exists() == (fault != 'complete')"
-            )
-            assert (cold / "build.o").exists() == (fault in {"zero", "refused"}), (
-                "(cold / 'build.o').exists() == (fault in {'zero', 'refused'})"
-            )
-            assert outcome.deleted == int(fault == "complete"), outcome
-            assert outcome.filesystems[0].failed == int(fault in {"zero", "partial"}), (
-                outcome
-            )
-        assert history.leased == leases, history
-        for i, (group, record) in enumerate(
-            zip(groups, outcome.group_records, strict=True), 1
-        ):
-            group.check(record, script.stop if script.stop and i > end else group.fault)
+        trial.check_effects(history, outcome)
         return trial.calls
 
 
