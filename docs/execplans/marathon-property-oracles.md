@@ -149,6 +149,14 @@ These preserve model safety boundaries rather than duplicate production rules.
 Repeat the final differential qualification and all gates before the repair
 milestone. Earlier differential evidence remains bounded to its actual scope.
 
+The revised Python 3.14.10 run passes 22 tests with source digests unchanged.
+It compares the selection property's original assertions/events 102 times and
+the extension property's original assertion/events 101 times, including 53
+descendant-event observations. Forcing the extracted deep-nesting predicate
+false fails both original property comparison paths. Six strict recovery cases
+and the duplicate-ending regression pass independently. All seven affected code
+files score 10.0. The revised receipt records these counts and control digests.
+
 ### Implementation qualification, 28 December 2026
 
 Extract recorded coverage labels into `history_labels.py`, retaining existing
@@ -192,3 +200,16 @@ exact reference head, equivalence evidence and remaining limits. Push every
 checkpoint immediately with its marker; the completed M1 commit runs CI. No
 roadmap completion, default change, release publication or deployment is added
 by this maintenance work.
+
+The final comparator preserves dataclass and enum identities and distinct
+container kinds while ignoring only reference-module aliases. Five planted type
+substitutions that the prior normalizer collapsed now fail the same comparison
+assertion. The final bounded run passes 22 tests. Shared model helpers remain
+explicit assumptions, and ordinary exception comparison does not establish
+behaviour for arbitrary invalid types or cancellation.
+
+On 28 December the repaired source passed all eight gates: 2,142 tests, 544
+explicit optional/native skips and five snapshots. The added module
+documentation names the coverage-floor consumers and independence boundary.
+Only receipt/progress documentation changed after that complete source run;
+repeat its documentation gates before the milestone push.
