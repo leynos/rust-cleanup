@@ -10,9 +10,6 @@ integers, and the previous mode is named in the code, because symbolic
 configurations and modes beside a float search badly.
 """
 
-# Each symbolic input is a parameter of its own.
-# pylint: disable=too-many-arguments,too-many-positional-arguments
-
 from rust_cleanup.config import CleanupConfig, PressurePolicy, RetentionPolicy
 from rust_cleanup.pressure import (
     Mode,
@@ -36,6 +33,8 @@ def _config(pe: int, px: int, ce: int, cx: int) -> CleanupConfig:
     )
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def initial_is_critical_at_watermark(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
@@ -53,6 +52,8 @@ def initial_is_critical_at_watermark(
     return initial_mode(usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def initial_is_not_critical_between(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
@@ -70,6 +71,8 @@ def initial_is_not_critical_between(
     return initial_mode(usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def initial_is_normal_below(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that usage below the pressure watermark starts in normal mode.
 
@@ -85,6 +88,8 @@ def initial_is_normal_below(usage: float, pe: int, px: int, ce: int, cx: int) ->
     return initial_mode(usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def initial_is_not_normal_at_watermark(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
@@ -111,6 +116,8 @@ def initial_is_not_normal_at_watermark(
 # ``pe`` (`initial_is_normal_below`, `below_both_from_normal`) and from ``pe``
 # (`*_between*`), and "normal again only below ``px``" as below ``px`` and from
 # ``px`` (`*_exit_*`).
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that normal mode enters critical at its watermark.
 
@@ -126,6 +133,8 @@ def entry_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     return transition_mode(Mode.NORMAL, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def entry_from_pressure(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that pressure mode enters critical at its watermark.
 
@@ -141,6 +150,8 @@ def entry_from_pressure(usage: float, pe: int, px: int, ce: int, cx: int) -> Mod
     return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def critical_is_held(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that critical mode is not left early.
 
@@ -156,6 +167,8 @@ def critical_is_held(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def below_both_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that normal mode stays out of critical below ``pe``.
 
@@ -171,6 +184,8 @@ def below_both_from_normal(usage: float, pe: int, px: int, ce: int, cx: int) -> 
     return transition_mode(Mode.NORMAL, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def between_entries_from_normal(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
@@ -188,6 +203,8 @@ def between_entries_from_normal(
     return transition_mode(Mode.NORMAL, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def below_entry_from_pressure(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that pressure mode stays out of critical below its watermark.
 
@@ -203,6 +220,8 @@ def below_entry_from_pressure(usage: float, pe: int, px: int, ce: int, cx: int) 
     return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def critical_is_dropped(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that critical mode is left below its exit watermark.
 
@@ -218,6 +237,8 @@ def critical_is_dropped(usage: float, pe: int, px: int, ce: int, cx: int) -> Mod
     return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def normal_again_from_pressure(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
@@ -235,6 +256,8 @@ def normal_again_from_pressure(
     return transition_mode(Mode.PRESSURE, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def below_exit_from_critical(usage: float, pe: int, px: int, ce: int, cx: int) -> Mode:
     """Claim that critical mode is normal again below ``px``.
 
@@ -250,6 +273,8 @@ def below_exit_from_critical(usage: float, pe: int, px: int, ce: int, cx: int) -
     return transition_mode(Mode.CRITICAL, usage, _config(pe, px, ce, cx))
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def from_exit_up_from_critical(
     usage: float, pe: int, px: int, ce: int, cx: int
 ) -> Mode:
@@ -283,6 +308,8 @@ def cutoff_follows_mode(mode: Mode, a: int, b: int, c: int) -> int:
     return mode_cutoff(mode, config)
 
 
+# CrossHair varies four watermarks independently of the fifth input.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def watermark_follows_mode(
     mode: Mode, pe: int, px: int, ce: int, cx: int
 ) -> int | None:

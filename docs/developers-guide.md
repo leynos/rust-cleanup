@@ -70,9 +70,32 @@ The script takes its options from the command line only. This departs from the
 variables: an inherited `INPUT_MODULE` or `INPUT_SOURCE` would narrow the run,
 or search another tree, and it would still report `verified`.
 
-A new contract needs an entry in the runner's `MANIFEST`. A harness module
-imports every annotated type at run time, because CrossHair silently skips a
-function whose annotations it cannot resolve.
+### Writing a contract
+
+Write a function under `tests/contracts/` that calls the production predicate.
+Import its annotated types at run time. CrossHair silently skips a function
+whose annotations it cannot resolve. State the domain in PEP 316 `pre:` clauses
+and each claim in a `post:` clause. The runner selects `--analysis_kind=PEP316`.
+
+Add the function to `MANIFEST` in `scripts/verify_contracts.py`, with one
+`Expect` value per postcondition in source order. Use `CONFIRMED` for required
+claims. An `OPTIONAL` claim may remain inconclusive, but a counterexample still
+fails the run. Use `REFUTED` for a deliberately false control and `UNMET` for a
+control with an impossible precondition. Neither counts as evidence for a
+production claim.
+
+In `scripts/contract_source.py`, `read_harness` reads one source file into a
+`ParsedHarness`. Reuse its precondition and postcondition line numbers for
+every target in that module. A missing, undecodable or malformed source raises
+`UnverifiedError` before the runner lists the module. The function
+`check_targets` checks the listing against the manifest. In
+`scripts/contract_report.py`, `read_report` associates reports with claims and
+`status_of` compares observed verdicts with expectations. The launcher in
+`scripts/crosshair_process.py` sets the executable and deadline. It uses
+`tests/checked_run.py`'s `run_within` to return the command result even for a
+non-zero exit or raise `TimeoutError` at the deadline. In tests, the
+`let_the_stub_answer` fixture in `tests/crosshair_double.py` lets the runner
+find the CmdMox double and pass its socket and timeout settings.
 
 Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
 before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,

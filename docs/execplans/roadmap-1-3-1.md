@@ -5,9 +5,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE (approved by the desk on 2026-12-25, with conditions; reopened
-and completed on 2026-12-26). One thing is open: the hosted workflow has not
-run.
+Status: IN PROGRESS (review repairs). Previously complete (approved by the desk
+on 2026-12-25, with conditions; reopened and completed on 2026-12-26). One
+thing is open: the hosted workflow has not run.
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-3-5`. Its exclusive boundary is
 the head of that layer: every commit after it belongs to this task. On
@@ -69,10 +69,20 @@ what to do if it regresses.
 
 ## Tolerances (exception triggers)
 
+On 28 December the review repair revises the limits below to 680 runner lines,
+1,075 test lines outside the harness and 290 documentation lines. The replay
+used 590, 990 and 245 respectively. The additional scope covers one source read
+per harness, malformed input and process exit tests, and contract author
+guidance. The first extraction produced 691 script lines and left source
+loading and command execution mixed with verdict handling. Separating those two
+responsibilities into their own modules also leaves room for the next layer's
+spread checks. The revised limits are 750 script lines and 22 files, including
+the two new modules. Other limits stand.
+
 Count against the stack boundary with
-`git diff --numstat origin/roadmap-1-3-5...HEAD -- . ':(exclude)docs/execplans/'`.
-Net lines are additions minus deletions. `uv.lock` is generated and is checked
-by package name instead.
+`git diff --numstat 8710b3cb...HEAD -- . ':(exclude)docs/execplans/'`. Net
+lines are additions minus deletions. `uv.lock` is generated and is checked by
+package name instead.
 
 - Files: more than 21, not counting `uv.lock`, stop and escalate (raised from
   16; D17, D20).
@@ -136,6 +146,10 @@ under review, so the runner and its tests carry about 30% contingency.
   2026-12-26: the branch is now stacked on the roadmap 1.3.5 layer.
 
 ## Progress
+
+- [x] 2026-12-28. Resolve review findings on harness input, Pylint scope
+  and author guidance. Test unreadable and malformed sources before fixing the
+  runner. Require status 2 and an explicit unverified verdict.
 
 - [x] (2026-12-25) Reconnaissance, CrossHair trials, property inventory, draft.
 - [x] (2026-12-25) Plan approved by the desk; `origin/main` `07d81e9` merged.
@@ -291,6 +305,12 @@ Before D23, `--source` naming a directory with no `rust_cleanup` still ended
 package from this checkout.
 
 ## Decision log
+
+- 2026-12-28. Read each harness once and share the parsed line maps between
+  listing, reporting and diagnosis. Previously a missing file, syntax error or
+  invalid UTF-8 could escape as a runner crash and resemble a refutation. All
+  six direct and subprocess regressions failed before this change. Carry the
+  new parser interface into the spread runner on the next layer.
 
 - D1. Decision: PEP 316 docstring contracts in harness modules under
   `tests/contracts/`, run with `--analysis_kind=PEP316`. Rationale: no
@@ -614,6 +634,14 @@ Trace: `REQ-pin`, `REQ-separate`, `REQ-honest` to `EP-M1`; `REQ-syntax`,
 
 ## Verification plan
 
+For the review repair, require both the direct call and the installed
+interpreter running the script to return 2 when a harness disappears, contains
+invalid UTF-8 or has a syntax error. All six tests previously failed. Check
+that the runner reads each source once. This binds the line maps to one parse,
+but assumes a stable checkout while CrossHair runs. Run the three
+`test_verify_contracts*.py` modules and `make verify-contracts` to check the
+controls still fail for the intended reasons.
+
 ### Abstract model
 
 A run is a set of declared postconditions. Each ends in exactly one of
@@ -898,3 +926,8 @@ The property inventory and the classification of surviving mutants moved to
   and read against the final code.
 - 2026-12-27: replayed with the stack onto main; the gate run is under
   `Progress`. No milestone changed.
+
+Revision note, 28 December 2026. Reopened for review of the replay on
+`8710b3cb`. Keep each symbolic argument visible to CrossHair and limit Pylint
+exceptions to the fifteen declarations that exceed four arguments. Recheck the
+manifest, controls and all gates before publication.
