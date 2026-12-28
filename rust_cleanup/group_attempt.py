@@ -187,7 +187,7 @@ def _target_reason(
     mount = checks.mount_check(target)
     if mount is None:
         # A remount can invalidate the access-time evidence since planning.
-        return ports.classifier().classify(target / group.profile).reason
+        return ports.classifier().classify(target / group.profile).preservation_reason
     if mount == PROTECT_MOUNT_POINT:
         return PreservationReason.MEMBER_OTHER_DEVICE
     return PreservationReason.INVENTORY_UNAVAILABLE

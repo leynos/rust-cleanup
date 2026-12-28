@@ -80,7 +80,7 @@ test code counts where it lands and is credited where it leaves.
 | `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 930        | 1,200 | 90            | 1             | 24    |
-| `EP-M4`   | 600        | 1,350 | 80            | 3             | 21    |
+| `EP-M4`   | 600        | 1,419 | 80            | 3             | 24    |
 
 Also stop and report when:
 
@@ -257,13 +257,14 @@ over 500 MB at 600 bytes each, in a tool that runs when resources are short.
 | Every member record                         | all members                        | over 500 MB                     |
 | (a) Records only for groups age selects     | members of old groups              | over 500 MB: no better          |
 | (b) Digest and counts per group             | every group                        | about 90,000 groups, 80 MB      |
-| (a) and (b): digests for candidates, capped | candidates, at most 100,000 groups | at most 90 MB on any machine    |
+| (a) and (b): digests for candidates, capped | candidates, at most 100,000 groups | 90 MB of estimated charges      |
 
 (a) alone bounds nothing: a machine short of space is the one where most groups
 are old. The last row is chosen, with these limits:
 
 - **retained**: at most 100,000 candidate groups in a run (`MAX_RUN_GROUPS`),
-  and at most 90 MB of them (`MAX_RUN_GROUP_BYTES`), whatever their names;
+  and at most 90 MB of estimated charges (`MAX_RUN_GROUP_BYTES`), based on
+  CPython measurements. A long target path may retain more than its charge.
 - **transient**: at most 600 bytes for each member of the one target being
   assembled, released before the next (25 MB for the sample's largest);
 - nothing retained for recent, preserved, or unrelated entries beyond counts.
@@ -422,8 +423,8 @@ Proposed, for approval.
 
 - P6. A group keeps a digest, not its member records (see "Memory"). This
   amends one roadmap sentence and design §11.4.
-- P7. At most 100,000 candidate groups and 90 MB in a run, constants and not
-  settings, keeping the oldest, with the new reason `run-group-cap`.
+- P7. Keep the oldest candidates up to fixed limits of 100,000 groups and an
+  estimated 90 MB of records. Count omissions under `run-group-cap`.
 - (2026-12-26) `EP-M1` accepted at 267 production lines (limit now 270) and 3
   of configuration. `EP-M3` may take 1 of configuration, to name
   `artefact_contracts.py` in the witness path filter.
@@ -593,6 +594,14 @@ Proposed, for approval.
   production lines. With these, `EP-M4` is 583 production lines of 600, 1,403
   test lines of 1,350, and 24 files of 21 with this plan; the test lines and
   files are taken under the desk's standing rule, dated 2026-12-26.
+- (2026-12-28) Review of #112. Use `MountClass.preservation_reason` wherever
+  mount evidence can veto a group. A supplied reason stands even when the class
+  conflicts with it. A missing reason permits only the two working classes.
+  Keep the existing CPython charge calculation as agreed above. The byte
+  estimate cannot guarantee a memory ceiling. Against `8afaf219`, the mount
+  regressions and repeated audit trial take tests from 1,410 to 1,419 net
+  lines. Allow that total and the existing 24 files. Production remains within
+  600 lines.
 
 ## Surprises & discoveries
 
@@ -650,6 +659,13 @@ Proposed, for approval.
 - [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
   One now classes two directories alike but for that ID; with the ID dropped
   from the key, it alone of the classifier's tests fails.
+- [x] (2026-12-28) Reproduced the two #112 defects before repair. Six cases
+  admitted a group on conflicting or incomplete mount evidence. The second
+  audit trial saw the previous control write. Each trial now collects fresh
+  observations and requires its own control write. The focused eligibility,
+  preservation, budget, memory, mount and combined suites passed 227 tests.
+  After Vulture flagged the hook fixture, both trials now run inside one test
+  so xdist cannot separate them. All 45 eligibility tests passed again.
 
 ## Outcomes & retrospective
 
