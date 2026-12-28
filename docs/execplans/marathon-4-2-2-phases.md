@@ -257,3 +257,47 @@ this progress and gate receipt update follow the source run; repeat formatting,
 Markdown/spelling and Nixie, and verify the source digests before publishing
 the M1c milestone. Exact-candidate completeness, proof and hosted checks remain
 outstanding. The whole 4.2.2 programme remains open.
+
+## Revision 3: strengthen independent controls and bounded histories
+
+Completeness response `8156924045` and pre-merge summary `8154210313` identify
+missing M1c evidence. Quiet mode currently shares observation wrappers with the
+measured mode. Give its synthetic process source a separate direct snapshot
+adapter, bypassing inventory, attempt and entry-observation wrappers while
+retaining the independent audit hook. Plant one observer-only extra walk; the
+independent listing comparison must reject it. Preserve fresh detector
+selection and the no-process physical positive control.
+
+Report actual outcomes and phase counts keyed by the complete normalized
+target/profile/layout/hash identity, and assert exact correspondence to the two
+expected fixture groups. Report factory calls separately from underlying scans,
+process-root listings and entry reads. Stamp both groups equally old and assert
+their planned last-use evidence matches. The no-process control must check
+every known output and metadata name absent for both groups.
+
+Record guard-release checks only after actual independent probes return, in
+finally paths; do not emit an unconditional success literal. Give each dropped
+observation control its specific attribution failure message. Expand the two
+short module docstrings to explain child execution, callers and evidence limits.
+
+The existing inherited-temp negative control removed both the environment
+filter and explicit private basetemp and failed against that original defect.
+Do not pass dangerous inherited options through merely to satisfy a suggested
+repair. Instead report the child's actual effective basetemp and inherited
+pytest controls. Require the selected private base and absence of those
+controls; independently deleting either isolation measure must fail the named
+regression. Retain unchanged parent-sentinel identity and bytes.
+
+Add generated nested phase histories, including raised bodies, with an
+independent expected placement/restoration history. Generate event counts and
+path lengths across their explicit bounds, requiring refusal before publishing
+partial attributed counts. Keep the complete sixteen-key table, direct real
+removal controls and bounded child ownership. Document the generated domains in
+the central verification inventory. These are test-helper invariants, not
+native process or filesystem-race proofs.
+
+Commit this planning checkpoint before implementation. Obtain any remaining
+substantive proof response, reconcile valid findings, carry #139's stable
+repair once, repeat focused rows and all ordered gates, then publish and renew
+both exact-candidate assessments. No production behaviour or observer
+measurement from another candidate is transferred.
