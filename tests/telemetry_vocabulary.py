@@ -7,7 +7,7 @@ its vocabulary from the code under test.
 
 # ruff: ignore[split-static-string] - a word list reads better here.
 OPERATIONS = frozenset(
-    "invocation sweep discovery lock state_load state_save deletion "
+    "invocation root_selection sweep discovery lock state_load state_save deletion "
     "active_build_inspection filesystem_decision recovery_watermark "
     "unresolved_pressure sidecar_publication evidence_read git_query".split()
 )
@@ -21,6 +21,8 @@ OUTCOMES = frozenset(
 )
 # ruff: ignore[split-static-string] - a word list reads better here.
 COUNTER_FIELDS = frozenset(
+    "requested_roots absent_roots invalid_roots deduplicated_roots "
+    "scanned_roots failed_roots "
     "duration_ms scanned protected eligible deleted failed holdings "
     "filesystems unknown_activity unidentified omitted roots retry_rounds "
     "uncertain_inspections retried_processes unsettled_processes "
@@ -30,6 +32,8 @@ COUNTER_FIELDS = frozenset(
     "protected_path_replaced count".split()
 )
 # ruff: ignore[split-static-string] - a word list reads better here.
-TOKEN_FIELDS = frozenset("operation lifecycle outcome correlation mode error".split())
+TOKEN_FIELDS = frozenset(
+    "operation lifecycle outcome correlation mode error origin".split()
+)
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS

@@ -20,14 +20,19 @@ from rust_cleanup.scan_root_expressions import (
 
 
 def test_builtin_roots_are_the_documented_defaults(tmp_path: Path) -> None:
-    """The shipped expressions cover the Lody tree and the projects tree."""
-    assert DEFAULT_SCAN_ROOT_EXPRESSIONS == ("~/.lody/repos", "~/Projects"), (
-        "the documented default root expressions changed"
+    """Check the five default expressions and their expansion under one home."""
+    assert DEFAULT_SCAN_ROOT_EXPRESSIONS == (
+        "~/.lody/repos",
+        "~/Projects",
+        "~/scratch",
+        "~/worktrees",
+        "~/work",
+    ), "the documented default root expressions changed"
+    home = tmp_path / "home"
+    expected = tuple(
+        home / item.removeprefix("~/") for item in DEFAULT_SCAN_ROOT_EXPRESSIONS
     )
-    assert builtin_scan_roots(tmp_path / "home") == (
-        tmp_path / "home" / ".lody/repos",
-        tmp_path / "home" / "Projects",
-    ), "built-in roots did not expand against the supplied home"
+    assert builtin_scan_roots(home) == expected, "wrong home expansion"
 
 
 @pytest.mark.parametrize(

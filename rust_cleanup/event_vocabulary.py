@@ -17,6 +17,7 @@ SCAN_COUNTERS = frozenset({"vanished", *CAUSE_COUNTERS.values()})
 
 OPERATIONS = frozenset({
     "invocation",
+    "root_selection",
     "sweep",
     "discovery",
     "lock",
@@ -74,6 +75,12 @@ COUNTER_FIELDS = _REASON_COUNTERS | frozenset({
     "unidentified",
     "omitted",
     "roots",
+    "requested_roots",
+    "absent_roots",
+    "invalid_roots",
+    "deduplicated_roots",
+    "scanned_roots",
+    "failed_roots",
     "uncertain_inspections",
     "retried_processes",
     "retry_rounds",
@@ -87,6 +94,7 @@ TOKEN_FIELDS = frozenset({
     "correlation",
     "mode",
     "error",
+    "origin",
 })
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 

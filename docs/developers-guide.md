@@ -1057,6 +1057,20 @@ scan before anything is deleted or persisted. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
 
+For root coverage, keep the selection projection in `cli._report_selection`.
+Use its count partition for CLI reporting only. The `origin` token stays out of
+metric labels. Count incomplete walks inside `sweep_discovery.scan_roots` so
+the existing `discovery` record can distinguish `scanned_roots` and
+`failed_roots` from target and inspection counts. A failed scan still returns
+its counts via `CleanupOutcome`. No reporting code walks a root again.
+
+Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
+development group includes pytest-bdd so the feature scenarios exercise the
+real CLI with an isolated home. Its step decorators evaluate annotations at
+runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
+qualified step decorators as runtime entry points to avoid masking unrelated
+functions such as Hypothesis properties using `@given`.
+
 ## Build-tree leases
 
 The lease protocol is documented in

@@ -113,6 +113,8 @@ class DiscoveryScan:
         nothing to delete or protect, so they do not make the scan incomplete.
     causes : collections.Counter[str]
         The failures counted by class, such as ``denied``, without paths.
+    failed_roots : int
+        In a combined scan, how many individual walks failed.
     """
 
     targets: tuple[Path, ...]
@@ -124,6 +126,7 @@ class DiscoveryScan:
     causes: collections.Counter[str] = dataclasses.field(
         default_factory=collections.Counter
     )
+    failed_roots: int = 0
 
     @property
     def complete(self) -> bool:

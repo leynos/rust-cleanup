@@ -32,6 +32,7 @@ dev = [
     "cmd-mox>=0.2.0,<0.3",
     "crosshair-tool==0.0.118",
     "z3-solver==5.5.0.0",
+    "pytest-bdd>=9.0.1",
 ]
 
 [tool.ruff]
@@ -105,6 +106,10 @@ extend-ignore = [
 # CrossHair silently skips a contract whose annotations are imported only for
 # type checking, so harnesses import them at run time.
 "tests/contracts/*.py" = ["TC001", "TC002", "TC003"]
+
+[tool.ruff.lint.flake8-type-checking]
+# pytest-bdd inspects step annotations at runtime on Python 3.14.
+runtime-evaluated-decorators = ["pytest_bdd.given", "pytest_bdd.when", "pytest_bdd.then"]
 
 [tool.ruff.lint.flake8-import-conventions]
 # Declare the banned `from` imports.
@@ -359,7 +364,8 @@ ignore_names = [
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]
-ignore_decorators = ["@rule", "@initialize"]
+# pytest-bdd registers these step functions during module import.
+ignore_decorators = ["@rule", "@initialize", "@pytest_bdd.given", "@pytest_bdd.when", "@pytest_bdd.then"]
 min_confidence = 60
 
 [tool.mutmut]

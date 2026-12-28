@@ -115,6 +115,11 @@ def _run_cleanup(
     except (CleanupError, OSError) as error:
         _report_error(error)
         return 1
+    print(
+        f"Scan roots scanned={len(outcome.roots) - outcome.failed_roots} "
+        f"failed={outcome.failed_roots}",
+        file=sys.stderr,
+    )
     if outcome.discovery_failed:
         print(
             "Error: refusing to clean up; the directory scan was incomplete",
@@ -171,9 +176,15 @@ def _dispatch(
     config = _load_cli_config(args.config, loader_values(args.overrides))
     if config is None:
         return 2
-    selection = _select_roots(args, explicit, config)
+    selection = _select_roots(explicit, config)
     if isinstance(selection, int):
         return selection
+    origin = "config" if config.scan.roots is not None else "builtin"
+    _report_selection(selection, "cli" if explicit else origin, events, correlation)
+    render.render_skipped_roots(selection, verbose=args.verbose)
+    if selection.inspection_failed:
+        _report_error("refusing to clean up; a scan root could not be inspected")
+        return 1
     run = CleanupRun(
         config=config,
         dry_run=args.dry_run,
@@ -228,8 +239,43 @@ def _trust_output_conflict(args: CliArguments) -> str | None:
     return None
 
 
+def _report_selection(
+    selection: RootSelection, origin: str, events: EventPort, correlation: str
+) -> None:
+    """Report the selection before locking, even when inspection refused it.
+
+    For example, three aliases of one root count as two redundant entries.
+    """
+    effective = len(selection.roots)
+    skipped = len(selection.skipped)
+    absent = sum(item.reason == "missing" for item in selection.skipped)
+    redundant = sum(
+        item.reason in {"duplicate", "nested"} for item in selection.skipped
+    )
+    invalid = skipped - absent - redundant
+    events.emit(
+        "root_selection",
+        "finish",
+        correlation=correlation,
+        origin=origin,
+        outcome="failed" if selection.inspection_failed else "complete",
+        requested_roots=effective + skipped,
+        roots=effective,
+        absent_roots=absent,
+        invalid_roots=invalid,
+        deduplicated_roots=redundant,
+    )
+    print(
+        f"Scan roots origin={origin} requested={effective + skipped} "
+        f"effective={effective} "
+        f"absent={absent} invalid={invalid} deduplicated={redundant}",
+        file=sys.stderr,
+    )
+
+
 def _select_roots(
-    args: CliArguments, explicit: tuple[Path, ...], config: CleanupConfig
+    explicit: tuple[Path, ...],
+    config: CleanupConfig,
 ) -> RootSelection | int:
     """Select the scan roots or report the status that stops the invocation.
 
@@ -251,14 +297,8 @@ def _select_roots(
     except CleanupError as error:
         _report_error(error)
         return 2
-    render.render_skipped_roots(selection, verbose=args.verbose)
-    if selection.inspection_failed:
-        # A root whose status could not be read leaves the scan incomplete;
-        # treating it as merely absent would narrow the sweep without saying so.
-        print(
-            "Error: refusing to clean up; a scan root could not be inspected",
-            file=sys.stderr,
-        )
+    except (ScanRootError, OSError, RuntimeError) as error:
+        _report_error(error)
         return 1
     return selection
 
