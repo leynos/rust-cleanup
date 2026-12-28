@@ -253,3 +253,19 @@ that receipt update. Correct the digest and gate receipt here, retaining the
 source and original logs unchanged. This is a documentation repair, not a new
 source run. Repeat documentation gates and renew both assessments only on the
 corrected published candidate.
+
+## Revision 5: close the whole-fixture recovery boundary
+
+Proof response `8157494526` accepts the bounded correspondence controls but
+identifies two remaining plan obligations. Put the whole-target positive
+fixture's independent lease reacquisition in finally, and exercise interruption
+from the observation clock after actual deletion. Require the original
+exception object, no positive timing and successful independent reacquisition.
+Keep the ordinary positive control. Name the audit child file and shared
+held-first-output fixture in both developer and repository-layout guidance. No
+production code or observer rule changes.
+
+Commit this reviewed repair checkpoint before implementation. Repeat focused
+controls and all source/documentation gates, then renew affected exact-head
+assessments after publication. Do not duplicate the pending completeness reply;
+preserve each response for its actual candidate. Formal review stays separate.
