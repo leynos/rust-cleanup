@@ -471,9 +471,9 @@ Tests script the ports instead of patching module attributes.
   shares `entered_directories` and the marker name with production.
   `tests/activity_trees.py` draws the trees on which the two walks are
   compared, and `tests/listing_probe.py` counts, in a child process, the
-  directories one planning sweep lists. The probe uses one
-  synthetic filesystem and stops at the first `filesystem_decision` start
-  event. A missing event fails the measurement.
+  directories one planning sweep lists. The probe uses one synthetic filesystem
+  and stops at the first `filesystem_decision` start event. A missing event
+  fails the measurement.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
