@@ -83,10 +83,7 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    Canonicalize library aliases once and keep CLI-selected roots fixed.
 
     Parameters
     ----------
@@ -102,8 +99,10 @@ def cleanup_scan_roots(
         Aggregate counts, mode decisions, per-target records, and
         unresolved-pressure status.
     """
+    effective = run or CleanupRun()
+    selected = roots if effective.roots_selected else tuple(p.resolve() for p in roots)
     unread = UnreadEvidence()
-    sweep = _CleanupSweep(roots, run or CleanupRun(), unread)
+    sweep = _CleanupSweep(selected, effective, unread)
     try:
         return sweep.execute()
     finally:
@@ -225,7 +224,7 @@ class _CleanupSweep:
             lock_probe=self.lock_probe,
             lease_guard=self.lease_guard,
             path_identity=run.file_identity or path_identity,
-            roots=tuple(root.resolve(strict=False) for root in self.roots),
+            roots=self.roots,
             evidence=run.evidence
             or DeclineReasonChecker(
                 fallback=self.fallback_checker, base_accepted=base_accepted
@@ -295,6 +294,7 @@ class _CleanupSweep:
                 unresolved_pressure=any(not item.exit_reached for item in diagnostics),
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
+                scanned_roots=scan.scanned_roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
                 **group_execution.group_results(self.projection, self.groups),

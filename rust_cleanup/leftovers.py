@@ -24,6 +24,7 @@ from rust_cleanup.diagnostics import (
 )
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.holding import is_holding
+from rust_cleanup.provenance import resolve_strict
 from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.sweep_discovery import within_roots
 
@@ -162,7 +163,7 @@ def finish_leftovers(request: LeftoverRequest) -> LeftoverReport:
     removed: list[Path] = []
     targets: list[Path] = []
     failures: list[DeletionFailure] = []
-    for holding in sorted({path.resolve(strict=False) for path in request.holdings}):
+    for holding in sorted(set(request.holdings)):
         # A holding directory given as a root has its target outside the roots.
         if not within_roots(holding.parent, request.roots):
             continue
@@ -185,6 +186,24 @@ def finish_leftovers(request: LeftoverRequest) -> LeftoverReport:
     return LeftoverReport(tuple(removed), tuple(failures), tuple(targets))
 
 
+def _unchanged(
+    holding: Path, identity: reclaim.FileIdentity | None, request: LeftoverRequest
+) -> bool:
+    """Require the same marker, inode and name under the lease.
+
+    Returns
+    -------
+    bool
+        False even for the same inode reached through a redirected parent.
+    """
+    return (
+        identity is not None
+        and resolve_strict(holding) == holding
+        and is_holding(holding, unheeded)
+        and request.path_identity(holding) == identity
+    )
+
+
 def _finish_one(holding: Path, request: LeftoverRequest) -> tuple[str, bool]:
     """Check and delete one holding directory under its target's lease.
 
@@ -196,18 +215,22 @@ def _finish_one(holding: Path, request: LeftoverRequest) -> tuple[str, bool]:
         The receipt decision, and whether the target was removed too.
     """
     target = holding.parent
+    if resolve_strict(holding) != holding:
+        return PROTECT_PATH_REPLACED, False
     if request.dry_run:
         status = request.lease_guard.inspect(target)
-        if status is not LeaseStatus.ACQUIRED:
-            return _lease_reason(status), False
-        return DECISION_LEFTOVER_WOULD_DELETE, False
+        decision = (
+            DECISION_LEFTOVER_WOULD_DELETE
+            if status is LeaseStatus.ACQUIRED
+            else _lease_reason(status)
+        )
+        return decision, False
     identity = request.path_identity(holding)
     status, lease = request.lease_guard.try_exclusive(target)
     if status is not LeaseStatus.ACQUIRED or lease is None:
         return _lease_reason(status), False
     try:
-        unchanged = identity is not None and is_holding(holding, unheeded)
-        if not unchanged or request.path_identity(holding) != identity:
+        if not _unchanged(holding, identity, request):
             return PROTECT_PATH_REPLACED, False
         mounted = request.mount_check(target)
         if mounted is not None:

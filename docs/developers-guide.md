@@ -1145,6 +1145,29 @@ scan before anything is deleted or persisted. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
 
+Use `root_coverage.selected` and `root_coverage.refused` to project the typed
+selection evidence into the same bounded counts for both output formats. These
+pure functions share the classification of skipped roots and explicit errors.
+No existing selection helper handled both. Keep this projection independent of
+lock acquisition, traversal and output. Report only the first explicit error
+and withhold the remaining arguments. The `_dispatch` boundary catches both
+initial validation and a subsequent selection error. Trust-output validation
+keeps its own error path. The `origin` token stays out of metric labels.
+
+Only discovery can establish whether a walk occurred. Count successful and
+failed walks in `sweep_discovery.scan_roots` using the existing per-root
+inspection and holding evidence. A holding directory selected as a root
+contributes to neither count. Send those same counts through `discovery` and
+`CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
+selection totals or scanning again.
+
+Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
+development group includes pytest-bdd so the feature scenarios exercise the
+real CLI with an isolated home. Its step decorators evaluate annotations at
+runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
+qualified step decorators as runtime entry points to avoid masking unrelated
+functions such as Hypothesis properties using `@given`.
+
 ## Build-tree leases
 
 The lease protocol is documented in
@@ -1651,3 +1674,27 @@ probes stay outside the measured command trace. Never use this fixture to
 reconcile an existing registry. The directed custody forest and turn observers
 are local to the two-group replay in tests/test_custody_sequences.py. Keep CLI
 origin checks separate from the finite pair count.
+
+### Freeze selected root names
+
+Pass only absolute canonical roots from selection to the sweep. The private
+checked scan in sweep_discovery uses the existing strict resolver to check each
+name around its walk. It checks the set again before aggregating results
+because a later walk can invalidate an earlier root. This adds root metadata
+reads and no new directory traversal. Never promote a changed target or holding
+name to its replacement destination, even within another selected root.
+Identification and the live scope check must retain the original name. These
+checks cannot detect a swap restored between observations.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
+once before the sweep. The CLI sets CleanupRun.roots_selected so the names
+accepted before invocation locking remain authoritative. This flag only
+transfers selection context and grants no removal permission.
+
+The fallback integration cases in tests/test_combined_root_custody.py reuse the
+private fence fixture and the CLI laboratory. Each conventional root gets a
+whole-target veto, a distinct retained-group veto and two independent
+successful removals. A fresh invocation after verified release must reclaim the
+protected subjects. The expected tree covers the whole private home, including
+a project outside every root. Pressure readings and process observations are
+injected. Registry locks and file removals are real and confined to the fixture.

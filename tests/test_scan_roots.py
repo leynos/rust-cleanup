@@ -12,31 +12,28 @@ import typing as typ
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
+from scan_root_support import CONVENTIONAL_ROOTS
 from scan_root_support import make_dirs as _make_dirs
 from scan_root_support import reasons as _reasons
 
-from rust_cleanup.roots import ScanRootError, select_scan_roots
-from rust_cleanup.scan_root_expressions import DEFAULT_SCAN_ROOT_EXPRESSIONS
+from rust_cleanup.roots import RootSelection, ScanRootError, select_scan_roots
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_defaults_cover_lody_and_projects(home: Path) -> None:
-    """The shipped defaults scan both the Lody tree and the projects tree."""
-    _make_dirs(home / ".lody/repos", home / "Projects")
+def test_defaults_cover_five_conventional_roots(home: Path) -> None:
+    """The shipped defaults scan all five conventional directories."""
+    expected = tuple(home / name for name in CONVENTIONAL_ROOTS)
+    _make_dirs(*expected)
 
     selection = select_scan_roots(explicit=(), configured=None, home=home)
 
-    assert selection.roots == (
-        (home / ".lody/repos").resolve(),
-        (home / "Projects").resolve(),
-    ), "the built-in roots changed or lost their documented order"
-    assert not selection.skipped, "available default roots were reported as skipped"
-    assert selection.inspection_failed is False, "available defaults failed inspection"
-    assert DEFAULT_SCAN_ROOT_EXPRESSIONS == ("~/.lody/repos", "~/Projects"), (
-        "the documented default root expressions changed"
-    )
+    assert selection == RootSelection(
+        roots=tuple(root.resolve() for root in expected),
+        skipped=(),
+        inspection_failed=False,
+    ), "the default order, skipped roots or inspection outcome changed"
 
 
 def test_configured_roots_replace_the_defaults(home: Path) -> None:
@@ -92,7 +89,7 @@ def test_a_skipped_root_records_whether_it_was_a_built_in(home: Path) -> None:
         explicit=(), configured=(home / "elsewhere",), home=home
     )
 
-    assert [item.builtin for item in from_defaults.skipped] == [True], (
+    assert [item.builtin for item in from_defaults.skipped] == [True] * 4, (
         "a skipped built-in root was not marked as built in"
     )
     assert [item.builtin for item in from_configuration.skipped] == [False], (

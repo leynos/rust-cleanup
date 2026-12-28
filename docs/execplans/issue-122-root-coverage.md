@@ -1,0 +1,404 @@
+# Show how much of the five-root fallback was scanned (#122)
+
+Status: Reopened for M2 after private controls demonstrated root redirection.
+Earlier installed acceptance applies only to M1.
+
+Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
+prerequisite for scheduled acceptance complements roadmap 5.1.2.
+
+## Purpose and conformance basis
+
+On 27 December Rohga reported 19 protected targets under two roots, leaving
+three conventional locations outside the sweep. After this change, running
+`rust-cleanup --dry-run` without configuration in a disposable home containing
+all five directories reports five selected and five successfully scanned roots.
+An explicit empty list still scans none.
+
+Issue [122](https://github.com/leynos/rust-cleanup/issues/122), design sections
+4, 7.3 and 11.8 and architectural decision records 001–005 at
+`8710b3cbe01fd5a80e1670035f5e49f7d6d63e45` govern milestone M1 below. There is
+no separate terms of reference. No change depends on the proposed plugin,
+partial removal, or shared lease handoff.
+
+## Context and orientation
+
+In `rust_cleanup/`, `scan_root_expressions.py` names two defaults. The
+`roots.py` selector canonicalizes paths, then retains only outermost roots.
+Explicit duplicates can disappear without a skip record. In `cli.py` validate
+positional roots before loading configuration. In `sweep_discovery.py` the
+single loop aggregates failed inspections, which cannot by themselves count
+failed roots. Follow their projection through `sweep_telemetry.py`, `sweep.py`
+and `diagnostics.py`. The bounded event vocabulary is in `observability.py`.
+Existing tests cover root properties, CLI precedence, discovery failures,
+service teardown and protection. Two tests pin the old default pair. The 1.3.4
+plan records earlier budget growth for docstrings and helpers. There is no
+comparable five-root budget. The 1.3.4 code budget grew from 600 to 730 net
+lines and its prose from 5 to 12. This work counts churn instead. The current
+development environment lacks pytest-bdd. Include that required test runner
+only in the development group and record the change in the developers’ guide.
+
+## Constraints
+
+Keep Python 3.14, Cyclopts, the existing runtime dependencies, one lock, one
+walk per effective root, the existing classifier, guards, target counts and
+result unpacking. No service rollout or host sweep. Never use a real home as a
+test fixture. No new metric labels containing paths. Retain existing error
+codes, including status 1 for incomplete discovery and 3 for unresolved
+pressure. Preserve explicit and configured path validation.
+
+## Tolerances (exception triggers)
+
+Review `git diff --numstat 8710b3cb` including staged additions. Exclude
+ExecPlans. Allow 1,200 changed lines (added plus removed) in production, tests,
+features and snapshots for the reporting chain and behavioural cases. Allow 350
+separately for the example, development manifest and lockfile, and 300
+separately in other documentation for guides and a receipt. These include
+headroom for validation and wrapping. Stop and record options if a budget,
+400-line code file limit or deletion boundary would be breached.
+
+## Risks
+
+Treat a partial walk as failed even if it found targets. Never infer success
+from selection or lock contention. Check built-in aliases to home or its
+ancestors before walking. Keep the installed test service isolated by setting
+HOME and all relevant XDG paths, with a unique transient unit and dry runs.
+
+## Milestone M1
+
+1. Add pytest-bdd with `uv add --dev pytest-bdd` and run `make build`. Extend
+   the existing selection and discovery tests and add
+   `tests/features/root_coverage.feature` with the following behaviour. Run the
+   affected tests with `.venv/bin/pytest` before changing production. Require a
+   failure showing the old pair or missing coverage. Remove temporary strict
+   expected failures after observing them.
+
+   ```gherkin
+   Feature: Root coverage
+     Scenario: Conventional output
+       Given a home with output under all five defaults
+       When the operator previews cleanup without roots
+       Then five roots and five targets are scanned
+
+     Scenario: Deliberately empty scope
+       Given a home with output under all five defaults
+       When the operator previews cleanup with an empty root list
+       Then no root or target is scanned
+
+     Scenario: Incomplete discovery
+       Given two roots with two failures in one
+       When the operator runs cleanup on both
+       Then one root succeeds and neither loses output
+   ```
+
+2. Extend the fallback in order to `~/.lody/repos`, `~/Projects`, `~/scratch`,
+   `~/worktrees` and `~/work`. Count selection by source and outcome, then
+   count completed roots and failures in the existing walk. Carry the result to
+   human and structured diagnostics. Update the design, guides, README and
+   example, distinguishing a role override from deployed state.
+3. Run `make fmt`, then `make check-fmt`, `make typecheck`, `make lint`,
+   `make test PYTEST_XDIST_WORKERS=2`, `make audit`, `make markdownlint`,
+   `make nixie` and `git diff --check` sequentially. Require successful exits.
+   Check the budgets, receipt, guards and examples before closing M1.
+4. Build a wheel with `uv build --wheel`, install it into a clean environment
+   with `uv pip install --python` pointing there, and invoke its absolute
+   command with `systemd-run --user --on-active=2s --collect` using the
+   isolated environment above and `--dry-run`. Compare fallback and configured
+   results against the fixtures. Record the tested revision, command, counts
+   and unit teardown. A missing manager blocks this receipt.
+
+## Verification plan
+
+- Every requested entry is effective, absent, invalid or redundant. Count
+  redundant aliases and descendants exactly once, including explicit repeats.
+  Exercise these partitions with generated and named cases and a symlink to
+  home. A seeded two-root fallback must miss three targets. Assume the OS
+  supplies the canonical paths returned at selection. These tests cannot
+  exclude concurrent path substitution.
+- An effective root contributes one successful walk only when discovery
+  enters it and its scan completes. A recognized holding root is excluded. It
+  contributes neither a success nor a failure. Aggregate per-root completeness
+  before combining inspections. Inject multiple errors under one root beside a
+  successful sibling. A subtraction of error totals would undercount. Check no
+  deletion after a failed scan and no successes on lock contention.
+- Assert bounded tokens and counters with real emitted records and focused
+  snapshots. Exercise absent defaults, invalid paths, configuration and CLI
+  replacement, empty selection, and the two scenarios above. Check protected
+  and out-of-scope sentinels survive and exercise the existing mount, source,
+  active-build and lease controls. The installed service tests packaging and
+  environment assumptions separately. Neither tests nor a receipt establish
+  rollout on Rohga.
+
+Both the human and event summaries give the origin (builtin, config or cli),
+requested count, effective count, absent and invalid counts, and the count
+deduplicated (equal canonical aliases plus nested roots). Count all supplied
+entries before collapsing them. A scan result reports successful roots and
+failed roots separately from failed inspections. The lock is acquired before
+discovery. An invalid explicit root, inaccessible configured root or busy lock
+cannot report any completed walk. Exercise those early exits with named CLI
+tests. Use a marked target under each default and prove the discovered set.
+
+## Recovery
+
+Retry with fresh isolated paths and unique units. Stop only a test-owned unit
+if interrupted. Restore the previous fallback with an explicit two-root list or
+revert M1. This cannot restore files already removed. Keep evidence under the
+renewable marathon lease.
+
+## Progress
+
+- [x] 2026-12-28 01:24 UTC. Inspected the reporting and selection boundaries.
+- [x] 2026-12-28 01:29 UTC. Captured failures against the two-root fallback.
+- [x] 2026-12-28 01:36 UTC. Implemented M1 and repeated installed acceptance.
+- [x] 2026-12-28 01:39 UTC. Passed final gates on the revised tests.
+- [x] 2026-12-28 01:41 UTC. Reproduced missing explicit rejection counts,
+  fixed the reporting boundary and repeated both scheduled previews.
+- [x] 2026-12-28 01:43 UTC. Validated the review changes.
+- [x] 2026-12-28 02:29 UTC. Reproduced the two holding-root miscounts and
+  the strict home inspection error on `d68eda15`. Added the two-root fallback
+  control. Repaired selection and walk accounting and checked generated cases.
+- [x] Rerun full M1 gates and installed acceptance from a clean checkpoint.
+      Record the full source commit, runtime tree, wheel digest and receipts.
+
+## Surprises & discoveries
+
+Explicit duplicates were silently collapsed separately from configured ones.
+Both now retain a skip record for every alias. The generated property compares
+the two skip sequences over the same real directories and symbolic links.
+
+The first full suite passed 2,020 tests with 542 skips. The duplication gate
+then required consolidation in the fixture and early-return checks. Vulture
+needed the qualified names of the three runtime step decorators. Markdown lint
+initially included dependency documentation in a temporary installed
+environment. Keep that environment at `build/installed/.venv` instead.
+
+## Decision log
+
+Use counts in diagnostics so the summary length does not scale with the number
+or length of paths. Keep the existing path-specific error messages.
+
+Review of PR 124 found that a missing positional argument ended validation
+before a selection event. For that early exit, classify just the first error,
+withhold the other arguments and omit deduplication, which never ran. Check
+`test_invalid_explicit_selection_stops_at_first_failure` with a missing path
+and a regular file. Both failed against `ddc23d5d` because no selection record
+existed. They now require zero effective and two withheld entries out of three,
+no configuration load, no lock and no walk.
+
+CodeScene reported nine branches in `_bounded_text`. Use a single mapping for
+the three controlled vocabularies. Keep the correlation token subject to the
+existing regular expression. Check accepted and rejected tokens in
+`tests/test_telemetry_properties.py`, and run `cs delta origin/main HEAD` and
+`cs check` on every changed Python file.
+
+Reviews 8136563132 and 8136594156 identified a root that discovery never
+enters. The absence of errors alone cannot establish completion. Count actual
+walks alongside failures in discovery. The same value feeds telemetry and the
+human summary. Keep pre-lock selection separate so a refusal cannot imply that
+any root was walked. Split typed reason classification, presentation and
+refusal policy after the unit architecture review. Generated aliases exposed a
+second case where repeated unsafe defaults were reported as duplicates. Check
+safety before deduplication and retain the repeated-home regression.
+
+## Installed acceptance commands
+
+Run from a clean worktree. Set `evidence` to the canonical absolute path of the
+leased evidence directory. A transient timer may unload automatically before
+teardown. Stop any remaining active unit and check both load states.
+
+```bash
+set -eu
+test -z "$(git status --porcelain)"
+git rev-parse HEAD HEAD:rust_cleanup
+case_dir=$(mktemp -d "${evidence:?}/service-XXXXXXXX")
+install="$PWD/build/${case_dir##*/}/.venv"
+wheel="$PWD/dist/rust_cleanup-0.1.0-py3-none-any.whl"
+uv build --wheel
+sha256sum "$wheel"
+uv venv --python 3.14 "$install"
+uv pip install --python "$install/bin/python" "$wheel"
+mkdir -m 700 "$case_dir"/{home,config,state,runtime}
+for root in .lody/repos Projects scratch worktrees work
+do
+    target="$case_dir/home/$root/project/target"
+    mkdir -p "$target"
+    touch "$target/CACHEDIR.TAG" "$target/build.o"
+done
+
+preview() (
+    unit="rust-cleanup-${case_dir##*/}-$1"
+    log="$case_dir/$1.err"
+    systemd-run --user --on-active=2s --timer-property=AccuracySec=100ms --collect \
+        --unit="$unit" --working-directory="$case_dir" \
+        --property="StandardOutput=file:$case_dir/$1.out" --property="StandardError=file:$log" \
+        /usr/bin/env -i PATH=/usr/bin HOME="$case_dir/home" XDG_CONFIG_HOME="$case_dir/config" \
+        XDG_STATE_HOME="$case_dir/state" XDG_RUNTIME_DIR="$case_dir/runtime" \
+        "$install/bin/rust-cleanup" --dry-run
+    trap 'systemctl --user stop "$unit.timer" "$unit.service" || true' EXIT
+    for attempt in {1..30}
+    do
+        if grep -qs '"operation": "invocation", "outcome": "completed"' "$log"
+        then
+            break
+        fi
+        sleep 1
+    done
+    grep '"operation": "invocation", "outcome": "completed"' "$log"
+    grep -E 'Scan roots|"operation": "discovery"' "$log"
+    for suffix in timer service
+    do
+        name="$unit.$suffix"
+        if systemctl --user is-active --quiet "$name"
+        then
+            systemctl --user stop "$name"
+        fi
+        state=$(systemctl --user show -p LoadState --value "$name")
+        printf '%s %s\n' "$name" "$state"
+        test "$state" = not-found
+    done
+    trap - EXIT
+)
+preview builtin
+mkdir "$case_dir/config/rust-cleanup"
+printf '%s\n' '[scan]' 'roots = ["~/scratch", "~/work"]' > "$case_dir/config/rust-cleanup/config.toml"
+preview config
+find "$case_dir/home" -type f -print
+```
+
+Require five roots and five targets for the fallback, then two of each for the
+configuration. Check that all ten fixture files remain and both services and
+timers have unloaded. A timeout or missing record blocks qualification.
+
+## Outcomes & retrospective
+
+On 28 December 2026 on ibara, source commit
+`0f01a0c48211497a24598c1000163540a6a1a907` with runtime Git tree
+`c92587a8687a2e2270a19b7a52e9777fbf51b116` (check with
+`git rev-parse HEAD:rust_cleanup` after committing) produced wheel
+`rust_cleanup-0.1.0-py3-none-any.whl` with SHA-256
+`90546af59a9732618151c08b023773471edc7a862b51447bb69631db348a24ef`. The command
+ran under CPython 3.14 with Cyclopts 5.10.0 and systemd 258.11-1.fc43. Use the
+wheel commands above, set a test-owned working directory and pass
+`--timer-property=AccuracySec=100ms`. Start the command via `/usr/bin/env -i`
+with PATH set to `/usr/bin` and HOME, XDG_CONFIG_HOME, XDG_STATE_HOME and
+XDG_RUNTIME_DIR each pointing to a separate new private directory. Put a
+project with `target/CACHEDIR.TAG` and `target/build.o` in each default.
+Redirect each unit's output and error to its own test log.
+
+- Built-in run `run_58f251` requested, selected and scanned five roots, found
+  five targets, and completed in 45 ms.
+- With `[scan]` and `roots = ["~/scratch", "~/work"]` in the XDG configuration,
+  run `run_ccd6d6` reported origin `config`, selected and scanned exactly two
+  roots, found two targets, and completed in 33 ms.
+- Neither run reported missing, invalid, redundant or failed roots. Both
+  scheduled previews finished successfully. All ten fixture files remained.
+  After teardown, `systemctl --user show -p LoadState` reported `not-found` for
+  both services and both timers.
+
+These observations concern root scope only. The deletion control in
+`tests/test_root_coverage.py` separately removed a cold marked target while
+preserving a source tree, ordinary scratch file and out-of-scope target. The
+existing tests in `test_mount_protection.py`, `test_pressure_cleanup.py` and
+`test_reclamation_leases.py` exercise the unchanged guards. The role at
+`8de71c28` in df12-ansible and the override at `f1722696` in dev-env-rocky were
+inspected separately. Neither establishes Rohga's installed state.
+
+Revision note, 28 December 2026. Review incorporated. The plan separates scope
+evidence from target totals and the deployment owner's subsequent verification.
+
+Revision note, 28 December 2026. Recorded the scheduled wheel checks and
+replaced direct service execution with transient timer activation. Remaining
+validation covers the consolidated tests and documentation.
+
+Revision note, 28 December 2026. All M1 commands passed. The full suite
+reported 2,020 passes, 542 skips and six passing snapshots. The test base was a
+unique directory on the session runtime filesystem with relative access time
+updates, outside the host's high-pressure temporary mount. The audit found no
+known dependency vulnerabilities. It skipped the unpublished local package. No
+workflow, Cargo build or host deployment changed. Churn excluding this plan was
+446 code, 117 configuration and 90 documentation lines.
+
+Revision note, 28 December 2026. Replaced the receipt after the explicit
+validation and vocabulary changes. Recheck local gates before publishing.
+
+Revision note, 28 December 2026. All M1 gates passed after the review repairs.
+The suite reported 2,022 passes, 542 skips and six passing snapshots. Churn
+excluding this plan is 538 code, 122 configuration and 101 documentation lines.
+CodeScene 1.0.67 found no new issues against `8710b3cb`. File checks also
+reproduced the base's existing complexity warnings in
+`rust_cleanup/discovery.py` and `tests/test_scan_root_properties.py`. The
+constants-only `tests/telemetry_vocabulary.py` had no score on either tree.
+
+Revision note, 28 December 2026. The corrected holding-directory accounting
+passed 2,029 tests with 542 skipped. The two installed previews above replace
+the earlier receipt. A first setup used a non-canonical output path that
+systemd rejected. A second run encountered a timer already collected at
+teardown. The final pair verified all four unloaded units explicitly.
+
+## M2. Keep selection authoritative when a root changes
+
+This repair belongs on issue-122-root-coverage before the 4.2.2 join. The
+review of `2590a027` identified a second resolution of an accepted canonical
+name at sweep construction and after discovery. If the selected path becomes a
+symlink to home, that resolution can turn a changed name into wider authority.
+Selection-time alias rejection alone cannot prevent it.
+
+- [ ] Reproduce on the published head using only a private home, a stale
+      outside control and a deterministic replacement after selection.
+- [ ] Freeze the canonical path through both confinement and revalidation.
+      Check the selected name immediately before and after each root walk.
+      Treat an unresolvable or redirected name as an incomplete scan, with
+      bounded failure counters. Do not rescan or substitute a different root.
+- [ ] Prove an earlier valid target survives a later failure. Prove an alias
+      resolved at selection still permits a valid canonical scan and a fresh
+      operation after restoration. Check a parent substitution, a loop, and
+      substitution at the end of discovery. Requalify installed root coverage.
+
+For selected canonical path R and any candidate P, only the original R can
+confer authority. If resolving R no longer gives R, discard that root's
+observations and abandon all mutation. Resolve P for containment against the
+frozen set and retain live scope checks. A pair of name checks cannot exclude
+an adversarial swap and restoration within one walk. Do not claim universal
+race freedom or add a second traversal. Keep explicit replacement, holding
+exclusions and built-in absence semantics. Use the existing discovery failure
+and abandonment ports. Explain any additional helper in the developer guide.
+Keep test trees and receipts isolated as in M1.
+
+Run the focused coverage, selection, sweep and failure tests before and after
+the fix, then all eight gates and CodeScene delta. Stop at a failing gate,
+record the evidence and repair before the next milestone push. Re-run the
+private installed wheel and disposable service checks on the corrected head
+before transferring their claims. Keep prior results historical. Roll back by
+explicit safe roots and a forward fix. Do not change deployment pins or
+exercise the live timer.
+
+The private rehearsal reproduced widened discovery for all three sources. The
+late substitution rehearsal had 12 failures and three passes. Review added a
+final check of the whole selected set after the last walk, including the case
+where scanning a later root changes the first. Reject redirection during target
+identification and under a whole-target or holding lease, even into another
+selected root. Check the ordinary positive controls and a fresh sweep after
+restoration. Direct sweep callers supply canonical absolute paths. Aliases are
+resolved at selection.
+
+M2 reproduced 18 failures before the fix. The two regression modules then
+passed 24 cases, including the added cross-root invalidation. Review required
+an inspection failure to be distinguished from a known escape. The selected
+canonical path is the boundary. It does not identify an inode before the first
+observation. Keep this limit explicit in the design.
+
+The broader suite found three compatibility failures. Keep stable aliases
+supported by canonicalizing once at the public library entry point. The CLI
+marks its roots as already selected, preserving the names validated before
+locking. The accounting property injects stable-root observations alongside its
+synthetic walk reports. All 74 affected cases then passed.
+
+### M2 installed command receipt
+
+The [wheel receipt](../design/root-scope-wheel-2026-12-28.json) pins
+`46933a6c967a2d68c2f10f698c4377bbefd8b970`. All eight gates passed with 2,053
+tests and 542 skips. Installed previews passed five default roots, configured
+replacement with two roots, and the empty list. All fixture bytes remained
+unchanged. The owned installation stage was removed. Earlier service evidence
+remains historical. The restarted host has no active user manager or user bus,
+so the new service receipt is blocked until an isolated manager can run without
+activating managed timers.

@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 107 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 110 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -18,6 +18,9 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 
 | File and property                                                                                     | Asserts                                                                                                             | Uncovered                                                                                        |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `root_accounting`: `root_partition`                                                                   | Selected and refused root counts partition generated declarations and emitted events                                | Concurrent path substitutions                                                                    |
+| `root_accounting`: `default_containment`                                                              | Five default declarations reject aliases encompassing home without losing safe roots                                | Name changes after selection                                                                     |
+| `root_accounting`: `walk_partition`                                                                   | Complete, holding and failed synthetic walks partition counts without dropping inspection failures                  | Real walk errors and live root replacement                                                       |
 | `scan_roots`: `selection_is_ordered_deduplicated_and_containment_free`                                | No duplicate or nested roots; exactly the outermost set                                                             | Three fixed shapes; order unasserted; links; explicit roots; lazy `home`                         |
 | `state`: `state_round_trip_preserves_every_generated_identity`                                        | Each saved identity keeps its mode; an unsaved one has none                                                         | Malformed or partly invalid documents; odd path characters; empty map                            |
 | `pressure_cleanup`: `oldest_first_order_is_monotonic_for_many_synthetic_targets`                      | Deletion order follows activity time                                                                                | Ties; unknown activity; several filesystems; other modes                                         |

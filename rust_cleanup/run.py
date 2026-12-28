@@ -130,8 +130,10 @@ class CleanupRun:
         ``None`` to ask the kernel. Keyword-only.
     """
 
+    # Direct callers resolve aliases once. CLI callers preserve selected names.
     config: CleanupConfig = DEFAULT_CONFIG
     dry_run: bool = False
+    roots_selected: bool = dataclasses.field(default=False, kw_only=True)
     state_store: StateStore | None = None
     active_build_detector: ActiveBuildDetector | None = None
     detector_factory: cabc.Callable[[], ActiveBuildDetector] | None = None

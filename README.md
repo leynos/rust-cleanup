@@ -45,8 +45,10 @@ rust-cleanup --dry-run --verbose .
 ```
 
 Supply another directory, or several, to choose the scope. With no paths, the
-built-in roots are `~/.lody/repos` and `~/Projects`, unless configuration
-replaces them. Remove `--dry-run` to perform cleanup.
+built-in roots are `~/.lody/repos`, `~/Projects`, `~/scratch`, `~/worktrees` and
+`~/work`, unless configuration replaces them. Check the `Scan roots` lines for
+the source, effective count and completed walks. Remove `--dry-run` to perform
+cleanup.
 
 Dry runs preserve targets and mode state, but can create an invocation lock
 file. A real run checks activity again and can stop earlier when capacity

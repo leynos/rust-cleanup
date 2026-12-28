@@ -18,7 +18,7 @@ existing inventory, root and custody plans and guides.
 
 - [x] Rehearse each merge independently on the earlier pressure candidate.
 - [ ] Recheck remote heads and review the actual integrated candidate.
-- [ ] M1. Merge the generated baseline properties and qualify their controls.
+- [x] M1. Merge the generated baseline properties and qualify their controls.
 - [ ] M2. Merge root selection, qualify both strategies and update receipts.
 
 ## Prerequisites and decisions
@@ -140,3 +140,20 @@ found only the two missing property inventory rows. Add both named properties
 with their actual scope and limitations. The generated unit helper qualifies
 removal membership, with both required locks present. It does not qualify
 production eligibility or concurrent writers.
+
+M1 completed at c522a189 with all eight gates and 3,789 passing tests, 810
+skips and ten snapshots. M2 merges e946f30 while retaining solver dependencies,
+loader_values, all group fields and vocabulary, frozen root names, bounded
+unread-evidence warnings and the shared sweep finish port. The lockfile passed
+offline validation. Eighty focused cases passed. Ten further cases cover whole
+and partial pending custody in both layouts under each default root. They
+require independent removals, an untouched outside project, release
+verification and fresh successful reclamation. Three new root-accounting
+properties bring the inventory to 110.
+
+The M2 source checkpoint passed all eight gates with 3,839 passes, 810 skips
+and 11 snapshots. The
+[serial receipt](../design/combined-root-matrix-2026-12-28.json) binds 158
+cases and 29 controls on the joined runtime. Installed qualification remains
+open. Push this source checkpoint before preparing its private remote
+installation. No default switch or managed deployment is included.
