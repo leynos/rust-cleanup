@@ -183,12 +183,17 @@ def test_only_the_interpreters_own_crosshair_is_run(
     assert any("could not start" in line for line in outcome.lines), outcome.lines
 
 
-def _double(directory: Path, told: str) -> None:
+def _double(
+    directory: Path, told: str, change: dict[str, object] | None = None
+) -> None:
     """Write a ``crosshair`` for the manifest; its first real claim says ``told``."""
     answers, spoilt = {}, runner.MANIFEST[1].targets[0].function
     for harness in runner.MANIFEST:
         parsed = contracts.read_harness(harness)
-        listed = [{"name": t.function, "checked": True} for t in harness.targets]
+        listed: list[dict[str, object]] = [
+            {"name": t.function, "checked": True} for t in harness.targets
+        ]
+        listed[0].update(change or {})
         answers[harness.path.stem] = (json.dumps({"targets": listed}), 0)
         for target in harness.targets:
             said, claims = "info: Confirmed over all paths.", parsed.post
@@ -326,3 +331,38 @@ def test_unreadable_harness_exits_two(tmp_path: Path, content: bytes | None) -> 
     assert ended.returncode == 2, ended.stderr
     assert "not verified: control_contracts: " in ended.stdout, ended.stdout
     assert ended.stdout.splitlines()[-1] == "NOT VERIFIED", ended.stdout
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": None},
+        {"name": 1},
+        {"name": ""},
+        {"name": "  ", "checked": False},
+        {"name": None, "checked": False},
+        {"checked": "false"},
+        {"checked": 1},
+        {"checked": None},
+    ],
+)
+def test_malformed_listing_exits_two(tmp_path: Path, change: dict[str, object]) -> None:
+    """A successful tool process cannot qualify a malformed listing."""
+    _double(tmp_path, "info: Confirmed over all paths.", change)
+
+    ended = _start(tmp_path, "verify_contracts")
+
+    assert ended.returncode == 2, (ended.stdout, ended.stderr)
+    assert "unreadable target list" in ended.stdout, ended.stdout
+    assert ended.stdout.splitlines()[-1] == "NOT VERIFIED", ended.stdout
+
+
+@pytest.mark.parametrize(
+    "listing", ["{", "[]", "{}", '{"targets":{}}', '{"targets":[null]}']
+)
+def test_a_broken_target_list_is_unverified(listing: str) -> None:
+    """Even an empty object cannot stand in for an array of targets."""
+    harness = contracts.read_harness(runner.MANIFEST[0])
+
+    with pytest.raises(contracts.UnverifiedError, match="unreadable target list"):
+        contracts.check_targets(harness, listing)
