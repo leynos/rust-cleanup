@@ -75,6 +75,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.discovery import FallbackChecker
+    from rust_cleanup.filesystem import ResolvedTarget
     from rust_cleanup.observability import EventPort
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.reclaim import ActivityGetter
@@ -289,21 +290,7 @@ class _CleanupSweep:
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
-            self.fixed = (
-                self.preview.freeze(self.preview.snapshot(targets), unresolved)
-                if self.previewing
-                else None
-            )
-            if self.fixed is not None:
-                diagnostics = [
-                    self._process_filesystem(plan) for plan in self.fixed.filesystems
-                ]
-            else:
-                grouped = self.planner.snapshot(targets).grouped
-                diagnostics = [
-                    self._process_filesystem(self.planner.plan(key, grouped[key]))
-                    for key in sorted(grouped, key=filesystem_sort_key)
-                ]
+            diagnostics = self._process_targets(targets, unresolved)
             if not self.run.dry_run:
                 save_state(self.store, self.trace)
             outcome = CleanupOutcome(
@@ -318,21 +305,28 @@ class _CleanupSweep:
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
-        self.events.emit(
-            "sweep",
-            "finish",
-            outcome="unresolved" if outcome.unresolved_pressure else "completed",
-            dry_run=self.run.dry_run,
-            duration_ms=span.close(),
-            scanned=outcome.scanned,
-            deleted=outcome.deleted,
-            filesystems=len(diagnostics),
-            unidentified=unidentified,
-            omitted=outcome.omitted,
-            roots=len(self.roots),
-            correlation=self.correlation,
-        )
+        self.trace.finish(outcome, span, unidentified)
         return outcome
+
+    def _process_targets(
+        self, targets: list[ResolvedTarget], unresolved: cabc.Sized
+    ) -> list[FilesystemDiagnostics]:
+        """Keep the whole-only path sequential and freeze combined planning.
+
+        Returns
+        -------
+        list[FilesystemDiagnostics]
+            One result per identified filesystem, in deterministic order.
+        """
+        self.fixed = None
+        if self.previewing:
+            self.fixed = self.preview.freeze(self.preview.snapshot(targets), unresolved)
+            return [self._process_filesystem(plan) for plan in self.fixed.filesystems]
+        grouped = self.planner.snapshot(targets).grouped
+        return [
+            self._process_filesystem(self.planner.plan(key, grouped[key]))
+            for key in sorted(grouped, key=filesystem_sort_key)
+        ]
 
     def _process_filesystem(self, plan: FilesystemPlan) -> FilesystemDiagnostics:
         """Apply the selected policy, reclaim candidates, then persist the chosen mode.
