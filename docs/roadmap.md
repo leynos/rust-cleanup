@@ -341,6 +341,11 @@ design-doc.md §§11.5–11.9.
   - Success: permitted pruning matches the supported upstream corpus, then
     build/check/test and a subsequent no-change build succeed. Explicitly
     account for conservative differences and unchanged final outputs.
+  - The
+    [installed Cargo repeat](design/combined-bounded-installed-2026-12-28.md)
+    records actual packaged-command removal and rebuild acceptance. It does
+    not alone complete this item: integrated stack, prerequisite and baseline
+    reconciliation, with current review, remain required.
 
 ## 4. Recover space under pressure while parallel agents keep working
 

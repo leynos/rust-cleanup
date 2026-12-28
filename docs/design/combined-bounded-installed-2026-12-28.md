@@ -8,9 +8,11 @@ original filename is `rust_cleanup-0.1.0-py3-none-any.whl`.
 
 The [structured receipt](combined-bounded-installed-2026-12-28.json) retains
 all native observations, programme identities, build inputs, controls,
-resources, completion markers and independent readback. This is roadmap 3.2.3
-and the installed part of #136 M4r. Managed concurrency, owner loss, scale,
-systemd, release and deployment remain separate gates.
+resources, completion markers and independent readback. This is the installed
+Cargo repeat within roadmap 3.2.3 and #136 M4r. Integrated stack and baseline
+reconciliation remain required before that roadmap item is complete. Managed
+concurrency, owner loss, scale, systemd, release and deployment remain separate
+gates.
 
 ## Executed cases and controls
 

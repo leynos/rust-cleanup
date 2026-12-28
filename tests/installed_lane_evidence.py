@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import os
 import re
+import time
 import typing as typ
 
 from installed_lane_output import BUNDLE_LIMIT, RECEIPT_LIMIT, manifest, record
@@ -16,6 +17,7 @@ from installed_lane_results import MIB, small
 from installed_wheel import identity, require
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 FILES = {
@@ -44,7 +46,13 @@ FILES = {
 OPTIONAL = {"failure.json": RECEIPT_LIMIT}
 
 
-def area(root: Path, source: str, hosting: dict) -> Path:
+def area(
+    root: Path,
+    source: str,
+    hosting: dict,
+    *,
+    clock: cabc.Callable[[], float] = time.time,
+) -> Path:
     """Create or rejoin only this run attempt's original scratch task.
 
     Returns
@@ -77,7 +85,7 @@ def area(root: Path, source: str, hosting: dict) -> Path:
         )
     else:
         require(not tuple(task.iterdir()), "unclassified qualification evidence exists")
-        now = dt.datetime.now(dt.UTC)
+        now = dt.datetime.fromtimestamp(clock(), dt.UTC)
         fields = {
             "schema_version": 1,
             "owner": f"GitHub Actions {run}/{attempt}",

@@ -88,6 +88,8 @@ The
 records the source-only replay after the repaired producer carry.
 
 - [Installed qualification bounds controls](design/installed-qualification-bounds-2026-12-28.json)
+  and
+  [qualification phase controls](design/installed-qualification-phases-2026-12-28.json)
   records the source-only protocol, capture and pinned pytest repair, with
   actual child-process controls and eight restored faults. Native qualification
   remains a separate exact-candidate receipt.

@@ -912,3 +912,7 @@ reason = "Both streamed and captured commands must independently refuse Cuprum l
 [[tool.duplication_gate.allow]]
 members = ["tests/installed_lane_junit.py", "tests/installed_lane_run.py"]
 reason = "Only imports and the type-checking block match. The pinned pytest finalizer and qualification controller retain distinct dependencies; an import facade would conceal them. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/installed_lane_admission.py", "tests/test_installed_cargo_port.py"]
+reason = "The same three managed-helper names are deliberately refused before fixture preparation and again at the installed native command edge. Only that small membership check matches. Sharing it through the new controller would couple the established Cargo port back to its caller and remove an independent admission boundary. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."

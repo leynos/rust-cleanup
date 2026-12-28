@@ -6,34 +6,37 @@ work outside its checked hosted lane. Failed stages are retained; generic
 command cancellation is not reported as proof of descendant retirement.
 """
 
-# Construct/serialize known test documents; all parsing uses defusedxml.
 import dataclasses
+import functools
 import hashlib
-import itertools
-import json
 import os
 import shutil
+import time
 import typing as typ
 from pathlib import Path
-from xml.etree.ElementTree import Element, tostring  # ruff: ignore[suspicious-xml-etree-import] - construct/serialize only
 
 import installed_lane_admission as admission
 import installed_lane_evidence as evidence
 import installed_lane_results as results
 import installed_lane_subject as subjects
 from cuprum import ExecutionContext, sh
-from defusedxml import ElementTree
-from installed_lane_output import RECEIPT_LIMIT, BoundedLog, logged, record
+from installed_lane_failure import record_failure
+from installed_lane_output import BoundedLog, logged, record
+from installed_lane_protocol import missing_terminal
 from installed_wheel import identity, require
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 ROOT = Path(__file__).resolve().parents[1]
-CASE_LIMIT = 64
 
 
-def survey(source: str, environment: cabc.Mapping[str, str]) -> Path:
+def record_preflight(
+    source: str,
+    environment: cabc.Mapping[str, str],
+    *,
+    clock: cabc.Callable[[], float] = time.time,
+) -> Path:
     """Refuse unsupported initial inputs before any toolchain lookup.
 
     Returns
@@ -41,8 +44,8 @@ def survey(source: str, environment: cabc.Mapping[str, str]) -> Path:
     Path
         The leased evidence task; this phase launches no native command.
     """
-    observed = admission.survey(ROOT, environment, source)
-    task = evidence.area(ROOT, source, observed["hosting"])
+    observed = admission.survey(ROOT, environment, source, clock=clock)
+    task = evidence.area(ROOT, source, observed["hosting"], clock=clock)
     require(
         not os.path.lexists(task / "preflight.json"),
         "preflight already recorded for this attempt",
@@ -135,74 +138,6 @@ def _pytest(
     return status
 
 
-def _negative_result(data: bytes) -> dict:
-    """Refuse a copy of actual results with one successful case omitted.
-
-    Returns
-    -------
-    dict
-        A bounded actual-result control; it does not rerun or fake Cargo.
-
-    Raises
-    ------
-    ValueError
-        If the dropped-result defect is accepted.
-    """
-    root = ElementTree.fromstring(data)
-    parent = next(node for node in root.iter() if node.find("testcase") is not None)
-    removed = typ.cast("Element", parent.find("testcase"))
-    require(removed is not None, "missing result control input")
-    parent.remove(removed)
-    try:
-        results.terminals(tostring(root), 0)
-    except ValueError as error:
-        require(
-            "missing terminal case" in str(error), "unrelated dropped-result refusal"
-        )
-        return {
-            "control": "missing-actual-terminal",
-            "refusal": str(error),
-            "removed_name": removed.get("name"),
-        }
-    message = "missing actual terminal was accepted"
-    raise ValueError(message)
-
-
-def _retirement(task: Path) -> dict:
-    """Report only independently inspectable remaining owned stage evidence.
-
-    Returns
-    -------
-    dict
-        Failed cases may already have retired; unknown state remains explicit.
-    """
-    try:
-        stage = json.loads(results.small(task / "stage.json", RECEIPT_LIMIT))
-        path = Path(stage["stage"])
-        if path.parent != ROOT / "build" or not path.name.startswith(
-            "installed-acceptance."
-        ):
-            return {"stage": "unknown namespace"}
-        if not os.path.lexists(path):
-            return {
-                "stage": "absent",
-                "failed_case_retention": (
-                    "some assertions may follow successful case retirement"
-                ),
-            }
-        if identity(path, private=True) != tuple(stage["identity"]):
-            return {"stage": "changed identity"}
-        cases = list(itertools.islice(path.glob("case-*"), CASE_LIMIT + 1))
-        return {
-            "stage": str(path),
-            "remaining_case_names": [case.name for case in cases[:CASE_LIMIT]],
-            "case_name_overflow": len(cases) > CASE_LIMIT,
-            "descendant_retirement": "not established after failure",
-        }
-    except OSError, ValueError, KeyError, TypeError:
-        return {"stage": "unavailable", "descendant_retirement": "not established"}
-
-
 def _retire(subject: subjects.Subject, task: Path) -> None:
     """Preserve the exact wheel before retiring only its original successful stage."""
     require(
@@ -228,7 +163,12 @@ def _retire(subject: subjects.Subject, task: Path) -> None:
     require(not os.path.lexists(subject.stage), "stage retirement incomplete")
 
 
-def execute(source: str, original: cabc.Mapping[str, str]) -> Path:
+def execute(
+    source: str,
+    original: cabc.Mapping[str, str],
+    *,
+    clock: cabc.Callable[[], float] = time.time,
+) -> Path:
     """Prepare, witness and retire one exact local result before remote readback.
 
     Returns
@@ -236,8 +176,8 @@ def execute(source: str, original: cabc.Mapping[str, str]) -> Path:
     Path
         Evidence awaiting publication and independent verification.
     """
-    observed = admission.survey(ROOT, original, source)
-    task = evidence.area(ROOT, source, observed["hosting"])
+    observed = admission.survey(ROOT, original, source, clock=clock)
+    task = evidence.area(ROOT, source, observed["hosting"], clock=clock)
     require(
         os.path.lexists(task / "preflight.json"), "pre-provision admission is missing"
     )
@@ -248,34 +188,36 @@ def execute(source: str, original: cabc.Mapping[str, str]) -> Path:
     record(task / "execution-survey.json", observed)
     environment = _environment(original, task)
     try:
-        with (
-            (task / "prepare.log").open("x", encoding="utf-8") as stream,
-            BoundedLog(stream, 4 * results.MIB) as sink,
-        ):
-            subject = subjects.prepare(
-                task, source, ExecutionContext(cwd=ROOT, env=environment), sink
-            )
-        _qualify(subject, task, environment, started=observed["started_at"])
+        subject = _prepare(task, source, environment)
+        _qualify(
+            subject,
+            task,
+            environment,
+            native_budget=functools.partial(
+                admission.require_native_budget, observed["started_at"], clock=clock
+            ),
+        )
     except BaseException as error:
-        # Failure evidence must never hide the original exception or imply that
-        # a generic command deadline proved all descendants retired.
-        try:
-            record(
-                task / "failure.json",
-                {
-                    "status": "failed",
-                    "exception": type(error).__name__,
-                    "diagnostic": str(error)[:512],
-                    "retirement": _retirement(task),
-                },
-            )
-        except OSError as recording_error:
-            error.add_note(
-                "Failure evidence could not be written: "
-                + type(recording_error).__name__
-            )
+        record_failure(ROOT, task, error)
         raise
     return task
+
+
+def _prepare(task: Path, source: str, environment: dict[str, str]) -> subjects.Subject:
+    """Prepare the exact subject within its bounded packaging log.
+
+    Returns
+    -------
+    Subject
+        The original installer result, with failure evidence owned by execute.
+    """
+    with (
+        (task / "prepare.log").open("x", encoding="utf-8") as stream,
+        BoundedLog(stream, 4 * results.MIB) as sink,
+    ):
+        return subjects.prepare(
+            task, source, ExecutionContext(cwd=ROOT, env=environment), sink
+        )
 
 
 def _controls(
@@ -299,13 +241,33 @@ def _controls(
 
 
 def _qualify(
-    subject: subjects.Subject, task: Path, environment: dict[str, str], *, started: int
+    subject: subjects.Subject,
+    task: Path,
+    environment: dict[str, str],
+    *,
+    native_budget: cabc.Callable[[], None],
 ) -> None:
     """Bind actual controls, native results, revalidation and owned retirement."""
     before = subject.verify()
     record(task / "subject.json", before)
     _controls(subject, task, environment)
-    admission.require_native_budget(started)
+    native_budget()
+    status, cases, rows = _native(subject, task, environment)
+    _verify_after(subject, task, before)
+    _retire(subject, task)
+    record(task / "result.json", _completion(subject, status, cases, rows))
+
+
+def _native(
+    subject: subjects.Subject, task: Path, environment: dict[str, str]
+) -> tuple[int, list[str], dict]:
+    """Run and validate actual native terminals before any post-verification.
+
+    Returns
+    -------
+    tuple
+        Actual status, complete case identities and retained observations.
+    """
     native = subject.environment(environment) | {
         "RUST_CLEANUP_CARGO_WITNESS": "required",
         "RUST_CLEANUP_INSTALLED_ADMISSION": "unmanaged-serial",
@@ -321,7 +283,12 @@ def _qualify(
     rows = results.observations(
         results.small(task / "native.log", 8 * results.MIB).decode()
     )
-    record(task / "protocol-control.json", _negative_result(data))
+    record(task / "protocol-control.json", missing_terminal(data))
+    return status, cases, rows
+
+
+def _verify_after(subject: subjects.Subject, task: Path, before: dict) -> None:
+    """Revalidate the installed subject before recording evidence or retirement."""
     after = subject.verify()
     require(after == before, "installed subject changed during qualification")
     record(
@@ -333,38 +300,51 @@ def _qualify(
             "runtime": subject.runtime,
         },
     )
-    _retire(subject, task)
-    record(
-        task / "result.json",
-        {
-            "status": "passed-local",
-            "pytest_status": status,
-            "terminal_cases": cases,
-            "case_summary": {
-                name: {
-                    "observations": len(records),
-                    "teardown": True,
-                    "removed_members": len(
-                        next(row["removed"] for row in records if "removed" in row)
-                    ),
-                }
-                for name, records in rows.items()
-            },
-            "stage_removed": True,
-            "source": subject.source,
-            "runtime": subject.runtime,
-            "wheel_sha256": subject.digest,
-            "remote_readback": "not yet established",
-            "limits": [
-                "Serial unmanaged hosted installed recovery only.",
-                "No Buildlimits, strict owner-loss, scale or universal race claim.",
-                "Observed compiler identities are not a commit allowlist.",
-            ],
+
+
+def _completion(
+    subject: subjects.Subject, status: int, cases: list[str], rows: dict
+) -> dict:
+    """Project a result only after the caller has verified actual retirement.
+
+    Returns
+    -------
+    dict
+        Local success awaiting independent downloaded-packet verification.
+    """
+    return {
+        "status": "passed-local",
+        "pytest_status": status,
+        "terminal_cases": cases,
+        "case_summary": {
+            name: {
+                "observations": len(records),
+                "teardown": True,
+                "removed_members": len(
+                    next(row["removed"] for row in records if "removed" in row)
+                ),
+            }
+            for name, records in rows.items()
         },
-    )
+        "stage_removed": True,
+        "source": subject.source,
+        "runtime": subject.runtime,
+        "wheel_sha256": subject.digest,
+        "remote_readback": "not yet established",
+        "limits": [
+            "Serial unmanaged hosted installed recovery only.",
+            "No Buildlimits, strict owner-loss, scale or universal race claim.",
+            "Observed compiler identities are not a commit allowlist.",
+        ],
+    }
 
 
-def publish(source: str, environment: cabc.Mapping[str, str]) -> Path:
+def publish(
+    source: str,
+    environment: cabc.Mapping[str, str],
+    *,
+    clock: cabc.Callable[[], float] = time.time,
+) -> Path:
     """Publish only a curated packet; no native process is started here.
 
     Returns
@@ -373,6 +353,6 @@ def publish(source: str, environment: cabc.Mapping[str, str]) -> Path:
         The packet. Incomplete evidence fails while retaining diagnostics.
     """
     hosting = admission._hosting(ROOT, environment, source)
-    task = evidence.area(ROOT, source, hosting)
+    task = evidence.area(ROOT, source, hosting, clock=clock)
     require(evidence.publish(task), "installed qualification packet is incomplete")
     return task / "publish"

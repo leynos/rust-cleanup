@@ -1740,14 +1740,32 @@ The helpers are qualification-only compositions, not production ports.
 `installed_lane_admission` owns initial host and inherited-input checks;
 `installed_lane_inputs` exports and rechecks committed build inputs;
 `installed_lane_subject` composes the existing Wheel verifier and installer;
-`installed_lane_run` owns the sequence and failure evidence. Output uses the
-existing Cuprum `ExecutionContext` and `checked_run` deadline, with
-`installed_lane_output` supplying bounded sinks and immutable records.
-`installed_lane_results` checks independently enumerated terminal identities
-and actual observation streams. `installed_lane_evidence` curates a fixed
-upload allowlist; `installed_lane_bundle` rechecks downloaded bytes against
-independently obtained run identity, Git input hashes and runtime tree. Do not
-reuse these helpers as general archive, process or cleanup facilities.
+`installed_lane_run` owns the ordered qualification stages;
+`installed_lane_failure` projects retained failure evidence;
+`installed_lane_protocol` challenges a copy of actual native terminals through
+the existing result validator. These two extracted helpers are specific to this
+lane and do not become general failure or protocol facilities. The command edge
+injects a small callable wall clock into admission, setup budgeting and scratch
+lease creation. Execution binds the job start and clock to the existing budget
+predicate, then passes that zero-argument check to the ordered qualification
+stage. It must run after controls and immediately before native execution; this
+callback is specific to late admission, not a general process interface. The
+workflow's external survey phase maps to record_preflight, which explicitly
+writes the admission receipt and never prepares a subject. Run and publish
+remain separate commands. Output uses the existing Cuprum `ExecutionContext` and
+`checked_run` deadline, with `installed_lane_output` supplying bounded sinks
+and immutable records. `installed_lane_results` checks independently enumerated
+terminal identities and actual observation streams. `installed_lane_evidence`
+curates a fixed upload allowlist; `installed_lane_bundle` rechecks downloaded
+bytes against independently obtained run identity, Git input hashes and runtime
+tree. Do not reuse these helpers as general archive, process or cleanup
+facilities.
+
+The managed-helper veto remains at both initial lane admission and the existing
+installed Cargo command edge. A considered duplication exception names those
+two sites: sharing the three-name membership test through the new controller
+would couple the established command port to its caller. Other duplication
+thresholds and unrelated exceptions remain unchanged.
 
 The qualification command adapter captures at most1 MiB per stdout/stderr
 stream before any parsing. It reuses Cuprum's uncaptured echo path and the

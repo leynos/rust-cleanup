@@ -154,7 +154,13 @@ def _subject(
     return head, base
 
 
-def survey(root: Path, environment: cabc.Mapping[str, str], source: str) -> dict:
+def survey(
+    root: Path,
+    environment: cabc.Mapping[str, str],
+    source: str,
+    *,
+    clock: cabc.Callable[[], float] = time.time,
+) -> dict:
     """Refuse unsupported placement, configuration and resources before lookup.
 
     Returns
@@ -198,7 +204,7 @@ def survey(root: Path, environment: cabc.Mapping[str, str], source: str) -> dict
     usage = shutil.disk_usage(root)
     return {
         "hosting": hosting,
-        "started_at": _started(environment),
+        "started_at": _started(environment, clock=clock),
         "source": source,
         "platform": platform.platform(),
         "python": sys.version,
@@ -215,7 +221,9 @@ def survey(root: Path, environment: cabc.Mapping[str, str], source: str) -> dict
     }
 
 
-def _started(environment: cabc.Mapping[str, str]) -> int:
+def _started(
+    environment: cabc.Mapping[str, str], *, clock: cabc.Callable[[], float] = time.time
+) -> int:
     """Read the recorded job start supplied by the workflow's API step.
 
     Returns
@@ -226,17 +234,19 @@ def _started(environment: cabc.Mapping[str, str]) -> int:
     value = environment.get("QUALIFICATION_STARTED", "")
     require(value.isdecimal(), "missing qualification start")
     started = int(value)
-    require(0 <= time.time() - started < JOB_SECONDS, "invalid qualification start")
+    require(0 <= clock() - started < JOB_SECONDS, "invalid qualification start")
     return started
 
 
-def require_native_budget(started: int) -> None:
+def require_native_budget(
+    started: int, *, clock: cabc.Callable[[], float] = time.time
+) -> None:
     """Preserve finalization time before starting the 180-minute native lane.
 
     For example, twenty minutes of setup refuses instead of consuming the
     ten-minute evidence allowance. The extra minute covers cancellation grace.
     """
     require(
-        0 <= time.time() - started <= SETUP_SECONDS,
+        0 <= clock() - started <= SETUP_SECONDS,
         "setup exhausted the native qualification budget",
     )

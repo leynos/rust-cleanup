@@ -13,6 +13,7 @@ metadata states the CLI's own dependencies rather than a second test lock.
 import importlib
 import os
 import sys
+import time
 import typing as typ
 from pathlib import Path
 
@@ -42,8 +43,12 @@ def main(
     os.umask(0o077)
     sys.path.insert(0, str(ROOT))
     lane = importlib.import_module("installed_lane_run")
-    actions = {"survey": lane.survey, "run": lane.execute, "publish": lane.publish}
-    result = actions[phase](source, dict(os.environ))
+    actions = {
+        "survey": lane.record_preflight,
+        "run": lane.execute,
+        "publish": lane.publish,
+    }
+    result = actions[phase](source, dict(os.environ), clock=time.time)
     print(result)
 
 

@@ -657,3 +657,33 @@ meaningful negative controls, all ordered local gates and a fresh exact-head
 native readback after the refactor. Reconcile each current pre-merge row and
 renew affected current assessments. The source447 and metadataf0 receipts
 remain historical exact boundaries and are never relabelled as the refactor.
+
+M1t source controls:198focused cases and two snapshots pass. Five planted
+faults fail specifically for ignored budget/lease clocks, retirement before
+post-verification, success before retirement and acceptance of a dropped actual
+terminal; exact bytes are restored. The first mutant round exposed an
+incomplete mock digest in the new retirement-order test and is excluded. After
+repairing that fixture, all five intended diagnostics occur. The extracted pure
+result projection is structurally identical to both independently verified
+actual packets447/f0 across their17case observation sets. This is finite output
+equivalence, not an exhaustive diffbehavior proof. The
+[phase controls](../design/installed-qualification-phases-2026-12-28.json)
+retain controller, log and source hashes. Ordered gates and a fresh native
+repeat remain the next acceptance boundary.
+
+CodeScene initially stopped before source gates because adding the clock made
+_qualify exceed four arguments. Bind the existing budget predicate to the job
+start and clock at execution, then pass its zero-argument late check. A named
+regression requires controls before that check and refuses native execution
+after exhaustion. No threshold is changed. All five mutations still fail their
+intended regression after this interface repair.
+
+M1t all eight ordered gates pass at tree
+`c05021e0df30b332e953a993a569ea814774dfe0`; CodeScene is clear. The five
+controls' source hashes match the exact gated modules. The full suite
+passes4,043tests, with810explicit optional/native skips and12snapshots. Initial
+rounds stopped truthfully at CodeScene, Ruff, Vulture and the newly ranked
+managed-helper duplication family; only the final round cleared every gate. The
+considered exception preserves both independent admission checks. After this
+source-frozen result update, rerun documentation gates and publish M1t; its
+fresh hosted/native readback and current assessments remain open.
