@@ -11,6 +11,7 @@ import itertools
 import os
 import typing as typ
 from pathlib import PurePosixPath
+from unittest import mock
 
 import pytest
 import relisting_support as planning
@@ -196,7 +197,12 @@ def test_no_op_return_and_completion_record_cannot_qualify(
         effects.require_consistent()
 
 
-def test_whole_completion_needs_the_real_name_to_disappear(tmp_path: Path) -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_whole_completion_needs_the_real_name_to_disappear(
+    tmp_path: Path,
+    *,
+    interrupted: bool,
+) -> None:
     """A false success is rejected before the actual deletion positive control."""
     target = tmp_path / "target"
     target.mkdir()
@@ -208,21 +214,40 @@ def test_whole_completion_needs_the_real_name_to_disappear(tmp_path: Path) -> No
     )
     with pytest.raises(ValueError, match="uncertain reclamation"):
         false.require_consistent()
-    actual = Effects(limit=2)
+    error = KeyboardInterrupt("owned whole observation interruption")
+    actual = Effects(
+        limit=2, clock=mock.Mock(side_effect=[0, error if interrupted else 1])
+    )
     registry = LeaseRegistry(tmp_path / "leases")
     status, lease = registry.try_exclusive(target)
     assert status is LeaseStatus.ACQUIRED, status
     assert lease is not None, status
-    with lease:
-        actual.whole(target, succeeded=delete_directory(target))
-    status, again = registry.try_exclusive(target)
-    assert status is LeaseStatus.ACQUIRED, status
-    assert again is not None, status
-    again.release()
-    assert not target.exists(), "the positive control must physically remove the target"
-    assert actual.first_whole is not None, (
-        "a real completed whole removal must supply its time"
+    reacquired = False
+    expectation = (
+        pytest.raises(KeyboardInterrupt) if interrupted else contextlib.nullcontext()
     )
+    with expectation as caught:
+        try:
+            with lease:
+                actual.whole(target, succeeded=delete_directory(target))
+        finally:
+            status, again = registry.try_exclusive(target)
+            assert status is LeaseStatus.ACQUIRED, status
+            assert again is not None, status
+            again.release()
+            reacquired = True
+    assert reacquired, "independent reacquisition was skipped after interruption"
+    assert not target.exists(), "the positive control must physically remove the target"
+    if interrupted:
+        assert caught is not None, "the original observation interruption was lost"
+        assert caught.value is error, (
+            "independent cleanup replaced the original exception"
+        )
+        assert actual.first_whole is None, "interrupted observation supplied completion"
+    else:
+        assert actual.first_whole is not None, (
+            "a real completed whole removal must supply its time"
+        )
     actual.require_consistent()
 
 

@@ -269,3 +269,13 @@ Commit this reviewed repair checkpoint before implementation. Repeat focused
 controls and all source/documentation gates, then renew affected exact-head
 assessments after publication. Do not duplicate the pending completeness reply;
 preserve each response for its actual candidate. Formal review stays separate.
+
+R4 passes all 38 focused cases and all eight ordered source gates: 3,889 tests,
+810 explicit optional/native skips and eleven snapshots. Moving the independent
+whole-lease probe out of finally makes the interrupted control fail; exact test
+bytes were restored. Original exception identity, actual deletion and no
+positive interrupted timing are asserted. The repository layout and developer
+guide name both shared fixtures. Seven source digests match the gated tree.
+Only progress and receipt data change after the source run; repeat
+documentation gates, publish this milestone and renew both exact-head
+assessments. No cleanup runtime, native or installed boundary changed.

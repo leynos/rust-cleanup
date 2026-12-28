@@ -144,3 +144,10 @@ completed outcomes from the baseline's audit intent. Its source-only tests
 reuse the real attempt/removal fixtures, physical complement snapshots and
 independent guard/lease reacquisition. No production telemetry or permission
 comes from this observer.
+
+`tests/audit_effect_probe.py` is the bounded child launched by
+`tests/test_effect_audit.py` for permanent audit-hook controls. Direct
+substitution fixtures share `test_reclamation_effects.held_first_output`, which
+holds the real outer/profile guards and independently verifies release in
+finally. These helpers remain test-only; whole-target interruption controls
+likewise reacquire their independent outer lease before fixture retirement.

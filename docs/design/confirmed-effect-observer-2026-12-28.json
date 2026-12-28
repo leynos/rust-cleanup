@@ -11,15 +11,15 @@
     "Audit and substitution fixtures independently check profile and outer-lease release in finally.",
     "A false whole-deletion result cannot confirm an already absent name.",
     "Matching-inode pre-call symlink and dangling post-call replacement are refused by no-follow observations.",
-    "Generated terminal histories use an independent accepted-key set; generated physical prefixes require full cardinality."
+    "Generated terminal histories use an independent accepted-key set; generated physical prefixes require full cardinality.",
+    "Actual whole removal retains independent reacquisition in finally; observation interruption preserves the original object and no completion timing. Moving the probe out of finally fails its named control."
   ],
   "focused": {
     "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_reclamation_effects.py tests/test_reclamation_delivery.py tests/test_effect_audit.py tests/test_reclamation_link_controls.py tests/test_reclamation_delivery_properties.py",
-    "log_sha256": "10a5f27457352eebf441dfe29513d104cd83776ad61c9ee01affbf6c51ffbeb7",
-    "passed": 37
+    "log_sha256": "5957df6cfd7ee6526899d725c4abf4907a3ed41848536844fd2349e897bbf35a",
+    "passed": 38
   },
   "full_local": {
-    "documentation_repair": "Source gates pass. Initial Markdown rejected a blank splitting the property table; documentation-only correction passed fmt/check-fmt/Markdown-spelling/Nixie. Source identity matches the gated Git tree. A stale pre-format digest for test_reclamation_effects.py was corrected against these same gated bytes.",
     "gates": [
       "fmt",
       "check-fmt",
@@ -30,10 +30,10 @@
       "markdownlint",
       "nixie"
     ],
-    "passed": 3888,
+    "passed": 3889,
     "skipped": 810,
     "snapshots": 11,
-    "test_log_sha256": "584193a2937a6430b272c88efd80ffbd6d650d326164a3752bc83fcfcd14e44f"
+    "test_log_sha256": "1e39e3665ac22b2563d4c4c2e02a31e28c85b49bfc8e87c0d0ad5a0467e17e4e"
   },
   "guard_mutations": [
     {
@@ -115,6 +115,24 @@
     "snapshots": 11,
     "test_log_sha256": "0725e39fd72a2f9f86647c250394b6c98e96ced4081ab3012f25b0231f212bc1"
   },
+  "previous_history_full_local": {
+    "documentation_repair": "Source gates pass. Initial Markdown rejected a blank splitting the property table; documentation-only correction passed fmt/check-fmt/Markdown-spelling/Nixie. Source identity matches the gated Git tree. A stale pre-format digest for test_reclamation_effects.py was corrected against these same gated bytes.",
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "69f8c62962db3876ad638a1e9291ec979a2daae7",
+    "passed": 3888,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "584193a2937a6430b272c88efd80ffbd6d650d326164a3752bc83fcfcd14e44f"
+  },
   "reference": "1fd68e5b0f1f2d9688846eea5cd9d8b2be578773",
   "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
   "source_sha256": {
@@ -123,7 +141,12 @@
     "tests/test_effect_audit.py": "c6beee2c50d99507e55c43126104d0c554fa5fca38d47826b71068d4b7f8ee94",
     "tests/test_reclamation_delivery.py": "0ff0f90ba0f3f7e7970ec96f406d4b95e2c115123f2dce3f730320ec4b6fbfa2",
     "tests/test_reclamation_delivery_properties.py": "b2b9c74abe4fd17dccf0811095ee6b154e4376d23e3ba92b2820737106845486",
-    "tests/test_reclamation_effects.py": "7fbbbea39ba48f3e950ce3d0a40013e40e26c0a52d0bb14e42147fd2dd15cfa1",
+    "tests/test_reclamation_effects.py": "7bd4beb460f8e277a34a5cde6f096edae9b7a35b22d4ac0aec3d60aa74e73f5b",
     "tests/test_reclamation_link_controls.py": "a6484e686fcf6c666c886299512a77c6b041f1d20480a31fa9084ae999dadaec"
+  },
+  "whole_finally_control": {
+    "exit": 1,
+    "log_sha256": "c9a1148eb15b7b1f4842088e92e8469f3b52bd8bde9f17eb9b1e6b94d0beabe0",
+    "mutation": "Move independent reacquisition out of finally; actual observation interruption skips it."
   }
 }
