@@ -202,7 +202,9 @@ class CleanupOutcome:
     discovery_failed : bool
         Whether an incomplete directory scan ended the sweep before it acted.
     roots : tuple[pathlib.Path, ...]
-        Effective scan roots this sweep walked.
+        Effective scan roots selected for this sweep.
+    scanned_roots : int
+        Completed root walks, excluding holding directories left unentered.
     failed_roots : int
         How many root walks had at least one failed inspection.
     leftovers : LeftoverReport
@@ -222,6 +224,7 @@ class CleanupOutcome:
     omissions: tuple[Omission, ...] = ()
     leftovers: LeftoverReport = dataclasses.field(default_factory=LeftoverReport)
     failed_roots: int = 0
+    scanned_roots: int = 0
 
     @property
     def omitted(self) -> int:

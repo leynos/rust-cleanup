@@ -605,17 +605,21 @@ scan before anything is deleted or persisted. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
 
-For root coverage, keep the selection projection in `cli._report_selection`.
-Use its count partition for CLI reporting only. For explicit validation errors,
-`cli._report_refused_roots` counts the first rejection and reports the
-remaining arguments in `withheld_roots`. It never repeats inspection. The
-`_dispatch` boundary catches both initial validation and a subsequent selection
-error. Trust-output validation keeps its own error path. The `origin` token
-stays out of metric labels. Count incomplete walks inside
-`sweep_discovery.scan_roots` so the existing `discovery` record can distinguish
-`scanned_roots` and `failed_roots` from target and inspection counts. A failed
-scan still returns its counts via `CleanupOutcome`. No reporting code walks a
-root again.
+Use `root_coverage.selected` and `root_coverage.refused` to project the typed
+selection evidence into the same bounded counts for both output formats. These
+pure functions share the classification of skipped roots and explicit errors.
+No existing selection helper handled both. Keep this projection independent of
+lock acquisition, traversal and output. Report only the first explicit error
+and withhold the remaining arguments. The `_dispatch` boundary catches both
+initial validation and a subsequent selection error. Trust-output validation
+keeps its own error path. The `origin` token stays out of metric labels.
+
+Only discovery can establish whether a walk occurred. Count successful and
+failed walks in `sweep_discovery.scan_roots` using the existing per-root
+inspection and holding evidence. A holding directory selected as a root
+contributes to neither count. Send those same counts through `discovery` and
+`CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
+selection totals or scanning again.
 
 Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
 development group includes pytest-bdd so the feature scenarios exercise the

@@ -10,7 +10,7 @@ from conftest import InactiveBuilds, make_target, recorded_lines
 from scan_root_support import CONVENTIONAL_ROOTS
 from syrupy.assertion import SnapshotAssertion
 
-from rust_cleanup import cli, discovery, sweep
+from rust_cleanup import cli, discovery, holding, scan_root_expressions, sweep
 from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.roots import select_scan_roots
 
@@ -245,3 +245,82 @@ def test_invalid_explicit_selection_stops_at_first_failure(
     assert selected["invalid_roots"] == int(not missing), "misclassified invalidity"
     assert selected["withheld_roots"] == 2, "unexamined entries were classified"
     assert "Scan roots origin=cli requested=3 effective=0" in stderr, "missing summary"
+
+
+@pytest_bdd.when("the operator previews cleanup with the former defaults")
+def former_defaults() -> None:
+    """Seed the legacy declarations without overriding fallback selection."""
+    with mock.patch.object(
+        scan_root_expressions,
+        "DEFAULT_SCAN_ROOT_EXPRESSIONS",
+        ("~/.lody/repos", "~/Projects"),
+    ):
+        preview()
+
+
+@pytest_bdd.then("only the first two targets appear in the preview")
+def only_two(targets: list[Path], capsys: pytest.CaptureFixture[str]) -> None:
+    """Demonstrate the original coverage gap against the same five outputs."""
+    output = capsys.readouterr()
+    selected = _record(output.err, "root_selection")
+    walked = _record(output.err, "discovery")
+    assert selected["origin"] == "builtin", "overrode the fallback"
+    assert selected["requested_roots"] == 2, "failed to seed the former defaults"
+    assert walked["scanned_roots"] == walked["scanned"] == 2, "wrong coverage"
+    assert [p for p in targets if str(p) in output.out] == targets[:2], "wrong scope"
+    assert all(p.exists() for p in targets), "preview removed a target"
+
+
+@pytest.mark.parametrize("builtin", [True, False])
+def test_holding_root_is_neither_walked_nor_failed(
+    home: Path, capsys: pytest.CaptureFixture[str], *, builtin: bool
+) -> None:
+    """An excluded holding root differs from a walk containing a holding."""
+    ordinary = home / "Projects"
+    aside = home / "detached/.rust-cleanup-removing-1"
+    for path in (aside, ordinary / ".rust-cleanup-removing-2"):
+        path.mkdir(parents=True)
+        (path / holding.MARKER_NAME).write_bytes(holding.marker_text(path))
+    buried = make_target(aside, "hidden", 1)
+    (home / "work").symlink_to(aside)
+    assert cli.main([] if builtin else [str(aside), str(ordinary)]) == 0, "failed"
+    stderr = capsys.readouterr().err
+    walked = _record(stderr, "discovery")
+    assert (buried / "build.o").exists(), "removed protected output"
+    assert walked["roots"] == 2, "lost a selected root"
+    assert walked["scanned_roots"] == 1, "counted an excluded holding as walked"
+    assert walked["failed_roots"] == walked["failed"] == walked["scanned"] == 0, (
+        "a holding exclusion must neither fail nor discover targets"
+    )
+    assert "Scan roots scanned=1 failed=0" in stderr, "incorrect human coverage"
+
+
+def test_home_inspection_failure(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed safety check withholds every usable default without side effects."""
+    projects = home / "Projects"
+    projects.mkdir()
+    resolve = Path.resolve
+
+    def resolve_except_home(path: Path, *, strict: bool = False) -> Path:
+        """Simulate lost access during the final home boundary check.
+
+        Returns
+        -------
+        Path
+            The ordinary resolution for every other call.
+
+        Raises
+        ------
+        PermissionError
+            On strict inspection of the home directory.
+        """
+        if path == home and strict:
+            raise PermissionError
+        return resolve(path, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", resolve_except_home)
+    selection = select_scan_roots(explicit=(), configured=None, home=home)
+    assert selection.inspection_failed, "lost home inspection failure"
+    assert not selection.roots, "unsafe scope"
+    assert len(selection.skipped) == 5, "incomplete accounting"
+    assert list(home.rglob("*")) == [projects], "selection wrote state"

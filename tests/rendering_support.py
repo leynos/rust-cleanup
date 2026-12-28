@@ -118,5 +118,6 @@ def outcome(
         filesystems=(diagnostics,),
         discovery_failed=merged["discovery_failed"],
         roots=merged["roots"],
+        scanned_roots=len(merged["roots"]),
         omissions=merged["omissions"],
     )

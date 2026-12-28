@@ -75,12 +75,17 @@ def scan_roots(
     leftovers: list[Path] = []
     failures = 0
     failed_roots = 0
+    scanned_roots = 0
     for root in roots:
         scan = discovery.scan_target_dirs(root, fallback_check, mount_check=mount_check)
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
         failures += scan.failures
-        failed_roots += int(not scan.complete)
+        # A holding root is reported without entering it or failing inspection.
+        if not scan.complete:
+            failed_roots += 1
+        elif root not in scan.leftovers:
+            scanned_roots += 1
         base_accepted |= scan.base_accepted
         leftovers.extend(scan.leftovers)
     return discovery.DiscoveryScan(
@@ -89,7 +94,8 @@ def scan_roots(
         tuple(omissions),
         frozenset(base_accepted),
         tuple(leftovers),
-        failed_roots,
+        failed_roots=failed_roots,
+        scanned_roots=scanned_roots,
     )
 
 

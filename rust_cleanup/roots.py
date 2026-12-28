@@ -12,27 +12,22 @@ import stat
 import typing as typ
 from pathlib import Path
 
+from rust_cleanup.root_coverage import Origin, SkipReason
 from rust_cleanup.scan_root_expressions import builtin_scan_roots
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-# Reasons are fixed tokens so they can be reported to an operator and counted
-# without ever carrying a path of their own.
-_ROOT_MISSING = "missing"
-_ROOT_NOT_DIRECTORY = "not-directory"
-_ROOT_DUPLICATE = "duplicate"
-_ROOT_NESTED = "nested"
-_ROOT_UNREADABLE = "unreadable"
-
 
 class ScanRootError(ValueError):
     """Raised when an explicitly requested scan root cannot be used."""
 
-    def __init__(self, message: str, *, is_missing: bool = False) -> None:
+    def __init__(
+        self, message: str, *, reason: SkipReason = SkipReason.UNREADABLE
+    ) -> None:
         """Keep absence distinct from other errors without parsing path text."""
         super().__init__(message)
-        self.is_missing = is_missing
+        self.reason = reason
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -43,7 +38,7 @@ class SkippedRoot:
     ----------
     path : pathlib.Path
         The root as it was resolved when it was rejected.
-    reason : str
+    reason : SkipReason
         One of ``missing``, ``not-directory``, ``duplicate``, ``nested``, or
         ``unreadable`` or ``unsafe-default``.
     builtin : bool
@@ -53,7 +48,7 @@ class SkippedRoot:
     """
 
     path: Path
-    reason: str
+    reason: SkipReason
     builtin: bool = False
 
     @property
@@ -65,7 +60,7 @@ class SkippedRoot:
         bool
             Whether the root is a built-in default that does not exist here.
         """
-        return self.builtin and self.reason == _ROOT_MISSING
+        return self.builtin and self.reason == SkipReason.MISSING
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -83,11 +78,14 @@ class RootSelection:
     inspection_failed : bool
         Whether any root's status could not be read. A caller must treat that
         as an incomplete scan rather than as a narrower one.
+    origin : Origin
+        Which source supplied the requested paths.
     """
 
     roots: tuple[Path, ...]
     skipped: tuple[SkippedRoot, ...]
     inspection_failed: bool = False
+    origin: Origin = Origin.BUILTIN
 
 
 def _resolve(path: Path) -> Path:
@@ -107,7 +105,7 @@ def _resolve(path: Path) -> Path:
     return path.resolve(strict=False)
 
 
-def _unusable_reason(path: Path) -> str | None:
+def _unusable_reason(path: Path) -> SkipReason | None:
     """Return the fixed reason a root cannot be scanned, or ``None``.
 
     A directory reached through a symbolic link is usable, matching the
@@ -118,7 +116,7 @@ def _unusable_reason(path: Path) -> str | None:
 
     Returns
     -------
-    str | None
+    SkipReason | None
         A fixed reason token, or ``None`` for a usable directory.
     """
     try:
@@ -126,14 +124,14 @@ def _unusable_reason(path: Path) -> str | None:
     except FileNotFoundError, NotADirectoryError:
         # A root below a regular file is as absent as a root that was never
         # created, and skipping it is what keeps the other roots scanable.
-        return _ROOT_MISSING
-    return None if stat.S_ISDIR(status.st_mode) else _ROOT_NOT_DIRECTORY
+        return SkipReason.MISSING
+    return None if stat.S_ISDIR(status.st_mode) else SkipReason.NOT_DIRECTORY
 
 
 def _classify(
     candidates: cabc.Iterable[Path], *, builtin: bool = False
 ) -> tuple[list[Path], list[SkippedRoot], bool]:
-    """Resolve roots in order, reporting unusable or repeated ones.
+    """Resolve roots in order, reporting unusable declarations.
 
     Parameters
     ----------
@@ -153,27 +151,28 @@ def _classify(
     skipped: list[SkippedRoot] = []
     inspection_failed = False
 
-    def _skip(path: Path, reason: str) -> None:
+    def _skip(path: Path, reason: SkipReason) -> None:
         """Record one declined root with its provenance."""
         skipped.append(SkippedRoot(path, reason, builtin=builtin))
 
     for candidate in candidates:
         try:
             resolved = _resolve(candidate)
-        except RuntimeError:
+        except OSError, RuntimeError:
             # A symlink loop has no canonical form, so the candidate is
             # reported as written rather than as a path that cannot exist.
             inspection_failed = True
-            _skip(candidate, _ROOT_UNREADABLE)
+            _skip(candidate, SkipReason.UNREADABLE)
             continue
         if resolved in usable:
-            _skip(resolved, _ROOT_DUPLICATE)
+            # Retain repetitions until every unsafe alias has been excluded.
+            usable.append(resolved)
             continue
         try:
             reason = _unusable_reason(resolved)
         except OSError:
             inspection_failed = True
-            _skip(resolved, _ROOT_UNREADABLE)
+            _skip(resolved, SkipReason.UNREADABLE)
             continue
         if reason is not None:
             _skip(resolved, reason)
@@ -203,12 +202,12 @@ def _explicit_root(candidate: Path) -> Path:
     except (OSError, RuntimeError) as error:
         msg = f"Path cannot be inspected: {candidate}"
         raise ScanRootError(msg) from error
-    if reason == _ROOT_MISSING:
+    if reason == SkipReason.MISSING:
         msg = f"Path does not exist: {path}"
-        raise ScanRootError(msg, is_missing=True)
-    if reason == _ROOT_NOT_DIRECTORY:
+        raise ScanRootError(msg, reason=reason)
+    if reason == SkipReason.NOT_DIRECTORY:
         msg = f"Path is not a directory: {path}"
-        raise ScanRootError(msg)
+        raise ScanRootError(msg, reason=reason)
     return path
 
 
@@ -262,24 +261,19 @@ def validate_explicit_roots(explicit: cabc.Sequence[Path]) -> tuple[Path, ...]:
 
 
 def _outermost(roots: cabc.Sequence[Path]) -> list[Path]:
-    """Drop repeated roots and every root that sits inside another.
+    """Drop descendants from a sequence of distinct canonical roots.
 
-    Repetition is removed before containment is tested, because the
-    ``other != root`` guard cannot see two equal paths: an explicit root named
-    twice, or a symlink named beside its target, would otherwise survive and
-    be traversed twice. Comparison uses canonical paths, so a descendant
-    declared before its ancestor is still covered by the ancestor.
+    Compare in both directions so a later ancestor still wins.
 
     Returns
     -------
     list[Path]
         The outermost roots, in the order they were first declared.
     """
-    unique = list(dict.fromkeys(roots))
     return [
         root
-        for root in unique
-        if not any(other != root and root.is_relative_to(other) for other in unique)
+        for root in roots
+        if not any(other != root and root.is_relative_to(other) for other in roots)
     ]
 
 
@@ -303,11 +297,17 @@ def _candidate_roots(
     resolved = home if isinstance(home, Path) else home()
     usable, skipped, failed = _classify(builtin_scan_roots(resolved), builtin=True)
     # An alias to the home or an ancestor would swallow every narrower root.
-    canonical_home = resolved.resolve(strict=True) if usable else resolved
+    try:
+        canonical_home = resolved.resolve(strict=True) if usable else resolved
+    except OSError, RuntimeError:
+        skipped.extend(
+            SkippedRoot(root, SkipReason.UNREADABLE, builtin=True) for root in usable
+        )
+        return [], skipped, True, True
     safe = []
     for root in usable:
         if canonical_home.is_relative_to(root):
-            skipped.append(SkippedRoot(root, "unsafe-default", builtin=True))
+            skipped.append(SkippedRoot(root, SkipReason.UNSAFE_DEFAULT, builtin=True))
         else:
             safe.append(root)
     return safe, skipped, failed, True
@@ -337,11 +337,14 @@ def select_scan_roots(
         none.
     home : pathlib.Path or Callable[[], pathlib.Path]
         Home directory or lazy resolver for the built-in expressions.
+        Exceptions raised by the supplied resolver propagate to its caller.
 
     Returns
     -------
     RootSelection
-        The accepted roots and the reported exclusions.
+        The accepted roots and the reported exclusions. If the home boundary
+        cannot be inspected, all usable defaults are withheld and
+        ``inspection_failed`` is true.
 
     Raises
     ------
@@ -359,22 +362,23 @@ def select_scan_roots(
     usable, skipped, inspection_failed, builtin = _candidate_roots(
         explicit, configured, home
     )
-    if explicit:
-        seen: set[Path] = set()
-        for path in usable:
-            if path in seen:
-                skipped.append(SkippedRoot(path, _ROOT_DUPLICATE))
-            seen.add(path)
-        usable = list(dict.fromkeys(usable))
+    seen: dict[Path, None] = {}
+    for path in usable:
+        if path in seen:
+            skipped.append(SkippedRoot(path, SkipReason.DUPLICATE, builtin=builtin))
+        seen[path] = None
+    usable = list(seen)
     kept = _outermost(usable)
     kept_set = set(kept)
     skipped.extend(
-        SkippedRoot(root, _ROOT_NESTED, builtin=builtin)
+        SkippedRoot(root, SkipReason.NESTED, builtin=builtin)
         for root in usable
         if root not in kept_set
     )
+    origin = Origin.BUILTIN if builtin else Origin.CONFIG
     return RootSelection(
         roots=tuple(kept),
         skipped=tuple(skipped),
         inspection_failed=inspection_failed,
+        origin=Origin.CLI if explicit else origin,
     )

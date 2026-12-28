@@ -31,6 +31,16 @@ longer an abbreviation), `--dry-run=false` and `--verbose=false` are accepted
 as explicit booleans, paths may appear after options, and the help layout and
 usage-error wording changed. Exit statuses are unchanged.
 
+## Default scan roots
+
+With no positional roots or configured list, the command now looks under
+`~/.lody/repos`, `~/Projects`, `~/scratch`, `~/worktrees` and `~/work`. It
+skips absent defaults and reports their count. Before upgrading, preview the
+expanded fallback with the candidate's `rust-cleanup --dry-run`. Read both
+`Scan roots` lines on standard error to compare selection and actual walks. To
+keep the earlier scope, set `roots = ["~/.lody/repos", "~/Projects"]` under
+`[scan]`. See [Choose scan roots](users-guide.md#choose-scan-roots).
+
 ## Behaviour change
 
 The tool removes whole Cargo target directories that carry positive evidence
