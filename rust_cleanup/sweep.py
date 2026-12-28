@@ -75,6 +75,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.discovery import FallbackChecker
+    from rust_cleanup.filesystem import ResolvedTarget
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
@@ -135,6 +136,10 @@ class _CleanupSweep:
         self.activity_getter: ActivityGetter = (
             run.activity_getter or discovery.newest_mtime
         )
+        self._adopt_removal(run)
+
+    def _adopt_removal(self, run: CleanupRun) -> None:
+        """Keep injected deletion limits together with their fallback policy."""
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
             if run.delete_directory is not None
@@ -145,7 +150,6 @@ class _CleanupSweep:
         unset = delete_leftover if run.delete_directory is None else None
         given = run.delete_leftover
         self.delete_leftover = unset if given is None else given
-        # The default checker reads the provenance store, which is known later.
         self.fallback_checker: FallbackChecker | None = run.fallback
         self.mount_check = run.mount_check or mount_reason
 
@@ -276,9 +280,7 @@ class _CleanupSweep:
         )
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
-        # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        # Publish provenance explicitly before planning verified targets.
         self.enrolment.enrol_targets(targets, exempt)
         unidentified = len(unresolved)
         try:
@@ -289,16 +291,7 @@ class _CleanupSweep:
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
-            # Each is called by its own name, which static analysis can follow.
-            grouped = (
-                self.preview.snapshot(targets)
-                if self.previewing
-                else self.planner.snapshot(targets)
-            ).grouped
-            diagnostics = [
-                self._process_filesystem(identity, grouped[identity])
-                for identity in sorted(grouped, key=filesystem_sort_key)
-            ]
+            diagnostics = self._process_targets(targets)
             if not self.run.dry_run:
                 save_state(self.store, self.trace)
             outcome = CleanupOutcome(
@@ -313,21 +306,28 @@ class _CleanupSweep:
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
-        self.events.emit(
-            "sweep",
-            "finish",
-            outcome="unresolved" if outcome.unresolved_pressure else "completed",
-            dry_run=self.run.dry_run,
-            duration_ms=span.close(),
-            scanned=outcome.scanned,
-            deleted=outcome.deleted,
-            filesystems=len(diagnostics),
-            unidentified=unidentified,
-            omitted=outcome.omitted,
-            roots=len(self.roots),
-            correlation=self.correlation,
-        )
+        self.trace.finish(outcome, span, unidentified)
         return outcome
+
+    def _process_targets(
+        self, targets: list[ResolvedTarget]
+    ) -> list[FilesystemDiagnostics]:
+        """Use one snapshot and process backing filesystems in stable order.
+
+        Returns
+        -------
+        list[FilesystemDiagnostics]
+            One result per identified filesystem.
+        """
+        grouped = (
+            self.preview.snapshot(targets)
+            if self.previewing
+            else self.planner.snapshot(targets)
+        ).grouped
+        return [
+            self._process_filesystem(identity, grouped[identity])
+            for identity in sorted(grouped, key=filesystem_sort_key)
+        ]
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
