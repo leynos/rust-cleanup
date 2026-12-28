@@ -526,3 +526,82 @@ service claim follows. The global native retirement contract remains blocked as
 documented in #142; it is not authorization to attach the private supervisor to
 the host compiler pool. Native gates need actual admission and resource floors.
 Do not publish, repin, install globally or deploy this candidate.
+
+## Revision 3: incorporate the integration design challenge
+
+Response `8157068139` requires four clarifications before execution. The
+exclusive-status check follows the actual attempt, including BUSY. A valid busy
+inode with an extra link yields FENCED; invalid held/live identity or
+unavailable metadata yields UNKNOWN. Either refusal returns no lease. Preserve
+independent reacquisition, moved-name and same-inode symlink controls.
+
+### Reproducible companion replay
+
+Complete retained historical sources are published with per-file SHA256 and
+byte counts in the
+[helper artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157121569)
+and
+[controller artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157122443).
+These are the actual earlier qualification helpers, not a new harness inferred
+from receipt summaries. Extract only into this task's leased evidence, verify
+every file digest, and retain the original copies. The repaired producer
+receipt also records their original and adapted hashes. Do not execute
+historical host paths without rebinding them to newly owned fixtures.
+
+Permitted adaptations are explicit candidate/evidence/worktree paths, frozen
+source/runtime/wheel expectations, combined CLI availability and additional
+pre-worker runtime-pin validation. Preserve original scope/writer/control
+assertions, private-pool and wire conventions. Record each old/new helper hash
+and reason in an adaptation manifest; inspect every semantic diff. Any
+necessary lifecycle change requires a revised plan and qualification, not a
+hidden patch.
+
+Use candidate-managed Python 3.14 for all controllers, including collection;
+the existing matched consumer `41cce933` uses its own Python 3.15 environment.
+Retain reference framework `240f46dc` only for metadata validation, never as
+the subject. The build stage and archived exact wheel remain inside the
+candidate's own qualification worktree. Run the adapted owned controllers in
+this order:
+
+```sh
+"$candidate_python" -I "$task_evidence/prepare.py"
+"$candidate_python" -I "$task_evidence/run_controls.py"
+"$candidate_python" -I "$task_evidence/run_pair.py"
+"$candidate_python" -I "$task_evidence/collect.py"
+```
+
+The controller must reject wrong source, runtime and wheel pins before any
+worker or case starts. Require their distinct failure messages and zero worker
+observations; do not count an unrelated import failure. Keep original failure
+logs, unit names and exact source/runtime/installed import pins. The collector
+uses the matched consumer's manager environment and an independent
+`systemctl --user list-units --no-legend --plain --all` query over every exact
+owned unit name. Require no returned units, absent case/external runtime trees,
+no pending links and stage identity match before retiring only that stage.
+Archive and rehash the exact wheel first. Retain any undrained owned fixture.
+
+This companion witness qualifies whole-target protection, cold-control deletion
+and later recovery. It substitutes active-build and Cargo-lock probes. It is
+not live combined-group mutation evidence. Group custody remains covered here
+by the combined matrix and directed source controls; later concurrency
+qualification must supply a separately named live group witness. Preflight
+lease observations remain distinct from the sweep's acquired guard.
+
+### Failure and recovery obligations
+
+| Boundary                                     | Could a writer have started?               | Retained evidence                                                            | Recovery prerequisite and blocked claim                                                                                        |
+| -------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Preparation fails before arm                 | This offer has not authorized one          | Any owned links whose cleanup fails, open owned rights and primary error     | Verify no accepted writer, owned identity and actual cleanup; failed attempts establish no release                             |
+| Arm acknowledgement uncertain                | Conservatively yes                         | Original scope handle, pending links and controller failure                  | Verify the original scope and writers empty before identity-checked recovery; no successful handoff claim                      |
+| Scope unreadable or unknown                  | Yes                                        | All pending links and original scope descriptor                              | Preserve until original scope emptiness is established; never substitute a new path or heartbeat                               |
+| Fence removal fails after verified emptiness | Writer lifetime has ended for that scope   | Failed owned links and first removal error                                   | Reverify scope and link identities before targeted retry; no retirement claim while a link remains                             |
+| Received-right close fails                   | Rejected arm has not authorized this offer | Unclosed owned right and original validation error with bounded cleanup note | Verify actual descriptor state and close only owned rights; attempted close is not confirmed closure                           |
+| Flag restoration fails before exec           | Workload is refused                        | Owned descriptor identities and attempted rollback                           | Verify flags or retire owned descriptors before reuse; no restored-state claim from a refused setter                           |
+| Both owners die after arm                    | Yes, a contained writer can survive        | Durable fence, original scope and writer-exit evidence                       | Upgraded cleaner preserves until verified original writer exit and scoped manual recovery; kernel lock survival is not claimed |
+
+Concurrent cleanup or diagnostic failure must not replace the original
+validation or fence exception. Cleanup-only errors propagate. Retain strict
+mode refusal for unsupported detached/shared-cache configurations and drain all
+pending custody before rolling back to an older cleaner. Native host-pool
+retirement remains blocked as stated above. These clarifications implement the
+reviewed safety boundary; they do not ratify new scope or deletion authority.
