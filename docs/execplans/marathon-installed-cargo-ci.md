@@ -26,7 +26,12 @@ ground; it supplies no Buildlimits or lease-owner-loss claim.
 - [x] Commit and publish the planning checkpoints after documentation gates.
 - [x] Challenge identity, confinement, failure retention and non-vacuity.
 - [x] M1. Implement the bounded runner and qualify its host-free controls.
-- [x] M2. Run the installed seventeen-case lane on the exact hosted candidate.
+- [x] M1s. Bound intermediate captures and streamed JUnit at source44737ae.
+- [x] M2 original. Run the installed seventeen-case lane at its recorded head.
+- [x] M2 revised. Independently verify the23-member repeat at source44737ae.
+- [x] M1t. Make stages and clocks explicit at379c062, gated treec05021e0.
+- [x] M2 M1t repeat. Independently verify379c062 run52402176415 and its23-member
+  packet; the full pins and limits are recorded below.
 - [ ] Reconcile receipts, current assessments, formal review and stack handoff.
 
 The owner authorizes implementation and normal-policy PR delivery without
@@ -687,3 +692,67 @@ managed-helper duplication family; only the final round cleared every gate. The
 considered exception preserves both independent admission checks. After this
 source-frozen result update, rerun documentation gates and publish M1t; its
 fresh hosted/native readback and current assessments remain open.
+
+M1t readback is now complete: head `379c06203abd3961ef238d81e04661a5c409e75c`,
+run52402176415/job162093133716,119seconds. Artefact18095690331 contains413276
+ZIP bytes, API SHA-256
+`6389c6f25d2e64a3381ab86954d697f7af720aef76e8ed7ab01c208f0ee49180`. Independent
+verification binds692Git inputs,23closed members, workflow
+08f520a4a3afa458e78bb29d66113206f1b2ff99 and exact parents/file bytes, all17
+native cases/seven semantic controls/three pin refusals/dropped actual
+terminal, 160exact Cargo workloads,51programme
+identities,17provenance/teardowns, both JUnit completion markers and
+owned-stage absence. Wheel SHA-256 is
+`00a3402dd4975b254bb397514fd3f23bf884c0e7e1cea7a47a8f310af07613ec`.
+CI52402176265 and Act52402176310 also pass. Public replay8166921752 preserves
+these current facts separately from earlier durable native receipts.
+
+### M1u: remove the installed-harness dependency cycle
+
+The refreshed379 pre-merge rows make further findings. Accept the concrete
+wheel-to-lane dependency cycle and the command validator's deferred import of
+the execution test's revision table. Remove those reversed dependencies in a
+separate atomic refactor; preserve values, public helper call signatures,
+stream budgets, exception types and actual command results.
+
+Before adding helpers, the source sweep found no neutral installed capture
+module. The shared wheel verifier owns require and env catalogue today, while
+the lane output imports them and the wheel calls back into the lane. Extract
+the shared refusal/byte-limit contract, bounded text sink and installed command
+capture into small neutral installed helpers. Keep qualification record writing
+and manifest policy in the lane. Re-export established helper names where
+needed rather than duplicate their implementation. These are installed-test
+facilities only, never application ports or a general command framework. Keep
+the existing strict incremental decoder and deadline boundary.
+
+Move the unchanged five-version revision table into a neutral installed-native
+data module, imported visibly by both execution and validation. The existing
+Cargo witness helper is already400lines, so adding the table there would
+violate the repository limit. Resolve uv and the Python programme at their
+actual command boundaries rather than import time. Rename evidence.area to
+ensure_task, making its create/rejoin writes explicit. Add a deterministic
+read-only admission test and a real CLI refusal scenario. No native compiler
+may be invoked locally by those source tests.
+
+The Testing row's claim that the external phases have no actual end-to-end
+witness is contradicted by the completed379 workflow: it invokes this exact
+repository CLI through survey, run and publish, then the independent downloaded
+packet verifies their persisted contracts and existing seventeen BDD cases.
+Keep that real witness and explicitly reconcile the stale in-progress wording;
+do not substitute a mocked full-native replay or duplicate the baseline BDD
+suite solely because its existing feature file did not change. The native lane
+is a repository-owned behavioural test exercised by CI, not CI colour alone.
+
+Other broad split/ambient-input requests need a causal assessment against the
+accepted adapter boundaries. Admission is explicitly an OS adapter, not a pure
+domain predicate; current_context is inspected to refuse unbounded observers.
+Do not invent parallel host-port frameworks. The result validator deliberately
+keeps bounded formats and their acceptance protocol together. Document the
+remaining cohesive boundaries and seek a focused disposition of concrete
+findings, rather than splitting every related operation by return type.
+
+Commit this addressed planning checkpoint after documentation gates, then
+execute M1u immediately. Run focused source tests, directed mutations, ordered
+full gates and a fresh actual hosted native readback. Renew affected current
+assessments and all pre-merge rows. Keep receipts and checklist bound to their
+actual heads; formal review and stack handoff remain open lifecycle work.
