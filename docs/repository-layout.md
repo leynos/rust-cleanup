@@ -134,3 +134,10 @@ durable registry interlocks. Kernel operations are provided by
 descriptor-discovery and report operations, while `custody_diagnostics.py`
 records bounded diagnostic categories. `lease_preflight.py` decides whether a
 launch can proceed before refusal markers are written.
+
+The `tests/installed_lane_*.py` helpers and `tests/installed_qualification.py`
+drive the isolated installed Cargo lane; see
+[its scope and reuse policy](developers-guide.md#isolated-installed-cargo-qualification).
+The workflow is `.github/workflows/installed-cargo.yml`. Its native run uses
+one hosted runner and the existing installed recovery tests. Curated evidence
+is uploaded from an expiring scratch task; build output stays in the worktree.

@@ -52,6 +52,9 @@ engineering references.
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
+- [Isolated installed Cargo qualification](developers-guide.md#isolated-installed-cargo-qualification)
+  explains the exact-candidate hosted lane and independent artefact
+  verification.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
 

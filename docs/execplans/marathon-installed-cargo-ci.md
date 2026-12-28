@@ -23,9 +23,9 @@ ground; it supplies no Buildlimits or lease-owner-loss claim.
 ## Progress and authority
 
 - [x] Reconcile the installed port, wheel verifier and existing host witnesses.
-- [ ] Commit and publish this planning checkpoint after documentation gates.
-- [ ] Challenge identity, confinement, failure retention and non-vacuity.
-- [ ] M1. Implement the bounded runner and qualify its host-free controls.
+- [x] Commit and publish the planning checkpoints after documentation gates.
+- [x] Challenge identity, confinement, failure retention and non-vacuity.
+- [x] M1. Implement the bounded runner and qualify its host-free controls.
 - [ ] M2. Run the installed seventeen-case lane on the exact hosted candidate.
 - [ ] Reconcile receipts, current assessments, formal review and stack handoff.
 
@@ -113,12 +113,13 @@ not provide it. Native scope recovery on the shared host is outside this lane.
 ### M1. A reproducible installed qualification runner
 
 Add a small Cyclopts runner and one opt-in hosted workflow. Reuse pinned
-actions from the existing Cargo workflow and permissions contents:read only,
-checkout credentials disabled. Pull-request path filters cover the runner,
-workflow, installed harness and relevant runtime; workflow dispatch permits an
-explicit candidate repeat. Avoid a second native matrix: one job owns all
-seventeen cases serially. Ordinary source gates must not start native Cargo
-locally.
+actions from the existing Cargo workflow and read-only contents/pull-request
+permissions, plus actions:read (live PR checks and the authenticated job-start
+lookup respectively), checkout credentials disabled. Pull-request path filters
+cover the runner, workflow, installed harness and relevant runtime; workflow
+dispatch permits an explicit candidate repeat. Avoid a second native matrix:
+one job owns all seventeen cases serially. Ordinary source gates must not start
+native Cargo locally.
 
 Build one wheel from the clean candidate; install locked runtime dependencies
 and that wheel into its own stage. Verify the installed subject through the
@@ -301,3 +302,70 @@ M1 immediately. The framework is already reviewed for this bounded purpose; no
 fresh owner approval is required. Keep ordinary hosted acceptance separate from
 the managed route in #142; carry its exact runtime receipt into #136 after M2
 succeeds. New substantive findings still require repair and revalidation.
+
+Implementation note: XML parsing uses the already locked defusedxml 0.7.1, now
+an explicit dev dependency. Cleaner runtime dependencies remain unchanged. The
+downloaded verifier requires an independent Git input manifest as well as
+source/runtime and Actions identity; a self-consistent uploaded manifest cannot
+supply those expectations. Standard XML imports construct/serialize only.
+
+### M1 implementation checkpoint
+
+The runner, one serial hosted workflow and independent downloaded-packet
+verifier are implemented. Ninety-nine focused host-free cases (including the
+property inventory) pass, with two focused publication snapshots. Three planted
+mutations remove the runtime check, accept a dropped result and bypass env -i;
+each fails its intended regression, then exact source is restored. The restored
+focused lane passes. The actual native lane remains unexecuted until the
+implementation milestone is committed and pushed after all local gates.
+
+Cuprum 0.1 overlays context environment on the parent. The controller therefore
+reuses the existing installed harness's env -i programme and catalogue before
+the existing deadline. A real Python child proves an unselected sentinel is
+absent. CmdMox tests explicitly pass only their ephemeral IPC environment in
+addition to PATH/LANG; this is test transport, not native admission.
+
+Ruff, typing, base and DF12 Python lints, docstring coverage, strict dead-code,
+duplication and workflow validators were exercised during implementation. Six
+reasoned duplication entries preserve imports and repeated observation calls in
+independent refusal histories; the synthetic pin rows are directly enumerated
+to retain an independent oracle. Initial diagnostic and validator failures
+remain retained evidence, not accepted gate results. The final eight ordered
+gates follow this checkpoint without editing the candidate.
+
+The first staged CodeScene pass stopped before the eight milestone gates: it
+found validator complexity and an oversized synthetic packet fixture. Split
+these within their existing qualification modules into case-anchor, retirement,
+removal and command checks, pure workflow/subject binding, bounded copying and
+result reading, archive-member validation and synthetic metadata construction.
+The existing semantic corruption suite still passes; the repaired staged
+CodeScene pass is clear. Rerun the three mutations against the final formatted
+source and refresh their exact hashes before the full gates. No accepted
+production abstraction or deletion predicate changed.
+
+The first complete gate attempt reached3,942 passing tests and one failure: the
+mutation-workflow path contract requires README.md in its copy allowlist
+because the new build-input checks name it. Add that actual packaging input; do
+not weaken the repository-path detector. The twelve snapshots passed. Audit and
+documentation gates did not execute after that failure.
+
+A separate budget repair records the actual job-start time from the Actions
+API, with narrowly scoped actions:read permission. Immediately before native
+pytest, elapsed setup must be at most nineteen minutes. The180-minute native
+limit then leaves eleven minutes within the210-minute job, including the
+existing cancellation allowance and at least ten minutes for finalization.
+Missing, future, stale or exhausted time evidence refuses. Boundary tests
+exercise each state; reported metadata remains subject to independent M2
+readback. The existing generic deadline still proves no descendant retirement.
+
+M1 final evidence: all eight required gates executed successfully. The source
+suite passed3,955 tests with810 explicit optional/native skips and twelve
+snapshots. One hundred and twelve focused cases pass, including the mutation
+copy-path contract and twelve clock-boundary controls. All three final-source
+mutants fail their named regressions; exact source is restored. CodeScene is
+clear. Markdown blank lines and one artefact spelling were repaired after the
+source gates; source digests remain identical, then formatting, Markdown,
+spelling and Nixie passed. The controller receipt binds these boundaries. M2
+remains open until the actual hosted seventeen-case run and independently
+verified uploaded packet exist. Publish this milestone immediately, then
+continue M2 without seeking another approval.

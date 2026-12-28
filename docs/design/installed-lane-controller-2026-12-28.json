@@ -1,0 +1,86 @@
+{
+  "kind": "host-free installed-lane controller controls",
+  "source_parent": "41c89a6aeb8e13bf45570cb61be578043c51de66",
+  "runtime_tree": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+  "source_sha256": {
+    ".github/workflows/installed-cargo.yml": "71534f44cd99848a7ed56b3966107af325408fa2891e2c1beb6d33df17b2ee19",
+    "pyproject.toml": "36fa86ebc57d445cfc414238995729d6d365872fb340f2498c6e326a4d08a2ff",
+    "tests/installed_lane_admission.py": "618850920fcaf8e43d56a8247df6422addf805fc3095cf574954048918839662",
+    "tests/installed_lane_bundle.py": "0e62cacdcc2e9ee7ac320cef100a0f02632c510982e6f85920d91b1d10fa795e",
+    "tests/installed_lane_evidence.py": "156f1e721d809c2d52cbc266eb272d39ecc0205f596bddb44d9233ddc9f23800",
+    "tests/installed_lane_inputs.py": "b819a9bf6dfb8b81f661e2f4fb39b7a2486e4ee65288567b7356fb5383c4c682",
+    "tests/installed_lane_output.py": "63e5da1dcf401163f988c70bc0811ffee9d4d674c63618cc49b97fa94f5768de",
+    "tests/installed_lane_results.py": "68a7f67d82d9e5d04933ca429d33f1c33647de63830bc1df55d364ca3b6a6a71",
+    "tests/installed_lane_run.py": "9b401bd0fd8f6a8bcac20398d78e2fba26fec7c0dc6616eda3e1e3aafd50a912",
+    "tests/installed_lane_subject.py": "ff2a5997993600724a35d7f79a4e7cfede9172098fffccfdf2e6e9a960373098",
+    "tests/installed_qualification.py": "ca3f9c0731803ddf89378775550d97e97cdd3a3220ee84a205eb1bdc38a7177d",
+    "tests/test_installed_lane_admission.py": "281ee5d848a2b48e9c246d90f274c48a8695ad27bc5f7365a9063057b49c2450",
+    "tests/test_installed_lane_bundle.py": "47a2126f4d1a3966e2b4c781d7ee6571bfa11ffbfe1b13da456fdbcadf1ca607",
+    "tests/test_installed_lane_inputs.py": "a78b17f1f0b19064e7aad005c6a7288a13ac08db52b077f60c3a3b2f7b13a85e",
+    "tests/test_installed_lane_output.py": "1003648c37f68afa78a3263382c4336db4e2b71ad59e4bd3f2df5c47944d6508",
+    "tests/test_installed_lane_results.py": "7e52e2d5b350ae117aa2aecc14cc93e394e7b96c4a311c6be2aa5a86a1a87ad9",
+    "tests/test_installed_lane_run.py": "b8e25f60afb5922e71c38a271547240420411401c9666ca0c1c2270398d908f7",
+    "tests/test_installed_lane_subject.py": "2091c1cd7f836c45f61d189be6f74dc75bf2f79c7ac5d94d7904798c7b9ebb80",
+    "uv.lock": "b9718de363dd0836a28393e61a7fb06712b91355744019e8cb2d2a511e2c26c1"
+  },
+  "focused": {
+    "passed": 112,
+    "new_controller_cases": 110,
+    "inventory_cases": 1,
+    "mutation_path_cases": 1,
+    "snapshots": 2,
+    "native_commands": 0
+  },
+  "negative_controls": [
+    {
+      "control": "wrong-runtime",
+      "test": "tests/test_installed_lane_subject.py::test_wrong_runtime_refuses_before_the_installed_probe",
+      "exit": 1,
+      "required_message": "DID NOT RAISE",
+      "source_sha256": "ff2a5997993600724a35d7f79a4e7cfede9172098fffccfdf2e6e9a960373098",
+      "mutated_sha256": "3ff908ad0bc4693175692d3a51616ea305d406b683a64de147222884c31c83ed",
+      "log_sha256": "f553b4de2c0f36ea7ac079f9b39084d8dc29afaf1cca09b127a8417822ef9391"
+    },
+    {
+      "control": "dropped-result",
+      "test": "tests/test_installed_lane_run.py::test_dropped_actual_result_control_cannot_accept_its_input",
+      "exit": 1,
+      "required_message": "missing actual terminal was accepted",
+      "source_sha256": "68a7f67d82d9e5d04933ca429d33f1c33647de63830bc1df55d364ca3b6a6a71",
+      "mutated_sha256": "9e840bb5753ce00cb7f0e323f818995f9563732639ea40ee996f832d854f8f2b",
+      "log_sha256": "9aec18b0173578e82b4a14cbd3dfff5c3c3540078b504ec5e85e479cf5144eb4"
+    },
+    {
+      "control": "environment-overlay",
+      "test": "tests/test_installed_lane_output.py::test_parent_environment_does_not_reach_the_catalogued_child",
+      "exit": 1,
+      "required_message": "an unselected parent value crossed the child boundary",
+      "source_sha256": "63e5da1dcf401163f988c70bc0811ffee9d4d674c63618cc49b97fa94f5768de",
+      "mutated_sha256": "05a80c1c73eabaa436bce627e4f4ea6bc91ca4565707e6e030cbc374ab4e39a0",
+      "log_sha256": "fe580365baf55d0defc55bd06ded72fb23e9b1edf6db1204f0cb57dbeeabca6e"
+    }
+  ],
+  "full_local": {
+    "fmt": 0,
+    "check_fmt": 0,
+    "typecheck": 0,
+    "lint": 0,
+    "test": {
+      "passed": 3955,
+      "skipped": 810,
+      "snapshots": 12
+    },
+    "audit": 0,
+    "markdownlint": 0,
+    "nixie": 0,
+    "staged_code_health": 0
+  },
+  "native_installed": "not executed; M2 requires actual hosted artefact readback",
+  "limits": [
+    "Synthetic JUnit and protocol fixtures are parser controls, not native receipts.",
+    "Actual nested pytest capture and environment probe use harmless Python children.",
+    "No Buildlimits, pressure-scale, systemd, release or deployment acceptance."
+  ],
+  "gated_tree": "5a816bc1818eeec7e7aa1b6294fb65767605a37a",
+  "documentation_repair": "Only blank-line and spelling/receipt metadata repairs followed the source gates; four documentation gates passed."
+}

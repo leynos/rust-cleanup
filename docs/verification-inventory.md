@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 106 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 111 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -18,6 +18,8 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 
 | File and property                                                                                     | Asserts                                                                                                             | Uncovered                                                                                                              |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `installed_lane_results`: `every_terminal_identity_and_outcome_matters`                               | Every one of the seventeen fixed native identities must appear once with a successful terminal outcome              | Synthetic JUnit, six corruption kinds; actual installed Cargo remains a separate mandatory lane                        |
+| `installed_lane_output`: `stream_budget_tracks_lost_utf8_without_retaining_unbounded_text`            | Chunked UTF-8 output stays within its byte budget and records overflow                                              | At most 64 characters, budgets 1–40 bytes and two chunks; no process lifetime proof                                    |
 | `custody_close_properties`: `close_history_attempts_every_right_and_retains_first_failure`            | Every owned right gets one ordered close attempt; the original first cleanup failure is retained                    | Zero through eight synthetic distinct rights and Boolean failure subsets; real closure is a separate regression        |
 | `custody_close_properties`: `validation_history_retains_primary_and_bounded_cleanup_context`          | Validation exception identity survives cleanup; bounded note appears exactly when any close fails                   | Zero through eight injected close outcomes; no native descriptor closure claim                                         |
 | `custody_scope`: `only_empty_scope_permits_release`                                                   | Original scope observations permit release only after verified emptiness, or propagate read failure                 | Histories up to 32 populated/unknown/error records ending empty or removed; injected errno semantics, not live cgroups |

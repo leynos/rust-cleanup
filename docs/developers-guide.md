@@ -1716,3 +1716,72 @@ RECORD, source and import checks remain required. Tests execute harmless probes
 and separately reject foreign interpreters, added flags, variable expansion and
 trailing shell commands. A generated property checks bounded filename fragments
 against a token oracle.
+
+## Isolated installed Cargo qualification
+
+The `installed-cargo` workflow qualifies a wheel built from the exact candidate
+commit on one fresh hosted Linux runner. It runs the existing seventeen
+installed recovery cases serially, after provisioning their five pinned Cargo
+versions. It remains separate from source-level witnesses and the managed
+Buildlimits acceptance path. A green source suite or an uploaded artefact alone
+does not satisfy this lane.
+
+`tests/installed_qualification.py` is the Cyclopts entry point. Use the frozen
+project Python 3.14 environment; its inline metadata describes the CLI rather
+than a second test lock. Survey, run and publish are explicit phases. Survey
+refuses inherited Cargo directories, pytest controls, managed helpers or
+device, Cargo configuration and insufficient disk before native lookup. It
+supplements the existing unmanaged-host port; caller environment flags confer
+no grant. The workflow checks the live PR head and base before and after
+qualification, and records workflow revision separately from the candidate
+revision.
+
+The helpers are qualification-only compositions, not production ports.
+`installed_lane_admission` owns initial host and inherited-input checks;
+`installed_lane_inputs` exports and rechecks committed build inputs;
+`installed_lane_subject` composes the existing Wheel verifier and installer;
+`installed_lane_run` owns the sequence and failure evidence. Output uses the
+existing Cuprum `ExecutionContext` and `checked_run` deadline, with
+`installed_lane_output` supplying bounded sinks and immutable records.
+`installed_lane_results` checks independently enumerated terminal identities
+and actual observation streams. `installed_lane_evidence` curates a fixed
+upload allowlist; `installed_lane_bundle` rechecks downloaded bytes against
+independently obtained run identity, Git input hashes and runtime tree. Do not
+reuse these helpers as general archive, process or cleanup facilities.
+
+JUnit parsing uses the dev-only, explicitly pinned `defusedxml` dependency;
+stdlib XML imports only construct and serialize test documents. This changes no
+cleaner runtime dependency. The wheel builder records its resolved backend in
+verbose preparation output; the runtime lock does not pin that backend.
+
+Native pytest has a 180-minute deadline inside a 210-minute job. The first
+workflow step reads this exact attempt's job start through the Actions API.
+Before native execution, elapsed setup must be at most nineteen minutes,
+leaving eleven minutes for finalization and cancellation grace. Missing, future
+or stale time evidence refuses. Existing per-command and per-case limits
+remain. Logs total at most 16 MiB, each receipt 1 MiB, native JUnit 4 MiB and
+the curated bundle 32 MiB. Overflow fails the lane. Scratch evidence expires
+for review after 48 hours; hosted artefacts are retained for fourteen days.
+Build stages and pytest temporary output remain inside the owning worktree's
+`build/` directory.
+
+Only successful, still-owned stages are retired after subject revalidation and
+wheel preservation. A failed BDD assertion may follow an already successful
+case teardown. Failed and interrupted runs therefore report observed remaining
+trees and unknown descendant retirement, preserving the stage. A generic
+deadline does not prove descendant death, and hosted destruction may prevent
+upload. Missing remote evidence is blocked qualification. Download the actual
+artefact, verify its complete allowlist and hashes, compare independent Actions
+metadata and Git inputs, then preserve a durable exact-source receipt. Ordinary
+serial installed acceptance establishes no managed writer, scale, systemd,
+release or deployment claim.
+
+The lane's duplication exceptions retain import-only families and single
+observation calls across independent negative histories. Each names its exact
+modules and describes the matching observation calls in `pyproject.toml`.
+Metadata and terminal corruptions must each reach the same downloaded verifier;
+four admission refusals must each reach the same survey. Their specific
+diagnostics remain distinct. Extracting pass-through wrappers would obscure
+these observation points. The synthetic packet's expected pin rows are
+enumerated directly, separately from the verifier's comprehension, to preserve
+the independent oracle.
