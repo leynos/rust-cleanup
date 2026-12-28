@@ -86,3 +86,22 @@ Restore test-only wrappers with their owning context on every exit. Close only
 owned handles. Preserve a failed fixture or uncertainty rather than claiming
 teardown. Release and independently reacquire fixture guards and leases before
 retirement. Never clean another worktree or an unrelated scratch area.
+
+## Implementation observations
+
+The focused observer suite passed 12 cases, including a generated failure
+position for each layout. It uses the actual member-removal boundary, checks
+the expected inode before the call and absence through the held parent after
+normal return, and compares delivered completion with the independently
+confirmed sequence. False normal returns, terminal-only records, prior absence
+and replacement fail their own consistency controls. No-op removal preserves
+the original physical tree. Every actual attempt runs under an acquired outer
+lease, then independently reacquires both profile guards and the tree lease.
+
+The first fault fixture counted registry publication unlinks before the group.
+Move its fault adapter inside the acquired lease and restoring local patch
+context. The next run correctly showed that a failure before any member is
+removed yields a preserved disposition, while a partial removal yields a failed
+one. Assert these existing semantics rather than changing production.
+Cancellation keeps the original exception and the confirmed physical prefix.
+The property inventory now records its bounded generated domain explicitly.

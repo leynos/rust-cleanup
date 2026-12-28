@@ -1724,3 +1724,23 @@ layout fixtures use this same observer. The call counter alone cannot certify
 absence of traversal, and these source measurements do not certify process
 freshness, installed behaviour, native Cargo or host admission. Keep subsequent
 mutation timings and concurrency receipts separate.
+
+### Confirm reclamation effects independently
+
+The test-only observer in tests/reclamation_effects.py retains the historical
+pre-syscall audit series from sweep_events. It wraps the actual held-parent
+member-removal boundary and checks the expected inode before the call and name
+absence afterwards, following no links. It attributes confirmations by the
+complete target, profile, layout and hash. A completed disposition needs the
+same independently confirmed member sequence. Whole-target timing needs the
+real deleter's success and target-name absence. Neither metric measures freed
+space or asserts that holdings are empty.
+
+Use one observer per disposable invocation and a restoring patch context.
+Unknown metadata, replacement, false completion or an exhausted observation
+budget invalidates positive qualification. The observer never authorizes a
+removal or changes the original exception. Run independent filesystem
+complement checks and fresh lock acquisitions after cancellation and failure.
+Its additional metadata probes have measurable cost; native benchmarks must
+compare instrumentation on and off. These local observations cannot establish
+universal filesystem race freedom or qualify a managed Cargo admission path.

@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 111 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 112 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -18,6 +18,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 
 | File and property                                                                                     | Asserts                                                                                                             | Uncovered                                                                                           |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `reclamation_effects`: `failed_unlinks_never_count_as_completed_groups`                               | Every generated failure position leaves exactly the confirmed physical prefix and supplies no completed-group time  | Two fixed layouts; at most ten owned members; no concurrent replacement or native Cargo             |
 | `installed_launchers`: `quoted_headers_preserve_interpreter_path`                                     | Both qualified UV headers preserve one interpreter word under token parsing                                         | Twelve-character fragments from a bounded alphabet; no newline or NUL; execution covered separately |
 | `root_accounting`: `root_partition`                                                                   | Selected and refused root counts partition generated declarations and emitted events                                | Concurrent path substitutions                                                                       |
 | `root_accounting`: `default_containment`                                                              | Five default declarations reject aliases encompassing home without losing safe roots                                | Name changes after selection                                                                        |

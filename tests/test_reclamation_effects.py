@@ -1,0 +1,260 @@
+"""Real disposable removals qualify the timing observer's positive controls."""
+
+import dataclasses
+import itertools
+import os
+import typing as typ
+from pathlib import PurePosixPath
+
+import pytest
+import relisting_support as planning
+from attempt_support import ORDER, Disturbed, attempt, failing
+from hypothesis import given
+from hypothesis import strategies as st
+from reclamation_effects import Effects
+from test_combined_sequence_support import released_guards
+from test_group_survival_properties import _everything
+
+from rust_cleanup import group_relisting, group_removal
+from rust_cleanup.artefact_contracts import GroupDisposition
+from rust_cleanup.artefact_vocabulary import GroupLayout, GroupState
+from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.removal import delete_directory
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
+
+    from rust_cleanup.artefact_contracts import ArtefactGroup
+
+
+def _group(root: Path, layout: GroupLayout) -> ArtefactGroup:
+    """Write the certified fixture grammar and plan it through production code.
+
+    Returns
+    -------
+    ArtefactGroup
+        The sole real, guarded removal candidate.
+    """
+    target = root / "target"
+    planning.write_unit(target, layout)
+    (group,) = planning.planned(target, planning.invocation())
+    return group
+
+
+def _run(
+    group: ArtefactGroup,
+    effects: Effects,
+    home: Path,
+    *,
+    fault: tuple[int, BaseException] | None = None,
+) -> list[object]:
+    """Retain the outer lease and independently rule out leaked holders.
+
+    Returns
+    -------
+    list[object]
+        The original attempt's delivered disposition, without a new projection.
+    """
+    status, lease = LeaseRegistry(home / "leases").try_exclusive(group.target)
+    assert status is LeaseStatus.ACQUIRED, status
+    assert lease is not None, "the fixture must hold the outer lease"
+    reached: list[object] = []
+    try:
+        with lease, effects.group(group), pytest.MonkeyPatch.context() as patch:
+            effects.watch(patch)
+            if fault is not None:
+                failing(patch, fault[0], fault[1], after=False)
+            attempt(
+                group, reached, Disturbed(remove_for_real=True, kept=effects.record)
+            )
+    finally:
+        released_guards(home, group.target)
+    return reached
+
+
+def _prefix(
+    group: ArtefactGroup, before: dict, effects: Effects, expected: tuple[str, ...]
+) -> None:
+    """Compare both physical names and observer reports with a handwritten prefix."""
+    assert set(before) - set(_everything(group.target)) == set(expected), (
+        "only the expected owned names may disappear"
+    )
+    (confirmed,) = effects.confirmed.values()
+    assert tuple(map(str, confirmed)) == expected, (
+        "confirmation must match the independent physical prefix"
+    )
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_completed_effects_match_the_physical_complement(
+    tmp_path: Path, layout: GroupLayout
+) -> None:
+    """Confirmed members, disposition and remaining names agree independently."""
+    group = _group(tmp_path, layout)
+    before = _everything(group.target)
+    effects = Effects(clock=itertools.count(0, 100).__next__)
+    (record,) = _run(group, effects, tmp_path / "home")
+    assert isinstance(record, GroupDisposition), record
+    assert record.state is GroupState.COMPLETED, record
+    assert tuple(map(str, record.completed_members)) == ORDER[layout], (
+        "the disposition must retain the witnessed removal order"
+    )
+    _prefix(group, before, effects, ORDER[layout])
+    assert effects.first_file is not None, "a real file went"
+    assert effects.first_group is not None, "a real completed group was delivered"
+    assert effects.first_file < effects.first_group, "delivery follows removal"
+    assert effects.first_whole is None, "retained target is not a whole removal"
+    effects.require_consistent()
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+@given(step=st.integers(min_value=0, max_value=9))
+def test_failed_unlinks_never_count_as_completed_groups(
+    tmp_path_factory: pytest.TempPathFactory, layout: GroupLayout, step: int
+) -> None:
+    """A pre-syscall failure leaves exactly the successful prefix, if any."""
+    tmp_path = tmp_path_factory.mktemp("effects")
+    step %= len(ORDER[layout])
+    group = _group(tmp_path, layout)
+    before = _everything(group.target)
+    effects = Effects()
+    (record,) = _run(
+        group,
+        effects,
+        tmp_path / "home",
+        fault=(step, PermissionError("directed unlink")),
+    )
+    assert isinstance(record, GroupDisposition), record
+    assert record.state is (GroupState.FAILED if step else GroupState.PRESERVED), record
+    _prefix(group, before, effects, ORDER[layout][:step])
+    assert (effects.first_file is not None) == bool(step), (
+        "file timing requires at least one successful unlink"
+    )
+    assert effects.first_group is None, "a failed group supplies no completion time"
+    effects.require_consistent()
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_cancellation_keeps_exception_identity_and_only_confirmed_effects(
+    tmp_path: Path, layout: GroupLayout
+) -> None:
+    """An interrupt's speculative last member cannot become a completed group."""
+    group = _group(tmp_path, layout)
+    before = _everything(group.target)
+    effects = Effects()
+    cancelled = KeyboardInterrupt("directed cancellation")
+    with pytest.raises(KeyboardInterrupt) as caught:
+        _run(group, effects, tmp_path / "home", fault=(1, cancelled))
+    assert caught.value is cancelled, "the observer must preserve the original error"
+    _prefix(group, before, effects, ORDER[layout][:1])
+    assert effects.first_file is not None, "the earlier unlink returned normally"
+    assert effects.first_group is None, "cancellation supplies no group completion"
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_no_op_return_and_completion_record_cannot_qualify(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: GroupLayout
+) -> None:
+    """A lying remover and terminal record fail the independent name probes."""
+    group = _group(tmp_path, layout)
+    before = _everything(group.target)
+    effects = Effects()
+    monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
+    _run(group, effects, tmp_path / "home")
+    assert _everything(group.target) == before, "the seeded remover did nothing"
+    assert effects.first_file is None, "a normal return is insufficient"
+    assert effects.first_group is None, "the terminal word is insufficient"
+    assert effects.uncertain["member-still-present"] > 0, (
+        "the name probe must detect the seeded no-op"
+    )
+    with pytest.raises(ValueError, match="uncertain reclamation"):
+        effects.require_consistent()
+
+
+def test_whole_completion_needs_the_real_name_to_disappear(tmp_path: Path) -> None:
+    """A false success is rejected before the actual deletion positive control."""
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "output").write_bytes(b"owned")
+    false = Effects()
+    false.whole(target, succeeded=True)
+    assert false.first_whole is None, (
+        "a false deleter success cannot establish completion time"
+    )
+    with pytest.raises(ValueError, match="uncertain reclamation"):
+        false.require_consistent()
+    actual = Effects()
+    actual.whole(target, succeeded=delete_directory(target))
+    assert not target.exists(), "the positive control must physically remove the target"
+    assert actual.first_whole is not None, (
+        "a real completed whole removal must supply its time"
+    )
+    actual.require_consistent()
+
+
+def test_terminal_only_and_cross_identity_records_do_not_supply_completion(
+    tmp_path: Path,
+) -> None:
+    """Equal hashes in different targets or grammars cannot share observations."""
+    group = _group(tmp_path, GroupLayout.LEGACY)
+    effects = Effects()
+    with effects.group(group):
+        for other in (
+            group,
+            dataclasses.replace(group, target=tmp_path / "other/target"),
+            dataclasses.replace(group, layout=GroupLayout.PER_UNIT),
+        ):
+            effects.record(
+                GroupDisposition(
+                    other,
+                    GroupState.COMPLETED,
+                    completed_members=(PurePosixPath(ORDER[GroupLayout.LEGACY][0]),),
+                )
+            )
+    assert effects.first_group is None, (
+        "terminal words alone cannot establish group completion"
+    )
+    assert effects.uncertain["completed-without-prefix"] == 3, (
+        "all three unsupported completions must remain uncertain"
+    )
+    with pytest.raises(ValueError, match="uncertain reclamation"):
+        effects.require_consistent()
+
+
+@pytest.mark.parametrize("replacement", [False, True])
+def test_prior_absence_or_replacement_cannot_be_attributed_to_this_remover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, replacement: bool
+) -> None:
+    """The expected inode must still occupy its name before the observed call."""
+    group = _group(tmp_path, GroupLayout.LEGACY)
+    effects = Effects()
+    monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
+    with planning.guarded(group) as held:
+        listing = group_relisting.relist(held, group, frozenset())
+        member = next(
+            m
+            for m in listing.members
+            if m.relative_path == ORDER[GroupLayout.LEGACY][0]
+        )
+        path = group.target / member.relative_path
+        original = path.with_name(path.name + ".old")
+        path.rename(original)
+        if replacement:
+            path.write_bytes(b"replacement")
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            with effects.group(group):
+                effects.watch(monkeypatch)
+                group_removal._take(os.unlink, (parent, path.name), member, [])
+        finally:
+            os.close(parent)
+    assert original.read_bytes() == b"x", "the prior inode must survive"
+    assert effects.first_file is None, (
+        "prior absence or replacement cannot supply unlink timing"
+    )
+    assert effects.uncertain["member-before"] == 1, (
+        "the original inode must be independently checked before the call"
+    )
+    with pytest.raises(ValueError, match="uncertain reclamation"):
+        effects.require_consistent()

@@ -757,7 +757,7 @@ reason = "An import block matches by shape alone; the two modules share no behav
 members = ["rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
 reason = "An import block matches by shape alone; the modules share no behaviour."
 [[tool.duplication_gate.allow]]
-members = ["tests/test_group_attempt_failures.py", "tests/test_group_survival_properties.py"]
+members = ["tests/test_group_attempt_failures.py", "tests/test_group_survival_properties.py", "tests/test_reclamation_effects.py"]
 reason = "Two test modules of one operation import the same names; the import block holds no logic."
 
 [tool.hatch.build.targets.wheel]
@@ -852,7 +852,7 @@ members = ["rust_cleanup/diagnostics.py", "rust_cleanup/artefact_reporting.py", 
 reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py", "tests/attempt_support.py", "tests/test_late_scope.py", "tests/test_cargo_witness_attempt.py"]
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py", "tests/attempt_support.py", "tests/test_late_scope.py", "tests/test_cargo_witness_attempt.py", "tests/reclamation_effects.py"]
 reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
