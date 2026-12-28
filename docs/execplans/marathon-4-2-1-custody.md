@@ -1,0 +1,380 @@
+# Integrate supervised lease custody before concurrent qualification (4.2.1 and 4.2.2)
+
+Integration plan, 28 December 2026. The owner authorized execution within the
+accepted decisions. This document records a rehearsal and a plan. No merged
+candidate, installed launcher or host acceptance is claimed here.
+
+## Purpose and success
+
+On a shared host a supervisor can die while its writer still runs. A pending
+custody link must preserve the entire reclaim unit even if the kernel shows no
+current holder. A user must see why cleanup refused it, while independent stale
+output can still be reclaimed. Demonstrate that behaviour in both Cargo
+layouts, at planning and at exclusive acquisition, under critical pressure.
+Then identify the exact candidate to use for roadmap 4.2.2.
+
+## Progress
+
+- [x] 2026-12-28 05:44 UTC. Inspected the rehearsal, proposed matrix and
+  concurrency plan. Identified a masked refusal and missing sole-veto rows.
+- [x] Reviewed the proof and controls and verified the incoming refs on
+  28 December. Expert challenge added the blocked marker, canonical unit,
+  absent lock, readiness and pinned consumer controls below.
+- [ ] M1. Merge PR #103 and preserve launcher output and descriptor safety.
+- [ ] M2. Merge PR #125 including PR #114 and integrate refusal into both
+      strategies.
+- [ ] M3. Requalify the expanded matrix, directed cases and CLI boundaries.
+- [ ] M4. Bind installed and companion evidence and hand off to 4.2.2.
+
+## Conformance basis
+
+Read docs/contents.md, docs/roadmap.md, docs/execplans/marathon-4-2-1.md, the
+incoming plans, design §§9.1, 11.5–11.9 and 12, ADR 001 A1–A3, ADR 002 with its
+27 December custody addendum, ADRs 003–005, the user and developer guides,
+repository layout and scripting standards. There is no separate terms of
+reference. Reconcile the agreed neutral contract in
+[rust-cleanup issue #70](https://github.com/leynos/rust-cleanup/issues/70#issuecomment-8107523732)
+and
+[Buildlimits issue #138](https://github.com/leynos/buildlimits/issues/138#issuecomment-8112683086)
+with RFC 0004 and the actual companion source before certification.
+
+Survey pins follow. Record superseding heads, reasons and review outcomes.
+
+- 4.2.1 planning checkpoint `5197326880133ca38e6515b4fc345c463a339a95`
+  was followed by PR #135 at `e7e891bdb83ca570366dc05270e76d6e6736e8a3`. The
+  clean serial replay passed 142 cases and 29 controls with unchanged witness
+  and membership digests. The published predecessor PR #134 now has two more
+  documentation commits at `e9ad153d5961de3751440d6210c281526251c351`. The
+  suite also predates the 4.1.2 test revision `92d3c441`. Reconcile both with
+  the next guard carry. Repeat affected checks after the integrated source
+  changes.
+- PR #134 `302026a687a01f533eab615edf5995c68c97ac5d` shared runtime tree
+  `b335ba3eb5465cf294fda424025bd3b53df2c7cb` with 4.1.2. The custody merge
+  changes the runtime and invalidates transfer of wheel evidence.
+- PR #103 `fix-lease-printing` at `add5c19d501f902a39c472069bdd6525b6c164be`
+  and PR #114 `issue-70-resource-lease-handoff` at
+  `5591bd3aec3970001877e83fd81cdf458f140aae` target main.
+- PR #125 `marathon-114-repair` at `75a2165fc0a916d7ee47e3e3ab4ba3c4744be956`
+  targets PR #114 and includes its history and two witness repairs.
+- Buildlimits PR #168 reference `41cce933ff2d6cf107541a4a6d93c86009a7f78a`.
+  Pin the actual tested consumer, adapter, interpreter and configuration.
+
+## Constraints
+
+Use branch marathon-4-2-1-custody in an isolated git donkey worktree, targeting
+the immediate 4.2.1 suite PR #135. Coordinate existing owners and check remote
+bases, heads, reviews and required checks. Preserve both parent histories. No
+force push, squash, cherry-pick, rewrite or edits to the incoming refs. Exclude
+PR #117, PR #124, plugin changes, new defaults, publication and rollout. The
+Python 3.14 cleaner remains usable without Buildlimits. Keep one invocation
+lock, one inventory and one measured budget per filesystem. Preserve the
+whole-target rules, fixed plan, held guards, exclusions and failure accounting.
+
+Use renewable git scratch leases for evidence, private test resources and
+recovery patches. Keep build output under its own worktree. Record admission,
+expiry, ownership, mount, space and concurrency before each lane. Never use a
+real agent tree, production service, shared registry or host configuration.
+Bound every wait, time out closed and reap supervised children. Respect managed
+build admission and serialize Cargo and host lanes.
+
+## Tolerances (exception triggers)
+
+Pause the affected merge if heads move, PR #114 ceases to be an ancestor, an
+unreviewed protocol appears or an incoming branch includes unrelated scope.
+Reconcile the new graph before continuing. If already included, document
+ancestry and run its controls without fabricating a merge. A missing host
+capability, uncertain writer, leaked descriptor, unidentified link, unsafe
+root, exceeded resource budget, failed gate or incomplete receipt blocks that
+claim. Preserve evidence, stop destructive work there and continue independent
+checks. Escalate any proposed weakening of refusal or new handoff convention.
+
+## Risks
+
+A free kernel probe can conceal pending custody. An old fixture can collapse
+that state into uncertainty. Pair coverage can hide an ineligible subject. An
+incompatible adapter can launch work without a durable handoff. A stale wheel,
+private checkout import or unrelated successful sibling can falsely suggest a
+pass. Require independent identity, operation and outcome evidence for the
+exact subject, phase and executable throughout.
+
+## Surprises & discoveries
+
+The mixed rehearsal used base `56fe9b9ee5b2601df9ed4bf53884aad24d845ccb` and
+tree `4e9a41055f78971b421c55bc083a98cbc30edb52`. Its joint6.patch digest was
+`1b732f649aa9901985bd04f7daff75dd8ba11855aa934f015c87705f297fb455`. It included
+PR #117 and PR #124. Consult the join review and patch for conflict intent
+only. Its early focused run failed two tests. A custody test patched the removed
+`_say` hook and the verification inventory omitted the printing property. The
+isolated PR #125 run of 302 tests and 84 documentation and contract checks used
+Python 3.15.2. Repeat on the joined baseline.
+
+The pure projection rehearsal also found zero planning FENCED rows otherwise
+capable of mutation. Add directed counterfactuals even if every generated pair
+passes.
+
+The projected 101 rows retain only 23 of the original 89 identifiers. Compare
+semantic obligations for all prior levels, preserve the identities of the 53
+directed tests and bind the revised matrix manifest to the exact tree. Verify
+every hard-coded template by the operation it must reach. A matching count
+alone cannot establish continuity. Require all 1,214 original execution pair
+classifications to agree before accepting the additional levels.
+
+## Decision log
+
+- 28 December. Land launcher robustness before the custody merge. Integrate
+  PR #114 through PR #125 to retain both repairs and a single ancestry path.
+- 28 December. Represent FENCED separately at planning and late acquisition.
+  It is a reclaim-unit refusal. Cargo profile guards have no such outcome.
+- 28 December. Keep the matrix extension separate from merge resolutions.
+  Require direct tests in M2 so every intermediate commit remains safe.
+
+## Proof sketch and review questions
+
+Let P be the fixed set of eligible groups after whole-target selection.
+Descendants of selected wholes never enter P. A planning fence removes every
+group of its unit from P. Subsequent observations can only reduce P, so
+clearing that fence cannot add work. A late fence prevents the outer claim and
+therefore prevents every inner guard and removal for that unit. A refusal
+cannot earn a completed group, freed bytes or a post-removal usage read.
+Preserve other reasons in their existing precedence. Independent work can
+advance until actual recovery or unavailable usage stops that filesystem.
+
+Challenge the proof with a disappearing fence, a late link between inspection
+and acquisition, an alias, a same-unit sibling, a second fence, an invalidated
+whole, an independent unit and a failing usage read. Verify that a successful
+probe never acts as a held lock. This argument relies on cooperating custody
+and the documented filesystem boundary. It makes no universal race claim.
+
+## M1. Preserve launcher robustness
+
+After review, put this plan in docs/execplans/marathon-4-2-1-custody.md. Commit
+and push the planning checkpoint with `[skip ci]` last in its body. Start
+clean. Freeze full object IDs after fetching and comparing PR heads.
+
+```sh
+git fetch origin
+suite=$(git rev-parse origin/marathon-4-2-1)
+printing=$(git rev-parse origin/fix-lease-printing)
+handoff=$(git rev-parse origin/issue-70-resource-lease-handoff)
+repair=$(git rev-parse origin/marathon-114-repair)
+git merge-base --is-ancestor "$suite" HEAD
+git merge-base --is-ancestor "$handoff" "$repair"
+git merge --no-ff --no-commit "$printing"
+```
+
+Check the merged launcher fills missing standard descriptors before parsing or
+opening locks. Preserve raw unit bytes through stdout.buffer when present,
+print-only behaviour, broken pipes, closed streams, diagnostic failures, exit
+codes and refusal markers. Reproduce the old defect with the incoming printing
+tests on an isolated predecessor. Keep the property
+`lease_printing.units_are_written_as_their_own_bytes` in the independently
+recounted verification inventory. Run the milestone gates below, record the
+tree, commit the true merge and push it before M2.
+
+## M2. Integrate custody and refusal
+
+Recheck pins. Run `git merge --no-ff --no-commit "$repair"`. Keep M1 output
+handling alongside argument preflight, `_resolve_and_run`, batch acquisition,
+descriptor selection, flag rollback and `_withhold`. Check both duplication
+entries, package inputs and dependencies. Resolve documentation semantically.
+Do not import rehearsal inventory totals, extra roots or unrelated fixtures.
+
+In test_lease_custody.py patch `lease_refusal.write_diagnostic` with its
+message and stream arguments. Require independent exclusive reacquisition
+inside the diagnostic callback after a failed offer. Delaying release until
+after the write must fail. Test closed standard descriptors, refusal status
+collisions, duplicate aliases, failed flag changes and no leaked descriptors.
+
+With refusal reporting enabled, prove real exclusive reacquisition before the
+marker write can block, then again at diagnostic entry. Check that neither
+successful legacy nor v1 execution inherits the refusal channel.
+
+Use the existing registry, inspection, planning and batch ports. The exclusive
+cleaner claims only the canonical reclaim unit. Shared writers also lock the
+distinct exact candidate and fence those descriptors. Bind same-unit
+observations to the unit passed by the batch. A missing lock is free at
+inspection. An existing valid lock and unreadable kernel table give UNKNOWN. No
+observation authorizes removal. Require an actual non-blocking exclusive claim,
+followed by the link count check. Test a busy descriptor with extra links,
+where the explicit fence takes precedence at acquisition. Inject descriptor
+metadata failure. Confirm that every descriptor closes and that no protected
+deletion follows. Preserve interruption propagation. Never infer ownership from
+a PID, heartbeat or token return.
+
+Map `PROTECT_LEASE_CUSTODY_PENDING` in artefact_preview._UNIT_STATES between
+held and unknown lease reasons. Map FENCED explicitly in group_batch._refusal
+and tests/lease_support._REFUSAL_ANSWERS. Exercise the literal enum before the
+fix. Require `LEASE_CUSTODY_PENDING` rendered as `lease-custody-pending` and
+the bounded whole counter `protected_lease_custody_pending`. Keep target,
+leftover, group and member totals distinct. Update combined-sweep-cases.json,
+contract tests, semantic snapshots, exporter mapping, guides and design.
+Recount properties from the integrated tests. Run direct controls and gates,
+then commit and push the second merge. Verify PR #114 ancestry again.
+
+## M3. Extend the matrix and prove non-vacuity
+
+Add FENCED to planning lease and late outer axes in matrix_contract. Split
+outer refusal from guard exclusions in matrix_pairs. Review early vetoes,
+usage-loss feasibility and independent test_matrix_review enumeration. Update
+matrix_trace, matrix_subject, matrix_receipt origin checks, stop assertions,
+directed IDs, schema, serial manifest and process controls. Preserve the
+ordered whole, group and read timeline and outside-root witness. Use the
+existing helpers. Any new private fixture must document its scope and reuse
+after a repository search.
+
+If the surveyed 16 axes persist, expect the raw product to rise from 67,184,640
+to 119,439,360 and raw pairs from 1,214 to 1,311. Predict 1,053 feasible and
+258 excluded, subject to independent review. Derive actual counts and reasons
+before regenerating tests/matrix-nodes.txt. Audit the previous 89 generated
+rows, 53 directed cases and 29 process controls by identity. Never infer
+reachability from setup or accept count drift by refreshing hashes. Refusal
+plus lost reread needs another acting unit after refusal. Losing the
+whole-target reread would prevent all late claims on that filesystem.
+
+For **each** legacy and per-unit layout use critical pressure, stale known
+outputs in retained targets, eligible age and mount, a recent independent
+`build.o`, no active writer, available guards and sustained pressure through
+all required attempts. Assert initial eligibility independently. Pin output,
+fingerprint and sibling identities.
+
+Keep pressure at or above exit until both units are observed. Isolate the two
+same-unit groups from unrelated refusals. Planning produces aggregate counts
+and no terminal records. Compare both identities against the fixed plan and
+surviving files. Late refusal requires two exact terminal records and a FENCED
+result without a handle. Prove release by exclusive acquisition. A shared lock
+can succeed while a fence remains.
+
+- Planning sole veto. Create a real private custody link on the canonical
+  registry inode and prove no kernel holder. Verify a pending reason for both
+  eligible same-unit subjects. Clear the owned fence after planning. Neither
+  subject may be added, guarded or removed. A fresh invocation must reclaim the
+  eligible subjects after successful exclusive acquisition.
+- Late sole veto. Plan both subjects free, then link before the real outer
+  attempt. Verify attempted acquisition, refusal, terminal preservation of both
+  subjects and zero inner guards, removals or associated rereads. Release after
+  refusal and require the same frozen result and fresh success.
+- In both cases require actual removal of an eligible independent control
+  during the refused invocation and preservation of a protected sibling and
+  eligible outside-root control through replay. Bind observations to exact
+  operations. A disabled remover, ignored fence, UNKNOWN substitution, replan
+  after release or borrowed sibling success must fail independently.
+- Cover two owned links where dropping one still refuses, exact-path aliases,
+  busy and uncertain observations, dry preview, selected whole invalidation,
+  strict threshold equality, unresolved status 3 and filesystem isolation.
+  Record actual registry evidence separately from injected histories.
+
+Build private HOME and XDG configuration, state and runtime paths. Derive
+fallback fixtures from builtin_scan_roots and independently check the current
+declaration of ~/.lody/repos and ~/Projects. Exercise explicit config and
+positional replacement, `roots = []`, absent roots and no home widening. Use
+controlled thresholds. Assert actual mode, counts, effects, opt-in
+`--artefacts`, dry immutability and whole-only `--no-artefacts`. Rebind root
+expectations after a separate PR #124 join. Do not assume its diagnostics.
+
+## M4. Qualify compatibility and hand off
+
+Keep legacy the default. Exercise supported old and new legacy pairs with their
+documented limits. Require explicit `--lease-handoff v1 -- ADAPTER` only with a
+verified direct matching adapter and contained uncached writers. Refuse nested
+neutral offers, strict plus legacy markers, malformed or mixed descriptors,
+unsupported negotiation and fallback before writer start. Never offer through
+Cargo, a shell, cache or unknown launcher. Arbitrary executables cannot be
+assumed to detect an unsupported offer.
+
+Use `test_lease_companion_systemd.py` on the clean integrated producer.
+Buildlimits at `41cce933` pins its own `tests/test_lease_custody_systemd.py` to
+editable `5591bd3a`. Keep that result as a historical baseline. A consumer
+replay needs a separately reviewed pin. Do not override the revision assertion
+or claim the consumer suite qualified the wheel. Verify the companion
+interpreter, editable module roots, adapter shebangs and private one-token pool
+before the producer run. Check BUILDLIMITS_CONTRACT_ROOT,
+BUILD_LIMITS_HOST_ACCEPTANCE and BUILD_LIMITS_LEASE_LAUNCHER against the pinned
+test requirements. Preserve checkout and shebang verification. Record that
+checkout path separately from a freshly installed wheel and its actual command,
+imported modules, digest and exact source. Re-run 3.2.3 installed regressions
+on the new tree.
+
+The historical consumer harness uses two tokens. Its cached drain row installs
+runtime units and reloads the user manager. Keep it separate from the producer
+pilot. Prevent admission of another job while the harness artificially
+replenishes a token during supervisor loss. Bound waits from outside the
+harness and preserve custody if that bound expires.
+
+Require a fresh populated scope, original read-only cgroup.events descriptor,
+synced unique links before armed acknowledgement and no start on missing
+acknowledgement. Verify real exclusive refusal during writer and observer loss,
+actual scope emptiness and eventual release. Reconcile retained links after
+uncertainty. Carry real admission, queued Cargo, cancellation, detached cache,
+simultaneous deaths and resource measurements into 4.2.2. Keep its acceptance
+open until the installed and participating processes are witnessed.
+
+## Verification plan
+
+Use private basetemps. Run focused launcher, custody, handoff, planning,
+preview, group batch and pressure tests serially, including
+test_lease_workflow.py::test_sweep_after_custodian_loss. Record red and green
+controls. Run the serial matrix on M3 and the final candidate with a new leased
+parent, reviewed source context and absent output directory.
+
+```sh
+export MATRIX_SOURCE="$evidence/context"
+test -s "$MATRIX_SOURCE"
+export MATRIX_OUTPUT="$evidence/result"
+make verify-matrix-controls
+make verify-matrix
+```
+
+Verify the independent exit, source context before and after, exact node set,
+all phases, operation origins and published receipt. Reject skipped rows, stale
+or pending-only results, premature reads and altered provenance. For each
+milestone run the repository gates sequentially with admission.
+
+```sh
+make fmt
+git diff --check
+git diff --cached --check
+make check-fmt
+make typecheck
+make lint
+make test PYTEST_XDIST_WORKERS=2
+make audit
+make markdownlint
+make nixie
+make verify-contracts
+```
+
+Review staged CodeScene deltas and applicable package, mutation, Act and host
+lanes. Record missing checks as blocked. Compare the final staged tree to the
+tested one. Verify each merge's first and second parents, remote tip and
+required checks. Push immediately after each commit. Merge milestones must run
+CI. Keep review repairs scoped. Open the numbered PR against the actual
+predecessor with links, findings and limitations. Recheck the exact integrated
+head before ordinary policy permits merging.
+
+## Recovery, teardown and rollback
+
+Abort an unresolved local merge only after saving evidence and checking
+ownership. Never reset shared work. On interruption stop new launches, cancel
+supervised work and verify children, observers, custodians and late entrants
+have drained. Verify the original scope empty or removed. Retain uncertain
+fences for explicit reconciliation. Match private links by recorded device and
+inode before removing only owned fixtures. Check remaining link counts and real
+exclusive reacquisition. Record teardown, elapsed time, memory, space and
+residual paths. Allow read-only enumeration inside a private fixture. Never
+remove or reconcile links by pattern. Check expected names and descriptor
+identities.
+
+For rollback stop new strict offers first. Keep the upgraded cleaner while any
+v1 participant or link may remain. Drain, reconcile and prove release before
+reverting both ends in coordinated order. Disabling artefacts alone leaves
+whole cleanup active. Do not run an old cleaner against pending custody.
+Preserve independent safety repairs and use reviewed forward repairs or reverts
+with the same gates. No live rollback is authorized here.
+
+## Outcomes & retrospective
+
+Pending. Record actual parents, tested trees, PRs, source and wheel hashes,
+consumer versions, admission, platform, commands, negative controls, counts,
+failures, teardown and remaining limits. Update the ledger, guides, release
+notes and roadmap only to the witnessed boundary. Hand off the exact joined
+revision and unresolved host evidence to 4.2.2.
