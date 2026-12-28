@@ -205,6 +205,7 @@ def test_sibling_uses_its_own_budget(
     make_group(first, "a", NOW - 4 * DAY)
     make_group(other, "d", NOW - 4 * DAY)
     make_group(other, "e", NOW - 3 * DAY)
+    make_group(other, "f", NOW - 2 * DAY)
     whole = fault in {"whole", "before-groups"}
     if whole:
         lab.target("whole", DAY, source)
@@ -213,18 +214,59 @@ def test_sibling_uses_its_own_budget(
     if fault == "partial":
         _fail_metadata(monkeypatch, first)
     status = 0 if fault in {"initial", "before-groups"} else 3
-    lab.command({source: _CASES[fault], "m": (97, 89)}, "--artefacts", status=status)
-    assert [v for m, v in lab.history.reads if m.name == "m"] == [97, 89], lab.history
-    assert lab.leased.count(other) == 1, lab.leased
-    done, tail = [r for r in lab.result.group_records if r.group.target == other]
-    assert done.group.hash == "d" * 16, done
-    assert len(done.completed_members) == 4, done
-    assert done.state == "completed", done
-    assert tail.reason == RECOVERED, tail
-    assert not _output(other, "d").exists(), other
-    _intact(other, "e")
+    lab.command(
+        {source: _CASES[fault], "m": (97, 90, 89)}, "--artefacts", status=status
+    )
+    _check_sibling(lab, other)
     _check_source(lab, source, fault)
     _check_effects(lab, first, fault)
+
+
+def _check_sibling(lab: Lab, other: Path) -> None:
+    """Compare every ordering and fault to the same relative sibling trace."""
+    readings = [v for m, v in lab.history.reads if m.name == "m"]
+    assert readings == [97, 90, 89], lab.history
+    assert lab.leased.count(other) == 1, lab.leased
+    records = [r for r in lab.result.group_records if r.group.target == other]
+    first, second, tail = records
+    for record, digit in ((first, "d"), (second, "e")):
+        unit = digit * 16
+        directory = Path(f"debug/.fingerprint/p-{unit}")
+        output = _output(other, digit).relative_to(other)
+        assert record.group.hash == unit, record
+        assert (record.state, record.reason) == ("completed", None), record
+        children = directory / "lib-p", directory / "lib-p.json"
+        assert record.completed_members == (output, *children, directory), record
+        assert not (other / output).exists(), output
+        assert not (other / directory).exists(), directory
+    assert tail.group.hash == "f" * 16, tail
+    assert (tail.state, tail.reason) == ("preserved", RECOVERED), tail
+    assert not tail.completed_members, tail
+    _intact(other, "f")
+    (stage,) = (e for e in lab.events("artefact_deletion") if e["mode"] == "critical")
+    assert {
+        "outcome": "completed",
+        "groups_completed": 2,
+        "groups_failed": 0,
+        "groups_preserved": 1,
+        "completed_member_paths": 8,
+        "affected_retained_targets": 1,
+    }.items() <= stage.items(), stage
+
+
+def test_failed_reread_keeps_absent_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Losing usage after a real deletion must not create a first saved mode."""
+    lab = Lab(tmp_path, capsys)
+    _seed(lab)
+    target = lab.target("retained")
+    make_group(target, "a", NOW - 3 * DAY)
+    lab.command({"a": (82, None)}, "--artefacts", status=3)
+    mount = tmp_path / "a"
+    assert lab.history.reads == [(mount, 82), (mount, None)], lab.history
+    assert not _output(target, "a").exists(), target
+    _check(lab)
 
 
 def _check_events(lab: Lab, fault: str) -> None:

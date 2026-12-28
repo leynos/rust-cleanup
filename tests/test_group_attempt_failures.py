@@ -12,6 +12,7 @@ import pytest
 import relisting_support as planning
 from attempt_support import ORDER, Disturbed, failing
 from attempt_support import attempt as _attempt
+from test_group_survival_properties import _everything
 
 from rust_cleanup import artefact_inventory as inventories
 from rust_cleanup.activity import inventory_target
@@ -31,11 +32,17 @@ OUTPUTS: typ.Final = {LEGACY: 4, PER_UNIT: 2}
 FILES: typ.Final = {LEGACY: 6, PER_UNIT: 3}
 
 
+NEIGHBOUR = "f" * 16
+type Candidate = tuple[PurePosixPath, GroupLayout, str]
+type Counts = tuple[tuple[Reason, int], ...]
+
+
 class Sweep(typ.NamedTuple):
     """What a later sweep makes of the target: candidates and reasons kept."""
 
-    candidates: int
-    kept: tuple[Reason, ...]
+    candidates: tuple[Candidate, ...]
+    groups: Counts = ()
+    entries: Counts = ()
 
 
 def _later(target: Path) -> Sweep:
@@ -52,27 +59,19 @@ def _later(target: Path) -> Sweep:
         target, found.newest_mtime, unavailable=Reason.INVENTORY_UNAVAILABLE
     )
     read = inventories.assemble(bare, collector, planning.invocation(20), renewed=False)
-    kept = (*read.preserved_groups, *read.preserved_entries)
-    return Sweep(len(read.groups), tuple(sorted({reason for reason, _ in kept})))
+    assert read.unavailable is None, read
+    assert all(group.target == target for group in read.groups), read
+    candidates = tuple(sorted((g.profile, g.layout, g.hash) for g in read.groups))
+    return Sweep(candidates, read.preserved_groups, read.preserved_entries)
 
 
-# What a later sweep keeps once only directories are left, by how many names
-# have gone: a unit's fingerprint directory still there, or no longer. Such
-# remains are never a candidate, and go with the whole target.
-EMPTIED: typ.Final = {
-    LEGACY: {
-        6: Reason.FINGERPRINT_UNKNOWN,
-        7: Reason.FINGERPRINT_UNKNOWN,
-        8: Reason.FINGERPRINT_UNKNOWN,
-        9: Reason.ORPHAN_ENTRY,
-    },
-    # A per-unit profile whose only unit holds no file is not recognized.
-    PER_UNIT: dict.fromkeys(range(3, 8), Reason.UNSUPPORTED_LAYOUT),
-}
-# Beside a whole unit the per-unit profile is still recognized.
-BESIDE: typ.Final = {
-    LEGACY: EMPTIED[LEGACY],
-    PER_UNIT: dict.fromkeys(range(3, 8), Reason.FINGERPRINT_UNKNOWN),
+# Legacy retains the empty fingerprint and build roots until the fingerprint
+# root goes. A per-unit root counts once, even when no profile is recognized.
+LEGACY_REMAINS: typ.Final = {
+    6: (Reason.FINGERPRINT_UNKNOWN, 2),
+    7: (Reason.FINGERPRINT_UNKNOWN, 2),
+    8: (Reason.FINGERPRINT_UNKNOWN, 2),
+    9: (Reason.ORPHAN_ENTRY, 1),
 }
 
 
@@ -84,35 +83,30 @@ def _expected_later(layout: GroupLayout, removed: int, *, beside: bool) -> Sweep
     Sweep
         Table 3 of the plan; a whole neighbour stays a candidate in every case.
     """
-    others = int(beside)
+    profile = PurePosixPath("debug")
+    others = ((profile, layout, NEIGHBOUR),) if beside else ()
+    if removed == len(ORDER[layout]):
+        # The last per-unit removal leaves the unrecognized debug container.
+        if layout is PER_UNIT and not beside:
+            return Sweep((), entries=((Reason.UNSUPPORTED_LAYOUT, 1),))
+        return Sweep(others)
     if removed < OUTPUTS[layout]:
-        return Sweep(1 + others, ())
+        return Sweep(((profile, layout, planning.HASH), *others))
     if removed < FILES[layout]:
-        return Sweep(others, (Reason.NO_OUTPUT,))
-    emptied = BESIDE if beside else EMPTIED
-    return Sweep(others, (emptied[layout][removed],))
-
-
-def _present(target: Path, layout: GroupLayout) -> list[str]:
-    """List which of the unit's names are still there, in removal order.
-
-    Returns
-    -------
-    list[str]
-        Target-relative paths.
-    """
-    return [name for name in ORDER[layout] if (target / name).exists()]
+        return Sweep(others, groups=((Reason.NO_OUTPUT, 1),))
+    if layout is LEGACY:
+        return Sweep(others, entries=(LEGACY_REMAINS[removed],))
+    why = Reason.FINGERPRINT_UNKNOWN if beside else Reason.UNSUPPORTED_LAYOUT
+    return Sweep(others, entries=((why, 1),))
 
 
 class Ran(typ.NamedTuple):
     """One attempt on a fresh unit with one removal failing."""
 
     target: Path
+    before: dict[str, tuple[int, int, bytes]]
     records: list[GroupDisposition]
     answer: tuple[Reason | None, Stops] | None
-
-
-NEIGHBOUR = "f" * 16
 
 
 def _run(
@@ -127,7 +121,12 @@ def _run(
     Returns
     -------
     Ran
-        The target, the records, and the answer, ``None`` if it raised.
+        The target, its snapshot, the records and the answer, or ``None``.
+
+    Raises
+    ------
+    KeyboardInterrupt
+        If an interrupt other than the injected one reaches the caller.
     """
     target = tmp_path / "target"
     planning.write_unit(target, layout)
@@ -139,15 +138,18 @@ def _run(
         if found.hash == planning.HASH
     )
     records: list[GroupDisposition] = []
+    before = _everything(target)
     step, error, after = fault
     disturbed = Disturbed(remove_for_real=True, kept=records.append)
     with pytest.MonkeyPatch.context() as patch:
         failing(patch, step, error, after=after)
         try:
             answer = _attempt(group, [], disturbed)
-        except KeyboardInterrupt:
+        except KeyboardInterrupt as raised:
+            if raised is not error:
+                raise
             answer = None
-    return Ran(target, records, answer)
+    return Ran(target, before, records, answer)
 
 
 def _says_what_went(ran: Ran, layout: GroupLayout, gone: int) -> None:
@@ -155,9 +157,19 @@ def _says_what_went(ran: Ran, layout: GroupLayout, gone: int) -> None:
     (record,) = ran.records
     state = GroupState.FAILED if gone else GroupState.PRESERVED
     assert record.state is state, "state"
+    group = record.group
+    assert (group.target, group.profile, group.layout, group.hash) == (
+        ran.target,
+        PurePosixPath("debug"),
+        layout,
+        planning.HASH,
+    ), group
     removed = [PurePosixPath(name) for name in ORDER[layout][:gone]]
     assert list(record.completed_members) == removed, "members"
-    assert _present(ran.target, layout) == list(ORDER[layout][gone:]), "disk"
+    missing = set(ORDER[layout][:gone])
+    assert missing <= ran.before.keys(), missing
+    expected = {k: v for k, v in ran.before.items() if k not in missing}
+    assert _everything(ran.target) == expected, "changed surviving tree"
 
 
 EVERY_STEP = [
@@ -183,15 +195,26 @@ def test_an_error_at_any_step_stops_there(
     assert _later(ran.target) == later, "later sweep"
 
 
+@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside"])
 @pytest.mark.parametrize("after", [False, True], ids=["before", "after"])
-@pytest.mark.parametrize(("layout", "step"), EVERY_STEP)
+@pytest.mark.parametrize(
+    "operation",
+    [
+        pytest.param((layout, step), id=f"{layout}-{step}")
+        for layout, step in EVERY_STEP
+    ],
+)
 def test_an_interrupt_at_any_step_is_recorded_as_the_disk_is(
-    layout: GroupLayout, step: int, *, after: bool, tmp_path: Path
+    operation: tuple[GroupLayout, int], *, after: bool, beside: bool, tmp_path: Path
 ) -> None:
     """A name counts only when it is gone, whichever side of the call it lands."""
-    ran = _run(tmp_path, layout, (step, KeyboardInterrupt(), after))
+    layout, step = operation
+    ran = _run(tmp_path, layout, (step, KeyboardInterrupt(), after), beside=beside)
 
     gone = step + after
     assert ran.answer is None, "the interrupt was swallowed"
     _says_what_went(ran, layout, gone)
     assert ran.records[0].reason is Reason.CANCELLED, "reason"
+    assert _later(ran.target) == _expected_later(layout, gone, beside=beside), (
+        "later sweep"
+    )
