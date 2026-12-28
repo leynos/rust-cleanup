@@ -88,12 +88,15 @@ In `scripts/contract_source.py`, `read_harness` reads one source file into a
 `ParsedHarness`. Reuse its precondition and postcondition line numbers for
 every target in that module. A missing, undecodable or malformed source raises
 `UnverifiedError` before the runner lists the module. The function
-`check_targets` checks the listing against the manifest. In
-`scripts/contract_report.py`, `read_report` associates reports with claims and
-`status_of` compares observed verdicts with expectations. The launcher in
-`scripts/crosshair_process.py` sets the executable and deadline. It uses
-`tests/checked_run.py`'s `run_within` to return the command result even for a
-non-zero exit or raise `TimeoutError` at the deadline. In tests, the
+`check_targets` requires an array of targets. Its private `_listing_entry`
+parser checks each entry, even a skipped target, for a non-blank string name
+and a JSON Boolean `checked`. A string such as `"false"` fails the listing
+before any claim in the module is searched. The checked names must match the
+manifest. In `scripts/contract_report.py`, `read_report` associates reports
+with claims and `status_of` compares observed verdicts with expectations. The
+launcher in `scripts/crosshair_process.py` sets the executable and deadline. It
+uses `tests/checked_run.py`'s `run_within` to return the command result even
+for a non-zero exit or raise `TimeoutError` at the deadline. In tests, the
 `let_the_stub_answer` fixture in `tests/crosshair_double.py` lets the runner
 find the CmdMox double and pass its socket and timeout settings.
 
@@ -124,14 +127,18 @@ exists. The script's exit status 2 means "not established", never "wrong".
 
 The number of environment variables a CrossHair process has can decide whether
 it confirms a claim. The cause is not known. Three claims failed together
-within a run and confirmed together at other times, from the same code. Ruled
-out are machine load, the path limit, the length of environment values, and the
-way the runner starts the process: the same process run by hand behaved the
-same. The runner therefore starts CrossHair with six named variables (`PATH`,
-`HOME`, `TMPDIR`, `LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none of the
-caller's others, which removes the difference in number that was seen to
-matter. The values of `PATH`, `HOME` and `TMPDIR` are still the caller's. With
-the cause unknown, this does not promise the same answer everywhere.
+within a run and confirmed together at other times, from the same code. On a
+32-core machine they failed at loads of 13 to 40 and passed at 57 to 110, so a
+heavy load was not needed for the failure. They failed with the per-path limit
+at 30; whether 30 helps under a heavy load was not compared. One of them,
+replayed by hand, was unaffected by the length of the environment values and
+behaved as it did when the runner started it. None of this shows that load or
+the path limit never matters: each Z3 query has a wall-clock limit. The runner
+therefore starts CrossHair with six named variables (`PATH`, `HOME`, `TMPDIR`,
+`LANG`, `PYTHONHASHSEED` and `PYTHONPATH`) and none of the caller's others,
+which removes the difference in number that was seen to matter. The values of
+`PATH`, `HOME` and `TMPDIR` are still the caller's. With the cause unknown,
+this does not promise the same answer everywhere.
 
 A claim therefore counts only after it has been confirmed with each of 24
 environment sizes: 6 to 82 variables in steps of four, and 67, 79, 83 and 87,
