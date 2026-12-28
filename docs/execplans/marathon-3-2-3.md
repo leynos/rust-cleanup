@@ -768,3 +768,18 @@ the wrapper's rejected summary before reusing this evidence. Eight altered
 records were rejected, including a repeated resume identifier and a missing
 host control. Repeat affected lanes after the guard changes reach this branch.
 M4 remains open.
+
+The
+[installed repeat](../design/installed-cargo-2026-12-28.md#repeat-after-integrating-the-guard-fixes)
+passed on `95252b23`. Keep the earlier receipt as a comparison. The matching
+source replay uses a separate clean worktree and the same serial admission
+rules. Treat any capacity pause as incomplete until the missing cases run.
+
+M4 source replay is complete on `95252b23`. The
+[source receipt](../design/source-cargo-2026-12-28.md#repeat-after-the-guard-changes)
+binds 693 passes, two qualified exclusions and eight rejected corruptions. The
+matching installed wheel receipt records all 17 workload cases and 15 rejected
+corruptions. Every source lane has a verified teardown receipt. The interrupted
+original tree remains retained separately. This qualifies 3.2.3 on the recorded
+candidate. Later custody and root joins require their own installed acceptance
+and preserve the existing concurrency limitations.
