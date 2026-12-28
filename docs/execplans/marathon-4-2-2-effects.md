@@ -128,3 +128,32 @@ The integrated source gates passed 3,865 tests and eleven snapshots. A
 duplicate blank line stopped the Markdown gate; the documentation-only repair
 passed formatting, Markdown/spelling and Nixie. Repeat the complete ordered
 gate run on this final recorded plan before the milestone push.
+
+## Revision 2: repair observer qualification findings
+
+Completeness response `8154369600` identifies four genuine gaps before this
+slice can qualify. Completion must require the original group's full expected
+member count, not any matching non-empty prefix; every delivered terminal
+record must be accounted once, including failed/preserved records, and a second
+delivery must invalidate the receipt. Keep expected counts captured at
+observation entry, independently checked against the handwritten fixture order
+and physical complement. Test a failed prefix followed by forged completion, an
+otherwise complete duplicate, and each full identity component against a
+genuine confirmed prefix.
+
+Bind each fixture's explicit observation budget to its declared physical entry
+count. Test group-budget refusal before an attempt and member-budget exhaustion
+after actual removals: uncertain observations block publication but never
+change the production result. Add a child-only audit test using the historical
+Tally. A real failing unlink must emit audit intent while supplying no
+confirmed removal; an injected Python failure before os.unlink is insufficient.
+Use an owned directory with os.unlink for that kernel refusal, and retain a
+separate actual file-unlink positive control. Hold the real outer lease for the
+whole-target deletion control and independently reacquire it afterwards.
+
+Implement these repairs under the existing test-only architecture, preserving
+production runtime and original cancellation identity. Run the defective
+prefix/duplicate/identity controls first, then the repaired focused suite and
+all eight ordered gates before the milestone push. Renew exact-head
+completeness and proof assessments afterwards. This repair does not complete
+the wider programme or transfer old installed/native evidence.
