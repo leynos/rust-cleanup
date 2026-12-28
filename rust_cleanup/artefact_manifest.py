@@ -128,6 +128,17 @@ class Shape(typ.NamedTuple):
     own: tuple[str, ...]
 
 
+def _direct_children(paths: cabc.Iterable[str], parent: str) -> tuple[str, ...]:
+    """Select immediate children without changing manifest order.
+
+    Returns
+    -------
+    tuple[str, ...]
+        For example, a grandchild inside an output directory is excluded.
+    """
+    return tuple(path for path in paths if path.rpartition("/")[0] == parent)
+
+
 def group_shape(
     profile: str,
     layout: GroupLayout,
@@ -165,10 +176,10 @@ def group_shape(
     """
     if layout is GroupLayout.LEGACY:
         kept = f"{profile}/.fingerprint"
-        found = tuple(root for root in roots if root.rpartition("/")[0] == kept)
+        found = _direct_children(roots, kept)
         return Shape(found, found)
     (unit,) = roots
-    inside = tuple(path for path in paths if path.rpartition("/")[0] == unit)
+    inside = _direct_children(paths, unit)
     return Shape((f"{unit}/fingerprint",), (unit, *inside))
 
 

@@ -1171,6 +1171,17 @@ is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
 
+## Comparing held listings
+
+Use the same legacy name index as the inventory in #111, with `hash_of` shared
+by both walks. Keep the fingerprint and output maps separate. `group_shape`
+selects only immediate children in listing order. The revalidation entry point
+rejects a closed or mismatched guard before reading the mount or any directory.
+Only the legacy path searches shared containers. Both paths read members
+through the same held directory and return the original refusal when a
+previously observed container vanishes. These private helpers never open a lock
+or authorize deletion.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared

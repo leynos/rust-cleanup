@@ -115,21 +115,37 @@ def _root_names(
 
     A legacy group's are whatever carries its hash in the profile and its
     containers, each of which ``barred_above`` has passed. A per-unit group's
-    is its unit directory.
+    is its unit directory. A missing observed container raises
+    ``FileNotFoundError``.
 
     Returns
     -------
     tuple[str, ...]
         The paths, in no order.
-
-    Raises
-    ------
-    FileNotFoundError
-        If a container that was among ``directories`` is one no longer.
     """
     if group.layout is GroupLayout.PER_UNIT:
         prefix = f"{group.profile.as_posix()}/"
         return tuple(root.removeprefix(prefix) for root in group.roots)
+    return _legacy_roots(held, group, directories)
+
+
+def _legacy_roots(
+    held: HeldProfile,
+    group: ArtefactGroup,
+    directories: cabc.Container[PurePosixPath],
+) -> tuple[str, ...]:
+    """Look for a legacy hash in the profile and each shared container.
+
+    Returns
+    -------
+    tuple[str, ...]
+        Matching roots relative to this profile.
+
+    Raises
+    ------
+    FileNotFoundError
+        If a previously observed container vanished.
+    """
     found = []
     for container in ("", *CONTAINERS):
         try:
@@ -169,6 +185,17 @@ def _members_below(held: HeldProfile, root: str) -> list[Member]:
     return found
 
 
+def _listed_members(held: HeldProfile, names: tuple[str, ...]) -> tuple[Member, ...]:
+    """Read each root through the held directory in observation order.
+
+    Returns
+    -------
+    tuple[Member, ...]
+        The roots and descendants, including any link without following it.
+    """
+    return tuple(member for name in names for member in _members_below(held, name))
+
+
 def relist(
     held: HeldProfile,
     group: ArtefactGroup,
@@ -199,7 +226,7 @@ def relist(
     profile = group.profile.as_posix()
     names = _root_names(held, group, directories)
     roots = tuple(sorted((f"{profile}/{name}" for name in names), key=path_order))
-    members = tuple(member for name in names for member in _members_below(held, name))
+    members = _listed_members(held, names)
     paths = (member.relative_path for member in members)
     shape = group_shape(profile, group.layout, roots, paths)
     return Listing(
@@ -265,6 +292,24 @@ def _listed(
         return PreservationReason.INVENTORY_UNAVAILABLE
 
 
+def _require_guard(held: HeldProfile, group: ArtefactGroup) -> None:
+    """Reject a closed guard or one for another profile before any reads.
+
+    Raises
+    ------
+    RuntimeError
+        If the guard is closed.
+    ValueError
+        If the guard belongs to another group location.
+    """
+    if held.closed:
+        msg = "a group is revalidated only under an open guard"
+        raise RuntimeError(msg)
+    if (held.target, held.profile) != (group.target, group.profile):
+        msg = f"the guard is on {held.target / held.profile}, not the group's"
+        raise ValueError(msg)
+
+
 def revalidate(
     held: HeldProfile, group: ArtefactGroup, invocation: Invocation
 ) -> CheckedGroup | PreservationReason:
@@ -273,6 +318,9 @@ def revalidate(
     The answer is a snapshot: a mark or mount appearing later is not seen, and
     processes are the caller's to inspect again, though never with
     ``FileLockProbe``, which would report our own lock as a build's.
+
+    A closed guard raises ``RuntimeError``, and a mismatched location raises
+    ``ValueError`` before any read.
 
     No ``OSError`` leaves: an entry that has gone is ``revalidation-changed``,
     and any other failure to read is ``inventory-unavailable``.
@@ -290,20 +338,8 @@ def revalidate(
     -------
     CheckedGroup | PreservationReason
         The group with its fresh listing, or why to keep it.
-
-    Raises
-    ------
-    RuntimeError
-        If the guard is closed.
-    ValueError
-        If the guard is on another profile than the group's.
     """
-    if held.closed:
-        msg = "a group is revalidated only under an open guard"
-        raise RuntimeError(msg)
-    if (held.target, held.profile) != (group.target, group.profile):
-        msg = f"the guard is on {held.target / held.profile}, not the group's"
-        raise ValueError(msg)
+    _require_guard(held, group)
     found = _listed(held, group)
     if isinstance(found, PreservationReason):
         return found

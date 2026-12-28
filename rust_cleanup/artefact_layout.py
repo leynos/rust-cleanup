@@ -274,6 +274,16 @@ class _Target:
         else:
             self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
 
+    def _index_names(
+        self, directory: str, hashed: dict[str, list[Member]], *, shared: bool
+    ) -> None:
+        """Index a legacy directory, preserving unknown shared entries."""
+        for name, entry in self.entries(directory):
+            if unit_hash := hash_of(name):
+                hashed.setdefault(unit_hash, []).append(entry)
+            elif shared:
+                self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
+
     def outputs(
         self, profile: Member, bad: cabc.Container[str]
     ) -> dict[str, list[Member]]:
@@ -293,11 +303,7 @@ class _Target:
             if container in bad:
                 continue
             directory = f"{path}/{container}" if container else path
-            for name, entry in self.entries(directory):
-                if unit_hash := hash_of(name):
-                    hashed.setdefault(unit_hash, []).append(entry)
-                elif container:
-                    self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
+            self._index_names(directory, hashed, shared=bool(container))
         return hashed
 
     def profile(self, profile: Member) -> None:
@@ -309,12 +315,8 @@ class _Target:
         unread = next(iter(bad.values()), None)
         hashed = self.outputs(profile, bad)
         fingerprints: dict[str, list[Member]] = {}
-        records = () if ".fingerprint" in bad else self.entries(f"{here}/.fingerprint")
-        for name, entry in records:
-            if unit_hash := hash_of(name):
-                fingerprints.setdefault(unit_hash, []).append(entry)
-            else:
-                self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
+        if ".fingerprint" not in bad:
+            self._index_names(f"{here}/.fingerprint", fingerprints, shared=True)
         for unit_hash, found in fingerprints.items():
             roots = found + hashed.pop(unit_hash, [])
             if unread:
