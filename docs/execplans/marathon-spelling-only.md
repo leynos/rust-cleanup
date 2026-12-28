@@ -40,5 +40,7 @@ and the quoted Cargo flag `"--color"`.
 
 The cold gate failed at the ten hosted locations and passed after the change.
 Both sets of prose controls produced all four diagnostics. Online regeneration
-added the two identifier expressions and deduplicated the titles. Hosted
-validation remains pending.
+added the two identifier expressions and deduplicated the titles. Hosted lint,
+tests and Act validation passed on this repair at `555e8226` and on the
+integrated property checks in #117 at `90d71d2b`. Both receipts cover the same
+spelling rules. See the pull requests for checks on later revisions.
