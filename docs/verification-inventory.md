@@ -4,11 +4,11 @@ This document records what the generated (Hypothesis) properties under `tests/`
 assert and what their generators leave out. Symbolic search is described in the
 [developer guide](developers-guide.md#symbolic-contracts),
 and the plan for both in
-[design section 9.1](design-doc.md#91-planned-validation-of-existing-code).
+[design section 9.1](design-doc.md#91-validation-of-existing-code).
 
 ## Property inventory
 
-There are 88 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 89 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
