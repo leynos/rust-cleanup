@@ -491,6 +491,16 @@ Tests script the ports instead of patching module attributes.
   `Reclaimer.deletion_checks` supplies the same live adapters to both paths.
   The default `CleanupRun.prune_groups` is false. A command sets it only on
   explicit opt-in. The switch applies to all modes.
+- `Lab` in `tests/test_mixed_policy.py` drives the command through fixed
+  time, private state and new readers for each invocation. Reuse it for
+  mixed-policy cases with several roots or non-zero exit statuses.
+  `Site.command` remains the simpler single-root success fixture. `History` in
+  `test_group_pressure_faults.py` supplies finite usage scripts. Its
+  `trace_leases` method wraps a real private registry for both single sweeps
+  and repeated CLI commands. Initial loss requires an adapter that raises
+  `OSError` on each call, including preview. Two synthetic mount points on the
+  same device exercise independent budgets and state keys. Native mount
+  qualification requires separate witnesses.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
   its outcome stops: nothing, the profile, or the target, by Table 2 of the
   3.1.2 plan. Its `AttemptPorts` default to the production guard, second

@@ -274,8 +274,8 @@ remains --no-artefacts or enabled = false. It restores no files.
 
 - [x] Surveyed the predecessor interfaces and reviewed the 4.1.1 proposal.
 - [x] Review the planning checkpoint against the functional base.
-- [ ] Reconcile exact integrated heads.
-- [ ] M1. Record execution, CLI, TTL and defect-control evidence.
+- [x] Reconcile #132 at `c3f3e2098b132bbde308619e58599fc467bfa2a0`.
+- [x] M1. Record execution, CLI, TTL and defect-control evidence.
 - [ ] M2. Record mode, state, isolation, generated and gate evidence.
 - [ ] Record PR base, exact head, reviews and next eligible 4.2.1 join.
 
@@ -286,5 +286,17 @@ tests claim policy isolation only.
 
 ## Outcomes and retrospective
 
-Pending. Include supported environment, exclusions, regressions, actual
-resource measurements and outstanding installed-candidate evidence.
+The focused suite ran at planning checkpoint
+`53f0ef0f4a93fb6fc957a70bd83b7877e0c5ebc3` with the four mixed suites, feature,
+inventory and configuration docstring changes present. All 67 mixed tests and
+the shipped inventory check passed in 23.25 seconds. The single-worker process
+took 24.35 seconds with 76164 KiB peak resident memory. All twelve injected
+defects failed the intended checks. Six changed selection or consent. The
+others conflated keys, persisted final usage or lost readings, ignored the
+prior mode, saved during preview or stopped another filesystem. Each ran in a
+fresh interpreter on disposable fixtures.
+
+The 18 day and age rows include independent activity and an owned per-unit
+output directory. Two logical identities shared a real device. The measurements
+were scripted. Neither a separate physical mount nor a Cargo rebuild is
+claimed. Ordinary gates and hosted review remain open.
