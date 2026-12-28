@@ -6,6 +6,7 @@ whether it is reached.
 
 import fcntl
 import os
+import selectors
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs a copy of a system program.
 import time
@@ -166,17 +167,28 @@ def _while_running(
     tuple[PreservationReason | None, Stops]
         What the attempt gave.
     """
-    sleeper = shutil.which("sleep") or "/bin/sleep"
-    shutil.copy(sleeper, program)
+    shutil.copy("/bin/sh", program)
     program.chmod(0o700)
-    # A multicall executable dispatches on argv[0]. Keep its applet name
-    # while the kernel sees the actual executable inside the build tree.
-    with subprocess.Popen([sleeper, "60"], executable=program) as process:  # ruff: ignore[subprocess-without-shell-equals-true] - execute the fixture copy.
+    # Both commands are shell built-ins. The child stays in the copied
+    # executable while its private stdin remains open and empty.
+    with subprocess.Popen(
+        ["/bin/sh", "-c", "printf R; read -r line"],
+        executable=program,
+        env={},
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as process:
         try:
+            assert process.stdout is not None, "missing readiness pipe"
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ)
+                assert selector.select(5), "program did not signal readiness"
+                assert process.stdout.read(1) == b"R", "program did not start"
             link = Path(f"/proc/{process.pid}/exe")
             assert link.samefile(program), "the copy is not running"
             found = _attempt(group, reached)
             assert process.poll() is None, "program exited during inspection"
+            assert link.samefile(program), "the program changed during inspection"
             return found
         finally:
             process.kill()
