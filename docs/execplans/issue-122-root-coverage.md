@@ -1,8 +1,7 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: Implementation and installed acceptance complete. The corrected root
-coverage passed local and hosted checks at `e6b5ac3e`. The replacement wheel
-receipt below covers the same runtime. Formal review and merge remain open.
+Status: Reopened for M2 after private controls demonstrated root redirection.
+Earlier installed acceptance applies only to M1.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
@@ -333,3 +332,49 @@ passed 2,029 tests with 542 skipped. The two installed previews above replace
 the earlier receipt. A first setup used a non-canonical output path that
 systemd rejected. A second run encountered a timer already collected at
 teardown. The final pair verified all four unloaded units explicitly.
+
+## M2. Keep selection authoritative when a root changes
+
+This repair belongs on issue-122-root-coverage before the 4.2.2 join. The
+review of `2590a027` identified a second resolution of an accepted canonical
+name at sweep construction and after discovery. If the selected path becomes a
+symlink to home, that resolution can turn a changed name into wider authority.
+Selection-time alias rejection alone cannot prevent it.
+
+- [ ] Reproduce on the published head using only a private home, a stale
+      outside control and a deterministic replacement after selection.
+- [ ] Freeze the canonical path through both confinement and revalidation.
+      Check the selected name immediately before and after each root walk.
+      Treat an unresolvable or redirected name as an incomplete scan, with
+      bounded failure counters. Do not rescan or substitute a different root.
+- [ ] Prove an earlier valid target survives a later failure. Prove an alias
+      resolved at selection still permits a valid canonical scan and a fresh
+      operation after restoration. Check a parent substitution, a loop, and
+      substitution at the end of discovery. Requalify installed root coverage.
+
+For selected canonical path R and any candidate P, only the original R can
+confer authority. If resolving R no longer gives R, discard that root's
+observations and abandon all mutation. Resolve P for containment against the
+frozen set and retain live scope checks. A pair of name checks cannot exclude
+an adversarial swap and restoration within one walk. Do not claim universal
+race freedom or add a second traversal. Keep explicit replacement, holding
+exclusions and built-in absence semantics. Use the existing discovery failure
+and abandonment ports. Explain any additional helper in the developer guide.
+Keep test trees and receipts isolated as in M1.
+
+Run the focused coverage, selection, sweep and failure tests before and after
+the fix, then all eight gates and CodeScene delta. Stop at a failing gate,
+record the evidence and repair before the next milestone push. Re-run the
+private installed wheel and disposable service checks on the corrected head
+before transferring their claims. Keep prior results historical. Roll back by
+explicit safe roots and a forward fix. Do not change deployment pins or
+exercise the live timer.
+
+The private rehearsal reproduced widened discovery for all three sources. The
+late substitution rehearsal had 12 failures and three passes. Review added a
+final check of the whole selected set after the last walk, including the case
+where scanning a later root changes the first. Reject redirection during target
+identification and under a whole-target or holding lease, even into another
+selected root. Check the ordinary positive controls and a fresh sweep after
+restoration. Direct sweep callers supply canonical absolute paths. Aliases are
+resolved at selection.
