@@ -482,7 +482,7 @@ producer-only acceptance to this combined binary. Its latest exact-candidate
 assessments and the present plan challenge must clear before integration.
 
 - [x] M2r. Forward-merge the frozen #125 candidate, preserving both histories.
-- [ ] M3r. Reconcile every generated property row and repeat the combined
+- [x] M3r. Reconcile every generated property row and repeat the combined
   matrix, sole-veto controls, bounded contracts and ordered local gates.
 - [ ] M4r. Qualify this exact combined checkout and installed wheel against the
   matched private consumer, with source/runtime/wheel refusal controls and
@@ -635,3 +635,12 @@ before publishing the merge. M3r still requires the actual clean-head matrix
 and bounded searches; M4r still requires new combined source/wheel receipts.
 Earlier receipts remain historical and neither live group nor native admission
 is qualified here.
+
+M3r passes at clean source `e119e851`: 158 actual matrix cases, 29 publication
+controls and 33 required bounded confirmations. The
+[current-producer matrix receipt](../design/combined-current-producer-matrix-2026-12-28.md)
+binds source/runtime/tests, exact published payload, log digests and owned
+temporary-root retirement. The checkout remained clean. Only durable receipt
+and progress documentation change afterwards. Repeat documentation gates before
+publishing this milestone. M4r and all native/live-group/service boundaries
+remain open; source fixture evidence does not transfer across them.

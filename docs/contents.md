@@ -72,3 +72,7 @@ engineering references.
 - [Scripting standards](scripting-standards.md) explains the preferred Python
   scripting stack, command execution patterns, and test expectations for helper
   scripts.
+
+The
+[current-producer combined matrix repeat](design/combined-current-producer-matrix-2026-12-28.md)
+records the source-only replay after the repaired producer carry.
