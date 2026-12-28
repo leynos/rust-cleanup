@@ -23,6 +23,8 @@ if typ.TYPE_CHECKING:
     import os
     from pathlib import Path
 
+    from rust_cleanup.activity import ActivityInspection
+
 _OLD = Entry("file")
 # Each entry is newer than the plain file beside it in the way that matters.
 _NAMED = (
@@ -60,6 +62,14 @@ def _expected_entries(target: Path) -> collections.Counter[Path]:
     )
 
 
+def _record_activity(expected: ActivityInspection) -> None:
+    """Distinguish empty trees from unknown activity in the coverage report."""
+    if expected.uncertain:
+        event("outcome: unknown")
+    else:
+        event("outcome: empty" if expected.newest_mtime == float("-inf") else "known")
+
+
 @settings(max_examples=200)
 @given(entries=ENTRIES, directory_time=TIMES)
 def test_the_walk_agrees_with_the_frozen_walk(
@@ -79,10 +89,7 @@ def test_the_walk_agrees_with_the_frozen_walk(
 
     for kind in {entry.kind for entry in entries}:
         event(f"kind: {kind}")
-    if expected.uncertain:
-        event("outcome: unknown")
-    else:
-        event("outcome: empty" if expected.newest_mtime == float("-inf") else "known")
+    _record_activity(expected)
     assert found == expected, entries
     assert alone.newest_mtime == collected.newest_mtime == expected.newest_mtime, (
         entries

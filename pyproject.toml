@@ -104,9 +104,8 @@ extend-ignore = [
 "**/test_*.py" = ["S101", "PLR0913", "PLR0917", "PLR2004", "PLR6301"]
 "tests/steps/*.py" = ["S101", "PLR0913", "PLR0917", "PLR2004", "PLR6301"]
 # CrossHair silently skips a contract whose annotations are imported only for
-# type checking, so harnesses import them at run time. Each symbolic input is a
-# parameter of its own.
-"tests/contracts/*.py" = ["TC001", "TC002", "TC003", "PLR0913", "PLR0917"]
+# type checking, so harnesses import them at run time.
+"tests/contracts/*.py" = ["TC001", "TC002", "TC003"]
 
 [tool.ruff.lint.flake8-type-checking]
 # pytest-bdd inspects step annotations at runtime on Python 3.14.
