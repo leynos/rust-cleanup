@@ -262,7 +262,7 @@ withholds partial cleanup from all of its retained targets for that plan.
 
 ## Amendments
 
-A1 to A3 and the two notes are dated 2026-12-24, and A4 and A5 are dated
+A1 to A3 and the two notes are dated 2026-12-24, and A4 to A6 are dated
 2026-12-26.
 
 ### A1: required and conditional guard locks
@@ -495,6 +495,47 @@ file, says nothing for a profile with no uplifted output, as one built only by
 
 A separate build directory is still not discovered or cleaned: its own profiles
 lack `.cargo-lock`.
+
+### A6: a profile with a running program is preserved
+
+Dated 2026-12-26. This amendment adds a veto to those under
+[Profile mutation guard](#profile-mutation-guard) above. A guard stops Cargo,
+not what Cargo started: `cargo test` releases its locks before the test
+binaries run. Witnesses on every certified row
+(`tests/test_cargo_witness_running.py`) show that a test binary whose files are
+removed under it can no longer start itself again, or open its library by path.
+
+> A profile below which a running process's executable lies is preserved, with
+> the active-build reason. The executable counts after its file is unlinked.
+
+The check, `runs_within` in `rust_cleanup/running_programs.py`, takes any
+directory, so that whole-target removal can use it too. Nothing calls it yet.
+Roadmap 3.1.2 is to call it under the guard, before a group is removed.
+
+It answers yes when the process table cannot be listed, the directory cannot be
+resolved, or looking at a process fails unexpectedly. The kernel refuses the
+executable link of another user's process, and of a process that is not
+dumpable even to its own user. Such a process counts only when its first
+argument is an absolute path below the directory, because counting every
+refusal would preserve every profile on any host. So a program that another
+user started by its absolute path counts, as a service may be; one typed
+relatively, as after `sudo target/debug/tool`, does not. Any user can keep a
+directory from being cleaned by naming a process after it. That is acceptable:
+nothing is lost, only kept. The check misses:
+
+- a process of any user that refuses the link and names itself relatively or
+  falsely;
+- a process whose first argument the kernel refuses as well, as another user's
+  is under `hidepid=1` (`noaccess`);
+- a process that the process table does not show, as another user's is under
+  `hidepid=2` (`invisible`) or `hidepid=4` (`ptraceable`);
+- a process in another mount namespace, which shows its own path;
+- a process whose first thread has exited while others run;
+- a program started after the check, since `exec` takes no lock;
+- a script, or a program elsewhere, that only reads or loads files here; and
+- a hard link run from outside.
+
+The access-time age limit is the remaining protection for these.
 
 ### Note: the guard field in the case file
 

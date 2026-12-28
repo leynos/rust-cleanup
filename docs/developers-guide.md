@@ -442,6 +442,11 @@ Tests script the ports instead of patching module attributes.
   `tests/activity_trees.py` draws the trees on which the two walks are
   compared, and `tests/listing_probe.py` counts, in a child process, the
   directories one planning sweep lists.
+- `runs_within` (`running_programs.py`) says whether a process's executable
+  lies below a directory, under ADR 001 A6. Nothing calls it yet;
+  `tests/test_unreached_modules.py` follows the imports of every console entry
+  point and fails if one reaches it. Name there each module built ahead of its
+  first caller.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
@@ -804,6 +809,12 @@ builds moved to a separate build directory. It stops Cargo at gates: files that
 the crate's programs, and wrappers around `rustc` and `rustdoc`, write and wait
 on. `tests/test_cargo_witness_guard.py` shows a build waiting while the
 production guard is held.
+
+`tests/test_cargo_witness_running.py` records what a program that `run` or
+`test` started loses when the files below `deps` and `build` are unlinked: a
+guard stops Cargo, not what Cargo started. The same program with nothing
+removed is the control. It also shows that the build detector reports a target
+active while a build waits for held locks.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
