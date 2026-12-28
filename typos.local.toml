@@ -12,6 +12,9 @@ accepted = []
 
 [patterns]
 ignore = [
+  # Exact new case ID and API field/hash in the bounded native receipt.
+  '(?m)^\ \ \ \ "case\-02":\ "case\-51r8r8nd",$',
+  '(?m)^\ \ \ \ \ \ "artifacts\.json":\ "ec1bf3a004ea7720de8b98e0e9032a69b1522c21b81f8972939d06cf974885ef",$',
   # Exact opaque case/unit IDs and API lines retained in the native receipt.
   '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-4vor5css",$',
   '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-gud2fil7",$',

@@ -594,3 +594,30 @@ Publish this milestone without a checkpoint marker, then run and independently
 download the fresh23-member native packet. M2 for this revised protocol remains
 open until that actual readback succeeds; current assessments and formal review
 follow.
+
+### M2 after M1s: actual bounded native protocol
+
+Source44737ae1718291066bf1fc881cf99cd80fac79d4 passed native52392966493,
+job162061920534, in130 seconds. CI52392966485 and Act52392966488 pass. Actual
+seventeen cases, seven semantic controls, three pin refusals and the copied
+actual-terminal omission control passed. The port executed160 Cargo workload
+commands and51 cleaner invocations, with146 removed member paths,17 physical
+case teardowns and verified installation-stage retirement.
+
+Independent readback verified API ZIP digest and23closed members,687committed
+Git inputs, actual job-start metadata, live candidate/base, workflow
+595968c432de73ed6b010edeb25f0c99f57b93fb and its Git parents/file bytes, exact
+runtime `c46` and wheel
+`52eb7107e5e90d833eb80461b66fae6c4488b3a45632c2dbe20ae2c3c8a4ece7`. Both
+streamed JUnit completion markers matched exact bytes and one finalization;
+all51 programme records and exact command sequences validated. All17provenance
+records retained actual ext4/relatime inputs. The
+[bounded native receipt](../design/combined-bounded-installed-2026-12-28.md)
+and full JSON preserve this source/wheel boundary separately from metadata
+publication. The promotion controller proved reversible path/case
+normalization. Old21-member receipts remain unchanged historical boundaries.
+
+Publish these durable facts after documentation gates, then verify the latest
+published metadata candidate's applicable CI/native packet before requesting
+renewed current whole-plan/proof assessments. No managed-concurrency, systemd,
+XFS, scale or release gate is cleared by this ordinary hosted repeat.

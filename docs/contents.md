@@ -55,7 +55,10 @@ engineering references.
 - [Isolated installed Cargo qualification](developers-guide.md#isolated-installed-cargo-qualification)
   explains the exact-candidate hosted lane and independent artefact
   verification.
-- [Current producer installed recovery](design/combined-current-producer-installed-2026-12-28.md)
+- [Bounded current installed recovery](design/combined-bounded-installed-2026-12-28.md)
+  preserves the repaired command/report protocol and exact23-member native
+  readback.
+- [Earlier producer installed recovery](design/combined-current-producer-installed-2026-12-28.md)
   binds the repaired hosted candidate, native provenance and downloaded
   evidence.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records

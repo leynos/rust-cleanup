@@ -1,5 +1,10 @@
 # Current producer: installed Cargo recovery
 
+The subsequent
+[bounded-evidence repeat](combined-bounded-installed-2026-12-28.md) qualifies
+`44737ae1` and its 23-member protocol. This record retains the exact eec
+candidate and original 21-member evidence below.
+
 The isolated hosted repeat qualifies candidate
 `eecf0f1a74c34e9f1cf196f11c7833d70f1f4349`, runtime tree
 `c46dbe31dc1ea936073149fb3f6f111f47eb071f`, against base
