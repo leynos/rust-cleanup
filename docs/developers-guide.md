@@ -892,11 +892,13 @@ outcomes. Failed cleanup leaves its remaining pending links visible to the
 cleaner's `lease-custody-pending` protection reason.
 
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
-`lease_launcher.main` owns marker reporting and accepts an explicit environment
-and custodian-start command for embedded callers and tests. The execution
-record carries that command into the strict path. `_run_strict` and
-`_run_legacy` own their separate startup responsibilities. Unknown scope state
-continues to retain custody until emptiness can be established.
+`lease_launcher.main` owns marker reporting. Embedded callers and tests can
+pass an explicit environment and a `CustodyProcess` through the `process`
+parameter. The launcher binds that process to `lease_custody.start_custodian`
+with `functools.partial`. The execution record carries the resulting callable
+into the strict path and uses `process.report` for diagnostics. `_run_strict`
+and `_run_legacy` own their separate startup responsibilities. Unknown scope
+state continues to retain custody until emptiness can be established.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
