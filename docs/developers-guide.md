@@ -922,6 +922,15 @@ of the launcher. The matched cleaner trials cover a contained uncached writer.
 They give no assurance for independently detached work, a shared cache or a
 legacy cleaner after both lock holders die.
 
+The [refreshed producer receipt](design/current-producer-custody-2026-12-28.md)
+supersedes that historical producer result only for its explicitly recorded
+candidate. Source `16ffbd08`, runtime `2902974c`, passed both scenarios from
+the checkout and installed wheel on Rohga. All case trees, worker runtimes,
+twelve owned unit names and the temporary wheel stage retired. Its exact wheel
+remains an owned build artefact. The reference metadata framework, consumer and
+subject are pinned separately. This does not refresh the consumer's historical
+assertion or qualify native Cargo, detached work or the combined successor.
+
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
 inheritability. The existing `inherited_descriptors` name remains available for

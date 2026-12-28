@@ -22,7 +22,7 @@ carry this repair bottom-up there after its own gates pass.
 - [x] Compare the historical/current producers, repair and combined integration.
 - [x] Commit planning checkpoint `de5c2115` after documentation gates.
 - [x] M1. Forward-merge, retain the stronger scope witness and qualify source.
-- [ ] M2. Repeat the matched checkout and installed-wheel companion pair at
+- [x] M2. Repeat the matched checkout and installed-wheel companion pair at
   this producer, including loss of both owners and verified retirement.
 - Follow-on: carry bottom-up and repeat matched installed acceptance in the
   combined successor; this is outside the present PR implementation scope.
@@ -182,3 +182,27 @@ and five passing snapshots. Staged CodeScene was clear. The skipped host and
 native lanes remain unqualified; this result does not certify the installed
 wheel or the combined successor. Candidate-bound assessments, hosted checks and
 formal review remain outstanding.
+
+### Current companion result, 28 December 2026
+
+At `16ffbd08`, runtime `2902974c`, both checkout and installed-wheel scenarios
+passed against consumer `41cce933`. The original scope witness remains blob
+`18c033e7`. The [receipt](../design/current-producer-custody-2026-12-28.md)
+records the wheel, helper/reference pins, specific wrong-pin refusals, original
+descriptor/writer observations, real reclamation and verified retirement. Four
+case trees, their external runtimes and twelve owned unit names retired; the
+temporary stage was removed after preserving the exact wheel artefact. No
+native Cargo or host-device admission is claimed.
+
+Adopt #140 through `da451948` before the final integrated gates. It adds model
+boundary tests, bounded structural-value evidence and module documentation. The
+producer runtime and paired witness are unchanged. Keep the installed receipt
+bound to its actual source rather than relabelling it with the later
+documentation/integration commit.
+
+The integrated source then passed all eight local gates on 28 December: 2,148
+tests, 544 explicit optional/native skips and five snapshots. The producer
+runtime remains `2902974c` and the paired witness remains `18c033e7`. Only this
+recorded progress changes after that source run; its documentation gates must
+pass before the M2 milestone push. Hosted checks and candidate-bound review
+remain separate outstanding obligations.

@@ -48,6 +48,9 @@ engineering references.
 
 ## Engineering practice
 
+- [Refreshed producer companion acceptance](design/current-producer-custody-2026-12-28.md)
+  records the checkout and installed-wheel custody witness and its limits.
+
 - [Complexity antipatterns and refactoring strategies](complexity-antipatterns-and-refactoring-strategies.md)
   explains cognitive complexity, the bumpy-road antipattern, and refactoring
   approaches for maintainable code.

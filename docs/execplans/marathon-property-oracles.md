@@ -128,6 +128,35 @@ agent target or managed resource pool is involved in this slice.
 
 ## Recovery and review
 
+### Plan revision 3: qualify the second root property
+
+Responses `8151964071` and `8152022303` found no inspected source defect but
+could not establish a separate differential comparison for the descendant
+extension property. The original comparison covered its ordinary test run, not
+a replay of its original assertion and event. Extend the harness to capture
+that property's existing before/after selections, replay its original assertion
+and event without another selection, and record counts separately for both root
+properties. Force the extracted deep-nesting predicate false and require both
+property comparisons to fail through their ordinary paths.
+
+Publish the bounded comparison harness and final log excerpt in the assessment
+conversation, with their digests, so the reviewer can inspect imports, copied
+state, exception comparison, source stability and negative controls. Keep the
+reference implementation in leased scratch, pinned to the original Git tree.
+Add focused named controls for strict watermark equality/unavailable precedence
+and duplicate ending multiplicity; reuse the existing diagnostics fixture.
+These preserve model safety boundaries rather than duplicate production rules.
+Repeat the final differential qualification and all gates before the repair
+milestone. Earlier differential evidence remains bounded to its actual scope.
+
+The revised Python 3.14.10 run passes 22 tests with source digests unchanged.
+It compares the selection property's original assertions/events 102 times and
+the extension property's original assertion/events 101 times, including 53
+descendant-event observations. Forcing the extracted deep-nesting predicate
+false fails both original property comparison paths. Six strict recovery cases
+and the duplicate-ending regression pass independently. All seven affected code
+files score 10.0. The revised receipt records these counts and control digests.
+
 ### Implementation qualification, 28 December 2026
 
 Extract recorded coverage labels into `history_labels.py`, retaining existing
@@ -171,3 +200,36 @@ exact reference head, equivalence evidence and remaining limits. Push every
 checkpoint immediately with its marker; the completed M1 commit runs CI. No
 roadmap completion, default change, release publication or deployment is added
 by this maintenance work.
+
+The final comparator tags dataclass/enum schemas and distinct container kinds
+within the frozen reference versions. It compares structural model values, not
+arbitrary class implementations or exact scalar type identities. Five planted
+type substitutions that the prior normalizer collapsed now fail the same
+comparison assertion. The final bounded run passes 22 tests. Shared model
+helpers remain explicit assumptions, and ordinary exception comparison does not
+establish behaviour for arbitrary invalid types or cancellation.
+
+On 28 December the repaired source passed all eight gates: 2,142 tests, 544
+explicit optional/native skips and five snapshots. The added module
+documentation names the coverage-floor consumers and independence boundary.
+Only receipt/progress documentation changed after that complete source run;
+repeat its documentation gates before the milestone push.
+
+### Revision 4: state the scalar comparison limit
+
+Response `8153183304` confirmed the root repair and source/test preservation
+but correctly rejected the claim that normalization ignores only module
+aliases. The unchanged harness follows Python equality for numeric scalars and
+mapping keys: `True`/`1` and `1`/`1.0` can compare equal. Dictionary iteration
+order is also not a compared contract. Record those observations as limits, not
+successful type qualification. Keep ordered sequences and exact rendered TOML
+in the compared contract. The five type-substitution controls cover only their
+named container/schema distinctions.
+
+Narrow the supplementary qualification claim to bounded structural value
+equivalence. Do not weaken any original assertion, strategy, coverage floor or
+production contract. The unchanged scalar-producing source expressions remain
+subject to inspection, and ordinary type/schema gates remain required. In
+particular, `test_telemetry_properties.py` independently rejects boolean
+counters and non-boolean dry-run values. This refactor comparison does not
+replace those production-facing tests or claim a universal type theorem.
