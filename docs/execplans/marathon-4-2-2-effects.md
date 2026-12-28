@@ -304,3 +304,18 @@ exact source and repeat focused plus all ordered gates. Record the observed
 refusal snapshot and bounded domains in the receipt. Publish only a validated
 repair; then renew both exact-head assessments. Hold dependent restacking until
 this testing repair settles. Formal review remains a separate later stage.
+
+R5 passes all 46 focused cases and all eight ordered gates: 3,897 tests, 810
+explicit optional/native skips and eleven snapshots. Five planted defects fail
+their named controls: skipped kernel refusal, lost full-length sequence,
+duplicate and nested contexts, and member attribution without an active group.
+Exact source bytes were restored before qualification. The refusal receipt now
+contains actual errno, audit seconds, zero confirmations and
+surviving-directory evidence; the positive flag follows the real unlink.
+Initial type checking caught the audit clock's floating-point seconds type and
+misleading nanosecond label; both were corrected before the complete passing
+run. Initial lint style findings were corrected without suppressions. Seven
+source hashes match the gated tree, including formatting applied by that run.
+Only this progress entry and the gate receipt change afterwards; repeat
+documentation gates before publishing and renew both exact-head assessments on
+the published repair. Runtime, native and installed boundaries remain unchanged.

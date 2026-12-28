@@ -39,6 +39,8 @@ class AuditRow:
     effects: Effects
     tally: Tally
     completed: list[PurePosixPath] = dataclasses.field(default_factory=list)
+    refusal: dict[str, int | float | bool | None] | None = None
+    has_positive_unlink: bool = False
 
     def take(self, member: Member, *, succeeds: bool) -> None:
         """Observe one genuine kernel operation through the existing member port."""
@@ -54,8 +56,9 @@ class AuditRow:
                     self.effects.first_file is not None,
                     "real unlink lacked confirmation",
                 )
+                self.has_positive_unlink = True
             else:
-                with pytest.raises(IsADirectoryError):
+                with pytest.raises(IsADirectoryError) as caught:
                     group_removal._take(
                         os.unlink, (parent, path.name), member, self.completed
                     )
@@ -68,7 +71,14 @@ class AuditRow:
                 )
                 require(self.effects.members == 0, "audit intent supplied an effect")
                 require(not self.completed, "kernel refusal recorded a removal")
-                require(path.is_dir(), "kernel refusal changed the directory")
+                is_directory = path.is_dir()
+                require(is_directory, "kernel refusal changed the directory")
+                self.refusal = {
+                    "errno": caught.value.errno,
+                    "audit_seconds": self.tally.first_removal,
+                    "confirmed": self.effects.members,
+                    "still_directory": is_directory,
+                }
         finally:
             os.close(parent)
 
@@ -133,8 +143,10 @@ def main(directory: str, grammar: str) -> None:
     row.run(group, LeaseRegistry(home / "leases"))
     sys.stdout.write(
         json.dumps({
-            "audit_without_effect": True,
-            "positive_unlink": True,
+            "audit_without_effect": row.refusal is not None
+            and row.refusal["confirmed"] == 0,
+            "positive_unlink": row.has_positive_unlink,
+            "refusal": row.refusal,
             "members": row.effects.members,
             "group_completed": row.effects.first_group is not None,
             "guards_released": True,
