@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: planning; revision 1; 28 December 2026.
+Status: planning; revision 3; 28 December 2026.
 
 ## Purpose and conformance basis
 
@@ -178,7 +178,7 @@ Record unsupported evidence conservatively; do not alter product policy.
 ## Progress
 
 - [x] Reconcile predecessor, graph and exact production call sites.
-- [ ] Publish planning checkpoint and obtain design challenge.
+- [x] Publish planning checkpoints and obtain two substantive design challenges.
 - [ ] Establish red tests, implement and qualify M1d.
 - [ ] Complete gates, receipt, current assessments and formal review.
 
@@ -308,3 +308,52 @@ attribution, a declared mode matrix, independent raw paths/intervals, the
 constant-reader comparison and controls that exercise actual counted
 boundaries. Implementation remains the next step after reconciling this
 challenge; the ongoing installed-lane repair proceeds independently.
+
+## Revision 3: bind every group input and prove the placement control
+
+Response8164875254 accepts that existing ports support the mode matrix but
+requires four further details before source execution. The R counts remain
+explicit hypotheses under their named fixture assumptions until measured.
+
+Override inert_sweep's activity_getter=None, active_build_detector=None and
+detector_factory=None so the production selector reaches the adapted snapshot
+and real activity inventory. Explicitly set artefact policy and prune_groups
+for off, preview and mutating rows. The metadata-free fallback candidate is
+named target under its own Git repository; an arbitrary name without root
+metadata is not a discovery candidate. Bind preview mount lookup as well as
+whole mount checks to the known fixture evidence.
+
+Adapt constructed AttemptPorts before dispatch. The opening build detector
+alone does not bind the group-stage executable inspection: its running default
+calls runs_within against the host's real /proc. Delegate that real function to
+the owned process table and measured ProcReader instead. Retain its actual
+query semantics and assert the executable-check call and process listing were
+reached. Bind the classifier factory too, using the established deterministic
+matrix_attempts mount probe; run.mounts alone only controls preview. Assert the
+group-stage classify call, keeping actual scope/evidence/lease/profile guard
+and remover. This is controlled source input, not a native mount qualification.
+
+Declare distinctive paths and intervals outside inventory/fallback scopes as
+well: discovery and Cargo lock probes can list the same target or profile. Use
+partial-order constraints where directory enumeration order is unspecified. Add
+a named control that relabels one present lineage or shifts one interval
+boundary without changing the underlying traversal, raw listing series or
+physical outcome. The correspondence oracle must reject that misplaced record.
+Drop-only controls remain separate. Together these controls establish more than
+agreement of two counters sharing a phase label.
+
+For the late-busy whole-selection row, put a competing eligible group in the
+same reclaim unit. Reuse the shared-unit arrangement in
+test_combined_reclamation.shared: first demonstrate that the group is selected
+without a whole operation, then make the whole target stale and freeze its
+selection. Introduce the busy condition after that freeze. Require preservation
+of both whole target and competing group with no partial refill, alongside an
+independently successful whole removal. Empty group results without that
+competing selectable group do not qualify the veto.
+
+Revision note: this revision binds the second process reader and deletion-time
+mount classifier, makes inert_sweep overrides and fallback naming explicit, and
+adds misplacement and competing-group controls. No safety invariant, product
+scope or native admission decision changes. These addressed planning findings
+are incorporated under the owner's standing execution authorization; source red
+tests and M1d implementation follow the planning checkpoint.
