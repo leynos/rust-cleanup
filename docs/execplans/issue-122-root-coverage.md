@@ -1,6 +1,8 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: IN PROGRESS. Review repair awaits full gates and a new wheel receipt.
+Status: Implementation and installed acceptance complete. The corrected root
+coverage passed local and hosted checks at `e6b5ac3e`. The replacement wheel
+receipt below covers the same runtime. Formal review and merge remain open.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
