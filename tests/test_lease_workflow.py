@@ -82,8 +82,9 @@ def _workflow_fixture(tmp_path: Path) -> _WorkflowFixture:
     _WorkflowFixture
         The workspaces, registry, and state document.
     """
-    leased = workspace(tmp_path / "fixture", "leased", time.time() - OLD_SECONDS)
-    control = workspace(leased.parent, "control", time.time() - OLD_SECONDS)
+    stale = time.time() - OLD_SECONDS
+    leased = workspace(tmp_path / "fixture", "leased", stale)
+    control = workspace(leased.parent, "control", stale)
     registry = LeaseRegistry(tmp_path / "state" / "rust-cleanup" / "leases")
     return _WorkflowFixture(
         leased, control, registry, tmp_path / "state" / "state.json"
