@@ -840,6 +840,16 @@ Trusted, not verified: `lstat` gives times without renewing them; `mountinfo`,
 `fdinfo`, and `statvfs` behave as the kernel documents; Cargo's layouts are the
 witnessed ones.
 
+### M3 review follow-up on 28 December 2026
+
+Separate gathering legacy names, vetoing a profile and freezing the listing.
+Preserve refusal priority and independent per-unit grammar. Against 02880b7d,
+500 generated forests with seed 111 gave equal records and equal expected
+groups in both versions of the fixture. Forward and reversed inputs gave 1,000
+equal layouts including preservation reasons. The separate filesystem property
+still compares listings with an independent walk. These checks do not qualify a
+new Cargo layout.
+
 ## Validation and acceptance
 
 At each milestone, one at a time: `make check-fmt`, `lint`, `typecheck`,
@@ -903,6 +913,15 @@ For 2.2.2, the first consumer (names as built):
 ## Artefacts and notes
 
 Evidence goes in the scratch sidecar under `evidence/roadmap-2-1-2/`.
+
+### M1 review follow-up on 28 December 2026
+
+CodeScene flagged nine paths through `classify_sources`. Separate the final
+flag comparison while preserving the order of all refusals. Against fc525104,
+4,032 bounded comparisons agreed, including conflicting flags, absent and
+duplicate mount IDs, unreadable tables, overlay and a subvolume name containing
+`,ro,`. These comparisons exercise parsing and agreement only. Native mount
+qualification still requires the host fixtures.
 
 ### Review of EP-M4 on 28 December 2026
 
