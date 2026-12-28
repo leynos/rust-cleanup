@@ -1,4 +1,12 @@
-"""``rust-cleanup-lease`` prints names that are not UTF-8, under strict output."""
+"""Check the lease launcher's standard streams in process and end to end.
+
+Exercise ``write_units`` and ``write_diagnostic`` in ``rust_cleanup.lease_streams``,
+``rust_cleanup.lease_workload``, and the installed ``rust-cleanup-lease`` command.
+The ``--print-units`` output preserves the bytes of non-UTF-8 names. Missing or
+closed standard error drops diagnostics, and a broken stream is closed.
+A refusal keeps its status even when its single line cannot be written.
+Unleased builds retain their locks and no lock file becomes a standard stream.
+"""
 
 import contextlib
 import io
@@ -53,11 +61,20 @@ _NO_STDERR = ("/bin/sh", "-c", 'exec "$@" 2>&-', "sh")
 _UNLEASED = ("--unleased-on-refusal", "journal", "--")
 
 
+class _Streams(typ.NamedTuple):
+    """Output descriptors inherited by the launcher under test."""
+
+    stdout: int = subprocess.PIPE
+    stderr: int = subprocess.PIPE
+
+
+_CAPTURE = _Streams()
+
+
 def _launch(
     tmp_path: Path,
     *words: str,
-    stderr: int = subprocess.PIPE,
-    stdout: int = subprocess.PIPE,
+    streams: _Streams = _CAPTURE,
     under: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[bytes]:
     """Run the launcher from a workspace whose name is not UTF-8.
@@ -84,8 +101,8 @@ def _launch(
         command,
         cwd=workspace,
         env=cargo.cargo_environment(tmp_path, PATH=search, **variables),
-        stdout=stdout,
-        stderr=stderr,
+        stdout=streams.stdout,
+        stderr=streams.stderr,
         check=False,
         timeout=60,
     )
@@ -197,7 +214,7 @@ def test_a_refusal_is_one_line_and_keeps_its_status_unwritten(tmp_path: Path) ->
 
     done = _launch(tmp_path, *words)
     with _broken_pipe() as stderr:
-        unwritten = _launch(tmp_path, *words, stderr=stderr)
+        unwritten = _launch(tmp_path, *words, streams=_Streams(stderr=stderr))
 
     assert (done.returncode, unwritten.returncode) == (2, 2), done.stderr
     assert done.stderr.count(b"\n") == 1, done.stderr
@@ -212,7 +229,8 @@ def test_an_unleased_start_builds_and_keeps_its_lock(
     words = (*_UNLEASED, *_refused_build(tmp_path))
 
     with _broken_pipe() as dead:
-        done = _launch(tmp_path, *words, stderr=dead if broken else subprocess.PIPE)
+        streams = _Streams(stderr=dead) if broken else _CAPTURE
+        done = _launch(tmp_path, *words, streams=streams)
 
     assert done.returncode == 0, "the build was blocked"
     assert (tmp_path / "state" / "seen").read_text("utf-8") == "BUSY", (
@@ -230,7 +248,13 @@ def test_without_standard_error_nothing_reaches_standard_output(
     with _broken_pipe() as broken:
         stdout = broken if dead else subprocess.PIPE
         refused, built = (
-            _launch(tmp_path, *before, *words, stdout=stdout, under=_NO_STDERR)
+            _launch(
+                tmp_path,
+                *before,
+                *words,
+                streams=_Streams(stdout=stdout),
+                under=_NO_STDERR,
+            )
             for before in (("--",), _UNLEASED)
         )
 
