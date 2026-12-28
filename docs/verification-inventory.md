@@ -4,7 +4,7 @@ This document records what the generated (Hypothesis) properties under `tests/`
 assert and what their generators leave out. Symbolic search is described in the
 [developer guide](developers-guide.md#symbolic-contracts),
 and the plan for both in
-[design section 9.1](design-doc.md#91-planned-validation-of-existing-code).
+[design section 9.1](design-doc.md#91-validation-of-existing-code).
 
 ## Property inventory
 

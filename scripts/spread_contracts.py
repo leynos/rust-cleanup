@@ -30,18 +30,23 @@ import cyclopts
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from scripts import crosshair_process
 from scripts import verify_contracts as runner
 from scripts.contract_report import (
     REFUTED,
     UNVERIFIED,
     VERIFIED,
-    Expect,
-    Harness,
-    Target,
-    UnverifiedError,
     describe,
     read_report,
     versions,
+)
+from scripts.contract_source import (
+    Expect,
+    Harness,
+    ParsedHarness,
+    Target,
+    UnverifiedError,
+    read_harness,
 )
 
 # Numbers of variables; four odd ones, lest parity or alignment hide an effect.
@@ -49,7 +54,21 @@ SIZES = (*range(6, 83, 4), 67, 79, 83, 87)
 WORKERS = 4
 
 
-def _first_failure(harness: Harness, target: Target) -> tuple[int, str]:
+def _source(harness: Harness) -> ParsedHarness | str:
+    """Read the shared line map before starting the parallel searches.
+
+    Returns
+    -------
+    ParsedHarness | str
+        The parsed module or the source error to report for each selected claim.
+    """
+    try:
+        return read_harness(harness)
+    except UnverifiedError as fault:
+        return str(fault)
+
+
+def _first_failure(harness: ParsedHarness | str, target: Target) -> tuple[int, str]:
     """Search one target at each size until one does not confirm it.
 
     Returns
@@ -57,7 +76,11 @@ def _first_failure(harness: Harness, target: Target) -> tuple[int, str]:
     tuple[int, str]
         The status, and a line saying what happened.
     """
+    if isinstance(harness, str):
+        return UNVERIFIED, f"failed: {target.function}: {harness}"
     name = f"{harness.path.stem}.{target.function}"
+    if len(harness.post.get(target.function, ())) != len(target.expect):
+        return UNVERIFIED, f"failed: {name}: claim count differs from manifest"
     search_path = runner.search_path(harness, runner.ROOT)
     slowest = 0.0
     for size in SIZES:
@@ -65,7 +88,7 @@ def _first_failure(harness: Harness, target: Target) -> tuple[int, str]:
         variables |= {f"ZZ_{n}": "1" for n in range(size - len(variables))}
         started = time.monotonic()
         try:
-            answer = runner.run_crosshair(
+            answer = crosshair_process.run_crosshair(
                 runner.claim_arguments(name),
                 runner.ROOT,
                 variables,
@@ -117,11 +140,13 @@ def spread(harnesses: tuple[Harness, ...], claims: list[str] | None) -> runner.O
     if not chosen:
         print("no claim chosen", file=sys.stderr)
         return runner.Outcome(UNVERIFIED, ())
+    selected = [required[name] for name in chosen]
+    sources = {h: _source(h) for h in {h for h, _ in selected}}
     statuses, lines = [VERIFIED], []
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         searches = [
-            pool.submit(_first_failure, harness, target)
-            for harness, target in (required[name] for name in chosen)
+            pool.submit(_first_failure, sources[harness], target)
+            for harness, target in selected
         ]
         for search in concurrent.futures.as_completed(searches):
             status, line = search.result()
