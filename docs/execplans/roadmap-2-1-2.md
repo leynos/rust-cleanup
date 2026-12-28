@@ -77,9 +77,9 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
+| `EP-M1`   | 315        | 450   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 930        | 1,200 | 90            | 1             | 24    |
+| `EP-M3`   | 935        | 1,259 | 90            | 1             | 26    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
 
 Also stop and report when:
@@ -158,8 +158,9 @@ them (the test skips otherwise, and the control shows the plain read does); with
 
 `rust_cleanup/artefact_collect.py` is the collector. It keeps only entries that
 can matter (profile positions, `.fingerprint`, `build`, `deps`, `native`, and
-hashed names in the profile), as compact records; `incremental`, `examples`, and
-`doc` subtrees are dropped as they arrive. It remembers any call without a
+hashed names in the profile), as compact records. Drop unrelated files in
+`incremental`, `examples`, and `doc` while retaining potential custom targets
+with those names and their profile controls. It remembers any call without a
 status. `rust_cleanup/artefact_layout.py` is a pure function from those records
 to profiles, groups, and preserved entries with reasons, by design §11.2.
 
@@ -523,6 +524,19 @@ Proposed, for approval.
   and each method reads or adds to that state, so a split would only pass it
   between parts. Nothing the command does changes. `EP-M3` is granted up to 930
   production lines.
+- (2026-12-28) Reconciled the `EP-M1` test allowance with the diff against
+  `c029e239`. The mount ID cache regression had taken the test total from 422
+  to 443 lines. Keep that control and allow seven more lines for two parsing
+  regressions and the opposing read-only flags case, bringing it to 450.
+  Production still fits at 306 lines. The parser accepts the same tables.
+- (2026-12-28) After review of #111, retain the grouping evidence for custom
+  target stems even where Cargo also uses those names for unrelated outputs.
+  Apply the container marker rule inside each per-unit package. Reuse the
+  16-byte signed timestamp encoding, pinned assertion and generated property
+  from #115 (`4f1db35b`) here, where the digest first appears. Nothing persists
+  that digest. Keep an explicit example for a time of `10**19` nanoseconds.
+  Against `1c17f924` these changes take production from 929 to 935 net lines
+  and tests from 1,201 to 1,259. Allow those totals and the existing 26 files.
 
 ## Surprises & discoveries
 
@@ -567,6 +581,20 @@ Proposed, for approval.
 - [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
   One now classes two directories alike but for that ID; with the ID dropped
   from the key, it alone of the classifier's tests fails.
+- [x] (2026-12-28) Reproduced both review findings before the fix. The parser
+  lost the end of a 9p option containing a space. A writable btrfs subvolume
+  named `/a,ro,b` looked read-only. Keep the complete field and read its
+  leading mode only. A contrary `statvfs` reading still preserves the group.
+  The focused suite passed 182 tests and skipped six Cargo and 16 image
+  witnesses. Those skips provide no native qualification.
+- [x] (2026-12-28) Reproduced all three #111 findings before repair. The
+  collection, layout and manifest tests had eight failures. With the repairs,
+  those suites and the grouping properties, corpus, combined, inventory and
+  shipped-contract tests passed 312 cases. The 12 opt-in cargo-sweep cases were
+  skipped. A disposable XFS tree on `relatime` retained an exact `mtime_ns` of
+  `10**19` through collection and manifest creation under `doc/debug`. Adding
+  `doc/.rustc_info.json` suppressed the group. The fixture was removed. This
+  check exercised no Cargo process.
 
 ## Outcomes & retrospective
 

@@ -219,7 +219,11 @@ class _Target:
 
     def per_unit(self, profile: Member, package: Member) -> None:
         """Group each unit directory of a per-unit package."""
-        for name, unit in self.entries(package.relative_path):
+        children = self.entries(package.relative_path)
+        if any(marks_a_target(child) for _, child in children):
+            self.keep(package, PreservationReason.NESTED_TARGET_ROOT)
+            return
+        for name, unit in children:
             if reason := self.barred(unit):
                 self.keep(unit, reason)
             elif not _UNIT.fullmatch(name) or unit.file_type is not FileType.DIRECTORY:
@@ -267,9 +271,7 @@ class _Target:
             hashed.setdefault(legacy[1], []).append(entry)
         elif reason:
             self.keep(entry, reason)
-        elif any(
-            _UNIT.fullmatch(name) for name, _ in self.entries(entry.relative_path)
-        ):
+        elif any(map(_UNIT.fullmatch, self.children.get(entry.relative_path, {}))):
             # A package: each of its units is judged on its own.
             self.per_unit(profile, entry)
         else:

@@ -24,6 +24,7 @@ TABLE = (
     b"93 36 8:1 /y /ro ro,relatime - ext4 /dev/sda1 rw\n"
     b"94 36 8:3 / /sealed rw,relatime - ext4 /dev/sdc ro\n"
     b"95 36 0:50 / /merged rw,relatime - overlay overlay rw,lowerdir=/l,upperdir=/u\n"
+    b"96 36 0:51 /a,ro,b /data rw,relatime - btrfs /dev/sdd rw,subvol=/a,ro,b\n"
 )
 DISABLED = (AtimeClass.DISABLED, PreservationReason.ATIME_DISABLED)
 READ_ONLY = os.ST_RDONLY | os.ST_RELATIME
@@ -34,11 +35,7 @@ UNREADABLE = (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_UNREADABLE)
     ("mount_id", "flags", "expected"),
     [
         (36, os.ST_RELATIME, (AtimeClass.COALESCED, None)),
-        (
-            90,
-            os.ST_NOATIME,
-            (AtimeClass.DISABLED, PreservationReason.ATIME_DISABLED),
-        ),
+        (90, os.ST_NOATIME, DISABLED),
         (91, 0, (AtimeClass.STRICT, None)),
         (
             90,
@@ -58,6 +55,8 @@ UNREADABLE = (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_UNREADABLE)
             (AtimeClass.UNAVAILABLE, PreservationReason.ATIME_SOURCES_DISAGREE),
         ),
         (95, os.ST_RELATIME, (AtimeClass.UNAVAILABLE, "atime-overlay")),
+        (96, os.ST_RELATIME, (AtimeClass.COALESCED, None)),
+        (96, READ_ONLY, (AtimeClass.UNAVAILABLE, "atime-sources-disagree")),
     ],
 )
 def test_a_mount_is_classed_from_its_own_entry(

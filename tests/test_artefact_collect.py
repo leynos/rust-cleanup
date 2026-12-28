@@ -7,6 +7,7 @@ import pytest
 
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
+from rust_cleanup.artefact_layout import find_groups
 from rust_cleanup.holding import MARKER_NAME, marker_text
 
 HASH = "0" * 16
@@ -31,6 +32,25 @@ def test_the_collector_drops_the_trees_no_group_reaches(tmp_path: Path) -> None:
     paths = {member.relative_path for member in collector.members}
     assert set(kept) <= paths, sorted(paths)
     assert not set(dropped) & paths, sorted(paths)
+
+
+@pytest.mark.parametrize("stem", ["doc", "examples", "incremental"])
+def test_a_target_stem_can_share_an_output_name(stem: str, tmp_path: Path) -> None:
+    """A custom target's profile still needs its roots, members and locks."""
+    profile = tmp_path / stem / "debug"
+    fingerprint = profile / ".fingerprint" / f"p-{HASH}"
+    fingerprint.mkdir(parents=True)
+    (fingerprint / "lib-p").touch()
+    (profile / ".cargo-lock").touch()
+    (profile.parent / "CACHEDIR.TAG").touch()
+    collector = ArtefactCollector(tmp_path)
+
+    inventory_target(tmp_path, collector)
+
+    layout = find_groups(collector.device, collector.members, partial=collector.partial)
+    assert [unit.profile for unit in layout.listings] == [f"{stem}/debug"], layout
+    paths = {member.relative_path for member in collector.members}
+    assert f"{stem}/debug/.cargo-lock" in paths, paths
 
 
 def test_the_collector_is_offered_marks_that_give_no_activity(
