@@ -371,3 +371,21 @@ their recorded scope; parent R5 changes no phase implementation or runtime.
 Update only progress and receipt metadata after that run, repeat documentation
 gates, publish this final integration milestone and obtain fresh exact-head
 completeness and proof assessments. The broader roadmap task remains open.
+
+## Revision 4: reject incomplete quiet-comparison evidence
+
+Completeness `8160070035` and proof `8160118461` accept the earlier repairs but
+identify one remaining acceptance gap. The hook records unplaced events outside
+the listing counts. The separate quiet comparator must therefore reject an
+unplaced event in either report before comparing its series. The historical
+replay rows contain no such event; preserve that boundary instead of
+invalidating or overstating their observations.
+
+Add one matching-count control per comparison side, first failing against the
+current comparator and then passing with the refusal. Keep the actual quiet and
+measured positive fixtures, physical controls and all existing guards. Plant
+removal of the new refusals and require both controls to fail. Restore exact
+source, repeat focused and ordered gates, bind the receipt to the gated source
+and renew current assessments after publication. This is test-only
+qualification repair; no production predicate, process policy or runtime moves.
+Commit this addressed planning checkpoint before implementing the repair.
