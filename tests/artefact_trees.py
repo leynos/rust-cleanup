@@ -240,9 +240,9 @@ def _bar_drawn(built: Built, units: list[Unit]) -> None:
         unread = {GroupLayout.LEGACY}
         if container == "build":
             unread.add(GroupLayout.PER_UNIT)
-        for group in [g for g in built.groups if g[0] == unit.profile]:
-            if group[2] in unread:
-                del built.groups[group]
+        affected = [g for g in built.groups if g[0] == unit.profile and g[2] in unread]
+        for group in affected:
+            del built.groups[group]
 
 
 def _noise(records: Records, profile: str) -> None:

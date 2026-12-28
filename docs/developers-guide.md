@@ -1028,6 +1028,18 @@ is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
 
+## Freezing group listings
+
+Keep layout recognition and profile vetoes in `artefact_layout`. Index legacy
+names using the same rule for outputs and fingerprints, with distinct maps for
+each profile and kind. Per-unit entries take their own route. Rejecting a
+container preserves the first reason found, including for unmatched outputs.
+
+Use `GroupRoots.listing` in `artefact_manifest` only after checking every
+member. It freezes paths and records without deciding ownership. The same
+module's `layout_of` orders the preserved paths. Neither helper reads a file or
+confers eligibility on any record.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
