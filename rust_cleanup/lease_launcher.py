@@ -15,7 +15,7 @@ import os
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import lease_batch, lease_custody
+from rust_cleanup import custody_diagnostics, lease_batch, lease_custody
 from rust_cleanup.custody_protocol import child_environment
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
@@ -119,12 +119,16 @@ def _run_strict(
     started = execution.custodian_start(execution.environment, lock_directory, own)
     peer = started.channel
     if peer is None:
-        return _refuse(
+        status = _refuse(
             execution,
             RefusalClass.DESCRIPTOR_HANDOFF,
             f"cannot establish lease custody: {started.failure or 'unavailable'}",
             held=leases,
         )
+        # Release leases and write the refusal marker before syslog can stall.
+        with contextlib.suppress(OSError):
+            custody_diagnostics.record(started.failure or "unavailable")
+        return status
     with peer:
         child = child_environment(execution.environment, own, peer.fileno())
         return start_workload(execution.command, child)

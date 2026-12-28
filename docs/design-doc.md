@@ -1574,6 +1574,25 @@ decision. Property tests cover generated ancestor sets and outermost-marker
 mapping in `tests/test_lease_identity.py`, and generated
 shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 
+### 12.6. Supervised lease custody
+
+The
+[ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
+separates process membership from registry ownership. The producer owns the
+locks and durable fence. The supervisor owns placement and launch gating. The
+cleaner still requires an exclusive lock and refuses linked locks. It checks
+link count after acquiring that lock, then reports `lease-custody-pending` for
+a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
+aggregate and carries no path.
+
+Custody compatibility decisions are pure functions in `custody_policy`.
+`custody_protocol` translates environment envelopes and arm packets.
+`CustodyEnvironment` supplies descriptor identity, persistence and scope reads.
+`CustodyProcess` supplies fork, session creation, inherited descriptor
+discovery and bounded diagnostics. The kernel adapters implement these ports.
+The custodian acknowledges execution only after persistence succeeds, then
+retains ownership until the original scope is empty.
+
 [^cargo-clean]: [Cargo clean reference](https://doc.rust-lang.org/cargo/commands/cargo-clean.html),
                 consulted 2026-11-12.
 [^package]: [Package configuration](../pyproject.toml) and
@@ -1607,25 +1626,6 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 [^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [pressure properties](../tests/test_pressure_properties.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
                  [oldest-first properties](../tests/test_pressure_cleanup.py),
                  and [deletion guard contracts](../tests/test_reclamation.py).
-
-### 12.6. Supervised lease custody
-
-The
-[ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
-separates process membership from registry ownership. The producer owns the
-locks and durable fence. The supervisor owns placement and launch gating. The
-cleaner still requires an exclusive lock and refuses linked locks. It checks
-link count after acquiring that lock, then reports `lease-custody-pending` for
-a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
-aggregate and carries no path.
-
-Custody compatibility decisions are pure functions in `custody_policy`.
-`custody_protocol` translates environment envelopes and arm packets.
-`CustodyEnvironment` supplies descriptor identity, persistence and scope reads.
-`CustodyProcess` supplies fork, session creation, inherited descriptor
-discovery and bounded diagnostics. The kernel adapters implement these ports.
-The custodian acknowledges execution only after persistence succeeds, then
-retains ownership until the original scope is empty.
 
 [^sweep-time]: [cargo-sweep time selection](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L109-L169)
                and

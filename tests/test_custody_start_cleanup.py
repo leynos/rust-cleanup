@@ -55,7 +55,7 @@ def test_socketpair_failure_is_bounded(tmp_path: Path) -> None:
     )
     result = lease_custody.start_custodian({}, tmp_path, (5,), process=process)
     assert result == (None, "socketpair-failed"), "return the bounded failure"
-    assert reports == ["socketpair-failed"], "record only the category"
+    assert not reports, "the launcher reports only after releasing its leases"
 
 
 @pytest.mark.parametrize(
@@ -82,4 +82,4 @@ def test_start_refusal_closes_both_endpoints(
         assert guard.fileno() == peer.fileno() == -1, "close both before returning"
         assert fork.call_count == int(failure == "fork-failed"), "fork only after setup"
         assert result == (None, failure), "propagate the refusal category"
-        assert reports == [failure], "record the failure exactly once"
+        assert not reports, "the launcher reports only after releasing its leases"

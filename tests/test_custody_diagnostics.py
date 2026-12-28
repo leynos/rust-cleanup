@@ -73,6 +73,10 @@ def test_successful_custody_never_warns(monkeypatch: pytest.MonkeyPatch) -> None
         (syslog.LOG_INFO, f"lease custody operation=custody outcome={event}")
         for event in ("offer-accepted", "armed", "scope-empty", "fences-removed")
     ], "the successful lifecycle is informational"
+    custody_diagnostics.record("preparation-cleanup-complete")
+    assert records[-1][0] == syslog.LOG_INFO, (
+        "successful preparation cleanup is routine"
+    )
     custody_diagnostics.record("fork-failed")
     assert records[-1] == (
         syslog.LOG_WARNING,
