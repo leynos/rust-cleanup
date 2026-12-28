@@ -220,8 +220,14 @@ class Case:
         """
         return wheel.SYSTEM | {key: str(self.root / key) for key in PRIVATE}
 
-    def check(self) -> None:
-        """Reject changed ownership, missing markers, links and mounts."""
+    def check(self) -> Path:
+        """Reject changed ownership, missing markers, links and mounts.
+
+        Returns
+        -------
+        Path
+            The verified working directory for a fixture command.
+        """
         self.candidate.check_stage()
         require(
             self.root.parent == self.candidate.stage and self.root in self.directories,
@@ -237,6 +243,7 @@ class Case:
         if self._bound is not None or os.path.lexists(self.target):
             target = identity(self.target)
             require(self._bound in {None, target}, "replaced target")
+        return self.project
 
     def bind_target(self) -> None:
         """Pin the current Cargo output before an installed invocation."""

@@ -1253,3 +1253,20 @@ compares the wheel's RECORD, package bytes, console scripts and isolated
 imports with the pinned revision. Use the same admission check for each
 installed qualification lane. Recheck the stage before each operation. Never
 pass a live build tree to these helpers.
+
+Use the criteria and environment in that plan for three independent checks.
+
+- Run the pinned upstream witness against its twelve pristine fixtures.
+- In `tests/test_installed_corpus.py` run twelve distinct installed copies and
+  six fault cases. A selected fingerprint without a known output is preserved.
+  Compare both the removed paths and the complete retained set.
+- In `tests/test_installed_recovery.py` run the seventeen scenarios in
+  `tests/features/installed_recovery.feature` one at a time. Check each
+  workspace against its own fresh builds before and after cleanup. Two
+  check-only cases witness the later appearance of the conditional lock.
+
+The command port accepts only the documented, surveyed unmanaged environment.
+The explicit admission flag records the survey. It cannot authorize bypassing a
+supervisor. Keep the source and installed environments separate. Validate the
+collected matrix and successful teardown, and keep bounded receipts outside the
+fixture. A failed case remains in its stage for inspection.

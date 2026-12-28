@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 92 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 93 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -52,6 +52,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `combined_properties`: `last_use_is_the_latest_of_all_the_evidence`                                   | `last_used` is the maximum                                                                                          | No evidence; non-integer times                                                                   |
 | `combined_properties`: `plan_never_holds_a_group_under_a_whole_target`                                | Construction fails exactly on nesting                                                                               | Several filesystems; names beyond `a`, `ab`, `b`                                                 |
 | `combined_properties`: `counts_are_derived_from_dispositions`                                         | Counts equal a direct tally                                                                                         | Duplicate identities; over eight records                                                         |
+| `installed_recovery_controls`: `recovery_needs_exact_effects_and_a_fresh_repeat`                      | Exact deleted names and complete fresh compiler records agree with the independent expectation                      | Up to eleven unrelated files and synthetic pairs, no concurrent compiler                         |
 | `artefact_reporting`: `projection_counts_only_dispatched_groups`                                      | Only dispatched outcomes affect real counts, with distinct targets and earlier refusals tallied separately          | Over twelve groups, three targets or four members per group, and actual mode selection           |
 | `removal_properties`: `only_a_complete_marker_under_the_prefix_is_ours`                               | Holding exactly on prefix and marker bytes                                                                          | Links; unreadable markers                                                                        |
 | `removal_properties`: `a_removal_stopped_anywhere_can_be_finished`                                    | Entries whole or absent; syncs precede deletion; rerun finishes                                                     | Two stops; real power loss                                                                       |

@@ -10,7 +10,7 @@ import zipfile
 import installed_support as support
 import installed_wheel as wheel
 import pytest
-from cuprum import Program, ProgramCatalogue, ProjectSettings
+from installed_stubs import private_stage, stub_launcher
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -68,13 +68,8 @@ def artefact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> wheel.Wheel:
     Wheel
         A synthetic wheel with non-functional scripts.
     """
-    monkeypatch.setattr(wheel, "REPO", tmp_path)
-    monkeypatch.setattr(support, "_space", lambda _: None)
-    monkeypatch.setattr(support, "mount_reason", lambda _: None)
-    monkeypatch.setattr(support, "mount_id", lambda _: 1)
+    stage = private_stage(tmp_path, monkeypatch)
     monkeypatch.setattr(wheel, "_revision", lambda _: "c" * 40)
-    stage = tmp_path / "build/installed-acceptance.demo"
-    stage.mkdir(parents=True, mode=0o700)
     (tmp_path / "rust_cleanup").mkdir()
     (tmp_path / "rust_cleanup/__init__.py").write_bytes(b"# fixture\n")
     scripts = "".join(f'{k}="{v}"\n' for k, v in SCRIPTS.items())
@@ -171,21 +166,6 @@ def _decision(*, dry: bool) -> tuple[str, str]:
     )
 
 
-def _stub(monkeypatch: pytest.MonkeyPatch) -> Program:
-    """Replace only the environment launcher.
-
-    Returns
-    -------
-    Program
-        CmdMox program that receives the complete command.
-    """
-    name = Program("fixture-env")
-    settings = ProjectSettings("mock", (name,), (), ())
-    monkeypatch.setattr(wheel, "ENV", name)
-    monkeypatch.setattr(wheel, "CATALOGUE", ProgramCatalogue(projects=[settings]))
-    return name
-
-
 @pytest.mark.parametrize("mode", list(support.Mode))
 def test_command_boundary(
     candidate: support.Candidate,
@@ -207,7 +187,7 @@ def test_command_boundary(
         calls.append(tuple(invocation.args))
         return (*_decision(dry=mode is support.Mode.PREVIEW), 0)
 
-    cmd_mox.stub(_stub(monkeypatch)).runs(respond)
+    cmd_mox.stub(stub_launcher(monkeypatch)).runs(respond)
     with candidate.case() as case:
         case.target.mkdir()
         case.bind_target()
@@ -302,7 +282,7 @@ def test_checkout_import_rejected(
         "module": str(wheel.REPO / "rust_cleanup/__init__.py"),
         "version": "0.1.0",
     }
-    cmd_mox.stub(_stub(monkeypatch)).returns(stdout=json.dumps(probe_data))
+    cmd_mox.stub(stub_launcher(monkeypatch)).returns(stdout=json.dumps(probe_data))
     with pytest.raises(ValueError, match="unexpected runtime import"):
         artefact.probe()
 
@@ -357,7 +337,7 @@ def test_source_pin(
         assert "status" in words, words
         return (" M rust_cleanup/cli.py\n", "", 0)
 
-    cmd_mox.stub(_stub(monkeypatch)).runs(git)
+    cmd_mox.stub(stub_launcher(monkeypatch)).runs(git)
     with pytest.raises(
         ValueError, match="wrong source" if change == "commit" else "dirty"
     ):

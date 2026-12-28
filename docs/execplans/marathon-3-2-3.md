@@ -671,11 +671,22 @@ identity distinguishes them reliably.
 
 - [x] Surveyed predecessor fixtures, host, package workflow and pinned
       reference.
-- [ ] M1 verified package isolation and red controls.
+- [x] M1 verified package isolation and red controls.
 - [ ] M2 reproduced the reference and qualified the installed corpus.
 - [ ] M3 qualified all 15 real Cargo recovery combinations and both
       check-only controls.
 - [ ] M4 reviewed regression, resource, teardown and release receipts.
+
+The M1 checkpoint at `d947ec27755520168ea1815047529bf1a9ee4900` passed
+formatting, types, lint, tests (3,238 passed and 773 skipped), audit, Markdown,
+spelling and Nixie. The unconfigured installed check skipped in that run. A
+separate clean installation passed the identity test using Python 3.14 and
+Cyclopts 5.10.0. The wheel SHA-256 was
+`569204054ecdf2077f60b113d812493206724d50c78b50cdc6e1dad7d4e7aded`. The private
+stage was removed after checking ownership, device, inode and contents. The
+source-import, marker, executable, archive and event controls are independent
+of that smoke test. The second harness checkpoint requires a new clean
+installation and matching receipt.
 
 ## Outcomes and retrospective
 

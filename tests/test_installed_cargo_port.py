@@ -1,0 +1,179 @@
+"""Opt-in serial unmanaged command boundary for installed recovery witnesses."""
+
+import hashlib
+import os
+import re
+import shutil
+import time
+import typing as typ
+from pathlib import Path
+
+import cargo_witness_support as witness
+from cargo_witness_profile import waits_for_a_profile
+from installed_wheel import checked, require
+from test_installed_files import note
+
+if typ.TYPE_CHECKING:
+    from installed_support import Case
+
+REVISIONS = {
+    "1.96.0": "30a34c682",
+    "1.97.1": "c980f4866",
+    "1.98.1": "797e8a9bc",
+    "1.99.1": "5f94df478",
+    "1.100.1": "3acc79c0c",
+}
+
+
+def digest(path: Path) -> str:
+    """Hash a confirmed file.
+
+    Returns
+    -------
+    str
+        A SHA-256 digest independent of timestamps.
+    """
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def admission(case: Case) -> None:
+    """Require an explicitly surveyed unmanaged host before toolchain lookup."""
+    require(__debug__, "admission requires Python assertions enabled")
+    required = {
+        witness.MODE_VARIABLE: "required",
+        "RUSTUP_AUTO_INSTALL": "0",
+        "RUST_CLEANUP_INSTALLED_ADMISSION": "unmanaged-serial",
+    }
+    for name, expected in required.items():
+        require(os.getenv(name) == expected, f"required setting missing: {name}")
+    for name in (witness.EXTRA_VARIABLE, "PYTEST_XDIST_WORKER"):
+        require(name not in os.environ, f"unsupported selection: {name}")
+    project = case.check()
+    assert not any(
+        shutil.which(tool)
+        for tool in ("build-limits-rustc", "build-limits-rustdoc", "guildmaster")
+    ), "managed host requires supervised commands"
+    rejected = {
+        key
+        for key in os.environ
+        if key.startswith(("CARGO_", "RUSTC", "RUSTDOC", "RUSTFLAGS"))
+        and key not in {"CARGO_HOME", "CARGO_TERM_COLOR"}
+    }
+    assert not rejected, sorted(rejected)
+    homes = {Path.home() / ".cargo", Path(os.getenv("CARGO_HOME", ".cargo"))}
+    homes.update(p / ".cargo" for p in (project, *project.parents))
+    for directory in homes:
+        for name in ("config", "config.toml"):
+            assert not os.path.lexists(directory / name), directory
+
+
+def _run(case: Case, argv: tuple[str, ...], environment: dict[str, str]) -> str:
+    """Keep Cargo and its children under the same bounded timeout.
+
+    Returns
+    -------
+    str
+        Standard output of a successful, uncontended command.
+    """
+    command = ("/usr/bin/timeout", "--kill-after=1", "115", *argv)
+    project = case.check()
+    before = time.monotonic()
+    result = checked(project, environment, *command)
+    note(
+        argv=[Path(argv[0]).name, *argv[1:]],
+        status=result.exit_code,
+        seconds=round(time.monotonic() - before, 4),
+    )
+    error = result.stderr or ""
+    assert result.exit_code == 0, error[-1600:]
+    assert not waits_for_a_profile((error + "\n").encode()), error[-1600:]
+    case.check()
+    return result.stdout or ""
+
+
+def _environment(case: Case, tool: witness.Toolchain) -> dict[str, str]:
+    """Specify the private Cargo paths and vetted toolchain.
+
+    Returns
+    -------
+    dict
+        The entire process environment after env cleans it.
+    """
+    return case.environment() | {
+        "PATH": f"{tool.cargo.parent}:/usr/bin:/bin",
+        "RUSTC": str(tool.rustc),
+        "RUSTDOC": str(tool.rustc.with_name("rustdoc")),
+        "CARGO_TARGET_DIR": str(case.target),
+        "CARGO_BUILD_BUILD_DIR": str(case.target),
+        "CARGO_NET_OFFLINE": "true",
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_TERM_COLOR": "never",
+    }
+
+
+def resolve(case: Case, version: str) -> witness.Toolchain:
+    """Validate all three adjacent tools and their host standard library.
+
+    Returns
+    -------
+    Toolchain
+        The pinned local toolchain with its observed host.
+    """
+    admission(case)
+    assert version in REVISIONS, version
+    tool = witness.require(version)
+    for name in ("cargo", "rustc", "rustdoc"):
+        path = tool.cargo.with_name(name)
+        assert path.resolve(strict=True) == path, path
+        assert path.is_file(), path
+        text = _run(case, (str(path), "-vV"), _environment(case, tool))
+        assert text.startswith(f"{name} {version} "), text
+        fields = dict(line.split(": ", 1) for line in text.splitlines() if ": " in line)
+        assert fields["host"] == tool.host, fields
+        assert fields["release"] == version, fields
+        assert re.fullmatch(r"[0-9a-f]{40}", fields["commit-hash"]), fields
+        if name == "cargo":
+            assert fields["commit-hash"].startswith(REVISIONS[version]), fields
+        note(program=name, version=text.strip(), digest=digest(path))
+    lib = tool.cargo.parent.parent / "lib/rustlib" / tool.host / "lib"
+    assert any(lib.glob("libstd-*.rlib")), lib
+    return tool
+
+
+def cargo(case: Case, tool: witness.Toolchain, arguments: tuple[str, ...]) -> str:
+    """Invoke a fixed witness command with separate JSON and diagnostic streams.
+
+    Returns
+    -------
+    str
+        Cargo stdout. A clean returns no compiler records.
+    """
+    require(tool.name in REVISIONS, "unverified toolchain")
+    require(re.fullmatch(r"[a-zA-Z0-9_.-]+", tool.host), "unexpected host triple")
+    commands = (("build", "--all-targets"), ("check", "--all-targets"), ("test",))
+    profiles = ((), ("--target", tool.host), ("--profile", "acceptance"))
+    fixed = {command + profile for command in commands for profile in profiles}
+    require(
+        arguments in fixed | {("build",), ("check",), ("clean",)},
+        "unexpected Cargo arguments",
+    )
+    flags = () if arguments == ("clean",) else ("-j1", "--message-format=json")
+    argv = (str(tool.cargo), *arguments, "--offline", *flags)
+    output = _run(case, argv, _environment(case, tool))
+    nested = {p.parent.parent.name for p in case.target.glob("*/*/.cargo*lock")}
+    expected = {tool.host} if "--target" in arguments else set()
+    assert nested == expected, "unexpected cross-target output"
+    return output
+
+
+def verify_binary(case: Case, profile: Path) -> None:
+    """Execute only the predetermined binary under the owned profile."""
+    binary = profile / "probe"
+    target = case.check() / "target"
+    assert binary.is_relative_to(target), binary
+    assert binary.resolve(strict=True) == binary, binary
+    assert binary.is_file(), binary
+    assert _run(case, (str(binary),), case.environment()).strip() == "1", (
+        "wrong program output"
+    )

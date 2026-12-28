@@ -111,3 +111,10 @@ The installed acceptance helpers live under `tests/`. `installed_wheel.py`
 binds the source revision, archive and installed code. `installed_support.py`
 restricts command invocations to disposable cases and checks the observed
 filesystem decision. Only qualification tests use these ports.
+
+The installed corpus and recovery tests share `test_installed_files.py` for
+identity, timestamp and exact path comparisons. The Cargo command port,
+compiler record parser and mixed-age checks in `test_installed_cargo_*.py`
+serve only the serial, offline recovery scenarios. The command port uses the
+wheel helper for separate output streams and a private environment. The
+production command imports none of these helpers.
