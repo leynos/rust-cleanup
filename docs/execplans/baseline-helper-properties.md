@@ -24,7 +24,7 @@ dependency changes or new host abstraction.
   Pass the chosen ports into the same run as the parsed configuration, events
   and correlation. Test both injected and default calls. Passing a usage getter
   into the old command must fail before the repair.
-- [ ] Run the CLI and generated helper tests, then formatting, types,
+- [x] Run the CLI and generated helper tests, then formatting, types,
   lint, tests, audit, Markdown and Nixie. Inspect the CodeScene delta.
 
 ## Decision log and recovery
@@ -40,3 +40,32 @@ Report any unsupported host checks separately.
 The old entry point failed all three leftover cases with the new usage
 argument. The repaired focused suite passed 49 tests with one host skip. A
 separate regression checks injection followed by a default command.
+
+The initial repair passed 1,988 tests with 542 skipped. Hosted validation then
+reported ten spelling errors in untouched identifiers and titles. The
+spelling-only prerequisite in #128 reproduced those errors on main with the
+pinned offline dictionary. The branch then integrated that prerequisite and
+main's generated sweeps.
+
+## Review follow-up on 28 December 2026
+
+The integration at `684f9b4a` passed 2,016 tests with 542 skipped. Against the
+new base `555e8226`, CodeScene flagged both generated unit builders. Keep the
+share and removal fixtures independent. A share check records bytes and run
+markers, while a removal check records names and private directories. Neither
+may call the helper under test to classify its expected result.
+
+- [x] Separate the link setup and output writes in the share fixture. Separate
+  file creation from ownership accounting in the removal fixture. Preserve both
+  strategies, example budgets and assertions.
+- [x] Compare the prior and revised fixtures on both layouts, including links,
+  nested targets, empty outputs and overlapping roots. Check the recorded
+  answers, file bytes, directory names and link destinations.
+- [x] Repeat all local gates and check both files for new CodeScene issues.
+
+The differential checks agreed in 224 share cases and 192 removal cases,
+including the hard-link groups. Formatting, types, lint, audit, Markdown,
+spelling and Nixie passed. Two workers passed 2,016 tests with five snapshots
+and 542 skips. Both property files scored 10.00. The CodeScene comparison
+against `555e8226` checked all nine eligible files and found no new issues.
+These checks used disposable synthetic files and did not invoke Cargo.

@@ -52,6 +52,32 @@ def _is_linked(shape: Shape) -> bool:
     return shape.linked and (shape.layout == "legacy" or bool(shape.outputs))
 
 
+def _write_files(fingerprint: Path, build: Path, files: list[Path]) -> None:
+    """Materialize both directories, even for a unit with no build outputs."""
+    for directory in (fingerprint, build):
+        directory.mkdir(parents=True, exist_ok=True)
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(path.name, "utf-8")
+
+
+def _owned_directories(paths: list[Path], roots: list[Path]) -> set[Path]:
+    """Collect ancestors that lie within a unit's private directories.
+
+    Returns
+    -------
+    set[pathlib.Path]
+        For example, a legacy output includes its build directory but excludes
+        the shared ``build`` parent.
+    """
+    return {
+        parent
+        for path in paths
+        for parent in path.parents
+        if any(parent.is_relative_to(root) for root in roots)
+    }
+
+
 def _write_unit(
     profile: Path, index: int, shape: Shape
 ) -> tuple[removal.Unit, set[str]]:
@@ -74,21 +100,13 @@ def _write_unit(
         fingerprint, files, roots = build / "fingerprint", [], [build]
     files += [fingerprint / f"lib-pkg{n}" for n in range(shape.fingerprints)]
     files += [build / output for output in shape.outputs]
-    for directory in (fingerprint, build):
-        directory.mkdir(parents=True, exist_ok=True)
-    for path in files:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(path.name, "utf-8")
+    _write_files(fingerprint, build, files)
     if _is_linked(shape):
         second = build / "second-name"
         os.link(next(p for p in files if not p.is_relative_to(fingerprint)), second)
         files.append(second)
-    owned = {
-        parent
-        for path in [*files, fingerprint / "x", build / "x"]
-        for parent in path.parents
-        if any(parent.is_relative_to(root) for root in roots)
-    }
+    # Include private directories even when there are no outputs below them.
+    owned = _owned_directories([*files, fingerprint / "x", build / "x"], roots)
     unit = removal.Unit(name, fingerprint, tuple(sorted(files)))
     return unit, {str(path.relative_to(profile)) for path in [*files, *owned]}
 
