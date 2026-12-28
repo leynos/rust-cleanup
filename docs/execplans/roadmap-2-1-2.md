@@ -544,3 +544,12 @@ is added.
 ## Artefacts and notes
 
 Evidence goes in the scratch sidecar under `evidence/roadmap-2-1-2/`.
+
+### M1 review follow-up on 28 December 2026
+
+CodeScene flagged nine paths through `classify_sources`. Separate the final
+flag comparison while preserving the order of all refusals. Against fc525104,
+4,032 bounded comparisons agreed, including conflicting flags, absent and
+duplicate mount IDs, unreadable tables, overlay and a subvolume name containing
+`,ro,`. These comparisons exercise parsing and agreement only. Native mount
+qualification still requires the host fixtures.
