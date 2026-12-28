@@ -1,0 +1,263 @@
+{
+  "candidate": "854e88a403016a8bc6b58b0e73b4ad6d99d031c4",
+  "cases": [
+    {
+      "elapsed": 3.731742208000014,
+      "label": "old-old",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 3.229332795999653,
+      "label": "old-new",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 3.2335116470003413,
+      "label": "new-old",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 3.1554735079998864,
+      "label": "new-new",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 1.9445752829997218,
+      "label": "strict-over-legacy",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 1.8640824190001695,
+      "label": "nested-neutral",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 1.9805364980002196,
+      "label": "mixed",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 2.2251103909998164,
+      "label": "incomplete",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 2.103032502000133,
+      "label": "fallback",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 1.986321554999904,
+      "label": "unsupported",
+      "phase": "case-complete",
+      "teardown": true
+    },
+    {
+      "elapsed": 2.049661389999983,
+      "label": "old-negotiation",
+      "phase": "case-complete",
+      "teardown": true
+    }
+  ],
+  "complete": {
+    "lane": "compatibility",
+    "phase": "complete",
+    "rows": [
+      "old-old",
+      "old-new",
+      "new-old",
+      "new-new",
+      "strict-over-legacy",
+      "nested-neutral",
+      "mixed",
+      "incomplete",
+      "fallback",
+      "unsupported",
+      "old-negotiation"
+    ],
+    "source": "854e88a403016a8bc6b58b0e73b4ad6d99d031c4",
+    "wheel": "2bcd9687d4003161e8af8a8e007525580137f7d3e6d3b156dbd33f278efe0ab6"
+  },
+  "decisions": [
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 1,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 1,
+      "protected_lease_unknown": 0,
+      "scanned": 2
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 0,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 0,
+      "protected_lease_unknown": 0,
+      "scanned": 1
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 1,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 1,
+      "protected_lease_unknown": 0,
+      "scanned": 2
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 0,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 0,
+      "protected_lease_unknown": 0,
+      "scanned": 1
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 1,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 1,
+      "protected_lease_unknown": 0,
+      "scanned": 2
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 0,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 0,
+      "protected_lease_unknown": 0,
+      "scanned": 1
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 1,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 1,
+      "protected_lease_unknown": 0,
+      "scanned": 2
+    },
+    {
+      "deleted": 1,
+      "eligible": 1,
+      "failed": 0,
+      "phase": "installed-decision",
+      "protected": 0,
+      "protected_lease_custody_pending": 0,
+      "protected_lease_held": 0,
+      "protected_lease_unknown": 0,
+      "scanned": 1
+    }
+  ],
+  "exit": 0,
+  "host": "ibara",
+  "pins": {
+    "companion": {
+      "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+      "python": "3.15.2 (main, Oct 26 2026, 14:06:56) [Clang 23.1.3 ]",
+      "script_sha256": "5013793a7d0c05fdca87ddaae6f92ca5f71175f9365440cb3fb445f0554549bf",
+      "source": "rust-cleanup-marathon-114/buildlimits/adapter.py"
+    },
+    "helpers": {
+      "custody_checks.py": "39c71be4ea57bd7189327db020cc0f176431c1f6146397a50ddc4196493eba38",
+      "legacy_cases.py": "5bb8da3004630fa07a391f1661092d6006d72f7afbc5fe9cfa0e756318e4c446",
+      "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+      "scope_worker.py": "69fbb10fd2007be1f3109d5f0c725aaa94b45c378dd45d43ca9127a8f140c67a"
+    },
+    "legacy": {
+      "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+      "python": "3.15.2 (main, Oct 26 2026, 14:06:56) [Clang 23.1.3 ]",
+      "script_sha256": "bad0c6d20a6da29c7c834f1de49d371fe264dd805a7ab86884b391f81dde4956",
+      "source": "marathon-103-repair/rust_cleanup/lease_launcher.py"
+    },
+    "producer": {
+      "head": "854e88a403016a8bc6b58b0e73b4ad6d99d031c4",
+      "python": "3.14.10 (main, Oct 26 2026, 14:09:22) [Clang 23.1.3 ]",
+      "script_sha256": "4a27cc3411cfff3b212058fb3b42849fcb69c481718870705228a377ea1dcad1",
+      "source": "marathon-4-2-1-custody/rust_cleanup/lease_launcher.py"
+    }
+  },
+  "raw_log_sha256": "3317d246fee587f8406fb801f57451fc1e312b161786943781f738fd8d530a24",
+  "refusals": [
+    {
+      "case": "strict-over-legacy",
+      "descriptor": true,
+      "phase": "refusal",
+      "status": 2
+    },
+    {
+      "case": "nested-neutral",
+      "descriptor": true,
+      "phase": "refusal",
+      "status": 2
+    },
+    {
+      "case": "mixed",
+      "descriptor": true,
+      "phase": "refusal",
+      "status": 2
+    },
+    {
+      "case": "incomplete",
+      "descriptor": true,
+      "phase": "refusal",
+      "status": 2
+    },
+    {
+      "case": "fallback",
+      "descriptor": false,
+      "phase": "refusal",
+      "status": 2
+    },
+    {
+      "case": "unsupported",
+      "descriptor": false,
+      "phase": "refusal",
+      "status": 2
+    },
+    {
+      "case": "old-negotiation",
+      "descriptor": false,
+      "phase": "refusal",
+      "status": 2
+    }
+  ],
+  "resource_record_sha256": "80166d92caadf0937c6d59a838e7a471ae9227e394f878ae2898990335d8bf56",
+  "retained_limits": [
+    "Separate installed systemd pairing remains required.",
+    "Latest #114 changes are outside this candidate.",
+    "Host admission and native Cargo concurrency belong to 4.2.2."
+  ],
+  "runtime_tree": "3a581210c52225b05aaaf1461a75c5416debfb79",
+  "schema": 1,
+  "scope": "installed legacy compatibility and fail-closed negotiation; no systemd or native Cargo claim",
+  "wheel_sha256": "2bcd9687d4003161e8af8a8e007525580137f7d3e6d3b156dbd33f278efe0ab6"
+}

@@ -157,3 +157,24 @@ and 11 snapshots. The
 cases and 29 controls on the joined runtime. Installed qualification remains
 open. Push this source checkpoint before preparing its private remote
 installation. No default switch or managed deployment is included.
+
+### Carry and native source companion boundary
+
+Forward-merge #136 `cb70631c`, including #134's quoted UV header verifier and
+source-bound installed Cargo/compatibility receipts. These test-only changes
+leave runtime tree `c3e80c3deea72f5a286e995a85b523b28b5657ba` unchanged. The
+joined source at `e7ff40db` passed both real systemd companion cases on Rohga:
+ordinary completion and loss of the custodian plus supervisor while the writer
+remains alive. The original held scope-events inode was required. The
+independent target was actually reclaimed and the protected target was
+reclaimed only after verified scope exit and lease recovery. See
+[the source companion receipt](../design/source-companion-custody-2026-12-28.json).
+The short session tree was checked and retired; failed missing-plugin and long
+Unix-socket-path attempts remain recorded. The manager was degraded.
+
+This is an editable installed-launcher and source-sweep witness with Python
+writers, on a private one-token Buildlimits harness. It does not qualify the
+wheel or concurrent Cargo. Resource maxima exclude systemd-owned workers. Do
+not transfer it to current #114 `e66fd391`, which remains outside this
+candidate. Repeat the installed boundary after the forward carry, using the
+actual candidate identity and retaining all refusal controls.

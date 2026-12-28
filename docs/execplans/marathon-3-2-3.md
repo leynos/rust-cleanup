@@ -768,3 +768,58 @@ the wrapper's rejected summary before reusing this evidence. Eight altered
 records were rejected, including a repeated resume identifier and a missing
 host control. Repeat affected lanes after the guard changes reach this branch.
 M4 remains open.
+
+The
+[installed repeat](../design/installed-cargo-2026-12-28.md#repeat-after-integrating-the-guard-fixes)
+passed on `95252b23`. Keep the earlier receipt as a comparison. The matching
+source replay uses a separate clean worktree and the same serial admission
+rules. Treat any capacity pause as incomplete until the missing cases run.
+
+M4 source replay is complete on `95252b23`. The
+[source receipt](../design/source-cargo-2026-12-28.md#repeat-after-the-guard-changes)
+binds 693 passes, two qualified exclusions and eight rejected corruptions. The
+matching installed wheel receipt records all 17 workload cases and 15 rejected
+corruptions. Every source lane has a verified teardown receipt. The interrupted
+original tree remains retained separately. This qualifies 3.2.3 on the recorded
+candidate. Later custody and root joins require their own installed acceptance
+and preserve the existing concurrency limitations.
+
+### M5. Qualify the quoted UV console header
+
+Rohga uses UV 0.13.2 and CPython 3.14.7. Its long installation path produces a
+shell trampoline with a single-quoted private interpreter. The verifier
+accepted the unquoted form from UV 0.13.7 and rejected this valid wrapper
+before running any cleanup. Preserve that failed stage.
+
+- [ ] Commit this planning checkpoint before changing the verifier.
+- [ ] Demonstrate refusal of both quoted positive controls on the old code.
+- [ ] Recognize only direct private-interpreter headers and the two exact
+      shell forms for that same interpreter. Reject extra arguments,
+      foreign interpreters, variable expansion and added commands.
+- [ ] Execute harmless positive scripts to verify the interpreter selected
+      by the accepted header. Never run a rejected script.
+- [ ] Run all eight gates and carry this test-only repair through the stack.
+- [ ] Rebuild and qualify the installed command on the resulting joined head.
+
+The repository search found this header check in installed_wheel._scripts. A
+private pure predicate extracted there will serve only installed-wrapper
+verification. Its input is already read from an owned regular script whose
+imports and final entry point are checked separately. Use standard-library
+shell quoting to construct expected headers. This adds no shell evaluator or
+production abstraction. The postcondition is acceptance of the same private
+Python path, with no extra command or interpreter argument. No Verus duplicate
+is useful for this finite grammar.
+
+The focused regression has nine cases. Direct and unquoted headers run a
+harmless probe. Quoted headers, including a path with spaces, must do the same.
+Five malformed forms must raise before execution. Record red and green counts,
+actual interpreter versions and wrapper digests. Keep package runtime bytes
+unchanged. A failed native trial retains its owned installation and receipt.
+Revert or repair the verifier forward without relaxing the installed source,
+RECORD or import checks.
+
+The old verifier failed both quoted positives and passed the other seven cases.
+The repaired verifier passed all focused checks and the generated
+filename-fragment property. All eight source gates passed with 3,465 passes,
+808 skips and ten snapshots. The next checkpoint carries the test-only change
+through the stack before retrying the owned installation.

@@ -16,6 +16,7 @@ import time
 import typing as typ
 from pathlib import Path
 
+import pytest
 from conftest import make_target as make_marked
 from ext4_support import requires_git
 from fallback_support import partial_target
@@ -23,17 +24,17 @@ from git_repo_support import init_repository
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from lease_support import GrantedLeases
+from relisting_support import write_unit
 from removal_support import make_target
 from sweep_support import inert_sweep
 
 from rust_cleanup.artefact_contracts import ArtefactPolicy
+from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.config import DEFAULT_CONFIG
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, marker_text
 from rust_cleanup.reclaim import BuildStatus, LeaseStatus
 
 if typ.TYPE_CHECKING:
-    import pytest
-
     from rust_cleanup import CleanupOutcome
 
 _PROBE = Path(__file__).with_name("listing_probe.py")
@@ -64,13 +65,13 @@ def _directories(target: Path, root: Path) -> set[str]:
     }
 
 
-def _listed(root: Path, state: Path, source: str) -> collections.Counter[str]:
-    """Count one dry run's planning listings in a child process.
+def _observed(root: Path, state: Path, source: str) -> dict:
+    """Observe planning in a child whose permanent audit hook dies with it.
 
     Returns
     -------
-    collections.Counter[str]
-        Listings of each directory, relative to ``root``.
+    dict
+        Actual traversal calls and listings, relative to the private root.
     """
     done = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed argv.
         [sys.executable, str(_PROBE), str(root), str(state), source],
@@ -83,7 +84,62 @@ def _listed(root: Path, state: Path, source: str) -> collections.Counter[str]:
     assert seen["planning_finished"], "the probe observed the planning boundary"
     assert seen["scanned"] == 2, "both targets are accepted"
     assert "unplaced" not in seen["listed"], "every listing is placed"
-    return collections.Counter(seen["listed"])
+    return seen
+
+
+def _listed(root: Path, state: Path, source: str) -> collections.Counter[str]:
+    """Project the original listing series without changing its denominator.
+
+    Returns
+    -------
+    collections.Counter[str]
+        Listings of each directory, relative to ``root``.
+    """
+    return collections.Counter(_observed(root, state, source)["listed"])
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_inventory_observer_detects_an_extra_walk_of_one_target(
+    tmp_path: Path, layout: GroupLayout
+) -> None:
+    """Real directory events independently confirm the seeded duplicate call."""
+    root = tmp_path / "root"
+    targets = {}
+    for name in ("first", "second"):
+        target = make_marked(root, name, time.time())
+        write_unit(target, layout)
+        targets[target.relative_to(root).as_posix()] = target
+    seen = {}
+    for mode in ("default", "off", "constant", "extra"):
+        (tmp_path / mode).mkdir()
+        seen[mode] = _observed(root, tmp_path / mode, mode)
+    expected = collections.Counter(dict.fromkeys(targets, 1))
+    assert seen["default"]["inventories"] == expected, "one ordinary inventory"
+    assert seen["off"]["inventories"] == expected, "one disabled inventory"
+    assert seen["constant"]["inventories"] == {}, "the comparator reads no inventory"
+    assert seen["default"]["listed"] == seen["off"]["listed"], (
+        "preview adds no planning traversal"
+    )
+    _duplicate_walk(seen, targets, root)
+    assert all(path.is_dir() for path in targets.values()), "preview keeps both trees"
+
+
+def _duplicate_walk(seen: dict, targets: dict[str, Path], root: Path) -> None:
+    """Require the call oracle and actual listings to expose the same defect."""
+    calls = collections.Counter(seen["extra"]["inventories"])
+    assert sorted(calls.values()) == [1, 2], "the mutant repeats exactly one target"
+    assert calls.keys() == targets.keys(), "the mutant visits only known targets"
+    with pytest.raises(AssertionError, match="one ordinary inventory"):
+        assert calls == collections.Counter(dict.fromkeys(targets, 1)), (
+            "one ordinary inventory per accepted target"
+        )
+    (repeated,) = (name for name, count in calls.items() if count == 2)
+    changed = collections.Counter(seen["extra"]["listed"])
+    original = collections.Counter(seen["default"]["listed"])
+    assert not original - changed, "no missing listing can mask the duplicate"
+    assert changed - original == collections.Counter(
+        _directories(targets[repeated], root)
+    ), "the duplicate is a real walk confined to its original target"
 
 
 @requires_git

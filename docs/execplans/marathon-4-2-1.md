@@ -577,3 +577,16 @@ refusal-channel import keeps the existing lease test visible to the pinned
 analyser when pytest adds its required report parameter. The integrated
 predecessor, native evidence and custody join still require reconciliation
 before closure.
+
+### Forward carry of installed qualification
+
+The 28 December carry of #134 at `698f2b45` includes the source and installed
+Cargo receipts and the quoted UV header verifier. Its first full test run
+passed 3,620 cases and skipped 808, but failed the legacy directory refusal
+assertion on the session's strict-atime temporary filesystem. Adopt the already
+reviewed test-only correction from #136 at `854e88a4`: independently assert
+structural refusal from the held listing, while accepting that an earlier
+manifest comparison can conservatively report changed evidence after a
+directory listing renews access time. This preserves the structural negative
+control and changes no production predicate. Repeat all eight gates before
+pushing the carry. Keep installed systemd and concurrent-Cargo evidence open.

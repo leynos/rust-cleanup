@@ -132,3 +132,9 @@ The supervised lease path uses `lease_custody.py` for process supervision,
 compatibility decisions, `custody_scope.py` for cgroup validation and
 `custody_fences.py` for durable registry interlocks. Kernel operations are
 provided by `custody_environment.py`.
+
+`tests/listing_probe.py` is the isolated planning observer used by
+`tests/test_planning_listings.py`. It retains the original audit series and
+attributes inventory calls at both production import sites. Its seeded extra
+walk is confined to one private target; directory events independently expose
+it. This test-only observer is not a cleaner port or a host admission route.

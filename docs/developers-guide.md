@@ -1698,3 +1698,29 @@ successful removals. A fresh invocation after verified release must reclaim the
 protected subjects. The expected tree covers the whole private home, including
 a project outside every root. Pressure readings and process observations are
 injected. Registry locks and file removals are real and confined to the fixture.
+
+Installed-wheel verification recognizes UV's direct private-interpreter header
+and its unquoted or single-quoted shell trampoline. The private predicate in
+tests/installed_wheel.py constructs exact expected tokens with standard-library
+shell quoting. It never evaluates a shell program. The existing script body,
+RECORD, source and import checks remain required. Tests execute harmless probes
+and separately reject foreign interpreters, added flags, variable expansion and
+trailing shell commands. A generated property checks bounded filename fragments
+against a token oracle.
+
+### Attribute planning inventory calls
+
+The child-only listing probe in tests/listing_probe.py reuses the existing
+production inventory at both import sites, in activity and artefact_preview. It
+reports calls by full target name relative to the private root alongside the
+original directory-event series. Keep the audit hook in the child because
+Python cannot remove it. The constant-reader comparator has no inventory call;
+compare equivalent fresh dry-run shapes before interpreting the difference.
+
+Its extra-walk control repeats one target's actual traversal without feeding
+the collector twice. The acceptance test independently requires one additional
+listing of every directory in that target and none in the other target. Both
+layout fixtures use this same observer. The call counter alone cannot certify
+absence of traversal, and these source measurements do not certify process
+freshness, installed behaviour, native Cargo or host admission. Keep subsequent
+mutation timings and concurrency receipts separate.

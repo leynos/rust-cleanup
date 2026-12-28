@@ -90,3 +90,20 @@ lock transition, inconsistent effects and missing teardown. The guarantee is
 limited to the observed command and platform. Other mount modes, a full clean
 racing removal, actual queued writers and service interruption require separate
 witnesses.
+
+## Repeat after integrating the guard fixes
+
+The [second case record](installed-cargo-guards-2026-12-28.json) covers clean
+source `95252b23f079bb2f01883f849e87a7f04e6af5e1` and runtime tree
+`b9b2ead000c934319c0c8d8708e4e101bae50edc`. The wheel SHA-256 was
+`ee1334073c499bd46047b5ab7462e8eebd3ae094d8dd30bbe3f64b169f05c9f4`. Identity,
+46 reference cases and 18 installed corpus cases passed. All 13 legacy and four
+per-unit workloads passed, including Cargo 1.99.1 and 1.100.1. The repeat used
+160 Cargo workload commands and 105 installed cleaner invocations. The harness
+confirmed 146 expected removals and rejected all 15 altered receipts.
+
+The pilot took 9.48 seconds and the other cases took 112.98 seconds. Peak
+recorded resident memory was 120,756 KiB. The largest sampled case occupied
+101,478,400 bytes and minimum available space was 21,568,602,112 bytes. The
+private case trees and installation stage were verified absent afterwards. The
+same limits on concurrency, mounts and service evidence apply.

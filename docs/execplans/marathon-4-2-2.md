@@ -495,3 +495,24 @@ was healthy and fully held at the last observation. A private one-token systemd
 harness does not provide permission to exceed that compiler budget. M4 must
 obtain actual host admission and keep it through independently verified
 retirement; a synthetic grant cannot supply that authority.
+
+### M1a. Qualify the existing planning observer
+
+Make this the first independently reviewable M1 milestone. Extend the existing
+child-only listing probe rather than introduce another traversal or benchmark
+framework. Observe both production inventory import sites, preserving the
+original return values and collector calls. Attribute calls to full target
+names, exercise both layout fixtures, and retain the original audit-listing
+series and its constant-reader comparator. Seed one extra ordinary inventory of
+only one target. Its call counter must fail the one-per-target assertion, and
+the independent audit series must show precisely that target's additional
+directory listings. Run the existing generated planning-selection property
+alongside this control. Mutation confirmation, process freshness, grant and
+retirement evidence remain later M1 milestones; M1a cannot complete 4.2.2.
+
+The first focused run refused the new fixture before the planning boundary: its
+private state directory did not exist. Create each test-owned state root before
+execution; do not weaken the boundary assertion. The repeat passed all four
+cases in 4.05 seconds, including both duplicate-walk controls and the existing
+generated planning property. Run the full gates on the integrated carry before
+declaring M1a complete.
