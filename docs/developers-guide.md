@@ -1732,9 +1732,13 @@ pre-syscall audit series from sweep_events. It wraps the actual held-parent
 member-removal boundary and checks the expected inode before the call and name
 absence afterwards, following no links. It attributes confirmations by the
 complete target, profile, layout and hash. A completed disposition needs the
-same independently confirmed member sequence. Whole-target timing needs the
-real deleter's success and target-name absence. Neither metric measures freed
-space or asserts that holdings are empty.
+same independently confirmed member sequence and complete expected entry count.
+`key_of` supplies the shared test identity; reuse it for related observation
+rather than joining hashes alone. Every terminal record is registered at most
+once within the explicit row budget. Duplicate delivery or after-effect
+interruption invalidates qualification. Whole-target timing needs the real
+deleter's success and target-name absence. Neither metric measures freed space
+or asserts that holdings are empty.
 
 Use one observer per disposable invocation and a restoring patch context.
 Unknown metadata, replacement, false completion or an exhausted observation
@@ -1744,3 +1748,7 @@ complement checks and fresh lock acquisitions after cancellation and failure.
 Its additional metadata probes have measurable cost; native benchmarks must
 compare instrumentation on and off. These local observations cannot establish
 universal filesystem race freedom or qualify a managed Cargo admission path.
+
+The [observer repair receipt](design/confirmed-effect-observer-2026-12-28.json)
+records source identities and the failing-reference controls. Its child-only
+audit probe uses a real kernel refusal, separately from pre-call Python faults.

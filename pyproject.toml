@@ -878,3 +878,11 @@ reason = "The process tests share standard-library and pytest imports only. A co
 [[tool.duplication_gate.allow]]
 members = ["tests/cli_support.py::Observed", "tests/test_sweep_enrolment.py::EnrolmentCase", "rust_cleanup/root_coverage.py::RootCoverage"]
 reason = "These field declarations describe unrelated test fixtures and production root totals. Sharing their type would couple the CLI to test-only enrolment state. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/artefact_manifest.py", "tests/audit_effect_probe.py"]
+reason = "Only type-checking imports match. Sharing them would couple production manifest types to a child-only audit witness. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_reclamation_delivery.py", "tests/test_safety_regressions.py"]
+reason = "The two assertions independently require the original exception object at different failure boundaries. They share no setup or runtime algorithm. Scope: docs/execplans/marathon-4-2-2-effects.md."

@@ -22,6 +22,7 @@ join. Its installed qualification is continuing separately.
 - [x] Commit planning checkpoint `a92e1441` after documentation gates.
 - [x] M1b. Implement and qualify confirmed-effect observation.
 - [x] Raise dependent draft #139 at `063acf18`.
+- [x] R1. Complete reviewer-driven observer repair and its ordered gates.
 - [ ] Reconcile the integrated head's checks, assessments and formal review.
 
 On 28 December, carry the predecessor's counter repair after its two bounded
@@ -157,3 +158,25 @@ prefix/duplicate/identity controls first, then the repaired focused suite and
 all eight ordered gates before the milestone push. Renew exact-head
 completeness and proof assessments afterwards. This repair does not complete
 the wider programme or transfer old installed/native evidence.
+
+Proof response `8154491515` additionally requires cancellation after a removal
+has acted and unavailable confirmation metadata. The observer now retains
+uncertainty on those boundaries without replacing the original exception. For
+these qualification rows a complete expected entry count is required; a
+legitimate production completion that retains a non-empty owned directory may
+therefore have an inconclusive observation. This conservative publication rule
+does not change production completion semantics or directory removal.
+
+The repaired focused suite passes 32 cases. The original observer fails eight
+expanded regression controls and passes seven others; the current observer was
+restored exactly afterwards. The later terminal-storage budget control is
+additional. The [receipt](../design/confirmed-effect-observer-2026-12-28.json)
+binds the frozen source files and bounded controls. Repeat all eight gates
+before publishing the repair milestone.
+
+R1 passed all eight ordered local gates: 3,883 tests, 810 explicit optional or
+native skips and eleven snapshots. The audit positive control explicitly
+selects the handwritten first output, keeping fingerprint metadata untouched.
+Only this progress and gate receipt change after the complete source run;
+repeat documentation gates and verify source identity before the milestone
+push. Exact-head completeness, proof and formal review remain outstanding.
