@@ -3,7 +3,7 @@
 ## Purpose and scope
 
 Extend the host-free observation milestone of roadmap 4.2.2 after
-[the preceding observer plan](marathon-4-2-2.md) and #138 at `27f62306`. The
+[the preceding observer plan](marathon-4-2-2.md) and #138 at `8d773db6`. The
 historical baseline's first-removal time is an audit event before a system
 call. A failed unlink can emit that event without reclaiming anything. Preserve
 that series, but distinguish the first confirmed file unlink, delivered
@@ -21,7 +21,14 @@ join. Its installed qualification is continuing separately.
 - [x] Reconcile the existing Tally, matrix observers and held-handle remover.
 - [x] Commit planning checkpoint `a92e1441` after documentation gates.
 - [x] M1b. Implement and qualify confirmed-effect observation.
-- [ ] Raise the dependent draft and reconcile exact-head checks and review.
+- [x] Raise dependent draft #139 at `063acf18`.
+- [ ] Reconcile the integrated head's checks, assessments and formal review.
+
+On 28 December, carry the predecessor's counter repair after its two bounded
+assessments cleared. The ordinary wrapper now sees the planted repeated walk;
+its shared assertion rejects a stuck counter for both layout fixtures. Keep the
+completed-effect observer unchanged and repeat the full integrated gates. This
+carry changes no cleanup runtime and does not complete roadmap 4.2.2.
 
 The earlier independent M2 observer review required these distinctions and
 warned against counting a terminal record or audit intent as actual work.
