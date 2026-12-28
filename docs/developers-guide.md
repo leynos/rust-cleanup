@@ -715,15 +715,16 @@ entry's record, the target's device, and whether the directory holds a mark,
 and answers `member-link`, `member-other-device`, `nested-target-root`, or
 `None`. `group_surroundings.barred_above(held, group)` asks it of every
 directory above the group's roots and, for a legacy group, of every container.
-`_marked_container` reads a container's marks, any of which bars it;
-`_marked_above` reads another directory's, barred only by a root marker. It
-returns `Surroundings`: `reason`, the first from the top down,
-`revalidation-changed` for a nested profile whose parent now holds a
-`.fingerprint` or a `build`, or `None`; and `directories`, the device and inode
-of each directory it passed. It raises `OSError` for what it cannot read. A
-container recorded there must still be a directory when it is listed, or the
-group is kept as `revalidation-changed`; one that was absent or a file then may
-stay so.
+Below the profile, `_marked_container` checks every container, including a
+per-unit package. A cache tag, root marker or holding directory bars it. For
+the profile and its parent, `_marked_above` checks only the root marker. The
+returned `Surroundings` records the first refusal from the top down in
+`reason`, or `None` if all checks pass. A nested profile whose parent now holds
+a `.fingerprint` or a `build` gives `revalidation-changed`. The `directories`
+field records the device and inode of each directory that passed. An unreadable
+directory raises `OSError`. A recorded container must still be a directory when
+listed, or the group is kept as `revalidation-changed`. One that was absent or
+a file may stay so.
 
 `rust_cleanup.group_removal.remove_group` takes only a `CheckedGroup`, under
 its open guard. Before anything goes it asks again whether the locks are
