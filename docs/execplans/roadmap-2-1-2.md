@@ -903,3 +903,21 @@ For 2.2.2, the first consumer (names as built):
 ## Artefacts and notes
 
 Evidence goes in the scratch sidecar under `evidence/roadmap-2-1-2/`.
+
+### Review of EP-M4 on 28 December 2026
+
+Keep the shared fingerprint veto first. A private helper in `artefact_kinds`
+separates immediate fingerprint filenames from outputs outside every
+fingerprint subtree in the same pass. It retains empty lists for directories
+with no kind evidence. Only `unit_reason` decides their priority. The walk
+fault injector and the per-package Cargo classification assertion remain local
+to their respective tests.
+
+Compared with `d8592c08`, all 25,344 generated listings gave the same reason
+across both layouts, every recorded kind, an unknown kind, nested paths, output
+suffixes, entry types and link counts. The 72 focused tests passed before and
+after extraction. Synthetic build, check and documentation cases accepted each
+complete package list and rejected missing or duplicate units, a linked
+fingerprint and a missing selected group. The comparison exercised the witness
+assertions without invoking Cargo. Real recovery remains a separate acceptance
+lane.
