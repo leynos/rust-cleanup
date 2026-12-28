@@ -18,15 +18,16 @@ import hashlib
 import os
 import struct
 import typing as typ
+from pathlib import PurePosixPath
 
-from rust_cleanup.artefact_contracts import UseEvidence, path_order
+from rust_cleanup.artefact_contracts import PreservedEntry, UseEvidence, path_order
 from rust_cleanup.artefact_vocabulary import FileType
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.artefact_contracts import Member, PreservedEntry
-    from rust_cleanup.artefact_vocabulary import GroupLayout
+    from rust_cleanup.artefact_contracts import Member
+    from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
 
 _TAG = b"rust-cleanup-manifest-v1\x00"
 _COUNT = struct.Struct(">Q")
@@ -41,6 +42,36 @@ _TYPE_BYTES = {
     FileType.OTHER: b"o",
 }
 _NANOSECONDS = 1e9
+
+
+class GroupRoots(typ.NamedTuple):
+    """One group's top-level records, before its members are judged."""
+
+    profile: Member
+    unit_hash: str
+    layout: GroupLayout
+    roots: list[Member]
+    fingerprints: list[Member]
+    own: list[Member]
+
+    def listing(self, members: list[Member]) -> Listing:
+        """Freeze the checked group, sorting only its top-level paths.
+
+        Returns
+        -------
+        Listing
+            Paths and records for manifest comparison.
+        """
+        paths = sorted((root.relative_path for root in self.roots), key=path_order)
+        return Listing(
+            self.profile.relative_path,
+            self.unit_hash,
+            self.layout,
+            tuple(paths),
+            tuple(members),
+            tuple(m.relative_path for m in self.fingerprints),
+            tuple(m.relative_path for m in self.own),
+        )
 
 
 class Layout(typ.NamedTuple):
@@ -188,7 +219,7 @@ def manifest_of(listing: Listing) -> Manifest:
 
     Examples
     --------
-    >>> from rust_cleanup.artefact_vocabulary import GroupLayout
+    >>> from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
     >>> empty = Listing("debug", "0" * 16, GroupLayout.LEGACY, (), (), (), ())
     >>> manifest_of(empty).entries
     0
@@ -212,4 +243,19 @@ def manifest_of(listing: Listing) -> Manifest:
             if len(named) > 1
         ),
         use=_use(listing),
+    )
+
+
+def layout_of(listings: list[Listing], kept: dict[str, PreservationReason]) -> Layout:
+    """Freeze the listings and order preserved entries by path.
+
+    Returns
+    -------
+    Layout
+        For example, empty inputs yield two empty tuples.
+    """
+    preserved = sorted(kept.items(), key=lambda item: path_order(item[0]))
+    return Layout(
+        tuple(listings),
+        tuple(PreservedEntry(PurePosixPath(path), why) for path, why in preserved),
     )
