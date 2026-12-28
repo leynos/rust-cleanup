@@ -76,6 +76,7 @@ COUNTER_FIELDS = _REASON_COUNTERS | frozenset({
     "omitted",
     "roots",
     "requested_roots",
+    "withheld_roots",
     "absent_roots",
     "invalid_roots",
     "deduplicated_roots",

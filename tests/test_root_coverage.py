@@ -217,3 +217,31 @@ def test_wider_scope_preserves_scratch_and_other_output(home: Path) -> None:
     assert (source / "build.o").exists(), "source tree lost"
     assert unknown.read_text(encoding="utf-8") == "retain", "ordinary scratch changed"
     assert (outside / "build.o").exists(), "other project lost"
+
+
+@pytest.mark.parametrize("missing", [True, False], ids=["absent", "ordinary-file"])
+def test_invalid_explicit_selection_stops_at_first_failure(
+    home: Path, capsys: pytest.CaptureFixture[str], *, missing: bool
+) -> None:
+    """Report one known rejection and withhold the rest before loading config."""
+    invalid = home / "bad"
+    if not missing:
+        invalid.touch()
+    with (
+        mock.patch.object(cli, "load_config") as load,
+        mock.patch.object(cli, "advisory_lock") as lock,
+    ):
+        status = cli.main([str(home), str(invalid), str(home / "unexamined")])
+    assert status == 1, "invalid input accepted"
+    lock.assert_not_called()
+    load.assert_not_called()
+    stderr = capsys.readouterr().err
+    selected = _unreached_selection(stderr)
+    assert selected["origin"] == "cli", "invalid explicit selection lost"
+    assert selected["outcome"] == "failed", "rejected selection reported success"
+    assert selected["requested_roots"] == 3, "argument count changed"
+    assert selected["roots"] == 0, "refused inputs became effective"
+    assert selected["absent_roots"] == int(missing), "misclassified absence"
+    assert selected["invalid_roots"] == int(not missing), "misclassified invalidity"
+    assert selected["withheld_roots"] == 2, "unexamined entries were classified"
+    assert "Scan roots origin=cli requested=3 effective=0" in stderr, "missing summary"

@@ -134,10 +134,14 @@ Scan roots scanned=4 failed=0
 ```
 
 The first line and `root_selection` event describe the selected list. The
-origin is `builtin`, `config` or `cli`. The second line and `discovery` event
-count successful and failed walks separately. If lock contention prevents
-discovery, there is no second line. Any incomplete walk prevents removal and
-returns status 1. Status 3 continues to indicate unresolved pressure.
+origin is `builtin`, `config` or `cli`. An invalid positional root stops the
+command at the first error. The summary counts that entry as absent or invalid
+and reports the rest as withheld, even if earlier entries were valid.
+
+The second line and `discovery` event count successful and failed walks
+separately. If lock contention prevents discovery, there is no second line. Any
+incomplete walk prevents removal and returns status 1. Status 3 continues to
+indicate unresolved pressure.
 
 For managed installations, check the rendered configuration before relying on
 the fallback. The

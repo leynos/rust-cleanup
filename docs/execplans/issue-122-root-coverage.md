@@ -1,6 +1,6 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: COMPLETE. M1 passed local validation. Rollout remains separate.
+Status: COMPLETE. Review repairs passed local gates. Rollout remains separate.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
@@ -148,6 +148,9 @@ renewable marathon lease.
 - [x] 2026-12-28 01:29 UTC. Captured failures against the two-root fallback.
 - [x] 2026-12-28 01:36 UTC. Implemented M1 and repeated installed acceptance.
 - [x] 2026-12-28 01:39 UTC. Passed final gates on the revised tests.
+- [x] 2026-12-28 01:41 UTC. Reproduced missing explicit rejection counts,
+  fixed the reporting boundary and repeated both scheduled previews.
+- [x] 2026-12-28 01:43 UTC. Validated the review changes.
 
 ## Surprises & discoveries
 
@@ -166,13 +169,27 @@ environment. Keep that environment at `build/installed/.venv` instead.
 Use counts in diagnostics so the summary length does not scale with the number
 or length of paths. Keep the existing path-specific error messages.
 
+Review of PR 124 found that a missing positional argument ended validation
+before a selection event. For that early exit, classify just the first error,
+withhold the other arguments and omit deduplication, which never ran. Check
+`test_invalid_explicit_selection_stops_at_first_failure` with a missing path
+and a regular file. Both failed against `ddc23d5d` because no selection record
+existed. They now require zero effective and two withheld entries out of three,
+no configuration load, no lock and no walk.
+
+CodeScene reported nine branches in `_bounded_text`. Use a single mapping for
+the three controlled vocabularies. Keep the correlation token subject to the
+existing regular expression. Check accepted and rejected tokens in
+`tests/test_telemetry_properties.py`, and run `cs delta origin/main HEAD` and
+`cs check` on every changed Python file.
+
 ## Outcomes & retrospective
 
 On 28 December 2026, the runtime Git tree
-`4f7d90504c22f2be646454848a0346f2341d9882` (check with
+`f656687252883c40db5b08d3bcb1ea2d48e1e948` (check with
 `git rev-parse HEAD:rust_cleanup` after committing) produced wheel
 `rust_cleanup-0.1.0-py3-none-any.whl` with SHA-256
-`90dd2d532498d63b4e5c6ed2b411bb416e75fdcfd1791cc9176d5cee9418ccdf`. The command
+`f5d6e0dd402ae9dd85f44e524c51b8dcf3083a3cfcdd303d160a47e9ab795ec0`. The command
 ran under CPython 3.14 with Cyclopts 5.10.0 and systemd 258.11-1.fc43. Use the
 wheel commands above, set a test-owned working directory and pass
 `--timer-property=AccuracySec=100ms`. Start the command via `/usr/bin/env -i`
@@ -181,11 +198,11 @@ XDG_RUNTIME_DIR each pointing to a separate new private directory. Put a
 project with `target/CACHEDIR.TAG` and `target/build.o` in each default.
 Redirect each unit's output and error to its own test log.
 
-- Built-in run `run_cf1545` requested, selected and scanned five roots, found
-  five targets, and completed in 80 ms.
+- Built-in run `run_e2c010` requested, selected and scanned five roots, found
+  five targets, and completed in 41 ms.
 - With `[scan]` and `roots = ["~/scratch", "~/work"]` in the XDG configuration,
-  run `run_636841` reported origin `config`, selected and scanned exactly two
-  roots, found two targets, and completed in 34 ms.
+  run `run_63a0fb` reported origin `config`, selected and scanned exactly two
+  roots, found two targets, and completed in 62 ms.
 - Neither run reported missing, invalid, redundant or failed roots. Both
   scheduled previews finished successfully. All five marker files remained.
   After stopping each test timer, `systemctl --user show -p LoadState` reported
@@ -213,3 +230,14 @@ updates, outside the host's high-pressure temporary mount. The audit found no
 known dependency vulnerabilities. It skipped the unpublished local package. No
 workflow, Cargo build or host deployment changed. Churn excluding this plan was
 446 code, 117 configuration and 90 documentation lines.
+
+Revision note, 28 December 2026. Replaced the receipt after the explicit
+validation and vocabulary changes. Recheck local gates before publishing.
+
+Revision note, 28 December 2026. All M1 gates passed after the review repairs.
+The suite reported 2,022 passes, 542 skips and six passing snapshots. Churn
+excluding this plan is 538 code, 122 configuration and 101 documentation lines.
+CodeScene 1.0.67 found no new issues against `8710b3cb`. File checks also
+reproduced the base's existing complexity warnings in
+`rust_cleanup/discovery.py` and `tests/test_scan_root_properties.py`. The
+constants-only `tests/telemetry_vocabulary.py` had no score on either tree.

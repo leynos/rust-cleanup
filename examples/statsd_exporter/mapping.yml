@@ -150,6 +150,11 @@ mappings:
     help: "Discovery inspections that failed for any other reason."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.withheld_roots"
+    name: "rust_cleanup_${1}_withheld_roots_total"
+    help: "Other entries withheld after an explicit root failed validation."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.requested_roots"
     name: "rust_cleanup_${1}_requested_roots_total"
     help: "Requested root entries before selection."

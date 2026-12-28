@@ -153,11 +153,13 @@ a symbolic link loop, fail the selection or scan rather than silently narrowing
 it. Explicit status reads preserve that distinction under Python 3.14, whose
 path predicates suppress operating-system errors.[^pathlib]
 
-The CLI emits one bounded `root_selection` record before taking the lock. The
-effective, absent, invalid and deduplicated counts partition requested entries.
-The single discovery pass counts incomplete roots separately from failed
-inspections. A root with two failures counts once as failed. A refused lock
-produces no discovery record.
+The CLI emits one bounded `root_selection` record before taking the lock. For a
+completed selection the effective, absent, invalid and deduplicated counts
+partition requested entries. An explicit rejection ends validation immediately
+and classifies just the offending entry. All other arguments are withheld from
+use and the effective count is zero. The single discovery pass counts
+incomplete roots separately from failed inspections. A root with two failures
+counts once as failed. A refused lock produces no discovery record.
 
 Discovery considers directories named `target` and directories containing
 `.rustc_info.json`. It does not treat every marked cache as Rust output. A
