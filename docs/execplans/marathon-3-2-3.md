@@ -724,6 +724,19 @@ installation and matching receipt.
 
 ## Outcomes and retrospective
 
+The first complete matrix on `c4c72249` passed 17 cases. On `a6fd9745` the
+reference passed 46 checks and the installed corpus passed 18. Eight recovery
+cases passed before the 1.99.1 custom preview preserved a candidate for
+possible build activity. No mutation command followed that preview. The
+original log cannot distinguish uncertain inspection from a lock or writer.
+Check the snapshot before interpreting the plan and show the inspection and
+decision finishes on failure. Retain the veto and requalify on fresh cases.
+
+Three injected receipts passed the old M3 counter check incorrectly. Require
+the same complete, correlated, successful, non-preview group spans in both
+installed lanes. Keep the real Cargo filesystem oracle independent of corpus
+counts. Re-run both lanes whenever the runtime or harness changes.
+
 Pending final candidate qualification. No exception to the build-script
 run-unit veto, admission, whole-target semantics or matched-layout ownership is
 required. If a real command prunes an unaccounted path, stop the destructive

@@ -119,7 +119,7 @@ def closure(target: Path, expected: Expected, before: FileMap) -> frozenset[Path
     return members
 
 
-def _group_events(result: Observation, planned: int) -> list[dict[str, object]]:
+def group_events(result: Observation, planned: int) -> list[dict[str, object]]:
     """Require complete correlated spans, including inventory on idle runs.
 
     Returns
@@ -134,20 +134,20 @@ def _group_events(result: Observation, planned: int) -> list[dict[str, object]]:
     assert [(e["operation"], e["lifecycle"]) for e in rows] == [
         (name, phase) for name in reached for phase in ("start", "finish")
     ], rows
-    assert all(
-        e["correlation"] == first["correlation"] == last["correlation"] for e in rows
-    ), rows
+    assert first["correlation"] == last["correlation"], last
+    for event in rows:
+        assert event["correlation"] == first["correlation"], event
+        assert event["dry_run"] is False, event
+    assert all(e["outcome"] == "completed" for e in rows[1::2]), rows
+    assert rows[1]["groups_outside_mode"] == 0, rows[1]
+    assert rows[1]["groups_planned"] == planned, rows[1]
     return rows
 
 
 def spans(result: Observation, expected: Expected) -> None:
     """Check correlated planning and terminal counts, including idle plans."""
     planned = int(bool(expected.roots)) + int(bool(expected.busy))
-    rows = _group_events(result, planned)
-    assert all(e["dry_run"] is False for e in rows), rows
-    assert all(e["outcome"] == "completed" for e in rows[1::2]), rows
-    assert rows[1]["groups_outside_mode"] == 0, rows[1]
-    assert rows[1]["groups_planned"] == planned, rows[1]
+    rows = group_events(result, planned)
     assert rows[1]["groups_preserved"] == expected.planning, rows[1]
     assert rows[1]["targets_unexamined"] == 0, rows[1]
     if planned:

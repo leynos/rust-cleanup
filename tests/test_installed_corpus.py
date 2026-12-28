@@ -11,6 +11,7 @@ import installed_support as support
 import pytest
 import upstream_corpus_support as corpus
 from cuprum import Program, ProgramCatalogue, ProjectSettings
+from test_installed_cargo_cleanup import verify_counts
 from test_installed_corpus_support import (
     BOTH,
     LEGACY,
@@ -214,7 +215,17 @@ def test_installed_controls(change: str, candidate: support.Candidate) -> None:
 
 
 @pytest.mark.parametrize(
-    "change", ["correlation", "preserved", "completed", "lost", "extra"]
+    "change",
+    [
+        "correlation",
+        "foreign",
+        "failed",
+        "preview",
+        "preserved",
+        "completed",
+        "lost",
+        "extra",
+    ],
 )
 def test_receipts_disagree_with_member_oracle(change: str) -> None:
     """Both missing and inflated group counters invalidate a physical success."""
@@ -240,7 +251,14 @@ def test_receipts_disagree_with_member_oracle(change: str) -> None:
     )
     good = support.Observation("", "", tuple(events), 0.1, 0)
     spans(good, expected)
+    verify_counts(good, expected.entries)
     match change:
+        case "foreign":
+            events[2]["correlation"] = events[3]["correlation"] = "unrelated"
+        case "failed":
+            events[-1]["outcome"] = "failed"
+        case "preview":
+            events[0]["dry_run"] = True
         case "correlation":
             events[-1]["correlation"] = "other"
         case "preserved":
@@ -254,3 +272,5 @@ def test_receipts_disagree_with_member_oracle(change: str) -> None:
     bad = dataclasses.replace(good, events=tuple(events))
     with pytest.raises(AssertionError):
         spans(bad, expected)
+    with pytest.raises(AssertionError):
+        verify_counts(bad, expected.entries)

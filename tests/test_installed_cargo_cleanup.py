@@ -11,6 +11,7 @@ import cargo_removal_support as removal
 from installed_support import Mode
 from test_cargo_witness_atime import _require_moving_times
 from test_installed_cargo_port import digest
+from test_installed_corpus_support import group_events
 from test_installed_files import note, snapshot, unchanged
 
 from rust_cleanup.atime_mounts import MountClassifier
@@ -164,23 +165,9 @@ def controls(
         age(profile, unit, before, kind)
 
 
-def _verify_counts(result: Observation, count: int) -> None:
+def verify_counts(result: Observation, count: int) -> None:
     """Match the deletion receipt to the inventory and removed path count."""
-    inventory = [
-        e
-        for e in result.events
-        if e["operation"] == "artefact_inventory" and e["lifecycle"] == "finish"
-    ]
-    assert len(inventory) == 1, inventory
-    assert inventory[0]["groups_planned"] == 1, inventory
-    outcomes = [
-        e
-        for e in result.events
-        if e["operation"] == "artefact_deletion" and e["lifecycle"] == "finish"
-    ]
-    assert len(outcomes) == 1, outcomes
-    row = outcomes[0]
-    assert row["correlation"] == inventory[0]["correlation"], row
+    row = group_events(result, planned=1)[-1]
     assert row["groups_completed"] == 1, row
     assert row["groups_failed"] == 0, row
     assert row["groups_preserved"] == 0, row
@@ -202,7 +189,7 @@ def _verify_result(result: Observation, root: Path, expected: frozenset[Path]) -
     ]
     assert len(names) == len(expected), names
     assert set(names) == expected, names
-    _verify_counts(result, len(expected))
+    verify_counts(result, len(expected))
 
 
 def _prepare(
@@ -256,6 +243,29 @@ def _lines(output: str, prefix: str) -> list[str]:
     ]
 
 
+def _verify_preview(preview: Observation, root: Path, *, has_generated: bool) -> None:
+    """Identify the planned unit and expose inspection evidence on a veto."""
+    assert (
+        "Old groups eligible for guarded removal: 1, in 1 kept target(s)"
+        in preview.stdout
+    ), (
+        preview.stdout,
+        [
+            event
+            for event in preview.events
+            if event["operation"] in {"active_build_inspection", "filesystem_decision"}
+            and event["lifecycle"] == "finish"
+        ],
+    )
+    planned = _lines(preview.stdout, "Planned group, not removed: ")
+    assert len(planned) == 1, planned
+    assert planned[0].startswith(f"Planned group, not removed: {root} ("), planned
+    if has_generated:
+        assert "a build might not restore this kind of file" in preview.stdout, (
+            preview.stdout
+        )
+
+
 def exercise(
     case: Case, profile: Path, unit: removal.Unit, generated: Path | None = None
 ) -> frozenset[Path]:
@@ -280,18 +290,8 @@ def exercise(
         stream.write(b"recent")
     baseline = snapshot(case)
     preview = case.invoke(Mode.PREVIEW)
-    assert (
-        "Old groups eligible for guarded removal: 1, in 1 kept target(s)"
-        in preview.stdout
-    ), preview.stdout
-    planned = _lines(preview.stdout, "Planned group, not removed: ")
-    assert len(planned) == 1, planned
-    assert planned[0].startswith(f"Planned group, not removed: {root} ("), planned
-    if generated is not None:
-        assert "a build might not restore this kind of file" in preview.stdout, (
-            preview.stdout
-        )
     unchanged(baseline, snapshot(case))
+    _verify_preview(preview, root, has_generated=generated is not None)
     disabled = case.invoke(Mode.DISABLED)
     assert "Artefact groups:" not in disabled.stdout, disabled.stdout
     unchanged(baseline, snapshot(case))
