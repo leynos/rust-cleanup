@@ -173,12 +173,19 @@ symbolic search.
 
 Table: Input domains the contracts assume.
 
-| Input         | Domain                                                             |
-| ------------- | ------------------------------------------------------------------ |
-| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, as configuration loading demands |
-| Usage         | Finite, from 0 to 100                                              |
-| Activity time | Any float, or `None` for unknown                                   |
-| Cutoff time   | Any float                                                          |
+| Input         | Domain                                                       |
+| ------------- | ------------------------------------------------------------ |
+| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, the symbolic search domain |
+| Usage         | Finite, from 0 to 100                                        |
+| Activity time | Any float, or `None` for unknown                             |
+| Cutoff time   | Any float                                                    |
+
+The loader checks each exit against its own entry and requires critical entry
+above pressure entry. Only the symbolic watermark search requires `pe <= cx`.
+For example, pressure entry and exit (80, 75) and critical entry and exit (95,
+70) are valid. This configuration is outside that search. The generated
+histories below include an explicit regression that remains critical at 70 and
+leaves critical at 69.
 
 A target is eligible only when its activity is strictly before the cutoff.
 Unknown, equal, `+inf` and NaN activity are never eligible, and nothing is
@@ -192,12 +199,13 @@ it.
 
 Table: What is not searched, and the generated property that stands in.
 
-| Gap                                | Fallback                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Previous mode left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
-| Configuration left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
-| A whole plan and its order         | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
-| A sweep's deletions and saved mode | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
+| Gap                                 | Fallback                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Previous mode left symbolic         | `test_each_reading_selects_the_latched_mode`                                                   |
+| Valid configurations with `cx < pe` | `test_each_reading_selects_the_latched_mode`                                                   |
+| Configuration left symbolic         | `test_each_reading_selects_the_latched_mode`                                                   |
+| A whole plan and its order          | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
+| A sweep's deletions and saved mode  | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
 
 Some shapes do not search well. Write a claim around them.
 

@@ -43,11 +43,12 @@ The cleaner's behaviour does not change.
 
 ## Tolerances (exception triggers)
 
-For the 28 December carry, compare against `02f47483` from 1.3.1. The old 1.3.2
-diff used 189 of 190 spread test lines, 293 of 295 test lines outside the
-harnesses, and 219 of 225 script lines. The lead approved 215 spread test lines
-within 325 test lines outside the harnesses, and 245 script lines for the
-shared source reader and failure controls. All other limits stand.
+For the 28 December carry, compare against the integrated 1.3.1 revision
+`17430c53917e003c71f2b5603cdd9de1e01ca2d9`. The old 1.3.2 diff used 189 of 190
+spread test lines, 293 of 295 test lines outside the harnesses, and 219 of 225
+script lines. The lead approved 215 spread test lines within 325 test lines
+outside the harnesses, and 245 script lines for the shared source reader and
+failure controls. All other limits stand.
 
 Count with
 `git diff --numstat <boundary>…HEAD -- . ':(exclude)docs/execplans/'`, net
@@ -371,3 +372,24 @@ Every milestone ends with the repository gates, run one at a time:
 Revision note, 28 December 2026. Reopened the plan for the changed source
 reader on 1.3.1. The same budgets for the searches and the same negative
 controls apply after integration.
+
+### Review reconciliation on 28 December
+
+The original boundary `02f47483` predates the 1.3.1 target-listing repair. It
+charges that predecessor to this task, giving 13 files, 355 other test lines
+and 266 script lines. Use the actual immediate predecessor above. The same
+command then reports 12 files, 208 contract lines, 301 other test lines (211 in
+the spread tests) and 242 script lines. No tolerance changed.
+
+The guide had attributed `pe <= cx` to configuration validation. With pressure
+(80, 75) and critical entry 95, the production loader accepted critical exits
+70, 79, 80 and 90. The symbolic predicate admitted only 80 and 90 of those. At
+72 after critical mode the first stayed critical and the rest returned to
+normal. The generated histories already include the low-exit case. Keep the
+search bounds explicit and unchanged.
+
+After joining the 1.3.1 receipt, the unchanged runner completed
+`make verify-contracts` in 109.40 wall-clock seconds, below 300. It confirmed
+33 required clauses and gave the two expected control results. The 545-second
+spread was a separate command. The corrected guide adds 66 net lines against
+this boundary, within the documentation limit.
