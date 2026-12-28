@@ -27,13 +27,16 @@ The contained-writer producer and native admission route are independent work.
 
 ## Context and architectural fit
 
-`Planner.snapshot` obtains the reusable inventory through activity. The
-`GroupExecution` dispatcher constructs `AttemptPorts` and calls `run_batch`.
-The batch invokes `attempt_group`. Under a real profile guard, `_checked`
-consults `checks.detector_factory()` before relisting and removal. The default
-factory takes a new `ProcActiveBuildDetector.snapshot` for each check. An
-explicitly injected detector is intentionally fixed; do not change that public
-testing contract or mistake it for the default production path.
+In the ordinary whole-only path `Planner.snapshot` obtains activity. In the
+combined path `PreviewPlanner.snapshot` deliberately walks no targets; its later
+`_examine` performs ordinary inventory. Wrap both inventory import sites
+before callables are captured. The `GroupExecution` dispatcher constructs
+`AttemptPorts` and calls `run_batch`. The batch invokes `attempt_group`. Under
+a real profile guard, `_checked` consults `checks.detector_factory()` before
+relisting and removal. The default factory takes a new
+`ProcActiveBuildDetector.snapshot` for each check. An explicitly injected
+detector is intentionally fixed; do not change that public testing contract or
+mistake it for the default production path.
 
 A process snapshot lists its process root directly, then reads entries through
 `ProcReader`. Counting reader calls alone misses process-table enumeration. The
@@ -132,3 +135,48 @@ Preserve ambiguous evidence for inspection; expiry never authorizes another
 owner's cleanup. Record exact base/head, plan blob, tests, PR, review state and
 next eligible work in the marathon ledger after each checkpoint. Do not mark
 roadmap 4.2.2 complete on this observer slice.
+
+## Revision 2: reconcile the plan challenge
+
+Response `8154285838` requires seven concrete observation boundaries before
+implementation. Retain each as acceptance rather than inferring it from a
+factory counter. Use a short-lived child with three named owned roots: target
+fixtures, synthetic process files and private state/registry. Bound it to 30
+seconds, 20,000 retained events and 4,096 characters per placed path. Overflow
+fails; timeout is inconclusive and blocks qualification. Reject relevant
+unplaced target/process events. Reuse `sweep_events.place` for descriptor paths.
+
+Patch `ProcActiveBuildDetector.snapshot` before creating the run or opening
+inspection, forwarding to its original method with explicit owned `proc_root`
+and `ProcReader`. Set `active_build_detector=None`, `detector_factory=None` and
+`activity_getter=None`; the unmodified factory selector must choose this
+snapshot method. Test the selector separately for its documented fixed and
+explicit-factory precedence. The adapter changes the data source, not the
+selector. Independently audit process-root listings in the child and count
+per-entry reads through the supplied reader. A listing is intent; count
+successful detector returns separately and retain uncertainty explicitly.
+
+Patch the imported `group_batch.attempt_group` call site to establish each full
+group context. Include target/profile/layout/hash collisions in observer
+identity controls, even where the mutation witness uses two equal hashes in one
+grammar. Do not invent group checks for stopped suffixes. Whole checks not
+exercised by this slice are explicitly unqualified. Keep their bucket separate.
+Observe relevant ordinary inventory and group work, without adding another
+planning traversal.
+
+Run equivalent fresh fixtures with observation enabled and with a no-op
+observer. Compare an independent target-listing series and physical outcomes;
+this detects observer-induced extra work. Separately drop an observation and
+require the attribution assertion to fail. Retain the predecessor's no-op
+remover witness and the existing extra-inventory control as separate evidence.
+
+For freshness, keep usage at a constant normal-mode value that cannot stop
+normal reclamation at a pressure recovery boundary. Require the first group
+completed and its physical names absent before creating the process files. The
+second group must be eligible in an otherwise equivalent no-process run. Then
+require a fresh enumeration plus entry reads, an active-build outcome and
+unchanged members. Reusing the opening snapshot on a fresh fixture must fail
+the same physical-protection assertion. Test observer and attempt cancellation
+separately, preserving exception objects, restoring adapters and independently
+reacquiring the owned profile guards and outer leases. No independent native or
+OS-process witness is inferred from this schedule.
