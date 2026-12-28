@@ -64,7 +64,7 @@ def recovery_needs_a_reading(
 
 
 def older_than_the_cutoff(last: float, cutoff_time: float) -> bool:
-    """Claim that activity strictly before the cutoff is eligible.
+    """Activity at time 0 is eligible when the cutoff is 1.
 
     pre: float("-inf") < last < cutoff_time < float("inf")
     post: __return__
@@ -72,13 +72,12 @@ def older_than_the_cutoff(last: float, cutoff_time: float) -> bool:
     Returns
     -------
     bool
-        Whether it is eligible.
     """
     return is_eligible(_target(last), cutoff_time)
 
 
 def not_older_than_the_cutoff(last: float, cutoff_time: float) -> bool:
-    """Claim that activity at or after the cutoff is kept.
+    """Activity at time 0 is preserved when the cutoff is also 0.
 
     pre: float("-inf") < cutoff_time <= last < float("inf")
     post: not __return__
@@ -86,7 +85,6 @@ def not_older_than_the_cutoff(last: float, cutoff_time: float) -> bool:
     Returns
     -------
     bool
-        Whether it is eligible.
     """
     return is_eligible(_target(last), cutoff_time)
 
