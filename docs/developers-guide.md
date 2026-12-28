@@ -1090,3 +1090,10 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 [^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
 
 [issue-57]: https://github.com/leynos/rust-cleanup/issues/57
+
+### Corroborating mount policy
+
+Keep the comparison of a parsed access-time policy with the live descriptor
+flags private to `atime_mounts._corroborate`. The caller still rejects
+malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
+`classify_sources` for classification so a caller cannot omit those checks.

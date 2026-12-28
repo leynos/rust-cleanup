@@ -162,6 +162,21 @@ def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
         unrecorded=read_only or b"noatime" in options,
         relatime=b"relatime" in options,
     )
+    return _corroborate(listed, flags)
+
+
+def _corroborate(listed: AtimeClass, flags: int) -> MountClass:
+    """Require the live filesystem flags to support the parsed mount policy.
+
+    Returns
+    -------
+    MountClass
+        The agreed policy or a refusal.
+
+    Examples
+    --------
+    For example, a strict mount with a read-only flag has conflicting evidence.
+    """
     reported = _from_options(
         unrecorded=bool(flags & (os.ST_NOATIME | os.ST_RDONLY)),
         relatime=bool(flags & os.ST_RELATIME),
