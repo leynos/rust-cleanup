@@ -104,4 +104,8 @@ The supervised lease path uses `lease_custody.py` for process supervision,
 `custody_protocol.py` for offer translation, `custody_policy.py` for pure
 compatibility decisions, `custody_scope.py` for cgroup validation and
 `custody_fences.py` for durable registry interlocks. Kernel operations are
-provided by `custody_environment.py`.
+provided by `custody_environment.py`. `custody_process.py` groups injectable
+fork, session, descriptor-discovery and report operations, while
+`custody_diagnostics.py` records bounded diagnostic categories.
+`lease_preflight.py` decides whether a launch can proceed before refusal
+markers are written.

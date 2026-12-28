@@ -124,7 +124,7 @@ def _run_strict(
         return _refuse(
             execution,
             RefusalClass.DESCRIPTOR_HANDOFF,
-            "cannot establish lease custody",
+            f"cannot establish lease custody: {started.failure or 'unavailable'}",
             held=leases,
         )
     with peer:

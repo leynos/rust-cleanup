@@ -2,9 +2,10 @@
 
 import syslog
 
+_ROUTINE = frozenset({"offer-accepted", "armed", "scope-empty", "fences-removed"})
+
 
 def record(category: str) -> None:
     """Report an operation category without paths or descriptor identities."""
-    syslog.syslog(
-        syslog.LOG_WARNING, f"lease custody operation=custody outcome={category}"
-    )
+    priority = syslog.LOG_INFO if category in _ROUTINE else syslog.LOG_WARNING
+    syslog.syslog(priority, f"lease custody operation=custody outcome={category}")
