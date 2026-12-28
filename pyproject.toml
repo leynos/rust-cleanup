@@ -815,3 +815,7 @@ reason = "One call to Path.touch, in unrelated helpers."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_group_removal.py", "tests/test_proc_exit_retry.py"]
 reason = "One call of a parametrized arrangement, in unrelated tests."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py"]
+reason = "Only the type-checking imports match. Sharing these would couple production manifest types to a pytest failure injector. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

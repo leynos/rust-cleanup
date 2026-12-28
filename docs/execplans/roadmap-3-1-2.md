@@ -6,8 +6,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
-`EP-M4` are not started.
+corrections, all recorded below). All four milestones are done.
 
 Branch: `marathon-3-1-2-attempt`, based on `ef20ea58` (PR #123). The original
 first two layers were `919339a3` and `a8b954cb`, based on `b1ac266`. Their work
@@ -512,7 +511,24 @@ change; any command path would need the new code; a gate fails three times.
   old head `128293f`). The survival property takes its row in the verification
   inventory, 89 `@given` functions in all, and the later sweep passes
   `assemble` the `renewed` keyword.
-- [ ] `EP-M4` real-Cargo stages, documents, roadmap.
+- [x] (2026-12-26) `EP-M4` real-Cargo stages, documents, roadmap: every unit
+  planning selects, on five certified rows and three commands, let finish and
+  stopped before each removal; 15 cases passed in 644 s with four workers.
+- [x] (2026-12-27) `EP-M4` replayed onto `b1ac266` (old boundary `128293f`,
+  old head `b844f22`); 3.1.1's clarification of its roadmap entry is kept
+  beside the tick of 3.1.2.
+- [x] 28 December 2026. Replayed on
+  `1fb89bf903d7bc12a1ce3e24a42c2870282aba77`. Before adding this receipt, the
+  exact staged tree was `2fc19a72fe40339817ce1662bd319edabe1d6175`. On ibara,
+  XFS with relatime, ran
+  `make cargo-witness CARGO_WITNESS_SELECT=test_cargo_witness_attempt`
+  serially. All 50 selected cases passed, with 645 deselected. The build, check
+  and documentation cases exercised each removal prefix on Cargo 1.96.0,
+  1.97.1, 1.98.1, 1.99.1 and 1.100.1. The other 35 exercised live Cargo after
+  lock name removal. Wall time was 1,014.75 seconds and the maximum resident
+  set reported by GNU time was 223,540 KiB. No fixture remained under
+  `build/cargo-witness`. These are source tests. Installed command acceptance
+  remains part of 3.2.
 
 ## Surprises & discoveries
 
@@ -626,10 +642,10 @@ guard, the inspections, 3.1.1's second listing and remover, and ends in one
 record and a stop. No command reaches it, and a test holds that. The witnesses
 for a running program, a waiting build, and an unlocked Cargo are committed.
 `EP-M3` then showed each failure part way, what a later sweep does with the
-remains, and what survives. Not yet shown: builds after a stopped attempt
-(`EP-M4`). `INV-unreached` and Table 2 are covered; the rest of Table 6 that
-belongs to the attempt's order has its planted faults. Test line estimates ran
-well under the result: the limit was raised four times.
+remains, and what survives. `EP-M4` showed that Cargo recovers after an attempt
+stopped at any step. `INV-unreached` and Table 2 are covered; the rest of Table
+6 that belongs to the attempt's order has its planted faults. Test line
+estimates ran well under the result: the limit was raised four times.
 
 2026-12-27, after the replay onto 3.1.1 as finished: the composition needed two
 changes, both toward keeping: a lock check that cannot read counts as changed,
@@ -711,6 +727,11 @@ for one row, 225 s of it the three prefix tests, which stop at every n. The new
 module does the like once more, so at most about 4 minutes a row here. CI's
 whole witness job takes under 2 minutes a row, within its 30. Every n is kept.
 
+Measured (2026-12-26, four workers, seconds for build, check, doc): 1.96.0 231,
+84, 101; 1.97.1 192, 151, 64; 1.98.1 256, 72, 48; 1.99.1 172, 106, 45; 1.100.1
+314, 154, 82. That is more than estimated: up to 550 s of one worker a row. The
+slowest case had about half of its 600 s limit left.
+
 ## Concrete steps
 
 From the worktree root, one at a time through the shared gate queue, with
@@ -729,7 +750,7 @@ Accepted when each scenario below passes as a test, each planted fault of Table
 - Given a removal whose third unlink fails, when it ends, then it is `failed`,
   lists two members, and the fingerprint files are all there.
 - Given a `cargo build` waiting for the guard, when the next group is
-  attempted, then it is `preserved` as `active-build` and the profile stops.
+  attempted, then it is `preserved` as `active-build` and the target stops.
 - Given a fixture with an old group, when `rust-cleanup` runs, dry or real,
   then the group is still there.
 
@@ -781,13 +802,16 @@ present one is `21a7e64`.
 
 ## Revision note
 
-2026-12-28. Replayed the third layer on #126 (`f9a8a261`). The inventory keeps
+2026-12-28. Replayed the third layer on #126 (`d5590bbe`). The inventory keeps
 the new `close_all` property and now lists 90 generated functions. A returned
 refusal cannot count the provisional name. On an operating system error,
 `_take` pops that name before the remover returns a reason. Removing the pop
 made all 36 error cases in `test_an_error_at_any_step_stops_there` fail, either
 on the stop scope or on the recorded names. Interrupts instead use the anchored
 absence check.
+
+2026-12-27: the fourth layer replayed; only the roadmap and this plan
+conflicted.
 
 2026-12-27: the third layer replayed: the verification inventory lists the
 survival property.
