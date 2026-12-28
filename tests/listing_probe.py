@@ -63,8 +63,7 @@ def _inventories(root: Path, source: str) -> cabc.Generator[collections.Counter[
         answer = original(directory, collect)
         if source == "extra" and not repeated:
             repeated = True
-            calls[name] += 1
-            original(directory)
+            walk(directory)
         return answer
 
     with (

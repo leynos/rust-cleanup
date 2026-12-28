@@ -100,3 +100,19 @@ The follow-on confirmed-effect observer has its own ExecPlan. The programme
 retains the unanswered host-admission, native workload, process-freshness,
 interruption and slow-leading-group obligations. Leave roadmap 4.2.2 unchecked
 until all of its required deliverables and acceptance evidence exist.
+
+## Counter qualification repair
+
+CodeRabbit assessment `8150769025` identified a real gap at `0e2653d6`: the
+duplicate path incremented the counter manually rather than traversing the
+ordinary counting wrapper. A counter stuck at one could pass the control. Route
+the duplicate through the same wrapper after setting its repeat guard, and
+share the one-per-target assertion between normal and negative cases. This is
+scope revision 3; it changes only the observer and its qualification.
+
+A source mutation forced the ordinary counter to one. The old manual-increment
+control incorrectly passed both layouts. The corrected wrapper control failed
+both, exposing the broken counter. Restoring the reviewed source passed all
+four focused cases, including the generated selection property. Record the
+control distinction explicitly; the earlier spurious green is not evidence of
+correct counting. Re-run all eight gates before the repair milestone push.

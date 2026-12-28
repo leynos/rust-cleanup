@@ -113,9 +113,8 @@ def test_inventory_observer_detects_an_extra_walk_of_one_target(
     for mode in ("default", "off", "constant", "extra"):
         (tmp_path / mode).mkdir()
         seen[mode] = _observed(root, tmp_path / mode, mode)
-    expected = collections.Counter(dict.fromkeys(targets, 1))
-    assert seen["default"]["inventories"] == expected, "one ordinary inventory"
-    assert seen["off"]["inventories"] == expected, "one disabled inventory"
+    _one_inventory(seen["default"]["inventories"], targets)
+    _one_inventory(seen["off"]["inventories"], targets)
     assert seen["constant"]["inventories"] == {}, "the comparator reads no inventory"
     assert seen["default"]["listed"] == seen["off"]["listed"], (
         "preview adds no planning traversal"
@@ -124,15 +123,20 @@ def test_inventory_observer_detects_an_extra_walk_of_one_target(
     assert all(path.is_dir() for path in targets.values()), "preview keeps both trees"
 
 
+def _one_inventory(calls: dict, targets: dict[str, Path]) -> None:
+    """Apply the same fixture-derived one-per-target oracle to every mode."""
+    assert calls == collections.Counter(dict.fromkeys(targets, 1)), (
+        "one ordinary inventory per accepted target"
+    )
+
+
 def _duplicate_walk(seen: dict, targets: dict[str, Path], root: Path) -> None:
     """Require the call oracle and actual listings to expose the same defect."""
     calls = collections.Counter(seen["extra"]["inventories"])
     assert sorted(calls.values()) == [1, 2], "the mutant repeats exactly one target"
     assert calls.keys() == targets.keys(), "the mutant visits only known targets"
     with pytest.raises(AssertionError, match="one ordinary inventory"):
-        assert calls == collections.Counter(dict.fromkeys(targets, 1)), (
-            "one ordinary inventory per accepted target"
-        )
+        _one_inventory(calls, targets)
     (repeated,) = (name for name, count in calls.items() if count == 2)
     changed = collections.Counter(seen["extra"]["listed"])
     original = collections.Counter(seen["default"]["listed"])

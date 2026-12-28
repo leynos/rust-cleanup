@@ -1,0 +1,35 @@
+{
+  "before": "0e2653d61e91c565aeed8b675df5b515e8d21dac",
+  "controls": {
+    "fixed_control_stuck_counter": {
+      "control_rejected": true,
+      "exit": 1,
+      "failed": 2
+    },
+    "old_control_stuck_counter": {
+      "accepted": false,
+      "exit": 0,
+      "meaning": "spurious acceptance demonstrates the old qualification gap",
+      "passed": 2
+    },
+    "restored_control": {
+      "exit": 0,
+      "passed": 4
+    }
+  },
+  "fixed_observer_blob": "55c8c497f44d304f10fe7aed16639d4173681296",
+  "fixed_test_blob": "065095d56d366b6777708363d398fa398bed8235",
+  "limits": [
+    "Two owned targets, both layout fixture grammars, dry run only.",
+    "No native Cargo, mutation, pressure recovery or race-freedom claim.",
+    "Counter and physical listing oracles are both required."
+  ],
+  "log_sha256": {
+    "fixed_control_stuck_counter": "a18125fadcc63affd4062d51f0f5eed24856d92345bb6acf59052d200dcb1201",
+    "old_control_stuck_counter": "cd777e8b5e68b0e2ee4c383976c36afb9749023142dfe04781e971df6d87bdad",
+    "restored_control": "a73e98c876a2d185dc513e3d04122f76099888b4304812b003579325644455d7"
+  },
+  "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+  "schema": 1,
+  "scope": "bounded source-only traversal-counter qualification"
+}
