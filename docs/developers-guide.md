@@ -552,10 +552,11 @@ Tests script the ports instead of patching module attributes.
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
   walk (`MAX_ENTRIES`), asks Git through `fallback_git.git_view`, finds
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
-  `incremental`), and returns the observation; `checker_for(store)` composes it
-  with a provenance store. Discovery applies the fallback only to the base
-  tokens in `cargo_layout.RECONSIDERABLE`, and never surveys a target the base
-  rule accepts.
+  `incremental`), and returns the observation. `checker_for` combines the store
+  with the required `on_normal_read` and `on_unread_record` callbacks.
+  Discovery applies the fallback only to the base tokens in
+  `cargo_layout.RECONSIDERABLE`, and never surveys a target the base rule
+  accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -634,9 +635,9 @@ what is kept (`artefact_kinds` holds the rules on a unit's own files) and
 records only candidates, and `GroupBudget` bounds them over a run. A budget
 serves one run, and its byte count is an estimate measured on CPython.
 `assemble` asks its mount lookup and walk result through the `MountLookup` and
-`WalkResult` protocols. Use `MountClass.preservation_reason` when planning and
-when checking the mount again. An explicit reason always vetoes removal.
-Without a reason, disabled and unavailable classes supply `atime-disabled` and
+`WalkResult` protocols. Planning and revalidation both use
+`MountClass.preservation_reason`. An explicit reason always vetoes removal. A
+disabled or unavailable mount without one supplies `atime-disabled` or
 `atime-unreadable` respectively. `unit_reason` judges `Member.nlink`, so
 whoever lists a group again must fill it. Its keyword `renewed`, which has no
 default, says whether the fallback survey had to read a record of the target
