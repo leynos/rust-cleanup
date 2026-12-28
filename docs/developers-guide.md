@@ -1221,6 +1221,15 @@ is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
 
+## Recording an interrupted sweep
+
+The sweep constructs its reclaimer after the planner so both use the same
+probe, registry and evidence sources. Keep the two reclaim calls inside
+`_reclaim_with_receipts`. Its finalizer records decisions even when an attempt
+raises. Only a normal return can advance to the filesystem outcome and mode
+persistence. Neither the constructor nor the receipt writer may start another
+inventory or retry a deletion.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
