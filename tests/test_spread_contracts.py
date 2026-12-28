@@ -14,6 +14,7 @@ import typing as typ
 import pytest
 
 from scripts import contract_report as report_reader
+from scripts import contract_source as contracts
 from scripts import spread_contracts as spread
 
 if typ.TYPE_CHECKING:
@@ -34,22 +35,22 @@ DOUBLE = ("CMOX_IPC_SOCKET", "CMOX_IPC_TIMEOUT")
 
 
 @pytest.fixture
-def harness(tmp_path: Path) -> report_reader.Harness:
+def harness(tmp_path: Path) -> contracts.Harness:
     """Write a harness of one required claim.
 
     Returns
     -------
-    report_reader.Harness
+    contracts.Harness
         The harness.
     """
     path = tmp_path / "solo.py"
     path.write_text(HARNESS, encoding="utf-8")
-    once = (report_reader.Expect.CONFIRMED,)
-    return report_reader.Harness(path, (report_reader.Target("one", once),))
+    once = (contracts.Expect.CONFIRMED,)
+    return contracts.Harness(path, (contracts.Target("one", once),))
 
 
 def _search(
-    cmd_mox: CmdMox, harness: report_reader.Harness, fails_at: int | None, said: str
+    cmd_mox: CmdMox, harness: contracts.Harness, fails_at: int | None, said: str
 ) -> tuple[list[int], int]:
     """Spread the claim against a double that fails at one size.
 
@@ -81,7 +82,7 @@ def _search(
 
 
 def test_every_size_is_searched(
-    cmd_mox: CmdMox, harness: report_reader.Harness, monkeypatch: pytest.MonkeyPatch
+    cmd_mox: CmdMox, harness: contracts.Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A claim qualifies after one search for each size and no fewer."""
     monkeypatch.setitem(os.environ, "CALLERS_OWN", "set")
@@ -105,7 +106,7 @@ def test_every_size_is_searched(
     ids=["gave up", "counterexample"],
 )
 def test_a_claim_stops_at_its_first_failure(
-    cmd_mox: CmdMox, harness: report_reader.Harness, said: str, expected: int
+    cmd_mox: CmdMox, harness: contracts.Harness, said: str, expected: int
 ) -> None:
     """No later size is tried, and the status says what kind of failure it was."""
     failing = spread.SIZES[3]
@@ -116,7 +117,28 @@ def test_a_claim_stops_at_its_first_failure(
     assert len(received) == 4, received
 
 
-def test_an_unknown_claim_is_refused(harness: report_reader.Harness) -> None:
+@pytest.mark.parametrize(
+    "content", [None, b"def broken(", b"\xff", b"def another(): pass"]
+)
+def test_a_broken_harness_cannot_qualify(
+    harness: contracts.Harness, content: bytes | None
+) -> None:
+    """A missing, malformed or undecodable source fails before a search."""
+    if content is None:
+        harness.path.unlink()
+    else:
+        harness.path.write_bytes(content)
+
+    outcome = spread.spread((harness,), None)
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    expected = (
+        "claim count" if content == b"def another(): pass" else "cannot read harness"
+    )
+    assert expected in outcome.lines[0], outcome.lines
+
+
+def test_an_unknown_claim_is_refused(harness: contracts.Harness) -> None:
     """A misspelt name must not pass for a claim that qualified."""
     outcome = spread.spread((harness,), ["solo.two"])
 
@@ -125,10 +147,10 @@ def test_an_unknown_claim_is_refused(harness: report_reader.Harness) -> None:
 
 @pytest.mark.parametrize("way", ["no claim named", "no required target"])
 def test_a_run_that_searched_nothing_is_not_verified(
-    harness: report_reader.Harness, capsys: pytest.CaptureFixture[str], way: str
+    harness: contracts.Harness, capsys: pytest.CaptureFixture[str], way: str
 ) -> None:
     """An empty choice must not exit as though every claim had qualified."""
-    optional = report_reader.Target("one", (report_reader.Expect.OPTIONAL,))
+    optional = contracts.Target("one", (contracts.Expect.OPTIONAL,))
     unrequired = dataclasses.replace(harness, targets=(optional,))
     named = way == "no claim named"
 
