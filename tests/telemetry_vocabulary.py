@@ -24,7 +24,8 @@ COUNTER_FIELDS = frozenset(
     "filesystems unknown_activity unidentified omitted roots retry_rounds "
     "uncertain_inspections retried_processes unsettled_processes "
     "protected_active_build protected_changed protected_lease_held "
-    "protected_lease_unknown protected_path_replaced".split()
+    "protected_lease_unknown protected_lease_custody_pending "
+    "protected_path_replaced".split()
 )
 # ruff: ignore[split-static-string] - a word list reads better here.
 TOKEN_FIELDS = frozenset("operation lifecycle outcome correlation mode".split())
