@@ -856,7 +856,8 @@ root keeps every legacy group of its profile, with that reason, and such a
 `build`, are affected only by it.
 
 A `.fingerprint`, `build`, `deps`, or `native` that directly holds one of the
-following is barred in the same way, as Cargo puts none there; a
+following marks is barred in the same way, as Cargo puts none there. A mark
+directly in `build/<package>` bars every per-unit group in that package. A
 `<target>/<triple>` with its `CACHEDIR.TAG` stays usable. A group is also kept
 whole when anything strictly inside one of its roots is named
 `.rustc_info.json` or `CACHEDIR.TAG`, or is a directory with the holding

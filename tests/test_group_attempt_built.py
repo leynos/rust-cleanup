@@ -10,6 +10,7 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs a copy of a system program.
 import time
 import typing as typ
+from pathlib import Path
 
 import pytest
 import relisting_support as planning
@@ -23,7 +24,6 @@ from rust_cleanup.group_attempt import Stops
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
 
@@ -166,11 +166,18 @@ def _while_running(
     tuple[PreservationReason | None, Stops]
         What the attempt gave.
     """
-    shutil.copy(shutil.which("sleep") or "/bin/sleep", program)
+    sleeper = shutil.which("sleep") or "/bin/sleep"
+    shutil.copy(sleeper, program)
     program.chmod(0o700)
-    with subprocess.Popen([program, "60"]) as process:  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed path.
+    # A multicall executable dispatches on argv[0]. Keep its applet name
+    # while the kernel sees the actual executable inside the build tree.
+    with subprocess.Popen([sleeper, "60"], executable=program) as process:  # ruff: ignore[subprocess-without-shell-equals-true] - execute the fixture copy.
         try:
-            return _attempt(group, reached)
+            link = Path(f"/proc/{process.pid}/exe")
+            assert link.samefile(program), "the copy is not running"
+            found = _attempt(group, reached)
+            assert process.poll() is None, "program exited during inspection"
+            return found
         finally:
             process.kill()
 
