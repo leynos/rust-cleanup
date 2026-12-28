@@ -500,7 +500,10 @@ Tests script the ports instead of patching module attributes.
   and repeated CLI commands. Initial loss requires an adapter that raises
   `OSError` on each call, including preview. Two synthetic mount points on the
   same device exercise independent budgets and state keys. Native mount
-  qualification requires separate witnesses.
+  qualification requires separate witnesses. Keep the sibling comparison in
+  `test_mixed_pressure_state.py` local to that fixture. Its `_check_sibling`
+  uses the only critical stage to identify one filesystem in bounded telemetry.
+  Other scenarios can have several filesystems in that mode.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
   its outcome stops: nothing, the profile, or the target, by Table 2 of the
   3.1.2 plan. Its `AttemptPorts` default to the production guard, second
