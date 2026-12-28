@@ -279,6 +279,18 @@ def _remove_link_group(
             raise _StoppedError(PreservationReason.REMOVAL_FAILED) from error
 
 
+def _remove_files(
+    checked: CheckedGroup, places: dict[str, _Place], completed: list[PurePosixPath]
+) -> None:
+    """Refuse shared fingerprints before any unlink, then remove outputs first."""
+    groups = _link_groups(checked)
+    _refuse_shared_fingerprint(checked, groups)
+    for names in groups:
+        if _is_fingerprint(checked, names[0]):
+            _require(holds=checked.held.current())
+        _remove_link_group(names, places, completed)
+
+
 def _remove_directories(
     checked: CheckedGroup,
     places: dict[str, _Place],
@@ -349,12 +361,7 @@ def remove_group(
         # A change above the members moves none of them, so it is asked here.
         _require(holds=barred_above(checked.held, checked.group).reason is None)
         places = _places(checked, opened)
-        groups = _link_groups(checked)
-        _refuse_shared_fingerprint(checked, groups)
-        for names in groups:
-            if _is_fingerprint(checked, names[0]):
-                _require(holds=checked.held.current())
-            _remove_link_group(names, places, completed)
+        _remove_files(checked, places, completed)
         _remove_directories(checked, places, completed)
     except _StoppedError as stopped:
         return stopped.reason

@@ -1181,6 +1181,17 @@ is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
 
+## Guarded removal stages
+
+Use `member_reason` when classifying an entire group. Its private kind check
+keeps refusal precedence across members, so a link takes priority even if the
+walk found another defect first. Inside `remove_group`, pass the same checked
+listing, held locations and mutable completion record to both stages. The file
+stage refuses shared fingerprints before any unlink. It checks each fingerprint
+lock again in the existing group order. Only then may the directory stage
+remove empty owned directories. Never call either stage independently of the
+outer guard and descriptor cleanup.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
