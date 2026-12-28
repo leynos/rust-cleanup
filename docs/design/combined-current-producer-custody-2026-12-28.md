@@ -60,6 +60,26 @@ and
 The receipt identifies adaptations and exact helper hashes. No wire, private
 pool or lifecycle convention changed.
 
+## Installed legacy compatibility repeat
+
+A separate fresh wheel from the same source passed all eleven established
+[compatibility cases](combined-current-producer-compatibility-2026-12-28.json).
+Its digest is
+`95eccba3ead742fdbaa9ebdeb008052e247e46545a10522e2bcd13b5f444ab82`; this is a
+distinct installed subject from the companion wheel above. The four old/new
+launcher combinations each preserve the leased target while actually removing a
+cold control, then remove the target after release. Seven strict, nested,
+mixed, incomplete, fallback, unsupported and old-negotiation cases refuse
+before the payload runs. The shared helper retains its original identity and
+marker assertions. Three wrong-pin controls precede the lane.
+
+The controller requires all eleven distinct case completions, eight installed
+removal decisions, four protected-lease decisions, seven refusals and no
+supervisor-worker event. It verifies the wheel again after the cases, archives
+it and removes the owned stage after identity checks. Every accepted case tree
+is absent. These direct Python payloads request no compiler grant; they are
+separate from the four supervised-writer cases and native Cargo qualification.
+
 ## Retirement and limits
 
 The producer's isolated Python 3.14 collector verified the source, runtime,

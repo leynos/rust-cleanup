@@ -698,3 +698,13 @@ wheel. M4r remains open for installed compatibility and actual Cargo rebuild
 acceptance. These four Python-writer whole-target cases do not satisfy native
 or live-group concurrency qualification. Only documentation and receipts change
 here.
+
+A separate fresh installed wheel at the same source/runtime passes the eleven
+legacy/negotiation cases: eight actual removals, four held-lease protections
+and seven explicit refusals, preceded by all three pin controls. Wheel
+verification repeats after the lane; exact archive, case and stage retirement
+are recorded in the compatibility receipt linked from the current combined
+custody guide. No compiler or transient supervisor was started by this lane.
+M4r's installed compatibility repeat is satisfied; its installed real-Cargo
+acceptance remains open. This receipt-only checkpoint preserves both wheel
+digests separately.
