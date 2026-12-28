@@ -1,0 +1,4171 @@
+{
+  "admission": "unmanaged-serial",
+  "admission_flags": [
+    "--offline",
+    "-j1",
+    "--message-format=json"
+  ],
+  "cargo": {
+    "1.100.1": {
+      "cargo": {
+        "commit": "3acc79c0c841844675bc53a605922dbfc441e750",
+        "sha256": "f5feea24962b670205ff7e8d9d465e4a2444f8e5b741beb063d3060d09c40f7f"
+      },
+      "rustc": {
+        "commit": "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+        "sha256": "4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df"
+      },
+      "rustdoc": {
+        "commit": "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+        "sha256": "0328c718cde614cfd697d164e09e4fd586aaecc9b34bf466dc5db6c9b8d57282"
+      }
+    },
+    "1.96.0": {
+      "cargo": {
+        "commit": "30a34c6821b57de0aaec83a901aca39f88f6778c",
+        "sha256": "f30f9fd1b1d0b8fd10dc33219eb4cd4bec3543f40e434ac71f5a03fd0359063f"
+      },
+      "rustc": {
+        "commit": "ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96",
+        "sha256": "ba4b837efb6612dfa8d941c5a72b8a50d1d03a0f36216743b173949aa8d9eb75"
+      },
+      "rustdoc": {
+        "commit": "ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96",
+        "sha256": "ead78a0e00004d88ef7a3209a20552ba805cc9cb7cde7b061093a1b2dfb037c0"
+      }
+    },
+    "1.97.1": {
+      "cargo": {
+        "commit": "c980f4866141969fab6254a680546a277789d6f0",
+        "sha256": "828980723df339d62434390e9fb8ef8831036583343ae2316b7ab5646b5c1953"
+      },
+      "rustc": {
+        "commit": "8bab26f4f68e0e26f0bb7960be334d5b520ea452",
+        "sha256": "d3a664c970a9fd8361b64194861bebc1ae37b9054e5ee3400dc1c9e691797eea"
+      },
+      "rustdoc": {
+        "commit": "8bab26f4f68e0e26f0bb7960be334d5b520ea452",
+        "sha256": "3b0c7aef20e0dfdfe2dd19ddb0b40d3b744f76318a44031813f501e1912934df"
+      }
+    },
+    "1.98.1": {
+      "cargo": {
+        "commit": "797e8a9bca276c1c9f9f738d2a20f484fa4eea9d",
+        "sha256": "da77c8b33849312255ccde3179198ada4c8deb370488d050286146b1d1b27e14"
+      },
+      "rustc": {
+        "commit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "sha256": "859254978c0a0402c32f949f6de0d99aee73be8d15f45aac00ae1448aac51e74"
+      },
+      "rustdoc": {
+        "commit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "sha256": "3ff7fed6d1064d8d75d24ae8beff9fe1d68031d3d819966481d22c3c9002b709"
+      }
+    },
+    "1.99.1": {
+      "cargo": {
+        "commit": "5f94df4789f005f9a352888e8355ffc645b7ed0e",
+        "sha256": "a670e02cfa39ac2e53f77a2d911ca1fc9e2c479b0603ec956625be1daf24e3af"
+      },
+      "rustc": {
+        "commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "sha256": "b53b780f77f952062f8ca8a3b70aef2390b1e45ad91939be94afdc9543026853"
+      },
+      "rustdoc": {
+        "commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "sha256": "832e53ca262db3d3fcaca659dc6e71f0f5a924a48adc580ee4278acac75f3e80"
+      }
+    }
+  },
+  "case_limits": {
+    "command_seconds": 120,
+    "critical_enter_percent": 100,
+    "minimum_free_bytes": 12884901888,
+    "normal_enter_percent": 99,
+    "outer_command_seconds": 115,
+    "seconds": 600,
+    "workers": 1
+  },
+  "check_entries": 17,
+  "cleaner_vectors": [
+    [
+      "rust-cleanup",
+      "--config",
+      "CONFIG",
+      "--verbose",
+      "--dry-run",
+      "--artefacts",
+      "PROJECT"
+    ],
+    [
+      "rust-cleanup",
+      "--config",
+      "CONFIG",
+      "--verbose",
+      "--no-artefacts",
+      "PROJECT"
+    ],
+    [
+      "rust-cleanup",
+      "--config",
+      "CONFIG",
+      "--verbose",
+      "--artefacts",
+      "PROJECT"
+    ]
+  ],
+  "dependencies": [
+    [
+      "Pygments",
+      "2.21.1"
+    ],
+    [
+      "attrs",
+      "26.1.0"
+    ],
+    [
+      "cyclopts",
+      "5.10.0"
+    ],
+    [
+      "docstring_parser",
+      "0.18.0"
+    ],
+    [
+      "markdown-it-py",
+      "4.4.0"
+    ],
+    [
+      "mdurl",
+      "0.1.2"
+    ],
+    [
+      "rich",
+      "15.0.0"
+    ],
+    [
+      "rich-rst",
+      "2.2.0"
+    ],
+    [
+      "rust-cleanup",
+      "0.1.0"
+    ]
+  ],
+  "detailed_receipt_sha256": "c1af5ed6e8869e6e880964a4a37f6e77a85b5c1582bf5c68ac3910e25724a1cc",
+  "harness": {
+    "tests/installed_stubs.py": "6b4f4109a088b0bd27f90abbd5d62376ef936e2e5298695f4315e12f0a3cdae0",
+    "tests/installed_support.py": "db6fe2414ff4bef1eb18d89f7f1e02f2e58dd1af1fd6a0ef298c6d280c0ef943",
+    "tests/installed_wheel.py": "cbb43d3e6de9d462648dca579e69d3595c51d1e6388f957ab3cc1ce976010533",
+    "tests/test_installed_cargo_cleanup.py": "87aeb59e8ac3ae54623170e9276a9ca41360b479cb2f5abd306c92258c998595",
+    "tests/test_installed_cargo_evidence.py": "db55ebc35f548917bad76a6ce4411b8d0ddb95b45c809a54a3b6894522773b77",
+    "tests/test_installed_cargo_port.py": "f082db78bead1fcafe672c1f73b11e283aaf198a2872b922c585955a25976d63",
+    "tests/test_installed_commands.py": "eb1863298aa5395a82cce7c0ba3f1062bce786db8a142ccb582f48f4da33bea4",
+    "tests/test_installed_contracts.py": "bcfc2633b935f19341e7d36a5e338f7ef9bbf1506ada7ab7c89ae45b3e8743ca",
+    "tests/test_installed_corpus.py": "d97c5799be1e3cdaa722bf23fe11656462e6ad4046aae6480e464bc4902c90d9",
+    "tests/test_installed_corpus_support.py": "016a0f1a805d52081a6657f4aef8c85022400b2657fe67dbeae6277427b19a57",
+    "tests/test_installed_files.py": "fc611fabd8ab132752bcdb869852f87c927b25b4b17294718e11f1ea1eb83e8c",
+    "tests/test_installed_recovery.py": "56da9a320591f59e70f54d23070cc4d3877e9cbe4d19f525ddd55b8ad13d2ebb",
+    "tests/test_installed_recovery_controls.py": "4c4c4f1e8ed5b4fe7ad97badfb2f56d8ff9f9f46b194a444c95c0d7fe0346abd"
+  },
+  "harness_manifest_sha256": "90d63f15d994a0db041c254b91fb60b12631fc7a4dfb0ba552a9ed5e172b3b67",
+  "installed_commands": 105,
+  "installed_corpus": [
+    {
+      "entries": 8,
+      "name": "legacy-names",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "age-limit",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "one-hash-two-fingerprints",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "orphans",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "empty-fingerprint",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "rewritten-unread",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "custom-and-triple-profiles",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 0,
+      "name": "nested-target-root",
+      "roots": [],
+      "status": 0
+    },
+    {
+      "entries": 6,
+      "name": "per-unit-names",
+      "roots": [
+        "debug/build/probe/850868ef81ac941c"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 6,
+      "name": "one-hash-two-profiles",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": "legacy-containers",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/build/probe-4ee1367aad25fba0",
+        "debug/native/probe-4ee1367aad25fba0"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 6,
+      "name": "mixed-profile",
+      "roots": [
+        "debug/build/probe/850868ef81ac941c"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": ".cargo-build-lock",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": ".cargo-lock",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": "unlisted",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": "unsupported",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": "busy",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    },
+    {
+      "entries": 8,
+      "name": "collision",
+      "roots": [
+        "debug/.fingerprint/probe-4ee1367aad25fba0",
+        "debug/deps/libprobe-4ee1367aad25fba0.rlib",
+        "debug/deps/libprobe-4ee1367aad25fba0.rmeta",
+        "debug/deps/probe-4ee1367aad25fba0.d"
+      ],
+      "status": 0
+    }
+  ],
+  "interpreter_sha256": "340a561270dc31d791a4922adf3a112da5c425379a3e080c1946047d3eb89638",
+  "matrix": [
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.28785876800247934,
+        0.2925973180026631,
+        0.3285948839984485
+      ],
+      "commands": 12,
+      "dep_info_sha256": {
+        "examples/demo.d": "92b32989d0e55281bfd3b2d731fec6254891d96ce78094fedf63b14909faf98d",
+        "libfixed.d": "929716dbe32302bb5b6b57988f8e9a545cb92cfa90145fa74b42cdf7df99a1df",
+        "libprobe.d": "c2573cbee1cdf062a79767ce0ba86e92cc483cc167d9b485c13040b69491015b",
+        "libshared.d": "7aaf8f05330ddf943911b54c3c633d600ff8fbd2594565904a88c8e950eafb0f",
+        "probe.d": "c11f5efd92d815128b2452d198e8031419ba916187c07e5b08171edd0060d577"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005592816656868,
+          "unit": "probe-cfb5363febbbacfd"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437592817896077,
+          "unit": "fixed-6d31b6a58f7ddf0d"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437592818810761,
+          "unit": "probe-21cc14f169159a73"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437592819883820,
+          "unit": "probe-3cd31be45b866e0f"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005592820980814,
+          "unit": "probe-e965330997433f89"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "per-unit",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "debug/build/probe/e965330997433f89",
+      "pre_clean": {
+        "debug/build/probe/cfb5363febbbacfd/out/gen.rs": [
+          2097,
+          670457037,
+          20,
+          1798437589763879818,
+          1
+        ],
+        "debug/build/probe/e965330997433f89": [
+          2097,
+          4977912745,
+          48,
+          1798005592820980814,
+          4
+        ],
+        "debug/build/probe/e965330997433f89/fingerprint": [
+          2097,
+          4370249916,
+          139,
+          1798005592820980814,
+          2
+        ],
+        "debug/build/probe/e965330997433f89/fingerprint/dep-lib-probe": [
+          2097,
+          4386593580,
+          81,
+          1798005592820980814,
+          1
+        ],
+        "debug/build/probe/e965330997433f89/fingerprint/invoked.timestamp": [
+          2097,
+          4370249918,
+          48,
+          1798005592820980814,
+          1
+        ],
+        "debug/build/probe/e965330997433f89/fingerprint/lib-probe": [
+          2097,
+          4386593582,
+          16,
+          1798005592820980814,
+          1
+        ],
+        "debug/build/probe/e965330997433f89/fingerprint/lib-probe.json": [
+          2097,
+          4386593583,
+          481,
+          1798005592820980814,
+          1
+        ],
+        "debug/build/probe/e965330997433f89/fingerprint/output-lib-probe": [
+          2097,
+          4370249919,
+          85,
+          1798005592820980814,
+          1
+        ],
+        "debug/build/probe/e965330997433f89/out": [
+          2097,
+          5413191290,
+          131,
+          1798005592820980814,
+          2
+        ],
+        "debug/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rlib": [
+          2097,
+          3915673203,
+          7124,
+          1798437590027879787,
+          2
+        ],
+        "debug/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rmeta": [
+          2097,
+          2756803694,
+          3024,
+          1798437590015879789,
+          2
+        ],
+        "debug/build/probe/e965330997433f89/out/probe-e965330997433f89.d": [
+          2097,
+          5413191295,
+          1499,
+          1798437590007879789,
+          1
+        ],
+        "debug/examples/demo": [
+          2097,
+          79514851,
+          4492760,
+          1798437590515879732,
+          2
+        ],
+        "debug/libfixed.a": [
+          2097,
+          5937025892,
+          23632632,
+          1798437591303879641,
+          2
+        ],
+        "debug/libprobe.rlib": [
+          2097,
+          3915673203,
+          7124,
+          1798437590027879787,
+          2
+        ],
+        "debug/libshared.so": [
+          2097,
+          79514863,
+          4460336,
+          1798437591539879615,
+          2
+        ],
+        "debug/probe": [
+          2097,
+          2756803703,
+          4504408,
+          1798437590651879715,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "debug",
+      "removed": [
+        "debug/build/probe/e965330997433f89",
+        "debug/build/probe/e965330997433f89/fingerprint",
+        "debug/build/probe/e965330997433f89/fingerprint/dep-lib-probe",
+        "debug/build/probe/e965330997433f89/fingerprint/invoked.timestamp",
+        "debug/build/probe/e965330997433f89/fingerprint/lib-probe",
+        "debug/build/probe/e965330997433f89/fingerprint/lib-probe.json",
+        "debug/build/probe/e965330997433f89/fingerprint/output-lib-probe",
+        "debug/build/probe/e965330997433f89/out",
+        "debug/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rlib",
+        "debug/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rmeta",
+        "debug/build/probe/e965330997433f89/out/probe-e965330997433f89.d"
+      ],
+      "retained_products": [
+        "debug/build/probe/cfb5363febbbacfd/out/gen.rs",
+        "debug/examples/demo",
+        "debug/libfixed.a",
+        "debug/libprobe.rlib",
+        "debug/libshared.so",
+        "debug/probe"
+      ],
+      "retained_sha256": {
+        "debug/build/probe/cfb5363febbbacfd/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "debug/examples/demo": "d7e692815757ee0b2aed3c04a718f61b10c4d7e223d18523898d46a463703757",
+        "debug/libfixed.a": "14aed94c0b784817cf98e6ddec290c692d841256f1a16bf7bf949377c263491a",
+        "debug/libprobe.rlib": "00fae34a4a28d61a2c455ed2ab31d1d0e959441a01e2f685d2e25e61b6c37ff1",
+        "debug/libshared.so": "fbd2a921835f380209ea96b52c1c2dd8606c249dd3467edab652e262524a48e3",
+        "debug/probe": "bbc64f13f1ac3cc571e26b59b9910b5e83932d4bb5e8c7f0b9da6124e84f0c9f"
+      },
+      "sampled_high_bytes": 95739904,
+      "seconds": 9.0473,
+      "sequence": "sequence-1",
+      "teardown": true,
+      "vector": "host",
+      "version": "1.100.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2706079879972094,
+        0.2681771799980197,
+        0.34654012200189754
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "51b989e96ebd76fefb4963a84ee4a8b246bf27132b7ea6cdf0d6b589f3bcca11",
+        "libfixed.d": "7fae9f74ae336dcd96a2f9ec2f4969d9ab2daafde378f87a9fa03ee169ed6ff1",
+        "libprobe.d": "5cd292425c17e35b58fd3776b21991bf81ac75dd361f6102c5b37f420063210c",
+        "libshared.d": "ef714f7241bcb97b46c82ca4e478f55ada20487121035c15194082a89bb1d345",
+        "probe.d": "9b0943e8783c277e338b9ecc5c9e85caa1e8085849e3072e4f1369f589de6faa"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005603763484452,
+          "unit": "probe-b6b5dffa6d523748"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437603765057248,
+          "unit": "fixed-d78ad8e8ceb94053"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437603766365526,
+          "unit": "probe-3ab492af9938226d"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437603767588806,
+          "unit": "probe-73d6d9f7414fd5dc"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005603768571708,
+          "unit": "probe-c2bf2cd54d3a9f5e"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "debug/.fingerprint/probe-c2bf2cd54d3a9f5e",
+      "pre_clean": {
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e": [
+          2097,
+          1697910342,
+          91,
+          1798005603768571708,
+          2
+        ],
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/dep-lib-probe": [
+          2097,
+          1697910344,
+          81,
+          1798005603768571708,
+          1
+        ],
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/invoked.timestamp": [
+          2097,
+          1697910343,
+          48,
+          1798005603768571708,
+          1
+        ],
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe": [
+          2097,
+          1697910345,
+          16,
+          1798005603768571708,
+          1
+        ],
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe.json": [
+          2097,
+          1697910346,
+          470,
+          1798005603768571708,
+          1
+        ],
+        "debug/build/probe-b6b5dffa6d523748/out/gen.rs": [
+          2097,
+          670457044,
+          20,
+          1798437600711878566,
+          1
+        ],
+        "debug/deps/libprobe-c2bf2cd54d3a9f5e.rlib": [
+          2097,
+          1179545649,
+          6390,
+          1798437600963878535,
+          2
+        ],
+        "debug/deps/libprobe-c2bf2cd54d3a9f5e.rmeta": [
+          2097,
+          73654039,
+          2983,
+          1798437600955878537,
+          2
+        ],
+        "debug/deps/probe-c2bf2cd54d3a9f5e.d": [
+          2097,
+          1179545645,
+          1415,
+          1798437600951878537,
+          1
+        ],
+        "debug/examples/demo": [
+          2097,
+          670457054,
+          4337176,
+          1798437601299878497,
+          2
+        ],
+        "debug/libfixed.a": [
+          2097,
+          5937025903,
+          21929942,
+          1798437602335878373,
+          2
+        ],
+        "debug/libprobe.rlib": [
+          2097,
+          1179545649,
+          6390,
+          1798437600963878535,
+          2
+        ],
+        "debug/libshared.so": [
+          2097,
+          1188790800,
+          4294680,
+          1798437602111878399,
+          2
+        ],
+        "debug/probe": [
+          2097,
+          1188790705,
+          4348488,
+          1798437601787878438,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "debug",
+      "removed": [
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e",
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/dep-lib-probe",
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/invoked.timestamp",
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe",
+        "debug/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe.json",
+        "debug/deps/libprobe-c2bf2cd54d3a9f5e.rlib",
+        "debug/deps/libprobe-c2bf2cd54d3a9f5e.rmeta",
+        "debug/deps/probe-c2bf2cd54d3a9f5e.d"
+      ],
+      "retained_products": [
+        "debug/build/probe-b6b5dffa6d523748/out/gen.rs",
+        "debug/examples/demo",
+        "debug/libfixed.a",
+        "debug/libprobe.rlib",
+        "debug/libshared.so",
+        "debug/probe"
+      ],
+      "retained_sha256": {
+        "debug/build/probe-b6b5dffa6d523748/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "debug/examples/demo": "a0eb5e948f26b9adbd864c50f1bbd72e3395ec3cf6853284231d71aeb6d0b572",
+        "debug/libfixed.a": "35469d642df065802ada2f242c36dd38e0493bb3e857ccf24af83e7ecbe99a29",
+        "debug/libprobe.rlib": "9bc2c367bc9c36b35eddbc229da89de9118c10962323a60941ea48f521f85f0d",
+        "debug/libshared.so": "61d2148c27efad9a3e62d46b3eb5c8e9ada0b337efda0847b27ca561ee29bf81",
+        "debug/probe": "1ca101ba34a6af1f4f5e55331e8a8635982a404ebb9d5f094e611774b316417e"
+      },
+      "sampled_high_bytes": 92602368,
+      "seconds": 6.5928,
+      "sequence": "sequence-2",
+      "teardown": true,
+      "vector": "host",
+      "version": "1.96.0"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.29468062999876565,
+        0.3243179800010694,
+        0.44110381599966786
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "9bb1ffc902d6dd3506093ae661f21d832e8e4a2d9591a6b991ffb6d6d2cd5318",
+        "libfixed.d": "b6cf4629691c7f83252b5094da052918ef4d3b3aee5e63621e9a7ca8cace3a25",
+        "libprobe.d": "bafbab4209ee47494a5f2bcad9dbba0fadf740ee9fe8849a935eb7a9c7be5468",
+        "libshared.d": "9173f27c15f23f188d919b42d9fe4f55cc05e29780c7033558b5070cf21af818",
+        "probe.d": "938e06060ee4f644010829f5c672ef53643f0e2e52a2312895e585756de635e5"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005610956306745,
+          "unit": "probe-650a0421cf36b436"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437610957495540,
+          "unit": "fixed-23c45851444a513b"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437610958691859,
+          "unit": "probe-2befcc08b7d8eb56"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437610959975852,
+          "unit": "probe-2db813e685aa5fa1"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005610960918789,
+          "unit": "probe-c5dbdc72f118ddf2"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "debug/.fingerprint/probe-c5dbdc72f118ddf2",
+      "pre_clean": {
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2": [
+          2097,
+          5924630768,
+          111,
+          1798005610960918789,
+          2
+        ],
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/dep-lib-probe": [
+          2097,
+          5926909114,
+          81,
+          1798005610960918789,
+          1
+        ],
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/invoked.timestamp": [
+          2097,
+          5924630769,
+          48,
+          1798005610960918789,
+          1
+        ],
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe": [
+          2097,
+          5928335609,
+          16,
+          1798005610960918789,
+          1
+        ],
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe.json": [
+          2097,
+          5928844974,
+          472,
+          1798005610960918789,
+          1
+        ],
+        "debug/build/probe-650a0421cf36b436/out/gen.rs": [
+          2097,
+          4977912749,
+          20,
+          1798437607531877753,
+          1
+        ],
+        "debug/deps/libprobe-c5dbdc72f118ddf2.rlib": [
+          2097,
+          5413230449,
+          7084,
+          1798437607867877713,
+          2
+        ],
+        "debug/deps/libprobe-c5dbdc72f118ddf2.rmeta": [
+          2097,
+          4386593582,
+          2989,
+          1798437607855877716,
+          2
+        ],
+        "debug/deps/probe-c5dbdc72f118ddf2.d": [
+          2097,
+          5413230445,
+          1415,
+          1798437607851877716,
+          1
+        ],
+        "debug/examples/demo": [
+          2097,
+          4977912757,
+          4354448,
+          1798437608011877697,
+          2
+        ],
+        "debug/libfixed.a": [
+          2097,
+          79514854,
+          21983246,
+          1798437609639877507,
+          2
+        ],
+        "debug/libprobe.rlib": [
+          2097,
+          5413230449,
+          7084,
+          1798437607867877713,
+          2
+        ],
+        "debug/libshared.so": [
+          2097,
+          5467776047,
+          4312608,
+          1798437609395877534,
+          2
+        ],
+        "debug/probe": [
+          2097,
+          5455560871,
+          4365912,
+          1798437608327877659,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "debug",
+      "removed": [
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2",
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/dep-lib-probe",
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/invoked.timestamp",
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe",
+        "debug/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe.json",
+        "debug/deps/libprobe-c5dbdc72f118ddf2.rlib",
+        "debug/deps/libprobe-c5dbdc72f118ddf2.rmeta",
+        "debug/deps/probe-c5dbdc72f118ddf2.d"
+      ],
+      "retained_products": [
+        "debug/build/probe-650a0421cf36b436/out/gen.rs",
+        "debug/examples/demo",
+        "debug/libfixed.a",
+        "debug/libprobe.rlib",
+        "debug/libshared.so",
+        "debug/probe"
+      ],
+      "retained_sha256": {
+        "debug/build/probe-650a0421cf36b436/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "debug/examples/demo": "2f01dfefcd7b27e3ba941d6f244b83ddc6e5edc2acc6f7759ac19a45170881b9",
+        "debug/libfixed.a": "87afea2318403566539cc258effbb6e56ef561e85c2237336df5817012f4a769",
+        "debug/libprobe.rlib": "130f3d18c1d56b0590bc97acef03ddb9daf777a34df6b33b08faa0a552da7547",
+        "debug/libshared.so": "7b4367ad618027d6c94b812267fb47c544fcebd3ebad5f72f226ee945571c355",
+        "debug/probe": "d04894aa18fa83af320c31d74666ece3a14a2b6a87caa44eabfd9e5718e3428e"
+      },
+      "sampled_high_bytes": 93310976,
+      "seconds": 7.3909,
+      "sequence": "sequence-2",
+      "teardown": true,
+      "vector": "host",
+      "version": "1.97.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.3505540389996895,
+        0.29401801399944816,
+        0.33158956300030695
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "5f161a0be1c84f2e6ac11e7845573cdf38e944f6cf8ae7e32b35d0d4703ab111",
+        "libfixed.d": "98c857d4aadd919eb686114f2924444f71f4b0fdd632942485a56a17e16d04d0",
+        "libprobe.d": "3f2d6e5aafb0241f95ab600f4d8a3dcd754282fffa7044c07705b506fb22703e",
+        "libshared.d": "91b5265e499e3ee1bc98a2fb0c464686ee969c11be52f6cd3caeb7766155a30d",
+        "probe.d": "2415efa774b2e7bd3ea1f98db34586680b978a2db5580960c35a520ec339145b"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005617913073935,
+          "unit": "probe-3f60cfb55d5c1121"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437617914320388,
+          "unit": "fixed-fd54cbbc24c11aa1"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437617915552725,
+          "unit": "probe-4f564d287cd1f970"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437617916807894,
+          "unit": "probe-78b16fad460d5b4d"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005617917763154,
+          "unit": "probe-95daf660771c6fc7"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "debug/.fingerprint/probe-95daf660771c6fc7",
+      "pre_clean": {
+        "debug/.fingerprint/probe-95daf660771c6fc7": [
+          2097,
+          3314404741,
+          91,
+          1798005617917763154,
+          2
+        ],
+        "debug/.fingerprint/probe-95daf660771c6fc7/dep-lib-probe": [
+          2097,
+          3314404744,
+          81,
+          1798005617917763154,
+          1
+        ],
+        "debug/.fingerprint/probe-95daf660771c6fc7/invoked.timestamp": [
+          2097,
+          3314404743,
+          48,
+          1798005617917763154,
+          1
+        ],
+        "debug/.fingerprint/probe-95daf660771c6fc7/lib-probe": [
+          2097,
+          3314404747,
+          16,
+          1798005617917763154,
+          1
+        ],
+        "debug/.fingerprint/probe-95daf660771c6fc7/lib-probe.json": [
+          2097,
+          3314404749,
+          469,
+          1798005617917763154,
+          1
+        ],
+        "debug/build/probe-3f60cfb55d5c1121/out/gen.rs": [
+          2097,
+          2236000975,
+          20,
+          1798437614827876926,
+          1
+        ],
+        "debug/deps/libprobe-95daf660771c6fc7.rlib": [
+          2097,
+          2756804866,
+          7084,
+          1798437615059876900,
+          2
+        ],
+        "debug/deps/libprobe-95daf660771c6fc7.rmeta": [
+          2097,
+          1697910353,
+          2988,
+          1798437615055876900,
+          2
+        ],
+        "debug/deps/probe-95daf660771c6fc7.d": [
+          2097,
+          2756803708,
+          1415,
+          1798437615051876900,
+          1
+        ],
+        "debug/examples/demo": [
+          2097,
+          2236000985,
+          4505904,
+          1798437615667876832,
+          2
+        ],
+        "debug/libfixed.a": [
+          2097,
+          5413230427,
+          22619448,
+          1798437616319876758,
+          2
+        ],
+        "debug/libprobe.rlib": [
+          2097,
+          2756804866,
+          7084,
+          1798437615059876900,
+          2
+        ],
+        "debug/libshared.so": [
+          2097,
+          2757226527,
+          4464168,
+          1798437616563876732,
+          2
+        ],
+        "debug/probe": [
+          2097,
+          2757223466,
+          4517472,
+          1798437615535876847,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "debug",
+      "removed": [
+        "debug/.fingerprint/probe-95daf660771c6fc7",
+        "debug/.fingerprint/probe-95daf660771c6fc7/dep-lib-probe",
+        "debug/.fingerprint/probe-95daf660771c6fc7/invoked.timestamp",
+        "debug/.fingerprint/probe-95daf660771c6fc7/lib-probe",
+        "debug/.fingerprint/probe-95daf660771c6fc7/lib-probe.json",
+        "debug/deps/libprobe-95daf660771c6fc7.rlib",
+        "debug/deps/libprobe-95daf660771c6fc7.rmeta",
+        "debug/deps/probe-95daf660771c6fc7.d"
+      ],
+      "retained_products": [
+        "debug/build/probe-3f60cfb55d5c1121/out/gen.rs",
+        "debug/examples/demo",
+        "debug/libfixed.a",
+        "debug/libprobe.rlib",
+        "debug/libshared.so",
+        "debug/probe"
+      ],
+      "retained_sha256": {
+        "debug/build/probe-3f60cfb55d5c1121/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "debug/examples/demo": "c0de8df2dd9fdf4c84b3cfb6737440c4d3e8252d4b301986076ee7ddad7e2742",
+        "debug/libfixed.a": "fd031b912dd27c297e3317f2aa2bfa74f692bcb685d9bc8c4ddba8d3a062bbb6",
+        "debug/libprobe.rlib": "e332ab2a05548d32ed4f386366ef02efd5cd35173610a6841cbb1bf300b1eab4",
+        "debug/libshared.so": "3c22d0302fa417ea1b21566e295c2bcaf40f16e870f612115dcd7c354bd41117",
+        "debug/probe": "99f96bb89adfa1164108e2a5e93a813b7ae7107a31788a02a2ca4897b38beb0f"
+      },
+      "sampled_high_bytes": 99098624,
+      "seconds": 6.823,
+      "sequence": "sequence-2",
+      "teardown": true,
+      "vector": "host",
+      "version": "1.98.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.26968800100075896,
+        0.27374223800143227,
+        0.32877846200062777
+      ],
+      "commands": 12,
+      "dep_info_sha256": {
+        "examples/demo.d": "bce5661f5088f3cd94528a8212a8ca7b3bd3328a6ad947f3902a87230117f1da",
+        "libfixed.d": "30325d94ffd27256350287238090012a6c966fbb5be9d3aa442d09c4bf3c9721",
+        "libprobe.d": "530e02853bcec302ff3d8d51a3b8b84f85354cb5f765ce5316a167a69c6c2e18",
+        "libshared.d": "216902ff35678badfae15dbda4352263fc15dcc36dfb1700930cd5c59ad90d60",
+        "probe.d": "871d82421e8ba6bf9ebf0d1d2de422c3c2fda3ee2b18ca418d11e6d21e3352be"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005624540657251,
+          "unit": "probe-3b3c698914a6d295"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437624541870673,
+          "unit": "fixed-aa28045ceb071f11"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437624542998314,
+          "unit": "probe-33967b34151b9c57"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437624544255557,
+          "unit": "probe-517acde4622d7c08"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005624545146948,
+          "unit": "probe-03d8f25ef17dafb0"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "debug/.fingerprint/probe-03d8f25ef17dafb0",
+      "pre_clean": {
+        "debug/.fingerprint/probe-03d8f25ef17dafb0": [
+          2097,
+          1179545611,
+          91,
+          1798005624545146948,
+          2
+        ],
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/dep-lib-probe": [
+          2097,
+          1179545613,
+          81,
+          1798005624545146948,
+          1
+        ],
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/invoked.timestamp": [
+          2097,
+          1179545612,
+          48,
+          1798005624545146948,
+          1
+        ],
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/lib-probe": [
+          2097,
+          1179545614,
+          16,
+          1798005624545146948,
+          1
+        ],
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/lib-probe.json": [
+          2097,
+          1179545615,
+          472,
+          1798005624545146948,
+          1
+        ],
+        "debug/build/probe-3b3c698914a6d295/out/gen.rs": [
+          2097,
+          73654037,
+          20,
+          1798437621595876154,
+          1
+        ],
+        "debug/deps/libprobe-03d8f25ef17dafb0.rlib": [
+          2097,
+          670457069,
+          7100,
+          1798437621823876128,
+          2
+        ],
+        "debug/deps/libprobe-03d8f25ef17dafb0.rmeta": [
+          2097,
+          5937025863,
+          3002,
+          1798437621815876130,
+          2
+        ],
+        "debug/deps/probe-03d8f25ef17dafb0.d": [
+          2097,
+          670457065,
+          1415,
+          1798437621811876130,
+          1
+        ],
+        "debug/examples/demo": [
+          2097,
+          79514860,
+          4537768,
+          1798437621939876116,
+          2
+        ],
+        "debug/libfixed.a": [
+          2097,
+          5454762075,
+          23336640,
+          1798437623167875974,
+          2
+        ],
+        "debug/libprobe.rlib": [
+          2097,
+          670457069,
+          7100,
+          1798437621823876128,
+          2
+        ],
+        "debug/libshared.so": [
+          2097,
+          670457620,
+          4504200,
+          1798437623075875985,
+          2
+        ],
+        "debug/probe": [
+          2097,
+          670457241,
+          4549504,
+          1798437622407876061,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "debug",
+      "removed": [
+        "debug/.fingerprint/probe-03d8f25ef17dafb0",
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/dep-lib-probe",
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/invoked.timestamp",
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/lib-probe",
+        "debug/.fingerprint/probe-03d8f25ef17dafb0/lib-probe.json",
+        "debug/deps/libprobe-03d8f25ef17dafb0.rlib",
+        "debug/deps/libprobe-03d8f25ef17dafb0.rmeta",
+        "debug/deps/probe-03d8f25ef17dafb0.d"
+      ],
+      "retained_products": [
+        "debug/build/probe-3b3c698914a6d295/out/gen.rs",
+        "debug/examples/demo",
+        "debug/libfixed.a",
+        "debug/libprobe.rlib",
+        "debug/libshared.so",
+        "debug/probe"
+      ],
+      "retained_sha256": {
+        "debug/build/probe-3b3c698914a6d295/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "debug/examples/demo": "a60159a14021d50a6aea970dda525645e99394f29b792f28fdd787249545f542",
+        "debug/libfixed.a": "d46a9277a8308d4ff68d5346ff566194dba8ec93723c29dc21b67ae4548e3932",
+        "debug/libprobe.rlib": "b6e106010e38fc4ee99d40a8afa2c2511517faea2ce0679192e0bf924b847478",
+        "debug/libshared.so": "2352ca3a61748327b38ff5004fd690f26452b31436f9f88a3ecc103a53483e14",
+        "debug/probe": "28aacfd35deef2769d6d0d918ce95726451fb6b25c9282d97cb32c09fbb6316b"
+      },
+      "sampled_high_bytes": 96288768,
+      "seconds": 8.9749,
+      "sequence": "sequence-1",
+      "teardown": true,
+      "vector": "host",
+      "version": "1.99.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2909348490029515,
+        0.3241748420005024,
+        0.37093580000146176
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "3c108d3d2df6a2d398854f4cab3ac7988ea3f5bcf63e8b4160167d5e3052440b",
+        "libfixed.d": "825b6ceebd345a3ff08382497926304bc37df24cfde6074c9f314bb3ac65ca97",
+        "libprobe.d": "404b674b78a7c83167b3330a7ba29753774a366186e8e3f8ccd810c4b1a72e68",
+        "libshared.d": "2fe544c6f7cb6df75b1fc0224059e8438a1e859e59e9ff92355a28c86cd3f086",
+        "probe.d": "e4b366dffc60b751aa96ccc7d1e61bf0d8ab560a1c78e4789d8dc53fbeaff904"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005633996630992,
+          "unit": "probe-b6b5dffa6d523748"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437633997769233,
+          "unit": "fixed-d78ad8e8ceb94053"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437633998802359,
+          "unit": "probe-3ab492af9938226d"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437633999881900,
+          "unit": "probe-73d6d9f7414fd5dc"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005634000956553,
+          "unit": "probe-c2bf2cd54d3a9f5e"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e",
+      "pre_clean": {
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e": [
+          2097,
+          2756803627,
+          91,
+          1798005634000956553,
+          2
+        ],
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/dep-lib-probe": [
+          2097,
+          2756803647,
+          86,
+          1798005634000956553,
+          1
+        ],
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/invoked.timestamp": [
+          2097,
+          2756803646,
+          48,
+          1798005634000956553,
+          1
+        ],
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe": [
+          2097,
+          2756803648,
+          16,
+          1798005634000956553,
+          1
+        ],
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe.json": [
+          2097,
+          2756803652,
+          476,
+          1798005634000956553,
+          1
+        ],
+        "acceptance/build/probe-b6b5dffa6d523748/out/gen.rs": [
+          2097,
+          1697910351,
+          20,
+          1798437630611875125,
+          1
+        ],
+        "acceptance/deps/libprobe-c2bf2cd54d3a9f5e.rlib": [
+          2097,
+          2236001023,
+          6406,
+          1798437630911875090,
+          2
+        ],
+        "acceptance/deps/libprobe-c2bf2cd54d3a9f5e.rmeta": [
+          2097,
+          1179545624,
+          2993,
+          1798437630903875092,
+          2
+        ],
+        "acceptance/deps/probe-c2bf2cd54d3a9f5e.d": [
+          2097,
+          2236001019,
+          1455,
+          1798437630895875092,
+          1
+        ],
+        "acceptance/examples/demo": [
+          2097,
+          1697910363,
+          4337176,
+          1798437631191875059,
+          2
+        ],
+        "acceptance/libfixed.a": [
+          2097,
+          4386593599,
+          21929942,
+          1798437632387874923,
+          2
+        ],
+        "acceptance/libprobe.rlib": [
+          2097,
+          2236001023,
+          6406,
+          1798437630911875090,
+          2
+        ],
+        "acceptance/libshared.so": [
+          2097,
+          2236378276,
+          4294680,
+          1798437632631874895,
+          2
+        ],
+        "acceptance/probe": [
+          2097,
+          2236001117,
+          4348488,
+          1798437631059875073,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "acceptance",
+      "removed": [
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e",
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/dep-lib-probe",
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/invoked.timestamp",
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe",
+        "acceptance/.fingerprint/probe-c2bf2cd54d3a9f5e/lib-probe.json",
+        "acceptance/deps/libprobe-c2bf2cd54d3a9f5e.rlib",
+        "acceptance/deps/libprobe-c2bf2cd54d3a9f5e.rmeta",
+        "acceptance/deps/probe-c2bf2cd54d3a9f5e.d"
+      ],
+      "retained_products": [
+        "acceptance/build/probe-b6b5dffa6d523748/out/gen.rs",
+        "acceptance/examples/demo",
+        "acceptance/libfixed.a",
+        "acceptance/libprobe.rlib",
+        "acceptance/libshared.so",
+        "acceptance/probe"
+      ],
+      "retained_sha256": {
+        "acceptance/build/probe-b6b5dffa6d523748/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "acceptance/examples/demo": "ba1d23a20fc51d7b6279981c2528a86203a2fd87d7d38182d16dab68e7790681",
+        "acceptance/libfixed.a": "ce255079eacdec7917baa511528913865770e6ec50b8ccaee0cf2c86128ad7f7",
+        "acceptance/libprobe.rlib": "87b90abe4283e95ea0a87148dc2594a8d212d50ab167de6a0941b27a92b69474",
+        "acceptance/libshared.so": "64cf8c27b46632163faad87b274a7b380a8bdbce16c8ecf6b1040d35abd6c15d",
+        "acceptance/probe": "2f34dbf284fe46cf36666650d8d1c8258f9fe7b18695c51dcddd461f9598ef65"
+      },
+      "sampled_high_bytes": 92610560,
+      "seconds": 7.069,
+      "sequence": "sequence-3",
+      "teardown": true,
+      "vector": "custom",
+      "version": "1.96.0"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.28132321999873966,
+        0.3047320279983978,
+        0.33160361500267754
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "53cad0e7b1b233e2e009de05249d0602df9e45b7814d8effefa752c3c47a998a",
+        "libfixed.d": "b57d55a117e98b79ea4dbceb0d00fb1f6a89889e92dfadb1bcc133109c24595c",
+        "libprobe.d": "8e2ecd1e4c9c21146f792de90002a4c306b40806f7273ad74c988dd6ca61d534",
+        "libshared.d": "cbf39f4ea88ba9a72e50859b7a578e3049b656d9fa6c165add2e8e2bff943ed5",
+        "probe.d": "4259b410df49d5dda45916e5add4ff359aeebe1e7c01a29510019a0fa906a53a"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005640714866393,
+          "unit": "probe-650a0421cf36b436"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437640716056200,
+          "unit": "fixed-23c45851444a513b"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437640717081150,
+          "unit": "probe-2befcc08b7d8eb56"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437640718134583,
+          "unit": "probe-2db813e685aa5fa1"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005640719103218,
+          "unit": "probe-c5dbdc72f118ddf2"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "acceptance/.fingerprint/probe-c5dbdc72f118ddf2",
+      "pre_clean": {
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2": [
+          2097,
+          73654029,
+          91,
+          1798005640719103218,
+          2
+        ],
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/dep-lib-probe": [
+          2097,
+          73654031,
+          86,
+          1798005640719103218,
+          1
+        ],
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/invoked.timestamp": [
+          2097,
+          73654030,
+          48,
+          1798005640719103218,
+          1
+        ],
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe": [
+          2097,
+          73654032,
+          16,
+          1798005640719103218,
+          1
+        ],
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe.json": [
+          2097,
+          73654034,
+          476,
+          1798005640719103218,
+          1
+        ],
+        "acceptance/build/probe-650a0421cf36b436/out/gen.rs": [
+          2097,
+          5413191295,
+          20,
+          1798437637651874323,
+          1
+        ],
+        "acceptance/deps/libprobe-c5dbdc72f118ddf2.rlib": [
+          2097,
+          5937025889,
+          7092,
+          1798437637919874292,
+          2
+        ],
+        "acceptance/deps/libprobe-c5dbdc72f118ddf2.rmeta": [
+          2097,
+          4977912753,
+          2999,
+          1798437637915874292,
+          2
+        ],
+        "acceptance/deps/probe-c5dbdc72f118ddf2.d": [
+          2097,
+          5937025885,
+          1455,
+          1798437637907874293,
+          1
+        ],
+        "acceptance/examples/demo": [
+          2097,
+          5413230431,
+          4354448,
+          1798437638379874240,
+          2
+        ],
+        "acceptance/libfixed.a": [
+          2097,
+          670457055,
+          21983246,
+          1798437639435874119,
+          2
+        ],
+        "acceptance/libprobe.rlib": [
+          2097,
+          5937025889,
+          7092,
+          1798437637919874292,
+          2
+        ],
+        "acceptance/libshared.so": [
+          2097,
+          5974882021,
+          4312608,
+          1798437639211874145,
+          2
+        ],
+        "acceptance/probe": [
+          2097,
+          5937025898,
+          4365912,
+          1798437638047874278,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "acceptance",
+      "removed": [
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2",
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/dep-lib-probe",
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/invoked.timestamp",
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe",
+        "acceptance/.fingerprint/probe-c5dbdc72f118ddf2/lib-probe.json",
+        "acceptance/deps/libprobe-c5dbdc72f118ddf2.rlib",
+        "acceptance/deps/libprobe-c5dbdc72f118ddf2.rmeta",
+        "acceptance/deps/probe-c5dbdc72f118ddf2.d"
+      ],
+      "retained_products": [
+        "acceptance/build/probe-650a0421cf36b436/out/gen.rs",
+        "acceptance/examples/demo",
+        "acceptance/libfixed.a",
+        "acceptance/libprobe.rlib",
+        "acceptance/libshared.so",
+        "acceptance/probe"
+      ],
+      "retained_sha256": {
+        "acceptance/build/probe-650a0421cf36b436/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "acceptance/examples/demo": "503f59784528b9890e88b2df49c9618a6c0f6f1ada29493e02adb9b0e062be57",
+        "acceptance/libfixed.a": "9109eb0d2e1c9b8fdab32caa03c9c1815feed3fa6408d533d0b8e373375d332c",
+        "acceptance/libprobe.rlib": "d6186146ae64d46d68b52a0a13b85b451ccab3208ba21a985c2fd7642472cd65",
+        "acceptance/libshared.so": "a0e542fe4fda77acb94699ad0e9b635c4b0ed32ebbb566667e3765881a17175b",
+        "acceptance/probe": "5e1fc060f9f9565c977217469386c054fe08b8aed08527847e95db04c50a09f2"
+      },
+      "sampled_high_bytes": 96755712,
+      "seconds": 6.7982,
+      "sequence": "sequence-3",
+      "teardown": true,
+      "vector": "custom",
+      "version": "1.97.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.3161159020019113,
+        0.3768220560014015,
+        0.4557419630000368
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "302a045f338f2474da6324951c249fa3f72b85c853164f3cead299c7137182b5",
+        "libfixed.d": "a73c777e247d0b6e7517c1336050b0fabac436742bf405dc556512a7abba361a",
+        "libprobe.d": "f1384aafa5da7c648824ea2941ce2514e3428cb478f05ebd33e6e69c3dd85fc8",
+        "libshared.d": "ae179a2e6d8dbad5540ea606f5b0e557e411fa0fb450fabc79ec77e4fa3125b6",
+        "probe.d": "355fec9d8923f80171c0d3e54e1f2e3ba8c5f5fb2301905fe8faf8a9a70ddd05"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005647947798847,
+          "unit": "probe-3f60cfb55d5c1121"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437647948973135,
+          "unit": "fixed-fd54cbbc24c11aa1"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437647950271865,
+          "unit": "probe-4f564d287cd1f970"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437647951605515,
+          "unit": "probe-78b16fad460d5b4d"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005647952897262,
+          "unit": "probe-95daf660771c6fc7"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "acceptance/.fingerprint/probe-95daf660771c6fc7",
+      "pre_clean": {
+        "acceptance/.fingerprint/probe-95daf660771c6fc7": [
+          2097,
+          3915673153,
+          91,
+          1798005647952897262,
+          2
+        ],
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/dep-lib-probe": [
+          2097,
+          3915673156,
+          86,
+          1798005647952897262,
+          1
+        ],
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/invoked.timestamp": [
+          2097,
+          3915673154,
+          48,
+          1798005647952897262,
+          1
+        ],
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/lib-probe": [
+          2097,
+          3915673157,
+          16,
+          1798005647952897262,
+          1
+        ],
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/lib-probe.json": [
+          2097,
+          3915673158,
+          475,
+          1798005647952897262,
+          1
+        ],
+        "acceptance/build/probe-3f60cfb55d5c1121/out/gen.rs": [
+          2097,
+          2756803654,
+          20,
+          1798437644495873522,
+          1
+        ],
+        "acceptance/deps/libprobe-95daf660771c6fc7.rlib": [
+          2097,
+          3314404778,
+          7092,
+          1798437644747873491,
+          2
+        ],
+        "acceptance/deps/libprobe-95daf660771c6fc7.rmeta": [
+          2097,
+          2236000980,
+          2998,
+          1798437644743873493,
+          2
+        ],
+        "acceptance/deps/probe-95daf660771c6fc7.d": [
+          2097,
+          3314404774,
+          1455,
+          1798437644735873493,
+          1
+        ],
+        "acceptance/examples/demo": [
+          2097,
+          2756803698,
+          4505904,
+          1798437645615873388,
+          2
+        ],
+        "acceptance/libfixed.a": [
+          2097,
+          4386593587,
+          22619448,
+          1798437646319873303,
+          2
+        ],
+        "acceptance/libprobe.rlib": [
+          2097,
+          3314404778,
+          7092,
+          1798437644747873491,
+          2
+        ],
+        "acceptance/libshared.so": [
+          2097,
+          3324516733,
+          4464168,
+          1798437646087873331,
+          2
+        ],
+        "acceptance/probe": [
+          2097,
+          3314404788,
+          4517472,
+          1798437644887873475,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "acceptance",
+      "removed": [
+        "acceptance/.fingerprint/probe-95daf660771c6fc7",
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/dep-lib-probe",
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/invoked.timestamp",
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/lib-probe",
+        "acceptance/.fingerprint/probe-95daf660771c6fc7/lib-probe.json",
+        "acceptance/deps/libprobe-95daf660771c6fc7.rlib",
+        "acceptance/deps/libprobe-95daf660771c6fc7.rmeta",
+        "acceptance/deps/probe-95daf660771c6fc7.d"
+      ],
+      "retained_products": [
+        "acceptance/build/probe-3f60cfb55d5c1121/out/gen.rs",
+        "acceptance/examples/demo",
+        "acceptance/libfixed.a",
+        "acceptance/libprobe.rlib",
+        "acceptance/libshared.so",
+        "acceptance/probe"
+      ],
+      "retained_sha256": {
+        "acceptance/build/probe-3f60cfb55d5c1121/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "acceptance/examples/demo": "fa9ba75f793c8b2299085bfb02618b3bee7db28a23b1d241e6b2c5ba9778d08d",
+        "acceptance/libfixed.a": "cd7d93ed322bec2b90c278da659032ed91fb06f25568a7a14116cf32699f4b3f",
+        "acceptance/libprobe.rlib": "c21f46b17da47e302a29aac7d88920ead7bbd4b87fb3dd3a29fd8a703b8389bd",
+        "acceptance/libshared.so": "df53db9debc4fea9236ba37e0d413ccc98b3b142bd0ac447a895be186880a2a2",
+        "acceptance/probe": "f92c7a897b67f0d61644ad0784cf8bd8d40af1b7c237dd0bc421f2b7b37f1794"
+      },
+      "sampled_high_bytes": 95674368,
+      "seconds": 7.6433,
+      "sequence": "sequence-3",
+      "teardown": true,
+      "vector": "custom",
+      "version": "1.98.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.26812479799991706,
+        0.33637517600072897,
+        0.3224043179980072
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "1351e2fa3ad458ce5c4a351960f95748ccb4a84308bb6dbd09bc2659be289d53",
+        "libfixed.d": "afd9dea71a17096e2b41b7ebea9c2d29fc04740b7c1405e4a256eca34b647cf5",
+        "libprobe.d": "0e62299d18c95ac9548174ff9776d03b49f8bb8eb5ac4e4b12eb0a2e55a98225",
+        "libshared.d": "f8e3eaf84c21d65b7000b981673ad33b83c9ee49eaa3d31ed6cd78ac22876097",
+        "probe.d": "61cccb7a5994a7c358e34e05c61e3d30dc9cb9a25fd9d65656be66696e3295bc"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005655145184571,
+          "unit": "probe-3b3c698914a6d295"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437655146302123,
+          "unit": "fixed-aa28045ceb071f11"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437655147356348,
+          "unit": "probe-33967b34151b9c57"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437655148501893,
+          "unit": "probe-517acde4622d7c08"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005655149484744,
+          "unit": "probe-03d8f25ef17dafb0"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "acceptance/.fingerprint/probe-03d8f25ef17dafb0",
+      "pre_clean": {
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0": [
+          2097,
+          1179545611,
+          91,
+          1798005655149484744,
+          2
+        ],
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/dep-lib-probe": [
+          2097,
+          1179545613,
+          86,
+          1798005655149484744,
+          1
+        ],
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/invoked.timestamp": [
+          2097,
+          1179545612,
+          48,
+          1798005655149484744,
+          1
+        ],
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/lib-probe": [
+          2097,
+          1179545614,
+          16,
+          1798005655149484744,
+          1
+        ],
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/lib-probe.json": [
+          2097,
+          1179545615,
+          474,
+          1798005655149484744,
+          1
+        ],
+        "acceptance/build/probe-3b3c698914a6d295/out/gen.rs": [
+          2097,
+          73654037,
+          20,
+          1798437652087872396,
+          1
+        ],
+        "acceptance/deps/libprobe-03d8f25ef17dafb0.rlib": [
+          2097,
+          1697910345,
+          7108,
+          1798437652379872339,
+          2
+        ],
+        "acceptance/deps/libprobe-03d8f25ef17dafb0.rmeta": [
+          2097,
+          670457068,
+          3012,
+          1798437652371872341,
+          2
+        ],
+        "acceptance/deps/probe-03d8f25ef17dafb0.d": [
+          2097,
+          670457065,
+          1455,
+          1798437652367872341,
+          1
+        ],
+        "acceptance/examples/demo": [
+          2097,
+          79514864,
+          4537768,
+          1798437652851872247,
+          2
+        ],
+        "acceptance/libfixed.a": [
+          2097,
+          2756803701,
+          23336640,
+          1798437653883872048,
+          2
+        ],
+        "acceptance/libprobe.rlib": [
+          2097,
+          1697910345,
+          7108,
+          1798437652379872339,
+          2
+        ],
+        "acceptance/libshared.so": [
+          2097,
+          670457625,
+          4504200,
+          1798437653799872065,
+          2
+        ],
+        "acceptance/probe": [
+          2097,
+          670457078,
+          4549504,
+          1798437652511872313,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "acceptance",
+      "removed": [
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0",
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/dep-lib-probe",
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/invoked.timestamp",
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/lib-probe",
+        "acceptance/.fingerprint/probe-03d8f25ef17dafb0/lib-probe.json",
+        "acceptance/deps/libprobe-03d8f25ef17dafb0.rlib",
+        "acceptance/deps/libprobe-03d8f25ef17dafb0.rmeta",
+        "acceptance/deps/probe-03d8f25ef17dafb0.d"
+      ],
+      "retained_products": [
+        "acceptance/build/probe-3b3c698914a6d295/out/gen.rs",
+        "acceptance/examples/demo",
+        "acceptance/libfixed.a",
+        "acceptance/libprobe.rlib",
+        "acceptance/libshared.so",
+        "acceptance/probe"
+      ],
+      "retained_sha256": {
+        "acceptance/build/probe-3b3c698914a6d295/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "acceptance/examples/demo": "4e739aaf79628b55bb3a78562afc5cb138596402c09fb04ec0a3f41d85259a4e",
+        "acceptance/libfixed.a": "9b2ac2f08428a8bf19aaf450bd082ec299f2711004552ff706cb71c3521a3b56",
+        "acceptance/libprobe.rlib": "ac6f16e53d8053ac02ab34abb92dccb0ba5f2b3544fa46c8aea05ada28a636bd",
+        "acceptance/libshared.so": "6ef5f7d94dc73ae703c4d3b6ce1d37655b34d03281410982124de9a903868295",
+        "acceptance/probe": "7201a856819b188a589c4c50af7ab057422bb672699242d9c5d9cf3f1147665c"
+      },
+      "sampled_high_bytes": 96288768,
+      "seconds": 7.0659,
+      "sequence": "sequence-3",
+      "teardown": true,
+      "vector": "custom",
+      "version": "1.99.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2720582200017816,
+        0.3045262609994097,
+        0.30813843299984
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "d50b61e1ae433413ec576e36e10458529c7dca46f55e3f0ab16d15150a4cb1c0",
+        "libfixed.d": "3682fb7b6a21ed0fa8921fd4a8d00d26551e9e9585a30c107f639239c5d00027",
+        "libprobe.d": "dc8cdf7fa927655fca119807cddeade9638859145a9342db52705b92446b4f74",
+        "libshared.d": "7ec56508bcfccc77b569638ce28dc371a690f397a7e6058962a3a10765f1d022",
+        "probe.d": "f4bcd7217962688374c664f151b72651f39f43e78fd6936b7e6d24fea9367fe5"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005662924504061,
+          "unit": "probe-cfb5363febbbacfd"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437662925405381,
+          "unit": "fixed-6d31b6a58f7ddf0d"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437662926250135,
+          "unit": "probe-21cc14f169159a73"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437662927145624,
+          "unit": "probe-3cd31be45b866e0f"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005662928151388,
+          "unit": "probe-e965330997433f89"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "layout": "per-unit",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "acceptance/build/probe/e965330997433f89",
+      "pre_clean": {
+        "acceptance/build/probe/cfb5363febbbacfd/out/gen.rs": [
+          2097,
+          3314404744,
+          20,
+          1798437659835870923,
+          1
+        ],
+        "acceptance/build/probe/e965330997433f89": [
+          2097,
+          2236000968,
+          36,
+          1798005662928151388,
+          4
+        ],
+        "acceptance/build/probe/e965330997433f89/fingerprint": [
+          2097,
+          1697910351,
+          115,
+          1798005662928151388,
+          2
+        ],
+        "acceptance/build/probe/e965330997433f89/fingerprint/dep-lib-probe": [
+          2097,
+          1697910355,
+          86,
+          1798005662928151388,
+          1
+        ],
+        "acceptance/build/probe/e965330997433f89/fingerprint/invoked.timestamp": [
+          2097,
+          1697910353,
+          48,
+          1798005662928151388,
+          1
+        ],
+        "acceptance/build/probe/e965330997433f89/fingerprint/lib-probe": [
+          2097,
+          1697910356,
+          16,
+          1798005662928151388,
+          1
+        ],
+        "acceptance/build/probe/e965330997433f89/fingerprint/lib-probe.json": [
+          2097,
+          1697910358,
+          487,
+          1798005662928151388,
+          1
+        ],
+        "acceptance/build/probe/e965330997433f89/fingerprint/output-lib-probe": [
+          2097,
+          1697910354,
+          85,
+          1798005662928151388,
+          1
+        ],
+        "acceptance/build/probe/e965330997433f89/out": [
+          2097,
+          2756803652,
+          115,
+          1798005662928151388,
+          2
+        ],
+        "acceptance/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rlib": [
+          2097,
+          1179545661,
+          7140,
+          1798437660075870878,
+          2
+        ],
+        "acceptance/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rmeta": [
+          2097,
+          79514855,
+          3034,
+          1798437660067870880,
+          2
+        ],
+        "acceptance/build/probe/e965330997433f89/out/probe-e965330997433f89.d": [
+          2097,
+          2756803710,
+          1539,
+          1798437660063870880,
+          1
+        ],
+        "acceptance/examples/demo": [
+          2097,
+          3915673170,
+          4492760,
+          1798437660935870721,
+          2
+        ],
+        "acceptance/libfixed.a": [
+          2097,
+          2236001116,
+          23632632,
+          1798437661623870594,
+          2
+        ],
+        "acceptance/libprobe.rlib": [
+          2097,
+          1179545661,
+          7140,
+          1798437660075870878,
+          2
+        ],
+        "acceptance/libshared.so": [
+          2097,
+          5937025879,
+          4460336,
+          1798437661539870609,
+          2
+        ],
+        "acceptance/probe": [
+          2097,
+          1187232885,
+          4504408,
+          1798437660207870854,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "acceptance",
+      "removed": [
+        "acceptance/build/probe/e965330997433f89",
+        "acceptance/build/probe/e965330997433f89/fingerprint",
+        "acceptance/build/probe/e965330997433f89/fingerprint/dep-lib-probe",
+        "acceptance/build/probe/e965330997433f89/fingerprint/invoked.timestamp",
+        "acceptance/build/probe/e965330997433f89/fingerprint/lib-probe",
+        "acceptance/build/probe/e965330997433f89/fingerprint/lib-probe.json",
+        "acceptance/build/probe/e965330997433f89/fingerprint/output-lib-probe",
+        "acceptance/build/probe/e965330997433f89/out",
+        "acceptance/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rlib",
+        "acceptance/build/probe/e965330997433f89/out/libprobe-e965330997433f89.rmeta",
+        "acceptance/build/probe/e965330997433f89/out/probe-e965330997433f89.d"
+      ],
+      "retained_products": [
+        "acceptance/build/probe/cfb5363febbbacfd/out/gen.rs",
+        "acceptance/examples/demo",
+        "acceptance/libfixed.a",
+        "acceptance/libprobe.rlib",
+        "acceptance/libshared.so",
+        "acceptance/probe"
+      ],
+      "retained_sha256": {
+        "acceptance/build/probe/cfb5363febbbacfd/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "acceptance/examples/demo": "45fdfc3fd24c621e8d13b089bdbd284d6e331c32e7467f3adea4f59da000e48d",
+        "acceptance/libfixed.a": "f4138d2ce452c6b7510fb82d7947f615954cc02cc9c3252a53f50661ee04772d",
+        "acceptance/libprobe.rlib": "128dbcbae35f543e69cb8ef88632e9b402ba4e53a8ffb726e4e19cc1f94643e7",
+        "acceptance/libshared.so": "b3be0d8081859aa726c588fe8a04697eac56f865e70dd3d7334dde4f7ab9e10a",
+        "acceptance/probe": "22b341051181fffd1ae7eb8a3bdd69dfba5aa6cd68bda4d17ccc1e22907723c0"
+      },
+      "sampled_high_bytes": 95735808,
+      "seconds": 7.3521,
+      "sequence": "sequence-3",
+      "teardown": true,
+      "vector": "custom",
+      "version": "1.100.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2858440550007799,
+        0.5867680289993586,
+        0.33284391300185234
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "9cab08f24106014a105080f281bcfdcd00bbc9894506afdfbf17967d38c4558e",
+        "libfixed.d": "3562d0febffe20f7fa8ab566d43c33c5da634385b95de058e4c183e0c0d5d609",
+        "libprobe.d": "7a8a6a5e4a7db52a811102128c77e947c2aba16b1edfccf2efbef786882ed4f5",
+        "libshared.d": "8090d4fb19a293e72595b0b04d433d60959ce79c50c1c147a4ff6c9e1629d4ec",
+        "probe.d": "91c221b43050ca0bc51167683d1fadaa46c71107cf30fe81414c5a088fd00449"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005669960861325,
+          "unit": "probe-0dda58adb6edbb9e"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437669963319003,
+          "unit": "fixed-106a2d80e550aa5f"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437669965383831,
+          "unit": "probe-3f726baead5d7b04"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437669967319578,
+          "unit": "probe-6ad8312a10adf8ff"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005669968910793,
+          "unit": "probe-9219e939afc19d44"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "host_dependencies": [
+        "macros-f48fe32d8f8e6769",
+        "probe-9104f83a4fd72175"
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44",
+      "pre_clean": {
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44": [
+          2097,
+          3915673154,
+          91,
+          1798005669968910793,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/dep-lib-probe": [
+          2097,
+          3921198395,
+          106,
+          1798005669968910793,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/invoked.timestamp": [
+          2097,
+          3919813259,
+          48,
+          1798005669968910793,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/lib-probe": [
+          2097,
+          3921198396,
+          16,
+          1798005669968910793,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/lib-probe.json": [
+          2097,
+          3921198397,
+          516,
+          1798005669968910793,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe-0dda58adb6edbb9e/out/gen.rs": [
+          2097,
+          2756803656,
+          20,
+          1798437666699869748,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-9219e939afc19d44.rlib": [
+          2097,
+          4980902791,
+          6446,
+          1798437667007869708,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-9219e939afc19d44.rmeta": [
+          2097,
+          4392792344,
+          3033,
+          1798437667003869708,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/probe-9219e939afc19d44.d": [
+          2097,
+          3323404016,
+          1615,
+          1798437666995869709,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/examples/demo": [
+          2097,
+          2779106950,
+          4337176,
+          1798437667867869598,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": [
+          2097,
+          5986228564,
+          21929942,
+          1798437668179869558,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": [
+          2097,
+          4980902791,
+          6446,
+          1798437667007869708,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libshared.so": [
+          2097,
+          3339947785,
+          4294680,
+          1798437668275869547,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/probe": [
+          2097,
+          3339652770,
+          4348488,
+          1798437667727869616,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "x86_64-unknown-linux-gnu/debug",
+      "removed": [
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/dep-lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/invoked.timestamp",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-9219e939afc19d44/lib-probe.json",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-9219e939afc19d44.rlib",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-9219e939afc19d44.rmeta",
+        "x86_64-unknown-linux-gnu/debug/deps/probe-9219e939afc19d44.d"
+      ],
+      "retained_products": [
+        "x86_64-unknown-linux-gnu/debug/build/probe-0dda58adb6edbb9e/out/gen.rs",
+        "x86_64-unknown-linux-gnu/debug/examples/demo",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib",
+        "x86_64-unknown-linux-gnu/debug/libshared.so",
+        "x86_64-unknown-linux-gnu/debug/probe"
+      ],
+      "retained_sha256": {
+        "x86_64-unknown-linux-gnu/debug/build/probe-0dda58adb6edbb9e/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "x86_64-unknown-linux-gnu/debug/examples/demo": "8ca398fde941dbeb1e0755cacdba430dc24d0531052a04a6175f951b0d2098f9",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": "5cdefb3df9eb91c65131bfd06ffc60288a316824f855f3d6c174cfbb51d21026",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": "f1afd3a661337d64f6cba60578514bdc91f51dae8a6297e8003c2c794e9af5dd",
+        "x86_64-unknown-linux-gnu/debug/libshared.so": "4f6e6e0041c36f9acd4293929952816e5f4084a7138c88bda68b2bffc4c19074",
+        "x86_64-unknown-linux-gnu/debug/probe": "59cb8094e5414e8410e5057a2a2683b19e8fd432902ede3a62e446d8ab0c6ed9"
+      },
+      "sampled_high_bytes": 93597696,
+      "seconds": 7.5038,
+      "sequence": "sequence-4",
+      "teardown": true,
+      "vector": "triple",
+      "version": "1.96.0"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2862467600025411,
+        0.2912358370012953,
+        0.35858975799783366
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "dad4190816a1c86d90ff9ad7bf9d25c75b8c995de27bcdaa70cb36c90f2051a5",
+        "libfixed.d": "24e5c85fd7fc39ed5880cfefc76f10de965bb3fabb3f240c995296c035b6a83b",
+        "libprobe.d": "b7e5f8336f8b76a469590bb72c32d24eacd05b06f1028d0b6cf5412a9127a97f",
+        "libshared.d": "9caa66c63cc9d4017145d4291804c9beffdbfbdf59ba2c53235667b60feb66ee",
+        "probe.d": "7455a0824601ac41ff8272fc5b8175c1ecde0d0fc89b94f9dfab5ce4ecf109dd"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005678954315975,
+          "unit": "probe-b0f242c0a34f2919"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437678955576514,
+          "unit": "fixed-1758d92f3c6bd433"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437678956974539,
+          "unit": "probe-3a7653ba95fb89d6"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437678958359510,
+          "unit": "probe-8bdd2991c210310c"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005678959392024,
+          "unit": "probe-f6f10c243d8e2686"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "host_dependencies": [
+        "macros-70ddda31ee7975dd",
+        "probe-0821627b96c69ea8"
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686",
+      "pre_clean": {
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686": [
+          2097,
+          1697910337,
+          91,
+          1798005678959392024,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/dep-lib-probe": [
+          2097,
+          1697910343,
+          106,
+          1798005678959392024,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/invoked.timestamp": [
+          2097,
+          1697910342,
+          48,
+          1798005678959392024,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/lib-probe": [
+          2097,
+          1697910344,
+          16,
+          1798005678959392024,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/lib-probe.json": [
+          2097,
+          1697910345,
+          515,
+          1798005678959392024,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe-b0f242c0a34f2919/out/gen.rs": [
+          2097,
+          670457044,
+          20,
+          1798437674163868795,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-f6f10c243d8e2686.rlib": [
+          2097,
+          1188790693,
+          7132,
+          1798437674479868756,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-f6f10c243d8e2686.rmeta": [
+          2097,
+          91928702,
+          3039,
+          1798437674471868756,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/probe-f6f10c243d8e2686.d": [
+          2097,
+          1179545618,
+          1615,
+          1798437674467868756,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/examples/demo": [
+          2097,
+          670457066,
+          4354432,
+          1798437674747868721,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": [
+          2097,
+          1203394590,
+          21983246,
+          1798437675627868610,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": [
+          2097,
+          1188790693,
+          7132,
+          1798437674479868756,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libshared.so": [
+          2097,
+          1203394599,
+          4312608,
+          1798437675883868577,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/probe": [
+          2097,
+          1198252659,
+          4365928,
+          1798437675107868677,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "x86_64-unknown-linux-gnu/debug",
+      "removed": [
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/dep-lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/invoked.timestamp",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-f6f10c243d8e2686/lib-probe.json",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-f6f10c243d8e2686.rlib",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-f6f10c243d8e2686.rmeta",
+        "x86_64-unknown-linux-gnu/debug/deps/probe-f6f10c243d8e2686.d"
+      ],
+      "retained_products": [
+        "x86_64-unknown-linux-gnu/debug/build/probe-b0f242c0a34f2919/out/gen.rs",
+        "x86_64-unknown-linux-gnu/debug/examples/demo",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib",
+        "x86_64-unknown-linux-gnu/debug/libshared.so",
+        "x86_64-unknown-linux-gnu/debug/probe"
+      ],
+      "retained_sha256": {
+        "x86_64-unknown-linux-gnu/debug/build/probe-b0f242c0a34f2919/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "x86_64-unknown-linux-gnu/debug/examples/demo": "401585496040fdee675a1018948b9d5678b0665a29fe0c350af19fcc126b66df",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": "060e1ef1464a5a7f53409ab00d87c30af884e16376741995393685456b0d7797",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": "c732eae9111fc6bfed823f751b51667a9e9262591fdb36e16946bc0f620c2688",
+        "x86_64-unknown-linux-gnu/debug/libshared.so": "1acac082ce195ccbe4af1bfa02b9b1c96f31219e56c183d2d07b667ff4d9b2fb",
+        "x86_64-unknown-linux-gnu/debug/probe": "6bb391ed727df0073d44cdec76dbfc45d6495be9592dee278994651d6897be04"
+      },
+      "sampled_high_bytes": 94330880,
+      "seconds": 8.5619,
+      "sequence": "sequence-4",
+      "teardown": true,
+      "vector": "triple",
+      "version": "1.97.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.3191485930001363,
+        0.3381649490002019,
+        0.3860314100020332
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "b5df2692bc575f77743d53ef7bc985ca2e20a3bc3becb5aff67e2890d2840acd",
+        "libfixed.d": "8eb55254cf177d5317f5dbff8857743c57657bf09147d8e20ff598591acff794",
+        "libprobe.d": "e289c2904b945e623e8bf911fd3829003503c882e0b60506fb7e996ed5da8a2a",
+        "libshared.d": "a543ae1907f78e6dcb64b8ca7dfbbd156d56633255c70ed8043eaf5177ede642",
+        "probe.d": "14fd0370b6d7100fe2d80ce6edd5e22fab5920a2158b1cd60ccd5fe7373ea789"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005685772057186,
+          "unit": "probe-6dffeb711c8ca8ba"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437685773683927,
+          "unit": "fixed-f0446dc7f74e1d5d"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437685775124712,
+          "unit": "probe-46b441820d1e8c12"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437685776848995,
+          "unit": "probe-7dd7e8b43b1f13dc"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005685778138488,
+          "unit": "probe-4ee21e3edcce69b8"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "host_dependencies": [
+        "macros-5af022fad1d07a0b",
+        "probe-116f2720dc06b1bc"
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8",
+      "pre_clean": {
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8": [
+          2097,
+          4362757369,
+          111,
+          1798005685778138488,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/dep-lib-probe": [
+          2097,
+          4371236420,
+          106,
+          1798005685778138488,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/invoked.timestamp": [
+          2097,
+          4371236419,
+          48,
+          1798005685778138488,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/lib-probe": [
+          2097,
+          4371236442,
+          16,
+          1798005685778138488,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/lib-probe.json": [
+          2097,
+          4371236443,
+          513,
+          1798005685778138488,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe-6dffeb711c8ca8ba/out/gen.rs": [
+          2097,
+          3323404016,
+          20,
+          1798437682583867731,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-4ee21e3edcce69b8.rlib": [
+          2097,
+          4371236441,
+          7132,
+          1798437682859867696,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-4ee21e3edcce69b8.rmeta": [
+          2097,
+          3275076217,
+          3038,
+          1798437682851867697,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/probe-4ee21e3edcce69b8.d": [
+          2097,
+          3905463682,
+          1615,
+          1798437682847867697,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/examples/demo": [
+          2097,
+          3324516696,
+          4505904,
+          1798437683423867625,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": [
+          2097,
+          77169698,
+          22619448,
+          1798437684195867527,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": [
+          2097,
+          4371236441,
+          7132,
+          1798437682859867696,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libshared.so": [
+          2097,
+          3967651891,
+          4464168,
+          1798437684295867514,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/probe": [
+          2097,
+          3967651852,
+          4517456,
+          1798437683731867585,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "x86_64-unknown-linux-gnu/debug",
+      "removed": [
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/dep-lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/invoked.timestamp",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-4ee21e3edcce69b8/lib-probe.json",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-4ee21e3edcce69b8.rlib",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-4ee21e3edcce69b8.rmeta",
+        "x86_64-unknown-linux-gnu/debug/deps/probe-4ee21e3edcce69b8.d"
+      ],
+      "retained_products": [
+        "x86_64-unknown-linux-gnu/debug/build/probe-6dffeb711c8ca8ba/out/gen.rs",
+        "x86_64-unknown-linux-gnu/debug/examples/demo",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib",
+        "x86_64-unknown-linux-gnu/debug/libshared.so",
+        "x86_64-unknown-linux-gnu/debug/probe"
+      ],
+      "retained_sha256": {
+        "x86_64-unknown-linux-gnu/debug/build/probe-6dffeb711c8ca8ba/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "x86_64-unknown-linux-gnu/debug/examples/demo": "2d6c8f5b67df7856cb83572990332f678b796d2a9cdf1b392023da34ec82dd99",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": "90aff9a19953e815961026498da621c7889b2b3f253c187a57f933549fbe604a",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": "b7c04484a2fcde5a16a2c5f69f2cdcd261642cb63ad4caaa0021d4f4ab61a814",
+        "x86_64-unknown-linux-gnu/debug/libshared.so": "a05da9c1c17426b8a72c70400264d02f5a7f27391692f5fda6d38707484732c3",
+        "x86_64-unknown-linux-gnu/debug/probe": "2f55f61ba8bb2144fabe57e9e06eee0889fe2dbd0203299eb7ca91a0aeda2f25"
+      },
+      "sampled_high_bytes": 96497664,
+      "seconds": 7.1482,
+      "sequence": "sequence-4",
+      "teardown": true,
+      "vector": "triple",
+      "version": "1.98.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.31791252000039094,
+        0.28463375000137603,
+        0.37662359999740147
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "63718e30a5cfdb8369f2b5aac29ef6090c49429e28c3374477bb61e947f00e27",
+        "libfixed.d": "470e624fe2b44ebf44f3ff28960189ff71737d8c9e1724f78053d1a5be35428a",
+        "libprobe.d": "ee04c45eb9c0ee7aae4b12bc7b9269352a46fe45114b1420b37889b7084c11a5",
+        "libshared.d": "8ac754b1c96e524d147fc991810823afa53fea8364387aab593bed1898aa9295",
+        "probe.d": "0ebabcb02538fdb7b5b64afe6690ef35a21d6ff02b53882b5d1f8c10feb82b62"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005693008553463,
+          "unit": "probe-02292f3f4bf884c3"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437693009838438,
+          "unit": "fixed-aeecf90ea30486d4"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437693011008779,
+          "unit": "probe-0f1127e01ce3a078"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437693012247447,
+          "unit": "probe-81a192e0606361b0"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005693013400566,
+          "unit": "probe-1cd4f5fda63298ca"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "host_dependencies": [
+        "macros-22a5fe728f4977ca",
+        "probe-de249c2d652083e6"
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca",
+      "pre_clean": {
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca": [
+          2097,
+          5928844974,
+          111,
+          1798005693013400566,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/dep-lib-probe": [
+          2097,
+          5986228562,
+          106,
+          1798005693013400566,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/invoked.timestamp": [
+          2097,
+          5928853461,
+          48,
+          1798005693013400566,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/lib-probe": [
+          2097,
+          5986228563,
+          16,
+          1798005693013400566,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/lib-probe.json": [
+          2097,
+          5986228564,
+          515,
+          1798005693013400566,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe-02292f3f4bf884c3/out/gen.rs": [
+          2097,
+          4975780265,
+          20,
+          1798437689831866814,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-1cd4f5fda63298ca.rlib": [
+          2097,
+          2236000969,
+          7148,
+          1798437690111866779,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-1cd4f5fda63298ca.rmeta": [
+          2097,
+          5426783234,
+          3052,
+          1798437690103866781,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/deps/probe-1cd4f5fda63298ca.d": [
+          2097,
+          5413191294,
+          1615,
+          1798437690099866781,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/examples/demo": [
+          2097,
+          4987127462,
+          4537760,
+          1798437690863866688,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": [
+          2097,
+          2236378753,
+          23336640,
+          1798437691327866630,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": [
+          2097,
+          2236000969,
+          7148,
+          1798437690111866779,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libshared.so": [
+          2097,
+          5477757171,
+          4504200,
+          1798437691711866583,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/probe": [
+          2097,
+          5477757125,
+          4549472,
+          1798437691011866669,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "x86_64-unknown-linux-gnu/debug",
+      "removed": [
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/dep-lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/invoked.timestamp",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/lib-probe",
+        "x86_64-unknown-linux-gnu/debug/.fingerprint/probe-1cd4f5fda63298ca/lib-probe.json",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-1cd4f5fda63298ca.rlib",
+        "x86_64-unknown-linux-gnu/debug/deps/libprobe-1cd4f5fda63298ca.rmeta",
+        "x86_64-unknown-linux-gnu/debug/deps/probe-1cd4f5fda63298ca.d"
+      ],
+      "retained_products": [
+        "x86_64-unknown-linux-gnu/debug/build/probe-02292f3f4bf884c3/out/gen.rs",
+        "x86_64-unknown-linux-gnu/debug/examples/demo",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib",
+        "x86_64-unknown-linux-gnu/debug/libshared.so",
+        "x86_64-unknown-linux-gnu/debug/probe"
+      ],
+      "retained_sha256": {
+        "x86_64-unknown-linux-gnu/debug/build/probe-02292f3f4bf884c3/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "x86_64-unknown-linux-gnu/debug/examples/demo": "3199497adb70877e986639fac9df39884a88d504c9aa6b2ce99ad1c80fcc9f03",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": "534de6029521fee71d0dca658610282f90b8561c47d5325ec6be83586015a2ae",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": "327bd716cfccb0178a6d3be914dbf21160480a8cd7e4b34225b28d916ef8037c",
+        "x86_64-unknown-linux-gnu/debug/libshared.so": "82cb4e8cc715c05e69814fc25ae1d4a3617fb75150c973c462d90dfb6f6ccf33",
+        "x86_64-unknown-linux-gnu/debug/probe": "68191ea99f6827c8282b0ba1d56490ac0722b1e4557e07c006dc5d43656e3c7f"
+      },
+      "sampled_high_bytes": 101478400,
+      "seconds": 6.9075,
+      "sequence": "sequence-4",
+      "teardown": true,
+      "vector": "triple",
+      "version": "1.99.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.31298683500062907,
+        0.3071151789990836,
+        0.3374736400000984
+      ],
+      "commands": 10,
+      "dep_info_sha256": {
+        "examples/demo.d": "7aa93f872108966e848f1a3451c8c129892e13c378e388c85e00bd3ff893c386",
+        "libfixed.d": "cfbee67b6def3194451922076003e42c9c810aeae9a6314ae8876da8a8406f4f",
+        "libprobe.d": "499b28d4772a72d8dd114657302088e5a5d4cc1e885737d0ebf6a84e59d310e6",
+        "libshared.d": "19ddeb34c3ca1c66a0fdcecb1836239675b2b79446eff968124b344c22895d28",
+        "probe.d": "1ec2cc1227e618c5f34053d9466a753d742ba7ca9420b72719a2a13fcf799743"
+      },
+      "evidence": [
+        {
+          "evidence": "run",
+          "latest_ns": 1798005699937155460,
+          "unit": "probe-6ad6340b6018bb09"
+        },
+        {
+          "evidence": "atime",
+          "latest_ns": 1798437699938032644,
+          "unit": "fixed-a6ef84e7ca27145c"
+        },
+        {
+          "evidence": "mtime",
+          "latest_ns": 1798437699938914167,
+          "unit": "probe-09e2c0c7fa64a6f6"
+        },
+        {
+          "evidence": "directory",
+          "latest_ns": 1798437699939798335,
+          "unit": "probe-20a38dfa167bd4c4"
+        },
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005699940842541,
+          "unit": "probe-74c5c1c71f74666f"
+        }
+      ],
+      "fresh_records": [
+        13,
+        13
+      ],
+      "host_dependencies": [
+        "macros-ed80b4d3d79ed3ac",
+        "probe-28d11c882e719e58"
+      ],
+      "layout": "per-unit",
+      "paired_rewrites": [
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ],
+        [
+          "examples/demo.d",
+          "libprobe.d",
+          "probe.d"
+        ]
+      ],
+      "planned": "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f",
+      "pre_clean": {
+        "x86_64-unknown-linux-gnu/debug/build/probe/6ad6340b6018bb09/out/gen.rs": [
+          2097,
+          2236000992,
+          20,
+          1798437696619865977,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f": [
+          2097,
+          5413191288,
+          48,
+          1798005699940842541,
+          4
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint": [
+          2097,
+          77169699,
+          139,
+          1798005699940842541,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/dep-lib-probe": [
+          2097,
+          77169702,
+          106,
+          1798005699940842541,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/invoked.timestamp": [
+          2097,
+          77169700,
+          48,
+          1798005699940842541,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/lib-probe": [
+          2097,
+          77169703,
+          16,
+          1798005699940842541,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/lib-probe.json": [
+          2097,
+          79820980,
+          526,
+          1798005699940842541,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/output-lib-probe": [
+          2097,
+          77169701,
+          85,
+          1798005699940842541,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out": [
+          2097,
+          5986228563,
+          131,
+          1798005699940842541,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out/libprobe-74c5c1c71f74666f.rlib": [
+          2097,
+          5986228574,
+          7180,
+          1798437696907865941,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out/libprobe-74c5c1c71f74666f.rmeta": [
+          2097,
+          4980902791,
+          3074,
+          1798437696899865942,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out/probe-74c5c1c71f74666f.d": [
+          2097,
+          5986228571,
+          1699,
+          1798437696891865944,
+          1
+        ],
+        "x86_64-unknown-linux-gnu/debug/examples/demo": [
+          2097,
+          2246661854,
+          4492744,
+          1798437697035865925,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": [
+          2097,
+          4404566428,
+          23632632,
+          1798437698375865760,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": [
+          2097,
+          5986228574,
+          7180,
+          1798437696907865941,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/libshared.so": [
+          2097,
+          3905463714,
+          4460336,
+          1798437698107865793,
+          2
+        ],
+        "x86_64-unknown-linux-gnu/debug/probe": [
+          2097,
+          4404566413,
+          4504392,
+          1798437697203865904,
+          2
+        ]
+      },
+      "preservation": [
+        "Preserved during planning (1): a build might not restore this kind of file"
+      ],
+      "profile": "x86_64-unknown-linux-gnu/debug",
+      "removed": [
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/dep-lib-probe",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/invoked.timestamp",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/lib-probe",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/lib-probe.json",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/fingerprint/output-lib-probe",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out/libprobe-74c5c1c71f74666f.rlib",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out/libprobe-74c5c1c71f74666f.rmeta",
+        "x86_64-unknown-linux-gnu/debug/build/probe/74c5c1c71f74666f/out/probe-74c5c1c71f74666f.d"
+      ],
+      "retained_products": [
+        "x86_64-unknown-linux-gnu/debug/build/probe/6ad6340b6018bb09/out/gen.rs",
+        "x86_64-unknown-linux-gnu/debug/examples/demo",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib",
+        "x86_64-unknown-linux-gnu/debug/libshared.so",
+        "x86_64-unknown-linux-gnu/debug/probe"
+      ],
+      "retained_sha256": {
+        "x86_64-unknown-linux-gnu/debug/build/probe/6ad6340b6018bb09/out/gen.rs": "5dd42d93ad19e6514662d177a5a541da921edf34c8d70aa5bd3ff78f65785673",
+        "x86_64-unknown-linux-gnu/debug/examples/demo": "0fe98bce5ef9711a163040fe5518a72025657986412255247c80f25b6e19ca1f",
+        "x86_64-unknown-linux-gnu/debug/libfixed.a": "130370128ad571b9c383c1bdee96b10f912a0d796c340cd5506216a5a3c57ba9",
+        "x86_64-unknown-linux-gnu/debug/libprobe.rlib": "4d68cbf7c0610eb54dce3f9277cbf12e1da23812e2ec69f12b255d17ea804702",
+        "x86_64-unknown-linux-gnu/debug/libshared.so": "fca0d24a20fc4e2981d9a9e91b206b0ad7c3101216d1bb767cefe86a54e87218",
+        "x86_64-unknown-linux-gnu/debug/probe": "0e2c6a75b0197ae5c064b87be6366e9bcf0b8f1b13237043cd81c6cfb42413c3"
+      },
+      "sampled_high_bytes": 100950016,
+      "seconds": 6.9479,
+      "sequence": "sequence-4",
+      "teardown": true,
+      "vector": "triple",
+      "version": "1.100.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2788728000014089,
+        0.28675673799807555,
+        0.9890655689996493
+      ],
+      "commands": 3,
+      "evidence": [
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005703410244408,
+          "unit": "probe-ad4dbe33bd60204a"
+        }
+      ],
+      "layout": "legacy",
+      "paired_rewrites": [],
+      "planned": "debug/.fingerprint/probe-ad4dbe33bd60204a",
+      "pre_clean": {
+        "debug/.fingerprint/probe-ad4dbe33bd60204a": [
+          2097,
+          1636445873,
+          111,
+          1798005703410244408,
+          2
+        ],
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/dep-lib-probe": [
+          2097,
+          1686447577,
+          30,
+          1798005703410244408,
+          1
+        ],
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/invoked.timestamp": [
+          2097,
+          1686447552,
+          48,
+          1798005703410244408,
+          1
+        ],
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/lib-probe": [
+          2097,
+          1686447578,
+          16,
+          1798005703410244408,
+          1
+        ],
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/lib-probe.json": [
+          2097,
+          1697838433,
+          345,
+          1798005703410244408,
+          1
+        ],
+        "debug/deps/libprobe-ad4dbe33bd60204a.rmeta": [
+          2097,
+          3905463683,
+          2355,
+          1798437703303865148,
+          2
+        ],
+        "debug/deps/probe-ad4dbe33bd60204a.d": [
+          2097,
+          5413191288,
+          367,
+          1798437703327865143,
+          1
+        ]
+      },
+      "preservation": [],
+      "profile": "debug",
+      "removed": [
+        "debug/.fingerprint/probe-ad4dbe33bd60204a",
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/dep-lib-probe",
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/invoked.timestamp",
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/lib-probe",
+        "debug/.fingerprint/probe-ad4dbe33bd60204a/lib-probe.json",
+        "debug/deps/libprobe-ad4dbe33bd60204a.rmeta",
+        "debug/deps/probe-ad4dbe33bd60204a.d"
+      ],
+      "retained_products": [],
+      "retained_sha256": {},
+      "sampled_high_bytes": 503808,
+      "seconds": 3.353,
+      "sequence": "sequence-5",
+      "teardown": true,
+      "transition": {
+        "locks_after_build": [
+          ".cargo-artifact-lock",
+          ".cargo-build-lock",
+          ".cargo-lock"
+        ],
+        "locks_after_check": [
+          ".cargo-build-lock",
+          ".cargo-lock"
+        ]
+      },
+      "vector": "check",
+      "version": "1.99.1"
+    },
+    {
+      "atime_class": "coalesced",
+      "cleanup_seconds": [
+        0.2621534600002633,
+        0.6252969799970742,
+        0.7414668380006333
+      ],
+      "commands": 3,
+      "evidence": [
+        {
+          "evidence": "positive",
+          "latest_ns": 1798005707239452993,
+          "unit": "probe-13f25730addbf6ae"
+        }
+      ],
+      "layout": "per-unit",
+      "paired_rewrites": [],
+      "planned": "debug/build/probe/13f25730addbf6ae",
+      "pre_clean": {
+        "debug/build/probe/13f25730addbf6ae": [
+          2097,
+          73654023,
+          48,
+          1798005707239452993,
+          4
+        ],
+        "debug/build/probe/13f25730addbf6ae/fingerprint": [
+          2097,
+          1179545214,
+          115,
+          1798005707239452993,
+          2
+        ],
+        "debug/build/probe/13f25730addbf6ae/fingerprint/dep-lib-probe": [
+          2097,
+          1179545612,
+          30,
+          1798005707239452993,
+          1
+        ],
+        "debug/build/probe/13f25730addbf6ae/fingerprint/invoked.timestamp": [
+          2097,
+          1179545215,
+          48,
+          1798005707239452993,
+          1
+        ],
+        "debug/build/probe/13f25730addbf6ae/fingerprint/lib-probe": [
+          2097,
+          1179545613,
+          16,
+          1798005707239452993,
+          1
+        ],
+        "debug/build/probe/13f25730addbf6ae/fingerprint/lib-probe.json": [
+          2097,
+          1179545614,
+          355,
+          1798005707239452993,
+          1
+        ],
+        "debug/build/probe/13f25730addbf6ae/fingerprint/output-lib-probe": [
+          2097,
+          1179545611,
+          85,
+          1798005707239452993,
+          1
+        ],
+        "debug/build/probe/13f25730addbf6ae/out": [
+          2097,
+          670457034,
+          77,
+          1798005707239452993,
+          2
+        ],
+        "debug/build/probe/13f25730addbf6ae/out/libprobe-13f25730addbf6ae.rmeta": [
+          2097,
+          3276153071,
+          2368,
+          1798437707139864672,
+          2
+        ],
+        "debug/build/probe/13f25730addbf6ae/out/probe-13f25730addbf6ae.d": [
+          2097,
+          670457036,
+          423,
+          1798437707163864670,
+          1
+        ]
+      },
+      "preservation": [],
+      "profile": "debug",
+      "removed": [
+        "debug/build/probe/13f25730addbf6ae",
+        "debug/build/probe/13f25730addbf6ae/fingerprint",
+        "debug/build/probe/13f25730addbf6ae/fingerprint/dep-lib-probe",
+        "debug/build/probe/13f25730addbf6ae/fingerprint/invoked.timestamp",
+        "debug/build/probe/13f25730addbf6ae/fingerprint/lib-probe",
+        "debug/build/probe/13f25730addbf6ae/fingerprint/lib-probe.json",
+        "debug/build/probe/13f25730addbf6ae/fingerprint/output-lib-probe",
+        "debug/build/probe/13f25730addbf6ae/out",
+        "debug/build/probe/13f25730addbf6ae/out/libprobe-13f25730addbf6ae.rmeta",
+        "debug/build/probe/13f25730addbf6ae/out/probe-13f25730addbf6ae.d"
+      ],
+      "retained_products": [],
+      "retained_sha256": {},
+      "sampled_high_bytes": 233472,
+      "seconds": 6.3942,
+      "sequence": "sequence-5",
+      "teardown": true,
+      "transition": {
+        "locks_after_build": [
+          ".cargo-artifact-lock",
+          ".cargo-build-lock",
+          ".cargo-lock"
+        ],
+        "locks_after_check": [
+          ".cargo-build-lock",
+          ".cargo-lock"
+        ]
+      },
+      "vector": "check",
+      "version": "1.100.1"
+    }
+  ],
+  "minimum_available_bytes": 21568602112,
+  "mount": "xfs relatime",
+  "mount_id": 978,
+  "ordinals": {
+    "check_first": 2,
+    "controls": 6,
+    "installed": 12,
+    "upstream": 12,
+    "workspaces": 15
+  },
+  "pre_clean_fields": [
+    "device",
+    "inode",
+    "size",
+    "mtime_ns",
+    "nlink"
+  ],
+  "primary_entries": 129,
+  "python": "3.14.10 (main, Oct 26 2026, 14:09:22) [Clang 23.1.3 ]",
+  "qualification_schema": 1,
+  "reviewed_schema": 2,
+  "scripts": [
+    "411bdad2d9750d7389661b9516855eb7fda34fd3f5df3c0980ff10485a890c9b",
+    "ab48557d2e6638daa5b39c0568905867298c6370563506f6d18278b9348072ab"
+  ],
+  "sequences": {
+    "sequence-1": [
+      [
+        "cargo",
+        "-vV"
+      ],
+      [
+        "rustc",
+        "-vV"
+      ],
+      [
+        "rustdoc",
+        "-vV"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "clean",
+        "--offline"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ]
+    ],
+    "sequence-2": [
+      [
+        "cargo",
+        "-vV"
+      ],
+      [
+        "rustc",
+        "-vV"
+      ],
+      [
+        "rustdoc",
+        "-vV"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ]
+    ],
+    "sequence-3": [
+      [
+        "cargo",
+        "-vV"
+      ],
+      [
+        "rustc",
+        "-vV"
+      ],
+      [
+        "rustdoc",
+        "-vV"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--profile",
+        "acceptance",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ]
+    ],
+    "sequence-4": [
+      [
+        "cargo",
+        "-vV"
+      ],
+      [
+        "rustc",
+        "-vV"
+      ],
+      [
+        "rustdoc",
+        "-vV"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "probe"
+      ],
+      [
+        "cargo",
+        "check",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "test",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--all-targets",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ]
+    ],
+    "sequence-5": [
+      [
+        "cargo",
+        "-vV"
+      ],
+      [
+        "rustc",
+        "-vV"
+      ],
+      [
+        "rustdoc",
+        "-vV"
+      ],
+      [
+        "cargo",
+        "check",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "check",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ],
+      [
+        "cargo",
+        "build",
+        "--offline",
+        "-j1",
+        "--message-format=json"
+      ]
+    ]
+  },
+  "source": "95252b23f079bb2f01883f849e87a7f04e6af5e1",
+  "source_pin": "82f42d3593923db6fe715b299036512d91ddb35e",
+  "stage_removed": true,
+  "summary": {
+    "corpus": {
+      "elapsed": "0:24.23",
+      "max_rss_kib": 105112,
+      "result": "18 passed in 23.31s"
+    },
+    "identity": {
+      "elapsed": "0:01.41",
+      "max_rss_kib": 101100,
+      "result": "1 passed in 0.59s"
+    },
+    "others": {
+      "elapsed": "1:53.87",
+      "max_rss_kib": 120756,
+      "result": "16 passed in 112.98s"
+    },
+    "pilot": {
+      "elapsed": "0:10.37",
+      "max_rss_kib": 120428,
+      "result": "1 passed in 9.48s"
+    },
+    "reference": {
+      "elapsed": "0:02.52",
+      "max_rss_kib": 69960,
+      "result": "46 passed in 1.66s"
+    }
+  },
+  "sweep_binary_sha256": "a532403099aaa30cd9dc8c8a6f81d8a98e8c9b8f8b8166d91179dcea7d9e6e8d",
+  "sweep_source_sha256": "cec716511a84b252eddd058bdbed93c54780ec63a430c1c7461877d558bf51ab",
+  "tool_versions": {
+    "1.100.1": {
+      "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)\nrelease: 1.100.1\ncommit-hash: 3acc79c0c841844675bc53a605922dbfc441e750\ncommit-date: 2026-11-05\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.6 (sys:0.21.0 vendored)\nlibcurl: 8.21.0-DEV (sys:0.4.90+curl-8.21.0 vendored ssl:OpenSSL/3.6.3)\nssl: OpenSSL 3.6.3 9 Jun 2026",
+      "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5",
+      "rustdoc": "rustdoc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustdoc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5"
+    },
+    "1.96.0": {
+      "cargo": "cargo 1.96.0 (30a34c682 2026-05-25)\nrelease: 1.96.0\ncommit-hash: 30a34c6821b57de0aaec83a901aca39f88f6778c\ncommit-date: 2026-05-25\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.2 (sys:0.20.4 vendored)\nlibcurl: 8.19.0-DEV (sys:0.4.87+curl-8.19.0 vendored ssl:OpenSSL/3.5.4)\nssl: OpenSSL 3.5.4 30 Sep 2025",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)\nbinary: rustc\ncommit-hash: ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96\ncommit-date: 2026-05-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0\nLLVM version: 22.1.2",
+      "rustdoc": "rustdoc 1.96.0 (ac68faa20 2026-05-25)\nbinary: rustdoc\ncommit-hash: ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96\ncommit-date: 2026-05-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0\nLLVM version: 22.1.2"
+    },
+    "1.97.1": {
+      "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)\nrelease: 1.97.1\ncommit-hash: c980f4866141969fab6254a680546a277789d6f0\ncommit-date: 2026-06-30\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.2 (sys:0.20.4 vendored)\nlibcurl: 8.20.0-DEV (sys:0.4.88+curl-8.20.0 vendored ssl:OpenSSL/3.6.2)\nssl: OpenSSL 3.6.2 7 Apr 2026",
+      "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6",
+      "rustdoc": "rustdoc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustdoc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6"
+    },
+    "1.98.1": {
+      "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)\nrelease: 1.98.1\ncommit-hash: 797e8a9bca276c1c9f9f738d2a20f484fa4eea9d\ncommit-date: 2026-08-05\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.4 (sys:0.21.0 vendored)\nlibcurl: 8.21.0-DEV (sys:0.4.90+curl-8.21.0 vendored ssl:OpenSSL/3.6.3)\nssl: OpenSSL 3.6.3 9 Jun 2026",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.1\nLLVM version: 22.1.8",
+      "rustdoc": "rustdoc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustdoc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.1\nLLVM version: 22.1.8"
+    },
+    "1.99.1": {
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)\nrelease: 1.99.1\ncommit-hash: 5f94df4789f005f9a352888e8355ffc645b7ed0e\ncommit-date: 2026-08-27\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.6 (sys:0.21.0 vendored)\nlibcurl: 8.21.0-DEV (sys:0.4.90+curl-8.21.0 vendored ssl:OpenSSL/3.6.3)\nssl: OpenSSL 3.6.3 9 Jun 2026",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1",
+      "rustdoc": "rustdoc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustdoc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1"
+    }
+  },
+  "tree": "b9b2ead000c934319c0c8d8708e4e101bae50edc",
+  "wheel_sha256": "ee1334073c499bd46047b5ab7462e8eebd3ae094d8dd30bbe3f64b169f05c9f4"
+}

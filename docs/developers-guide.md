@@ -1452,3 +1452,12 @@ operation invalidates the row even if the values and final status agree.
 `test_combined_sequence_support.py` shares the existing unit writer, removal
 ordering and lock probes between the directed refusal and partial-failure
 tests. Keep real Cargo, mount and concurrent admission receipts separate.
+
+Installed-wheel verification recognizes UV's direct private-interpreter header
+and its unquoted or single-quoted shell trampoline. The private predicate in
+tests/installed_wheel.py constructs exact expected tokens with standard-library
+shell quoting. It never evaluates a shell program. The existing script body,
+RECORD, source and import checks remain required. Tests execute harmless probes
+and separately reject foreign interpreters, added flags, variable expansion and
+trailing shell commands. A generated property checks bounded filename fragments
+against a token oracle.
