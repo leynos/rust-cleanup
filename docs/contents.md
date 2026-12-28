@@ -55,6 +55,9 @@ engineering references.
 - [Isolated installed Cargo qualification](developers-guide.md#isolated-installed-cargo-qualification)
   explains the exact-candidate hosted lane and independent artefact
   verification.
+- [Current producer installed recovery](design/combined-current-producer-installed-2026-12-28.md)
+  binds the repaired hosted candidate, native provenance and downloaded
+  evidence.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
 

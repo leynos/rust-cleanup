@@ -12,6 +12,24 @@ accepted = []
 
 [patterns]
 ignore = [
+  # Exact opaque case/unit IDs and API lines retained in the native receipt.
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-4vor5css",$',
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-gud2fil7",$',
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-jh7iy5wu",$',
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-ue5x3wgt",$',
+  '(?m)^\ \ \ \ \ \ \ \ "unit":\ "probe\-3a7653ba95fb89d6"$',
+  '(?m)^\ \ \ \ \ \ \ \ "unit":\ "probe\-6dffeb711c8ca8ba"$',
+  '(?m)^\ \ \ \ \ \ \ \ "unit":\ "probe\-ad4dbe33bd60204a"$',
+  '(?m)^\ \ \ \ \ \ "artifacts\.json":\ "b906417243b6eac747547d0f7b4ba8bce953d042dfed6d86e622acbddb402c4e",$',
+  '(?m)^\ \ \ \ \ \ "case\-4vor5css":\ \{$',
+  '(?m)^\ \ \ \ \ \ "case\-gud2fil7":\ \{$',
+  '(?m)^\ \ \ \ \ \ "case\-jh7iy5wu":\ \{$',
+  '(?m)^\ \ \ \ \ \ "case\-ue5x3wgt":\ \{$',
+  '(?m)^\ \ \ \ "artifact":\ \{$',
+  '(?m)^\ \ \ \ "case\-4vor5css":\ \[$',
+  '(?m)^\ \ \ \ "case\-gud2fil7":\ \[$',
+  '(?m)^\ \ \ \ "case\-jh7iy5wu":\ \[$',
+  '(?m)^\ \ \ \ "case\-ue5x3wgt":\ \[$',
   # Exact generated matrix case ID; its embedded letters are not prose.
   '\b68afe55c9420\b',
   # Three exact Cargo unit identifiers in the installed recovery receipt.

@@ -26,7 +26,7 @@ ground; it supplies no Buildlimits or lease-owner-loss claim.
 - [x] Commit and publish the planning checkpoints after documentation gates.
 - [x] Challenge identity, confinement, failure retention and non-vacuity.
 - [x] M1. Implement the bounded runner and qualify its host-free controls.
-- [ ] M2. Run the installed seventeen-case lane on the exact hosted candidate.
+- [x] M2. Run the installed seventeen-case lane on the exact hosted candidate.
 - [ ] Reconcile receipts, current assessments, formal review and stack handoff.
 
 The owner authorizes implementation and normal-policy PR delivery without
@@ -431,3 +431,41 @@ binds source hashes and the gated tree. The three original controller controls
 still match their exact final source. Publish the completed repair milestone
 and immediately run M2 again. The native package remains unqualified for the
 new provenance obligation until actual hosted data is downloaded and checked.
+
+### M2 repaired native repeat and independent readback
+
+The repaired candidate `eecf0f1a74c34e9f1cf196f11c7833d70f1f4349` completed
+native run 52375797062 (job 162003355905) in 111 seconds. All seventeen cases,
+seven semantic controls, three pin refusals and the actual dropped-result
+control passed. The port executed 160 Cargo workload commands and 51 installed
+cleaner invocations, with 146 exact removed member paths and seventeen physical
+case teardowns. The candidate and wheel were reverified and the owned stage
+retired. No shared-host native compilation or real agent-tree fixture was used.
+
+Artefact 18085150002 contains 411,942 ZIP bytes. Its API digest and every
+closed packet member were verified independently, along with run/job/PR
+metadata, workflow `514d8bfef10ef11acfd01dbfe1088d8b22ec7ac6`, exact workflow
+file bytes and 676 candidate Git inputs. Every case retained actual stdlib
+hashes, Rustup identity and ext4/relatime mount evidence, and repeated inputs
+agreed. The installed wheel SHA-256 is
+`63c243815b4af49979fd50c6c03b1d43f5c9206c71ccf7bcb799f7449aa463c1`. Source CI
+52375797059 and Act 52375797061 pass at that code candidate.
+
+The
+[durable native receipt](../design/combined-current-producer-installed-2026-12-28.md)
+and its structured companion retain exact candidate/consumer boundaries,
+commands, observations, resources and remaining limits. The external readback
+controller and raw packet stay in the expiring task evidence. Metadata-only
+receipt publication is distinct from the exact qualified wheel build. Finish
+current whole-plan/proof assessments, formal review and stack handoff; the
+wider predecessor #136 baseline repeats and managed #142 acceptance remain
+separate work.
+
+M2 metadata-publication gates also completed: 3,976 tests, 810 explicit skips
+and twelve snapshots, plus formatting, typing, lint, audit, Markdown/spelling
+and Nixie. Documentation repairs retain exact opaque native IDs and imported
+API field names with seventeen literal full-line spelling exceptions; the
+checker rejected earlier quantified patterns, which were not retained. No
+cleaner or qualification Python source changed after the qualified code head.
+The metadata receipt names `eecf0f1a` and its wheel separately from this later
+documentation commit. Current assessments and formal review remain pending.
