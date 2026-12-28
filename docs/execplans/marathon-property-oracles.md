@@ -1,0 +1,105 @@
+# Simplify generated baseline oracles (1.3.3, 1.3.4, 1.3.5)
+
+## Purpose and accepted scope
+
+Refactor the inherited generated-test oracles on #114 at
+`e66fd3910074bc60c924b91fbb99b1c890362c27` without changing their assertions,
+strategies, bounds or independent expected behaviour. The adoption into #125
+exposed five CodeScene failures. Keep this atomic refactor separate from the
+custody repair. Original #114 remains unchanged; #125 will adopt this successor
+only after its own qualification. No cleanup runtime or product policy changes.
+
+The numbered baseline tasks are already marked complete on this producer. Their
+implementations remain the subject of this maintenance slice; their completion
+marks are not permission to weaken coverage or expected results. The combined
+successor must reconcile the generated inventory separately.
+
+## Progress
+
+- [x] Freeze the current producer and reproduce the CodeScene findings.
+- [ ] Commit this planning checkpoint after documentation gates.
+- [ ] Challenge the bounded refactor and preserve independent oracle semantics.
+- [ ] M1. Refactor and qualify all five affected test modules.
+- [ ] Reconcile the exact PR head, assessments, CI and formal review.
+
+## Evidence and bounded ownership
+
+The staged adoption reports these findings:
+
+- tests/history_rules.py: classes has complexity 16, `_carry_out` 11 and
+  `_account` 9; module mean 6.58. The file is already 398 lines.
+- tests/test_sweep_histories.py: `_Histories._history_classes` has complexity
+  10.
+- tests/test_sweep_isolation_properties.py: the isolation property has
+  complexity 9.
+- tests/test_scan_root_properties.py: selection accounting has complexity 15.
+- tests/test_config_properties.py: `_assemble` has two nested conditional
+  blocks.
+
+Own exactly these modules, any coherent test-only helpers extracted from them,
+and the documentation of that reuse. Preserve all prior test data, negative
+controls and named regressions. Import-only duplication may use an existing
+considered exception after checking the actual matching regions. Behavioural
+logic must be factored, not suppressed.
+
+## Proof sketch and review challenge
+
+The old and new oracles receive the same generated facts and must report the
+same outcomes, accounting errors and coverage labels. Keep three boundaries:
+production decisions, independent expected decisions, and observations of what
+actually occurred. Never call a production retention or pressure predicate to
+replace an independent expected rule. Never derive expected coverage labels
+from the new observer's own output.
+
+Extract coherent responsibilities: recovery stop classification, per-filesystem
+accounting and observed-history labels. Keep planning, attempt and outcome
+rules explicit. Root selection still preserves first-declared order, accounts
+for every duplicate/nested declaration and checks fixed-point and CLI parity.
+Config construction still represents each source layer independently; preserve
+its exact text and override precedence. Isolation still compares a joint sweep
+with independent sweeps and retains its original event labels.
+
+Challenge whether any helper changes evaluation order, loses an assertion,
+derives its oracle from production, turns an event label into a vacuous test,
+or introduces another filesystem traversal. Check exception and mutation
+behaviour before treating a function as pure. Further agent launches remain
+suspended under the user's instruction to avoid the unsupported warning; record
+the available independent review and outstanding limitations honestly.
+
+## Implementation and acceptance
+
+Commit the planning checkpoint first. Preserve the exact original modules in
+leased scratch for a bounded differential qualification; do not commit a second
+implementation. Use structural comparison of old/new pure classifier and
+accounting results on records produced by the existing property suites. For
+mutating model functions compare separately copied model state, after
+confirming they do not operate on the real filesystem. Compare config outputs
+structurally and retain exact TOML text. Count comparisons and require every
+selected wrapper to run. Seed one changed result to prove the comparator
+rejects it.
+
+Run the five original property modules, their named examples and coverage-floor
+checks before and after refactoring. Their Hypothesis strategy bounds and event
+vocabulary remain unchanged. Preserve shrunk counterexamples as named tests if
+one exposes a real semantic difference. A timeout, empty comparison count or
+unexecuted path is blocked evidence, not a proof.
+
+Keep all code files below 400 lines. Document extracted helpers in the
+developer guide and repository layout. Run staged CodeScene and every ordinary
+gate in order: formatting, check-fmt, typecheck, lint, test with two workers,
+audit, markdownlint/spelling and Nixie. No native Cargo, user manager, live
+agent target or managed resource pool is involved in this slice.
+
+## Recovery and review
+
+Use the repository scratch sidecar with renewable expiry for reference modules,
+comparison logs and recovery patches. Keep build/tool caches in this worktree.
+Close only owned fixture handles and restore temporary adapters in their owning
+context. Retain ambiguous failures for inspection. Never delete another agent's
+scratch or rewrite an original branch.
+
+The dependent draft targets original #114 until it merges. Include the plan,
+exact reference head, equivalence evidence and remaining limits. Push every
+checkpoint immediately with its marker; the completed M1 commit runs CI. No
+roadmap completion, default change, release publication or deployment is added
+by this maintenance work.
