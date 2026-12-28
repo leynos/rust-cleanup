@@ -21,23 +21,30 @@ import pytest
 import yaml
 
 from scripts import contract_report as report_reader
+from scripts import contract_source as contracts
 from scripts import verify_contracts as runner
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_both_negative_controls_are_required() -> None:
+    """The search must expose both false claims and unreachable claims."""
+    expected = {
+        e for h in runner.MANIFEST for target in h.targets for e in target.expect
+    }
+    assert {contracts.Expect.REFUTED, contracts.Expect.UNMET} <= expected, (
+        "a control was dropped"
+    )
 
 
 def test_every_shipped_claim_is_declared() -> None:
     """The manifest and the harness sources name the same postconditions."""
     harnesses = runner.MANIFEST
 
-    expected = {e for h in harnesses for target in h.targets for e in target.expect}
-    assert {report_reader.Expect.REFUTED, report_reader.Expect.UNMET} <= expected, (
-        "a control was dropped"
-    )
     on_disk = {path.name for path in runner.HARNESSES.rglob("*.py")}
     assert {harness.path.name for harness in harnesses} == on_disk, "unlisted harness"
     for harness in harnesses:
-        found = report_reader.claim_lines(harness.path)
+        found = contracts.read_harness(harness).post
         declared = {target.function: len(target.expect) for target in harness.targets}
         assert {name: len(lines) for name, lines in found.items()} == declared, (
             harness.path.name
@@ -133,7 +140,7 @@ def test_the_command_takes_no_option_from_the_environment(
     searched: list[tuple[list[str], Path]] = []
 
     def verify(
-        harnesses: tuple[report_reader.Harness, ...],
+        harnesses: tuple[contracts.Harness, ...],
         _limits: runner.Limits,
         source: Path,
     ) -> runner.Outcome:
@@ -168,7 +175,7 @@ def test_only_the_interpreters_own_crosshair_is_run(
     monkeypatch.setitem(
         os.environ, "PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
     )
-    monkeypatch.setattr(runner, "SCRIPTS", str(tmp_path / "none"))
+    monkeypatch.setattr(runner.crosshair_process, "SCRIPTS", str(tmp_path / "none"))
 
     outcome = runner.verify(runner.MANIFEST[:1], runner.Limits())
 
@@ -180,16 +187,17 @@ def _double(directory: Path, told: str) -> None:
     """Write a ``crosshair`` for the manifest; its first real claim says ``told``."""
     answers, spoilt = {}, runner.MANIFEST[1].targets[0].function
     for harness in runner.MANIFEST:
+        parsed = contracts.read_harness(harness)
         listed = [{"name": t.function, "checked": True} for t in harness.targets]
         answers[harness.path.stem] = (json.dumps({"targets": listed}), 0)
         for target in harness.targets:
-            said, key = "info: Confirmed over all paths.", "post:"
-            if report_reader.Expect.REFUTED in target.expect:
+            said, claims = "info: Confirmed over all paths.", parsed.post
+            if contracts.Expect.REFUTED in target.expect:
                 said = "error: false when calling it"
-            elif report_reader.Expect.UNMET in target.expect:
-                said, key = "info: Unable to meet precondition.", "pre:"
+            elif contracts.Expect.UNMET in target.expect:
+                said, claims = "info: Unable to meet precondition.", parsed.pre
             said = told if target.function == spoilt else said
-            lines = report_reader.claim_lines(harness.path, key)[target.function]
+            lines = claims[target.function]
             printed = "".join(f"{harness.path}:{n}: {said}\n" for n in lines)
             name = f"{harness.path.stem}.{target.function}"
             answers[name] = (printed, int(said.startswith("error")))
@@ -291,3 +299,30 @@ def test_make_passes_the_script_nothing_from_the_environment() -> None:
 
     run = "scripts/uv_gate.py run --python 3.14 -- python scripts/verify_contracts.py\n"
     assert planned.endswith(run), planned
+
+
+@pytest.mark.parametrize("content", [None, b"def broken(", b"\xff"])
+def test_unreadable_harness_exits_two(tmp_path: Path, content: bytes | None) -> None:
+    """A broken harness must not escape the process as a refutation."""
+    _double(tmp_path, "info: Confirmed over all paths.")
+    path = tmp_path / runner.MANIFEST[0].path.name
+    if content is not None:
+        path.write_bytes(content)
+    launcher = (
+        "import dataclasses; from scripts import verify_contracts as runner;"
+        f"runner.crosshair_process.SCRIPTS = {str(tmp_path)!r};"
+        "runner.MANIFEST = (dataclasses.replace(runner.MANIFEST[0],"
+        f"path=runner.Path({str(path)!r})),); runner.app()"
+    )
+    ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
+        [sys.executable, "-c", launcher],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert ended.returncode == 2, ended.stderr
+    assert "not verified: control_contracts: " in ended.stdout, ended.stdout
+    assert ended.stdout.splitlines()[-1] == "NOT VERIFIED", ended.stdout

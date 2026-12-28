@@ -6,12 +6,26 @@ is the oracle, so a changed default must be refuted.
 these claims.
 """
 
-from rust_cleanup.config import DEFAULT_CONFIG
+from rust_cleanup.config import DEFAULT_CONFIG, CleanupConfig
 from rust_cleanup.pressure import Mode, initial_mode, transition_mode
 
 
+def _entry_modes(usage: float, config: CleanupConfig) -> tuple[Mode, Mode]:
+    """Compare an initial decision with the next sweep from normal mode.
+
+    Returns
+    -------
+    tuple[Mode, Mode]
+        At 80% the default policy puts both decisions in pressure mode.
+    """
+    return (
+        initial_mode(usage, config),
+        transition_mode(Mode.NORMAL, usage, config),
+    )
+
+
 def entry_below_80(usage: float) -> tuple[Mode, Mode]:
-    """Claim the row: absent or normal, below 80, is normal.
+    """At 79% both first use and a normal-mode sweep stay normal.
 
     pre: 0.0 <= usage < 80.0
     post: __return__[0] is Mode.NORMAL and __return__[1] is Mode.NORMAL
@@ -19,16 +33,12 @@ def entry_below_80(usage: float) -> tuple[Mode, Mode]:
     Returns
     -------
     tuple[Mode, Mode]
-        Both modes.
     """
-    return (
-        initial_mode(usage, DEFAULT_CONFIG),
-        transition_mode(Mode.NORMAL, usage, DEFAULT_CONFIG),
-    )
+    return _entry_modes(usage, DEFAULT_CONFIG)
 
 
 def entry_from_80_below_95(usage: float) -> tuple[Mode, Mode]:
-    """Claim the row: absent or normal, 80 to below 95, is pressure.
+    """At 80% both paths enter pressure, even at exact equality.
 
     pre: 80.0 <= usage < 95.0
     post: __return__[0] is Mode.PRESSURE and __return__[1] is Mode.PRESSURE
@@ -36,16 +46,12 @@ def entry_from_80_below_95(usage: float) -> tuple[Mode, Mode]:
     Returns
     -------
     tuple[Mode, Mode]
-        Both modes.
     """
-    return (
-        initial_mode(usage, DEFAULT_CONFIG),
-        transition_mode(Mode.NORMAL, usage, DEFAULT_CONFIG),
-    )
+    return _entry_modes(usage, DEFAULT_CONFIG)
 
 
 def entry_from_95(usage: float) -> tuple[Mode, Mode]:
-    """Claim the row: absent or normal, at least 95, is critical.
+    """At 95% both paths enter critical mode directly.
 
     pre: 95.0 <= usage <= 100.0
     post: __return__[0] is Mode.CRITICAL and __return__[1] is Mode.CRITICAL
@@ -53,16 +59,12 @@ def entry_from_95(usage: float) -> tuple[Mode, Mode]:
     Returns
     -------
     tuple[Mode, Mode]
-        Both modes.
     """
-    return (
-        initial_mode(usage, DEFAULT_CONFIG),
-        transition_mode(Mode.NORMAL, usage, DEFAULT_CONFIG),
-    )
+    return _entry_modes(usage, DEFAULT_CONFIG)
 
 
 def pressure_below_75(usage: float) -> Mode:
-    """Claim the row: pressure, below 75, is normal.
+    """At 74% the filesystem moves from pressure to normal.
 
     pre: 0.0 <= usage < 75.0
     post: __return__ is Mode.NORMAL
@@ -70,13 +72,12 @@ def pressure_below_75(usage: float) -> Mode:
     Returns
     -------
     Mode
-        The next mode.
     """
     return transition_mode(Mode.PRESSURE, usage, DEFAULT_CONFIG)
 
 
 def pressure_from_75_below_95(usage: float) -> Mode:
-    """Claim the row: pressure, 75 to below 95, stays.
+    """At 75% recovery is still incomplete and pressure persists.
 
     pre: 75.0 <= usage < 95.0
     post: __return__ is Mode.PRESSURE
@@ -84,13 +85,12 @@ def pressure_from_75_below_95(usage: float) -> Mode:
     Returns
     -------
     Mode
-        The next mode.
     """
     return transition_mode(Mode.PRESSURE, usage, DEFAULT_CONFIG)
 
 
 def pressure_from_95(usage: float) -> Mode:
-    """Claim the row: pressure, at least 95, is critical.
+    """At 95% a pressure sweep escalates to critical.
 
     pre: 95.0 <= usage <= 100.0
     post: __return__ is Mode.CRITICAL
@@ -98,13 +98,12 @@ def pressure_from_95(usage: float) -> Mode:
     Returns
     -------
     Mode
-        The next mode.
     """
     return transition_mode(Mode.PRESSURE, usage, DEFAULT_CONFIG)
 
 
 def critical_from_90(usage: float) -> Mode:
-    """Claim the row: critical, at least 90, stays.
+    """At 90% a critical sweep cannot yet step down to pressure.
 
     pre: 90.0 <= usage <= 100.0
     post: __return__ is Mode.CRITICAL
@@ -112,13 +111,12 @@ def critical_from_90(usage: float) -> Mode:
     Returns
     -------
     Mode
-        The next mode.
     """
     return transition_mode(Mode.CRITICAL, usage, DEFAULT_CONFIG)
 
 
 def critical_from_75_below_90(usage: float) -> Mode:
-    """Claim the row: critical, 75 to below 90, is pressure.
+    """At 75% a critical sweep steps down only as far as pressure.
 
     pre: 75.0 <= usage < 90.0
     post: __return__ is Mode.PRESSURE
@@ -126,13 +124,12 @@ def critical_from_75_below_90(usage: float) -> Mode:
     Returns
     -------
     Mode
-        The next mode.
     """
     return transition_mode(Mode.CRITICAL, usage, DEFAULT_CONFIG)
 
 
 def critical_below_75(usage: float) -> Mode:
-    """Claim the row: critical, below 75, is normal.
+    """At 74% both exit points have been crossed and normal mode resumes.
 
     pre: 0.0 <= usage < 75.0
     post: __return__ is Mode.NORMAL
@@ -140,6 +137,5 @@ def critical_below_75(usage: float) -> Mode:
     Returns
     -------
     Mode
-        The next mode.
     """
     return transition_mode(Mode.CRITICAL, usage, DEFAULT_CONFIG)
