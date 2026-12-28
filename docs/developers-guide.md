@@ -1554,3 +1554,19 @@ descriptor numbers.
 The [repaired producer receipt](design/repaired-producer-custody-2026-12-28.md)
 records the subsequent runtime and detailed checkout observations; the earlier
 source and combined receipts remain bound to their own pins.
+
+### Freeze selected root names
+
+Pass only absolute canonical roots from selection to the sweep. The private
+checked scan in sweep_discovery uses the existing strict resolver to check each
+name around its walk. It checks the set again before aggregating results
+because a later walk can invalidate an earlier root. This adds root metadata
+reads and no new directory traversal. Never promote a changed target or holding
+name to its replacement destination, even within another selected root.
+Identification and the live scope check must retain the original name. These
+checks cannot detect a swap restored between observations.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
+once before the sweep. The CLI sets CleanupRun.roots_selected so the names
+accepted before invocation locking remain authoritative. This flag only
+transfers selection context and grants no removal permission.

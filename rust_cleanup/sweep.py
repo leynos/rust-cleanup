@@ -89,7 +89,8 @@ def cleanup_scan_roots(
     Parameters
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
-        Effective scan roots, already validated and free of nesting.
+        Scan roots, canonicalized once for direct callers. The CLI supplies
+        the previously selected canonical names.
 
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
@@ -100,7 +101,11 @@ def cleanup_scan_roots(
         Aggregate counts, mode decisions, per-target records, and
         unresolved-pressure status.
     """
-    sweep = _CleanupSweep(roots, run or CleanupRun())
+    effective = run or CleanupRun()
+    selected = (
+        roots if effective.roots_selected else tuple(path.resolve() for path in roots)
+    )
+    sweep = _CleanupSweep(selected, effective)
     return sweep.execute()
 
 
@@ -203,7 +208,7 @@ class _CleanupSweep:
             lock_probe=self.lock_probe,
             lease_guard=self.lease_guard,
             path_identity=run.file_identity or path_identity,
-            roots=tuple(root.resolve(strict=False) for root in self.roots),
+            roots=self.roots,
             evidence=run.evidence
             or DeclineReasonChecker(
                 fallback=self.fallback_checker, base_accepted=base_accepted

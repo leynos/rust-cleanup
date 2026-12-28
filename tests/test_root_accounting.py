@@ -161,7 +161,10 @@ def test_walk_partition(results: list[int]) -> None:
         discovery.DiscoveryScan((), max(0, n), leftovers=(root,) if n < 0 else ())
         for root, n in zip(roots, results, strict=True)
     ]
-    with mock.patch.object(discovery, "scan_target_dirs", side_effect=scans):
+    with (
+        mock.patch.object(discovery, "scan_target_dirs", side_effect=scans),
+        mock.patch.object(sweep_discovery, "_stable_root", return_value=True),
+    ):
         scan = sweep_discovery.scan_roots(roots)
     assert scan.scanned_roots == results.count(0), "wrong completion count"
     assert scan.failed_roots == sum(n > 0 for n in results), "wrong failure count"

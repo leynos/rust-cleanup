@@ -1494,3 +1494,8 @@ custodian loss. Inspect the private lease registry for `.pending` links. Match
 each link's inode to its `.lock` entry. Verify that every writer has exited and
 that no custodian still owns that invocation before removing only the reviewed
 pending links. Never remove the lock files or registry marker.
+
+If a selected directory or one of its parents becomes a symbolic link to
+another location during discovery, a detected change makes the sweep
+incomplete. Restore the selected directory and run a fresh preview. Stable
+aliases are still resolved when the command selects roots.

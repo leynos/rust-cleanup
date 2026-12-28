@@ -1762,3 +1762,21 @@ succeeds, then retains ownership until the original scope is empty.
 [^hypothesis-stateful]: [Hypothesis stateful testing guidance](https://hypothesis.readthedocs.io/en/latest/stateful.html),
                         including when ordinary generated sequences suffice,
                         consulted 2026-11-12.
+
+### Selection and changes of canonical name
+
+A canonical root selected before locking remains the boundary through
+discovery, identification and removal. A changed name cannot delegate its
+authority to a new destination. Check the roots again before crediting
+completed scans. Discard a redirected walk and abandon the incomplete sweep.
+Revalidate canonical target and holding paths under the lease even when the
+same inode is reachable elsewhere in the selected set. This covers persistent
+changes at those observations. It cannot exclude a substitution and restoration
+between checks or a race after the final check.
+
+Selection authorizes a canonical directory name. It does not capture the
+identity of a directory before it is first scanned. An ordinary directory
+created at that same name before discovery is subject to the same discovery
+rules. Once a candidate identity is recorded, replacing it invalidates the
+operation. A surviving inode reached through a different canonical path is also
+insufficient.

@@ -378,3 +378,15 @@ identification and under a whole-target or holding lease, even into another
 selected root. Check the ordinary positive controls and a fresh sweep after
 restoration. Direct sweep callers supply canonical absolute paths. Aliases are
 resolved at selection.
+
+M2 reproduced 18 failures before the fix. The two regression modules then
+passed 24 cases, including the added cross-root invalidation. Review required
+an inspection failure to be distinguished from a known escape. The selected
+canonical path is the boundary. It does not identify an inode before the first
+observation. Keep this limit explicit in the design.
+
+The broader suite found three compatibility failures. Keep stable aliases
+supported by canonicalizing once at the public library entry point. The CLI
+marks its roots as already selected, preserving the names validated before
+locking. The accounting property injects stable-root observations alongside its
+synthetic walk reports. All 74 affected cases then passed.

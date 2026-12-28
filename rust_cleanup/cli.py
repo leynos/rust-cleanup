@@ -177,6 +177,7 @@ def _dispatch(
         config=config,
         dry_run=args.dry_run,
         correlation=correlation,
+        roots_selected=True,
         usage_getter=host.usage_getter,
         active_build_detector=host.active_build_detector,
     )

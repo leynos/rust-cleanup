@@ -11,7 +11,7 @@ import collections
 import dataclasses
 import typing as typ
 
-from rust_cleanup import discovery
+from rust_cleanup import discovery, provenance
 from rust_cleanup.filesystem import (
     UNRESOLVED_INSPECTION,
     ResolvedTarget,
@@ -38,6 +38,46 @@ OMIT_OUTSIDE_ROOT = "outside-root"
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
+def _stable_root(root: Path) -> bool:
+    """Check the original name, for example before accepting a second walk.
+
+    Returns
+    -------
+    bool
+        False for a missing directory or a parent redirected by a link.
+    """
+    return provenance.resolve_strict(root) == root and root.is_dir()
+
+
+def _checked_scan(
+    root: Path, fallback: discovery.FallbackChecker | None, mount: MountCheck
+) -> discovery.DiscoveryScan:
+    """Keep a selected name authoritative on both sides of its walk.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        A failed scan without candidates if, for example, a parent became a link.
+    """
+    if not _stable_root(root):
+        return discovery.DiscoveryScan((), failures=1)
+    scan = discovery.scan_target_dirs(root, fallback, mount_check=mount)
+    return _check_name(root, scan)
+
+
+def _check_name(root: Path, scan: discovery.DiscoveryScan) -> discovery.DiscoveryScan:
+    """Discard observations reached through a redirected directory.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        Preserve existing inspection failures if the root disappears as well.
+    """
+    if _stable_root(root):
+        return scan
+    return discovery.DiscoveryScan((), failures=scan.failures + 1)
+
+
 def scan_roots(
     roots: cabc.Sequence[Path],
     fallback_check: discovery.FallbackChecker | None = None,
@@ -46,9 +86,8 @@ def scan_roots(
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, aggregating targets, omissions, and failures.
 
-    A missing root is a selection concern rather than a traversal failure, so
-    it contributes no failure here; an unreadable directory inside a root does,
-    which is what makes the combined scan incomplete.
+    Absent defaults are excluded during selection. Losing an effective root
+    before or during discovery makes the combined scan incomplete.
 
     Parameters
     ----------
@@ -76,8 +115,11 @@ def scan_roots(
     leftovers: list[Path] = []
     failures = vanished = failed_roots = scanned_roots = 0
     causes: collections.Counter[str] = collections.Counter()
-    for root in roots:
-        scan = discovery.scan_target_dirs(root, fallback_check, mount_check=mount_check)
+    # A later walk can invalidate an earlier root. Check again as a set
+    # before crediting any complete walk, without another traversal.
+    scans = [_checked_scan(root, fallback_check, mount_check) for root in roots]
+    for root, observed in zip(roots, scans, strict=True):
+        scan = _check_name(root, observed) if observed.complete else observed
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
         failures += scan.failures
@@ -125,20 +167,20 @@ def veto_exempt_targets(scan: discovery.DiscoveryScan) -> frozenset[Path]:
     >>> veto_exempt_targets(discovery.DiscoveryScan((), 0))
     frozenset()
     """
+    # Never transfer a base admission to the destination of a new link.
     admitted = {
-        path.resolve(strict=False)
+        provenance.resolve_strict(path)
         for path in scan.targets
         if path not in scan.base_accepted
     }
-    accepted = {path.resolve(strict=False) for path in scan.base_accepted}
-    return frozenset(accepted - admitted)
+    return scan.base_accepted.difference(admitted)
 
 
 def within_roots(path: Path, roots: cabc.Sequence[Path]) -> bool:
     """Return whether a canonical path still lies inside a canonical root.
 
     Discovery never follows a symbolic link, but a directory can be replaced
-    between the walk and the deletion, and a scan root may itself be a link.
+    between the walk and the deletion, including a scan root or its parent.
     Re-checking containment against the canonical roots keeps the outermost
     selection authoritative.
 
@@ -205,7 +247,7 @@ class FilesystemScopeResolver:
             resolved = path.resolve(strict=True)
         except _RESOLUTION_FAILURES:
             return ScopeStatus.UNRESOLVABLE
-        if not self.contains(resolved, roots):
+        if resolved != path or not self.contains(resolved, roots):
             return ScopeStatus.OUTSIDE_ROOTS
         return ScopeStatus.IN_SCOPE
 
@@ -216,7 +258,7 @@ def confine_targets(
     """Split discovered paths into canonical in-root targets and omissions.
 
     Discovery never follows a symbolic link, but a directory can be replaced
-    between the walk and the deletion, and a scan root may itself be a link.
+    between the walk and the deletion, including a scan root or its parent.
     Re-checking containment against the canonical roots keeps the outermost
     selection authoritative. A path that escapes is reported with a fixed
     reason rather than dropped, because a silently narrowed sweep looks
@@ -227,7 +269,7 @@ def confine_targets(
     targets : collections.abc.Iterable[pathlib.Path]
         Discovered target paths, in scan order.
     roots : collections.abc.Sequence[pathlib.Path]
-        Effective roots, canonicalized here.
+        Canonical effective roots fixed at selection.
 
     Returns
     -------
@@ -240,13 +282,17 @@ def confine_targets(
     >>> [str(path) for path in targets], [str(item.path) for item in omissions]
     (['/a/b'], ['/c'])
     """
-    canonical_roots = tuple(root.resolve(strict=False) for root in roots)
     kept: list[Path] = []
     escaped: list[discovery.Omission] = []
     for target in targets:
-        canonical = target.resolve(strict=False)
-        if within_roots(canonical, canonical_roots):
-            kept.append(canonical)
+        try:
+            # Missing candidates get their specific diagnostic at identification.
+            canonical = target.resolve(strict=False)
+        except _RESOLUTION_FAILURES:
+            escaped.append(discovery.Omission(target, UNRESOLVED_INSPECTION))
+            continue
+        if canonical == target and within_roots(target, roots):
+            kept.append(target)
         else:
             escaped.append(discovery.Omission(target, OMIT_OUTSIDE_ROOT))
     return kept, escaped
@@ -305,7 +351,7 @@ def resolve_targets(
     unresolved: list[UnresolvedTarget] = []
     for target_path in targets:
         resolution = resolve_target(target_path, identity_getter)
-        if resolution.target is None:
+        if resolution.target is None or resolution.target.path != target_path:
             unresolved.append(
                 UnresolvedTarget(
                     target_path, resolution.reason or UNRESOLVED_INSPECTION
