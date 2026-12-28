@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup.artefact_layout import find_groups
-from rust_cleanup.artefact_manifest import manifest_of
+from rust_cleanup.artefact_manifest import Listing, manifest_of
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, marker_text
 
@@ -246,6 +246,20 @@ def _independent(target: Path, roots: tuple[str, ...]) -> set[str]:
     return {path.relative_to(target).as_posix() for path in found}
 
 
+def _assert_walk(
+    target: Path,
+    made: dict[tuple[str, GroupLayout], set[str]],
+    listings: tuple[Listing, ...],
+) -> None:
+    """Check each listing against a fresh independent filesystem walk."""
+    assert {(g.profile, g.layout) for g in listings} == set(made), "a group"
+    listed = {m.relative_path for g in listings for m in g.members}
+    assert set[str]().union(*made.values()) <= listed, "in no group"
+    for listing in listings:
+        listed = {member.relative_path for member in listing.members}
+        assert listed == _independent(target, listing.roots), "lost"
+
+
 def test_every_member_of_a_walked_group_is_listed() -> None:
     """``INV-confined`` on disk: the collector loses nothing inside a member.
 
@@ -284,12 +298,7 @@ def test_every_member_of_a_walked_group_is_listed() -> None:
                 del made[marked]
             listings = trees.walked(target).listings
 
-            assert {(g.profile, g.layout) for g in listings} == set(made), "a group"
-            listed = {m.relative_path for g in listings for m in g.members}
-            assert set[str]().union(*made.values()) <= listed, "in no group"
-            for listing in listings:
-                listed = {member.relative_path for member in listing.members}
-                assert listed == _independent(target, listing.roots), "lost"
+            _assert_walk(target, made, listings)
 
     for name in NAMES:
         named = example(

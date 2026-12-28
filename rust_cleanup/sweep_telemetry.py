@@ -86,6 +86,23 @@ class SweepTrace:
         """
         return Span(self.monotonic)
 
+    def finish(self, outcome: CleanupOutcome, span: Span, unidentified: int) -> None:
+        """Close a completed sweep, including one with unresolved pressure."""
+        self.events.emit(
+            "sweep",
+            "finish",
+            outcome="unresolved" if outcome.unresolved_pressure else "completed",
+            dry_run=self.dry_run,
+            duration_ms=span.close(),
+            scanned=outcome.scanned,
+            deleted=outcome.deleted,
+            filesystems=len(outcome.filesystems),
+            unidentified=unidentified,
+            omitted=outcome.omitted,
+            roots=len(outcome.roots),
+            correlation=self.correlation,
+        )
+
 
 def load_state(store: StateStore, trace: SweepTrace) -> None:
     """Load persisted modes, recording their outcome.
@@ -339,9 +356,6 @@ def abandon_sweep(
     span: Span,
 ) -> CleanupOutcome:
     """Return an unresolved outcome for a scan that could not be completed.
-
-    Nothing is deleted and no state is persisted, because reclamation decisions
-    taken on a partial scan could preserve or remove the wrong targets.
 
     Parameters
     ----------
