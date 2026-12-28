@@ -180,21 +180,29 @@ def test_a_pair_of_linked_outputs_stays_a_candidate() -> None:
 
 
 @pytest.mark.parametrize(
-    "reason",
+    ("mount", "reason"),
     [
-        Reason.ATIME_DISABLED,
-        Reason.ATIME_MOUNT_UNMATCHED,
-        Reason.ATIME_SOURCES_DISAGREE,
-        Reason.ATIME_UNREADABLE,
+        (MountClass(AtimeClass.DISABLED), Reason.ATIME_DISABLED),
+        (MountClass(AtimeClass.UNAVAILABLE), Reason.ATIME_UNREADABLE),
+        (MountClass(AtimeClass.STRICT, Reason.ATIME_DISABLED), Reason.ATIME_DISABLED),
+        (MountClass(AtimeClass.DISABLED, Reason.ATIME_DISABLED), Reason.ATIME_DISABLED),
+        *[
+            (MountClass(AtimeClass.UNAVAILABLE, why), why)
+            for why in (
+                Reason.ATIME_MOUNT_UNMATCHED,
+                Reason.ATIME_SOURCES_DISAGREE,
+                Reason.ATIME_UNREADABLE,
+            )
+        ],
     ],
 )
 @pytest.mark.parametrize("point", [trees.POINT, None])
-def test_an_unusable_mount_keeps_its_groups(reason: Reason, point: Path | None) -> None:
-    """The mount and its reason are named once for a person to act on."""
-    disabled = reason is Reason.ATIME_DISABLED
-    atime_class = AtimeClass("disabled" if disabled else "unavailable")
+def test_an_unusable_mount_keeps_its_groups(
+    mount: MountClass, reason: Reason, point: Path | None
+) -> None:
+    """Missing reasons never permit removal and explicit ones always veto it."""
     asked: list[Path] = []
-    mounts = trees.mounts(MountClass(atime_class, reason), point, asked)
+    mounts = trees.mounts(mount, point, asked)
 
     found = trees.assembled(trees.collected(_records([HASH, "1" * 16])), mounts)
 
@@ -307,8 +315,7 @@ def test_a_name_outside_the_group_is_no_link_group_but_is_seen(
 
 
 MUTATIONS = frozenset({"os.remove", "os.rmdir", "os.rename", "os.truncate"})
-_CHANGES: list[str] = []
-_WATCHED: list[str] = []
+_WATCHED: list[list[str]] = []
 
 
 def _writes(event: str, arguments: tuple[object, ...]) -> bool:
@@ -330,24 +337,26 @@ def _writes(event: str, arguments: tuple[object, ...]) -> bool:
 def _audit(event: str, arguments: tuple[object, ...]) -> None:
     """Note a change to a filesystem, while one is watched for."""
     if _WATCHED and _writes(event, arguments):
-        _CHANGES.append(f"{event} {arguments[0]}")
+        _WATCHED[-1].append(f"{event} {arguments[0]}")
 
 
 def test_assembling_changes_nothing(tmp_path: Path) -> None:
-    """``INV-no-mutation``: nothing is removed, renamed, or opened to write."""
-    _on_disk(tmp_path / "target")
+    """Repeat the no-mutation check in one process, even under xdist."""
     sys.addaudithook(_audit)
-    _WATCHED.append(str(tmp_path))
-    try:
-        found = trees.ten_days_on(tmp_path / "target")
-        seen = list(_CHANGES)
-        (tmp_path / "control").write_bytes(b"x")
-    finally:
-        _WATCHED.clear()
+    for trial in ("first", "second"):
+        _on_disk(tmp_path / trial)
+        changes: list[str] = []
+        _WATCHED.append(changes)
+        try:
+            found = trees.ten_days_on(tmp_path / trial)
+            seen = list(changes)
+            (tmp_path / "control").write_bytes(b"x")
+        finally:
+            _WATCHED.pop()
 
-    assert found.groups, found
-    assert not seen, seen
-    assert _CHANGES, "the hook saw nothing of a write"
+        assert found.groups, found
+        assert not seen, seen
+        assert f"open {tmp_path / 'control'}" in changes, changes
 
 
 def test_a_disabled_policy_supplies_no_candidate() -> None:
