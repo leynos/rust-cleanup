@@ -12,14 +12,19 @@ import typing as typ
 
 import history_facts as model
 import pressure_strategies as drawn
+from history_labels import FLOOR as FLOOR
+from history_labels import _late_class as _late_class
+from history_labels import classes as classes
 
 from rust_cleanup.pressure import Mode
 from rust_cleanup.reclaim import BuildStatus, LeaseStatus, ScopeStatus
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     from rust_cleanup.config import CleanupConfig
+    from rust_cleanup.diagnostics import FilesystemDiagnostics
 
 
 @dataclasses.dataclass(slots=True)
@@ -91,6 +96,22 @@ def _before_removal(facts: model.Facts, seen: model.Facts) -> str | None:
     )
 
 
+def _interrupted_facts(
+    record: model.Record, number: int, place: int, facts: model.Facts
+) -> model.Facts:
+    """Apply the scripted changes at this plan position in their given order.
+
+    Returns
+    -------
+    model.Facts
+        The original facts if no interruption names this position.
+    """
+    for item in record.script.interruptions:
+        if (item.filesystem, item.position) == (number, place):
+            facts = model.changed(facts, item.change, record.now)
+    return facts
+
+
 def _attempt(outcome: Outcome, record: model.Record, number: int, place: int) -> bool:
     """Decide one planned target, after the changes that land at its place.
 
@@ -101,9 +122,7 @@ def _attempt(outcome: Outcome, record: model.Record, number: int, place: int) ->
     """
     path = outcome.planned[place]
     seen = facts = record.before[path]
-    for item in record.script.interruptions:
-        if (item.filesystem, item.position) == (number, place):
-            facts = model.changed(facts, item.change, record.now)
+    facts = _interrupted_facts(record, number, place, facts)
     outcome.offered.append(path)
     reason = _before_removal(facts, seen)
     if reason is None:
@@ -116,6 +135,21 @@ def _attempt(outcome: Outcome, record: model.Record, number: int, place: int) ->
     return False
 
 
+def _stop_reason(usage: float | None, watermark: int | None) -> str | None:
+    """Name unavailable usage or strict recovery; equality keeps reclaiming.
+
+    Returns
+    -------
+    str | None
+        For example, usage equal to the watermark produces no stop reason.
+    """
+    if usage is None:
+        return "usage-unavailable"
+    if watermark is not None and usage < watermark:
+        return "recovery-watermark"
+    return None
+
+
 def _carry_out(
     outcome: Outcome, record: model.Record, number: int, watermark: int | None
 ) -> None:
@@ -123,11 +157,7 @@ def _carry_out(
     readings = record.script.readings[number]
     usage, taken = readings[0], 1
     for place in range(len(outcome.planned)):
-        stop = None
-        if usage is None:
-            stop = "usage-unavailable"
-        elif watermark is not None and usage < watermark:
-            stop = "recovery-watermark"
+        stop = _stop_reason(usage, watermark)
         if stop is not None:
             outcome.unprocessed = [(item, stop) for item in outcome.planned[place:]]
             break
@@ -165,7 +195,7 @@ def predict(config: CleanupConfig, record: model.Record, number: int) -> Outcome
     history = record.histories[number]
     saved = drawn.latched_mode(history, config) if history else None
     first = record.script.readings[number][0]
-    paths = [path for path in record.before if model.owner(path) == number]
+    paths = _owned_paths(record.before, number)
     if first is None:
         return Outcome(
             saved or Mode.NORMAL,
@@ -188,6 +218,28 @@ def predict(config: CleanupConfig, record: model.Record, number: int) -> Outcome
     return outcome
 
 
+def _owned_paths(paths: cabc.Iterable[Path], number: int) -> list[Path]:
+    """Select observed names belonging to one model filesystem.
+
+    Returns
+    -------
+    list[Path]
+        Names in their original order; for example, no other mount is included.
+    """
+    return [path for path in paths if model.owner(path) == number]
+
+
+def _owned_calls(record: model.Record, number: int) -> list[tuple[Path, bool]]:
+    """Select one filesystem's observed attempt sequence.
+
+    Returns
+    -------
+    list[tuple[Path, bool]]
+        Attempts in order, including unsuccessful attempts.
+    """
+    return [call for call in record.calls if model.owner(call[0]) == number]
+
+
 def _observed(record: model.Record, number: int) -> Outcome:
     """Read one filesystem's outcome from what the sweep reported.
 
@@ -201,8 +253,8 @@ def _observed(record: model.Record, number: int) -> Outcome:
         found.selected_mode,
         record.saved[number],
         {item.path: item.reason for item in found.protected_details},
-        [path for path in record.offered if model.owner(path) == number],
-        [call for call in record.calls if model.owner(call[0]) == number],
+        _owned_paths(record.offered, number),
+        _owned_calls(record, number),
         [(item.path, item.decision) for item in found.unprocessed],
         list(found.planned_deletions),
         found.exit_reached,
@@ -210,6 +262,25 @@ def _observed(record: model.Record, number: int) -> Outcome:
         found.recovery_unavailable or None in record.served[number],
         found.uncertain_inspections,
     )
+
+
+def _endings(
+    found: FilesystemDiagnostics, removed: list[Path], failed: list[Path]
+) -> collections.Counter[Path]:
+    """Partition observed target endings, retaining multiplicity.
+
+    Returns
+    -------
+    collections.Counter[Path]
+        For example, a duplicated ending has count two rather than disappearing.
+    """
+    return collections.Counter([
+        *(item.path for item in found.protected_details),
+        *(item.path for item in found.unprocessed),
+        *found.planned_deletions,
+        *removed,
+        *failed,
+    ])
 
 
 def _account(record: model.Record, number: int) -> list[str]:
@@ -221,17 +292,11 @@ def _account(record: model.Record, number: int) -> list[str]:
         What disagrees; empty when the account balances.
     """
     found = record.diagnostics[number]
-    mine = [item for item in record.calls if model.owner(item[0]) == number]
+    mine = _owned_calls(record, number)
     removed = [path for path, done in mine if done]
     failed = [path for path, done in mine if not done]
-    ends = collections.Counter([
-        *(item.path for item in found.protected_details),
-        *(item.path for item in found.unprocessed),
-        *found.planned_deletions,
-        *removed,
-        *failed,
-    ])
-    present = [path for path in record.before if model.owner(path) == number]
+    ends = _endings(found, removed, failed)
+    present = _owned_paths(record.before, number)
     counts = (found.protected, found.failed, found.deleted)
     true_counts = (
         len(found.protected_details),
@@ -253,6 +318,22 @@ def _account(record: model.Record, number: int) -> list[str]:
     return [f"filesystem {number}: {reason}" for broken, reason in wrong if broken]
 
 
+def _differences(expected: Outcome, found: Outcome, number: int) -> list[str]:
+    """Compare every outcome field while retaining the public diagnostic order.
+
+    Returns
+    -------
+    list[str]
+        Empty for equal outcomes; otherwise the original field diagnostics.
+    """
+    return [
+        f"filesystem {number} {name}: expected {getattr(expected, name)}, "
+        f"found {getattr(found, name)}"
+        for name in (item.name for item in dataclasses.fields(Outcome))
+        if getattr(expected, name) != getattr(found, name)
+    ]
+
+
 def judge(config: CleanupConfig, record: model.Record) -> list[str]:
     """Hold one sweep to the second judge and to the account of its targets.
 
@@ -268,131 +349,5 @@ def judge(config: CleanupConfig, record: model.Record) -> list[str]:
     for number in sorted(owners):
         differences += _account(record, number)
         expected, found = predict(config, record, number), _observed(record, number)
-        differences += [
-            f"filesystem {number} {name}: expected {getattr(expected, name)}, "
-            f"found {getattr(found, name)}"
-            for name in (item.name for item in dataclasses.fields(Outcome))
-            if getattr(expected, name) != getattr(found, name)
-        ]
+        differences += _differences(expected, found, number)
     return differences
-
-
-# For each kind of change after planning: the fact it sets, then its reasons.
-_LATE = {
-    "build": ("build", "active-build"),
-    "lock": ("lock", "cargo-lock"),
-    "lease": ("lease", "lease-held", "lease-unknown"),
-    "activity": ("mtime", "revalidation-changed", "unknown-activity"),
-    "replaced": ("inode", "path-replaced"),
-    "evidence": ("evidence", "evidence-lost"),
-    "scope": ("scope", "evidence-lost"),
-    "mount": ("mount", "mount-point", "mount-unknown"),
-}
-_KIND = {
-    "build-uncertain": "build",
-    "lock-unknown": "lock",
-    "lease-unknown": "lease",
-    "written": "activity",
-    "touched": "activity",
-    "unreadable": "activity",
-    "link": "scope",
-    "outside": "scope",
-    "mount-unknown": "mount",
-}
-_EARLY = (
-    "active-build",
-    "cargo-lock",
-    "lease-held",
-    "lease-unknown",
-    "unknown-activity",
-    "recent-activity",
-)
-# Every class one sweep can reach. A history adds those in ``test_sweep_histories``.
-FLOOR = frozenset({
-    "a removal",
-    "a stop at recovery with candidates left",
-    "a failed removal followed by another attempt",
-    "recovery observed after a failed removal",
-    "a failed reread",
-    "a failed first reading",
-    "a dry run that planned a removal",
-    "two filesystems ending differently",
-    *(f"kept at planning: {reason}" for reason in _EARLY),
-    *(f"arose after planning: {kind}" for kind in _LATE),
-})
-
-
-def _late_class(
-    record: model.Record, at: tuple[int, int], path: Path, reason: str | None
-) -> set[str]:
-    """Name the protection that arose after planning on one offered target.
-
-    Returns
-    -------
-    set[str]
-        Labels drawn from ``FLOOR``.
-    """
-    start = facts = record.before[path]
-    kinds = set()
-    for item in record.script.interruptions:
-        if (item.filesystem, item.position) == at:
-            facts = model.changed(facts, item.change, record.now)
-            kinds.add(_KIND.get(item.change, item.change))
-    # Lost evidence is reported before scope, with the same reason.
-    if facts.evidence is not None:
-        kinds.discard("scope")
-    plain = model.Facts(start.mtime, inode=start.inode)
-    return {
-        f"arose after planning: {kind}"
-        for kind, (name, *expected) in _LATE.items()
-        if kind in kinds
-        and reason in expected
-        and getattr(start, name) == getattr(plain, name) != getattr(facts, name)
-    }
-
-
-def classes(record: model.Record) -> set[str]:
-    """Name what a sweep's own record shows to have happened.
-
-    Returns
-    -------
-    set[str]
-        Labels drawn from ``FLOOR``.
-    """
-    seen: set[str] = set()
-    reasons = {
-        item.path: item.reason
-        for found in record.diagnostics.values()
-        for item in found.protected_details
-    }
-    seen.update(
-        f"kept at planning: {reason}"
-        for path, reason in reasons.items()
-        if path not in record.offered and reason in _EARLY
-    )
-    for number in record.diagnostics:
-        at = [path for path in record.offered if model.owner(path) == number]
-        for place, path in enumerate(at):
-            seen |= _late_class(record, (number, place), path, reasons.get(path))
-    for number, found in record.diagnostics.items():
-        mine = [done for path, done in record.calls if model.owner(path) == number]
-        stops = {item.decision for item in found.unprocessed}
-        happened = {
-            "a removal": True in mine,
-            "a stop at recovery with candidates left": "recovery-watermark" in stops,
-            "a failed removal followed by another attempt": False in mine[:-1],
-            "recovery observed after a failed removal": found.exit_reached
-            and mine[-1:] == [False]
-            and found.selected_mode is not Mode.NORMAL,
-            "a failed reread": None in record.served[number][1:],
-            "a failed first reading": found.recovery_unavailable,
-            "a dry run that planned a removal": bool(found.planned_deletions),
-        }
-        seen.update(label for label, true in happened.items() if true)
-    ends = {
-        (found.selected_mode, bool(found.deleted_paths), found.exit_reached)
-        for found in record.diagnostics.values()
-    }
-    if len(ends) > 1:
-        seen.add("two filesystems ending differently")
-    return seen

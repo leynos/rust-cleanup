@@ -60,7 +60,10 @@ runs.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. The workload baseline is
+existing repository automation tests and the independent sweep model.
+`tests/history_rules.py` predicts expected outcomes; `tests/history_labels.py`
+classifies recorded coverage observations. Both are test-only, and production
+must not depend on either oracle. The workload baseline is
 `tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
 its child may sweep), `tests/baseline_record.py` (the record and the commit it
 names), and `tests/baseline_share.py` (the run-unit share of a target);
