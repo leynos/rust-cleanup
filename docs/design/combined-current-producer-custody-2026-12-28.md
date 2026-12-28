@@ -52,11 +52,12 @@ subsequent pair created fresh case identities. The receipt retains hashes of
 the excluded evidence and the recovery and header-control sources.
 
 The reference framework at `240f46dc` supplies metadata and case validation;
-the source and installed subjects use the current producer. The unchanged
-qualification lifecycle and observation wrappers are inspectable in the
-[helper artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157121569)
+the source and installed subjects use the current producer. The full adapted
+qualification sources, including unchanged lifecycle and observation wrappers,
+are inspectable in the
+[helper artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8159025184)
 and
-[controller artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157122443).
+[controller artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8159026556).
 The receipt identifies adaptations and exact helper hashes. No wire, private
 pool or lifecycle convention changed.
 
