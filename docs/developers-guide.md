@@ -1638,3 +1638,12 @@ probes stay outside the measured command trace. Never use this fixture to
 reconcile an existing registry. The directed custody forest and turn observers
 are local to the two-group replay in tests/test_custody_sequences.py. Keep CLI
 origin checks separate from the finite pair count.
+
+Installed-wheel verification recognizes UV's direct private-interpreter header
+and its unquoted or single-quoted shell trampoline. The private predicate in
+tests/installed_wheel.py constructs exact expected tokens with standard-library
+shell quoting. It never evaluates a shell program. The existing script body,
+RECORD, source and import checks remain required. Tests execute harmless probes
+and separately reject foreign interpreters, added flags, variable expansion and
+trailing shell commands. A generated property checks bounded filename fragments
+against a token oracle.
