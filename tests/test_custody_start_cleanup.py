@@ -1,5 +1,11 @@
-"""Check descriptor ownership on custody refusal and completed fence removal."""
+"""Check descriptor ownership on custody refusal and completed fence removal.
 
+The launcher must close both sockets when custody fails to start. After
+scope completion the custodian attempts every pending link, even when
+an earlier unlink failed.
+"""
+
+import dataclasses as dc
 import socket
 import typing as typ
 from unittest import mock
@@ -8,6 +14,7 @@ import pytest
 from fault_support import fail_with_os_error, refuse_set_inheritable
 
 from rust_cleanup import custody_fences, lease_custody
+from rust_cleanup.custody_environment import KERNEL
 from rust_cleanup.custody_process import CustodyProcess
 
 if typ.TYPE_CHECKING:
@@ -28,8 +35,13 @@ def test_first_removal_error_survives_later_cleanup(tmp_path: Path) -> None:
     first.mkdir()
     second.mkdir()
     last.touch()
+    pending = [tmp_path / "gone.pending", first, second, last]
+    unlink = mock.Mock(wraps=KERNEL.unlink)
     with pytest.raises(IsADirectoryError) as caught:
-        custody_fences._remove_fences([first, second, last])
+        custody_fences._remove_fences(pending, dc.replace(KERNEL, unlink=unlink))
+    assert unlink.call_args_list == [mock.call(path) for path in pending], (
+        "every link deserves one attempt, including the missing link"
+    )
     assert caught.value.filename == str(first), "preserve the first failure"
     assert not last.exists(), "attempt unlink even after two failures"
 

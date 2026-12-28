@@ -1647,12 +1647,14 @@ a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
 aggregate and carries no path.
 
 Custody compatibility decisions are pure functions in `custody_policy`.
-`custody_protocol` translates environment envelopes and arm packets.
-`CustodyEnvironment` supplies descriptor identity, persistence and scope reads.
-`CustodyProcess` supplies fork, session creation, inherited descriptor
-discovery and bounded diagnostics. The kernel adapters implement these ports.
-The custodian acknowledges execution only after persistence succeeds, then
-retains ownership until the original scope is empty.
+`custody_protocol` translates environment envelopes. The custodian uses
+`custody_arm` to consume one arm packet and close every received descriptor on
+rejection or validation failure. Only an accepted events handle transfers to
+the custodian. `CustodyEnvironment` supplies descriptor identity, persistence
+and scope reads. `CustodyProcess` supplies fork, session creation, inherited
+descriptor discovery and bounded diagnostics. The kernel adapters implement
+these ports. The custodian acknowledges execution only after persistence
+succeeds, then retains ownership until the original scope is empty.
 
 [^cargo-clean]: [Cargo clean reference](https://doc.rust-lang.org/cargo/commands/cargo-clean.html),
                 consulted 2026-11-12.

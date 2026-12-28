@@ -1,4 +1,9 @@
-"""Verify custody precedence at inspection, leftover and launcher boundaries."""
+"""Verify custody precedence at inspection, leftover and launcher boundaries.
+
+These tests follow a custody link through lock inspection and leftover
+receipts. They also isolate low descriptor allocation from the test runner
+when checking whether the launcher can offer a control channel.
+"""
 
 import dataclasses as dc
 import multiprocessing

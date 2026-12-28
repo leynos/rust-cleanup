@@ -1,4 +1,8 @@
-"""Exercise custody fences through complete real owner lifecycles."""
+"""Exercise custody fences through complete real owner lifecycles.
+
+Drive overlapping owners through normal exit and custodian loss to check
+when an exclusive cleaner may reclaim the shared tree.
+"""
 
 import contextlib
 import dataclasses as dc

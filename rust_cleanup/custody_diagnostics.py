@@ -1,4 +1,9 @@
-"""Bounded custodian records shared by process and persistence adapters."""
+"""Bounded custodian records shared by process and persistence adapters.
+
+The launcher and custodian send fixed operation categories to syslog. Routine
+transitions use informational priority so warnings identify failures without
+exposing descriptor numbers, filesystem paths or exception text.
+"""
 
 import syslog
 

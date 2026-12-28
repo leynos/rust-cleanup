@@ -1,4 +1,8 @@
-"""Pure offer compatibility is independent of descriptors and kernel state."""
+"""Pure offer compatibility is independent of descriptors and kernel state.
+
+The decision table checks the launcher's ownership choices before the
+protocol adapter allocates a control channel.
+"""
 
 import pytest
 

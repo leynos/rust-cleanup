@@ -1,4 +1,9 @@
-"""Exercise custody through injectable kernel operations."""
+"""Exercise custody through injectable kernel operations.
+
+The kernel port separates control over scope descriptors from changes to
+the registry. Real links exercise identity checks and injected failures
+expose the order of publication, synchronization and cleanup.
+"""
 
 import dataclasses as dc
 import os

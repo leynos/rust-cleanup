@@ -10,9 +10,10 @@ import contextlib
 import os
 import typing as typ
 
+from rust_cleanup.custody_arm import receive_scope_or_close_rights
 from rust_cleanup.custody_fences import _fence, _remove_fences
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
-from rust_cleanup.custody_protocol import _received_scope, offer_is_locally_valid
+from rust_cleanup.custody_protocol import offer_is_locally_valid
 from rust_cleanup.custody_scope import _wait_for_empty
 
 if typ.TYPE_CHECKING:
@@ -41,7 +42,7 @@ def _watch(
     OSError
         When fencing, acknowledgement or completion cannot be established.
     """
-    events = _received_scope(control, process.kernel)
+    events = receive_scope_or_close_rights(control, process.kernel)
     if events is None:
         process.report("arm-rejected")
         return False

@@ -1,4 +1,8 @@
-"""Bounded custody diagnostics follow failure boundaries without exposing rights."""
+"""Bounded custody diagnostics follow failure boundaries without exposing rights.
+
+Inject failures at the custodian's phase boundaries and check what the
+operator sees. The successful path checks the severity of routine events.
+"""
 
 import dataclasses as dc
 import socket
@@ -22,7 +26,9 @@ def test_custody_reports_the_failed_phase(
     fail = fail_with_os_error("fixture sync failure")
 
     monkeypatch.setattr(
-        lease_custody, "_received_scope", lambda *_: None if phase == "arm" else 42
+        lease_custody,
+        "receive_scope_or_close_rights",
+        lambda *_: None if phase == "arm" else 42,
     )
     monkeypatch.setattr(
         lease_custody, "_fence", fail if phase == "fence" else lambda *_: []
@@ -63,7 +69,7 @@ def test_successful_custody_never_warns(monkeypatch: pytest.MonkeyPatch) -> None
         records.append((priority, line))
 
     monkeypatch.setattr(syslog, "syslog", capture)
-    monkeypatch.setattr(lease_custody, "_received_scope", lambda *_: 42)
+    monkeypatch.setattr(lease_custody, "receive_scope_or_close_rights", lambda *_: 42)
     monkeypatch.setattr(lease_custody, "_fence", lambda *_: [])
     monkeypatch.setattr(lease_custody, "_wait_for_empty", lambda *_: None)
     monkeypatch.setattr(lease_custody, "_remove_fences", lambda *_: None)
