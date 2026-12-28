@@ -70,7 +70,7 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
+| `EP-M1`   | 315        | 450   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
 | `EP-M3`   | 700        | 1,200 | 90            | 0             | 17    |
 | `EP-M4`   | 430        | 900   | 80            | 3             | 12    |
@@ -397,6 +397,11 @@ Proposed, for approval.
   table would stop all cleanup while it is mounted, and such a type is not
   `overlay` in any case. The desk raised `EP-M1`'s limits, dated 2026-12-26, to
   315 production lines, 430 test lines, and 18 files.
+- (2026-12-28) Reconciled the `EP-M1` test allowance with the diff against
+  `c029e239`. The mount ID cache regression had taken the test total from 422
+  to 443 lines. Keep that control and allow seven more lines for two parsing
+  regressions and the opposing read-only flags case, bringing it to 450.
+  Production still fits at 306 lines. The parser accepts the same tables.
 
 ## Surprises & discoveries
 
@@ -423,6 +428,12 @@ Proposed, for approval.
 - [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
   One now classes two directories alike but for that ID; with the ID dropped
   from the key, it alone of the classifier's tests fails.
+- [x] (2026-12-28) Reproduced both review findings before the fix. The parser
+  lost the end of a 9p option containing a space. A writable btrfs subvolume
+  named `/a,ro,b` looked read-only. Keep the complete field and read its
+  leading mode only. A contrary `statvfs` reading still preserves the group.
+  The focused suite passed 182 tests and skipped six Cargo and 16 image
+  witnesses. Those skips provide no native qualification.
 
 ## Outcomes & retrospective
 
