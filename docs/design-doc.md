@@ -1657,6 +1657,13 @@ cleaner invocations sharing the lock, queued Cargo builds, and interruption.
 Use deterministic process/usage adapters for stress and failure ordering, plus
 real-Cargo command and rebuild checks. No formal race-freedom claim is made.
 
+The
+[installed companion receipt](design/installed-companion-custody-2026-12-28.md)
+records the bounded source and wheel witnesses on the root/custody join. Its
+Python writers and real scope-loss checks do not supply native Cargo admission
+or many-agent acceptance. Keep these evidence boundaries explicit before
+changing defaults or qualifying a release.
+
 ### 11.10. Deferred scope
 
 The initial combined feature excludes toolchain-installed filtering, explicit

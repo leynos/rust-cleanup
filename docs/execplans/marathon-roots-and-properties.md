@@ -178,3 +178,15 @@ wheel or concurrent Cargo. Resource maxima exclude systemd-owned workers. Do
 not transfer it to current #114 `e66fd391`, which remains outside this
 candidate. Repeat the installed boundary after the forward carry, using the
 actual candidate identity and retaining all refusal controls.
+
+### Installed companion checkpoint
+
+On `240f46dc`, the installed wheel passed identity, 46 pinned upstream cases,
+18 installed corpus cases, 11 legacy/refusal pairs and both real source and
+installed systemd rows. The exact pins, measured resources, negative controls,
+failed observer attempts and row teardown are in
+[the installed companion receipt](../design/installed-companion-custody-2026-12-28.md).
+The accepted rows retired their private units, runtimes and case trees. Failed
+fixtures and the outer wheel stage remain for verified recovery and further
+qualification. The earlier native Cargo receipt has a different runtime;
+current native rebuild and managed concurrency acceptance remain open.
