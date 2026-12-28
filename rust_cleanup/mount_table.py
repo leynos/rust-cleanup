@@ -171,7 +171,7 @@ def _entry(line: bytes) -> MountEntry | None:
         point,
         fields[_FIXED_FIELDS - 1],
         fields[separator + 1],
-        fields[separator + _TRAILING_FIELDS],
+        b" ".join(fields[separator + _TRAILING_FIELDS :]),
     )
 
 
