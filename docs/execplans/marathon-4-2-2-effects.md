@@ -1,0 +1,88 @@
+# Observe confirmed reclamation effects (4.2.2 M1b)
+
+## Purpose and scope
+
+Extend the host-free observation milestone of roadmap 4.2.2 after
+[the main plan](marathon-4-2-2.md) and #138 at `27f62306`. The historical
+baseline's first-removal time is an audit event before a system call. A failed
+unlink can emit that event without reclaiming anything. Preserve that series,
+but distinguish the first confirmed file unlink, delivered completed group and
+completed whole-target operation. Do not infer measured freed bytes from any of
+these observations.
+
+This branch adds test-only observation and its negative controls. It changes no
+production predicate, lease, guard, deletion order, pressure state or
+telemetry. Installed and managed-host concurrency remain later milestones. The
+selected predecessor contains the held-handle remover and the root/custody
+join. Its installed qualification is continuing separately.
+
+## Progress and dependencies
+
+- [x] Reconcile the existing Tally, matrix observers and held-handle remover.
+- [ ] Commit this planning checkpoint after documentation gates.
+- [ ] M1b. Implement and qualify confirmed-effect observation.
+- [ ] Raise the dependent draft and reconcile exact-head checks and review.
+
+The earlier independent M2 observer review required these distinctions and
+warned against counting a terminal record or audit intent as actual work.
+Follow that recommendation without transferring prototype timings to this
+candidate. New agent launches remain suspended under the user's instruction to
+avoid the unsupported Daybreak warning. Keep any additional independent review
+outstanding; do not claim one occurred.
+
+## Proof sketch and acceptance
+
+An audit event precedes the operation and is only intent. Confirmation requires
+a successful return from the actual member-removal boundary and absence of its
+name through the same held parent descriptor. Observe with no link following;
+unknown evidence never supplies confirmation. The product's original handles,
+checks and exceptions remain authoritative. Keep uncertain observations out of
+positive timings and fail the qualification row afterwards.
+
+Identify a group by its complete target, profile, layout and hash. Never join
+identical hashes from different targets or grammars. A completed group requires
+its delivered disposition and the matching independently confirmed member
+sequence; a failed or preserved group cannot satisfy it. The ordinary fixture
+must also assert its physical remaining tree. Whole completion needs the real
+deleter's success and the expected target-name absence. Holdings and measured
+usage remain separate observations. Confirmation is local evidence at the
+observation boundary, not universal filesystem race freedom.
+
+Acceptance covers both layouts, a successful control, failure before the first
+unlink, failure after partial work, cancellation, and a no-op remover. A no-op
+cannot acquire a positive confirmation by returning normally. Keep the original
+exception identity, completed-prefix semantics and lock release checks. Show
+that terminal-only and audit-only controls fail their own assertions. Use
+controlled clocks for ordering; real performance measurements belong to M2.
+Bound retained observer data by the row's predeclared physical-entry budget.
+
+## Implementation and reuse
+
+Reuse tests/sweep_events.py for the historical audit series and placement of
+file-descriptor-relative events. Reuse the actual group_removal boundary,
+attempt_support, relisting_support and the independent filesystem complement
+assertions. Inventory instrumentation remains in the existing listing probe.
+The repository has no helper that times successful member removal separately
+from audit intent. Any new helper is private to tests, wraps existing ports and
+must be documented in the developer guide and repository layout. Do not add a
+parallel cleaner, runtime abstraction or proof-only copy of the remover.
+
+Keep every test tree private and disposable. The ordinary suite stays
+host-free, with no Cargo, user-manager commands or live agent target trees. Run
+one focused lane first, then all required gates in order with two pytest
+workers. Record negative controls, skipped native lanes and failures truthfully.
+
+## Commands and recovery
+
+Use an owned session basetemp and leased scratch logs. Run focused pytest
+cases, then make check-fmt, make typecheck, make lint, make test, make audit,
+make markdownlint and make nixie, with formatting applied before those gates.
+Check CodeScene on the staged diff. Keep code files below 400 lines. Push each
+checkpoint with the required CI marker; only the completed M1b milestone omits
+it. The PR targets #138 until it merges and includes this plan and its exact
+source-bound evidence.
+
+Restore test-only wrappers with their owning context on every exit. Close only
+owned handles. Preserve a failed fixture or uncertainty rather than claiming
+teardown. Release and independently reacquire fixture guards and leases before
+retirement. Never clean another worktree or an unrelated scratch area.
