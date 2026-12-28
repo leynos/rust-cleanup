@@ -203,3 +203,27 @@ R2 passed all eight ordered local gates on the restored candidate: 3,883 tests,
 source digests match the completed source run. Repeat documentation gates on
 this progress and receipt update, then publish and renew the two exact-head
 assessments. The whole concurrency roadmap remains open.
+
+## Revision 4: challenge remaining observer guards and histories
+
+The refreshed pre-merge summary `8150458228` accepts the main repairs but
+identifies missing controls for false whole-deletion results and no-follow
+member observations. Add an absent-target false-result case and link
+substitution controls. Demonstrate each relevant deleted guard or follow-link
+mutation fails, then restore the exact source. Use owned links and referents
+only; preserve original payload identity and independently released guards.
+
+Add generated terminal-delivery histories over bounded keys and storage limits,
+checking uniqueness, overflow and publication refusal against an independent
+set/history oracle. Generate confirmation prefix lengths over the existing
+handwritten member order, requiring full cardinality and sequence before
+completion. Retain the complete fixed identity table and real syscall controls.
+Document domains in the verification inventory. These are bounded test-helper
+properties, not universal filesystem or native Cargo proofs.
+
+Expand four module docstrings to describe their role and relationships,
+including why audit hooks live in disposable children. Change no runtime,
+thresholds or observer acceptance rule. Commit this plan before implementing;
+run focused controls and all ordered gates, then renew affected assessments.
+The current assessment conversations remain pending until substantive replies;
+do not duplicate them or request formal review while draft.
