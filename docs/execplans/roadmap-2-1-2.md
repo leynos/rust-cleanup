@@ -840,6 +840,16 @@ Trusted, not verified: `lstat` gives times without renewing them; `mountinfo`,
 `fdinfo`, and `statvfs` behave as the kernel documents; Cargo's layouts are the
 witnessed ones.
 
+### M3 review follow-up on 28 December 2026
+
+Separate gathering legacy names, vetoing a profile and freezing the listing.
+Preserve refusal priority and independent per-unit grammar. Against 02880b7d,
+500 generated forests with seed 111 gave equal records and equal expected
+groups in both versions of the fixture. Forward and reversed inputs gave 1,000
+equal layouts including preservation reasons. The separate filesystem property
+still compares listings with an independent walk. These checks do not qualify a
+new Cargo layout.
+
 ## Validation and acceptance
 
 At each milestone, one at a time: `make check-fmt`, `lint`, `typecheck`,
@@ -903,3 +913,30 @@ For 2.2.2, the first consumer (names as built):
 ## Artefacts and notes
 
 Evidence goes in the scratch sidecar under `evidence/roadmap-2-1-2/`.
+
+### M1 review follow-up on 28 December 2026
+
+CodeScene flagged nine paths through `classify_sources`. Separate the final
+flag comparison while preserving the order of all refusals. Against fc525104,
+4,032 bounded comparisons agreed, including conflicting flags, absent and
+duplicate mount IDs, unreadable tables, overlay and a subvolume name containing
+`,ro,`. These comparisons exercise parsing and agreement only. Native mount
+qualification still requires the host fixtures.
+
+### Review of EP-M4 on 28 December 2026
+
+Keep the shared fingerprint veto first. A private helper in `artefact_kinds`
+separates immediate fingerprint filenames from outputs outside every
+fingerprint subtree in the same pass. It retains empty lists for directories
+with no kind evidence. Only `unit_reason` decides their priority. The walk
+fault injector and the per-package Cargo classification assertion remain local
+to their respective tests.
+
+Compared with `d8592c08`, all 25,344 generated listings gave the same reason
+across both layouts, every recorded kind, an unknown kind, nested paths, output
+suffixes, entry types and link counts. The 72 focused tests passed before and
+after extraction. Synthetic build, check and documentation cases accepted each
+complete package list and rejected missing or duplicate units, a linked
+fingerprint and a missing selected group. The comparison exercised the witness
+assertions without invoking Cargo. Real recovery remains a separate acceptance
+lane.

@@ -5,12 +5,17 @@ filesystem. What does not fit a recognized position is preserved, with its
 reason, and never grouped by guesswork.
 """
 
+import itertools
 import re
 import typing as typ
-from pathlib import PurePosixPath
 
-from rust_cleanup.artefact_contracts import PreservedEntry, path_order
-from rust_cleanup.artefact_manifest import Layout, Listing, barred
+from rust_cleanup.artefact_manifest import (
+    GroupRoots,
+    Layout,
+    Listing,
+    barred,
+    layout_of,
+)
 from rust_cleanup.artefact_members import (
     ABOVE_MARKS,
     marks_a_target,
@@ -33,17 +38,6 @@ if typ.TYPE_CHECKING:
 
 _UNIT = re.compile(r"[0-9a-fA-F]{16}")
 _UNIT_ENTRIES = frozenset({"fingerprint", "out", "run"})
-
-
-class _Found(typ.NamedTuple):
-    """One group's top-level records, before its members are judged."""
-
-    profile: Member
-    unit_hash: str
-    layout: GroupLayout
-    roots: list[Member]
-    fingerprints: list[Member]
-    own: list[Member]
 
 
 class _Target:
@@ -188,9 +182,16 @@ class _Target:
             if reason:
                 self.keep(container, reason)
 
-    def add(self, group: _Found) -> None:
+    def _keep_all(
+        self, entries: cabc.Iterable[Member], reason: PreservationReason
+    ) -> None:
+        """Preserve each rejected root without replacing an earlier refusal."""
+        for entry in entries:
+            self.keep(entry, reason)
+
+    def add(self, group: GroupRoots) -> None:
         """Record one group, or preserve its top-level members."""
-        profile, unit_hash, layout, roots, fingerprints, own = group
+        roots, fingerprints = group.roots, group.fingerprints
         members = [found for root in roots for found in self.below(root)]
         kept = (self.preserved.get(root.relative_path) for root in roots)
         reason = next(filter(None, kept), None)
@@ -198,21 +199,9 @@ class _Target:
         if reason is None and not all(map(self.has_fingerprint, fingerprints)):
             reason = PreservationReason.FINGERPRINT_UNKNOWN
         if reason is not None:
-            for root in roots:
-                self.keep(root, reason)
+            self._keep_all(roots, reason)
             return
-        paths = sorted((root.relative_path for root in roots), key=path_order)
-        self.listings.append(
-            Listing(
-                profile.relative_path,
-                unit_hash,
-                layout,
-                tuple(paths),
-                tuple(members),
-                tuple(found.relative_path for found in fingerprints),
-                tuple(found.relative_path for found in own),
-            )
-        )
+        self.listings.append(group.listing(members))
 
     def per_unit(self, profile: Member, package: Member) -> None:
         """Group each unit directory of a per-unit package."""
@@ -240,7 +229,7 @@ class _Target:
             return
         own = [unit, *inside.values()]
         self.add(
-            _Found(
+            GroupRoots(
                 profile,
                 name_of(unit),
                 GroupLayout.PER_UNIT,
@@ -296,9 +285,9 @@ class _Target:
         """
         hashed: dict[str, list[Member]] = {}
         path = profile.relative_path
-        if "build" not in bad:
-            for _, entry in self.entries(f"{path}/build"):
-                self.build_entry(profile, entry, hashed)
+        builds = () if "build" in bad else self.entries(f"{path}/build")
+        for _, entry in builds:
+            self.build_entry(profile, entry, hashed)
         for container in ("deps", "native", ""):
             if container in bad:
                 continue
@@ -306,12 +295,22 @@ class _Target:
             self._index_names(directory, hashed, shared=bool(container))
         return hashed
 
+    def _blocked_containers(self, here: str) -> dict[str, PreservationReason]:
+        """Find container refusals in the order used for the profile veto.
+
+        Returns
+        -------
+        dict[str, PreservationReason]
+            Blocked names only, for example an unreadable build directory.
+        """
+        found = ((n, self.preserved.get(f"{here}/{n}")) for n in sorted(CONTAINERS))
+        return {name: why for name, why in found if why}
+
     def profile(self, profile: Member) -> None:
         """Group one profile; a hash never joins across profiles or layouts."""
         # A legacy group can lie in any container: one not read keeps them all.
         here = profile.relative_path
-        found = ((n, self.preserved.get(f"{here}/{n}")) for n in sorted(CONTAINERS))
-        bad = {name: why for name, why in found if why}
+        bad = self._blocked_containers(here)
         unread = next(iter(bad.values()), None)
         hashed = self.outputs(profile, bad)
         fingerprints: dict[str, list[Member]] = {}
@@ -321,13 +320,13 @@ class _Target:
             roots = found + hashed.pop(unit_hash, [])
             if unread:
                 self.keep(found[0], unread)
-            group = _Found(profile, unit_hash, GroupLayout.LEGACY, roots, found, found)
+            group = GroupRoots(
+                profile, unit_hash, GroupLayout.LEGACY, roots, found, found
+            )
             self.add(group)
         # With no fingerprint read, an output is not known to be an orphan.
         unmatched = bad.get(".fingerprint", PreservationReason.ORPHAN_ENTRY)
-        for orphans in hashed.values():
-            for orphan in orphans:
-                self.keep(orphan, unmatched)
+        self._keep_all(itertools.chain.from_iterable(hashed.values()), unmatched)
 
     def top(self, entry: Member) -> None:
         """Visit a directory of the target: a profile, or what holds some."""
@@ -392,8 +391,4 @@ def find_groups(
             target.keep(entry, reason)
         else:
             target.top(entry)
-    preserved = sorted(target.preserved.items(), key=lambda item: path_order(item[0]))
-    return Layout(
-        tuple(target.listings),
-        tuple(PreservedEntry(PurePosixPath(path), why) for path, why in preserved),
-    )
+    return layout_of(target.listings, target.preserved)

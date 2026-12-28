@@ -111,7 +111,9 @@ def _run_trials() -> tuple[int, list[str]]:
     """
     signal.signal(signal.SIGINT, signal.default_int_handler)
     end, tried, seen = time.monotonic() + _BOUND, 0, collections.Counter[str]()
-    while time.monotonic() < end and (tried < _TRIALS or seen["reached"] < _REACHED):
+    while time.monotonic() < end:
+        if tried >= _TRIALS and seen["reached"] >= _REACHED:
+            break
         seen[_trial()] += 1
         tried += 1
     return seen["reached"], sorted(set(seen) - {"reached", "whole"})

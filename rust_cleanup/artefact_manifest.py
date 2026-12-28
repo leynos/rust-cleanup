@@ -18,8 +18,10 @@ import hashlib
 import os
 import struct
 import typing as typ
+from pathlib import PurePosixPath
 
 from rust_cleanup.artefact_contracts import (
+    PreservedEntry,
     UseEvidence,
     is_artefact_eligible,
     path_order,
@@ -38,7 +40,6 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import (
         ArtefactGroup,
         Member,
-        PreservedEntry,
     )
     from rust_cleanup.artefact_inventory import Invocation
 
@@ -55,6 +56,36 @@ _TYPE_BYTES = {
     FileType.OTHER: b"o",
 }
 _NANOSECONDS = 1e9
+
+
+class GroupRoots(typ.NamedTuple):
+    """One group's top-level records, before its members are judged."""
+
+    profile: Member
+    unit_hash: str
+    layout: GroupLayout
+    roots: list[Member]
+    fingerprints: list[Member]
+    own: list[Member]
+
+    def listing(self, members: list[Member]) -> Listing:
+        """Freeze the checked group, sorting only its top-level paths.
+
+        Returns
+        -------
+        Listing
+            Paths and records for manifest comparison.
+        """
+        paths = sorted((root.relative_path for root in self.roots), key=path_order)
+        return Listing(
+            self.profile.relative_path,
+            self.unit_hash,
+            self.layout,
+            tuple(paths),
+            tuple(members),
+            tuple(m.relative_path for m in self.fingerprints),
+            tuple(m.relative_path for m in self.own),
+        )
 
 
 class Layout(typ.NamedTuple):
@@ -264,7 +295,7 @@ def manifest_of(listing: Listing) -> Manifest:
 
     Examples
     --------
-    >>> from rust_cleanup.artefact_vocabulary import GroupLayout
+    >>> from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
     >>> empty = Listing("debug", "0" * 16, GroupLayout.LEGACY, (), (), (), ())
     >>> manifest_of(empty).entries
     0
@@ -349,3 +380,18 @@ def revalidation_verdict(
     tops = [m for m in listing.members if m.relative_path in listing.roots]
     reason = member_reason(device, tops, listing.members) or unit_reason(listing)
     return reason or manifest
+
+
+def layout_of(listings: list[Listing], kept: dict[str, PreservationReason]) -> Layout:
+    """Freeze the listings and order preserved entries by path.
+
+    Returns
+    -------
+    Layout
+        For example, empty inputs yield two empty tuples.
+    """
+    preserved = sorted(kept.items(), key=lambda item: path_order(item[0]))
+    return Layout(
+        tuple(listings),
+        tuple(PreservedEntry(PurePosixPath(path), why) for path, why in preserved),
+    )

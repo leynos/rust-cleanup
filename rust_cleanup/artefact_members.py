@@ -114,6 +114,19 @@ def member_reason(
         return PreservationReason.MEMBER_OTHER_DEVICE
     if any(member.file_type is FileType.OTHER for member in listed):
         return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
+    return _nested_reason(roots, listed)
+
+
+def _nested_reason(
+    roots: cabc.Iterable[Member], listed: tuple[Member, ...]
+) -> PreservationReason | None:
+    """Check for marks strictly below a group root.
+
+    Returns
+    -------
+    PreservationReason | None
+        A nested target refusal, or no refusal for a mark at the root itself.
+    """
     tops = {root.relative_path for root in roots}
     if any(m.relative_path not in tops and marks_a_target(m) for m in listed):
         return PreservationReason.NESTED_TARGET_ROOT
