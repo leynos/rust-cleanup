@@ -655,3 +655,30 @@ including 1.99.1 and 1.100.1; those are source witnesses, not installed or
 concurrent-admission acceptance. Source/runtime/tests remain unchanged for this
 spelling-only repair. Repeat applicable formatting and documentation gates
 before the repair push; retain the failed CI evidence.
+
+### M4r source-wrapper preflight repair
+
+The first combined companion attempt stops before any worker or case starts.
+The built wheel and source/runtime/wheel refusal controls pass. The editable
+source launcher uses UV's quoted shell trampoline because its private
+interpreter path is long; the older companion helper only accepts a direct
+header. This is a qualification-helper restriction, not a failed custody case.
+Retain the failed lane log and incomplete marker, verify no worker receipts or
+case trees and independently claim the controller lock before retiring only
+that marker into the excluded-attempt evidence.
+
+Reuse the already qualified `installed_wheel._uses_interpreter` predicate from
+reference `240f46dc` for the helper's header. Keep exact byte comparison of the
+entire remaining launcher body. This accepts only the existing certified direct
+and bare/quoted trampoline grammars, never arbitrary shell content. Add owned
+text-only controls for all supported headers and foreign interpreter, extra
+flags, environment expansion, trailing command and body substitution. Execute
+none of those synthetic scripts. Record old/new helper digests and this limited
+adaptation; the original witness, consumer and lifecycle helpers stay
+unchanged. Repeat the three pre-worker pin refusals, then use fresh private
+case roots for the checkout/wheel scenarios at frozen source `b5f3283e`. The
+stage contains only the previously verified private environment and wheel, so
+keep that archive pin and verify stage identity rather than rebuilding to hide
+the first failure. Retain all excluded logs and independent final retirement
+evidence. No native Cargo, actual host-pool or live-group claim follows from
+this repair.
