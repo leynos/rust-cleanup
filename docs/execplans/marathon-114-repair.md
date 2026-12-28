@@ -22,14 +22,15 @@ carry this repair bottom-up there after its own gates pass.
 - [x] Compare the historical/current producers, repair and combined integration.
 - [x] Commit planning checkpoint `de5c2115` after documentation gates.
 - [x] M1. Forward-merge, retain the stronger scope witness and qualify source.
+- [ ] M2. Repeat the matched checkout and installed-wheel companion pair at
+  this producer, including loss of both owners and verified retirement.
 - Follow-on: carry bottom-up and repeat matched installed acceptance in the
   combined successor; this is outside the present PR implementation scope.
 
-M1 is this PR's independently reviewable implementation milestone. The
-follow-on is an integration obligation on the combined successor, not an
-assertion that this whole-target source contains the later combined cleaner.
-Keep its exact source and wheel receipts distinct. Native Cargo and phase 4.2.2
-remain separate gates.
+M1 and M2 are this PR's independently reviewable milestones. The follow-on is
+an integration obligation on the combined successor, not an assertion that this
+whole-target source contains the later combined cleaner. Keep its exact source
+and wheel receipts distinct. Native Cargo and phase 4.2.2 remain separate gates.
 
 ## Design challenge and reconciliation
 
@@ -98,6 +99,24 @@ blocked. No native Cargo or user-manager lane runs implicitly in ordinary
 pytest.
 
 ## Recovery and successor obligations
+
+### Current producer companion acceptance
+
+Plan revision 2 retains the original PR's installed companion acceptance.
+Earlier installed pairs are historical receipts, not acceptance for this
+materially refreshed producer. Before this PR can complete, repeat both
+contained-writer cases against pinned consumer `41cce933`, first from the
+checkout and then from the installed wheel. Record exact source/runtime/wheel
+identities, original scope descriptor identity, actual writer exit, persistent
+fence refusal, independent cold control removal and subsequent recovery.
+
+Use only owned disposable user units and Python writers. Reuse the qualified
+manager-environment retirement query and case-owned cleaner runtime from the
+earlier companion harness; keep their negative controls. Verify each worker,
+runtime and unit retires. Preserve failures and do not report the outer wheel
+stage removed unless it actually is. The consumer's upstream historical
+producer assertion remains unchanged; its old five-case receipt cannot be
+relabeled as current. Combined-Cargo acceptance remains a successor obligation.
 
 Use leased scratch for logs and recovery patches. Keep build/tool output in
 this worktree. Restore test adapters in their owning context and close only
