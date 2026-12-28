@@ -123,11 +123,12 @@
     "No native Cargo, filesystem race or installed-command qualification.",
     "Original first receipt compared only the selection property differentially; this revision adds the extension property and a two-property negative control.",
     "The reference and current models share model.changed and drawn.latched_mode; their common errors are outside the equivalence claim.",
-    "Ordinary exceptions are compared on the examined typed inputs; invalid-type and BaseException/cancellation behaviour is not qualified."
+    "Ordinary exceptions are compared on the examined typed inputs; invalid-type and BaseException/cancellation behaviour is not qualified.",
+    "This comparison does not establish exact scalar type equivalence (for example True versus 1). Original type/schema tests and inspection remain separate obligations."
   ],
   "log_sha256": "55af58d6fbf02fdddcade12d97b273a2ba4d73cb8ea84e927d5da20e4e67b0ab",
   "mutant": null,
-  "normalization": "Preserve dataclass qualified names, enum names and distinct list, tuple, set, frozenset and counter tags. Reference module aliases are intentionally ignored.",
+  "normalization": "Bounded structural value comparison uses explicit container, enum and dataclass-schema tags. Numeric scalars and mapping keys follow Python equality; scalar type identity and dictionary iteration order are not qualified. Module namespaces are not compared for schema tags within the admitted frozen references.",
   "python": "3.14.10",
   "reference": "e66fd3910074bc60c924b91fbb99b1c890362c27",
   "reference_sha256": {
@@ -147,6 +148,27 @@
       "assertion_comparisons": 102,
       "event_comparisons": 102
     }
+  },
+  "scalar_equality_limits": {
+    "dictionary_iteration_order_compared": false,
+    "harness_sha256": "1a26ecf5b1481ecb7d18704d82f0f2e6d92958755cc22110730362628d50fe15",
+    "limits": [
+      {
+        "case": "bool-and-integer",
+        "compares_equal": true,
+        "is_scalar_type_qualification": false
+      },
+      {
+        "case": "integer-and-float",
+        "compares_equal": true,
+        "is_scalar_type_qualification": false
+      },
+      {
+        "case": "mapping-key-bool-and-integer",
+        "compares_equal": true,
+        "is_scalar_type_qualification": false
+      }
+    ]
   },
   "schema": 1,
   "source_sha256": {

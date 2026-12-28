@@ -201,15 +201,35 @@ checkpoint immediately with its marker; the completed M1 commit runs CI. No
 roadmap completion, default change, release publication or deployment is added
 by this maintenance work.
 
-The final comparator preserves dataclass and enum identities and distinct
-container kinds while ignoring only reference-module aliases. Five planted type
-substitutions that the prior normalizer collapsed now fail the same comparison
-assertion. The final bounded run passes 22 tests. Shared model helpers remain
-explicit assumptions, and ordinary exception comparison does not establish
-behaviour for arbitrary invalid types or cancellation.
+The final comparator tags dataclass/enum schemas and distinct container kinds
+within the frozen reference versions. It compares structural model values, not
+arbitrary class implementations or exact scalar type identities. Five planted
+type substitutions that the prior normalizer collapsed now fail the same
+comparison assertion. The final bounded run passes 22 tests. Shared model
+helpers remain explicit assumptions, and ordinary exception comparison does not
+establish behaviour for arbitrary invalid types or cancellation.
 
 On 28 December the repaired source passed all eight gates: 2,142 tests, 544
 explicit optional/native skips and five snapshots. The added module
 documentation names the coverage-floor consumers and independence boundary.
 Only receipt/progress documentation changed after that complete source run;
 repeat its documentation gates before the milestone push.
+
+### Revision 4: state the scalar comparison limit
+
+Response `8153183304` confirmed the root repair and source/test preservation
+but correctly rejected the claim that normalization ignores only module
+aliases. The unchanged harness follows Python equality for numeric scalars and
+mapping keys: `True`/`1` and `1`/`1.0` can compare equal. Dictionary iteration
+order is also not a compared contract. Record those observations as limits, not
+successful type qualification. Keep ordered sequences and exact rendered TOML
+in the compared contract. The five type-substitution controls cover only their
+named container/schema distinctions.
+
+Narrow the supplementary qualification claim to bounded structural value
+equivalence. Do not weaken any original assertion, strategy, coverage floor or
+production contract. The unchanged scalar-producing source expressions remain
+subject to inspection, and ordinary type/schema gates remain required. In
+particular, `test_telemetry_properties.py` independently rejects boolean
+counters and non-boolean dry-run values. This refactor comparison does not
+replace those production-facing tests or claim a universal type theorem.
