@@ -176,9 +176,11 @@ existing observations. It makes no additional sweep or root traversal.
 
 The [receipt](../design/property-oracle-equivalence-2026-12-28.json) records
 per-wrapper and branch counts. Directed cases cover unavailable first usage,
-strict equality and lease reason precedence. Malformed copied records exercise
-all four accounting errors; changed results of seven shapes are rejected by the
-same comparison assertion. The initial baseline used Python 3.15; it is
+strict equality and lease reason precedence. Malformed copied records compare
+changed removals, failures, duplicate endings and counters. Each comparison
+requires matching, non-empty errors; it does not independently assert each
+intended diagnostic. Changed results of seven shapes are rejected by the same
+comparison assertion. The initial baseline used Python 3.15; it is
 supplementary. One failed harness extraction and intermediate comparisons are
 excluded from final qualification. Full repository gates remain required before
 the implementation milestone push.
@@ -233,3 +235,11 @@ subject to inspection, and ordinary type/schema gates remain required. In
 particular, `test_telemetry_properties.py` independently rejects boolean
 counters and non-boolean dry-run values. This refactor comparison does not
 replace those production-facing tests or claim a universal type theorem.
+
+### Revision 5: distinguish mutation counts from diagnostic coverage
+
+Responses `8154019155` and `8154077769` found no source defect, but the
+comparison counts do not independently establish each intended diagnostic.
+Retain them as counts of matching, non-empty error comparisons after four named
+mutations. Do not claim per-diagnostic coverage from these counts. No harness,
+source assertion, input strategy or original type check changes.

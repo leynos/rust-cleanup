@@ -124,7 +124,8 @@
     "Original first receipt compared only the selection property differentially; this revision adds the extension property and a two-property negative control.",
     "The reference and current models share model.changed and drawn.latched_mode; their common errors are outside the equivalence claim.",
     "Ordinary exceptions are compared on the examined typed inputs; invalid-type and BaseException/cancellation behaviour is not qualified.",
-    "This comparison does not establish exact scalar type equivalence (for example True versus 1). Original type/schema tests and inspection remain separate obligations."
+    "This comparison does not establish exact scalar type equivalence (for example True versus 1). Original type/schema tests and inspection remain separate obligations.",
+    "Malformed-record counts compare matching non-empty error lists after four named mutations; they do not independently assert each intended diagnostic."
   ],
   "log_sha256": "55af58d6fbf02fdddcade12d97b273a2ba4d73cb8ea84e927d5da20e4e67b0ab",
   "mutant": null,
