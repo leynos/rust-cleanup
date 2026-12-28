@@ -25,7 +25,7 @@ carry this repair bottom-up there after its own gates pass.
 - [x] M2. Historical matched checkout and installed-wheel companion pair at
   producer `16ffbd08`, including both-owner loss and verified retirement.
 - [x] M1r. Repair reviewer-identified failure paths and repeat source gates.
-- [ ] M2r. Repeat both checkout and installed cases at the repaired runtime,
+- [x] M2r. Repeat both checkout and installed cases at the repaired runtime,
   retaining detailed source observations and verified retirement.
 - Follow-on: carry bottom-up and repeat matched installed acceptance in the
   combined successor; this is outside the present PR implementation scope.
@@ -252,3 +252,21 @@ The source witness remains blob `18c033e7`; M2r remains open until this new
 runtime passes the checkout and wheel lanes. Only progress and user guidance
 changed after the complete source gates; repeat documentation gates and verify
 the source tree unchanged before publishing M1r.
+
+M2r passed at source `528e9fb2`, runtime `e81018ff`, wheel `a381a17c` and
+consumer `41cce933`. Both checkout and installed cases passed. The
+[repaired receipt](../design/repaired-producer-custody-2026-12-28.md) retains
+fourteen detailed source observations and the independently failing missing
+scope-observation control. All case trees, external runtimes, twelve owned unit
+names and the temporary wheel stage retired. The exact wheel remains under its
+owning qualification worktree. The excluded default-interpreter collection
+failure is recorded separately from the successful isolated Python 3.14
+collection. Repeat the full integrated gates before the M2r push; renew all
+three exact-candidate assessments afterwards.
+
+The complete M2r candidate passed all eight ordered local gates: 2,157 tests,
+544 explicit optional/native skips and five snapshots. Runtime `e81018ff` and
+witness `18c033e7` remain unchanged from the qualified source. Publish this
+receipt milestone and renew completeness, proof and original-issue assessments
+for its exact base/head. Publication and deployment remain outside this
+qualification.

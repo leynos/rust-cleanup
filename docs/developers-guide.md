@@ -1014,3 +1014,7 @@ descriptor numbers.
 [^kernfs-read]: [Linux v6.12 kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146).
 [^cgroup-events]: [Linux v6.12 cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666).
 [^cgroup-remove]: [Linux v6.12 cgroup removal path](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965).
+
+The [repaired producer receipt](design/repaired-producer-custody-2026-12-28.md)
+records the subsequent runtime and detailed checkout observations; the earlier
+source and combined receipts remain bound to their own pins.

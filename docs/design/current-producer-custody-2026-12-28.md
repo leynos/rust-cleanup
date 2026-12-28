@@ -6,6 +6,10 @@ scenarios from its checkout and installed wheel on Rohga. The
 the exact pins, observed decisions, controls and teardown. This qualifies the
 contained uncached handoff boundary, not native Cargo or a scheduled cleaner.
 
+The later repaired runtime has a separate
+[qualification receipt](repaired-producer-custody-2026-12-28.md). These
+observations remain bound to the source below.
+
 ## Candidate and witness
 
 - Producer: `16ffbd08da8bf72f1031cb5cab9dd8b8a6e8080a`.
