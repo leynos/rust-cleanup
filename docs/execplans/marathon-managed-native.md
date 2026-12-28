@@ -196,3 +196,99 @@ A successful M2 closes only this bounded command-route plan. Many-agent scale,
 queued native interleavings, detached cache work, later producer adoption,
 default-on release and installed timer acceptance retain their own obligations.
 Publication, deployment pins and destructive live operation remain separate.
+
+## Revision 3: investigate the deployed singleton route
+
+Read-only deployment inspection on 28 December confirms that the existing
+`buildlimits-supervisor.service` is healthy and ready, owns `/dev/guild`,
+reports four slots and serves a real queue. Its installed source remains
+`0c5490aa` on Python 3.14. The supported rustc and rustdoc adapters are the
+provisioned `build-limits-rustc` and `build-limits-rustdoc`. Cargo
+configuration names these adapters. The supervisor is configured for a shared
+sccache backend. Its ordinary entry points deliberately release inherited
+legacy lease descriptors. Do not change that installation, its cache setting,
+queue or service.
+
+The stock protocol already distinguishes cacheable and non-cacheable compiler
+requests. Its `Admitted` reply carries the actual group identifier, and its
+`Finished` reply reports the compiler exit. An adapter can therefore observe
+its own actual protocol progress without surveying a token or inventing a
+second broker. Inspect and pin the full installed version before relying on
+these internal module entry points; the abbreviated source above is an index,
+not an execution pin.
+
+The next bounded design challenge is whether a test-only adapter composition
+can provide a separately labelled **legacy serial rebuild** witness through
+that existing singleton. Keep the strict native v1 route blocked. This proposal
+is not authorization to declare strict custody, restart the singleton, induce
+owner loss during native work or attach the private supervisor to the host
+pool. No native command starts until the challenge is resolved and host-free
+command, protocol-observation and retirement controls pass.
+
+### Proposed command and observation boundary
+
+Reuse the existing installed recovery cases and handwritten rebuild assertions.
+Keep their unmanaged admission port unchanged. Select the managed port only
+with an explicit new admission value. Invoke the exact installed candidate's
+lease launcher in its supported legacy mode around the resolved provisioned
+Cargo command. Select the exact Cargo toolchain, adjacent rustc and rustdoc,
+provisioned rustup with automatic installation disabled, one Cargo job, offline
+operation and target/build paths inside the owned case. Reject inherited
+wrapper, target, scope, socket, lease and cache overrides rather than silently
+redirecting them. Pin the private cleaner registry and producer to the same
+case. A status query is a preflight only; it supplies no compiler grant.
+
+The proposed test adapter imports the existing installed SDK under its own
+interpreter. It reuses the actual compiler resolution, query classification,
+lease-descriptor release, socket connection, frame codec and invocation loop. A
+restoring observer captures actual replies from that loop; it does not replace,
+synthesize or reorder them. A non-cacheable request uses the existing protocol
+field to keep this qualification's compiler work out of the shared cache
+server. This is a test-only request composition, not qualification of the stock
+rustc console wrapper or a change to its default caching behaviour. If the
+installed SDK cannot support that composition without changing its admission or
+ownership semantics, reject this route and retain the blocker.
+
+Bind each observed compiler argv and case path to one invocation, peer
+credentials, supervisor generation, actual admitted group, terminal exit and
+independently checked scope retirement. Keep query exemptions separate from
+compilations. Initial and post-removal builds need positive compiler/grant
+observations; a no-change build may legitimately acquire none. Bound retained
+observations and frame sizes. Reject missing, stale, repeated, disconnected or
+out-of-case records. Source-level observer success is not an OS witness.
+
+A separately surviving controller must retain the case and its supported legacy
+lease until the actual Cargo process, adapters and every owned admitted scope
+are verified retired. Cancellation, timeout, an unavailable scope or a changed
+supervisor generation makes the case failed and retained. No installed cleaner
+or fixture teardown follows uncertain retirement. Never stop, drain or inspect
+unrelated compiler scopes as if they were owned. Native owner-loss experiments
+remain outside this legacy route; its evidence assumes the controller survives
+through verified retirement. State that limitation in every receipt rather than
+importing the strict private-SDK guarantee.
+
+### Decision gate and negative controls
+
+Before implementation, challenge whether this composition is an established SDK
+admission route, whether its ordinary-operation lease lifetime is adequate, and
+whether scope/peer correlation and independently surviving recovery can be
+implemented without new production conventions. A rejected assumption blocks
+native execution; it does not authorize a fallback to direct rustc or a private
+host-token consumer. Prefer a dedicated disposable host with a complete restart
+barrier if this route cannot meet the ordinary serial boundary.
+
+Host-free controls must exercise malformed selection, wrong source/runtime and
+SDK pins, foreign or replaced socket/peer, wrong adjacent rustdoc, inherited
+redirection, missing/duplicate/reordered replies, scope identity substitution,
+controller interruption and teardown refusal. Plant dropped-observation and
+premature-retirement defects and require the named controls to fail. Restore
+exact source before ordered project gates. Only after those pass may a single
+small native positive and protected control qualify the port; retain every
+failed attempt. Then run the original installed build/check/test, removal and
+ordinary/no-change rebuild cases at both Cargo 1.99.1 and 1.100.1, including
+the existing custom/triple profile and corruption controls. Keep exact
+consumer, producer, adapter, candidate wheel and framework pins separate.
+
+This revision records an investigation and challenge, not an implemented port
+or a completed native milestone. It resolves neither strict v1 host admission
+nor the larger 4.2.2 concurrency and resource programme.
