@@ -1,10 +1,12 @@
 """Attempt a really planned group with the production guard and listing."""
 
 import dataclasses
+import os
 import types
 import typing as typ
 
 import relisting_support as planning
+from relisting_support import HASH
 
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
@@ -14,11 +16,41 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    import pytest
+
     from rust_cleanup.artefact_contracts import ArtefactGroup
     from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
     from rust_cleanup.group_attempt import Stops
 
 _RECORDING = atime_mounts.MountClass(atime_mounts.AtimeClass.COALESCED)
+
+
+# One unit's names by layout, in the order removal takes them: outputs in path
+# order, then fingerprint files, then directories, the deepest first.
+ORDER: typ.Final = {
+    vocabulary.GroupLayout.LEGACY: (
+        f"debug/build/p-{HASH}/out/deep/generated",
+        f"debug/deps/libp-{HASH}.rlib",
+        f"debug/native/p-{HASH}",
+        f"debug/p-{HASH}.d",
+        f"debug/.fingerprint/p-{HASH}/lib-p",
+        f"debug/.fingerprint/p-{HASH}/lib-p.json",
+        f"debug/build/p-{HASH}/out/deep",
+        f"debug/build/p-{HASH}/out",
+        f"debug/.fingerprint/p-{HASH}",
+        f"debug/build/p-{HASH}",
+    ),
+    vocabulary.GroupLayout.PER_UNIT: (
+        f"debug/build/p/{HASH}/out/deep/libp.rlib",
+        f"debug/build/p/{HASH}/run/stdout",
+        f"debug/build/p/{HASH}/fingerprint/lib-p",
+        f"debug/build/p/{HASH}/out/deep",
+        f"debug/build/p/{HASH}/fingerprint",
+        f"debug/build/p/{HASH}/out",
+        f"debug/build/p/{HASH}/run",
+        f"debug/build/p/{HASH}",
+    ),
+}
 
 
 class Disturbed(typ.NamedTuple):
@@ -30,6 +62,8 @@ class Disturbed(typ.NamedTuple):
     )
     before_guard: cabc.Callable[[], object] = lambda: None
     remove_for_real: bool = False
+    # Given every record, the one made as an exception passes through too.
+    kept: cabc.Callable[[contracts.GroupDisposition], object] = lambda _record: None
 
 
 def _identity(target: Path) -> reclaim.FileIdentity:
@@ -47,6 +81,37 @@ def _identity(target: Path) -> reclaim.FileIdentity:
 def marked(directory: Path) -> None:
     """Give a directory below a target the marker of a target of its own."""
     (directory / ".rustc_info.json").touch()
+
+
+def failing(
+    monkeypatch: pytest.MonkeyPatch, step: int, error: BaseException, *, after: bool
+) -> None:
+    """Make the ``step``-th unlink or ``rmdir`` raise, before or after it acts."""
+    calls: list[str] = []
+
+    def patched(real: cabc.Callable[..., None]) -> cabc.Callable[..., None]:
+        """Count one kind of removal among both.
+
+        Returns
+        -------
+        collections.abc.Callable
+            The call, failing at its turn.
+        """
+
+        def call(name: str, *, dir_fd: int) -> None:
+            """Remove, or raise at the chosen turn."""
+            calls.append(name)
+            if len(calls) - 1 != step:
+                real(name, dir_fd=dir_fd)
+                return
+            if after:
+                real(name, dir_fd=dir_fd)
+            raise error
+
+        return call
+
+    monkeypatch.setattr(os, "unlink", patched(os.unlink))
+    monkeypatch.setattr(os, "rmdir", patched(os.rmdir))
 
 
 def stub(**answers: object) -> typ.Any:  # ruff: ignore[any-type] - stands in for any port's object.
@@ -93,7 +158,7 @@ def attempt(
         invocation=planning.invocation()._replace(
             mounts=stub(classify=lambda _directory: _RECORDING)
         ),
-        record=records.append,
+        record=lambda record: (records.append(record), disturbed.kept(record)),
         # Asked between the target's questions and the guard.
         classifier=lambda: stub(
             classify=lambda _directory: disturbed.before_guard() or disturbed.atime

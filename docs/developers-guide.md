@@ -682,9 +682,9 @@ settles a reclaim unit's state, keeps each unit's groups together
 
 `rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
-`unknown` with the reason to keep. No command calls it yet. It is not proof of
-safety: design §11.6 says when Cargo holds no lock, and what else the guard
-cannot see.
+`unknown` with the reason to keep. The normal-mode batch enters it through
+`attempt_group`. Design §11.6 describes which Cargo operations can proceed
+without these locks and what else the guard cannot see.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for
@@ -843,6 +843,11 @@ production guard is held.
 guard stops Cargo, not what Cargo started. The same program with nothing
 removed is the control. It also shows that the build detector reports a target
 active while a build waits for held locks.
+
+`tests/test_cargo_witness_attempt.py` attempts every unit that planning selects
+with the production group attempt, refuses its n-th removal for every n, and
+runs the command again. `tests/test_group_attempt_failures.py` fails the same
+steps over built units in the default suite.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same

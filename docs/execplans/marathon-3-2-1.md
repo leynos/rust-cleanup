@@ -406,7 +406,43 @@ Feature: Prune old Cargo groups from retained targets
   for a profile failed three scoped tests. The other batch mutations covered
   lease identity, target stop, deadline, lost usage and release. Pressure
   dispatch remains deferred to 4.1.1.
-- [ ] M3 installed command and real-Cargo acceptance.
+- [x] M3 installed command and real-Cargo acceptance on 28 December 2026.
+  The rebuild layer in #129 changes no runtime files.
+
+### M3 receipt on ibara
+
+Built a wheel from `5111372fc66433b8fc66326fb822c308cee25771` with
+`uv build --wheel` and installed into a new CPython 3.14 environment. Wheel
+SHA-256 was `1aac6603b104184b59c1e5ca45bbe2f04c4899428dd911f9c192381d2940e6c0`.
+The harness compared installed Python sources to the archive. XFS mount 978
+used relatime. A plain read moved the control's access time. The disposable
+configuration set pressure entry to 99% and critical entry to 100% on this
+97.61% used filesystem. Both decision events confirmed normal mode.
+
+With Cargo 1.100.1 (`3acc79c0c`) and rustc 1.100.1 (`20ddd0171`), run
+`cargo build`, `cargo check` and `cargo test` with
+`--offline -j1 --message-format=json` on an isolated library and binary
+workspace. Establish an ordinary fresh build before cleanup. Age the owned
+directories and fingerprint evidence in `debug/build/smoke/7430c36cca1b0d88` by
+five days. Leave the library units recent. Use isolated XDG directories and the
+explicit fixture root on every invocation of the installed command.
+
+The verbose dry run with `--artefacts` planned one group. That preview and
+`--no-artefacts` left the file inventory and fingerprint times unchanged. The
+real `--artefacts` run removed exactly seven files and their owned directories.
+All 106 other files remained, including the final executable. No whole target
+was counted as deleted. An ordinary build rebuilt the binary unit. Check and
+test passed. Both compiler artefacts were fresh on the last build and the
+binary printed 42. Cargo rewrote `debug/smoke.d` with identical contents on
+both the pre-clean and post-clean fresh builds. An initial assertion against
+all metadata changes caught this bookkeeping. The paired control now requires
+the same paths and unchanged dep-info digest.
+
+The final fixture reported 24,702,976 allocated bytes at the recorded pre-clean
+snapshot. The exercise took 3.471 seconds, with maximum child resident size
+120,856 KiB. The harness removed its verified disposable tree. This one
+installed per-unit example leaves the two-layout matrix to 3.2.3 and the native
+mount matrix to the host lanes.
 
 ## Surprises & discoveries
 
@@ -422,3 +458,22 @@ Feature: Prune old Cargo groups from retained targets
 ## Outcomes & retrospective
 
 Pending implementation and acceptance evidence.
+
+### Decision still needed on a repeated slow first check
+
+Take two eligible groups in one unit. Suppose the older group always needs six
+seconds for its guarded listing. The 3.1.2 check preserves it before unlinking
+and stops its profile. The five-second batch limit also withholds the suffix.
+With identical evidence the next invocation repeats that result. The fixed
+order in design §11.5 and the one-batch rule in §11.6 preclude a second attempt
+or advancing the younger group ahead of the older one.
+
+Keep the existing veto and measure this history in 4.2.2. If it occurs,
+consider an amendment allowing the cleaner to skip a previously timed-out
+manifest for one invocation. Such a hint could only preserve a group. It would
+need bounded persistent state, identity and expiry rules and a preview of the
+same skipped position. Rotating batches instead would alter the oldest-first
+order even without a timeout. Increasing the time bound increases blocking for
+every waiting writer and cannot ensure progress. None of these changes is
+authorized here. The roadmap item remains open for this limit. Pressure and
+reporting can use the existing stop outcome.

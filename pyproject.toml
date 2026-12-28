@@ -755,6 +755,9 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
 reason = "An import block matches by shape alone; the modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_attempt_failures.py", "tests/test_group_survival_properties.py"]
+reason = "Two test modules of one operation import the same names; the import block holds no logic."
 
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
@@ -822,3 +825,7 @@ reason = "One call of a parametrized arrangement, in unrelated tests."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/group_batch.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
 reason = "These type-only imports name the ports for each caller. Moving them into a shared module would couple telemetry to guarded removal. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py"]
+reason = "Only the type-checking imports match. Sharing these would couple production manifest types to a pytest failure injector. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
