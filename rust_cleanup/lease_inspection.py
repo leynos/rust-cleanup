@@ -127,9 +127,12 @@ def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
     Returns
     -------
     LeaseStatus
-        ``BUSY`` for any shared or exclusive ``flock`` holder, ``ACQUIRED``
-        when the file is absent or unheld, and ``UNKNOWN`` when the entry is
-        unsafe or the lock table cannot be read.
+        A missing lock file yields ``ACQUIRED``. An unsafe entry or an
+        unreadable lock table yields ``UNKNOWN`` for an existing file.
+        With a valid file and readable table, an extra hard link yields
+        ``FENCED`` before checking holders. It takes precedence over
+        ``BUSY`` for a shared or exclusive holder and ``ACQUIRED`` for
+        an unheld file.
     """
     try:
         status = _checked_lock(lock)

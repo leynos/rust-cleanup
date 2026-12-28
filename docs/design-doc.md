@@ -621,18 +621,20 @@ suite happens to pass. The existing property tests use Hypothesis-generated
 inputs and shrinking to expose smaller failing cases; they are not formal
 proofs.[^verification]
 
-| Invariant                                                                             | Mechanism and existing evidence                                                                                                                   | Unchecked boundary                                        |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| A complete selection contains no duplicate or nested roots.                           | Canonical outermost selection; generated lists of repeated, nested, and disjoint paths in `test_scan_roots.py`.                                   | Arbitrary mount mutation during selection.                |
-| An incomplete scan cannot drive deletion or state saving.                             | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                                   | Every possible real permission and I/O failure schedule.  |
-| A failing guard preserves the candidate and names the first reason.                   | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                        | Mutation after the last check.                            |
-| Pressure transitions return a known mode and a positive cutoff.                       | Generated utilization sequences in `test_config_and_pressure.py`; finite cases cover default hysteresis boundaries.                               | Exhaustive arbitrary custom-threshold sequences.          |
-| Distinct generated filesystem identities retain their modes after saving and loading. | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                      | Power-loss durability on every filesystem implementation. |
-| Dry runs delete no targets and save no state.                                         | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                                   | Absence of lock-file side effects is not an invariant.    |
-| Structured events contain only accepted fields and bounded values.                    | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                               | Privacy of human-readable diagnostics.                    |
-| Fallback admission requires Git ownership, no veto, and two evidence units.           | Pure rule over a surveyed observation; a parameter table plus a generated property sampling the rule's input space in `test_fallback_rule.py`.    | A real tree's veto set is sampled, not proved.            |
-| A provenance record never authorizes a replaced directory.                            | ext4 generation identity; generated revalidation cases in `test_provenance_properties.py` and real replacement cases in `test_provenance.py`.     | Filesystems without a generation-bearing handle.          |
-| A target with a visible mount at or below it is never offered or deleted.             | Mount table check at discovery and before deletion; parser properties in `test_mount_table.py` and scripted tables in `test_mount_protection.py`. | Mounts made after the last read.                          |
+| Invariant                                                                                          | Mechanism and existing evidence                                                                                                                                      | Unchecked boundary                                                            |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A complete selection contains no duplicate or nested roots.                                        | Canonical outermost selection; `test_scan_roots.py` and, for order and absorption, `test_scan_root_properties.py`.                                                   | Arbitrary mount mutation during selection.                                    |
+| An incomplete scan cannot drive deletion or state saving.                                          | Early abandonment; injected incomplete scans in `test_observability_sweep.py` and `test_safety_regressions.py`.                                                      | Every possible real permission and I/O failure schedule.                      |
+| A failing guard preserves the candidate and names the first reason.                                | Ordered checks; transition witnesses and inter-check failures in `test_reclamation.py` and `test_reclamation_evidence.py`.                                           | Mutation after the last check.                                                |
+| Modes latch between watermarks, and reclamation stops only strictly below one.                     | Generated thresholds and sweep sequences in `test_pressure_properties.py`; failed readings and deletions in `test_sweep_histories.py`; named default boundary cases. | Readings the generators do not draw, such as fractions away from a watermark. |
+| A plan holds only stale targets, oldest first; filesystems are separate.                           | `test_planning_properties.py` and `test_sweep_isolation_properties.py`.                                                                                              | Real mount points.                                                            |
+| Facts that change during a sweep still protect a target, and a pass stops after observed recovery. | Real planner and reclaimer over in-memory ports: `test_sweep_interruptions.py` for one sweep, `test_sweep_histories.py` for histories.                               | Changes between two checks of one target; operating-system races.             |
+| Distinct generated filesystem identities retain their modes after saving and loading.              | NUL-separated keys; generated mount/device/mode mappings in `test_state.py`.                                                                                         | Power-loss durability on every filesystem implementation.                     |
+| Dry runs delete no targets and save no state.                                                      | Separate plan-recording branch; dry-run contracts in sweep and reporting tests.                                                                                      | Absence of lock-file side effects is not an invariant.                        |
+| Structured events contain only accepted fields and bounded values.                                 | Emission filter; vocabulary, numeric, and secrecy contracts in observability tests.                                                                                  | Privacy of human-readable diagnostics.                                        |
+| Fallback admission requires Git ownership, no veto, and two evidence units.                        | Pure rule over a surveyed observation; a parameter table plus a generated property sampling the rule's input space in `test_fallback_rule.py`.                       | A real tree's veto set is sampled, not proved.                                |
+| A provenance record never authorizes a replaced directory.                                         | ext4 generation identity; generated revalidation cases in `test_provenance_properties.py` and real replacement cases in `test_provenance.py`.                        | Filesystems without a generation-bearing handle.                              |
+| A target with a visible mount at or below it is never offered or deleted.                          | Mount table check at discovery and before deletion; parser properties in `test_mount_table.py` and scripted tables in `test_mount_protection.py`.                    | Mounts made after the last read.                                              |
 
 The highest-risk combination surface crosses root origin, filesystem identity,
 previous mode, current usage, build ownership, lock availability, changed
@@ -1572,6 +1574,27 @@ decision. Property tests cover generated ancestor sets and outermost-marker
 mapping in `tests/test_lease_identity.py`, and generated
 shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 
+### 12.6. Supervised lease custody
+
+The
+[ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
+separates process membership from registry ownership. The producer owns the
+locks and durable fence. The supervisor owns placement and launch gating. The
+cleaner still requires an exclusive lock and refuses linked locks. It checks
+link count after acquiring that lock, then reports `lease-custody-pending` for
+a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
+aggregate and carries no path.
+
+Custody compatibility decisions are pure functions in `custody_policy`.
+`custody_protocol` translates environment envelopes. The custodian uses
+`custody_arm` to consume one arm packet and close every received descriptor on
+rejection or validation failure. Only an accepted events handle transfers to
+the custodian. `CustodyEnvironment` supplies descriptor identity, persistence
+and scope reads. `CustodyProcess` supplies fork, session creation, inherited
+descriptor discovery and bounded diagnostics. The kernel adapters implement
+these ports. The custodian acknowledges execution only after persistence
+succeeds, then retains ownership until the original scope is empty.
+
 [^cargo-clean]: [Cargo clean reference](https://doc.rust-lang.org/cargo/commands/cargo-clean.html),
                 consulted 2026-11-12.
 [^package]: [Package configuration](../pyproject.toml) and
@@ -1602,7 +1625,7 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
               [StatsD export](../rust_cleanup/metrics.py),
               [series derivation](../rust_cleanup/statsd_lines.py), and
               [ADR 003](adr-003-statsd-metrics-export.md).
-[^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
+[^verification]: [Pressure verification](../tests/test_config_and_pressure.py), [pressure properties](../tests/test_pressure_properties.py), [root-selection properties](../tests/test_scan_roots.py), [state round trips](../tests/test_state.py),
                  [oldest-first properties](../tests/test_pressure_cleanup.py),
                  and [deletion guard contracts](../tests/test_reclamation.py).
 

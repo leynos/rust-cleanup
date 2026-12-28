@@ -60,7 +60,10 @@ runs.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. The workload baseline is
+existing repository automation tests and the independent sweep model.
+`tests/history_rules.py` predicts expected outcomes; `tests/history_labels.py`
+classifies recorded coverage observations. Both are test-only, and production
+must not depend on either oracle. The workload baseline is
 `tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
 its child may sweep), `tests/baseline_record.py` (the record and the commit it
 names), and `tests/baseline_share.py` (the run-unit share of a target);
@@ -82,6 +85,10 @@ Import provenance and validation conventions are recorded in the
 
 The supervised lease path uses `lease_custody.py` for process supervision,
 `custody_protocol.py` for offer translation, `custody_policy.py` for pure
-compatibility decisions, `custody_scope.py` for cgroup validation and
-`custody_fences.py` for durable registry interlocks. Kernel operations are
-provided by `custody_environment.py`.
+compatibility decisions, `custody_arm.py` for arm packet receipt and descriptor
+ownership, `custody_scope.py` for cgroup validation and `custody_fences.py` for
+durable registry interlocks. Kernel operations are provided by
+`custody_environment.py`. `custody_process.py` groups injectable fork, session,
+descriptor-discovery and report operations, while `custody_diagnostics.py`
+records bounded diagnostic categories. `lease_preflight.py` decides whether a
+launch can proceed before refusal markers are written.

@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 
 from rust_cleanup.lease_batch import AcquisitionOutcome, acquire_all
 from rust_cleanup.lease_handle import Lease
-from rust_cleanup.lease_handoff import strict_descriptors
+from rust_cleanup.lease_handoff import prepare_strict_descriptors
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -47,9 +47,11 @@ def _assert_strict_groups(
             info = os.fstat(primary)
             identities[info.st_dev, info.st_ino] = [primary, *duplicates]
 
-        selected = strict_descriptors(leases)
+        selected = prepare_strict_descriptors(leases)
+        repeated = prepare_strict_descriptors([*leases, *leases])
 
         assert selected is not None, "open lock descriptors should be transferable"
+        assert repeated == selected, "repeating the input cannot change selected rights"
         assert len(selected) == len(identities), "each lock identity appears once"
         assert {os.fstat(fd).st_ino for fd in selected} == {
             os.fstat(group[0]).st_ino for group in identities.values()
@@ -114,10 +116,9 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
 ) -> None:
     """Every generated refusal point releases exactly the acquired prefix."""
     fail_at = min(failure_index, unit_count - 1)
-    root = Path(tempfile.mkdtemp())
     released: list[int] = []
     registry = _FailingRegistry(fail_at, released)
-    units = [root / f"unit-{index}" for index in range(unit_count)]
+    units = [Path(f"unit-{index}") for index in range(unit_count)]
 
     acquisition = acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)
 
@@ -224,11 +225,10 @@ def test_acquisition_exception_unwinds_and_preserves_original_exception(
 ) -> None:
     """Every generated exception point unwinds prior leases before reraising."""
     fail_at = min(failure_index, unit_count - 1)
-    root = Path(tempfile.mkdtemp())
     released: list[int] = []
     failure = _AcquisitionFailureError("injected registry failure")
     registry = _RaisingRegistry(fail_at, released, failure)
-    units = [root / f"unit-{index}" for index in range(unit_count)]
+    units = [Path(f"unit-{index}") for index in range(unit_count)]
 
     with pytest.raises(_AcquisitionFailureError) as observed:
         acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)

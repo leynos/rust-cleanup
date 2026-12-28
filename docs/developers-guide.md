@@ -55,7 +55,10 @@ lease launcher's exec out of the test process
 keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
 `active_build_detector`, `usage_getter`, `identity_getter`, `events`,
 `correlation`). These are runtime entry points and typed-dictionary keys;
-removing them changes test behaviour. Other test helpers remain checked.
+removing them changes test behaviour. Methods decorated with `@rule` or
+`@initialize` are also excepted, because Hypothesis calls them by way of those
+decorators; an undecorated unused method beside them is still reported. Other
+test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
@@ -396,6 +399,66 @@ the code, and `tests/test_combined_design.py` when the proposed policy file or
 design §11 does, so change them together. `tests/test_combined_properties.py`
 holds the rules over generated inputs.
 
+### Selection and pressure properties
+
+`tests/pressure_strategies.py` draws configurations through `load_config`, and
+readings and ages on and beside each boundary. `tests/planner_doubles.py`
+builds the production `Planner` and `Reclaimer` over in-memory ports. Use both
+for a property over pressure, ordering or reclamation. Its `MemorySweep` takes
+every other port answer from a `planner_doubles.Host`, whose defaults are the
+unremarkable ones; a property that needs a lock, build or filesystem answer to
+vary should inject its own port there, by passing a `Host` that holds it.
+
+In `pressure_strategies`, `configs()` draws a configuration as the loader
+builds it, and is the one a property should use. `thresholds()` draws the
+numbers behind it, the pressure and critical entry, exit and cutoff, for a
+caller that builds the configuration another way.
+
+### Histories of the sweep
+
+`tests/history_world.py` runs the real planner and reclaimer over facts that
+change during and between sweeps, and checks each removal at the instant it is
+made. `tests/history_rules.py` predicts each sweep's outcome from the design
+alone, so keep it free of production functions and reason constants. Both
+properties fail if a class in their `FLOOR` is never reached. A changed floor,
+strategy or round limit means measuring again, as each module's docstring says.
+
+`tests/history_labels.py` classifies the same recorded observations for
+coverage reporting. It does not predict eligibility or recovery.
+`history_rules` retains the existing `FLOOR` and `classes` imports for its
+consumers. Keep expected decisions independent of both production predicates
+and observed labels. The local accounting helpers preserve attempt order and
+duplicate multiplicity; they are intended only for this model. The expected
+outcome intentionally repeats plain diagnostic fields rather than inheriting
+its production subject.
+
+The
+[bounded oracle comparison receipt](design/property-oracle-equivalence-2026-12-28.json)
+records original/refactored comparisons, malformed accounting controls and
+stateful label checks. These supplement the original assertions and coverage
+floors. They do not prove correctness over arbitrary histories or filesystem
+races. Configuration layer helpers and root coverage predicates remain local to
+their suites; they are not application configuration or selection ports.
+
+`tests/history_facts.py` holds their plain data. `Facts` is everything a port
+can be asked about one target, a `Script` is what one sweep is told (readings,
+interruptions and whether it is a dry run), and a `Record` is what the ports
+saw the sweep do. `history_world` answers the ports from the facts through a
+`Host`.
+
+`tests/history_strategies.py` draws them: `target_facts`, `readings`,
+`interruptions` and `scripts`, with `CHANGES` for one change to a fact. Its
+`configs()` gives the default configuration or one built in memory, with
+`policy`, from `pressure_strategies.thresholds()`, so that a history reads no
+file; `described` shows such a configuration in a failing history.
+
+Build each round's settings with `history_strategies.round_settings`. It turns
+off `derandomize`, which Hypothesis's CI profile sets and which would make
+every round the same draw. A failure in CI prints a `@reproduce_failure` line:
+put it on `each_sweep_satisfies_both_judges` for a single sweep, or on the
+`_Reporting` class in `reach` for a history. A class never reached prints no
+such line.
+
 ### Witnessing Cargo's profile locks
 
 `CERTIFIED_LOCKS` rests on real Cargo. `docs/design/cargo-lock-matrix.json`
@@ -486,6 +549,12 @@ changing it:
   rule covers labels: `outcome`, `mode`, and `dry_run` are exported because
   they are already validated vocabularies, and a path, a mount point, or a
   correlation token must never become one.
+- Change `tests/telemetry_vocabulary.py` together with that vocabulary. It is
+  the copy that the property tests draw from and compare with, written out so
+  that a mistake in production cannot also change what they expect.
+  `test_the_vocabulary_is_the_documented_one` fails when the two differ.
+- `render_statsd_lines` writes each accepted value in full, as the shortest
+  decimal that reads back to it, without an exponent; negative zero is `0`.
 - `statsd_lines.render_statsd_lines` is the single place a record becomes a
   series. It is pure, so the test suite pins names, values, and label sets
   without a socket. `metrics.StatsdEventSink` only encodes and applies the
@@ -756,20 +825,30 @@ verified completion. Detached work must be refused.
 The launcher sends one `BUILD_RESOURCE_LEASE_FDS=v1:7,9` offer and a
 `BUILD_RESOURCE_LEASE_CONTROL=v1:10` Unix sequenced-packet endpoint. Numbers in
 this example are illustrative. Legacy and neutral offers cannot coexist. Keep
-protocol translation inside `custody_protocol` and registry validation in the
-existing lease acquisition path.
+environment translation inside `custody_protocol` and registry validation in
+the existing lease acquisition path.
 
 ### Custody implementation boundaries
 
 The ratified contained, uncached v1 path separates offer compatibility in
-`custody_policy.py` from environment and packet translation in
-`custody_protocol.py`. The launcher composes an offer before replacing itself.
-`lease_custody.py` owns process supervision. `custody_scope.py` validates and
-polls the original events handle, and `custody_fences.py` creates persistent
-links before the `armed` acknowledgement. `custody_environment.py` supplies
-kernel operations for deterministic tests. `custody_process.py` groups the
-injectable fork, session, descriptor-discovery and diagnostic operations used
-by the supervisor.
+`custody_policy.py` from environment translation in `custody_protocol.py`. The
+launcher composes an offer before replacing itself. Only the custodian uses
+`custody_arm.py`. Its receiver consumes one message and hands the raw rights to
+the caller. The validator borrows those descriptors while checking the packet
+and querying the scope. `receive_scope_or_close_rights` closes all rights on
+rejection or error, attempting each close even if another fails. On success it
+returns the open events handle to the custodian. `lease_custody.py` owns
+process supervision. `custody_scope.py` validates and polls the original events
+handle, and `custody_fences.py` creates persistent links before the `armed`
+acknowledgement. `custody_environment.py` supplies kernel operations for
+deterministic tests. `custody_process.py` groups the injectable fork, session,
+descriptor-discovery and diagnostic operations used by the supervisor.
+
+Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
+The launcher reports a failed custody start only after releasing the leases and
+writing the requested refusal marker. The custodian passes the same reporter
+into scope waiting and fence preparation cleanup. Kernel operations have no
+separate diagnostic sink.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes
@@ -845,17 +924,16 @@ legacy cleaner after both lock holders die.
 
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
-inheritability. The public `strict_descriptors` and `inherited_descriptors`
-names remain compatibility entry points and perform the same preparation. The
-preparation callables bind a positional-only policy, so a caller cannot
-override the selected mode through a keyword argument. `start_custodian`
-validates once and reports a `CustodianStart` endpoint or bounded failure.
-Protocol constants and envelope translation belong to `custody_protocol`.
-`lease_batch.acquire_all` returns an `Acquisition` with one stored
-`AcquisitionOutcome` for success and refusal. Its legacy `status` and
-three-value unpacking view derive from that outcome without storing a second
-collision flag. `lease_batch.release_all` releases held leases in reverse
-acquisition order, including partial batches unwound after refusal.
+inheritability. The existing `inherited_descriptors` name remains available for
+legacy callers and also changes inheritance flags. Each preparation function
+fixes its policy, so a caller cannot override the selected mode through a
+keyword argument. `start_custodian` validates once and reports a
+`CustodianStart` endpoint or bounded failure. Protocol constants and envelope
+translation belong to `custody_protocol`. `lease_batch.acquire_all` returns an
+`Acquisition` with one stored `AcquisitionOutcome` for success and refusal. Its
+legacy `status` and three-value unpacking view derive from that outcome without
+storing a second collision flag. `lease_batch.release_all` releases held leases
+in reverse acquisition order, including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared
@@ -873,11 +951,13 @@ outcomes. Failed cleanup leaves its remaining pending links visible to the
 cleaner's `lease-custody-pending` protection reason.
 
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
-`lease_launcher.main` owns marker reporting and accepts an explicit environment
-and custodian-start command for embedded callers and tests. The execution
-record carries that command into the strict path. `_run_strict` and
-`_run_legacy` own their separate startup responsibilities. Unknown scope state
-continues to retain custody until emptiness can be established.
+`lease_launcher.main` owns marker reporting. Embedded callers and tests can
+pass an explicit environment and a `CustodyProcess` through the `process`
+parameter. The launcher binds that process to `lease_custody.start_custodian`
+with `functools.partial`. The execution record carries the resulting callable
+into the strict path and uses `process.report` for diagnostics. `_run_strict`
+and `_run_legacy` own their separate startup responsibilities. Unknown scope
+state continues to retain custody until emptiness can be established.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
@@ -887,15 +967,31 @@ original scope reports verified emptiness. The custodian attempts one bounded
 end that wait.
 
 For an already validated original `cgroup.events` descriptor, `ENODEV` means
-that its cgroup has been removed. The classification follows Linux v6.12's
-[kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146),
-which returns `ENODEV` when the original node cannot acquire an active
-reference. The
-[cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666)
-returns the population without another error path. Before
-[removing the node](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965),
-the kernel rejects populated cgroups and live children, then marks the group
-offline to prevent later migration. This chain establishes emptiness for the
-original handle even if the scope pathname is reused. Injected custody adapters
-must preserve that errno meaning. Other read errors propagate without removing
-pending links. Boundary tests cover `ENODEV`, `EIO`, `EBADF` and `EACCES`.
+that its cgroup has been removed. Linux v6.12's kernfs read
+iteration[^kernfs-read] returns `ENODEV` when the original node cannot acquire
+an active reference. The cgroup events callback[^cgroup-events] returns the
+population without another error path. Before removing the
+node[^cgroup-remove], the kernel rejects populated cgroups and live children,
+then marks the group offline to prevent later migration. This chain establishes
+emptiness for the original handle even if the scope pathname is reused.
+Injected custody adapters must preserve that errno meaning. Other read errors
+propagate without removing pending links. Boundary tests cover `ENODEV`, `EIO`,
+`EBADF` and `EACCES`.
+
+### Pre-fork refusal categories
+
+Custody startup reports bounded categories before the child is forked. An
+`invalid-offer` means the inherited descriptor offer failed validation. Correct
+the offer and its descriptor ownership. A `descriptor-collision` means a
+control or lock descriptor conflicts with a reserved descriptor; arrange
+non-colliding descriptors. A `descriptor-setup-failed` means the adapter
+descriptor could not be made inheritable; investigate descriptor state and
+limits. `socketpair-failed` and `fork-failed` identify failures creating the
+control channel or child; inspect process and descriptor resource limits.
+`unavailable` remains the bounded fallback for older or otherwise unclassified
+startup failures. Diagnostics contain categories only, without paths or
+descriptor numbers.
+
+[^kernfs-read]: [Linux v6.12 kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146).
+[^cgroup-events]: [Linux v6.12 cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666).
+[^cgroup-remove]: [Linux v6.12 cgroup removal path](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965).

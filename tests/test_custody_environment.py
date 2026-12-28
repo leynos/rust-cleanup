@@ -1,4 +1,9 @@
-"""Exercise custody through injectable kernel operations."""
+"""Exercise custody through injectable kernel operations.
+
+The kernel port separates control over scope descriptors from changes to
+the registry. Real links exercise identity checks and injected failures
+expose the order of publication, synchronization and cleanup.
+"""
 
 import dataclasses as dc
 import os
@@ -96,12 +101,11 @@ def test_failed_persistence_unwinds_only_prepared_fences(
         token=lambda: "prepared",
         descriptor_stat=lambda _: lock.stat(),
         sync_directory=fail,
-        report=reports.append,
     )
     if unlink_fails:
         kernel = dc.replace(kernel, unlink=fail)
     with pytest.raises(OSError, match="sync failure"):
-        custody_fences._fence(tmp_path, (41,), kernel)
+        custody_fences._fence(tmp_path, (41,), kernel, reports.append)
     assert unrelated.exists(), "another invocation must remain protected"
     assert (tmp_path / "unit.prepared.pending").exists() is unlink_fails, (
         "successful unlink removes only the prepared link"

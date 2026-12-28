@@ -10,7 +10,8 @@ not a new protocol, plugin or mandatory cleaner dependency.
 
 The repair branch starts at `75a2165fc0a916d7ee47e3e3ab4ba3c4744be956`, whose
 producer predecessor is historical `5591bd3a`. The current source to adopt is
-`e66fd3910074bc60c924b91fbb99b1c890362c27`. A fresh fetch confirms that head
+`e66fd3910074bc60c924b91fbb99b1c890362c27`, through the independently qualified
+oracle refactor #140 at `c60cb371`. A fresh fetch confirms the producer head
 before planning. Its arm receipt, owned-descriptor cleanup, aggregate fence
 cleanup and process diagnostic changes must be reconciled with the repair. The
 later combined engine has separate integration and live-name guard checks;
@@ -19,14 +20,16 @@ carry this repair bottom-up there after its own gates pass.
 ## Progress
 
 - [x] Compare the historical/current producers, repair and combined integration.
-- [ ] Commit this planning checkpoint after documentation gates.
-- [ ] M1. Forward-merge, retain the stronger scope witness and qualify source.
-- [ ] M2. Carry bottom-up and repeat the matched installed acceptance.
+- [x] Commit planning checkpoint `de5c2115` after documentation gates.
+- [x] M1. Forward-merge, retain the stronger scope witness and qualify source.
+- Follow-on: carry bottom-up and repeat matched installed acceptance in the
+  combined successor; this is outside the present PR implementation scope.
 
-M1 is this PR's independently reviewable implementation milestone. M2 is an
-integration obligation on the combined successor, not an assertion that this
-whole-target source contains the later combined cleaner. Keep its exact source
-and wheel receipts distinct. Native Cargo and phase 4.2.2 remain separate gates.
+M1 is this PR's independently reviewable implementation milestone. The
+follow-on is an integration obligation on the combined successor, not an
+assertion that this whole-target source contains the later combined cleaner.
+Keep its exact source and wheel receipts distinct. Native Cargo and phase 4.2.2
+remain separate gates.
 
 ## Design challenge and reconciliation
 
@@ -102,9 +105,61 @@ owned descriptors. Retain ambiguous fixture state for verified recovery. Do not
 remove other worktrees or their scratch.
 
 Push each checkpoint immediately with its required marker. The completed M1
-commit runs CI. PR #125 continues targeting original #114; no competing PR or
-history rewrite is needed. Recheck exact bases/heads, assessments and required
-checks before readiness or merge. In the combined successor rerun the current
-matrix, named sole-veto controls, packaged identity/corpus, real Cargo and the
-matched source/wheel systemd pair. Preserve publication and deployment as
-separate owner-controlled boundaries.
+commit runs CI. PR #125 targets immediate predecessor #140, which retains
+original #114 as its own parent. No competing PR or history rewrite is needed.
+Recheck exact bases/heads, assessments and required checks before readiness or
+merge. In the combined successor rerun the current matrix, named sole-veto
+controls, packaged identity/corpus, real Cargo and the matched source/wheel
+systemd pair. Preserve publication and deployment as separate owner-controlled
+boundaries.
+
+## Reconciliation and named regression
+
+The repair's runtime was byte-identical to historical `5591bd3a`. Twenty-one
+conflicted files were unchanged from that historical source and could adopt the
+current producer exactly. A semantic three-way merge retained the owned
+developer guidance. The two real SCM_RIGHTS controls were kept and routed to
+the current custody_arm receiver. The companion witness retains its original
+held scope-events inode, pidfd exit barrier, physical control deletion and
+verified link recovery. Its existing exclusive FENCED refusal covers the newer
+producer's corresponding assertion without replacing the stronger witness. The
+first focused reconciliation passed 122 cases.
+
+A named four-case regression then exposed repeated descriptor numbers: both
+strict cases cleared the selected right's inheritable flag, while both legacy
+cases passed. The same lease may legitimately appear twice in a batch. Strict
+preparation now skips numbers already inspected in that batch using its
+existing rollback map; distinct aliases still undergo inode deduplication.
+Legacy keeps its documented sequence. The existing generated descriptor
+property repeats the complete input and requires unchanged selection and one
+inheritable right per identity. The named regression is the minimal one-lease
+counterexample. All 126 focused cases passed after the repair.
+
+This whole-target branch predates the central verification inventory. Its
+combined successor must reconcile these additional property rows with that
+inventory when carrying the current producer. No new proof or native Cargo
+qualification is claimed from these source tests.
+
+### Qualified oracle predecessor, 28 December 2026
+
+The first integrated gate attempt stopped at five inherited CodeScene findings
+before the ordinary gates ran. Separate PR #140 factors those independent
+oracles, preserves the original assertions and strategy bounds, and records a
+bounded original/refactored comparison. Its six affected code files score 10.0;
+all eight gates passed with 2,135 tests, 544 explicit skips and five snapshots.
+These are predecessor results, not this custody candidate's results.
+
+Preserve the complete resolved index as tree `cd59f98b` and a recovery patch
+before updating the pending merge parent to #140. Reapply the reviewed producer
+resolution and #140's exact delta. The resulting diff against #140 contains
+only this custody repair and its guidance. No original branch was rewritten.
+Repeat the full gates on this integrated source before committing M1, then
+requalify the combined successor separately.
+
+On 28 December 2026 the integrated M1 source passed all eight local gates in
+order: formatting, check-fmt, typecheck, lint, tests, audit, Markdown/spelling
+and Nixie. There were 2,141 passing tests, 544 explicit optional/native skips
+and five passing snapshots. Staged CodeScene was clear. The skipped host and
+native lanes remain unqualified; this result does not certify the installed
+wheel or the combined successor. Candidate-bound assessments, hosted checks and
+formal review remain outstanding.
