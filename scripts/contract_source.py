@@ -100,6 +100,26 @@ def _conditions(
     return {name: numbers for name, numbers in found.items() if numbers}
 
 
+def _listing_entry(value: object) -> tuple[str, bool]:
+    """Read one target, including those marked unchecked.
+
+    Returns
+    -------
+    tuple[str, bool]
+        For example, ``("demo.held", False)`` for a skipped target.
+
+    Raises
+    ------
+    UnverifiedError
+        If either field is missing or malformed.
+    """
+    match value:
+        case {"name": str() as name, "checked": bool() as checked} if name.strip():
+            return name, checked
+    message = "unreadable target list: invalid name or checked flag"
+    raise UnverifiedError(message)
+
+
 def _checked_names(listing: str) -> set[str]:
     """Read the checked functions, dropping prefixes such as ``demo.``.
 
@@ -115,10 +135,14 @@ def _checked_names(listing: str) -> set[str]:
     """
     try:
         targets = json.loads(listing)["targets"]
-        return {t["name"].rsplit(".", 1)[-1] for t in targets if t["checked"]}
-    except (ValueError, KeyError, TypeError) as error:
-        message = f"unreadable target list: {listing!r}"
+    except (ValueError, KeyError, TypeError, RecursionError) as error:
+        message = "unreadable target list: invalid JSON or missing targets"
         raise UnverifiedError(message) from error
+    if not isinstance(targets, list):
+        message = "unreadable target list: expected an array"
+        raise UnverifiedError(message)
+    entries = map(_listing_entry, targets)
+    return {name.rsplit(".", 1)[-1] for name, checked in entries if checked}
 
 
 def check_targets(harness: ParsedHarness, listing: str) -> None:
