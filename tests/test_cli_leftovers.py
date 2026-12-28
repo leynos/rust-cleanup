@@ -5,7 +5,7 @@ import typing as typ
 import pytest
 from removal_support import make_target, stop_after_two_moves
 
-from rust_cleanup import cli, sweep
+from rust_cleanup import cli
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -26,7 +26,6 @@ def _stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
         directory = tmp_path / variable.lower()
         directory.mkdir(mode=0o700)
         monkeypatch.setenv(variable, str(directory))
-    monkeypatch.setattr(sweep, "usage_percent", lambda _: 50.0)
     root = tmp_path / "work"
     return root, stop_after_two_moves(make_target(root), monkeypatch)
 
@@ -45,7 +44,7 @@ def test_main_names_each_stopped_removal(
     flags = ["--dry-run"] if dry_run else []
     verb = "Would finish" if dry_run else "Finished"
 
-    status = cli.main([*flags, str(root)])
+    status = cli.main([*flags, str(root)], usage_getter=lambda _: 50.0)
 
     assert status == 0, "the run succeeds"
     assert f"{verb} a stopped removal: {holding}\n" in capsys.readouterr().out, verb
@@ -63,7 +62,7 @@ def test_main_reports_a_leftover_it_cannot_delete(
     stuck = holding / "doc"
     stuck.chmod(0)
     try:
-        cli.main([str(root)])
+        cli.main([str(root)], usage_getter=lambda _: 50.0)
     finally:
         stuck.chmod(0o700)
 

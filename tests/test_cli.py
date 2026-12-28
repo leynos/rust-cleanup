@@ -372,3 +372,21 @@ class TestMainFailures:
             f"invalid override error text changed: {captured.err!r}"
         )
         sweep.assert_not_called()
+
+
+def test_host_ports_belong_to_one_invocation(tmp_path: Path) -> None:
+    """A scripted run cannot replace inspection on the next command."""
+    usage = mock.Mock(return_value=50.0)
+    detector = mock.Mock()
+    outcome = CleanupOutcome(
+        scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
+    )
+    with mock.patch.object(cli, "cleanup_scan_roots", return_value=outcome) as sweep:
+        cli.main([str(tmp_path)], usage_getter=usage, active_build_detector=detector)
+        cli.main([str(tmp_path)])
+
+    first, second = (call.args[1] for call in sweep.call_args_list)
+    assert first.usage_getter is usage, "usage port lost"
+    assert first.active_build_detector is detector, "inspection port lost"
+    assert second.usage_getter is None, "usage leaked"
+    assert second.active_build_detector is None, "inspection leaked"
