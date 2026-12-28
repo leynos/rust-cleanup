@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 105 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 107 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -47,6 +47,8 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `lease_printing`: `units_are_written_as_their_own_bytes`                                              | Byte paths are emitted in sequence without encoding loss                                                            | Injected binary stream, no actual consumer interruption                                          |
 | `lease_registry_properties`: `generated_acquisitions_match_the_holder_model`                          | Lock table agrees with a holder model                                                                               | One unit; no other processes; over 12 operations                                                 |
 | `lease_unleased_properties`: `a_start_holds_shared_locks_or_nothing`                                  | Busy keeps nothing; acquired holds every tree shared                                                                | Waiting on an exclusive holder; races; descriptor limits                                         |
+| `baseline_share_properties`: `the_share_is_that_of_the_run_units`                                     | Generated run-unit bytes and visible markers determine the expected share                                           | Actual Cargo layout discovery and process concurrency                                            |
+| `cargo_removal_properties`: `removing_a_unit_takes_it_whole_and_nothing_else`                         | Both layouts remove exactly the generated unit and preserve unrelated entries with required locks held              | Production eligibility, live writers and uncooperative clean                                     |
 | `cargo_command`: `the_parser_agrees_with_the_reference`                                               | Subcommand and `-C` readings match a reference, or both refuse                                                      | Long options; over four words; `--`                                                              |
 | `cargo_config_option_properties`: `the_highest_source_wins_and_nothing_is_dropped`                    | Target directory precedence; `--config` never narrows the lease                                                     | Build directory separately; several configuration files; absolute paths                          |
 | `cli_arguments`: `a_percentage_is_accepted_exactly_when_int_accepts_it`                               | The option accepts what `int` accepts                                                                               | Range and cross-option checks; other options                                                     |

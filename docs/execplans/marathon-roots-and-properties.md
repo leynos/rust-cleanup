@@ -134,3 +134,9 @@ Its installed wheel passed fallback, configured replacement and empty
 selection. Service acceptance is still blocked by the inactive user manager.
 Carry roots_selected through the combined CLI so post-selection redirection
 cannot be silently canonicalized again. Preserve direct library aliases.
+
+M1 focused cases passed 33 tests. The first full run passed 3,788 cases and
+found only the two missing property inventory rows. Add both named properties
+with their actual scope and limitations. The generated unit helper qualifies
+removal membership, with both required locks present. It does not qualify
+production eligibility or concurrent writers.
