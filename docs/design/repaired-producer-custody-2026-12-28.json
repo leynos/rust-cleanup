@@ -1,5 +1,6 @@
 {
   "accepted_case_trees_removed": true,
+  "checkout_acquisition_observation": "checkout-recovered.exclusive_calls records the original witness preflight acquisition, released before the sweep. It does not directly observe the separate sweep registry acquisition; production reclamation.py requires a held exclusive lease before actual target deletion.",
   "collection_attempts": {
     "excluded": "Default system Python failed importing the Python 3.14 reference helper before verification or teardown; no qualification claimed.",
     "excluded_log_sha256": "2fc656f16be9f14d8d53a1c117096de549d3f98ad67f2795797275d883954ff4",
@@ -24,7 +25,8 @@
     "additional_observation": "Checkout-only scoped wrappers retain original assertions, scope/writer descriptor identities, real fence refusal and actual deletion/recovery. No lifecycle, private pool or wire change.",
     "changes": {
       "custody_checks.py": "Bind candidate path to the refreshed whole-target producer.",
-      "legacy_cases.py": "Omit unsupported --no-artefacts from the whole-target-only CLI; argv otherwise unchanged."
+      "legacy_cases.py": "Omit unsupported --no-artefacts from the whole-target-only CLI; argv otherwise unchanged.",
+      "scope_worker.py": "Add scoped checkout observation wrappers and their validator around the unchanged paired witness; worker bytes differ, lifecycle and wire semantics do not."
     },
     "checkout_observations_sha256": "fdcda98b73482bf8edd166cb46608181ea5c5bcfedf41d4c0bb9b8dc767ce52b",
     "metadata_framework_source": "240f46dc607822861778f7e5ddaca06b85a73dc2",
@@ -34,12 +36,13 @@
       "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
       "scope_worker.py": "96103bfbac0819c016284edf9ce1108ed73974beb670e79bf0dee62d1922a0ec"
     },
+    "predecessor_subject_runtime": "2902974c8c78791fe15a81145c67066e04c8d0be",
+    "predecessor_subject_source": "16ffbd08da8bf72f1031cb5cab9dd8b8a6e8080a",
     "repair_revision": "528e9fb28a06454f7b640ad4487c8d3480101899",
-    "subject_runtime": "2902974c8c78791fe15a81145c67066e04c8d0be",
-    "subject_source": "16ffbd08da8bf72f1031cb5cab9dd8b8a6e8080a",
+    "subject_runtime": "e81018ff703fa04884d14110536e587306897b3d",
+    "subject_source": "528e9fb28a06454f7b640ad4487c8d3480101899",
     "unchanged_lifecycle_helpers": [
-      "qualify.py",
-      "scope_worker.py"
+      "qualify.py"
     ]
   },
   "helper_sha256": {
@@ -788,6 +791,11 @@
     "wheel.log": "ff573bfb8390a764377dd9a6bd42d007029732bde33821def8a8a42edc80366c"
   },
   "raw_receipt_sha256": "f2b2423d82aed77df92468bdd14068df494cea67b09cd6ae92abb8464b49922b",
+  "receipt_corrections": [
+    "Relabel inherited helper subject fields as predecessor metadata and name the repaired subject explicitly.",
+    "Distinguish the unchanged qualification lifecycle helper from the observation-adapted worker.",
+    "Label checkout exclusive_calls as preflight probes; retain raw observations and raw-receipt/log digests unchanged."
+  ],
   "retained_wheel": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/qualified-wheels/a381a17c23bac34ec8cc7a87fe8bcb5b48fa286a008bcac5308abaea2963bb23/rust_cleanup-0.1.0-py3-none-any.whl",
   "runtime": "e81018ff703fa04884d14110536e587306897b3d",
   "schema": 1,

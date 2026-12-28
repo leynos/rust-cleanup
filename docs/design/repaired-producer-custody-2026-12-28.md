@@ -18,9 +18,12 @@ historical at its recorded source and runtime.
 Both subjects exercise normal completion and loss of both owners. The checkout
 observations retain the original scope device and inode before and after
 verified emptiness, fence identities and refusal, unchanged writer output,
-actual cold-control deletion, pidfd exit and actual exclusive recovery. The
-installed cases execute the verified console commands and retain their own
-removal and recovery observations.
+actual cold-control deletion, pidfd exit and later target removal. The recorded
+checkout `exclusive_calls` are successful preflight probes, released before the
+sweep. They do not directly observe the separate sweep registry acquisition;
+the production reclaimer requires its own held exclusive lease before deletion.
+Installed cases execute verified console commands and retain their own removal
+and recovery observations.
 
 The
 [inspectable observation adapter](https://github.com/leynos/rust-cleanup/pull/125#issuecomment-8156010730)
@@ -29,7 +32,10 @@ validator rejects a copy of the actual records with scope observations removed.
 Wrong-source and wrong-wheel controls fail before any worker or case starts.
 The receipt records helper and raw-log digests. The reference framework at
 `240f46dc` provides metadata and case validation only; the subjects use this
-repaired producer. No wire, private-pool or lifecycle convention changed.
+repaired producer. The helper adaptation block names both predecessor and
+repaired subject identities explicitly. The worker bytes changed to install
+observation wrappers; only the qualification lifecycle helper is
+byte-identical. No wire, private-pool or lifecycle convention changed.
 
 ## Retirement and limits
 

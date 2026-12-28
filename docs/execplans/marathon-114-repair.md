@@ -281,8 +281,9 @@ lists of length zero through eight and arbitrary close-failure subsets. Require
 one attempt per descriptor, the original first cleanup exception or no error,
 and the original primary validation exception with bounded cleanup context. Use
 an injected close boundary, distinct from the retained real-descriptor
-regression, and record the generated domain in the existing property inventory.
-Show a deleted-note mutation fails before restoring the exact runtime source.
+regression, and record its generated domain here for the combined successor's
+inventory. Show a deleted-note mutation fails before restoring the exact
+runtime source.
 
 Correct the developer guide's older unconditional rollback sentence and state
 how repeated descriptor numbers and distinct aliases are handled. The runtime
@@ -291,3 +292,32 @@ and its original source/runtime pins. Commit this planning checkpoint before
 implementation, then run all ordered gates for the test/documentation repair.
 Renew affected exact-candidate assessments after publication; do not duplicate
 the three currently pending assessment requests.
+
+The new generated-domain rows are
+`test_custody_close_properties::test_close_history_attempts_every_right_and_retains_first_failure`
+and
+`test_custody_close_properties::test_validation_history_retains_primary_and_bounded_cleanup_context`.
+Each generates zero through eight distinct synthetic owned rights and
+arbitrary Boolean close-failure subsets. The ordered mock call history and
+original exception identities are independent expected outcomes. No native
+descriptor closure is inferred from this injected boundary; the existing
+real-descriptor regression remains. The central inventory does not exist on
+this earlier whole-target branch; reconcile both rows when carrying into the
+combined successor, as required above.
+
+Responses `8156539616`, `8156595682` and `8156658850` find no confirmed runtime
+defect but require accurate receipt provenance. The adaptation block now
+distinguishes predecessor subject pins from current pins and the changed
+observation worker from the unchanged qualification lifecycle helper. Label
+checkout exclusive calls as preflight probes released before the sweep, not
+direct evidence of its separate acquisition. Retain raw events and log digests.
+The original witness still asserts physical deletion; production requires its
+own held lease. These documentation corrections add no new runtime claim.
+
+All eight ordered local gates pass for the generated-history repair: 2,159
+tests, 544 explicit optional/native skips and five snapshots. The deleted-note
+control fails both the readable real-descriptor regression and generated
+validation property; its minimal failure history is one refused close. Exact
+runtime source was restored afterwards. Repeat documentation gates on these
+receipt/progress corrections and verify unchanged runtime and witness before
+publishing and renewing all three assessments.

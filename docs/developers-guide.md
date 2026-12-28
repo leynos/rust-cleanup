@@ -877,10 +877,11 @@ failures preserve the fence and emit bounded syslog categories without paths or
 descriptor numbers.
 
 `lease_handoff.prepare_strict_descriptors` prepares one inheritable descriptor
-per device and inode. Other aliases become close-on-exec. Acquisition may
-publish a synced advisory sidecar before taking a lock. Its failure callback
-describes publication failure while lock safety remains independent. Inspection
-creates no registry, lock, marker or sidecar.
+per device and inode. Repeated descriptor numbers retain their first selection;
+distinct aliases of that identity become close-on-exec. Acquisition may publish
+a synced advisory sidecar before taking a lock. Its failure callback describes
+publication failure while lock safety remains independent. Inspection creates
+no registry, lock, marker or sidecar.
 
 To repeat the installed launcher contract, run `make build` in both checkouts
 with matching Python versions. From the rust-cleanup checkout, point
@@ -963,11 +964,12 @@ responsibility for observing completion and reaping its recorded children.
 
 A custodian reports nonzero child status when setup or arm fails. Successful
 scope completion exits zero. The control socket still gates execution through
-its existing acknowledgement. Descriptor preparation restores prior inheritance
-flags after a later preparation failure, and the launcher refuses the workload.
-The custodian records bounded offer acceptance and preparation cleanup
-outcomes. Failed cleanup leaves its remaining pending links visible to the
-cleaner's `lease-custody-pending` protection reason.
+its existing acknowledgement. Descriptor preparation attempts to restore every
+prior inheritance flag after a later preparation failure. A refused restoration
+is not a restored flag. The launcher refuses the workload in either case. The
+custodian records bounded offer acceptance and preparation cleanup outcomes.
+Failed cleanup leaves its remaining pending links visible to the cleaner's
+`lease-custody-pending` protection reason.
 
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
 `lease_launcher.main` owns marker reporting. Embedded callers and tests can

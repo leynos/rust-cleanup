@@ -114,6 +114,9 @@ def test_validation_failure_survives_failed_close_of_a_received_right(
             with pytest.raises(OSError, match="owned") as caught:
                 custody_arm.receive_scope_or_close_rights(typ.cast("typ.Any", None))
         assert caught.value is primary, "cleanup replaced the validation failure"
+        assert primary.__notes__ == ["Received custody rights cleanup also failed"], (
+            "the cleanup failure needs bounded diagnostic context"
+        )
         assert set(attempts) == set(rights), "a failed close hid another owned right"
         assert len(attempts) == len(rights), "a received right was closed twice"
     finally:
