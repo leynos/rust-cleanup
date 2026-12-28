@@ -292,3 +292,52 @@ consumer, producer, adapter, candidate wheel and framework pins separate.
 This revision records an investigation and challenge, not an implemented port
 or a completed native milestone. It resolves neither strict v1 host admission
 nor the larger 4.2.2 concurrency and resource programme.
+
+### Revision 3 review outcome and execution hold
+
+Response `8159314553` inspected this plan and the exact installed SDK source.
+It accepts the existing non-cacheable wire field as a plausible test-only
+composition, not an established qualification route. Eight obligations remain.
+The non-cacheable rustc path skips `prepare_request_environment`; do not claim
+that resolution step is unchanged. Any future composition must name the exact
+concrete compiler, SDK interpreter/imports, descriptor-release call, query
+classification and invocation entry point. It must require the sent field and
+actual `Admitted.cached == false` on the same authenticated connection.
+
+Bind each connected socket's actual `SO_PEERCRED` to the service UID, PID,
+process start and boot identity before sending. Capture every physical attempt
+and retain any lost or unrecorded reply as a failed case even if a retry
+succeeds. The supervisor sends its admitted reply after placement and before
+compiler release. Losing that reply can hide the group name from the observer.
+The wire has no request ID and live status is only a snapshot. The review does
+not establish a supported way for an independently surviving controller to
+account for all such work without affecting unrelated scopes. This is the
+specific recovery gate; do not attempt native work while it is unresolved.
+
+The launcher execs its workload rather than remaining a parent. A future legacy
+controller must therefore be the surviving workload, cover the exact target and
+build units, share the cleaner's registry and retain protection until Cargo,
+adapters and attributable scopes retire. Prove protection with a real cleaner
+control before release and reacquire it before rebuild. Controller loss is
+unknown, not strict custody. Keep actual argv, generation, connection, uncached
+group, compiler output and independently observed retirement joined. Query
+exemptions or work already in an admitted scope supply no new grant.
+
+Host-free tests also need both Cargo configuration names and their precedence,
+malformed/includes/aliases, every ancestor and private home, inherited
+redirection, exact provisioned rustup/rustdoc, SDK hooks restored unchanged,
+missing or reordered replies, unknown scope state and disabled/no-op positive
+controls. The final success and quiescence verdict must precede fixture
+teardown. `Candidate.case` retains exceptions inside its context, whereas some
+BDD assertions occur afterwards; preserve this distinction in every failure
+receipt. The existing generic command deadline does not prove descendants
+retired.
+
+Keep this shared-host execution gate open. An isolated hosted runner can repeat
+ordinary installed-Cargo acceptance independently through its established
+unmanaged serial port; that work is carried separately in #144. It cannot
+qualify this managed route, strict v1, owner loss or detached work. A dedicated
+host whose restart barrier governs every consumer remains the recommended
+alternative for strict native qualification until a complete recovery contract
+or owner-authorized qualified deployment exists. No service change, native
+command or custom adapter implementation is claimed by this review checkpoint.
