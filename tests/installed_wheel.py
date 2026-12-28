@@ -17,7 +17,6 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
-from checked_run import run_within
 from cuprum import ExecutionContext, Program, ProgramCatalogue, ProjectSettings, sh
 
 if typ.TYPE_CHECKING:
@@ -65,7 +64,11 @@ def checked(cwd: Path, environment: dict[str, str], *words: str) -> CommandResul
     assignments = tuple(f"{k}={v}" for k, v in sorted(environment.items()))
     command = sh.make(ENV, catalogue=CATALOGUE)("-i", *assignments, *words)
     context = ExecutionContext(cwd=cwd, errors="strict")
-    result = run_within(command, context=context, timeout=120)
+    # The output adapter already reuses this module's env/catalogue. Import
+    # after initialization to share its finite capture without a module cycle.
+    from installed_lane_output import captured
+
+    result = captured(command, context)
     require(result.ok, f"exit {result.exit_code}: {(result.stderr or '')[-1600:]}")
     return result
 

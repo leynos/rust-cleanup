@@ -12,15 +12,16 @@ import json
 import typing as typ
 
 from checked_run import run_within
-from cuprum import sh
+from cuprum import current_context, sh
 from installed_lane_results import LOG_LIMIT, MIB, small
 from installed_lane_results import MIB as RECEIPT_LIMIT
+from installed_utf8 import Echo
 from installed_wheel import CATALOGUE, ENV, require
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-    from cuprum import ExecutionContext, SafeCmd
+    from cuprum import CommandResult, ExecutionContext, SafeCmd
 
 BUNDLE_LIMIT = 32 * MIB
 
@@ -78,10 +79,14 @@ def logged(
     int
         Its actual exit code. For example, exit five is never converted to zero.
     """
+    require(
+        not current_context().observe_hooks, "unbounded qualification line observer"
+    )
+    stdout, stderr = Echo(sink), Echo(sink)
     context = dataclasses.replace(
         context,
-        stdout_sink=typ.cast("typ.IO[str]", sink),
-        stderr_sink=typ.cast("typ.IO[str]", sink),
+        stdout_sink=typ.cast("typ.IO[str]", stdout),
+        stderr_sink=typ.cast("typ.IO[str]", stderr),
         errors="strict",
     )
     # Cuprum overlays the parent environment. Reuse the existing installed
@@ -93,8 +98,42 @@ def logged(
         "-i", *assignments, *command.argv_with_program
     )
     result = run_within(isolated, context=context, timeout=seconds, echo=True)
+    stdout.buffer.finish()
+    stderr.buffer.finish()
     require(not sink.overflow, "qualification log overflow")
     return result.exit_code
+
+
+def captured(
+    command: SafeCmd, context: ExecutionContext, seconds: float = 120
+) -> CommandResult:
+    """Bound both streams before constructing a captured command result.
+
+    Returns
+    -------
+    CommandResult
+        At most one MiB per stream; excess output is drained and refused.
+    """
+    require(
+        not current_context().observe_hooks, "unbounded qualification line observer"
+    )
+    with (
+        io.StringIO() as output,
+        io.StringIO() as error,
+        BoundedLog(output, MIB) as stdout,
+        BoundedLog(error, MIB) as stderr,
+    ):
+        out_echo, err_echo = Echo(stdout), Echo(stderr)
+        selected = dataclasses.replace(
+            context, stdout_sink=out_echo, stderr_sink=err_echo, errors="strict"
+        )
+        result = run_within(command, context=selected, timeout=seconds, echo=True)
+        out_echo.buffer.finish()
+        err_echo.buffer.finish()
+        require(not (stdout.overflow or stderr.overflow), "command capture overflow")
+        return dataclasses.replace(
+            result, stdout=output.getvalue(), stderr=error.getvalue()
+        )
 
 
 def record(path: Path, value: dict) -> None:

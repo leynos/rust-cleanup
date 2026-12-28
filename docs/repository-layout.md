@@ -141,3 +141,8 @@ drive the isolated installed Cargo lane; see
 The workflow is `.github/workflows/installed-cargo.yml`. Its native run uses
 one hosted runner and the existing installed recovery tests. Curated evidence
 is uploaded from an expiring scratch task; build output stays in the worktree.
+The qualification-only `installed_native_commands`, `installed_utf8`,
+`installed_lane_junit` and `installed_junit_budget` helpers retain exact
+command protocols and bound intermediate capture and pinned pytest report
+production. They reuse the existing command deadline and outcome reporters,
+without adding a cleaner runtime dependency or a general process port.

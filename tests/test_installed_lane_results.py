@@ -150,14 +150,8 @@ def _observations() -> list[dict]:
             {"case": name, "version": version, "vector": profile},
             {"native_provenance": _provenance(version)},
         ))
-        count = 10
-        if profile == "check":
-            count = 3
-        elif profile == "host" and version in {"1.99.1", "1.100.1"}:
-            count = 12
-        rows.extend(
-            {"argv": ["cargo", "build", "--offline"], "status": 0} for _ in range(count)
-        )
+        rows.extend(_programs(version))
+        rows.extend(_workload(version, profile))
         rows.extend((
             {
                 "removed": ["debug/owned"],
@@ -167,6 +161,78 @@ def _observations() -> list[dict]:
             {"case": name, "teardown": True},
         ))
     return rows
+
+
+def _programs(version: str) -> list[dict]:
+    """Enumerate independent synthetic programme records.
+
+    Returns
+    -------
+    list[dict]
+        Three correctly shaped records, with no native execution claim.
+    """
+    records = []
+    commits = {
+        "1.96.0": "30a34c682",
+        "1.97.1": "c980f4866",
+        "1.98.1": "797e8a9bc",
+        "1.99.1": "5f94df478",
+        "1.100.1": "3acc79c0c",
+    }
+    for program in ("cargo", "rustc", "rustdoc"):
+        commit = commits[version].ljust(40, "0") if program == "cargo" else "c" * 40
+        records.append({
+            "program": program,
+            "digest": "d" * 64,
+            "version": (
+                f"{program} {version} (synthetic)\nrelease: {version}\n"
+                f"host: x86_64-unknown-linux-gnu\ncommit-hash: {commit}"
+            ),
+        })
+    return records
+
+
+def _workload(version: str, vector: str) -> list[dict]:
+    """Supply a literal fixture sequence independent from the validator.
+
+    Returns
+    -------
+    list[dict]
+        Fixed protocol rows with no compiler invocation.
+    """
+    records = []
+    # Independent fixture protocol: do not call the production validator's
+    # sequence constructor to manufacture its own passing expectation.
+    words = [
+        "build",
+        "check",
+        "test",
+        "build",
+        "build",
+        "build",
+        "check",
+        "test",
+        "build",
+        "build",
+    ]
+    if vector == "check":
+        words = ["check", "check", "build"]
+    elif vector == "host" and version in {"1.99.1", "1.100.1"}:
+        words += ["clean", "build"]
+    for word in words:
+        argv = ["cargo", word]
+        if word in {"build", "check"} and vector != "check":
+            argv.append("--all-targets")
+        match vector:
+            case "custom":
+                argv += ["--profile", "acceptance"]
+            case "triple":
+                argv += ["--target", "x86_64-unknown-linux-gnu"]
+        argv.append("--offline")
+        if word != "clean":
+            argv += ["-j1", "--message-format=json"]
+        records.append({"argv": argv, "status": 0})
+    return records
 
 
 def _stream(rows: list[dict]) -> str:

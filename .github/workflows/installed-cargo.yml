@@ -4,17 +4,10 @@ name: installed-cargo
 # separate from source-level Cargo witnesses and managed-host concurrency.
 on:
   pull_request:
+    # Qualification hashes the complete committed export. Any repository input
+    # can change that subject; a partial import list is not a safe trigger.
     paths:
-      - .github/workflows/installed-cargo.yml
-      - rust_cleanup/**
-      - tests/installed_*.py
-      - tests/test_installed_*.py
-      - tests/conftest.py
-      - tests/checked_run.py
-      - tests/features/installed*.feature
-      - pyproject.toml
-      - uv.lock
-      - Makefile
+      - '**'
   workflow_dispatch:
     inputs:
       candidate:

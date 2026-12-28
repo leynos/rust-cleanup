@@ -7,6 +7,7 @@ command cancellation is not reported as proof of descendant retirement.
 """
 
 # Construct/serialize known test documents; all parsing uses defusedxml.
+import dataclasses
 import hashlib
 import itertools
 import json
@@ -103,6 +104,11 @@ def _pytest(
         "-n",
         "0",
         "--maxfail=1",
+        "-p",
+        "installed_lane_junit",
+        "--qualification-junit-maxbytes="
+        + str(results.XML_LIMIT if stem == "native" else results.MIB),
+        "--qualification-junit-cases=" + str(17 if stem == "native" else 7),
         "-o",
         "xfail_strict=True",
         "--basetemp=" + str(base),
@@ -115,7 +121,18 @@ def _pytest(
         (task / (stem + ".log")).open("x", encoding="utf-8") as stream,
         BoundedLog(stream, limit) as sink,
     ):
-        return logged(command, context, sink, seconds)
+        context = dataclasses.replace(
+            context, env={**(context.env or {}), "PYTHONPATH": str(ROOT / "tests")}
+        )
+        status = logged(command, context, sink, seconds)
+    if status == 0:
+        path = task / (stem + ".xml")
+        results.junit_completion(
+            results.small(path, results.XML_LIMIT if stem == "native" else results.MIB),
+            results.small(path.with_name(path.name + ".complete.json"), results.MIB),
+            results.XML_LIMIT if stem == "native" else results.MIB,
+        )
+    return status
 
 
 def _negative_result(data: bytes) -> dict:

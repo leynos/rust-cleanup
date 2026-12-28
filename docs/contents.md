@@ -83,3 +83,8 @@ engineering references.
 The
 [current-producer combined matrix repeat](design/combined-current-producer-matrix-2026-12-28.md)
 records the source-only replay after the repaired producer carry.
+
+- [Installed qualification bounds controls](design/installed-qualification-bounds-2026-12-28.json)
+  records the source-only protocol, capture and pinned pytest repair, with
+  actual child-process controls and eight restored faults. Native qualification
+  remains a separate exact-candidate receipt.

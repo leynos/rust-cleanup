@@ -6,9 +6,11 @@ remain in the existing installed BDD harness, rather than a duplicate model.
 """
 
 import collections
+import hashlib
 import json
 import typing as typ
 
+import installed_native_commands as native
 import installed_native_provenance as provenance
 from defusedxml import ElementTree
 from installed_wheel import require
@@ -176,6 +178,14 @@ def _same_inputs(rows: dict[str, list[dict]]) -> None:
     ]
     rustup = values[0]["rustup"]
     known: dict[str, dict] = {}
+    programmes: dict[str, dict] = {}
+    for records in rows.values():
+        version = records[0]["version"]
+        observed = native.programmes(version, records)
+        require(
+            programmes.setdefault(version, observed) == observed,
+            "changed native programme identity",
+        )
     for data in values:
         require(data["rustup"] == rustup, "changed Rustup provenance")
         tool = data["toolchain"]
@@ -209,7 +219,7 @@ def _complete(label: tuple[str, str], name: str, rows: list[dict]) -> None:
     """Require retirement, exact effects and every successful native command."""
     _retired(name, rows)
     _removed(label[1], rows)
-    _commands(label, rows)
+    native.commands(label, rows)
     _provenance(label[0], rows)
 
 
@@ -246,39 +256,23 @@ def _removed(vector: str, rows: list[dict]) -> None:
         require(bool(removed[0]["retained"]), "missing retained-output control")
 
 
-def _is_cargo(row: dict) -> bool:
-    """Validate command evidence before selecting non-version Cargo calls.
+def junit_completion(data: bytes, marker: bytes, limit: int) -> None:
+    """Require the one completed bounded finalization for these exact XML bytes.
 
-    Returns
-    -------
-    bool
-        A real argv labelled Cargo; malformed command records always refuse.
+    For example, a complete marker from another report cannot bless a partial.
     """
-    if "argv" not in row:
-        return False
-    argv = row["argv"]
+    completion = json.loads(marker)
     require(
-        isinstance(argv, list)
-        and bool(argv)
-        and all(isinstance(word, str) for word in argv),
-        "invalid command evidence",
-    )
-    return argv[0] == "cargo" and "-vV" not in argv
-
-
-def _commands(label: tuple[str, str], rows: list[dict]) -> None:
-    """Require the case's complete successful build/check/test/clean sequence."""
-    commands = [row for row in rows if _is_cargo(row)]
-    version, vector = label
-    expected = 10
-    if vector == "check":
-        expected = 3
-    elif vector == "host" and version in VERSIONS[-2:]:
-        expected = 12
-    require(
-        len(commands) == expected
-        and all(
-            type(row.get("status")) is int and row["status"] == 0 for row in commands
-        ),
-        "incomplete Cargo command evidence",
+        completion
+        == {
+            "finalizations": 1,
+            "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "limit": limit,
+        }
+        and type(completion.get("finalizations")) is int
+        and type(completion.get("size")) is int
+        and type(completion.get("limit")) is int
+        and len(data) <= limit,
+        "incomplete JUnit publication",
     )

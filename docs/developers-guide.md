@@ -1749,6 +1749,36 @@ upload allowlist; `installed_lane_bundle` rechecks downloaded bytes against
 independently obtained run identity, Git input hashes and runtime tree. Do not
 reuse these helpers as general archive, process or cleanup facilities.
 
+The qualification command adapter captures at most1 MiB per stdout/stderr
+stream before any parsing. It reuses Cuprum's uncaptured echo path and the
+existing command deadline. `installed_utf8` supplies a separate strict
+incremental decoder for each pipe, avoiding Cuprum0.1's per-chunk text decode.
+Line observers are refused because their partial-line buffering is unbounded.
+These adapters are test-only and must not become general command facilities.
+
+`installed_native_commands` requires the exact independent workload sequence,
+fixed flags and profile arguments, three complete native programme identities
+per case, and stable per-version records across cases. Cargo retains the
+existing commit-prefix allowlist; rustc/rustdoc digests remain observed inputs.
+The workflow filter includes every repository path because qualification binds
+the complete committed export, avoiding an incomplete handwritten import list.
+
+The opt-in `installed_lane_junit` adapter is specific to pytest9.2.0. It keeps
+pytest's actual node reporters and setup/call/teardown accounting, guarding
+report fields, properties, collection and internal errors before retention.
+`installed_junit_budget` bounds supported field structures before
+serialization; unknown property objects are refused without invoking their
+string conversion. The finalizer streams through ElementTree.write and a strict
+byte writer into an owned new partial file. Only complete flushed bytes on the
+original parent are linked to the final name. A separate immutable completion
+marker binds its hash, byte count, budget and exactly one finalization. Both
+the controller and downloaded verifier require the marker. Native XML is capped
+at4 MiB; controls at1 MiB. A refused or interrupted write retains partial
+evidence without a successful completion marker. These are bounds on
+repository-controlled capture and report construction; arbitrary pytest/plugin
+allocations remain a trusted boundary, so the outer log ceiling is not an
+end-to-end memory claim.
+
 JUnit parsing uses the dev-only, explicitly pinned `defusedxml` dependency;
 stdlib XML imports only construct and serialize test documents. This changes no
 cleaner runtime dependency. The wheel builder records its resolved backend in

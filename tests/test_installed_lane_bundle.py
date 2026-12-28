@@ -86,6 +86,7 @@ def packet(tmp_path: Path) -> Path:
         "native.log": _stream(_observations()).encode(),
         "candidate.whl": wheel,
     }
+    records.update(_completion_records(payloads))
     for name in evidence.FILES:
         path = task / name
         if path.exists():
@@ -100,6 +101,26 @@ def packet(tmp_path: Path) -> Path:
         "Compose a complete synthetic task through the real publication helper"
     )
     return task / "publish"
+
+
+def _completion_records(payloads: dict[str, bytes]) -> dict:
+    """Bind synthetic finalization markers to independently constructed XML.
+
+    Returns
+    -------
+    dict
+        Exact byte counts and digests; no actual pytest execution claim.
+    """
+    records = {}
+    for stem, limit in (("native", results.XML_LIMIT), ("controls", results.MIB)):
+        data = payloads[stem + ".xml"]
+        records[stem + ".xml.complete.json"] = {
+            "finalizations": 1,
+            "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "limit": limit,
+        }
+    return records
 
 
 def _records(subject: dict) -> dict:
@@ -156,6 +177,19 @@ def _records(subject: dict) -> dict:
 
 def _rehash(packet: Path) -> None:
     """Simulate a self-consistent corrupt upload, beyond simple hash mismatch."""
+    for stem, limit in (("native", results.XML_LIMIT), ("controls", results.MIB)):
+        data = (packet / (stem + ".xml")).read_bytes()
+        marker = packet / (stem + ".xml.complete.json")
+        marker.unlink()
+        record(
+            marker,
+            {
+                "finalizations": 1,
+                "size": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "limit": limit,
+            },
+        )
     (packet / "manifest.json").unlink()
     manifest(
         packet,

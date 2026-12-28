@@ -96,6 +96,10 @@ def _semantics(
         "archive": hashlib.sha256(payloads["candidate.whl"]).hexdigest()
     }
     _subject(records, subject_context, runtime, committed)
+    for stem, limit in (("native", results.XML_LIMIT), ("controls", results.MIB)):
+        results.junit_completion(
+            payloads[stem + ".xml"], payloads[stem + ".xml.complete.json"], limit
+        )
     outcome = records["result.json"]
     cases = results.terminals(payloads["native.xml"], outcome["pytest_status"])
     require(outcome["terminal_cases"] == cases, "changed downloaded case list")

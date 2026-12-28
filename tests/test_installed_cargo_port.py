@@ -123,7 +123,7 @@ def resolve(case: Case, version: str) -> witness.Toolchain:
     """
     admission(case)
     assert version in REVISIONS, version
-    tool = witness.require(version)
+    tool = _installed(case, version)
     for name in ("cargo", "rustc", "rustdoc"):
         path = tool.cargo.with_name(name)
         assert path.resolve(strict=True) == path, path
@@ -139,6 +139,40 @@ def resolve(case: Case, version: str) -> witness.Toolchain:
         note(program=name, version=text.strip(), digest=digest(path))
     _provenance(case, tool)
     return tool
+
+
+def _installed(case: Case, version: str) -> witness.Toolchain:
+    """Resolve only provisioned tools through finite output captures.
+
+    Returns
+    -------
+    Toolchain
+        The existing witness value, without automatic installation.
+    """
+    rustup = shutil.which("rustup")
+    require(rustup is not None, "installed Rustup is unavailable")
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key in {"PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "LANG"}
+    } | {"RUSTUP_AUTO_INSTALL": "0"}
+    located = checked(
+        case.check(), environment, str(rustup), "which", "--toolchain", version, "cargo"
+    )
+    cargo_path = Path((located.stdout or "").strip())
+    require(cargo_path.is_absolute(), "toolchain path is not absolute")
+    rustc = cargo_path.with_name("rustc")
+    observed = checked(case.check(), environment, str(rustc), "-vV").stdout or ""
+    hosts = [
+        line.removeprefix("host: ")
+        for line in observed.splitlines()
+        if line.startswith("host: ")
+    ]
+    require(
+        len(hosts) == 1 and re.fullmatch(r"[a-zA-Z0-9_.-]+", hosts[0]),
+        "unknown toolchain host",
+    )
+    return witness.Toolchain(version, cargo_path, rustc, hosts[0])
 
 
 def _provenance(case: Case, tool: witness.Toolchain) -> None:

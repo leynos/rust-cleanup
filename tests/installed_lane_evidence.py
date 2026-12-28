@@ -34,6 +34,8 @@ FILES = {
     "controls.log": 4 * MIB,
     "native.log": 8 * MIB,
     "controls.xml": MIB,
+    "controls.xml.complete.json": RECEIPT_LIMIT,
+    "native.xml.complete.json": RECEIPT_LIMIT,
     "native.xml": 4 * MIB,
     "candidate.whl": 16 * MIB,
     "runtime.requirements.txt": 64 * 1024,

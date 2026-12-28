@@ -521,3 +521,76 @@ Commit the planning checkpoint before source repair. Run red-before controls,
 focused and mutation checks, all eight local gates and code health before the
 milestone push, then verify the actual new hosted packet. No runtime cleanup,
 managed admission, resource floor or deletion contract changes are authorized.
+
+Design response8164276467 required strict streamed XML serialization, guarded
+report construction and separate byte decoders per pipe. The repair now uses
+pytest9.2.0's original node reporters and accounting, with a version-specific
+finalizer streaming ElementTree.write. Native/control budgets remain4/1 MiB.
+Owned partial files become final reports only after complete flush and original
+parent checks; immutable completion markers bind exact bytes and one finish.
+The downloaded verifier requires both markers, making the closed packet23
+members rather than21. Historical21-member receipts remain historical; do not
+silently upgrade them to this revised protocol.
+
+The intermediate command capture reuses uncaptured Cuprum echo with finite
+stdout/stderr sinks. Separate incremental UTF-8 decoders handle split bytes;
+line observers are refused rather than allowing an unbounded pending line.
+Rustup discovery now uses this bounded port after admission and before any
+native command. Tests preserve actual PID, status, independent streams,
+exact-limit success, malformed input, simultaneous overflow and the existing
+timeout. Repository-controlled captures and report fields are bounded, while
+arbitrary pytest/plugin allocation remains an explicit trusted limit.
+
+Real-child report controls cover successful escaping, call/setup/teardown and
+collection/internal failures, excessive properties/capture/failure text, writer
+failure, strict byte limits and completion substitution. The initial large
+internal-error control exceeded the separate command-capture budget; it was
+reduced to a still-oversized report below that outer budget so the intended
+JUnit guard is tested. No success is inferred from that excluded controller
+failure. M1s full gates and the new native repeat remain pending.
+
+The complete focused repair lane passes235 cases and two snapshots. Eight
+planted defects fail their specific regressions, including exact command
+sequence, intermediate capture, strict JUnit byte ceiling and split UTF-8; all
+source is restored byte-for-byte. The
+[bounds receipt](../design/installed-qualification-bounds-2026-12-28.json)
+retains exact source/controller/log hashes. The ordinary inventory check is
+actually tests/test_verify_contracts_shipped.py; an initial mistyped selector
+ran no tests and supplies no acceptance. CodeScene required splitting command
+sequence/argument/identity validation and the synthetic completion-record
+fixture; the repaired source pass is clear. No product abstraction changed. The
+workflow now covers every repository path, because the built subject binds the
+complete committed export; three named hidden-root inputs failed before that
+filter repair and pass afterwards. All eight milestone gates follow this
+checkpoint, then the required actual native repeat and independent23-member
+readback. No previous21-member receipt is relabelled as this protocol.
+
+The first full repair gate sequence passed formatting and typing, then stopped
+at duplication. No full test, audit or documentation pass followed that stop.
+Three narrow considered entries retain repeated observation calls for distinct
+real-child controls, the identical line-observer veto in streamed and captured
+commands, and imports shared by the finalizer and controller. The capture
+family crosses adjacent test boundaries, requiring two file members. An
+incidental failure-callback match was removed by using an observable forbidden
+string conversion and asserting it was never called. No thresholds or unrelated
+entries change. Verify each entry against the actual reported family, then
+repeat the complete ordered gates.
+
+The repaired source gates reached4,037 passing tests,810 explicit skips and
+twelve snapshots; audit passed. Markdown lint itself passed, but spelling
+rejected two child-fixture strings split inside the word ValueError. Rewrap
+those literal constants at complete source lines; an AST comparison confirms
+identical Python semantics. Markdown/spelling and Nixie then pass. Refresh the
+source receipt hashes and repeat the final exact-tree gate sequence before
+publication. No additional spelling exception or runtime change is required.
+
+M1s is complete at the source boundary. All eight ordered exact-tree gates
+pass: 4,037 tests,810 explicit optional/native skips and twelve snapshots, plus
+lint, audit, Markdown/spelling and Nixie. CodeScene is clear. The bounds
+receipt now records that gated tree; the source/build/workflow inputs were
+rechecked against it before the documentation-only result update. The eight
+specific-red mutants and235 focused cases remain separate source evidence.
+Publish this milestone without a checkpoint marker, then run and independently
+download the fresh23-member native packet. M2 for this revised protocol remains
+open until that actual readback succeeds; current assessments and formal review
+follow.
