@@ -391,3 +391,14 @@ supported by canonicalizing once at the public library entry point. The CLI
 marks its roots as already selected, preserving the names validated before
 locking. The accounting property injects stable-root observations alongside its
 synthetic walk reports. All 74 affected cases then passed.
+
+### M2 installed command receipt
+
+The [wheel receipt](../design/root-scope-wheel-2026-12-28.json) pins
+`46933a6c967a2d68c2f10f698c4377bbefd8b970`. All eight gates passed with 2,053
+tests and 542 skips. Installed previews passed five default roots, configured
+replacement with two roots, and the empty list. All fixture bytes remained
+unchanged. The owned installation stage was removed. Earlier service evidence
+remains historical. The restarted host has no active user manager or user bus,
+so the new service receipt is blocked until an isolated manager can run without
+activating managed timers.
