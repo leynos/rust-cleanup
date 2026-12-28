@@ -359,3 +359,11 @@ required. If requested separately, decide the compatibility, retention, privacy
 and rollout implications before adoption. Existing event and warning channels
 suffice for known interrupted progress, without claiming a complete journal
 under process death.
+
+After M2, CodeScene identified complexity in the projection and generated
+oracle. Extract the stream validation and the test-only affected-target
+calculation independently. A differential check against `bf75a4ad` agreed on
+7,728 projections or error messages, including malformed state combinations,
+repeated identities and excluded positions. This is a finite comparison over up
+to three positions. The inputs contain typed group records and mappings outside
+the qualified symbolic domain.

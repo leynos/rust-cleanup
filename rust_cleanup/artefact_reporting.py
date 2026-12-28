@@ -38,6 +38,39 @@ class ArtefactReport:
         return sum(self.planning_preserved.values()) + self.counts.preserved
 
 
+def _verified_counts(
+    preview: ArtefactPreview,
+    records: tuple[GroupDisposition, ...] | None,
+    expected: int,
+) -> GroupCounts:
+    """Verify the kind and number of dispositions before aggregation.
+
+    Returns
+    -------
+    GroupCounts
+        Dry totals for a preview, terminal totals otherwise.
+
+    Raises
+    ------
+    ValueError
+        If a stream includes a misplaced state or misses a position.
+    """
+    if records is None:
+        counts = GroupCounts.from_dispositions(preview.planned)
+        if counts.planned != expected:
+            msg = "preview state must be planned"
+            raise ValueError(msg)
+        return counts
+    if len(records) != expected:
+        msg = "terminal count differs from the executable plan"
+        raise ValueError(msg)
+    counts = GroupCounts.from_dispositions(records)
+    if counts.planned:
+        msg = "planned state in terminal records"
+        raise ValueError(msg)
+    return counts
+
+
 def project(
     preview: ArtefactPreview,
     records: tuple[GroupDisposition, ...] | None = None,
@@ -65,18 +98,7 @@ def project(
         msg = "invalid number of positions outside mode"
         raise ValueError(msg)
     expected = size - outside_mode
-    if records is not None and len(records) != expected:
-        msg = "terminal count differs from the executable plan"
-        raise ValueError(msg)
-    counts = GroupCounts.from_dispositions(
-        preview.planned if records is None else records
-    )
-    if records is None and counts.planned != size:
-        msg = "preview state must be planned"
-        raise ValueError(msg)
-    if records is not None and counts.planned:
-        msg = "planned state in terminal records"
-        raise ValueError(msg)
+    counts = _verified_counts(preview, records, expected)
     return ArtefactReport(
         initially_planned=expected,
         outside_mode=outside_mode,
