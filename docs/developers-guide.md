@@ -1402,3 +1402,12 @@ The explicit admission flag records the survey. It cannot authorize bypassing a
 supervisor. Keep the source and installed environments separate. Validate the
 collected matrix and successful teardown, and keep bounded receipts outside the
 fixture. A failed case remains in its stage for inspection.
+
+Installed-wheel verification recognizes UV's direct private-interpreter header
+and its unquoted or single-quoted shell trampoline. The private predicate in
+tests/installed_wheel.py constructs exact expected tokens with standard-library
+shell quoting. It never evaluates a shell program. The existing script body,
+RECORD, source and import checks remain required. Tests execute harmless probes
+and separately reject foreign interpreters, added flags, variable expansion and
+trailing shell commands. A generated property checks bounded filename fragments
+against a token oracle.

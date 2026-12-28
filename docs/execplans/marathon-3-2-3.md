@@ -817,3 +817,9 @@ actual interpreter versions and wrapper digests. Keep package runtime bytes
 unchanged. A failed native trial retains its owned installation and receipt.
 Revert or repair the verifier forward without relaxing the installed source,
 RECORD or import checks.
+
+The old verifier failed both quoted positives and passed the other seven cases.
+The repaired verifier passed all focused checks and the generated
+filename-fragment property. All eight source gates passed with 3,465 passes,
+808 skips and ten snapshots. The next checkpoint carries the test-only change
+through the stack before retrying the owned installation.
