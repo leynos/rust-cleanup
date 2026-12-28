@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: planning; revision 3; 28 December 2026.
+Status: implementation qualification; revision 4; 28 December 2026.
 
 ## Purpose and conformance basis
 
@@ -357,3 +357,60 @@ adds misplacement and competing-group controls. No safety invariant, product
 scope or native admission decision changes. These addressed planning findings
 are incorporated under the owner's standing execution authorization; source red
 tests and M1d implementation follow the planning checkpoint.
+
+## Implementation decision D4: bounded probe lifetime
+
+The existing phase probe uses subprocess.run with captured terminal output.
+That cannot bound retained output or establish descendant retirement. The
+held_process helper assumes a gated pipe witness and may signal after wait;
+proc_exit_support models the cleaner's process evidence, rather than owning a
+test child. Neither provides this probe's required lifetime contract. Cuprum's
+current checked_run boundary has no private-session option. Reuse the actual
+fixture, audit and guard helpers, but use a narrowly scoped test-only Popen
+driver for this fixed Python probe. Do not generalize it into an application
+process port or migrate unrelated witnesses.
+
+The child starts a fresh session, with terminal streams sent to DEVNULL and a
+streamed, one-MiB structured report written separately. It receives explicit
+private roots and a small environment; inherited pytest options and Python or
+Cargo redirects cannot select its fixtures. One thirty-second wait is the
+execution deadline. On timeout or cancellation, signal the private group while
+the original child is still unreaped, then reap within a separate bounded
+retirement allowance. The unreaped PID cannot be reassigned to a foreign group.
+Never signal that numeric group after reaping. Independently query group
+absence after either normal completion or retirement; uncertainty is an
+inconclusive test, with all fixtures retained. This is a controlled Python/Git
+probe, not containment of arbitrary processes that create another session.
+
+Actual child controls must cover terminal flooding, report overflow, timeout,
+nonzero exit, inherited options and a surviving same-group descendant. Preserve
+the original timeout/cancellation object if retirement also fails. A zero child
+status or a report alone cannot establish retirement. This decision is within
+M1d's existing owned-process boundary and changes no product process handling.
+
+## Implementation decision D5: coherent source-fixture boundaries
+
+The initial five-file,1000line allowance undercounted the reviewed controls.
+The observed source now needs separate observer, fixed child driver, probe,
+owned fixtures, explicit injected inputs, normal and shared-unit schedules,
+independent oracle and four focused suites. Keep these twelve modules below
+400lines each, rather than merging ownership, observation and the independent
+oracle into an oversized helper. Revise the bounded source allowance to 2600net
+lines across twelve files,100configuration lines and1200documentation lines
+across six files. Reassess any further excess before committing. This
+implements the same reviewed obligations; no production feature or native
+admission scope is added.
+
+The source sweep reuses inert_sweep, matrix_attempts, real guards/remover,
+existing group/fallback factories and captured original selectors. Inputs binds
+the fixture-specific process table, mount classification and generation facts
+explicitly. The observer never becomes the expectation oracle. The independent
+raw-path comparison and physical survivor checks run outside wrapper state.
+Unexpected source failures remain original exceptions; diagnostic retirement
+and evidence failures may add bounded notes but must not replace cancellation.
+
+The existing predecessor return-error and nested-scope tests remain intact.
+This revision also records the justified fixed-process driver in D4, avoiding
+any generic subprocess framework. The owner's standing authorization covers
+this measured tolerance revision. Record actual gates and receipts before
+claiming the implementation milestone or requesting formal review.
