@@ -1,6 +1,6 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: IN PROGRESS under the owner's standing authorization.
+Status: COMPLETE. M1 passed local validation. Rollout remains separate.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
@@ -100,10 +100,10 @@ HOME and all relevant XDG paths, with a unique transient unit and dry runs.
    Check the budgets, receipt, guards and examples before closing M1.
 4. Build a wheel with `uv build --wheel`, install it into a clean environment
    with `uv pip install --python` pointing there, and invoke its absolute
-   command with `systemd-run --user --wait --pipe --collect` using the isolated
-   environment above and `--dry-run`. Compare fallback and configured results
-   against the fixtures. Record the tested revision, command, counts and unit
-   teardown. A missing manager blocks this receipt.
+   command with `systemd-run --user --on-active=2s --collect` using the
+   isolated environment above and `--dry-run`. Compare fallback and configured
+   results against the fixtures. Record the tested revision, command, counts
+   and unit teardown. A missing manager blocks this receipt.
 
 ## Verification plan
 
@@ -145,11 +145,21 @@ renewable marathon lease.
 ## Progress
 
 - [x] 2026-12-28 01:24 UTC. Inspected the reporting and selection boundaries.
-- [ ] M1. Implement and qualify the change.
+- [x] 2026-12-28 01:29 UTC. Captured failures against the two-root fallback.
+- [x] 2026-12-28 01:36 UTC. Implemented M1 and repeated installed acceptance.
+- [x] 2026-12-28 01:39 UTC. Passed final gates on the revised tests.
 
 ## Surprises & discoveries
 
-Explicit duplicates are collapsed separately from configured duplicates.
+Explicit duplicates were silently collapsed separately from configured ones.
+Both now retain a skip record for every alias. The generated property compares
+the two skip sequences over the same real directories and symbolic links.
+
+The first full suite passed 2,020 tests with 542 skips. The duplication gate
+then required consolidation in the fixture and early-return checks. Vulture
+needed the qualified names of the three runtime step decorators. Markdown lint
+initially included dependency documentation in a temporary installed
+environment. Keep that environment at `build/installed/.venv` instead.
 
 ## Decision log
 
@@ -158,7 +168,48 @@ or length of paths. Keep the existing path-specific error messages.
 
 ## Outcomes & retrospective
 
-Pending M1 and the installed receipt.
+On 28 December 2026 on ibara, the runtime Git tree
+`4f7d90504c22f2be646454848a0346f2341d9882` (check with
+`git rev-parse HEAD:rust_cleanup` after committing) produced wheel
+`rust_cleanup-0.1.0-py3-none-any.whl` with SHA-256
+`90dd2d532498d63b4e5c6ed2b411bb416e75fdcfd1791cc9176d5cee9418ccdf`. The command
+ran under CPython 3.14 with Cyclopts 5.10.0 and systemd 258.11-1.fc43. Use the
+wheel commands above, set a test-owned working directory and pass
+`--timer-property=AccuracySec=100ms`. Start the command via `/usr/bin/env -i`
+with PATH set to `/usr/bin` and HOME, XDG_CONFIG_HOME, XDG_STATE_HOME and
+XDG_RUNTIME_DIR each pointing to a separate new private directory. Put a
+project with `target/CACHEDIR.TAG` and `target/build.o` in each default.
+Redirect each unit's output and error to its own test log.
+
+- Built-in run `run_cf1545` requested, selected and scanned five roots, found
+  five targets, and completed in 80 ms.
+- With `[scan]` and `roots = ["~/scratch", "~/work"]` in the XDG configuration,
+  run `run_636841` reported origin `config`, selected and scanned exactly two
+  roots, found two targets, and completed in 34 ms.
+- Neither run reported missing, invalid, redundant or failed roots. Both
+  scheduled previews finished successfully. All five marker files remained.
+  After stopping each test timer, `systemctl --user show -p LoadState` reported
+  `not-found` for both services and both timers.
+
+These observations concern root scope only. The deletion control in
+`tests/test_root_coverage.py` separately removed a cold marked target while
+preserving a source tree, ordinary scratch file and out-of-scope target. The
+existing tests in `test_mount_protection.py`, `test_pressure_cleanup.py` and
+`test_reclamation_leases.py` exercise the unchanged guards. The role at
+`8de71c28` in df12-ansible and the override at `f1722696` in dev-env-rocky were
+inspected separately. Neither establishes Rohga's installed state.
 
 Revision note, 28 December 2026. Review incorporated. The plan separates scope
 evidence from target totals and the deployment owner's subsequent verification.
+
+Revision note, 28 December 2026. Recorded the scheduled wheel checks and
+replaced direct service execution with transient timer activation. Remaining
+validation covers the consolidated tests and documentation.
+
+Revision note, 28 December 2026. All M1 commands passed. The full suite
+reported 2,020 passes, 542 skips and six passing snapshots. The test base was a
+unique directory on the session runtime filesystem with relative access time
+updates, outside the host's high-pressure temporary mount. The audit found no
+known dependency vulnerabilities. It skipped the unpublished local package. No
+workflow, Cargo build or host deployment changed. Churn excluding this plan was
+446 code, 117 configuration and 90 documentation lines.

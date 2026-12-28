@@ -146,6 +146,9 @@ def test_selection_accounts_for_every_declaration_in_first_declared_order(
         assert again.roots == selection.roots, "selecting the survivors changed them"
         assert not again.skipped, "a surviving root was skipped the second time"
         assert explicit.roots == selection.roots, "explicit roots selected differently"
+        assert explicit.skipped == selection.skipped, (
+            "explicit entries lost during deduplication"
+        )
         repeats = [s.path for s in selection.skipped if s.reason == "duplicate"]
         nested = [s.path for s in selection.skipped if s.reason == "nested"]
         assert len(repeats) + len(nested) == len(selection.skipped), (

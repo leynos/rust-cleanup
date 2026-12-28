@@ -89,6 +89,8 @@ _FIELD_CASES = st.one_of(
     _cases(st.just("mode"), st.sampled_from(sorted(MODES)), kept=True),
     _cases(st.just("outcome"), _TOKENS.filter(lambda t: t not in OUTCOMES), kept=False),
     _cases(st.just("mode"), _TOKENS.filter(lambda t: t not in MODES), kept=False),
+    _cases(st.just("origin"), st.sampled_from(["cli", "config", "builtin"]), kept=True),
+    _cases(st.just("origin"), st.just("invented"), kept=False),
     _cases(st.just("correlation"), _TOKENS, kept=True),
     _cases(
         st.sampled_from(["outcome", "mode", "correlation"]),

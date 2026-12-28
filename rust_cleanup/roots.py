@@ -40,7 +40,7 @@ class SkippedRoot:
         The root as it was resolved when it was rejected.
     reason : str
         One of ``missing``, ``not-directory``, ``duplicate``, ``nested``, or
-        ``unreadable``.
+        ``unreadable`` or ``unsafe-default``.
     builtin : bool
         Whether the root came from the built-in defaults rather than from the
         operator. A missing built-in is an absence the host simply has, so a
@@ -296,7 +296,16 @@ def _candidate_roots(
     if configured is not None:
         return (*_classify(configured), False)
     resolved = home if isinstance(home, Path) else home()
-    return (*_classify(builtin_scan_roots(resolved), builtin=True), True)
+    usable, skipped, failed = _classify(builtin_scan_roots(resolved), builtin=True)
+    # An alias to the home or an ancestor would swallow every narrower root.
+    canonical_home = resolved.resolve(strict=True) if usable else resolved
+    safe = []
+    for root in usable:
+        if canonical_home.is_relative_to(root):
+            skipped.append(SkippedRoot(root, "unsafe-default", builtin=True))
+        else:
+            safe.append(root)
+    return safe, skipped, failed, True
 
 
 def select_scan_roots(
@@ -309,7 +318,7 @@ def select_scan_roots(
 
     Explicit roots replace everything. A configured sequence, including an
     empty one, replaces the built-ins. When neither is present the built-in
-    Lody and Projects roots are used. Configured and built-in roots that are
+    project locations are used. Configured and built-in roots that are
     missing or not directories are reported and skipped, so one unavailable
     root never suppresses the rest. Explicit roots instead raise, because the
     caller named them directly.
@@ -345,6 +354,13 @@ def select_scan_roots(
     usable, skipped, inspection_failed, builtin = _candidate_roots(
         explicit, configured, home
     )
+    if explicit:
+        seen: set[Path] = set()
+        for path in usable:
+            if path in seen:
+                skipped.append(SkippedRoot(path, _ROOT_DUPLICATE))
+            seen.add(path)
+        usable = list(dict.fromkeys(usable))
     kept = _outermost(usable)
     kept_set = set(kept)
     skipped.extend(

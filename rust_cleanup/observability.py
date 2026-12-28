@@ -29,6 +29,7 @@ _DIAGNOSTICS_LOGGER = logging.getLogger(f"{_LIVE_LOGGER_NAME}.diagnostics")
 
 OPERATIONS = frozenset({
     "invocation",
+    "root_selection",
     "sweep",
     "discovery",
     "lock",
@@ -82,6 +83,12 @@ COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
     "unidentified",
     "omitted",
     "roots",
+    "requested_roots",
+    "absent_roots",
+    "invalid_roots",
+    "deduplicated_roots",
+    "scanned_roots",
+    "failed_roots",
     "uncertain_inspections",
     "retried_processes",
     "retry_rounds",
@@ -93,6 +100,7 @@ TOKEN_FIELDS = frozenset({
     "outcome",
     "correlation",
     "mode",
+    "origin",
 })
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
@@ -118,13 +126,7 @@ class EventSink(typ.Protocol):
     """Destination for one bounded telemetry record."""
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Write one already-bounded record.
-
-        Parameters
-        ----------
-        record : cabc.Mapping[str, object]
-            Record already validated against the telemetry vocabulary.
-        """
+        """Write one record already validated against the telemetry vocabulary."""
 
 
 class EventPort(typ.Protocol):
@@ -201,13 +203,7 @@ class FanoutEventSink:
         return self._sinks
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Hand one bounded record to each sink in order.
-
-        Parameters
-        ----------
-        record : collections.abc.Mapping[str, object]
-            Record already validated against the telemetry vocabulary.
-        """
+        """Hand one bounded record to each sink in order."""
         for sink in self._sinks:
             sink.emit(record)
 
@@ -254,6 +250,8 @@ def _bounded_text(name: str, value: object) -> tuple[bool, object]:
         return _rejected("dropping non-text telemetry field %s", name)
     if name == "outcome" and value not in OUTCOMES:
         return _rejected("dropping telemetry outcome %s outside the vocabulary", name)
+    if name == "origin" and value not in {"builtin", "config", "cli"}:
+        return _rejected("dropping telemetry origin %s outside the vocabulary", name)
     if name == "mode" and value not in MODES:
         return _rejected("dropping telemetry mode %s outside the vocabulary", name)
     if _TOKEN.fullmatch(value):

@@ -3,7 +3,7 @@
 
 [scan]
 # This list replaces the built-in roots. An empty list disables discovery.
-roots = ["~/.lody/repos", "~/Projects"]
+roots = ["~/.lody/repos", "~/Projects", "~/scratch", "~/worktrees", "~/work"]
 
 [cleanup.normal]
 stale_after = "2h"

@@ -118,8 +118,9 @@ assessment.[^sweep]
 
 Configuration precedence is command-line retention options over TOML values
 over built-in defaults. Root selection separately chooses positional CLI paths
-over `[scan].roots` over `~/.lody/repos` and `~/Projects`. A configured list
-replaces the defaults, including when it is empty. The validated
+over `[scan].roots` over `~/.lody/repos`, `~/Projects`, `~/scratch`,
+`~/worktrees` and `~/work`. A configured list replaces the defaults, including
+when it is empty. The validated
 [configuration example](../examples/config.toml) records the default settings.
 The complete operator reference belongs in the [users' guide](users-guide.md).
 
@@ -131,11 +132,18 @@ collapses duplicate and nested roots to avoid repeated walks.[^roots]
 
 An explicit missing or non-directory root fails the command. A configured
 missing or non-directory root is reported and skipped. Missing built-in
-defaults are reported only with verbose output. Inspection failures, including
-an unreadable root or a symbolic link loop, fail the selection or scan rather
-than silently narrowing it. Explicit status reads preserve that distinction
-under Python 3.14, whose path predicates suppress operating-system
-errors.[^pathlib]
+defaults are counted on every run. Only verbose output names them. A default
+resolving to the home or an ancestor is invalid, because it would extend the
+sweep to unrelated files. Inspection failures, including an unreadable root or
+a symbolic link loop, fail the selection or scan rather than silently narrowing
+it. Explicit status reads preserve that distinction under Python 3.14, whose
+path predicates suppress operating-system errors.[^pathlib]
+
+The CLI emits one bounded `root_selection` record before taking the lock. The
+effective, absent, invalid and deduplicated counts partition requested entries.
+The single discovery pass counts incomplete roots separately from failed
+inspections. A root with two failures counts once as failed. A refused lock
+produces no discovery record.
 
 Discovery considers directories named `target` and directories containing
 `.rustc_info.json`. It does not treat every marked cache as Rust output. A

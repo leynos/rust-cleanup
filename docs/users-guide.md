@@ -79,9 +79,9 @@ rust-cleanup --verbose .
 ```
 
 With no positional roots, the command uses `[scan].roots` from configuration,
-or the built-in `~/.lody/repos` and `~/Projects` roots when no list is
-configured. A supplied root list replaces the configured roots for that
-invocation.
+or the built-in `~/.lody/repos`, `~/Projects`, `~/scratch`, `~/worktrees` and
+`~/work` roots when no list is configured. A supplied root list replaces the
+configured roots for that invocation.
 
 The cleaner permanently removes accepted directory trees. It provides no
 recycle bin or undo. Run it as the account that owns the disposable output;
@@ -108,17 +108,45 @@ reject relative paths, empty expressions, and another user's home shorthand.
 There is no shell evaluation: `/srv/$WORK` keeps `$WORK` literally, and `*`
 does not expand into a wildcard selection.
 
-| Root condition                              | Behaviour                                    |
-| ------------------------------------------- | -------------------------------------------- |
-| Explicit path missing or not a directory    | Fail with status 1.                          |
-| Configured path missing or not a directory  | Report and skip it; scan the other roots.    |
-| Built-in default missing                    | Skip it; report it only with `--verbose`.    |
-| Root cannot be inspected                    | Refuse the sweep.                            |
-| Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once. |
+| Root condition                              | Behaviour                                     |
+| ------------------------------------------- | --------------------------------------------- |
+| Explicit path missing or not a directory    | Fail with status 1.                           |
+| Configured path missing or not a directory  | Report and skip it; scan the other roots.     |
+| Built-in default missing                    | Count it as absent. Name it with `--verbose`. |
+| Root cannot be inspected                    | Refuse the sweep.                             |
+| Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once.  |
 
 A symbolic link supplied as a root can resolve to a directory. Links found
 inside the walk are not traversed for cleanup. The root directory itself is
 never a deletion candidate.
+
+An alias from a default to the whole home or one of its ancestors is invalid.
+Before upgrading, preview the expanded fallback. To keep the earlier scope, set
+`roots = ["~/.lody/repos", "~/Projects"]` under `[scan]`.
+
+Read the two `Scan roots` lines on standard error together. For example, a host
+missing one default could report:
+
+```plaintext
+Scan roots origin=builtin requested=5 effective=4 absent=1 invalid=0 deduplicated=0
+Scan roots scanned=4 failed=0
+```
+
+The first line and `root_selection` event describe the selected list. The
+origin is `builtin`, `config` or `cli`. The second line and `discovery` event
+count successful and failed walks separately. If lock contention prevents
+discovery, there is no second line. Any incomplete walk prevents removal and
+returns status 1. Status 3 continues to indicate unresolved pressure.
+
+For managed installations, check the rendered configuration before relying on
+the fallback. The
+[role at df12-ansible #130](https://github.com/leynos/df12-ansible/pull/130)
+leaves management off by default and supplies two entries when enabled without
+an override. Set `rust_cleanup_scan_roots` explicitly to all five entries when
+enabling management to match the fallback, as in the
+[Rohga override](https://github.com/leynos/dev-env-rocky/pull/576). Disabling
+management leaves existing settings intact. After rollout, check the scheduled
+invocation's origin and coverage in the journal.
 
 ## Recognize disposable output
 

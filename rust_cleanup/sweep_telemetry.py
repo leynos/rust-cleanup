@@ -324,6 +324,8 @@ def scan_every_root(
         outcome="complete" if combined.complete else "incomplete",
         scanned=len(combined.targets),
         failed=combined.failures,
+        failed_roots=combined.failed_roots,
+        scanned_roots=len(roots) - combined.failed_roots,
         omitted=len(combined.omissions),
         roots=len(roots),
         duration_ms=span.close(),
@@ -365,6 +367,7 @@ def abandon_sweep(
         unresolved_pressure=True,
         filesystems=(),
         discovery_failed=True,
+        failed_roots=scan.failed_roots,
         roots=tuple(roots),
         omissions=scan.omissions,
     )
