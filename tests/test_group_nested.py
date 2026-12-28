@@ -7,6 +7,7 @@ import relisting_support as planning
 
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.group_relisting import CheckedGroup
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -52,3 +53,19 @@ def test_a_tree_of_its_own_inside_a_root_keeps_the_group(
         # Planning's record says otherwise, which is enough.
         expected = Reason.REVALIDATION_CHANGED
     assert seen == expected, name
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_new_mark_in_the_package_keeps_the_unit(tmp_path: Path, name: str) -> None:
+    """A package mark lies outside the unit recorded by the digest."""
+    target = tmp_path / "target"
+    planning.write_unit(target, GroupLayout.PER_UNIT, "tri/release")
+    package = target / "tri/release/build/p"
+    (target / "tri/CACHEDIR.TAG").touch()
+    (package / ".rust-cleanup-removing-file").touch()
+    (group,) = planning.planned(target, planning.invocation())
+    assert isinstance(planning.checked(group), CheckedGroup), "ordinary Cargo cache"
+
+    _plant(package, name)
+
+    assert planning.checked(group) == Reason.NESTED_TARGET_ROOT, name

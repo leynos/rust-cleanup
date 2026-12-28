@@ -631,6 +631,18 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) Review of part 2: the differential case that builds a second unit
   put it outside the nested profile, so it tested nothing there. It now builds
   it beside the first, and asserts that planning finds both.
+- (2026-12-28) In `EP-M3`, follow the package marker repair in #111. A
+  per-unit package contains the unit yet falls outside its digest. Plant each
+  known mark there after planning, under a nested profile. The second look must
+  refuse all three, even with unchanged members. A cache tag above the profile
+  and a plain file with the holding prefix must still pass. Reuse the container
+  check through held handles on the path from the profile to the unit. Keep the
+  profile and its parent on their existing rule. Run
+  `pytest tests/test_group_nested.py` and the adjacent group tests. If the
+  controls fail, hold the dependent removal work for repair. Before the change,
+  the new cache tag and holding directory both passed revalidation. After the
+  change, all 130 tests in `tests/test_group_*.py` passed, including both
+  refusals and the positive control.
 
 ## Outcomes & retrospective
 
