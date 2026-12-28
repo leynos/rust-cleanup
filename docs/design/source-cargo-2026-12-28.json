@@ -1,0 +1,207 @@
+{
+  "teardown": {
+    "empty_cargo_witness_directory": true,
+    "private_pytest_roots_absent": 9,
+    "teardown_sha256": "e8dc5a35db5c1d879ce52cc31adc469148b9bcdf99a2033edb62e11229c84595"
+  },
+  "schema_version": 1,
+  "scope": "3.2.3 M4 source regressions only",
+  "source": "79b181ee28bc5cac3d4e3b2db68279126805770a",
+  "runtime_tree": "2e9f1842484719907d6c4ad947bc379aa3c2e0ab",
+  "tests_tree": "b3efeaae5e3e3c3fbaf88613b381a409071f9a05",
+  "lock_matrix_blob": "169fc4091d1d4ecdfc4b689dca1d77b680526c0a",
+  "platform": "Linux x86_64-unknown-linux-gnu, XFS 978 rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota",
+  "runner": "Python 3.14.10, pytest 9.2.0, pluggy 1.7.0, serial, unmanaged",
+  "toolchain_rows": {
+    "legacy": [
+      "1.96.0",
+      "1.97.1",
+      "1.98.1",
+      "1.99.1"
+    ],
+    "per-unit": [
+      "1.100.1"
+    ],
+    "unsupported": [
+      "1.94.1"
+    ]
+  },
+  "command": "make cargo-witness CARGO_WITNESS_SELECT=\"$selector\"",
+  "environment": {
+    "UV_PYTHON": "3.14",
+    "RUSTUP_AUTO_INSTALL": "0",
+    "RUST_CLEANUP_CARGO_WITNESS": "required",
+    "PYTEST_ADDOPTS": "--basetemp=<private>/pytest -p marathon_admission -x"
+  },
+  "admission_hook_sha256": "213a544a92679b8394807d4bd2dffcb9bad313c92bbd30caa7c389397998eab0",
+  "collection_log_sha256": "5379d76d2268f0bc020d2a1d989a47709eb596d86001598cfc85127665388c94",
+  "collected_ids_sha256": "e01d992fc9a895d81986066ccb1552891d04ab62bc435a2e2bf9203c1d94b112",
+  "distinct_collected": 695,
+  "distinct_passed": 693,
+  "skipped": [
+    "tests/test_cargo_witness.py::test_required_locks_exclude_the_command[1.100.1-build --release-True]",
+    "tests/test_cargo_witness.py::test_required_locks_exclude_the_command[1.100.1-run-True]"
+  ],
+  "passed_host_controls": [
+    "tests/test_cargo_witness.py::test_required_locks_exclude_the_command[1.100.1-build --release-False]",
+    "tests/test_cargo_witness.py::test_required_locks_exclude_the_command[1.100.1-run-False]"
+  ],
+  "pause": {
+    "pytest_exit": 3,
+    "make_exit": 2,
+    "deferred": 47,
+    "first_resumed": "tests/test_cargo_witness_removal.py::test_the_protocol_removes_every_eligible_unit_completely[1.97.1-build]"
+  },
+  "wrapper_exits": {
+    "part2": 2,
+    "part3": 1,
+    "part4": 1
+  },
+  "total_timed_seconds": 3303.78,
+  "series": [
+    {
+      "series": "unlocked",
+      "preflight_utc": "2026-12-28T04:17:51Z",
+      "selector": "test_an_unlocked_cargo_keeps_the_profile",
+      "selected": 35,
+      "deselected": 660,
+      "admitted": 35,
+      "passed": 35,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 95.84,
+      "max_rss_kib": 125672,
+      "minimum_sampled_free_bytes": 28759883776,
+      "admitted_ids_sha256": "6768a407bf0ab9607961eed6959aea667f0c7a6947c2a9614d4081ccf23f7281",
+      "log_sha256": "130a8bf694ac540f89984d037b238eb26885ae98fb5702ffba8c534b06e44555"
+    },
+    {
+      "series": "prefixes",
+      "preflight_utc": "2026-12-28T04:25:35Z",
+      "selector": "test_an_attempt_stopped_at_any_step_is_recovered",
+      "selected": 15,
+      "deselected": 680,
+      "admitted": 15,
+      "passed": 15,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 705.95,
+      "max_rss_kib": 224008,
+      "minimum_sampled_free_bytes": 27501010944,
+      "admitted_ids_sha256": "84cc63384a2270607eed7647c13d209f7dbe27d561496c9d90a5a78f34cf2324",
+      "log_sha256": "879eeadf3a7ee85fa9a8b23fb5b3077ccab81137b20d4081f19356ccee0936af"
+    },
+    {
+      "series": "relisting",
+      "preflight_utc": "2026-12-28T04:37:22Z",
+      "selector": "test_cargo_witness_relisting or test_cargo_witness_atime",
+      "selected": 20,
+      "deselected": 675,
+      "admitted": 20,
+      "passed": 20,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 19.77,
+      "max_rss_kib": 221696,
+      "minimum_sampled_free_bytes": 27578368000,
+      "admitted_ids_sha256": "cb663bc81facc11d78b914a59e952a4f1ce5a7802ef4edf841dbf78b3d6aba5f",
+      "log_sha256": "58cbc5da3cfc3d0edbe5edef069d10c738f6a1e44f5dca4a159d4efac50ec5a4"
+    },
+    {
+      "series": "clean",
+      "preflight_utc": "2026-12-28T04:37:42Z",
+      "selector": "test_cargo_witness_clean",
+      "selected": 60,
+      "deselected": 635,
+      "admitted": 60,
+      "passed": 60,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 111.85,
+      "max_rss_kib": 222464,
+      "minimum_sampled_free_bytes": 27276603392,
+      "admitted_ids_sha256": "c15a10a2b463cd2ac1e49993314126199394b17fa5756f4c28bb859b39d69e9d",
+      "log_sha256": "cae60f19a9ea8ed2f801a6f5d2b17c1a0e9b71f1f879d7f2d56768c2b97026bc"
+    },
+    {
+      "series": "removal",
+      "preflight_utc": "2026-12-28T04:39:35Z",
+      "selector": "test_cargo_witness_removal",
+      "selected": 70,
+      "deselected": 625,
+      "admitted": 23,
+      "passed": 23,
+      "skipped": 0,
+      "make_exit": 2,
+      "elapsed_seconds": 506.58,
+      "max_rss_kib": 225280,
+      "minimum_sampled_free_bytes": 21426319360,
+      "admitted_ids_sha256": "b884bc82cf7658139f7eb22cb2f2062579fdeb84b8cb54f806d7942b57fa17e0",
+      "log_sha256": "f174c78bfc6d0c96d2b31ae92d6db5d3a04640dcc923d24d5d6b7733c0ad5619"
+    },
+    {
+      "series": "remaining",
+      "preflight_utc": "2026-12-28T04:54:54Z",
+      "selector": "test_cargo_witness_removal and not test_eligible_kinds_recover_from_any_one_lost_file and not test_eligible_units_recover_with_all_outputs_lost and not (test_the_protocol_removes_every_eligible_unit_completely and 1.96.0)",
+      "selected": 47,
+      "deselected": 648,
+      "admitted": 47,
+      "passed": 47,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 1021.61,
+      "max_rss_kib": 225024,
+      "minimum_sampled_free_bytes": 21938987008,
+      "admitted_ids_sha256": "e173ff5b8b2367b4e98ebbc1073a7555614d559ee6c0fa31f763d8e565425d3e",
+      "log_sha256": "ff77f71264a3cdf22a1e07bffb536ce964168ccbc8194c70d5c678b156b26781"
+    },
+    {
+      "series": "guard",
+      "preflight_utc": "2026-12-28T05:11:57Z",
+      "selector": "test_cargo_witness_guard or test_cargo_witness_holding or test_cargo_witness_running",
+      "selected": 145,
+      "deselected": 550,
+      "admitted": 145,
+      "passed": 145,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 410.02,
+      "max_rss_kib": 222464,
+      "minimum_sampled_free_bytes": 22256709632,
+      "admitted_ids_sha256": "927a7bac4c1d16132e30323fea4cfd87cc89e2ee88736558832a98b7bbbcc4fd",
+      "log_sha256": "278727a7818413369c6198d8a8469916af90d2c36c041cdd1660668ba3c3de91"
+    },
+    {
+      "series": "config",
+      "preflight_utc": "2026-12-28T05:22:57Z",
+      "selector": "test_cargo_witness_config",
+      "selected": 50,
+      "deselected": 645,
+      "admitted": 50,
+      "passed": 50,
+      "skipped": 0,
+      "make_exit": 0,
+      "elapsed_seconds": 13.69,
+      "max_rss_kib": 70268,
+      "minimum_sampled_free_bytes": 21662052352,
+      "admitted_ids_sha256": "1303190e2ce50cf860861980b0acc40e44194a012870a99a3bc2b22eb1cd6e00",
+      "log_sha256": "3f01320658ced6fb03fc849a5751b435f55e5c16b8ed89490db01e81c2855787"
+    },
+    {
+      "series": "matrix",
+      "preflight_utc": "2026-12-28T05:23:11Z",
+      "selector": "test_cargo_witness.py",
+      "selected": 300,
+      "deselected": 395,
+      "admitted": 300,
+      "passed": 298,
+      "skipped": 2,
+      "make_exit": 0,
+      "elapsed_seconds": 418.47,
+      "max_rss_kib": 222464,
+      "minimum_sampled_free_bytes": 20790910976,
+      "admitted_ids_sha256": "fffba03020fa32c0cef61317607b9cf3af73359526a6a5340f6514d21fc13de8",
+      "log_sha256": "7b6938886d5c74f59669b4151b5ff12a45a898b291b6e0b6de6494f00e6e65fc"
+    }
+  ]
+}

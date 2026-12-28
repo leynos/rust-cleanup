@@ -758,3 +758,13 @@ the build-script run-unit veto, admission, whole-target semantics or
 matched-layout ownership is required. If a real command prunes an unaccounted
 path, stop the destructive lane, retain only its owned failure tree and bounded
 receipts, and repair the earliest applicable predecessor.
+
+### M4 source series on 28 December 2026
+
+The [source series](../design/source-cargo-2026-12-28.md) records the earlier
+runtime separately. Of 695 collected cases, 693 passed. The two explicit triple
+exclusions have passing host witnesses. Check the recorded capacity pause and
+the wrapper's rejected summary before reusing this evidence. Eight altered
+records were rejected, including a repeated resume identifier and a missing
+host control. Repeat affected lanes after the guard changes reach this branch.
+M4 remains open.
