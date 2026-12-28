@@ -808,20 +808,24 @@ verified completion. Detached work must be refused.
 The launcher sends one `BUILD_RESOURCE_LEASE_FDS=v1:7,9` offer and a
 `BUILD_RESOURCE_LEASE_CONTROL=v1:10` Unix sequenced-packet endpoint. Numbers in
 this example are illustrative. Legacy and neutral offers cannot coexist. Keep
-protocol translation inside `custody_protocol` and registry validation in the
-existing lease acquisition path.
+environment translation inside `custody_protocol` and registry validation in
+the existing lease acquisition path.
 
 ### Custody implementation boundaries
 
 The ratified contained, uncached v1 path separates offer compatibility in
-`custody_policy.py` from environment and packet translation in
-`custody_protocol.py`. The launcher composes an offer before replacing itself.
-`lease_custody.py` owns process supervision. `custody_scope.py` validates and
-polls the original events handle, and `custody_fences.py` creates persistent
-links before the `armed` acknowledgement. `custody_environment.py` supplies
-kernel operations for deterministic tests. `custody_process.py` groups the
-injectable fork, session, descriptor-discovery and diagnostic operations used
-by the supervisor.
+`custody_policy.py` from environment translation in `custody_protocol.py`. The
+launcher composes an offer before replacing itself. Only the custodian uses
+`custody_arm.py`. Its receiver consumes one message and hands the raw rights to
+the caller. The validator borrows those descriptors while checking the packet
+and querying the scope. `receive_scope_or_close_rights` closes all rights on
+rejection or error, attempting each close even if another fails. On success it
+returns the open events handle to the custodian. `lease_custody.py` owns
+process supervision. `custody_scope.py` validates and polls the original events
+handle, and `custody_fences.py` creates persistent links before the `armed`
+acknowledgement. `custody_environment.py` supplies kernel operations for
+deterministic tests. `custody_process.py` groups the injectable fork, session,
+descriptor-discovery and diagnostic operations used by the supervisor.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes

@@ -1,4 +1,8 @@
-"""A forked custodian reports setup and arm failures to its owner."""
+"""A forked custodian reports setup and arm failures to its owner.
+
+The parent reaps its own child and reads its bounded diagnostic, so a
+failure in the child cannot be mistaken for successful preparation.
+"""
 
 import contextlib
 import dataclasses as dc
