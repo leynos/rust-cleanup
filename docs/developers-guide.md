@@ -429,7 +429,12 @@ switches are declared as lists.
 The loader is split by concern. `config_loading.py` decides precedence between
 sources, `config_values.py` checks single values and tables, `scan_config.py`
 owns `[scan]`, and `artefact_config.py` owns `[cleanup.artefacts]` and its
-options.
+options. Keep `_watermark_error` private to the loader. It compares thresholds
+only after all settings have been resolved. The loader's `_switches` checks
+scalar override values before the file policy. Cyclopts checks repeated tokens
+separately. In `tests/test_config_properties.py`, combine the independent
+switch and age layers only for disjoint settings. Each layer supplies its own
+expected value without consulting the loader.
 
 When an option changes, update:
 
