@@ -2,7 +2,7 @@
 
 The walk of :func:`rust_cleanup.activity.inventory_target` hands every entry to
 a collector. Most of a target cannot belong to a group, and ``incremental``,
-``examples``, and ``doc`` trees are large, so they are dropped as they arrive.
+``examples``, and ``doc`` trees are large, so their unrelated files are dropped.
 Positions are judged by name alone, keeping more than
 :mod:`rust_cleanup.artefact_layout` will group.
 """
@@ -12,6 +12,7 @@ import typing as typ
 
 from rust_cleanup.artefact_contracts import Member
 from rust_cleanup.artefact_vocabulary import (
+    CACHEDIR_TAG,
     CONTAINERS,
     HASHED,
     PROFILE_DEPTHS,
@@ -33,13 +34,14 @@ def _is_relevant(parts: list[str]) -> bool:
         ``True`` for the entries of the target and of every profile position,
         and for what lies in a container or under a hashed name of a profile.
     """
-    for part in parts[: max(PROFILE_DEPTHS) + 1]:
-        if part in CONTAINERS or HASHED.fullmatch(part):
-            break
-        if part in SKIPPED:
-            return False
-    if len(parts) <= max(PROFILE_DEPTHS) + 1:
+    # A custom target stem can be "doc". Retain both profile positions,
+    # including their markers and locks, until grouping can tell them apart.
+    if len(parts) <= max(PROFILE_DEPTHS):
         return True
+    if len(parts) == max(PROFILE_DEPTHS) + 1:
+        is_control = parts[-1].startswith(".") or parts[-1] == CACHEDIR_TAG
+        if is_control or SKIPPED.isdisjoint(parts):
+            return True
     return any(
         parts[depth] in CONTAINERS or HASHED.fullmatch(parts[depth])
         for depth in PROFILE_DEPTHS
