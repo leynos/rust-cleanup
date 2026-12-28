@@ -22,8 +22,8 @@ of an option.
   record is used.
 - `pressure.py`, `planning.py`, `plans.py`, and `state.py` select and persist
   filesystem pressure policy.
-- `atime_mounts.py` classes whether the mount holding a directory records
-  access times, for the unimplemented combined cleanup.
+- `atime_mounts.py` determines whether the mount holding a directory
+  records access times, for the unimplemented combined cleanup.
 - `artefact_collect.py`, `artefact_layout.py`, `artefact_members.py`, and
   `artefact_manifest.py` find a target's fingerprint groups and date them;
   `artefact_kinds.py` and `artefact_inventory.py` say which may be removed. The

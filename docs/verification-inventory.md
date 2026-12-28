@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 79 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 80 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -97,6 +97,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `artefact_properties`: `a_walked_group_lists_every_member`                                            | A walked group lists every written member and all below its roots                                              | Over three units; two profiles; links and other devices                           |
 | `artefact_budget_properties`: `the_budget_keeps_the_oldest_that_fit`                                  | After each offer the oldest run that fits both limits is kept, and losses counted                              | Four targets of four; equal last use ties by hash only                            |
 | `artefact_budget_properties`: `a_budget_short_of_what_is_retained_drops_something`                    | A byte budget one below the traced retention of an offer drops a candidate                                     | Over four profiles and 40 link groups apart from two examples; other interpreters |
+| `artefact_manifest`: `every_stat_value_has_a_digest_of_its_own`                                       | Any device, inode, size, and time a `stat` can hold gives a digest, and a nanosecond changes it                | Values a file system could not report; listings of several members                |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

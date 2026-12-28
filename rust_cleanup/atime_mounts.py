@@ -128,7 +128,8 @@ def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
         return _unavailable(PreservationReason.ATIME_OVERLAY)
     options = entry.options.split(b",")
     # The superblock can be read-only under a mount that says ``rw``.
-    read_only = b"ro" in options or b"ro" in entry.super_options.split(b",")
+    # Only the leading mode counts. A btrfs subvolume can be named /a,ro,b.
+    read_only = b"ro" in options or entry.super_options.partition(b",")[0] == b"ro"
     listed = _from_options(
         unrecorded=read_only or b"noatime" in options,
         relatime=b"relatime" in options,

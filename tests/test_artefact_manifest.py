@@ -13,9 +13,9 @@ from pathlib import Path
 import artefact_trees as trees
 import pytest
 from fault_doubles import raises_oserror
+from hypothesis import example, given
+from hypothesis import strategies as st
 
-from rust_cleanup.activity import inventory_target
-from rust_cleanup.artefact_collect import ArtefactCollector
 from rust_cleanup.artefact_contracts import Member
 from rust_cleanup.artefact_layout import find_groups
 from rust_cleanup.artefact_manifest import Listing, Manifest, manifest_of
@@ -46,13 +46,7 @@ def _listed(target: Path) -> Manifest:
     Manifest
         The group's.
     """
-    collector = ArtefactCollector(target)
-    inventory_target(target, collector)
-    assert collector.device is not None, "the target was not read"
-    assert not collector.partial, "something was not read"
-    (listing,) = find_groups(
-        collector.device, collector.members, partial=False
-    ).listings
+    (listing,) = trees.walked(target).listings
     return manifest_of(listing)
 
 
@@ -99,7 +93,8 @@ def test_the_digest_is_over_a_tag_a_count_and_each_entry() -> None:
     """Pinned so that a part left out is seen; nothing stores the digest."""
     member = Member("a", FileType.LINK, 1, 2, 3, 4, 5)
     listing = Listing("debug", HASH, GroupLayout.LEGACY, (), (member,), (), ())
-    identity = struct.pack(">QQQqq", 1, 2, 3, 4, 5)
+    identity = struct.pack(">QQQ", 1, 2, 3)
+    identity += b"".join(time.to_bytes(16, "big", signed=True) for time in (4, 5))
     encoded = b"rust-cleanup-manifest-v1\0" + struct.pack(">Q", 1) + b"la\0"
 
     expected = hashlib.sha256(encoded + identity).digest()
@@ -281,3 +276,35 @@ def test_grouping_and_manifests_read_no_file_system() -> None:
     assert len(first.listings) == 2, "no group was made to reduce"
     assert (first, manifests[0]) == (second, manifests[1]), "the answer moved"
     assert tuple(map(dataclasses.astuple, given)) == before, "a record was changed"
+
+
+# Seconds are a signed 64-bit number, so these bound any ``st_mtime_ns``.
+_FIRST_NS, _LAST_NS = -(2**63) * 10**9, 2**63 * 10**9 - 1
+_TIMES = st.integers(_FIRST_NS, _LAST_NS)
+_UNSIGNED = st.integers(0, 2**64 - 1)
+
+
+@example(numbers=(1, 2, 3), mtime=10**19, ctime=-1)
+@example(numbers=(2**64 - 1,) * 3, mtime=_LAST_NS, ctime=_FIRST_NS)
+@example(numbers=(0, 0, 0), mtime=2**63, ctime=-(2**63) - 1)
+@given(numbers=st.tuples(_UNSIGNED, _UNSIGNED, _UNSIGNED), mtime=_TIMES, ctime=_TIMES)
+def test_every_stat_value_has_a_digest_of_its_own(
+    numbers: tuple[int, int, int], mtime: int, ctime: int
+) -> None:
+    """D9: no file a ``stat`` can describe stops a listing being reduced."""
+
+    def digest(*times: int) -> bytes:
+        """Reduce one member with these times.
+
+        Returns
+        -------
+        bytes
+            The digest.
+        """
+        member = Member("a", FileType.FILE, *numbers, *times)
+        listing = Listing("debug", HASH, GroupLayout.LEGACY, (), (member,), (), ())
+        return manifest_of(listing).digest
+
+    nearby = mtime - 1 if mtime == _LAST_NS else mtime + 1
+
+    assert digest(mtime, ctime) != digest(nearby, ctime), "a nanosecond went unseen"
