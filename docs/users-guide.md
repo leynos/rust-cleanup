@@ -1461,10 +1461,21 @@ Retry with a fresh invocation after verified release.
 The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
 requires a directly invoked adapter and supervisor verified together against
 [the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
-Use only in isolated tests with a verified pin, a known output tree and
-contained uncached work. Never pass this option to Cargo, a legacy adapter, a
-shell or a shared cache. The launcher cannot identify an incompatible
-executable. Unsupported nesting and unleased fallback are refused.
+
+### Pre-fork refusal categories
+
+Before a custodian starts, a refusal reports a bounded category. Fix an
+`invalid-offer` by correcting the inherited lease descriptors. A
+`descriptor-collision` means a control or lock descriptor uses a reserved
+number; arrange non-colliding descriptors. For `descriptor-setup-failed`, check
+whether the adapter descriptor can be made inheritable. For `socketpair-failed`
+or `fork-failed`, inspect process and descriptor resource limits. The
+compatibility category `unavailable` covers older or otherwise unclassified
+startup failures. The message includes no paths or descriptor numbers. Use only
+in isolated tests with a verified pin, a known output tree and contained
+uncached work. Never pass this option to Cargo, a legacy adapter, a shell or a
+shared cache. The launcher cannot identify an incompatible executable.
+Unsupported nesting and unleased fallback are refused.
 
 Upgrade cleaners first so all participants respect pending links. Install the
 matching supervisor and adapter before enabling the option. To roll back, stop
@@ -1478,7 +1489,10 @@ participating processes.
 An unrecognized scope population record keeps custody and pending links in
 place until the original scope reports verified emptiness. The custodian
 attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
-leaves custody intact.
+leaves custody intact. An `OSError` from a lifecycle diagnostic also cannot
+prevent removal of that invocation's fences after the original scope is
+verified empty. Scope uncertainty and persistence failures still preserve the
+remaining links for inspection.
 
 A `lease-custody-pending` protection reason means that persistent custody links
 prevent reclamation. It can describe an active custodian or a link left after

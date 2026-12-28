@@ -55,7 +55,13 @@ engineering references.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
 
+- [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
+  records the repaired runtime, source observations and installed acceptance.
+
 ## Engineering practice
+
+- [Refreshed producer companion acceptance](design/current-producer-custody-2026-12-28.md)
+  records the checkout and installed-wheel custody witness and its limits.
 
 - [Complexity antipatterns and refactoring strategies](complexity-antipatterns-and-refactoring-strategies.md)
   explains cognitive complexity, the bumpy-road antipattern, and refactoring

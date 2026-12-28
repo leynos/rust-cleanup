@@ -481,7 +481,7 @@ combined branch remains at `cb70631c`, runtime `3a581210`. Do not transfer the
 producer-only acceptance to this combined binary. Its latest exact-candidate
 assessments and the present plan challenge must clear before integration.
 
-- [ ] M2r. Forward-merge the frozen #125 candidate, preserving both histories.
+- [x] M2r. Forward-merge the frozen #125 candidate, preserving both histories.
 - [ ] M3r. Reconcile every generated property row and repeat the combined
   matrix, sole-veto controls, bounded contracts and ordered local gates.
 - [ ] M4r. Qualify this exact combined checkout and installed wheel against the
@@ -605,3 +605,33 @@ mode refusal for unsupported detached/shared-cache configurations and drain all
 pending custody before rolling back to an older cleaner. Native host-pool
 retirement remains blocked as stated above. These clarifications implement the
 reviewed safety boundary; they do not ratify new scope or deletion authority.
+
+The current-producer merge resolves four conflicts by responsibility. Keep
+combined telemetry counters, symbolic/installed guide sections and the stronger
+marker-before-diagnostic release test. Exercise its new actual socketpair
+failure through the producer process port, retaining both marker and diagnostic
+reacquisition assertions. Keep producer child reaping and exact fenced refusal.
+Both original group-attempt and held-removal source files remain
+byte-identical; registry/inspection changes are documentation only and the
+strong acquired/busy status adapter remains in place. The first focused
+custody, descriptor and registry selection passes 71 tests.
+
+The central inventory initially rejects three incoming rows, as intended. Add
+the two bounded close histories and the original-scope observation history,
+with their distinct synthetic and real boundaries. Source-level group custody
+remains matrix evidence; the incoming whole-target companion receipt does not
+qualify this new runtime. Repeat focused strong guards and inventory, then all
+ordered gates before committing M2r. M3r and M4r remain open.
+
+M2r passes all eight ordered local gates with 3,845 tests, 810 explicit
+optional or native skips and ten snapshots. CodeScene is clear. The 71-case
+initial selection and 22-case strong-guard/inventory selection both pass.
+Restoring only the prior descriptor-only fence classification makes the
+existing live-name substitution regressions fail; exact current bytes were
+restored. This confirms that the incoming simpler guard did not replace the
+combined safety boundary. Only this progress documentation changes after the
+complete source run. Verify source identity and repeat documentation gates
+before publishing the merge. M3r still requires the actual clean-head matrix
+and bounded searches; M4r still requires new combined source/wheel receipts.
+Earlier receipts remain historical and neither live group nor native admission
+is qualified here.

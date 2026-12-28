@@ -1,17 +1,13 @@
-"""Translate neutral envelopes and bounded arm packets for lease custody.
+"""Translate neutral environment offers for supervised lease custody.
 
-The launcher uses this adapter to encode verified child offers. The custodian
-uses its packet receiver to validate a single events handle before fencing.
+The launcher classifies inherited fields, excludes marker aliases and encodes
+the verified child offer. Socket messages belong to the custody arm adapter.
 """
 
-import os
 import re
-import socket
 import typing as typ
 
-from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_policy import OfferKind, refuses_offer
-from rust_cleanup.custody_scope import _scope
 from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE, listed_descriptors
 
 if typ.TYPE_CHECKING:
@@ -49,44 +45,32 @@ def incompatible(environment: cabc.Mapping[str, str], *, strict: bool) -> bool:
     bool
         True for a received neutral offer, or inherited legacy leases in v1.
     """
-    if OFFER in environment or CONTROL in environment:
-        kind = OfferKind.NEUTRAL
-    elif LEASE_FDS_VARIABLE in environment:
-        kind = OfferKind.LEGACY
-    else:
-        kind = OfferKind.ABSENT
-    return refuses_offer(kind, strict=strict)
+    return refuses_offer(offer_kind(environment), strict=strict)
 
 
-def _received_scope(
-    control: socket.socket, kernel: CustodyEnvironment = KERNEL
-) -> int | None:
-    """Accept only the arm packet carrying one live cgroup events handle.
+def offer_kind(environment: cabc.Mapping[str, str]) -> OfferKind:
+    """Classify a received envelope before applying launcher policy.
+
+    Parameters
+    ----------
+    environment : Mapping[str, str]
+        Incoming workload environment.
 
     Returns
     -------
-    int or None
-        The accepted events descriptor, or None for a rejected offer.
+    OfferKind
+        Neutral fields take precedence over a legacy descriptor list.
 
     Examples
     --------
-    An invalid packet or a descriptor outside cgroup v2 returns ``None`` so the
-    custodian exits without acknowledging ownership.
+    >>> offer_kind({CONTROL: "", LEASE_FDS_VARIABLE: "4"}) is OfferKind.NEUTRAL
+    True
     """
-    packet, rights, flags, _ = socket.recv_fds(control, 4, 1)
-    accepted = False
-    try:
-        accepted = (
-            packet == b"arm"
-            and not flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC)
-            and len(rights) == 1
-            and _scope(rights[0], kernel)
-        )
-        return rights[0] if accepted else None
-    finally:
-        if not accepted:
-            for descriptor in rights:
-                os.close(descriptor)
+    if OFFER in environment or CONTROL in environment:
+        return OfferKind.NEUTRAL
+    if LEASE_FDS_VARIABLE in environment:
+        return OfferKind.LEGACY
+    return OfferKind.ABSENT
 
 
 def offer_is_locally_valid(

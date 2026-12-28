@@ -108,6 +108,23 @@ class _Setting:
     shadowed: object = None
 
 
+def _file_tables(settings_drawn: list[_Setting]) -> dict[str, list[str]]:
+    """Keep file settings in drawn table and setting order.
+
+    Returns
+    -------
+    dict[str, list[str]]
+        For example, a TOML pressure setting supplies a pressure table line.
+    """
+    tables: dict[str, list[str]] = {}
+    for setting in settings_drawn:
+        if setting.source in {"toml", "cli-over-toml"}:
+            mode, key = setting.name.split("_", maxsplit=1)
+            written = setting.value if setting.source == "toml" else setting.shadowed
+            tables.setdefault(mode, []).append(f"{key} = {written!r}")
+    return tables
+
+
 def _assemble(settings_drawn: list[_Setting]) -> _Layered:
     """Place each value in the layers its source names.
 
@@ -116,15 +133,12 @@ def _assemble(settings_drawn: list[_Setting]) -> _Layered:
     _Layered
         The file text, the overrides and the expected settings.
     """
-    overrides: dict[str, object] = {}
-    tables: dict[str, list[str]] = {}
-    for setting in settings_drawn:
-        if setting.source in {"cli", "cli-over-toml"}:
-            overrides[setting.name] = setting.value
-        if setting.source in {"toml", "cli-over-toml"}:
-            mode, key = setting.name.split("_", maxsplit=1)
-            written = setting.value if setting.source == "toml" else setting.shadowed
-            tables.setdefault(mode, []).append(f"{key} = {written!r}")
+    overrides = {
+        setting.name: setting.value
+        for setting in settings_drawn
+        if setting.source in {"cli", "cli-over-toml"}
+    }
+    tables = _file_tables(settings_drawn)
     toml = "".join(
         f"[cleanup.{mode}]\n" + "\n".join(lines) + "\n"
         for mode, lines in tables.items()
