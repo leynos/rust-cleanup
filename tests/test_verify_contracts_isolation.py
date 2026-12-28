@@ -15,6 +15,7 @@ import typing as typ
 import pytest
 
 from scripts import contract_report as report_reader
+from scripts import contract_source as contracts
 from scripts import verify_contracts as runner
 
 if typ.TYPE_CHECKING:
@@ -55,23 +56,23 @@ FAILURES = {
 
 
 @pytest.fixture
-def trio(tmp_path: Path) -> report_reader.Harness:
+def trio(tmp_path: Path) -> contracts.Harness:
     """Write a harness of three targets, each with one required claim.
 
     Returns
     -------
-    report_reader.Harness
+    contracts.Harness
         The harness.
     """
     path = tmp_path / "trio.py"
     path.write_text(TRIO, encoding="utf-8")
-    once = (report_reader.Expect.CONFIRMED,)
-    return report_reader.Harness(
-        path, tuple(report_reader.Target(name, once) for name in NAMES)
+    once = (contracts.Expect.CONFIRMED,)
+    return contracts.Harness(
+        path, tuple(contracts.Target(name, once) for name in NAMES)
     )
 
 
-def _line(harness: report_reader.Harness, name: str, message: str) -> str:
+def _line(harness: contracts.Harness, name: str, message: str) -> str:
     """Write what CrossHair prints about the claim of ``name``.
 
     Returns
@@ -79,7 +80,7 @@ def _line(harness: report_reader.Harness, name: str, message: str) -> str:
     str
         One report line.
     """
-    number = report_reader.claim_lines(harness.path)[name][0]
+    number = contracts.read_harness(harness).post[name][0]
     return f"{harness.path}:{number}: {message}\n"
 
 
@@ -99,7 +100,7 @@ def _listing() -> str:
 @pytest.mark.parametrize("failure", FAILURES)
 @pytest.mark.parametrize("refuted", [True, False], ids=["refuted", "confirmed"])
 def test_a_failing_target_hides_no_other(
-    cmd_mox: CmdMox, trio: report_reader.Harness, failure: str, *, refuted: bool
+    cmd_mox: CmdMox, trio: contracts.Harness, failure: str, *, refuted: bool
 ) -> None:
     """Every target is tried, and a counterexample outranks what went unverified."""
 
@@ -135,7 +136,7 @@ def test_a_failing_target_hides_no_other(
 
 
 def test_each_target_is_searched_on_its_own_with_the_path_limit(
-    cmd_mox: CmdMox, trio: report_reader.Harness
+    cmd_mox: CmdMox, trio: contracts.Harness
 ) -> None:
     """One process a target, and Z3 given longer than the default allows it.
 
@@ -171,7 +172,7 @@ def test_each_target_is_searched_on_its_own_with_the_path_limit(
 
 
 def test_a_counterexample_outranks_an_unverified_module(
-    cmd_mox: CmdMox, trio: report_reader.Harness
+    cmd_mox: CmdMox, trio: contracts.Harness
 ) -> None:
     """A later module that cannot be searched does not hide an earlier refutation."""
     drifted = dataclasses.replace(trio, targets=trio.targets[:1])
@@ -203,19 +204,21 @@ def test_a_counterexample_outranks_an_unverified_module(
     ids=["another's line", "killed by a signal"],
 )
 def test_a_process_is_heard_only_about_its_own_target(
-    trio: report_reader.Harness, case: tuple[str | None, int]
+    trio: contracts.Harness, case: tuple[str | None, int]
 ) -> None:
     """Evidence about one target cannot come from another's search."""
     about, status = case
     printed = _line(trio, about, CONFIRMED) if about else ""
 
-    with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, "one", (status, printed, ""))
+    with pytest.raises(contracts.UnverifiedError):
+        report_reader.read_report(
+            contracts.read_harness(trio), "one", (status, printed, "")
+        )
 
 
 def test_a_search_does_not_inherit_the_callers_environment(
     cmd_mox: CmdMox,
-    trio: report_reader.Harness,
+    trio: contracts.Harness,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Every caller gives CrossHair the same variables, whatever their own are.
@@ -267,13 +270,15 @@ def test_a_search_does_not_inherit_the_callers_environment(
     ],
 )
 def test_a_report_must_agree_with_how_the_process_ended(
-    trio: report_reader.Harness, status: int, message: str, stderr: str
+    trio: contracts.Harness, status: int, message: str, stderr: str
 ) -> None:
     """A healthy CrossHair is silent on stderr and exits 1 only to refute."""
     printed = _line(trio, "one", message) if message else ""
 
-    with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, "one", (status, printed, stderr))
+    with pytest.raises(contracts.UnverifiedError):
+        report_reader.read_report(
+            contracts.read_harness(trio), "one", (status, printed, stderr)
+        )
 
 
 @pytest.mark.parametrize(
@@ -282,31 +287,37 @@ def test_a_report_must_agree_with_how_the_process_ended(
     ids=["another file's confirmation", "another file's counterexample", "twice"],
 )
 def test_one_report_from_the_harness_itself_is_believed(
-    trio: report_reader.Harness, case: tuple[str, str, int]
+    trio: contracts.Harness, case: tuple[str, str, int]
 ) -> None:
     """The right line in the wrong file, or two answers, settle nothing."""
     name, message, times = case
     elsewhere = str(trio.path.with_name(name))
     printed = _line(trio, "one", message).replace(str(trio.path), elsewhere) * times
 
-    with pytest.raises(report_reader.UnverifiedError):
-        report_reader.read_report(trio, "one", (int(message == REFUTED), printed, ""))
+    with pytest.raises(contracts.UnverifiedError):
+        report_reader.read_report(
+            contracts.read_harness(trio),
+            "one",
+            (int(message == REFUTED), printed, ""),
+        )
 
 
 def test_a_report_through_a_link_is_the_same_file(
-    trio: report_reader.Harness,
+    trio: contracts.Harness,
 ) -> None:
     """CrossHair names a harness by the path it imported it from."""
     linked = trio.path.with_name("linked.py")
     linked.symlink_to(trio.path)
     printed = _line(trio, "one", CONFIRMED).replace(str(trio.path), str(linked))
 
-    assert report_reader.read_report(trio, "one", (0, printed, "")), "refused"
+    assert report_reader.read_report(
+        contracts.read_harness(trio), "one", (0, printed, "")
+    ), "refused"
 
 
 @pytest.mark.parametrize("lack", ["harnesses", "targets", "package", "separator"])
 def test_a_run_with_nothing_of_its_own_to_search_is_not_verified(
-    trio: report_reader.Harness, tmp_path: Path, lack: str
+    trio: contracts.Harness, tmp_path: Path, lack: str
 ) -> None:
     """Nothing to search, or a tree the installed package would stand in for."""
     (tmp_path / "a:b").symlink_to(runner.ROOT)
