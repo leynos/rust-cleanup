@@ -18,8 +18,8 @@ successor must reconcile the generated inventory separately.
 
 - [x] Freeze the current producer and reproduce the CodeScene findings.
 - [x] Commit this planning checkpoint after documentation gates (`b0302a9b`).
-- [ ] Challenge the bounded refactor and preserve independent oracle semantics.
-- [ ] M1. Refactor and qualify all five affected test modules.
+- [x] Challenge the bounded refactor and preserve independent oracle semantics.
+- [x] M1. Refactor and qualify all five affected test modules.
 - [ ] Reconcile the exact PR head, assessments, CI and formal review.
 
 ## Evidence and bounded ownership
@@ -127,6 +127,38 @@ audit, markdownlint/spelling and Nixie. No native Cargo, user manager, live
 agent target or managed resource pool is involved in this slice.
 
 ## Recovery and review
+
+### Implementation qualification, 28 December 2026
+
+Extract recorded coverage labels into `history_labels.py`, retaining existing
+consumer imports. Factor actual accounting projections and interruption
+application without importing a production decision. Separate local root event
+classification and deep containment, configuration file construction, and
+isolation event reporting. All six affected code files score 10.0 in CodeScene.
+The 15 original assertions are structurally unchanged across the extraction;
+this is a guard against lost assertions, not a semantic proof.
+
+The five original suites pass 15 tests. The final bounded differential run on
+Python 3.14.10 also passes all 15, checks source digests before and after, and
+compares every named wrapper, including late-change labels. It compares whole
+post-call state for mutators and stateful classifiers, exact TOML, original
+root assertions and event sequences, and isolation event sequences on the
+existing observations. It makes no additional sweep or root traversal.
+
+The [receipt](../design/property-oracle-equivalence-2026-12-28.json) records
+per-wrapper and branch counts. Directed cases cover unavailable first usage,
+strict equality and lease reason precedence. Malformed copied records exercise
+all four accounting errors; changed results of seven shapes are rejected by the
+same comparison assertion. The initial baseline used Python 3.15; it is
+supplementary. One failed harness extraction and intermediate comparisons are
+excluded from final qualification. Full repository gates remain required before
+the implementation milestone push.
+
+All eight repository gates passed: 2,135 tests, 544 explicit optional/native
+skips and five snapshots. The initial repeated-field duplication allowance
+became unmatched after factoring and is removed. Repeat the gates on that final
+configuration. Sharing the expected and production outcome classes would couple
+the model to its subject; no behavioural logic is suppressed.
 
 Use the repository scratch sidecar with renewable expiry for reference modules,
 comparison logs and recovery patches. Keep build/tool caches in this worktree.

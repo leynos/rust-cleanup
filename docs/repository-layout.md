@@ -65,7 +65,10 @@ of an option.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. `tests/contracts/` holds the symbolic
+existing repository automation tests and the independent sweep model.
+`tests/history_rules.py` predicts expected outcomes; `tests/history_labels.py`
+classifies recorded coverage observations. Both are test-only, and production
+must not depend on either oracle. `tests/contracts/` holds the symbolic
 contracts that `scripts/contract_manifest.py` lists and CrossHair searches;
 pytest does not collect them. In `scripts/`, `contract_source.py` checks
 harness declarations, `contract_search.py` searches a harness or one claim,
