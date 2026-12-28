@@ -621,3 +621,39 @@ Publish these durable facts after documentation gates, then verify the latest
 published metadata candidate's applicable CI/native packet before requesting
 renewed current whole-plan/proof assessments. No managed-concurrency, systemd,
 XFS, scale or release gate is cleared by this ordinary hosted repeat.
+
+### M1t: make qualification orchestration boundaries explicit
+
+Current whole-plan response8166161983 independently verified the published
+23-member packet and found no additional implementation defect in its inspected
+contracts. Proof response8166184403 accepts the precise bounded generated-test
+claims. The separately refreshed pre-merge Unit Architecture row8159521593
+identifies three maintainability concerns in the current source: implicit wall
+clocks, lifecycle units combining distinct stages, and a writing function named
+survey. These are current findings, rather than the earlier unknown stale row.
+Address them under the standing implementation authorization before readiness.
+
+Inject the existing small callable clock convention through admission, lease
+creation and the command edge; use deterministic clocks for age and budget
+tests. Keep reported job time bound to actual Actions metadata. Rename the
+internal writing survey operation to record_preflight, retaining the external
+phase name for workflow compatibility. Test the phase boundary explicitly.
+Extract preparation, failure evidence, native execution/validation and final
+result projection into named stages while retaining their exact order and
+failure/retirement obligations. Isolate the actual-terminal omission control
+from orchestration, reusing the existing result parser rather than duplicating
+it. These are test-harness boundaries, not new product ports or a second runner.
+
+The refreshed Developer Documentation row correctly finds ambiguous roadmap
+wording. This plan delivers the installed repeat within3.2.3, not completion of
+the integrated stack and baseline acceptance merely by publishing a receipt.
+Keep3.2.3 unchecked until all its evidence and prerequisites are reconciled;
+make the receipt and PR wording precise. Record the actual completed repeat and
+the remaining integration/review boundary in the roadmap. Do not claim managed
+concurrency or mark later roadmap tasks complete.
+
+Commit this repair checkpoint before source edits. Execute focused tests,
+meaningful negative controls, all ordered local gates and a fresh exact-head
+native readback after the refactor. Reconcile each current pre-merge row and
+renew affected current assessments. The source447 and metadataf0 receipts
+remain historical exact boundaries and are never relabelled as the refactor.
