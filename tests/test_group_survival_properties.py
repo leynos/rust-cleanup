@@ -187,6 +187,8 @@ class Drawn(typ.NamedTuple):
     layout: GroupLayout
     neighbours: set[tuple[str, str]]
     unowned: set[str]
+    linked_outputs: bool
+    alias: int | None
 
 
 def _build(root: Path, drawn: Drawn) -> ArtefactGroup:
@@ -205,8 +207,19 @@ def _build(root: Path, drawn: Drawn) -> ArtefactGroup:
         (target / name).parent.mkdir(parents=True, exist_ok=True)
         (target / name).write_text("kept", "utf-8")
     (root / "outside").mkdir()
-    # A copy of an output outside the target, as an uplift may leave one.
-    (root / "outside" / "copy").hardlink_to(_first_output(target, drawn.layout))
+    # Either output may have an uplifted alias, independently of whether
+    # both owned outputs share an inode and must be removed as one link group.
+    first, second = (target / name for name in ORDER[drawn.layout][:2])
+    if drawn.linked_outputs:
+        second.unlink()
+        second.hardlink_to(first)
+    if drawn.alias is not None:
+        (root / "outside" / "alias").hardlink_to((first, second)[drawn.alias])
+    assert first.samefile(second) == drawn.linked_outputs, drawn
+    alias = root / "outside" / "alias"
+    assert alias.exists() == (drawn.alias is not None), drawn
+    if drawn.alias is not None:
+        assert alias.samefile((first, second)[drawn.alias]), drawn
     (group,) = (
         found
         for found in planning.planned(target, planning.invocation())
@@ -218,11 +231,38 @@ def _build(root: Path, drawn: Drawn) -> ArtefactGroup:
 @pytest.mark.parametrize("change", CHANGES)
 @settings(max_examples=12, deadline=None)
 @given(
-    drawn=st.builds(Drawn, st.sampled_from(list(ORDER)), NEIGHBOURS, UNOWNED),
+    drawn=st.builds(
+        Drawn,
+        st.sampled_from(list(ORDER)),
+        NEIGHBOURS,
+        UNOWNED,
+        st.booleans(),
+        st.none() | st.integers(0, 1),
+    ),
 )
-# Named examples reach each layout among neighbours, whatever is drawn.
-@example(drawn=Drawn(GroupLayout.LEGACY, {(f"{HASH[:-1]}0", "debug")}, {"debug/p"}))
-@example(drawn=Drawn(GroupLayout.PER_UNIT, {("f" * 16, "debug")}, {"debug/p"}))
+# Named examples reach both linked outputs and independent aliases.
+@example(
+    drawn=Drawn(GroupLayout.LEGACY, set(), set(), linked_outputs=False, alias=None)
+)
+@example(drawn=Drawn(GroupLayout.PER_UNIT, set(), set(), linked_outputs=False, alias=0))
+@example(
+    drawn=Drawn(
+        GroupLayout.LEGACY,
+        {(f"{HASH[:-1]}0", "debug")},
+        {"debug/p"},
+        linked_outputs=True,
+        alias=1,
+    )
+)
+@example(
+    drawn=Drawn(
+        GroupLayout.PER_UNIT,
+        {("f" * 16, "debug")},
+        {"debug/p"},
+        linked_outputs=True,
+        alias=1,
+    )
+)
 def test_only_the_units_own_names_ever_go(change: str, drawn: Drawn) -> None:
     """A disturbed unit loses nothing; an undisturbed one loses itself alone."""
     disturb, goes = CHANGES[change]
@@ -234,7 +274,7 @@ def test_only_the_units_own_names_ever_go(change: str, drawn: Drawn) -> None:
         def intrude() -> None:
             """Change the tree, then note it as the attempt finds it."""
             # Within the tick of the unit's writing a change leaves no trace.
-            later_tick(root / "clock", root / "outside" / "copy")
+            later_tick(root / "clock", _first_output(group.target, drawn.layout))
             disturb(group.target, drawn.layout)
             after_change.append(_everything(root))
 

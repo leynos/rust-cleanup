@@ -6,12 +6,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
-`EP-M4` are not started.
+corrections, all recorded below). This layer completes `EP-M1` through `EP-M3`.
+PR #129 carries the separate `EP-M4` Cargo recovery work.
 
-Branch: `marathon-3-1-2-attempt`, based on `ef20ea58` (PR #123). The original
-first two layers were `919339a3` and `a8b954cb`, based on `b1ac266`. Their work
-is carried onto the published guard at `001a186e`.
+Branch: `marathon-3-1-2-failures` (PR #127), based on `marathon-3-1-2-attempt`
+at `49d30b85` (PR #126). The original first two layers were `919339a3` and
+`a8b954cb`, based on `b1ac266`. Their work is carried onto the published guard
+at `001a186e`.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -279,7 +280,9 @@ an unknown entry". The reason depends on which directories remain: legacy,
 `orphan-entry` once it is gone; per-unit, `unsupported-layout` when no other
 unit is in the profile and `fingerprint-unknown` beside one. Such remains are
 empty directories, never a candidate for partial cleanup, and go with the whole
-target. A whole neighbour stays a candidate in every case.
+target. A whole neighbour stays a candidate in every case. After the last
+removal, no unit remains to preserve. If the last per-unit group was alone, the
+unrecognized profile itself contributes one `unsupported-layout` entry.
 
 Unlinking outputs changes the modification time of a unit's *own* directory (a
 per-unit unit directory), so such a part-removed group looks recently used and
@@ -512,9 +515,22 @@ change; any command path would need the new code; a gate fails three times.
   old head `128293f`). The survival property takes its row in the verification
   inventory, 89 `@given` functions in all, and the later sweep passes
   `assemble` the `renewed` keyword.
-- [ ] `EP-M4` real-Cargo stages, documents, roadmap.
+- [x] (2026-12-28) Extend `EP-M3` after review of `c6b35f61`. Compare
+  the remaining tree and the next inventory for each of 36 errors and 72
+  interruptions. Check the exact exception, confirmed prefix, target, profile,
+  layout, hash, and separate reason counts for groups and entries. Use the
+  existing no-atime snapshot to compare paths, kinds, inodes and contents
+  against the original tree minus the handwritten prefix.
+- [ ] `EP-M4` real-Cargo stages, documents, roadmap (PR #129).
 
 ## Surprises & discoveries
+
+- 2026-12-28. The final interruption after a lone per-unit removal left
+  the shared build container. The first expected result overlooked its
+  unsupported profile. The independent filesystem check confirmed that all
+  owned names had gone and the shared container survived. Legacy keeps two
+  unknown entries while the empty fingerprint and build roots remain, then one
+  orphan once the fingerprint root goes.
 
 - (2026-12-26) The age margin that protects a running program is the limit
   less one day, not the limit, because `relatime` may leave an access time up
@@ -531,6 +547,14 @@ change; any command path would need the new code; a gate fails three times.
   target. Not changed here; reported to the desk.
 
 ## Decision log
+
+- 2026-12-28. In `EP-M3`, draw whether the first two owned outputs share
+  an inode and whether either has an alias outside the target. Verify those
+  relations before planning. Named cases include independent outputs with and
+  without an alias and both layouts sharing an inode beside neighbours. Reuse
+  the existing survival snapshot only on private fixtures. The tests now use
+  578 net lines against 520, within the existing 20% allowance. This covers
+  both sides of interruption, typed counts and the link draws.
 
 All dated 2026-12-26. Put by the journeyman, answered by the desk.
 
@@ -620,6 +644,14 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   first layer's are 433 lines against 410; the lines are asked of the desk.
 
 ## Outcomes & retrospective
+
+The 28 December review checks passed 117 focused cases. Against the earlier
+tests, changing a neighbour's bytes, duplicating a candidate while keeping the
+count, moving a group refusal into the entry counts and undercounting two
+entries all passed unnoticed. The new tests rejected each fault as well as a
+spurious orphan on the final reread and the loss of an outside alias. These are
+synthetic histories on disposable trees. Cargo rebuild evidence belongs to the
+next layer.
 
 2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
 guard, the inspections, 3.1.1's second listing and remover, and ends in one
