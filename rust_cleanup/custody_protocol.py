@@ -49,13 +49,32 @@ def incompatible(environment: cabc.Mapping[str, str], *, strict: bool) -> bool:
     bool
         True for a received neutral offer, or inherited legacy leases in v1.
     """
+    return refuses_offer(offer_kind(environment), strict=strict)
+
+
+def offer_kind(environment: cabc.Mapping[str, str]) -> OfferKind:
+    """Classify a received envelope before applying launcher policy.
+
+    Parameters
+    ----------
+    environment : Mapping[str, str]
+        Incoming workload environment.
+
+    Returns
+    -------
+    OfferKind
+        Neutral fields take precedence over a legacy descriptor list.
+
+    Examples
+    --------
+    >>> offer_kind({CONTROL: "", LEASE_FDS_VARIABLE: "4"}) is OfferKind.NEUTRAL
+    True
+    """
     if OFFER in environment or CONTROL in environment:
-        kind = OfferKind.NEUTRAL
-    elif LEASE_FDS_VARIABLE in environment:
-        kind = OfferKind.LEGACY
-    else:
-        kind = OfferKind.ABSENT
-    return refuses_offer(kind, strict=strict)
+        return OfferKind.NEUTRAL
+    if LEASE_FDS_VARIABLE in environment:
+        return OfferKind.LEGACY
+    return OfferKind.ABSENT
 
 
 def _received_scope(

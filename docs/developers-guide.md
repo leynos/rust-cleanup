@@ -897,15 +897,31 @@ original scope reports verified emptiness. The custodian attempts one bounded
 end that wait.
 
 For an already validated original `cgroup.events` descriptor, `ENODEV` means
-that its cgroup has been removed. The classification follows Linux v6.12's
-[kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146),
-which returns `ENODEV` when the original node cannot acquire an active
-reference. The
-[cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666)
-returns the population without another error path. Before
-[removing the node](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965),
-the kernel rejects populated cgroups and live children, then marks the group
-offline to prevent later migration. This chain establishes emptiness for the
-original handle even if the scope pathname is reused. Injected custody adapters
-must preserve that errno meaning. Other read errors propagate without removing
-pending links. Boundary tests cover `ENODEV`, `EIO`, `EBADF` and `EACCES`.
+that its cgroup has been removed. Linux v6.12's kernfs read
+iteration[^kernfs-read] returns `ENODEV` when the original node cannot acquire
+an active reference. The cgroup events callback[^cgroup-events] returns the
+population without another error path. Before removing the
+node[^cgroup-remove], the kernel rejects populated cgroups and live children,
+then marks the group offline to prevent later migration. This chain establishes
+emptiness for the original handle even if the scope pathname is reused.
+Injected custody adapters must preserve that errno meaning. Other read errors
+propagate without removing pending links. Boundary tests cover `ENODEV`, `EIO`,
+`EBADF` and `EACCES`.
+
+### Pre-fork refusal categories
+
+Custody startup reports bounded categories before the child is forked. An
+`invalid-offer` means the inherited descriptor offer failed validation. Correct
+the offer and its descriptor ownership. A `descriptor-collision` means a
+control or lock descriptor conflicts with a reserved descriptor; arrange
+non-colliding descriptors. A `descriptor-setup-failed` means the adapter
+descriptor could not be made inheritable; investigate descriptor state and
+limits. `socketpair-failed` and `fork-failed` identify failures creating the
+control channel or child; inspect process and descriptor resource limits.
+`unavailable` remains the bounded fallback for older or otherwise unclassified
+startup failures. Diagnostics contain categories only, without paths or
+descriptor numbers.
+
+[^kernfs-read]: [Linux v6.12 kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146).
+[^cgroup-events]: [Linux v6.12 cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666).
+[^cgroup-remove]: [Linux v6.12 cgroup removal path](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965).

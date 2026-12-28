@@ -1608,25 +1608,7 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
                  [oldest-first properties](../tests/test_pressure_cleanup.py),
                  and [deletion guard contracts](../tests/test_reclamation.py).
 
-[^sweep-time]: [cargo-sweep time selection](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L109-L169)
-               and
-               [day conversion](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/main.rs#L223-L232).
-[^sweep-groups]: [Hash parsing and profile-group removal](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L39-L59)
-                 and
-                 [member directories](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L206-L288).
-[^cargo-layout]: [Cargo build-cache layout and stability boundary](https://doc.rust-lang.org/cargo/reference/build-cache.html),
-                 consulted 2026-11-12.
-[^access-times]: [Linux mount access-time options](https://man7.org/linux/man-pages/man8/mount.8.html),
-                 including `relatime`, `strictatime`, and `noatime`, consulted
-                 2026-11-12.
-
-[^crosshair-contracts]: [CrossHair contract targeting and configuration](https://crosshair.readthedocs.io/en/latest/contracts.html),
-                        consulted 2026-11-12.
-[^hypothesis-stateful]: [Hypothesis stateful testing guidance](https://hypothesis.readthedocs.io/en/latest/stateful.html),
-                        including when ordinary generated sequences suffice,
-                        consulted 2026-11-12.
-
-## Supervised lease custody
+### 12.6. Supervised lease custody
 
 The
 [ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
@@ -1644,3 +1626,21 @@ Custody compatibility decisions are pure functions in `custody_policy`.
 discovery and bounded diagnostics. The kernel adapters implement these ports.
 The custodian acknowledges execution only after persistence succeeds, then
 retains ownership until the original scope is empty.
+
+[^sweep-time]: [cargo-sweep time selection](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L109-L169)
+               and
+               [day conversion](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/main.rs#L223-L232).
+[^sweep-groups]: [Hash parsing and profile-group removal](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L39-L59)
+                 and
+                 [member directories](https://github.com/holmgr/cargo-sweep/blob/94a7cf012d40d314896c0fa6986132b0a1e931ba/src/fingerprint.rs#L206-L288).
+[^cargo-layout]: [Cargo build-cache layout and stability boundary](https://doc.rust-lang.org/cargo/reference/build-cache.html),
+                 consulted 2026-11-12.
+[^access-times]: [Linux mount access-time options](https://man7.org/linux/man-pages/man8/mount.8.html),
+                 including `relatime`, `strictatime`, and `noatime`, consulted
+                 2026-11-12.
+
+[^crosshair-contracts]: [CrossHair contract targeting and configuration](https://crosshair.readthedocs.io/en/latest/contracts.html),
+                        consulted 2026-11-12.
+[^hypothesis-stateful]: [Hypothesis stateful testing guidance](https://hypothesis.readthedocs.io/en/latest/stateful.html),
+                        including when ordinary generated sequences suffice,
+                        consulted 2026-11-12.

@@ -75,8 +75,7 @@ def test_real_launcher_retains_custody_until_scope_exit(
                 assert companion.wait_for((project / "finished").exists), (
                     "the owned writer must finish before manual recovery"
                 )
-                for pending in registry.directory.glob("*.pending"):
-                    pending.unlink()
+                _recover_fenced_tree(registry, project / "target")
             else:
                 assert child.wait(timeout=20) == 0, (
                     "workload status survives the handoff"
@@ -87,6 +86,18 @@ def test_real_launcher_retains_custody_until_scope_exit(
         _, held = registry.try_exclusive(project / "target")
         assert held is not None, "cleaner can reclaim after completion"
         held.release()
+
+
+def _recover_fenced_tree(registry: LeaseRegistry, target: Path) -> None:
+    """Verify that the fence alone blocks cleanup before manual recovery."""
+    fences = list(registry.directory.glob("*.pending"))
+    assert fences, "custodian loss leaves a durable interlock"
+    assert registry.inspect(target) is LeaseStatus.FENCED, "persistent fence"
+    assert registry.try_exclusive(target) == (LeaseStatus.FENCED, None), (
+        "the fence alone must prevent reclamation"
+    )
+    for pending in fences:
+        pending.unlink()
 
 
 def _kill_verified_custodian(adapter: int, project: Path) -> None:

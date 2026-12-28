@@ -48,3 +48,33 @@ def _run_watch(process: CustodyProcess) -> None:
     control, peer = socket.socketpair()
     with control, peer:
         lease_custody._watch(control, Path("/fixture"), (), process)
+
+
+def test_successful_custody_never_warns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An ordinary arm, drain and release must not page operators."""
+    import syslog
+
+    from rust_cleanup import custody_diagnostics
+
+    records: list[tuple[int, str]] = []
+
+    def capture(priority: int, line: str) -> None:
+        """Observe the actual severity and payload passed to syslog."""
+        records.append((priority, line))
+
+    monkeypatch.setattr(syslog, "syslog", capture)
+    monkeypatch.setattr(lease_custody, "_received_scope", lambda *_: 42)
+    monkeypatch.setattr(lease_custody, "_fence", lambda *_: [])
+    monkeypatch.setattr(lease_custody, "_wait_for_empty", lambda *_: None)
+    monkeypatch.setattr(lease_custody, "_remove_fences", lambda *_: None)
+    custody_diagnostics.record("offer-accepted")
+    _run_watch(dc.replace(PROCESS, report=custody_diagnostics.record))
+    assert records == [
+        (syslog.LOG_INFO, f"lease custody operation=custody outcome={event}")
+        for event in ("offer-accepted", "armed", "scope-empty", "fences-removed")
+    ], "the successful lifecycle is informational"
+    custody_diagnostics.record("fork-failed")
+    assert records[-1] == (
+        syslog.LOG_WARNING,
+        "lease custody operation=custody outcome=fork-failed",
+    ), "failed custody startup still warns"

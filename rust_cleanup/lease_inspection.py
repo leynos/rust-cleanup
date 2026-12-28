@@ -127,6 +127,8 @@ def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
     Returns
     -------
     LeaseStatus
+        Any extra hard link yields ``FENCED`` regardless of holder state,
+        taking precedence over ``BUSY`` and ``ACQUIRED``. Otherwise,
         ``BUSY`` for any shared or exclusive ``flock`` holder, ``ACQUIRED``
         when the file is absent or unheld, and ``UNKNOWN`` when the entry is
         unsafe or the lock table cannot be read.

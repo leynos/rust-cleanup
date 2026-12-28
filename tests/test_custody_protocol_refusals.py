@@ -46,49 +46,37 @@ def test_receive_rejects_multiple_or_truncated_rights_and_closes_them(
             os.fstat(descriptor)
 
 
-def test_receive_rejects_single_truncated_right_and_closes_it(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("flags", "mode"),
+    [
+        (0, os.O_RDONLY),
+        (socket.MSG_TRUNC, os.O_RDONLY),
+        (socket.MSG_CTRUNC, os.O_RDONLY),
+        (0, os.O_WRONLY),
+    ],
+    ids=["valid", "truncated-packet", "truncated-control", "writable"],
+)
+def test_single_scope_right(
+    monkeypatch: pytest.MonkeyPatch, flags: int, mode: int
 ) -> None:
-    """Truncation cannot be acknowledged even with one otherwise valid fd."""
-    read_fd, write_fd = os.pipe()
-    monkeypatch.setattr(
-        socket,
-        "recv_fds",
-        lambda *_args: (b"arm", [read_fd], socket.MSG_CTRUNC, None),
-    )
-
-    with socket.socket() as control:
-        assert custody_protocol._received_scope(control) is None, (
-            "a truncated right cannot authorize custody"
-        )
-    with pytest.raises(OSError, match="Bad file descriptor"):
-        os.fstat(read_fd)
-    os.close(write_fd)
-
-
-def test_receive_rejects_scope_that_passes_path_but_is_writable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The independent access-mode check gates the arm acknowledgement."""
-    read_fd, write_fd = os.pipe()
-    received = os.dup(read_fd)
-    monkeypatch.setattr(
-        socket,
-        "recv_fds",
-        lambda *_args: (b"arm", [received], 0, None),
-    )
+    """Only an intact read-only right may identify a populated scope."""
     kernel = dc.replace(
         KERNEL,
         readlink=lambda _fd: Path("/sys/fs/cgroup/service/cgroup.events"),
-        flags=lambda _fd: os.O_WRONLY,
+        flags=lambda _fd: mode,
         read_events=lambda _fd: b"populated 1\n",
     )
-
     with socket.socket() as control:
-        assert custody_protocol._received_scope(control, kernel) is None, (
-            "writable events must not be acknowledged"
+        received = os.dup(control.fileno())
+        monkeypatch.setattr(
+            socket, "recv_fds", lambda *_args: (b"arm", [received], flags, None)
         )
-    with pytest.raises(OSError, match="Bad file descriptor"):
-        os.fstat(received)
-    os.close(read_fd)
-    os.close(write_fd)
+        result = custody_protocol._received_scope(control, kernel)
+    if result is not None:
+        os.close(result)
+    if flags == 0 and mode == os.O_RDONLY:
+        assert result == received, "an intact arm transfers the descriptor"
+    else:
+        assert result is None, "unsafe scope rights cannot authorize custody"
+        with pytest.raises(OSError, match="Bad file descriptor"):
+            os.fstat(received)

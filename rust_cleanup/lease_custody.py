@@ -102,38 +102,58 @@ def _child(
         os._exit(exit_status)
 
 
-def _open_custodian(
-    directory: Path,
-    locks: tuple[int, ...],
-    *,
-    process: CustodyProcess = PROCESS,
-) -> socket.socket | None:
-    """Start an independent custodian before replacing the launcher.
-
-    Returns
-    -------
-    socket.socket | None
-        Inheritable endpoint for the verified adapter, or None on refusal.
-    """
-    try:
-        guard, peer = process.socketpair()
-        with guard:
-            if min(guard.fileno(), peer.fileno()) < _FIRST_FD:
-                peer.close()
-                return None
-            peer.set_inheritable(True)
-            if process.fork() == 0:
-                _child(guard, directory, locks, process)
-    except OSError:
-        return None
-    return peer
+type _StartFailure = typ.Literal[
+    "invalid-offer",
+    "unavailable",
+    "socketpair-failed",
+    "descriptor-collision",
+    "descriptor-setup-failed",
+    "fork-failed",
+]
 
 
 class CustodianStart(typ.NamedTuple):
     """Explicit endpoint or bounded refusal from starting custody."""
 
     channel: socket.socket | None
-    failure: typ.Literal["invalid-offer", "unavailable"] | None = None
+    failure: _StartFailure | None = None
+
+
+def _open_custodian(
+    directory: Path,
+    locks: tuple[int, ...],
+    *,
+    process: CustodyProcess = PROCESS,
+) -> CustodianStart:
+    """Start an independent custodian before replacing the launcher.
+
+    Returns
+    -------
+    CustodianStart
+        The adapter endpoint or the operation that refused custody.
+    """
+    peer: socket.socket | None = None
+    failure: _StartFailure = "socketpair-failed"
+    try:
+        guard, peer = process.socketpair()
+        with guard:
+            if min(guard.fileno(), peer.fileno()) < _FIRST_FD:
+                failure = "descriptor-collision"
+            else:
+                failure = "descriptor-setup-failed"
+                peer.set_inheritable(True)
+                failure = "fork-failed"
+                if process.fork() == 0:
+                    _child(guard, directory, locks, process)
+                return CustodianStart(peer)
+    except OSError:
+        # Keep the stage name, never the underlying error or descriptor.
+        pass
+    if peer is not None:
+        with contextlib.suppress(OSError):
+            peer.close()
+    process.report(failure)
+    return CustodianStart(None, failure)
 
 
 def start_custodian(
@@ -155,5 +175,4 @@ def start_custodian(
     """
     if not offer_is_locally_valid(environment, locks):
         return CustodianStart(None, "invalid-offer")
-    peer = _open_custodian(directory, locks, process=process)
-    return CustodianStart(peer, None if peer is not None else "unavailable")
+    return _open_custodian(directory, locks, process=process)
