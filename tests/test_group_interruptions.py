@@ -186,14 +186,11 @@ def test_guard_inspection_cancelled_before_any_unlink(tmp_path: Path) -> None:
     probe.check("0 completed, 0 failed, 1 preserved", 0)
 
 
-def test_release_failure_between_batches_keeps_the_completed_record(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def interrupt_release(
+    probe: WarningProbe, monkeypatch: pytest.MonkeyPatch, failure: BaseException
 ) -> None:
-    """Count the three files and the owned directory before the second batch."""
-    first, pending, unit, _ = _two_units(tmp_path)
-    probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), first)
+    """Make the real registry release the lease before the scripted failure."""
     acquire = probe.registry.try_exclusive
-    failure = RuntimeError("outer release failed")
 
     def arm(path: Path) -> tuple[LeaseStatus, Lease | None]:
         """Attach the fault to the real first exclusive handle.
@@ -203,7 +200,7 @@ def test_release_failure_between_batches_keeps_the_completed_record(
         tuple
             The actual registry result.
         """
-        assert path == first, path
+        assert path == probe.target, path
         status, lease = acquire(path)
         assert lease is not None, status
         release = lease.on_release
@@ -218,6 +215,16 @@ def test_release_failure_between_batches_keeps_the_completed_record(
         return status, lease
 
     monkeypatch.setattr(probe.registry, "try_exclusive", arm)
+
+
+def test_release_failure_between_batches_keeps_the_completed_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Count the three files and the owned directory before the second batch."""
+    first, pending, unit, _ = _two_units(tmp_path)
+    probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), first)
+    failure = RuntimeError("outer release failed")
+    interrupt_release(probe, monkeypatch, failure)
     with pytest.raises(RuntimeError, match="outer release failed") as raised:
         _sweep(
             tmp_path,

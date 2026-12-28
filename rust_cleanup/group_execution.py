@@ -17,24 +17,40 @@ from rust_cleanup.artefact_reporting import (
     group_stage,
     project,
 )
-from rust_cleanup.artefact_vocabulary import GroupState
+from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_attempt import AttemptPorts
 from rust_cleanup.group_batch import UnitBatch, run_batch
-from rust_cleanup.pressure import Mode
+from rust_cleanup.group_removal import remove_group
+from rust_cleanup.plans import is_recovered
 from rust_cleanup.usage import refresh_usage
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import PurePosixPath
 
     from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.artefact_preview import (
         ArtefactPreview,
         FixedSelection,
     )
+    from rust_cleanup.group_relisting import CheckedGroup
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclamation import Reclaimer
     from rust_cleanup.sweep_telemetry import SweepTrace
+
+
+def _stop_reason(plan: FilesystemPlan) -> Reason | None:
+    """Check the shared budget before leasing or resolving.
+
+    Returns
+    -------
+    Reason | None
+        A failed reading stops the filesystem even after earlier progress.
+    """
+    if plan.usage_failed:
+        return Reason.USAGE_UNAVAILABLE
+    return Reason.RECOVERY_WATERMARK if is_recovered(plan) else None
 
 
 class GroupExecution:
@@ -55,11 +71,7 @@ class GroupExecution:
             target = fixed.targets[record.group.target]
             self._groups[target.filesystem].append(record)
 
-        self.outside_mode = sum(
-            len(self._groups.pop(plan.diagnostics.identity, ()))
-            for plan in fixed.filesystems
-            if plan.diagnostics.selected_mode is not Mode.NORMAL
-        )
+        self.outside_mode = 0
 
     def reclaim_groups(self, plan: FilesystemPlan) -> None:
         """Attempt retained groups once after whole-target reclamation.
@@ -97,10 +109,14 @@ class GroupExecution:
         """Publish only this filesystem's delivered records, even on failure."""
         start = len(self.records)
 
+        withheld = _stop_reason(plan)
+
         def summarize() -> None:
             """Attach the known prefix without counting an unobserved tail."""
             counts = GroupCounts.from_dispositions(self.records[start:])
             fields.update(deletion_fields(counts, lost_usage=plan.usage_failed))
+            if withheld:
+                fields["outcome"] = "failed" if plan.usage_failed else "skipped"
 
         try:
             self._dispatch(plan, positions)
@@ -116,27 +132,58 @@ class GroupExecution:
         """Attempt the selected positions, recording each delivered result once."""
         owner = self._reclaimer
 
+        entered = False
+        warnings: list[str] = []
+
+        def remove(
+            checked: CheckedGroup, completed: list[PurePosixPath]
+        ) -> Reason | None:
+            """Remember entry even when the first unlink fails.
+
+            Returns
+            -------
+            Reason | None
+                The original remover's stop reason, if any.
+            """
+            nonlocal entered
+            entered = True
+            return remove_group(checked, completed)
+
         def record(result: GroupDisposition) -> None:
-            """Record progress even if an interruption then escapes."""
+            """Consume entry once, even if later positions copy this reason."""
+            nonlocal entered
             self.records.append(result)
-            if result.state in {GroupState.COMPLETED, GroupState.FAILED}:
-                refresh_usage(plan, owner.usage_getter, warn=owner.warn)
+            if entered:
+                entered = False
+                refresh_usage(plan, owner.usage_getter, warn=warnings.append)
 
         ports = AttemptPorts(
             owner.deletion_checks(),
             self._fixed.invocation,
             record,
+            remove=remove,
             clock=owner.monotonic,
         )
-        for unit, group in itertools.groupby(
-            positions, key=lambda item: self._fixed.units[item.group.target]
-        ):
-            batch = UnitBatch(
-                plan.diagnostics.identity, unit, tuple(group), self._fixed.targets
-            )
-            run_batch(
-                batch, owner.lease_guard, ports, should_stop=lambda: plan.usage_failed
-            )
+        try:
+            for unit, group in itertools.groupby(
+                positions, key=lambda item: self._fixed.units[item.group.target]
+            ):
+                batch = UnitBatch(
+                    plan.diagnostics.identity, unit, tuple(group), self._fixed.targets
+                )
+                run_batch(
+                    batch,
+                    owner.lease_guard,
+                    ports,
+                    stop_reason=lambda: _stop_reason(plan),
+                )
+        except BaseException:
+            with contextlib.suppress(BaseException):
+                for warning in warnings:
+                    owner.warn(warning)
+            raise
+        for warning in warnings:
+            owner.warn(warning)
 
     def terminal_projection(self) -> GroupResults:
         """Return the terminal stream and totals after every filesystem.

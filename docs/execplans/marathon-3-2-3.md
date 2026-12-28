@@ -1,11 +1,23 @@
 # Qualify installed retained-target cleanup and Cargo recovery (3.2.3)
 
 Reviewed 28 December 2026 against the integrated 3.2.2 source at
-`ff42ec2cc422fff38b5530a4cc354ea803aa75bc` on `marathon-3-2-2`. This branch
-targets that predecessor until it merges. Keep the base, head, PR and receipts
-in the execution ledger. Reconcile later changes before qualifying the stack.
+`ff42ec2cc422fff38b5530a4cc354ea803aa75bc` on `marathon-3-2-2`. The original
+qualification used that predecessor. Keep the base, head, PR and receipts in
+the execution ledger. Reconcile later changes before qualifying the stack.
 Planning controls and prototypes in leased scratch do not establish candidate
 acceptance.
+
+## Integration decision on 28 December 2026
+
+Roadmap 4.2.1 requires both this evidence and 4.1.2. The two branches shared
+3.2.2 at `5c0c58f9`. Carry #133 at `6771959c0bc35c8204c552c623cb04e70b936d8f`
+into this branch and target that immediate predecessor. Preserve the harness
+changes from `2f26793e`. Check the merged runtime tree against #133 and
+reconcile the four new generated properties. This moves the normal-mode
+qualification onto the runtime that will enter 4.2.1. It avoids qualifying an
+older dispatcher and presenting its wheel as evidence for a changed command.
+Recheck all 17 installed rows and every comparator on the same clean candidate.
+Keep the earlier receipts as historical evidence only.
 
 The installed command needs the exact final reporting layer. Changes to
 runtime, metadata or consumer code invalidate that part of the receipt. Use the

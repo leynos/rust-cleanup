@@ -23,6 +23,7 @@ a group with more directories than the process may open does not keep its
 profile from ever being cleaned.
 """
 
+import contextlib
 import dataclasses
 import enum
 import time
@@ -41,7 +42,6 @@ from rust_cleanup.running_programs import runs_within
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    import contextlib
     from pathlib import Path, PurePosixPath
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
@@ -300,7 +300,9 @@ def attempt_group(
         reason = PreservationReason.REMOVAL_FAILED
         if isinstance(error, KeyboardInterrupt):
             reason = PreservationReason.CANCELLED
-        ports.record(_left(planned, reason, completed))
+        # Recording can trigger a usage read. Keep the original interruption.
+        with contextlib.suppress(BaseException):
+            ports.record(_left(planned, reason, completed))
         raise
     ports.record(attempt.record)
     return attempt

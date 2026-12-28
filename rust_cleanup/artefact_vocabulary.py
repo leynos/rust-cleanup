@@ -95,6 +95,8 @@ class PreservationReason(enum.StrEnum):
     FINGERPRINT_UNKNOWN = "fingerprint-unknown"
     REVALIDATION_CHANGED = "revalidation-changed"
     REMOVAL_FAILED = "removal-failed"
+    RECOVERY_WATERMARK = "recovery-watermark"
+    USAGE_UNAVAILABLE = "usage-unavailable"
     INVENTORY_UNAVAILABLE = "inventory-unavailable"
     ORPHAN_ENTRY = "orphan-entry"
     UNRECOGNIZED_NAME = "unrecognized-name"

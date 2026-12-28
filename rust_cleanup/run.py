@@ -124,7 +124,7 @@ class CleanupRun:
         Sink for bounded warnings, or ``None`` to write them through the
         module logger.
     prune_groups : bool
-        Explicit consent for guarded removal in normal mode. Keyword-only.
+        Explicit consent for guarded removal in all modes. Keyword-only.
     mounts : MountLookup | None
         What the preview asks about the mounts holding a target's files, or
         ``None`` to ask the kernel. Keyword-only.

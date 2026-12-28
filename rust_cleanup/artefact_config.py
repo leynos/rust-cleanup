@@ -2,7 +2,7 @@
 
 The settings are ``[cleanup.artefacts]`` in the configuration file and the
 ``--artefacts``, ``--no-artefacts``, and ``--artefact-stale-after`` options.
-An explicit command-line request enables normal-mode removal.
+An explicit command-line request enables removal in all modes.
 
 The file's table is checked whenever it is present, even where the command line
 overrides it, and only then does the command line take precedence.
