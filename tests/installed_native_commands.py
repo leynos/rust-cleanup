@@ -8,7 +8,8 @@ reordered and substituted evidence before a downloaded packet can qualify.
 import re
 import typing as typ
 
-from installed_wheel import require
+from installed_contract import require
+from installed_native_versions import REVISIONS
 
 
 def programmes(version: str, rows: list[dict]) -> dict[str, dict]:
@@ -19,10 +20,6 @@ def programmes(version: str, rows: list[dict]) -> dict[str, dict]:
     dict
         For example, three Cargo rows cannot stand in for rustc and rustdoc.
     """
-    # Deferred to preserve the established port's Cargo revision allowlist
-    # without creating a second set of accepted versions or an import cycle.
-    from test_installed_cargo_port import REVISIONS
-
     records = [row for row in rows if "program" in row]
     require(
         [row["program"] for row in records] == ["cargo", "rustc", "rustdoc"],

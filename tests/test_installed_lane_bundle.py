@@ -66,7 +66,7 @@ def packet(tmp_path: Path) -> Path:
     Path
         Closed downloaded packet with passing synthetic protocol evidence.
     """
-    task = evidence.area(tmp_path, SOURCE, HOSTING)
+    task = evidence.ensure_task(tmp_path, SOURCE, HOSTING)
     wheel = b"synthetic wheel bytes"
     subject = {
         "source": SOURCE,

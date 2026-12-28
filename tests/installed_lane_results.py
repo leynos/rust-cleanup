@@ -13,15 +13,13 @@ import typing as typ
 import installed_native_commands as native
 import installed_native_provenance as provenance
 from defusedxml import ElementTree
-from installed_wheel import require
+from installed_contract import LOG_LIMIT, MIB, require
 
 from rust_cleanup.bounded_reads import DISCARD, read_prefix
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-MIB = 1024**2
-LOG_LIMIT = 16 * MIB
 XML_LIMIT = 4 * MIB
 OBSERVATION_LIMIT = 4000
 VERSIONS = ("1.96.0", "1.97.1", "1.98.1", "1.99.1", "1.100.1")

@@ -23,13 +23,11 @@ from installed_lane_results import small
 from installed_wheel import identity, require
 
 if typ.TYPE_CHECKING:
-    from cuprum import SafeCmd
+    from cuprum import SafeCmd, SafeCmdBuilder
 
-UV = Program(str(Path(shutil.which("uv") or "/unavailable/uv").resolve()))
 GIT = Program("/usr/bin/git")
-PYTHON = Program(sys.executable)
 CATALOGUE = ProgramCatalogue(
-    projects=[ProjectSettings("installed-qualification", (UV, GIT, PYTHON), (), ())]
+    projects=[ProjectSettings("installed-qualification", (GIT,), (), ())]
 )
 
 
@@ -153,6 +151,21 @@ def prepare(
     return subject
 
 
+def _uv_command() -> SafeCmdBuilder:
+    """Resolve packaging only when the installed subject is actually prepared.
+
+    Returns
+    -------
+    SafeCmdBuilder
+        The existing allowlisted uv command, never an import-time host lookup.
+    """
+    executable = Program(str(Path(shutil.which("uv") or "/unavailable/uv").resolve()))
+    catalogue = ProgramCatalogue(
+        projects=[ProjectSettings("installed-uv", (executable,), (), ())]
+    )
+    return sh.make(executable, catalogue=catalogue)
+
+
 def _install(
     stage: Path, evidence: Path, context: ExecutionContext, sink: BoundedLog
 ) -> str:
@@ -163,7 +176,7 @@ def _install(
     str
         The digest of the only candidate archive before any native case.
     """
-    uv = sh.make(UV, catalogue=CATALOGUE)
+    uv = _uv_command()
     exported = stage / "source"
     context = dataclasses.replace(context, cwd=exported)
     requirements = evidence / "runtime.requirements.txt"

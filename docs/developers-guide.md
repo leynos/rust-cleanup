@@ -1841,3 +1841,26 @@ mount parser/atime predicate. The port still owns admission and all commands;
 the new helper grants no deletion rights. Every accepted case must retain one
 matching provenance record. Synthetic parser and descriptor-lifetime tests
 remain separate from the actual installed/native repeat.
+
+Installed command capture lives in the neutral test helpers
+`installed_contract`, `installed_stream` and `installed_capture`. Their reuse
+scope is existing installed qualification only. They preserve the existing
+exception types, byte limits, isolation and command results. Wheel verification
+never imports the lane; validation imports the canonical revision data rather
+than an execution test. Programme resolution happens at each command boundary.
+The explicit `ensure_task` operation creates or rejoins evidence; survey
+admission itself remains read-only.
+
+The host-free failure scenario uses an owned synthetic archive and an actual
+permission-denied retirement. It then runs the real publish CLI against that
+failed packet, requiring nonzero status and no successful result. Its source
+fixture supplies no authenticated Git or native Cargo claim. This is boundary
+evidence for failure reporting; the separate hosted workflow remains the
+successful full survey/run/publish witness. Bounded budget, decoder and JUnit
+properties supplement deterministic controls; they are not exhaustive proofs.
+
+The duplication exception for the three dependency controls names their exact
+tests: each independently launches a fresh interpreter through the same
+installed command boundary and retains a distinct script and diagnostic. The
+existing observer-veto exception moves with capture into its neutral module. No
+duplication threshold or unrelated exception changes.

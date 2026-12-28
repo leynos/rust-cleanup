@@ -1,0 +1,247 @@
+{
+  "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+  "failure_cli_scope": "Real private filesystem retirement permission refusal, then actual publish CLI against the incomplete packet. Synthetic archive and source fixture are not an installed wheel, native Cargo or authenticated Git qualification. No mocked remover or successful completion substitution.",
+  "focused": {
+    "log_sha256": "3ee1a89536401075b669fac78830f87e19ac837be8e0b0ebb0c981c881966c53",
+    "passed": 196,
+    "snapshots": 2
+  },
+  "full_test": {
+    "passed": 4059,
+    "seconds": 124.19,
+    "skipped": 810,
+    "snapshots": 12
+  },
+  "gated_tree": "46f0bbeccbde79c59384f9f221b8d713ce7f5787",
+  "gates": {
+    "audit": 0,
+    "check-fmt": 0,
+    "fmt": 0,
+    "lint": 0,
+    "markdownlint": 0,
+    "nixie": 0,
+    "test": 0,
+    "typecheck": 0
+  },
+  "initial_gate_findings": [
+    "Direct MIB re-export repaired without value change.",
+    "Observer-veto duplication exception moved with neutral capture; three independent fresh-interpreter invocation sites explicitly documented."
+  ],
+  "kind": "host-free installed harness dependency and failure qualification",
+  "limits": [
+    "Finite generated budget, UTF-8 and JUnit contracts; no exhaustive proof or arbitrary plugin allocation guarantee.",
+    "No production runtime changes.",
+    "Fresh hosted native repeat and current assessments remain separate requirements."
+  ],
+  "mutation_controls": {
+    "controls": [
+      {
+        "control": "missing-provenance",
+        "exit": 1,
+        "log_sha256": "e01969b6da8ffecdaf2c6378ae59527d49deab1adaa2fa4194246ce9098c69bb",
+        "mutated_sha256": "421f68e762aec7de803796862433a530459c6e111bfadf16de4b644d0df7fee2",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+        "test": "tests/test_installed_native_commands.py::test_present_but_wrong_mount_provenance_is_not_redundant"
+      },
+      {
+        "control": "wrong-runtime",
+        "exit": 1,
+        "log_sha256": "70a214c2aabae6e1cdb6f2401b32ae66e402d49b918e97d72fe50a0b3ae6ec14",
+        "mutated_sha256": "84775884a4d61d50f7551fc34d910b7ea00a77d86710c95dbccc6a148297c5f6",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "11805456c820931c8a670d2e68b19089b1ea2a3c13008cb2a46b2941c69a5b54",
+        "test": "tests/test_installed_lane_subject.py::test_wrong_runtime_refuses_before_the_installed_probe"
+      },
+      {
+        "control": "dropped-result",
+        "exit": 1,
+        "log_sha256": "9879c1357aff88685aa009b32b8e8774cb65a50d241646e0c1913c92c7d134ec",
+        "mutated_sha256": "35fe9e66313a38e3c72a67ff9f844f3cfcaee65b0dc299fc2be818d13113e131",
+        "required_message": "missing actual terminal was accepted",
+        "source_sha256": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+        "test": "tests/test_installed_lane_run.py::test_dropped_actual_result_control_cannot_accept_its_input"
+      },
+      {
+        "control": "environment-overlay",
+        "exit": 1,
+        "log_sha256": "a54b5a555d64307f641279c35902502f95ac2eb50caa16d930faae8f825ec988",
+        "mutated_sha256": "cd63d217c3a1d90383c2d6646b5e683a69f42112c5856d55b2118e2c6badebb2",
+        "required_message": "an unselected parent value crossed the child boundary",
+        "source_sha256": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",
+        "test": "tests/test_installed_lane_output.py::test_parent_environment_does_not_reach_the_catalogued_child"
+      },
+      {
+        "control": "exact-command-sequence",
+        "exit": 1,
+        "log_sha256": "5bb9cf27404131dd29b26780f505907f08d3d55e378d5990e655c90f9d33eba4",
+        "mutated_sha256": "8efcc736bbe3d3a2e32bd9f3e0d2ab17c40c401e3c0430990b8484c76b3785a5",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+        "test": "tests/test_installed_native_commands.py::test_native_command_and_program_records_are_required[sequence]"
+      },
+      {
+        "control": "intermediate-capture",
+        "exit": 1,
+        "log_sha256": "0dbd3bc63049e2d12a29cc170d2697529fdd0e27e14921c63a8294db0662e623",
+        "mutated_sha256": "5f73dd2b78efe53d976dca0a64075b40aec376aee6f03a3e77e435d82f93867c",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",
+        "test": "tests/test_installed_capture.py::test_intermediate_capture_refuses_real_child_overflow[stdout]"
+      },
+      {
+        "control": "junit-disk-limit",
+        "exit": 1,
+        "log_sha256": "10b6cec26ffeacd23e85c76697537455e6cdb80bada81d198c8755d30fd1c865",
+        "mutated_sha256": "8dfbf07cfaff984b89463b63443bf1c4e7ce96bf6a207c1c1b8336ee9cd94cdf",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "51d9268b3d3952a9e4cfe00ec90a278161a65b7821468d172e2b6208cd546437",
+        "test": "tests/test_installed_junit.py::test_writer_refuses_before_crossing_its_exact_disk_boundary"
+      },
+      {
+        "control": "split-utf8",
+        "exit": 1,
+        "log_sha256": "2377483944740801880e0a1c68db879141d8faf2e09da32689dc5b5f79bd0d7e",
+        "mutated_sha256": "303568491c8aa01f69bfd7411a00b43c4ca88799d6e00d995ddc899977593680",
+        "required_message": "UnicodeDecodeError",
+        "source_sha256": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+        "test": "tests/test_installed_bound_properties.py::test_valid_utf8_reassembles_across_generated_byte_boundaries"
+      },
+      {
+        "control": "wheel-layer",
+        "exit": 1,
+        "log_sha256": "922f5386ca626cbc17310fc00fcef35faa7b86cd1429f35d7b555155217ad9a4",
+        "mutated_sha256": "190bdccc23e0dada831bd27d48aa6fc887b49021e6a025749afe84ea41f413f3",
+        "required_message": "base wheel imported qualification lane",
+        "source_sha256": "c4ee60d1f75b14d739e721de6f046d97097be6a8914101ed578be5f328a74c97",
+        "test": "tests/test_installed_dependencies.py::test_base_wheel_command_does_not_import_qualification_modules"
+      },
+      {
+        "control": "validator-layer",
+        "exit": 1,
+        "log_sha256": "f2ce0cb5790ff9fd33baed77cdd3d56e4b00813c1ed0b9830dd171a0a42b8dbd",
+        "mutated_sha256": "2d87ab7851ef7369b0812fecff355c122acaa00baee719e6febf20600c2491dc",
+        "required_message": "validator imported the execution test",
+        "source_sha256": "52d3b8843a9a9285b56d8530f793840049e96af78657e8140e6014862fd4cb91",
+        "test": "tests/test_installed_dependencies.py::test_programme_validation_does_not_import_the_execution_test"
+      },
+      {
+        "control": "setup-threshold",
+        "exit": 1,
+        "log_sha256": "c94442a55074a26a282a4770e661fa7f4472a90458d43d0052b4e6c23ae25fbf",
+        "mutated_sha256": "8b29078ea1fe20e350ec012e1fad1ccd52386e79ccd3de2fc7fe10a6ff55ea0e",
+        "required_message": "generated setup threshold changed",
+        "source_sha256": "ef509bdc5182318f3de4157ad7f15e2df2d51ba65f862a1d662c41140eb41379",
+        "test": "tests/test_installed_bound_properties.py::test_budget_threshold_and_time_origin_are_independent"
+      },
+      {
+        "control": "invalid-utf8",
+        "exit": 1,
+        "log_sha256": "84625197eb0bacf1108ffb95a255fff20346103e5725c4dddd7672c8d3218809",
+        "mutated_sha256": "1138d911f504f688d6ac6fbb9dba3d7a549875a77ef22c68b69cb39f2ddd9d33",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+        "test": "tests/test_installed_bound_properties.py::test_generated_stray_continuation_is_never_accepted"
+      },
+      {
+        "control": "unfinished-utf8",
+        "exit": 1,
+        "log_sha256": "22d0faf6b46033c150907f488f88a83157ed5c627355499b9c7a7ca5ecb2a875",
+        "mutated_sha256": "c1b4ee29b27265e1c29ef61e10eccca9364e66502ca2157296d8df58acb91da9",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+        "test": "tests/test_installed_bound_properties.py::test_generated_incomplete_codepoint_requires_finalization"
+      },
+      {
+        "control": "xml-charge",
+        "exit": 1,
+        "log_sha256": "dc9f602d9c6d05c57c08db080a42bd11b85e61a25512c74b3c351f60774ea0d1",
+        "mutated_sha256": "daf698dc5dae50f69902536e319aefff8b4cf5c9df1f9cb382bcbfcce9ea5799",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_text_charge_matches_independent_xml_escaping"
+      },
+      {
+        "control": "xml-depth",
+        "exit": 1,
+        "log_sha256": "694818e18f634423d64ba382b6c080326b531c6c194ec9aea3155bded1c9c2e0",
+        "mutated_sha256": "0ba290edffb5c2cb74775fbff58caddab3ee3c9a1e7984c586cfcb7c125ccfc9",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_depth_has_a_named_independent_boundary"
+      },
+      {
+        "control": "xml-fields",
+        "exit": 1,
+        "log_sha256": "1a5b5e5773e747eec93f2dfc1aae2623e9ee5423415d2ba1827f8d8960a520e6",
+        "mutated_sha256": "ccd5a15be2056f28ba322db969b4dd2fb6922713531fd6b875096bf7fb648d2a",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_container_and_total_field_limits_are_independent"
+      },
+      {
+        "control": "xml-width",
+        "exit": 1,
+        "log_sha256": "189bb125d85d08899ddba12eeb60c955466db422607826eade7f64152e9c6641",
+        "mutated_sha256": "336d5682cb892b368b8ce226abf35f2ed6da16580abc4616a859fc6af73e2546",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_container_and_total_field_limits_are_independent"
+      }
+    ],
+    "native_commands": 0
+  },
+  "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+  "source_sha256": {
+    "tests/installed_capture.py": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",
+    "tests/installed_contract.py": "5924e9095ee80dd355e9e7ad907b3866e02996794ccfb6b869953ced69a4d9fa",
+    "tests/installed_junit_budget.py": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+    "tests/installed_lane_admission.py": "ef509bdc5182318f3de4157ad7f15e2df2d51ba65f862a1d662c41140eb41379",
+    "tests/installed_lane_bundle.py": "3ff97cf64b6f0e58e5397c43d7d31a947a4cd9da45ae2bef88bec98a70d1b4a4",
+    "tests/installed_lane_evidence.py": "f7eb3b4404c47a615ff477d33e4d8e6d8e9ec19cf4b5cc0a769de6b8e70c4822",
+    "tests/installed_lane_failure.py": "2201cfd2c85256673cdfecd01220af21fba2c285117afedb34ce4f5914c7158f",
+    "tests/installed_lane_inputs.py": "b819a9bf6dfb8b81f661e2f4fb39b7a2486e4ee65288567b7356fb5383c4c682",
+    "tests/installed_lane_junit.py": "51d9268b3d3952a9e4cfe00ec90a278161a65b7821468d172e2b6208cd546437",
+    "tests/installed_lane_output.py": "967f8bf4a61c3e529e350d3321c22ed5d6af49880a651157e0cf6ad4019e64d2",
+    "tests/installed_lane_protocol.py": "b4b9879bf5b7765b902d353d6fabe224f0dd9e89d676b6119fd9aa5456a8bf04",
+    "tests/installed_lane_results.py": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+    "tests/installed_lane_run.py": "59ba712795317280be634f729bba26635eb86e0c2c8bcd8eb302f64dca006358",
+    "tests/installed_lane_subject.py": "11805456c820931c8a670d2e68b19089b1ea2a3c13008cb2a46b2941c69a5b54",
+    "tests/installed_native_commands.py": "52d3b8843a9a9285b56d8530f793840049e96af78657e8140e6014862fd4cb91",
+    "tests/installed_native_provenance.py": "191674ac026b2792c163d02aeea798a5d71ed907ea1fc155a49d8510d36ec7c3",
+    "tests/installed_native_versions.py": "34ea79a29fe5f8eeba48ca2c38756b651fb5b3e2bcfbb1e67c6ef26fa39fb13a",
+    "tests/installed_qualification.py": "6c2f53f77556a71cc8f24049e07cdd5697ffacc713731cd87212b5bc8dd2f294",
+    "tests/installed_retirement_fixture.py": "1918a6f4b5f621d712cf623065d43d288ecb209e729182a93a6864efff853544",
+    "tests/installed_stream.py": "78021b728addf49d55bb8a64ffd5f0a03afab9a769bef697bece6149d9f241d5",
+    "tests/installed_stubs.py": "6b4f4109a088b0bd27f90abbd5d62376ef936e2e5298695f4315e12f0a3cdae0",
+    "tests/installed_support.py": "db6fe2414ff4bef1eb18d89f7f1e02f2e58dd1af1fd6a0ef298c6d280c0ef943",
+    "tests/installed_utf8.py": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+    "tests/installed_wheel.py": "c4ee60d1f75b14d739e721de6f046d97097be6a8914101ed578be5f328a74c97",
+    "tests/test_installed_bound_properties.py": "fc446d3668a672ef54bc3ea5afbd1f060d2de6c1369ea1e42f97e36089cd1e2c",
+    "tests/test_installed_capture.py": "f7c170ff83082d8e1b563048294347a856076dfc56d004d48ed4b1e7f9dc8c2d",
+    "tests/test_installed_cargo_cleanup.py": "87aeb59e8ac3ae54623170e9276a9ca41360b479cb2f5abd306c92258c998595",
+    "tests/test_installed_cargo_evidence.py": "db55ebc35f548917bad76a6ce4411b8d0ddb95b45c809a54a3b6894522773b77",
+    "tests/test_installed_cargo_port.py": "3d943abedd8fa105883a38997de00f46f71a054ad928a8e29056c7176cff2fd3",
+    "tests/test_installed_commands.py": "eb1863298aa5395a82cce7c0ba3f1062bce786db8a142ccb582f48f4da33bea4",
+    "tests/test_installed_contracts.py": "bcfc2633b935f19341e7d36a5e338f7ef9bbf1506ada7ab7c89ae45b3e8743ca",
+    "tests/test_installed_corpus.py": "d97c5799be1e3cdaa722bf23fe11656462e6ad4046aae6480e464bc4902c90d9",
+    "tests/test_installed_corpus_support.py": "016a0f1a805d52081a6657f4aef8c85022400b2657fe67dbeae6277427b19a57",
+    "tests/test_installed_dependencies.py": "ea5d53649461dd599e7855e79d9b3044b6fba0127428a53166553a01d92c66df",
+    "tests/test_installed_files.py": "fc611fabd8ab132752bcdb869852f87c927b25b4b17294718e11f1ea1eb83e8c",
+    "tests/test_installed_junit.py": "06bbd15464985936f5c962f6221e55f43d26c91782b1c8df4ec6a1c5e648fe0f",
+    "tests/test_installed_lane_admission.py": "42c522f595cb3803fcea0e3dcb3dddac847d1ffda8c5f663a79f874cc08fe723",
+    "tests/test_installed_lane_bundle.py": "f4e3b1efc0e5e73477bbe97ba0685c35ec98ce3e20b5fb5c070820b4ba891eed",
+    "tests/test_installed_lane_inputs.py": "a78b17f1f0b19064e7aad005c6a7288a13ac08db52b077f60c3a3b2f7b13a85e",
+    "tests/test_installed_lane_output.py": "1003648c37f68afa78a3263382c4336db4e2b71ad59e4bd3f2df5c47944d6508",
+    "tests/test_installed_lane_results.py": "9db3bb8cef5967b0e823119ea4f6dbf55d13c09b11dd216bc04ca233c89c6ad7",
+    "tests/test_installed_lane_run.py": "8e2bd176634ef3a97c5dd74d2696b3b6e8fe85725351daad3da4e963e09ae36f",
+    "tests/test_installed_lane_subject.py": "2091c1cd7f836c45f61d189be6f74dc75bf2f79c7ac5d94d7904798c7b9ebb80",
+    "tests/test_installed_lane_trigger.py": "a95d5df16c1cb8488efe9920aaadcb6b2757ee22048e2e48f12cd0c451ca222d",
+    "tests/test_installed_launchers.py": "c965945d5d8933c705f07ee826ef2c73a444cb1d4b7d061c9c8ed93042de24cc",
+    "tests/test_installed_native_commands.py": "2844722506fed15b285745a4fefddd8e0ee793981e282b769ff45f077eda709c",
+    "tests/test_installed_native_provenance.py": "1b0128047cdbb4111c04112b3eab5ddb7e37b4fa781205dbf661d6da04cf33fa",
+    "tests/test_installed_qualification_cli.py": "7cbbea4d0aa597a942ba6f131259686a85d4db77ac440f74fad84fe6d073cfbf",
+    "tests/test_installed_recovery.py": "56da9a320591f59e70f54d23070cc4d3877e9cbe4d19f525ddd55b8ad13d2ebb",
+    "tests/test_installed_recovery_controls.py": "4c4c4f1e8ed5b4fe7ad97badfb2f56d8ff9f9f46b194a444c95c0d7fe0346abd"
+  }
+}

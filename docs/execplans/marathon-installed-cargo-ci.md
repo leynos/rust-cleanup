@@ -756,3 +756,28 @@ execute M1u immediately. Run focused source tests, directed mutations, ordered
 full gates and a fresh actual hosted native readback. Renew affected current
 assessments and all pre-merge rows. Keep receipts and checklist bound to their
 actual heads; formal review and stack handoff remain open lifecycle work.
+
+M1u implementation now extracts those neutral foundations without a production
+runtime change. Four fresh-interpreter dependency checks and read-only survey
+checks pass. Four actual CLI scenarios cover survey/run/publish host refusal
+and a real permission-denied retirement followed by actual publish refusal. The
+latter uses a private synthetic archive, never a native qualification
+substitute. Seven finite properties cover budget translations, valid/invalid/
+incomplete UTF-8 and independent JUnit text, depth and field limits.
+
+The final focused selection passes196 cases and two snapshots. Seventeen
+planted defects fail their intended tests; exact source bytes are restored
+after each run. The initial retirement BDD run exposed a runtime annotation
+import in the test and was corrected before acceptance. Whole-project gates,
+fresh installed repeat, current assessments and lifecycle handoff remain open.
+
+M1u all eight ordered gates now pass at tree
+`46f0bbeccbde79c59384f9f221b8d713ce7f5787`:4059 tests,810 explicit skips and
+twelve snapshots, with clear staged CodeScene. Source, workflow, build and lock
+inputs were compared byte-for-byte with that tree before this receipt update.
+The [source receipt](../design/installed-neutral-boundaries-2026-12-28.md)
+records all seventeen restored controls and the actual failure-CLI boundary.
+Initial gate rounds caught a direct constant re-export and moved duplication
+exception locations; both are corrected without runtime or threshold changes.
+Publish this milestone after renewed documentation gates, then qualify its
+actual installed wheel on the isolated hosted runner.

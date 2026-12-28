@@ -17,15 +17,15 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
-from cuprum import ExecutionContext, Program, ProgramCatalogue, ProjectSettings, sh
+from cuprum import ExecutionContext, sh
+from installed_capture import CATALOGUE, ENV, captured
+from installed_contract import require
 
 if typ.TYPE_CHECKING:
     from cuprum import CommandResult
 
 PRIVATE_MODE = 0o700
 REPO = Path(__file__).resolve().parents[1]
-ENV = Program("/usr/bin/env")
-CATALOGUE = ProgramCatalogue(projects=[ProjectSettings("wheel", (ENV,), (), ())])
 SYSTEM = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 PROBE = """
 import importlib.metadata as md
@@ -41,18 +41,6 @@ print(json.dumps(dict(
 """
 
 
-def require(condition: object, reason: str) -> None:
-    """Refuse an uncertain condition even under optimized Python.
-
-    Raises
-    ------
-    ValueError
-        If the check failed.
-    """
-    if not condition:
-        raise ValueError(reason)
-
-
 def checked(cwd: Path, environment: dict[str, str], *words: str) -> CommandResult:
     """Drop inherited overrides before the pinned probe or installed command.
 
@@ -64,10 +52,6 @@ def checked(cwd: Path, environment: dict[str, str], *words: str) -> CommandResul
     assignments = tuple(f"{k}={v}" for k, v in sorted(environment.items()))
     command = sh.make(ENV, catalogue=CATALOGUE)("-i", *assignments, *words)
     context = ExecutionContext(cwd=cwd, errors="strict")
-    # The output adapter already reuses this module's env/catalogue. Import
-    # after initialization to share its finite capture without a module cycle.
-    from installed_lane_output import captured
-
     result = captured(command, context)
     require(result.ok, f"exit {result.exit_code}: {(result.stderr or '')[-1600:]}")
     return result

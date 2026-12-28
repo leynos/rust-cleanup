@@ -19,7 +19,8 @@ import installed_lane_admission as admission
 import installed_lane_evidence as evidence
 import installed_lane_results as results
 import installed_lane_subject as subjects
-from cuprum import ExecutionContext, sh
+from cuprum import ExecutionContext
+from installed_capture import python_command
 from installed_lane_failure import record_failure
 from installed_lane_output import BoundedLog, logged, record
 from installed_lane_protocol import missing_terminal
@@ -45,7 +46,7 @@ def record_preflight(
         The leased evidence task; this phase launches no native command.
     """
     observed = admission.survey(ROOT, environment, source, clock=clock)
-    task = evidence.area(ROOT, source, observed["hosting"], clock=clock)
+    task = evidence.ensure_task(ROOT, source, observed["hosting"], clock=clock)
     require(
         not os.path.lexists(task / "preflight.json"),
         "preflight already recorded for this attempt",
@@ -98,7 +99,7 @@ def _pytest(
     base.mkdir(mode=0o700)
     require(not tuple(base.iterdir()), "pytest base is not empty")
     identity(base, private=True)
-    program = sh.make(subjects.PYTHON, catalogue=subjects.CATALOGUE)
+    program = python_command()
     command = program(
         "-m",
         "pytest",
@@ -177,7 +178,7 @@ def execute(
         Evidence awaiting publication and independent verification.
     """
     observed = admission.survey(ROOT, original, source, clock=clock)
-    task = evidence.area(ROOT, source, observed["hosting"], clock=clock)
+    task = evidence.ensure_task(ROOT, source, observed["hosting"], clock=clock)
     require(
         os.path.lexists(task / "preflight.json"), "pre-provision admission is missing"
     )
@@ -353,6 +354,6 @@ def publish(
         The packet. Incomplete evidence fails while retaining diagnostics.
     """
     hosting = admission._hosting(ROOT, environment, source)
-    task = evidence.area(ROOT, source, hosting, clock=clock)
+    task = evidence.ensure_task(ROOT, source, hosting, clock=clock)
     require(evidence.publish(task), "installed qualification packet is incomplete")
     return task / "publish"

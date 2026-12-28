@@ -78,7 +78,7 @@ def test_preparation_failure_preserves_stage_and_original_exception(
 
     monkeypatch.setattr(lane, "ROOT", tmp_path)
     monkeypatch.setattr(admission, "survey", lambda *args, **kwargs: {"hosting": {}})
-    monkeypatch.setattr(evidence, "area", lambda *args, **kwargs: task)
+    monkeypatch.setattr(evidence, "ensure_task", lambda *args, **kwargs: task)
     monkeypatch.setattr(subjects, "prepare", fail)
     with pytest.raises(type(error)) as caught:
         lane.execute("a" * 40, {})
@@ -158,7 +158,7 @@ def test_preflight_records_evidence_without_preparing_a_subject(
     area = mock.Mock(return_value=task)
     prepare = mock.Mock(side_effect=AssertionError("preflight prepared native subject"))
     monkeypatch.setattr(admission, "survey", survey)
-    monkeypatch.setattr(evidence, "area", area)
+    monkeypatch.setattr(evidence, "ensure_task", area)
     monkeypatch.setattr(subjects, "prepare", prepare)
     assert lane.record_preflight("a" * 40, {}, clock=clock) == task, (
         "wrong evidence task"
@@ -247,7 +247,7 @@ def test_evidence_lease_uses_the_injected_wall_clock(tmp_path: Path) -> None:
     root = tmp_path / "checkout"
     root.mkdir()
     hosting = {"run_id": "123", "attempt": "1"}
-    task = evidence.area(root, "a" * 40, hosting, clock=lambda: 1_800_000_000)
+    task = evidence.ensure_task(root, "a" * 40, hosting, clock=lambda: 1_800_000_000)
     first = (task / "scratch.toml").read_bytes()
     lease = tomllib.loads(first.decode())
     assert lease["created_at"] == "2027-01-15T08:00:00+00:00", (
@@ -255,7 +255,8 @@ def test_evidence_lease_uses_the_injected_wall_clock(tmp_path: Path) -> None:
     )
     assert lease["expires_at"] == "2027-01-17T08:00:00+00:00", "lease expiry changed"
     assert (
-        evidence.area(root, "a" * 40, hosting, clock=lambda: 1_900_000_000) == task
+        evidence.ensure_task(root, "a" * 40, hosting, clock=lambda: 1_900_000_000)
+        == task
     ), "attempt changed"
     assert (task / "scratch.toml").read_bytes() == first, (
         "rejoin silently renewed the lease"

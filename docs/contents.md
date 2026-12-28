@@ -68,6 +68,9 @@ engineering references.
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
   records the repaired runtime, source observations and installed acceptance.
 
+- [Installed neutral boundaries](design/installed-neutral-boundaries-2026-12-28.md)
+  records dependency, actual failure-CLI and finite contract controls.
+
 ## Engineering practice
 
 - [Refreshed producer companion acceptance](design/current-producer-custody-2026-12-28.md)

@@ -46,7 +46,7 @@ FILES = {
 OPTIONAL = {"failure.json": RECEIPT_LIMIT}
 
 
-def area(
+def ensure_task(
     root: Path,
     source: str,
     hosting: dict,

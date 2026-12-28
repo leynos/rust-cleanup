@@ -11,19 +11,12 @@ from pathlib import Path
 import cargo_witness_support as witness
 import installed_native_provenance as provenance
 from cargo_witness_profile import waits_for_a_profile
+from installed_native_versions import REVISIONS
 from installed_wheel import checked, require
 from test_installed_files import note
 
 if typ.TYPE_CHECKING:
     from installed_support import Case
-
-REVISIONS = {
-    "1.96.0": "30a34c682",
-    "1.97.1": "c980f4866",
-    "1.98.1": "797e8a9bc",
-    "1.99.1": "5f94df478",
-    "1.100.1": "3acc79c0c",
-}
 
 
 def digest(path: Path) -> str:

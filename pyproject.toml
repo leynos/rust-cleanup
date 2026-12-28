@@ -906,7 +906,7 @@ members = ["tests/test_installed_capture.py", "tests/test_installed_capture.py"]
 reason = "The same installed command invocation is the observation point in separate decoding, byte-overflow, stream and PID controls. The reported family spans adjacent test boundaries, so file members cover those call sites. Each keeps its own child and assertions; another invocation wrapper would obscure the existing command boundary. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/installed_lane_output.py", "tests/installed_lane_output.py"]
+members = ["tests/installed_capture.py", "tests/installed_capture.py"]
 reason = "Both streamed and captured commands must independently refuse Cuprum line observers before starting. Only that three-line admission check matches; extracting a guard-only pass-through adds no meaningful abstraction. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
 
 [[tool.duplication_gate.allow]]
@@ -916,3 +916,7 @@ reason = "Only imports and the type-checking block match. The pinned pytest fina
 [[tool.duplication_gate.allow]]
 members = ["tests/installed_lane_admission.py", "tests/test_installed_cargo_port.py"]
 reason = "The same three managed-helper names are deliberately refused before fixture preparation and again at the installed native command edge. Only that small membership check matches. Sharing it through the new controller would couple the established Cargo port back to its caller and remove an independent admission boundary. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_dependencies.py::test_programme_validation_does_not_import_the_execution_test", "tests/test_installed_dependencies.py::test_base_wheel_command_does_not_import_qualification_modules", "tests/test_installed_dependencies.py::test_subject_import_does_not_resolve_uv"]
+reason = "The three fresh-interpreter command invocations independently observe reversed wheel imports, validator imports and early programme resolution. Each retains its own executable script and distinct assertion; an invocation-only wrapper would hide the boundary without sharing policy. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."

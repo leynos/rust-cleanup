@@ -146,3 +146,13 @@ The qualification-only `installed_native_commands`, `installed_utf8`,
 command protocols and bound intermediate capture and pinned pytest report
 production. They reuse the existing command deadline and outcome reporters,
 without adding a cleaner runtime dependency or a general process port.
+
+The neutral installed-test foundation is `installed_contract` (refusals and
+byte limits), `installed_stream` (bounded text) and `installed_capture`
+(catalogued isolated commands). Both the wheel verifier and lane use it; the
+wheel verifier imports no lane module. `installed_native_versions` owns the
+unchanged revision table shared by execution and validation.
+`test_installed_dependencies` checks these directions in fresh interpreters.
+`test_installed_qualification_cli` and its feature exercise actual CLI
+refusals, including real filesystem retirement failure followed by publication
+refusal. `test_installed_bound_properties` records finite generated contracts.

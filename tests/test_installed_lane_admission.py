@@ -70,6 +70,18 @@ def test_reported_host_identity_keeps_workflow_and_candidate_distinct(
     )
 
 
+def test_admission_survey_is_read_only(tmp_path: Path, hosted: dict[str, str]) -> None:
+    """The OS query does not acquire the writing phase's evidence namespace."""
+    before = {path.relative_to(tmp_path) for path in tmp_path.rglob("*")}
+    sidecar = tmp_path.with_name(tmp_path.name + ".scratch")
+    assert not sidecar.exists(), "fresh admission fixture has an evidence sidecar"
+    admission.survey(tmp_path, hosted, "a" * 40, clock=lambda: 2000)
+    assert {path.relative_to(tmp_path) for path in tmp_path.rglob("*")} == before, (
+        "admission wrote under the checkout"
+    )
+    assert not sidecar.exists(), "admission created evidence before record_preflight"
+
+
 @pytest.mark.parametrize(
     "name",
     [
