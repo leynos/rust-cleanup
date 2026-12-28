@@ -29,6 +29,11 @@ _ROOT_UNREADABLE = "unreadable"
 class ScanRootError(ValueError):
     """Raised when an explicitly requested scan root cannot be used."""
 
+    def __init__(self, message: str, *, is_missing: bool = False) -> None:
+        """Keep absence distinct from other errors without parsing path text."""
+        super().__init__(message)
+        self.is_missing = is_missing
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class SkippedRoot:
@@ -200,7 +205,7 @@ def _explicit_root(candidate: Path) -> Path:
         raise ScanRootError(msg) from error
     if reason == _ROOT_MISSING:
         msg = f"Path does not exist: {path}"
-        raise ScanRootError(msg)
+        raise ScanRootError(msg, is_missing=True)
     if reason == _ROOT_NOT_DIRECTORY:
         msg = f"Path is not a directory: {path}"
         raise ScanRootError(msg)

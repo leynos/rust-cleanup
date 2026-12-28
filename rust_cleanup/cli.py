@@ -149,7 +149,23 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
         The command's status for this invocation.
     """
     try:
-        explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+        return _dispatch_selection(args, events, correlation)
+    except ScanRootError as error:
+        _report_error(error)
+        _report_refused_roots(len(args.paths), error, events, correlation)
+        return 1
+
+
+def _dispatch_selection(args: CliArguments, events: EventPort, correlation: str) -> int:
+    """Validate paths before configuration and run the selected command.
+
+    Returns
+    -------
+    int
+        Command status. For example, an invalid configuration returns 2.
+    """
+    explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+    try:
         trusted = validate_explicit_roots(
             tuple(Path(path) for path in args.trust_output)
         )
@@ -223,6 +239,34 @@ def _trust_output_conflict(args: CliArguments) -> str | None:
     return None
 
 
+def _report_refused_roots(
+    requested: int, error: ScanRootError, events: EventPort, correlation: str
+) -> None:
+    """Report the first bad argument without inspecting any later arguments.
+
+    For example, one missing path among three withholds the other two.
+    """
+    absent = int(error.is_missing)
+    invalid = 1 - absent
+    events.emit(
+        "root_selection",
+        "finish",
+        correlation=correlation,
+        origin="cli",
+        outcome="failed",
+        requested_roots=requested,
+        roots=0,
+        absent_roots=absent,
+        invalid_roots=invalid,
+        withheld_roots=requested - 1,
+    )
+    print(
+        f"Scan roots origin=cli requested={requested} effective=0 "
+        f"absent={absent} invalid={invalid} withheld={requested - 1}",
+        file=sys.stderr,
+    )
+
+
 def _report_selection(
     selection: RootSelection, origin: str, events: EventPort, correlation: str
 ) -> None:
@@ -281,7 +325,7 @@ def _select_roots(
     except CleanupError as error:
         _report_error(error)
         return 2
-    except (ScanRootError, OSError, RuntimeError) as error:
+    except (OSError, RuntimeError) as error:
         _report_error(error)
         return 1
     return selection

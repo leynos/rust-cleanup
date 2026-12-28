@@ -21,7 +21,7 @@ OUTCOMES = frozenset(
 # ruff: ignore[split-static-string] - a word list reads better here.
 COUNTER_FIELDS = frozenset(
     "requested_roots absent_roots invalid_roots deduplicated_roots "
-    "scanned_roots failed_roots "
+    "scanned_roots failed_roots withheld_roots "
     "duration_ms scanned protected eligible deleted failed holdings "
     "filesystems unknown_activity unidentified omitted roots retry_rounds "
     "uncertain_inspections retried_processes unsettled_processes "
