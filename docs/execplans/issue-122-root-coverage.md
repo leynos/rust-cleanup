@@ -155,7 +155,7 @@ renewable marathon lease.
 - [x] 2026-12-28 02:29 UTC. Reproduced the two holding-root miscounts and
   the strict home inspection error on `d68eda15`. Added the two-root fallback
   control. Repaired selection and walk accounting and checked generated cases.
-- [ ] Rerun full M1 gates and installed acceptance from a clean checkpoint.
+- [x] Rerun full M1 gates and installed acceptance from a clean checkpoint.
       Record the full source commit, runtime tree, wheel digest and receipts.
 
 ## Surprises & discoveries
@@ -200,11 +200,9 @@ safety before deduplication and retain the repeated-home regression.
 
 ## Installed acceptance commands
 
-The previous receipt below identifies a runtime tree only. The full source
-commit for the corrected wheel is pending a fresh run. Use the following Bash
-template from a clean worktree. Set `evidence` to the absolute path of the
-leased evidence directory. Run each transient timer in isolation. Collect the
-two invocation records, root counts, target totals and unit states.
+Run from a clean worktree. Set `evidence` to the canonical absolute path of the
+leased evidence directory. A transient timer may unload automatically before
+teardown. Stop any remaining active unit and check both load states.
 
 ```bash
 set -eu
@@ -245,8 +243,17 @@ preview() (
     done
     grep '"operation": "invocation", "outcome": "completed"' "$log"
     grep -E 'Scan roots|"operation": "discovery"' "$log"
-    systemctl --user stop "$unit.timer"
-    systemctl --user show -p LoadState "$unit.timer" "$unit.service"
+    for suffix in timer service
+    do
+        name="$unit.$suffix"
+        if systemctl --user is-active --quiet "$name"
+        then
+            systemctl --user stop "$name"
+        fi
+        state=$(systemctl --user show -p LoadState --value "$name")
+        printf '%s %s\n' "$name" "$state"
+        test "$state" = not-found
+    done
     trap - EXIT
 )
 preview builtin
@@ -262,11 +269,12 @@ timers have unloaded. A timeout or missing record blocks qualification.
 
 ## Outcomes & retrospective
 
-On 28 December 2026 on ibara, the runtime Git tree
-`f656687252883c40db5b08d3bcb1ea2d48e1e948` (check with
+On 28 December 2026 on ibara, source commit
+`0f01a0c48211497a24598c1000163540a6a1a907` with runtime Git tree
+`c92587a8687a2e2270a19b7a52e9777fbf51b116` (check with
 `git rev-parse HEAD:rust_cleanup` after committing) produced wheel
 `rust_cleanup-0.1.0-py3-none-any.whl` with SHA-256
-`f5d6e0dd402ae9dd85f44e524c51b8dcf3083a3cfcdd303d160a47e9ab795ec0`. The command
+`90546af59a9732618151c08b023773471edc7a862b51447bb69631db348a24ef`. The command
 ran under CPython 3.14 with Cyclopts 5.10.0 and systemd 258.11-1.fc43. Use the
 wheel commands above, set a test-owned working directory and pass
 `--timer-property=AccuracySec=100ms`. Start the command via `/usr/bin/env -i`
@@ -275,15 +283,15 @@ XDG_RUNTIME_DIR each pointing to a separate new private directory. Put a
 project with `target/CACHEDIR.TAG` and `target/build.o` in each default.
 Redirect each unit's output and error to its own test log.
 
-- Built-in run `run_e2c010` requested, selected and scanned five roots, found
-  five targets, and completed in 41 ms.
+- Built-in run `run_58f251` requested, selected and scanned five roots, found
+  five targets, and completed in 45 ms.
 - With `[scan]` and `roots = ["~/scratch", "~/work"]` in the XDG configuration,
-  run `run_63a0fb` reported origin `config`, selected and scanned exactly two
-  roots, found two targets, and completed in 62 ms.
+  run `run_ccd6d6` reported origin `config`, selected and scanned exactly two
+  roots, found two targets, and completed in 33 ms.
 - Neither run reported missing, invalid, redundant or failed roots. Both
-  scheduled previews finished successfully. All five marker files remained.
-  After stopping each test timer, `systemctl --user show -p LoadState` reported
-  `not-found` for both services and both timers.
+  scheduled previews finished successfully. All ten fixture files remained.
+  After teardown, `systemctl --user show -p LoadState` reported `not-found` for
+  both services and both timers.
 
 These observations concern root scope only. The deletion control in
 `tests/test_root_coverage.py` separately removed a cold marked target while
@@ -318,3 +326,9 @@ CodeScene 1.0.67 found no new issues against `8710b3cb`. File checks also
 reproduced the base's existing complexity warnings in
 `rust_cleanup/discovery.py` and `tests/test_scan_root_properties.py`. The
 constants-only `tests/telemetry_vocabulary.py` had no score on either tree.
+
+Revision note, 28 December 2026. The corrected holding-directory accounting
+passed 2,029 tests with 542 skipped. The two installed previews above replace
+the earlier receipt. A first setup used a non-canonical output path that
+systemd rejected. A second run encountered a timer already collected at
+teardown. The final pair verified all four unloaded units explicitly.
