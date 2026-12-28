@@ -19,5 +19,7 @@ Status 3 signals unresolved pressure, including a lost usage reading. Existing
 target counts exclude groups. See the [users' guide](users-guide.md) for
 diagnostics and limits.
 
-Installed rebuild, concurrent writer and service acceptance are separate
-release gates. No publication or deployment is implied by this entry.
+The [installed recovery trials](design/installed-cargo-2026-12-28.md) passed on
+five Cargo versions on XFS with relatime. Concurrent writers and scheduled
+service acceptance remain separate release gates. This candidate has not been
+published or deployed.

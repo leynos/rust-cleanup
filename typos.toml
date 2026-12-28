@@ -31,6 +31,7 @@ extend-exclude = [
 locale = "en-gb"
 extend-ignore-re = [
     "(?m)^            \\(\"mold\", \"-run\", \"cargo\", \"build\", \"--target-dir\", \"/x\"\\),$",
+    "(?m)^          \"unit\": \"probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)\"$",
     "(?m)^    \"mold\",$",
     "(?m)^FORBIDDEN_SHORT = \"UPn\"$",
     "(?s)```.*?```",

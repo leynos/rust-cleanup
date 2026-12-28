@@ -1597,6 +1597,12 @@ feature, package dependency, or production configuration change.
 
 ### 11.9. Verification and acceptance gates
 
+The [installed recovery record](design/installed-cargo-2026-12-28.md) covers
+normal-mode cleanup and ordinary Cargo recovery on one measured mount. It
+distinguishes the 1.99.1 legacy layout from 1.100.1 per-unit output. This
+evidence does not qualify concurrent writers or justify removing build script
+run units.
+
 The [JSON contract cases](design/combined-sweep-cases.json) fix TTL limit
 rules, exact age boundaries, name parsing, descendant suppression, and recovery
 outcomes. Their consistency has been checked independently; they are proposed

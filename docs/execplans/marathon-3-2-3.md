@@ -718,8 +718,8 @@ deletion set and eligible layouts are unchanged.
 - [x] Surveyed predecessor fixtures, host, package workflow and pinned
       reference.
 - [x] M1 verified package isolation and red controls.
-- [ ] M2 reproduced the reference and qualified the installed corpus.
-- [ ] M3 qualified all 15 real Cargo recovery combinations and both
+- [x] M2 reproduced the reference and qualified the installed corpus.
+- [x] M3 qualified all 15 real Cargo recovery combinations and both
       check-only controls.
 - [ ] M4 reviewed regression, resource, teardown and release receipts.
 
@@ -749,8 +749,12 @@ the same complete, correlated, successful, non-preview group spans in both
 installed lanes. Keep the real Cargo filesystem oracle independent of corpus
 counts. Re-run both lanes whenever the runtime or harness changes.
 
-Pending final candidate qualification. No exception to the build-script
-run-unit veto, admission, whole-target semantics or matched-layout ownership is
-required. If a real command prunes an unaccounted path, stop the destructive
-lane, retain only its owned failure tree and bounded receipts, and repair the
-earliest applicable predecessor.
+On `302026a687a01f533eab615edf5995c68c97ac5d`, the installed identity, 46
+reference checks, 18 installed corpus trials and all 17 installed recovery
+cases passed. The [record](../design/installed-cargo-2026-12-28.md) includes
+teardown and the comparator limitations. M4 remains open until the separate
+source regressions and final integrated checks are reconciled. No exception to
+the build-script run-unit veto, admission, whole-target semantics or
+matched-layout ownership is required. If a real command prunes an unaccounted
+path, stop the destructive lane, retain only its owned failure tree and bounded
+receipts, and repair the earliest applicable predecessor.

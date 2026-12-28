@@ -1286,6 +1286,11 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 
 ## Qualifying the installed command
 
+The [installed recovery record](design/installed-cargo-2026-12-28.md) pins a
+normal-mode run on XFS with relatime. Recheck the runtime and test trees before
+carrying evidence across a merge. A changed guard, dispatcher or command
+harness requires another installed run.
+
 The installed acceptance tests use a private directory named
 `build/installed-acceptance.*` inside a clean worktree. Build one wheel in its
 `wheels/` directory and install that wheel in a fresh Python 3.14 `.venv`
