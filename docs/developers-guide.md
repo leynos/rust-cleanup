@@ -55,7 +55,10 @@ lease launcher's exec out of the test process
 keyword expansion into `CleanupRun` (`dry_run`, `state_store`, `file_identity`,
 `active_build_detector`, `usage_getter`, `identity_getter`, `events`,
 `correlation`). These are runtime entry points and typed-dictionary keys;
-removing them changes test behaviour. Other test helpers remain checked.
+removing them changes test behaviour. Methods decorated with `@rule` or
+`@initialize` are also excepted, because Hypothesis calls them by way of those
+decorators; an undecorated unused method beside them is still reported. Other
+test helpers remain checked.
 
 Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
@@ -405,6 +408,49 @@ the code, and `tests/test_combined_design.py` when the proposed policy file or
 design §11 does, so change them together. `tests/test_combined_properties.py`
 holds the rules over generated inputs.
 
+### Selection and pressure properties
+
+`tests/pressure_strategies.py` draws configurations through `load_config`, and
+readings and ages on and beside each boundary. `tests/planner_doubles.py`
+builds the production `Planner` and `Reclaimer` over in-memory ports. Use both
+for a property over pressure, ordering or reclamation. Its `MemorySweep` takes
+every other port answer from a `planner_doubles.Host`, whose defaults are the
+unremarkable ones; a property that needs a lock, build or filesystem answer to
+vary should inject its own port there, by passing a `Host` that holds it.
+
+In `pressure_strategies`, `configs()` draws a configuration as the loader
+builds it, and is the one a property should use. `thresholds()` draws the
+numbers behind it, the pressure and critical entry, exit and cutoff, for a
+caller that builds the configuration another way.
+
+### Histories of the sweep
+
+`tests/history_world.py` runs the real planner and reclaimer over facts that
+change during and between sweeps, and checks each removal at the instant it is
+made. `tests/history_rules.py` predicts each sweep's outcome from the design
+alone, so keep it free of production functions and reason constants. Both
+properties fail if a class in their `FLOOR` is never reached. A changed floor,
+strategy or round limit means measuring again, as each module's docstring says.
+
+`tests/history_facts.py` holds their plain data. `Facts` is everything a port
+can be asked about one target, a `Script` is what one sweep is told (readings,
+interruptions and whether it is a dry run), and a `Record` is what the ports
+saw the sweep do. `history_world` answers the ports from the facts through a
+`Host`.
+
+`tests/history_strategies.py` draws them: `target_facts`, `readings`,
+`interruptions` and `scripts`, with `CHANGES` for one change to a fact. Its
+`configs()` gives the default configuration or one built in memory, with
+`policy`, from `pressure_strategies.thresholds()`, so that a history reads no
+file; `described` shows such a configuration in a failing history.
+
+Build each round's settings with `history_strategies.round_settings`. It turns
+off `derandomize`, which Hypothesis's CI profile sets and which would make
+every round the same draw. A failure in CI prints a `@reproduce_failure` line:
+put it on `each_sweep_satisfies_both_judges` for a single sweep, or on the
+`_Reporting` class in `reach` for a history. A class never reached prints no
+such line.
+
 ### Witnessing Cargo's profile locks
 
 `CERTIFIED_LOCKS` rests on real Cargo. `docs/design/cargo-lock-matrix.json`
@@ -495,6 +541,12 @@ changing it:
   rule covers labels: `outcome`, `mode`, and `dry_run` are exported because
   they are already validated vocabularies, and a path, a mount point, or a
   correlation token must never become one.
+- Change `tests/telemetry_vocabulary.py` together with that vocabulary. It is
+  the copy that the property tests draw from and compare with, written out so
+  that a mistake in production cannot also change what they expect.
+  `test_the_vocabulary_is_the_documented_one` fails when the two differ.
+- `render_statsd_lines` writes each accepted value in full, as the shortest
+  decimal that reads back to it, without an exponent; negative zero is `0`.
 - `statsd_lines.render_statsd_lines` is the single place a record becomes a
   series. It is pure, so the test suite pins names, values, and label sets
   without a socket. `metrics.StatsdEventSink` only encodes and applies the

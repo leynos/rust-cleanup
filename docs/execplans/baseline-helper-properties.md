@@ -24,7 +24,7 @@ dependency changes or new host abstraction.
   Pass the chosen ports into the same run as the parsed configuration, events
   and correlation. Test both injected and default calls. Passing a usage getter
   into the old command must fail before the repair.
-- [ ] Run the CLI and generated helper tests, then formatting, types,
+- [x] Run the CLI and generated helper tests, then formatting, types,
   lint, tests, audit, Markdown and Nixie. Inspect the CodeScene delta.
 
 ## Decision log and recovery
@@ -40,3 +40,9 @@ Report any unsupported host checks separately.
 The old entry point failed all three leftover cases with the new usage
 argument. The repaired focused suite passed 49 tests with one host skip. A
 separate regression checks injection followed by a default command.
+
+The initial repair passed 1,988 tests with 542 skipped. Hosted validation then
+reported ten spelling errors in untouched identifiers and titles. The
+spelling-only prerequisite in #128 reproduced those errors on main with the
+pinned offline dictionary. Integrate that prerequisite and main's generated
+sweeps, and repeat the full gates before retargeting this branch.

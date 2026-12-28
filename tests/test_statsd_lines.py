@@ -11,7 +11,7 @@ import math
 import typing as typ
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from rust_cleanup.observability import COUNTER_FIELDS, MODES, OPERATIONS, OUTCOMES
@@ -279,6 +279,28 @@ def test_a_value_is_written_as_the_record_carries_it(
 
 
 @pytest.mark.parametrize(
+    ("value", "rendered"),
+    [
+        pytest.param(1.2345678e-05, "0.000012345678", id="many-digits"),
+        pytest.param(1e-07, "0.0000001", id="below-six-decimals"),
+        pytest.param(-0.0, "0", id="negative-zero"),
+    ],
+)
+def test_a_tiny_value_keeps_every_digit(value: float, rendered: str) -> None:
+    """A value ``repr`` writes with an exponent loses no digit when expanded.
+
+    The emitter rounds to three places, so only a record handed straight to the
+    renderer can carry such a value. Negative zero passes the lower bound and
+    must not be sent with a sign.
+    """
+    (line,) = _duration_lines(value)
+
+    assert _metric(line) == f"rust_cleanup.sweep.duration:{rendered}|ms", (
+        f"{value!r} was not written in full"
+    )
+
+
+@pytest.mark.parametrize(
     ("flag", "tagged"),
     [pytest.param(False, "false", id="false"), pytest.param(True, "true", id="true")],
 )
@@ -303,6 +325,8 @@ def test_the_dry_run_flag_is_written_as_its_boolean_value(
     )
 
 
+@example(10**12)
+@example(10**12 + 1)
 @given(st.integers())
 def test_render_never_emits_a_negative_or_oversized_counter(value: int) -> None:
     """Any integer outside the vocabulary bound is dropped, never written.

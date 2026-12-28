@@ -149,7 +149,7 @@ and behavioural checks required inside later implementation tasks.
     input domains and special timestamps; use `diffbehavior` for subsequent
     qualified pure refactors. Record unsupported or inconclusive searches as
     gaps with an explicit generated-test fallback, never as proofs.
-- [ ] 1.3.3. Strengthen existing Hypothesis selection and pressure properties
+- [x] 1.3.3. Strengthen existing Hypothesis selection and pressure properties
   with semantic invariants and the domains they currently omit.
 
   - Requires 1.3.1.
@@ -162,7 +162,7 @@ and behavioural checks required inside later implementation tasks.
     deterministic ties, eligibility, and isolation. Extend root properties
     with deeper canonical trees, idempotence, and first-declared survivor order
     instead of duplicating the existing outermost-set property.
-- [ ] 1.3.4. Add lightweight generated properties for existing configuration,
+- [x] 1.3.4. Add lightweight generated properties for existing configuration,
   state-decoding, and telemetry validation boundaries lacking broad coverage.
 
   - Requires 1.3.1.
@@ -174,7 +174,7 @@ and behavioural checks required inside later implementation tasks.
     field/value combinations exercise telemetry vocabulary, numeric bounds,
     booleans, non-finite values, and structured-payload rejection. Use independent
     or metamorphic assertions and preserve named examples and real I/O checks.
-- [ ] 1.3.5. Generate bounded histories against the existing whole-target
+- [x] 1.3.5. Generate bounded histories against the existing whole-target
   planner and reclaimer through their injected adapters.
 
   - Requires 1.3.3 and 1.3.4.
