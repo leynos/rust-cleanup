@@ -17,7 +17,7 @@ successor must reconcile the generated inventory separately.
 ## Progress
 
 - [x] Freeze the current producer and reproduce the CodeScene findings.
-- [ ] Commit this planning checkpoint after documentation gates.
+- [x] Commit this planning checkpoint after documentation gates (`b0302a9b`).
 - [ ] Challenge the bounded refactor and preserve independent oracle semantics.
 - [ ] M1. Refactor and qualify all five affected test modules.
 - [ ] Reconcile the exact PR head, assessments, CI and formal review.
@@ -78,11 +78,47 @@ structurally and retain exact TOML text. Count comparisons and require every
 selected wrapper to run. Seed one changed result to prove the comparator
 rejects it.
 
-Run the five original property modules, their named examples and coverage-floor
+Run the four original property suites, their named examples and coverage-floor
 checks before and after refactoring. Their Hypothesis strategy bounds and event
 vocabulary remain unchanged. Preserve shrunk counterexamples as named tests if
 one exposes a real semantic difference. A timeout, empty comparison count or
 unexecuted path is blocked evidence, not a proof.
+
+### Plan revision 2: independent challenge
+
+CodeRabbit response `8151035970` examined the frozen files and requested these
+qualification refinements. This is planning scrutiny, not implementation
+acceptance. Include the shared consumer `test_sweep_interruptions.py` before
+and after: preserve its eight rounds of 200 examples and the history suite's 18
+rounds of 50 histories with 20 steps.
+
+Compare read-only rule wrappers `_lease_reason`, `_at_planning`,
+`_before_removal`, `_observed`, `_account`, `predict`, `judge`, `_late_class`
+and `classes` on identical inputs. Compare `_plan`, `_attempt` and `_carry_out`
+on separately copied outcomes, including return values, entire resulting state
+and exceptions. Classification methods `_history_classes` and `_latch_classes`
+need separate copies of `first_seen`, `kept` and `unread`; preserve the unread
+pop/update even after an unavailable first reading.
+
+Record comparisons per wrapper and meaningful branch. Include malformed copied
+accounting records with changed removals, failures, duplicates and counters.
+Plant changed results through the actual comparison path for each distinct
+result shape. Keep these bounded observations separate from the original
+assertions and coverage floors.
+
+Check reason precedence, unavailable readings, strict watermark equality,
+rereads after successful and failed attempts, protected targets without
+rereads, normal mode, remaining order, saved mode and dry runs. Compare labels
+on the same recorded observations, including failed first readings and rereads,
+recovery after failure and recovery with candidates remaining.
+
+Capture configuration settings before `_assemble`, preserving exact TOML and
+table order for all four sources. Capture root declarations, canonical names
+and selections without another scan: retain order, multiplicity, containment,
+fixed points, explicit parity and both 100-example bounds. For isolation retain
+the joint-before-individual order, every `_Seen` field, three event labels,
+named example and 30-example bound. Differential agreement is bounded evidence;
+it does not establish a theorem over arbitrary filesystem histories.
 
 Keep all code files below 400 lines. Document extracted helpers in the
 developer guide and repository layout. Run staged CodeScene and every ordinary
