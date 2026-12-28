@@ -19,7 +19,7 @@ not enable defaults, change guards or deploy a managed service.
 ## Progress
 
 - [x] Inspect the current unmanaged port and pinned consumer harness/SDK.
-- [ ] Commit this planning checkpoint after documentation gates.
+- [x] Commit planning checkpoint `109ef3b4` after documentation gates.
 - [ ] Challenge admission, teardown, command confinement and non-vacuity.
 - [ ] M1. Implement and qualify the host-free managed command boundary.
 - [ ] M2. Qualify the installed wheel using actual managed native Cargo.
@@ -44,8 +44,9 @@ that alone cannot authorize native compiler work on Rohga. The installed
 production consumer is older and its legacy receipt remains a separate
 compatibility boundary. Do not change its configuration, wrappers or service.
 
-Investigate using the pinned private supervisor and existing SDK, with only its
-owned supervisor TOML selecting the real `/dev/guild` character device.
+The initial proposal investigated the pinned private supervisor and SDK, with
+only its owned supervisor TOML selecting `/dev/guild`. Revision 2 below blocks
+that route: acquiring a real token is insufficient without crash accounting.
 Preserve every other private path and unique unit name. Validate device
 identity and current healthy host admission before startup. The supervisor, not
 a status survey or a private FIFO, must acquire the actual host token for each
@@ -63,6 +64,68 @@ If this integration cannot establish real grant custody, document the concrete
 blocker and continue host-free work; do not run native Cargo.
 
 ## Proof sketch and review challenge
+
+### Revision 2: crash accounting and required plan repairs
+
+Independent response `8152154605` verified the plan/source pins and identified
+a host-wide accounting gap. At the consumer pin, closing the supervisor's
+device handle returns its balance while its compiler scopes can survive. Its
+restart barrier drains only its configured slice before reopening the pool. It
+does not establish what an independent host consumer can admit meanwhile. A
+private supervisor connected to the host device is therefore blocked on the
+current evidence. Do not discover the failure with a host crash experiment.
+
+The qualification lead owns investigation of a safe bounded route. The
+Buildlimits and host maintainers own any accounting or deployed-consumer
+change. Alternatives and consequences are:
+
+- Use the already installed singleton and supported legacy convention for a
+  separately labelled serial native witness. This may establish ordinary
+  rebuild acceptance but cannot establish strict v1 custody. Inspect the actual
+  deployment, pins and grants first; do not assume compatibility.
+- Use a separately owned disposable host where the matched supervisor's
+  restart barrier governs every consumer. This could qualify strict native
+  custody without changing a production host, but requires suitable resources.
+- Prepare the normal qualified consumer/deployment path. Publication and
+  production rollout remain owner-controlled and are not authorized here.
+
+Prefer an existing supported admission route for bounded serial evidence and
+retain the strict native gap explicitly. Do not invent a nested broker, second
+handoff convention or token-survey substitute. A route change needs an explicit
+command/lease-chain review before execution; this is still planning, not an
+implemented managed port.
+
+Repair the remaining acceptance obligations before native work:
+
+- Keep the harness's stored FIFO holder distinct from any external device
+  configuration. Instrument construction, startup failure, cancellation, kill
+  and close; no refill, observation or unlink may reach the host device.
+  Revalidate kind and identity against the opened supervisor handle.
+- Specify Cargo, rustc/rustdoc wrappers, adapter, supervisor and the exact
+  neutral or explicitly legacy lease route. Bind producer and cleaner to one
+  private registry. Reject substitution, redirection and unleased fallback.
+- Pin provisioned rustup through `BUILD_LIMITS_RUSTUP`, disable installation,
+  select the exact toolchain and compare resolved rustdoc to the adjacent
+  certified binary. Test both required real versions.
+- Correlate each actual compilation with command, supervisor generation,
+  request, host grant, compiler scope and retirement. Record lease custody
+  separately. Initial and post-removal builds need real compile/grant
+  positives; a fresh no-change build may correctly acquire no new grant. Reject
+  missing, stale, duplicate or disconnected observations.
+- Use an independently surviving watchdog, owned unit identities, empty
+  scopes, retired descriptors and verified path retirement. A successful
+  `Harness.close()` return is insufficient. Preserve unknown state and stop.
+- Exclude a second qualification process with a session lock. Recheck the
+  existing 12 GiB/99 percent disk limits at case and cleaner boundaries.
+  Measure supervisor-launched workers separately from cumulative child RSS.
+- Bind the final clean candidate/runtime, wheel/scripts, imported consumer,
+  interpreters, adapters and actual supervisor configuration. Require named
+  admission-bypass, no-op-compiler, disconnected-receipt and disabled-removal
+  controls while retaining every original matrix assertion.
+
+These are qualification requirements, not permission to weaken the cleaner's
+invariants or broaden deployment. M1 host-free work and unrelated eligible
+roadmap slices can continue while the real native route is unresolved.
 
 For each compiler invocation, the launch follows an actual host token grant;
 that token remains accounted until the compiler scope and relevant work retire.
