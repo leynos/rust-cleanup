@@ -6,9 +6,11 @@ This module owns no traversal, lease protocol or filesystem adapter.
 """
 
 import collections
+import contextlib
 import itertools
 import typing as typ
 
+from rust_cleanup.artefact_contracts import GroupCounts
 from rust_cleanup.artefact_reporting import ArtefactReport, project
 from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.group_attempt import AttemptPorts
@@ -17,6 +19,8 @@ from rust_cleanup.pressure import Mode
 from rust_cleanup.usage import refresh_usage
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
     from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.artefact_preview import ArtefactPreview, FixedSelection
     from rust_cleanup.plans import FilesystemPlan
@@ -50,6 +54,26 @@ class GroupExecution:
         if plan.diagnostics.selected_mode is not Mode.NORMAL:
             self._outside_mode += len(positions)
             return
+        start = len(self.records)
+        try:
+            self._dispatch(plan, positions)
+        except BaseException:
+            # Both guards have unwound. Even a broken warning sink must leave
+            # the original exception in charge of receipt and state unwinding.
+            with contextlib.suppress(BaseException):
+                counts = GroupCounts.from_dispositions(self.records[start:])
+                self._reclaimer.warn(
+                    "Warning: artefact cleanup interrupted on this filesystem. "
+                    f"Recorded groups: {counts.completed} completed, "
+                    f"{counts.failed} failed, {counts.preserved} preserved. "
+                    f"Member paths removed: {counts.completed_member_paths}."
+                )
+            raise
+
+    def _dispatch(
+        self, plan: FilesystemPlan, positions: cabc.Sequence[GroupDisposition]
+    ) -> None:
+        """Attempt the selected positions, recording each delivered result once."""
         owner = self._reclaimer
 
         def record(result: GroupDisposition) -> None:

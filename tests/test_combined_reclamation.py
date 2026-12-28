@@ -304,6 +304,10 @@ def partial(site: Site) -> None:
     """Retained metadata still identifies the interrupted unit."""
     (record,) = site.outcomes[-1].group_records
     assert record.state == "failed", record
+    tally = site.outcomes[-1].artefact_report
+    assert tally is not None, "missing partial report"
+    assert tally.counts.failed == tally.counts.completed_member_paths == 1, tally
+    assert not tally.counts.completed, tally
     (removed_name,) = record.completed_members
     output = site.recent / "debug" / "deps" / f"libp-{'a' * 16}.rlib"
     assert site.recent / removed_name == output, record

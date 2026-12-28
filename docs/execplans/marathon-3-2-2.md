@@ -345,7 +345,11 @@ telemetry.
 - [x] M1 projected the missing-lock refusal and pressure-only cases. The
   predecessor had no projection on either real run. Dropping the planning
   histogram failed the independent total of five preserved groups.
-- [ ] M2 verified human reporting and interrupted partial-progress evidence.
+- [x] M2 verified human reporting and interrupted partial-progress evidence.
+  Four missing interruption warnings and three output controls failed on M1.
+  All 13 focused tests passed after implementation. Five defective renderers
+  lost warnings, misstated counts or member paths, or printed a raw name. Each
+  failed at least one semantic assertion.
 - [ ] M3 verified additive real-only events, exporter mappings and full gates.
 
 No requested safety change or owner-only decision was identified. Adding

@@ -1,0 +1,38 @@
+# serializer version: 1
+# name: test_report_partial_failure[False]
+  tuple(
+    list([
+      'Artefact groups: 2 planned, 0 completed, 1 failed, 4 preserved.',
+      '  Member paths removed: 1 in 1 retained target(s)',
+      '  Eligible groups outside the active modes: 0',
+      '  Entries not recognized as groups, and kept: 4',
+      '  Targets not examined: 1 (part of this build tree, or its disk usage, could not be read); their groups are not counted above',
+      '  Preserved during planning (3): access times are not recorded',
+      '  Check access-time recording on /cache\\tpoint: access times are not recorded',
+      '  Preserved during execution (1): a file could not be removed',
+    ]),
+    list([
+      'Warning: some artefact members could not be removed.',
+    ]),
+  )
+# ---
+# name: test_report_partial_failure[True]
+  tuple(
+    list([
+      'Artefact groups: 2 planned, 0 completed, 1 failed, 4 preserved.',
+      '  Member paths removed: 1 in 1 retained target(s)',
+      '  Eligible groups outside the active modes: 0',
+      '  Entries not recognized as groups, and kept: 4',
+      '  Targets not examined: 1 (part of this build tree, or its disk usage, could not be read); their groups are not counted above',
+      '  Preserved during planning (3): access times are not recorded',
+      '  Check access-time recording on /cache\\tpoint: access times are not recorded',
+      '  Preserved during execution (1): a file could not be removed',
+      '  Group failed: /kept\\nname/debug/.fingerprint/pkg-aaaaaaaaaaaaaaaa (a file could not be removed)',
+      '    Removed member: /kept\\nname/debug/deps/libpkg-aaaaaaaaaaaaaaaa.rlib',
+      '  Group preserved: /kept\\nname/debug/.fingerprint/pkg-bbbbbbbbbbbbbbbb (a file could not be removed)',
+    ]),
+    list([
+      'Warning: some artefact members could not be removed.',
+    ]),
+  )
+# ---

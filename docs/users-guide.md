@@ -1397,3 +1397,23 @@ refusal before the workload started, and the shell's 126 or 127 statuses for an
 executable that cannot be run or found. A workload status can be 2 as well, so
 use [`--refusal-fd`](#tell-a-refusal-from-the-workloads-status) when a wrapper
 must tell the two apart.
+
+For a real run with `--artefacts`, the command prints a separate summary after
+the whole-target results. For example, if one removal stops after unlinking a
+file, the next group in the same profile may be preserved.
+
+```plaintext
+Artefact groups: 2 planned, 0 completed, 1 failed, 1 preserved.
+  Member paths removed: 1 in 1 retained target(s)
+```
+
+The command explains planning and execution refusals separately. Check standard
+error for removal warnings even when the command exits successfully. Use
+`--verbose` to see each group's fingerprint or unit directory and the names
+actually removed. Missing usage or access-time evidence can leave work undone.
+Check the named mounts before relying on their group counts.
+
+If interrupted, the command tries to warn about the outcomes recorded on that
+filesystem after releasing the guards. The totals can omit work in flight. An
+abrupt kill may leave no warning. Inspect the tree and run a normal Cargo build
+before relying on any affected outputs.
