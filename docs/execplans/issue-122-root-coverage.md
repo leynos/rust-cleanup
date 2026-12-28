@@ -1,0 +1,164 @@
+# Show how much of the five-root fallback was scanned (#122)
+
+Status: IN PROGRESS under the owner's standing authorization.
+
+Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
+prerequisite for scheduled acceptance complements roadmap 5.1.2.
+
+## Purpose and conformance basis
+
+On 27 December a host reported 19 protected targets under two roots, leaving
+three conventional locations outside the sweep. After this change, running
+`rust-cleanup --dry-run` without configuration in a disposable home containing
+all five directories reports five selected and five successfully scanned roots.
+An explicit empty list still scans none.
+
+Issue [122](https://github.com/leynos/rust-cleanup/issues/122), design sections
+4, 7.3 and 11.8 and architectural decision records 001–005 at
+`8710b3cbe01fd5a80e1670035f5e49f7d6d63e45` govern milestone M1 below. There is
+no separate terms of reference. No change depends on the proposed plugin,
+partial removal, or shared lease handoff.
+
+## Context and orientation
+
+In `rust_cleanup/`, `scan_root_expressions.py` names two defaults. The
+`roots.py` selector canonicalizes paths, then retains only outermost roots.
+Explicit duplicates can disappear without a skip record. In `cli.py` validate
+positional roots before loading configuration. In `sweep_discovery.py` the
+single loop aggregates failed inspections, which cannot by themselves count
+failed roots. Follow their projection through `sweep_telemetry.py`, `sweep.py`
+and `diagnostics.py`. The bounded event vocabulary is in `observability.py`.
+Existing tests cover root properties, CLI precedence, discovery failures,
+service teardown and protection. Two tests pin the old default pair. The 1.3.4
+plan records earlier budget growth for docstrings and helpers. There is no
+comparable five-root budget. The 1.3.4 code budget grew from 600 to 730 net
+lines and its prose from 5 to 12. This work counts churn instead. The current
+development environment lacks pytest-bdd. Include that required test runner
+only in the development group and record the change in the developers’ guide.
+
+## Constraints
+
+Keep Python 3.14, Cyclopts, the existing runtime dependencies, one lock, one
+walk per effective root, the existing classifier, guards, target counts and
+result unpacking. No service rollout or host sweep. Never use a real home as a
+test fixture. No new metric labels containing paths. Retain existing error
+codes, including status 1 for incomplete discovery and 3 for unresolved
+pressure. Preserve explicit and configured path validation.
+
+## Tolerances (exception triggers)
+
+Review `git diff --numstat 8710b3cb` including staged additions. Exclude
+ExecPlans. Allow 1,200 changed lines (added plus removed) in production, tests,
+features and snapshots for the reporting chain and behavioural cases. Allow 350
+separately for the example, development manifest and lockfile, and 300
+separately in other documentation for guides and a receipt. These include
+headroom for validation and wrapping. Stop and record options if a budget,
+400-line code file limit or deletion boundary would be breached.
+
+## Risks
+
+Treat a partial walk as failed even if it found targets. Never infer success
+from selection or lock contention. Check built-in aliases to home or its
+ancestors before walking. Keep the installed test service isolated by setting
+HOME and all relevant XDG paths, with a unique transient unit and dry runs.
+
+## Milestone M1
+
+1. Add pytest-bdd with `uv add --dev pytest-bdd` and run `make build`. Extend
+   the existing selection and discovery tests and add
+   `tests/features/root_coverage.feature` with the following behaviour. Run the
+   affected tests with `.venv/bin/pytest` before changing production. Require a
+   failure showing the old pair or missing coverage. Remove temporary strict
+   expected failures after observing them.
+
+   ```gherkin
+   Feature: Root coverage
+     Scenario: Conventional output
+       Given a home with output under all five defaults
+       When the operator previews cleanup without roots
+       Then five roots and five targets are scanned
+
+     Scenario: Deliberately empty scope
+       Given a home with output under all five defaults
+       When the operator previews cleanup with an empty root list
+       Then no root or target is scanned
+
+     Scenario: Incomplete discovery
+       Given two roots with two failures in one
+       When the operator runs cleanup on both
+       Then one root succeeds and neither loses output
+   ```
+
+2. Extend the fallback in order to `~/.lody/repos`, `~/Projects`, `~/scratch`,
+   `~/worktrees` and `~/work`. Count selection by source and outcome, then
+   count completed roots and failures in the existing walk. Carry the result to
+   human and structured diagnostics. Update the design, guides, README and
+   example, distinguishing a role override from deployed state.
+3. Run `make fmt`, then `make check-fmt`, `make typecheck`, `make lint`,
+   `make test PYTEST_XDIST_WORKERS=2`, `make audit`, `make markdownlint`,
+   `make nixie` and `git diff --check` sequentially. Require successful exits.
+   Check the budgets, receipt, guards and examples before closing M1.
+4. Build a wheel with `uv build --wheel`, install it into a clean environment
+   with `uv pip install --python` pointing there, and invoke its absolute
+   command with `systemd-run --user --wait --pipe --collect` using the isolated
+   environment above and `--dry-run`. Compare fallback and configured results
+   against the fixtures. Record the tested revision, command, counts and unit
+   teardown. A missing manager blocks this receipt.
+
+## Verification plan
+
+- Every requested entry is effective, absent, invalid or redundant. Count
+  redundant aliases and descendants exactly once, including explicit repeats.
+  Exercise these partitions with generated and named cases and a symlink to
+  home. A seeded two-root fallback must miss three targets. Assume the OS
+  supplies the canonical paths returned at selection. These tests cannot
+  exclude concurrent path substitution.
+- An effective root contributes one successful walk only when its scan
+  completes. Aggregate per-root completeness before combining inspections.
+  Inject multiple errors under one root beside a successful sibling. A
+  subtraction of error totals would undercount. Check no deletion after a
+  failed scan and no successes on lock contention.
+- Assert bounded tokens and counters with real emitted records and focused
+  snapshots. Exercise absent defaults, invalid paths, configuration and CLI
+  replacement, empty selection, and the two scenarios above. Check protected
+  and out-of-scope sentinels survive and exercise the existing mount, source,
+  active-build and lease controls. The installed service tests packaging and
+  environment assumptions separately. Neither tests nor a receipt establish
+  rollout on any host.
+
+Both the human and event summaries give the origin (builtin, config or cli),
+requested count, effective count, absent and invalid counts, and the count
+deduplicated (equal canonical aliases plus nested roots). Count all supplied
+entries before collapsing them. A scan result reports successful roots and
+failed roots separately from failed inspections. The lock is acquired before
+discovery. An invalid explicit root, inaccessible configured root or busy lock
+cannot report any completed walk. Exercise those early exits with named CLI
+tests. Use a marked target under each default and prove the discovered set.
+
+## Recovery
+
+Retry with fresh isolated paths and unique units. Stop only a test-owned unit
+if interrupted. Restore the previous fallback with an explicit two-root list or
+revert M1. This cannot restore files already removed. Keep evidence under the
+renewable marathon lease.
+
+## Progress
+
+- [x] 2026-12-28 01:24 UTC. Inspected the reporting and selection boundaries.
+- [ ] M1. Implement and qualify the change.
+
+## Surprises & discoveries
+
+Explicit duplicates are collapsed separately from configured duplicates.
+
+## Decision log
+
+Use counts in diagnostics so the summary length does not scale with the number
+or length of paths. Keep the existing path-specific error messages.
+
+## Outcomes & retrospective
+
+Pending M1 and the installed receipt.
+
+Revision note, 28 December 2026. Review incorporated. The plan separates scope
+evidence from target totals and the deployment owner's subsequent verification.
