@@ -206,3 +206,32 @@ runtime remains `2902974c` and the paired witness remains `18c033e7`. Only this
 recorded progress changes after that source run; its documentation gates must
 pass before the M2 milestone push. Hosted checks and candidate-bound review
 remain separate outstanding obligations.
+
+## Revision 3: reconcile current-producer assessment findings
+
+Responses `8154543778` and `8154601539` identify remaining M1 failures and M2
+receipt detail. Make reporter `OSError` non-fatal throughout custody lifecycle
+and fence cleanup, including armed, scope-empty and fence-error reporting.
+Preserve original fence and validation exceptions when diagnostics or cleanup
+also fail. Attempt every owned received-right close, retaining the primary
+validation exception and bounded cleanup-failure context. No failed close
+establishes that a descriptor actually closed. A cleanup-only failure still
+propagates. Unknown scope state continues to preserve all fences.
+
+Exercise equal inode numbers with different device numbers through the strict
+selector's injected metadata boundary, without claiming a native cross-device
+mount witness. Add restoration-failure controls: rollback attempts every flag
+but cannot guarantee restoration when the kernel refuses it. Narrow that
+unconditional proof wording in the plan and API documentation. Keep refusal
+semantics and legacy descriptor ordering.
+
+The current source/wheel acceptance receipt remains historical after this
+runtime repair. Repeat its two checkout and two installed cases at the repaired
+runtime, preserving source/wheel/consumer identity controls and teardown. Make
+the checkout's original scope identity, fence, protected writer, actual cold
+control deletion and verified recovery observations inspectable in the durable
+receipt. Reuse the paired witness and harness; do not relabel the older JSON
+case-completion summary as these missing details. Keep the consumer's
+historical producer assertion unchanged. Run all ordered gates and renew
+completeness, proof and original-issue assessments for the final candidate.
+Continue independent observer work while this qualification runs.
