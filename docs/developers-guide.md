@@ -1073,6 +1073,15 @@ is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
 
+## Preview sweep boundaries
+
+Keep injected deletion and leftover handling together in the sweep's
+`_adopt_removal` method. Replacing the directory deleter must never silently
+enable another deletion path. Use `_process_targets` for the single snapshot
+and deterministic filesystem order. After closing receipts, call
+`SweepTrace.finish` for a completed sweep. Incomplete discovery still takes the
+separate abandonment path.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
