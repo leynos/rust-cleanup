@@ -20,6 +20,8 @@ confined to one target.
 - [x] Reconcile the existing listing probe, planning property and both callers.
 - [x] Commit planning checkpoint `9a5a164a` before implementation.
 - [x] M1a. Implement and qualify the per-target planning observer, `27f62306`.
+- [x] 28 December 2026: repair counter qualification at `8d773db6`; all eight
+  local gates pass with 3,851 tests, 810 explicit skips and eleven snapshots.
 - [ ] Reconcile the exact final head, applicable assessments and formal review.
 
 The initial source is #137 `e7ff40db`, runtime
@@ -115,4 +117,8 @@ control incorrectly passed both layouts. The corrected wrapper control failed
 both, exposing the broken counter. Restoring the reviewed source passed all
 four focused cases, including the generated selection property. Record the
 control distinction explicitly; the earlier spurious green is not evidence of
-correct counting. Re-run all eight gates before the repair milestone push.
+correct counting. At `8d773db6`, all eight local gates passed in order:
+formatting, check-fmt, typecheck, lint, tests, audit, Markdown/spelling and
+Nixie. Both hosted CI and Act checks passed. Native skips remain unqualified.
+The two candidate-bound assessments cleared this repaired observation at scope
+revision 3; formal review remains outstanding.
