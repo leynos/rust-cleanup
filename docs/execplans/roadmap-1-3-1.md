@@ -587,11 +587,12 @@ The original 26 December harnesses confirmed 20 required claims over six
 production predicates at all 24 sizes. The 28 December harnesses use a
 different input representation. Their own `make verify-contracts` run checks
 one environment, with two negative controls. The separate 1.3.2 spread included
-the revised pressure file but used an extended retention file. The inventory
-covers all 64 generated properties and the one state machine, and a test keeps
-the properties complete. No production code changed and no production defect
-was found. The hosted workflow has not run: it can be dispatched only once it
-is on the default branch.
+the revised pressure file but used an extended retention file. A separate D20
+replay below qualified both current files at all 24 sizes. The inventory covers
+all 64 generated properties and the one state machine, and a test keeps the
+properties complete. No production code changed and no production defect was
+found. The hosted workflow has not run: it can be dispatched only once it is on
+the default branch.
 
 Limits were raised on the way: the runner from 300 to 580 lines, harnesses from
 220 to 410, other tests from 350 to 760, and files from 16 to 21, each because
@@ -1006,3 +1007,54 @@ passed. CodeScene found no new issues against `8710b3cb`. The pinned verifier
 confirmed 20 claims in 85 seconds, refuted the narrow control at 80 and
 reported the impossible precondition unmet. The harness files did not change
 during this repair.
+
+### D20 replay against the revised 1.3.1 manifest
+
+The 28 December review correctly distinguished a single verification run from
+the spread required by D20. The subsequent replay qualified all 18 required
+targets at all 24 sizes, 432 target searches in total. Each search required
+every postcondition for its target. These searches include 48 on the two
+retention targets. No target was skipped, unanalysed or refuted. The exit
+status was zero. This does not strengthen any clause or remove the domain
+limits in the concrete witnesses above.
+
+Use separate clean checkouts of the following revisions.
+
+- Subject `f694ff027624a78ad7bf165b5f42df99ce04bc74` supplied the production
+  code, manifest, working directory and contracts. Pressure blob
+  `d81216e4cc16ea6915eb16c0ce6dd8fec887d0b3` and retention blob
+  `c003e62d3b428c77d9ab15ca330002a50fb60f76` identify the searched files.
+- Tooling `5c94c08b73a6b0aa11d1fd638bc4e5fd2d5f86f9` supplied only the
+  spread runner and its supporting scripts. Its extended manifest was replaced
+  in the measurement process. No tool was added to the subject.
+
+After preparing the subject with `make verify-contracts`, run this from its
+root with `TOOLS` pointing at the tooling checkout. The driver ran with CPython
+3.14.10, CrossHair 0.0.118 and Z3 5.5.0.0. Run it in a fresh process so the
+temporary module bindings end with the measurement.
+
+```sh
+.tools/verify-venv/bin/python - "$TOOLS" <<'PYTHON'
+import runpy
+import sys
+from pathlib import Path
+
+root = Path.cwd().resolve()
+sys.path[:0] = [str(Path(sys.argv[1]).resolve()), str(root)]
+from scripts import spread_contracts, verify_contracts
+
+subject = runpy.run_path(str(root / "scripts/verify_contracts.py"))
+assert subject["ROOT"] == root
+verify_contracts.ROOT = root
+verify_contracts.HARNESSES = subject["HARNESSES"]
+verify_contracts.MANIFEST = subject["MANIFEST"]
+assert all(item.path.is_relative_to(root) for item in verify_contracts.MANIFEST)
+raise SystemExit(spread_contracts.run())
+PYTHON
+```
+
+The runner used four workers and the D20 sizes from 6 to 82 in steps of four
+plus 67, 79, 83 and 87. The slowest observed search took 14.8 seconds for
+`critical_is_held`. The maxima for `eligibility_of_special_ages` and
+`recovery_needs_a_reading` were 4.9 and 2.3 seconds. The two intentionally
+unsuccessful controls belong to the separate single-environment run.
