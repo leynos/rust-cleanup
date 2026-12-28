@@ -54,6 +54,8 @@ engineering references.
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
+- [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
+  records the exact source/wheel pair, real scope loss and remaining gates.
 
 ## Engineering practice
 
