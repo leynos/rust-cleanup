@@ -97,7 +97,7 @@ def _protected(seen: dict) -> None:
 
 def _attributed(seen: dict) -> None:
     """Compare call reports with independently audited process enumerations."""
-    assert not seen["unplaced"], seen
+    _placed(seen, "observed")
 
     assert seen["inventories"] == {"first/target": 1, "last/target": 1}, (
         "ordinary inventory attribution"
@@ -182,13 +182,37 @@ def test_observation_adds_no_target_listing(
     _same_listings(observed, quiet)
 
 
+def _placed(report: dict, side: str) -> None:
+    """Require complete audit evidence before attribution or series comparison."""
+    assert not report["unplaced"], side + " audit includes unplaced events"
+
+
 def _same_listings(observed: dict, quiet: dict) -> None:
     """Compare independent audit series from measured and unwrapped fixtures."""
+    for side, report in (("observed", observed), ("quiet", quiet)):
+        _placed(report, side)
     for field, problem in (
         ("target_listings", "added a traversal"),
         ("process_listings", "changed process enumeration"),
     ):
         assert observed[field] == quiet[field], "observation " + problem
+
+
+@pytest.mark.parametrize("side", ["observed", "quiet"])
+def test_unplaced_events_refuse_an_otherwise_equal_comparison(side: str) -> None:
+    """Equal retained counts cannot establish completeness after lost placement."""
+    reports = {
+        name: {
+            "unplaced": [],
+            "target_listings": {"target/debug": 1},
+            "process_listings": 3,
+        }
+        for name in ("observed", "quiet")
+    }
+    _same_listings(reports["observed"], reports["quiet"])
+    reports[side]["unplaced"] = ["os.scandir"]
+    with pytest.raises(AssertionError, match=side + " audit includes unplaced events"):
+        _same_listings(reports["observed"], reports["quiet"])
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))

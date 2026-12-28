@@ -1,16 +1,9 @@
 {
-  "combined_focused": {
-    "inventory_checks": 1,
-    "log_sha256": "b4ee06bd6c9387c7b0a480d7cd7710946f43801ee1d09b70c8ce9d86d16ce0b2",
-    "observer_cases": 29,
-    "parent_effect_cases": 46,
-    "passed": 76
-  },
   "focused": {
-    "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_phase_observer.py tests/test_phase_observer_properties.py tests/test_verify_contracts_shipped.py::test_the_inventory_lists_every_generated_property",
+    "command": ".venv/bin/python -m pytest -q -n 0 tests/test_phase_observer.py tests/test_phase_observer_properties.py tests/test_verify_contracts_shipped.py::test_the_inventory_lists_every_generated_property",
     "inventory_checks": 1,
-    "log_sha256": "07788bd2ee626b438241a3f2e41a1f6e8aa8b1c5c6ceaa4e5b4c86ddaafcff2e",
-    "observer_cases": 29
+    "log_sha256": "1501f7cb4ceba9b33a32e33def9236e13400a78c3f1350879ea7863a8d54d26d",
+    "observer_cases": 31
   },
   "full_local": {
     "gates": [
@@ -23,10 +16,10 @@
       "markdownlint",
       "nixie"
     ],
-    "passed": 3926,
+    "passed": 3928,
     "skipped": 810,
     "snapshots": 11,
-    "test_log_sha256": "ad9a92dae9209a5ed8d5fcfd087eaab982955d552c8f2fb8345f8e2746487b57"
+    "test_log_sha256": "4720d1f6cdf0ad97b39fbd31144cb7636d361f4ad8fe1eeee90065a04b5d3111"
   },
   "independent_quiet": "Direct fresh synthetic-source snapshot with unwrapped KERNEL reader; independent audit retained, inventory/attempt/measurement wrappers bypassed.",
   "integrated_parent": "c5e600d46d6e5bbb7143cf92373545b617934b7d",
@@ -37,8 +30,116 @@
     "Whole-target recheck attribution and real managed compiler admission are unqualified.",
     "The failed first xdist run was invalidated by inherited parent basetemp and provides no qualification."
   ],
-  "negative_control_scope": "Six targeted mutants were rejected before private reader/keyed-table factoring; focused source tests and final gates are repeated after the stable parent join. All mutated bytes were restored. Parent/default cleanup stays inside separately owned temporary roots.",
+  "negative_control_scope": "Seven defects were planted individually after the complete ordered source gates against the exact gated source tree. Each named test failed with its required message. Exact bytes were restored in finally, staged/worktree state matched the original, and 31 observer cases plus the inventory check passed afterwards.",
+  "negative_control_source_tree": "1d93afdf24211220ca7d890cd909779795359c21",
   "negative_controls": [
+    {
+      "control": "inherited-env",
+      "exit": 1,
+      "log_sha256": "d14f68665e0c3e2e066c6f84fa871edab990ef573f817aee8b0a6a9f0316154b",
+      "original_source_sha256": "b2b26abf9258853ca78758f5a1d733ddf474ff28e57398282cddd91577358e43",
+      "required_message": "inherited pytest options leaked",
+      "test": "tests/test_phase_observer.py::test_nested_pytest_cannot_remove_a_parent_selected_directory"
+    },
+    {
+      "control": "private-base",
+      "exit": 1,
+      "log_sha256": "2156ab6151709aa5301a8320ba159d84c46ab6a9a5e41e448395b5d519843495",
+      "original_source_sha256": "b2b26abf9258853ca78758f5a1d733ddf474ff28e57398282cddd91577358e43",
+      "required_message": "child basetemp changed",
+      "test": "tests/test_phase_observer.py::test_nested_pytest_cannot_remove_a_parent_selected_directory"
+    },
+    {
+      "control": "observer-walk",
+      "exit": 1,
+      "log_sha256": "1db16a060c30e20817e25d66dcc4b6f8e615a5ef560748173fa08a01190a4177",
+      "original_source_sha256": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+      "required_message": "observation added a traversal",
+      "test": "tests/test_phase_observer.py::test_observation_adds_no_target_listing"
+    },
+    {
+      "control": "phase-restore",
+      "exit": 1,
+      "log_sha256": "ce66a22e9cc07feb2a080673e347987cf3d5fdf7574adea454b225e0a5b2f6d8",
+      "original_source_sha256": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+      "required_message": "phase failed to restore",
+      "test": "tests/test_phase_observer_properties.py::test_nested_histories_restore_phase_and_keep_exact_placement"
+    },
+    {
+      "control": "event-bound",
+      "exit": 1,
+      "log_sha256": "db053f601680d6c20dff631f4d91668054e01aeaedf14c962f69a2120c08cbd9",
+      "original_source_sha256": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+      "required_message": "DID NOT RAISE",
+      "test": "tests/test_phase_observer_properties.py::test_event_boundary_refuses_before_publishing_a_partial_operation"
+    },
+    {
+      "control": "path-bound",
+      "exit": 1,
+      "log_sha256": "08a287bc80e46792b17c0acee0048ceaf81902e073a8d2a74c796bb39749815e",
+      "original_source_sha256": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+      "required_message": "DID NOT RAISE",
+      "test": "tests/test_phase_observer_properties.py::test_path_boundary_retains_one_listing_or_refuses_before_placement"
+    },
+    {
+      "control": "unplaced-comparison",
+      "exit": 1,
+      "log_sha256": "9ba6f09667493b1fb480346ae33db01e6df6ba8cccc1db76de081ead570ca196",
+      "original_source_sha256": "b2b26abf9258853ca78758f5a1d733ddf474ff28e57398282cddd91577358e43",
+      "required_message": "DID NOT RAISE",
+      "test": "tests/test_phase_observer.py::test_unplaced_events_refuse_an_otherwise_equal_comparison"
+    }
+  ],
+  "parent_temp_regression": {
+    "correction": "Filter inherited pytest controls and require a fresh child-specific basetemp; retain the parent sentinel identity and bytes.",
+    "defective_exit": 1,
+    "log_sha256": "f599c80537c2b0b57636d26e80b4d945102bd5c65f5a2b94554ed1e59fe62587"
+  },
+  "phase_audit": "Independent actual audit events are attributed by opening/group/inventory phase and full group identity; drop-audit keeps aggregate events while its attribution assertion rejects the row.",
+  "previous_combined_focused": {
+    "head": "2c9930c39c55392e4c28b34a21ebd6db02ccb40f",
+    "inventory_checks": 1,
+    "log_sha256": "b4ee06bd6c9387c7b0a480d7cd7710946f43801ee1d09b70c8ce9d86d16ce0b2",
+    "observer_cases": 29,
+    "parent_effect_cases": 46,
+    "passed": 76
+  },
+  "previous_exact_head_mutation_repeat": "https://github.com/leynos/rust-cleanup/pull/143#issuecomment-8159866524",
+  "previous_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "c59e27375a7ed8a0bb13d9d0f8da30047d72226f",
+    "passed": 3903,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "06056ab0ad89333379ada5d662e2e2dddddcc3420fc4e488804b4be2c19a1e0a"
+  },
+  "previous_integrated_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "2c9930c39c55392e4c28b34a21ebd6db02ccb40f",
+    "passed": 3926,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "ad9a92dae9209a5ed8d5fcfd087eaab982955d552c8f2fb8345f8e2746487b57"
+  },
+  "previous_negative_controls": [
     {
       "control": "inherited-env",
       "exit": 1,
@@ -76,29 +177,6 @@
       "required_message": "DID NOT RAISE"
     }
   ],
-  "parent_temp_regression": {
-    "correction": "Filter inherited pytest controls and require a fresh child-specific basetemp; retain the parent sentinel identity and bytes.",
-    "defective_exit": 1,
-    "log_sha256": "f599c80537c2b0b57636d26e80b4d945102bd5c65f5a2b94554ed1e59fe62587"
-  },
-  "phase_audit": "Independent actual audit events are attributed by opening/group/inventory phase and full group identity; drop-audit keeps aggregate events while its attribution assertion rejects the row.",
-  "previous_full_local": {
-    "gates": [
-      "fmt",
-      "check-fmt",
-      "typecheck",
-      "lint",
-      "test",
-      "audit",
-      "markdownlint",
-      "nixie"
-    ],
-    "head": "c59e27375a7ed8a0bb13d9d0f8da30047d72226f",
-    "passed": 3903,
-    "skipped": 810,
-    "snapshots": 11,
-    "test_log_sha256": "06056ab0ad89333379ada5d662e2e2dddddcc3420fc4e488804b4be2c19a1e0a"
-  },
   "previous_parent_r4_full_local": {
     "gates": [
       "fmt",
@@ -136,6 +214,7 @@
     "skipped": 810,
     "snapshots": 11
   },
+  "replay_rows_scope": "The eighteen retained R1 replay rows precede the later unplaced-comparison refusal. All recorded unplaced lists were empty. They are historical observations; no new cost or native measurement is inferred from this repair.",
   "rows": [
     {
       "layout": "legacy",
@@ -2342,7 +2421,12 @@
     "tests/phase_observer.py": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
     "tests/phase_probe.py": "e3944f45bb8a343fdc68d879fe2460f5951f1238f923b81f8d8ada41693b142b",
     "tests/reclamation_effects.py": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
-    "tests/test_phase_observer.py": "1e880864e179114e722ddf3bbb329a4da85ba9f3b277bb8cd32568cb936bbb93",
+    "tests/test_phase_observer.py": "b2b26abf9258853ca78758f5a1d733ddf474ff28e57398282cddd91577358e43",
     "tests/test_phase_observer_properties.py": "4f2f89f54a42361d96ad7c48935d079b3c7bf674fc803d7197498e4679ce8108"
+  },
+  "unplaced_before_fix": {
+    "failed": 2,
+    "log_sha256": "9656af2fde4b2622d3804eff4790a51c5983e456749f64be7ec667c931fda5c8",
+    "reason": "DID NOT RAISE"
   }
 }

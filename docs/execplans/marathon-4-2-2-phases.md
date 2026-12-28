@@ -389,3 +389,23 @@ source, repeat focused and ordered gates, bind the receipt to the gated source
 and renew current assessments after publication. This is test-only
 qualification repair; no production predicate, process policy or runtime moves.
 Commit this addressed planning checkpoint before implementing the repair.
+
+The first ordered repair run reached the strict duplication gate, which found
+the same completeness assertion in full attribution and the new comparator.
+Reuse one private `_placed` guard for those three report checks. Its scope is
+this observer's audit completeness invariant, not a new general validation
+port. Keep side-specific refusal messages and both negative controls. Repeat
+the complete gates after this small evidence-validation factoring.
+
+Both new controls first fail against the incomplete comparator. The repaired
+comparator and shared completeness guard pass all eight ordered gates: 3,928
+tests, 810 explicit optional/native skips and eleven snapshots. The strict
+duplication gate also recognized repeated calls to the extracted guard; group
+the two parallel comparison checks in one explicit loop, without an exception
+or threshold change. All seven planted defects then fail their named controls
+against the exact gated source, which is restored byte for byte afterwards. The
+restored focused lane passes 31 observer cases and the inventory check. Five
+source digests match the gated tree. Only progress and receipt data change
+afterwards; repeat documentation gates and publish the repair milestone. The
+eighteen earlier replay rows remain historical and contain no unplaced events.
+Renew the affected exact-head assessments after hosted checks pass.
