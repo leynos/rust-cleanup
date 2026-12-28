@@ -34,7 +34,7 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
-from rust_cleanup.group_execution import GroupExecution
+from rust_cleanup.group_execution import GroupExecution, group_results
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
@@ -302,8 +302,7 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
-                artefacts=self.projection,
-                group_records=tuple(self.groups.records) if self.groups else (),
+                **group_results(self.projection, self.groups),
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)

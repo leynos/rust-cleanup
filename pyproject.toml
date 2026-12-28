@@ -334,7 +334,6 @@ strict = true
 
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
-from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"
@@ -829,3 +828,11 @@ reason = "These type-only imports name the ports for each caller. Moving them in
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py"]
 reason = "Only the type-checking imports match. Sharing these would couple production manifest types to a pytest failure injector. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py", "rust_cleanup/group_execution.py", "tests/test_cargo_witness_attempt.py"]
+reason = "Only type-checking imports match. Sharing them would couple production manifest and execution code to Cargo and failure fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/artefact_reporting.py"]
+reason = "These type-checking imports describe independent inputs to enrolment and reporting. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

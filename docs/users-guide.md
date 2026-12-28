@@ -1248,6 +1248,15 @@ The runtime is importable. The stable surface is the export list of the
 `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
 invocation lock; pass a path to `advisory_lock` when overlap matters.
 
+Unpacking a result still gives the scanned and deleted whole-target counts. Read
+`outcome.artefact_report` for separate group totals after an enabled
+selection. A missing report means no selection finished. For example, a failed
+group that lost two files contributes two completed member paths and zero
+completed groups. `preserved` includes groups refused during planning and later
+attempts. Skipped entries and unexamined targets are separate. The normal-mode
+trial reports eligible positions in other modes under `outside_mode`. Dry runs
+still expose the preview in `outcome.artefacts`.
+
 `CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
 target, and `delete_leftover(holding, *, take_target)` finishes a
 [stopped removal](#stopped-removals), returning whether the target was removed

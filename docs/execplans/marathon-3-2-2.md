@@ -342,8 +342,9 @@ telemetry.
 ## Progress, decisions and limits
 
 - [x] Surveyed M2 fixed and runtime paths, group contracts and telemetry gates.
-- [ ] M1 verified compatible projections and distinct initial and terminal
-      totals.
+- [x] M1 projected the missing-lock refusal and pressure-only cases. The
+  predecessor had no projection on either real run. Dropping the planning
+  histogram failed the independent total of five preserved groups.
 - [ ] M2 verified human reporting and interrupted partial-progress evidence.
 - [ ] M3 verified additive real-only events, exporter mappings and full gates.
 

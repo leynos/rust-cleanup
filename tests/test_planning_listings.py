@@ -176,7 +176,7 @@ def _planted(
 def _swept(
     roots: tuple[Path, ...], states: dict[Path, str], **options: object
 ) -> tuple[CleanupOutcome, list[str]]:
-    """Return one dry run's outcome, ``artefacts`` apart, and what was said.
+    """Return one dry run's outcome, the group projections apart, and what was said.
 
     Each project is its own scan root, never a target itself, so the order of
     the roots interleaves the units.
@@ -198,7 +198,8 @@ def _swept(
         warn=said.append,
         **options,
     )
-    return dataclasses.replace(outcome, artefacts=None), said
+    assert (outcome.artefact_report is None) == (outcome.artefacts is None), outcome
+    return dataclasses.replace(outcome, artefacts=None, artefact_report=None), said
 
 
 @settings(max_examples=40)
@@ -221,7 +222,7 @@ def test_the_preview_pass_plans_the_same_whole_targets(
     order: list[int],
     usage: str,
 ) -> None:
-    """``artefacts`` apart, the outcome and the warnings are equal."""
+    """The group projections apart, the outcome and the warnings are equal."""
     tmp_path = tmp_path_factory.mktemp("plans")
     states, sealed = _planted(tmp_path, targets)
     found = list(states)

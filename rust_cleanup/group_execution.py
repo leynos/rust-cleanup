@@ -9,6 +9,7 @@ import collections
 import itertools
 import typing as typ
 
+from rust_cleanup.artefact_reporting import ArtefactReport, project
 from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.group_attempt import AttemptPorts
 from rust_cleanup.group_batch import UnitBatch, run_batch
@@ -17,7 +18,7 @@ from rust_cleanup.usage import refresh_usage
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import GroupDisposition
-    from rust_cleanup.artefact_preview import FixedSelection
+    from rust_cleanup.artefact_preview import ArtefactPreview, FixedSelection
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclamation import Reclaimer
@@ -29,6 +30,7 @@ class GroupExecution:
     def __init__(self, fixed: FixedSelection, reclaimer: Reclaimer) -> None:
         """Index the selected positions by their original filesystem."""
         self._fixed = fixed
+        self._outside_mode = 0
         self._reclaimer = reclaimer
         self.records: list[GroupDisposition] = []
         self._groups: collections.defaultdict[
@@ -44,9 +46,10 @@ class GroupExecution:
         For example, a later veto on a whole operation cannot add a group
         to the frozen positions.
         """
-        if plan.diagnostics.selected_mode is not Mode.NORMAL:
-            return
         positions = self._groups.pop(plan.diagnostics.identity, ())
+        if plan.diagnostics.selected_mode is not Mode.NORMAL:
+            self._outside_mode += len(positions)
+            return
         owner = self._reclaimer
 
         def record(result: GroupDisposition) -> None:
@@ -70,3 +73,42 @@ class GroupExecution:
             run_batch(
                 batch, owner.lease_guard, ports, should_stop=lambda: plan.usage_failed
             )
+
+    def terminal_projection(self) -> GroupResults:
+        """Return the terminal stream and totals after every filesystem.
+
+        Returns
+        -------
+        GroupResults
+            Even an empty stream retains refusals from planning.
+        """
+        records = tuple(self.records)
+        return GroupResults(
+            group_records=records,
+            artefact_report=project(
+                self._fixed.preview, records, outside_mode=self._outside_mode
+            ),
+        )
+
+
+class GroupResults(typ.TypedDict, total=False):
+    """Keyword fields that extend the existing whole-target outcome."""
+
+    artefacts: ArtefactPreview
+    group_records: tuple[GroupDisposition, ...]
+    artefact_report: ArtefactReport
+
+
+def group_results(
+    preview: ArtefactPreview | None, execution: GroupExecution | None
+) -> GroupResults:
+    """Choose the dry or terminal view of the same frozen selection.
+
+    Returns
+    -------
+    GroupResults
+        For example, a disabled sweep supplies no group fields.
+    """
+    if preview is not None:
+        return GroupResults(artefacts=preview, artefact_report=project(preview))
+    return execution.terminal_projection() if execution is not None else GroupResults()

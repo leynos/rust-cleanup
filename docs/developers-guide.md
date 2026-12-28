@@ -225,12 +225,10 @@ Subprocess tests use fixed executable arguments without a shell. Their narrow
 Ruff annotations describe why a separate process is necessary to test lock
 contention, or why importing `CompletedProcess` is harmless.
 
-`tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
-`rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It also records `_fields_`,
-which `ctypes` reads from a structure's class body to define its layout.
-`df12-skylos prune` lists entries that no longer hide anything, and
-`df12-skylos prune --write` removes them.
+`tool.skylos.whitelist.documented` records `_fields_`, which `ctypes` reads
+from a structure's class body to define its layout. `df12-skylos prune` lists
+entries that no longer hide anything, and `df12-skylos prune --write` removes
+them.
 
 ### Import duplication follow-up
 
@@ -677,6 +675,14 @@ settles a reclaim unit's state, keeps each unit's groups together
 `render_artefacts.render_preview` prints the result, and requires the keyword
 `verbose`. A new `PreservationReason` needs a phrase there, or
 `tests/test_artefact_preview_output.py` fails.
+
+Use `artefact_reporting.project` for completed selections. The library, command
+and telemetry share the same group accounting. A dry run passes only its
+preview. A real run supplies terminal dispositions and an explicit count of
+positions on filesystems outside the supported modes. Never infer that count
+from missing records. `group_execution.group_results` supplies only these
+optional outcome fields and does no filesystem work. Stop before projection if
+an interruption leaves only a prefix.
 
 ### Profile guard
 

@@ -22,14 +22,15 @@ of an option.
   record is used.
 - `pressure.py`, `planning.py`, `plans.py`, and `state.py` select and persist
   filesystem pressure policy.
-- `atime_mounts.py` classes whether the mount holding a directory records
-  access times, for the combined cleanup, of which only the preview exists.
+- `atime_mounts.py` determines whether a mount records access times.
 - `artefact_collect.py`, `artefact_layout.py`, `artefact_members.py`, and
   `artefact_manifest.py` find a target's fingerprint groups and date them;
   `artefact_kinds.py` and `artefact_inventory.py` say which may be removed. In
-  a dry run, `artefact_preview.py` runs them on the walk that plans whole
-  targets, `artefact_selection.py` settles each reclaim unit and orders what
-  the run's budget keeps, and `render_artefacts.py` prints group summaries.
+  a combined sweep, `artefact_preview.py` runs them on the walk that plans
+  whole targets, `artefact_selection.py` settles each reclaim unit and orders
+  what the run's budget keeps, and `render_artefacts.py` prints group summaries.
+- `artefact_reporting.py` projects the frozen inventory and terminal records
+  into separate counts for operators and library callers.
 - `profile_guard.py` holds one profile's Cargo locks, and `anchored.py` walks
   below a directory by handle; `group_relisting.py` lists a planned group again
   under that guard, and `group_surroundings.py` asks again about the
