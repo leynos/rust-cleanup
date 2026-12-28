@@ -9,6 +9,7 @@ import os
 import typing as typ
 
 import pytest
+from fault_support import fail_with_os_error
 from reclamation_effects import Effects
 from test_reclamation_effects import _group, held_first_output
 
@@ -61,5 +62,21 @@ def test_a_dangling_replacement_is_still_present_after_the_real_unlink(
     assert effects.first_file is None, "a surviving replacement supplied file timing"
     assert effects.members == 0, "a surviving replacement supplied member confirmation"
     assert effects.uncertain["member-still-present"] == 1, effects.uncertain
+    with pytest.raises(ValueError, match="uncertain reclamation"):
+        effects.require_consistent()
+
+
+def test_unavailable_whole_metadata_cannot_confirm_completion(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unavailable name probe cannot stand in for observed absence."""
+    effects = Effects()
+    target = tmp_path / "owned-target"
+    with monkeypatch.context() as patch:
+        patch.setattr(type(target), "lstat", fail_with_os_error("owned whole metadata"))
+        effects.whole(target, succeeded=True)
+    assert effects.first_whole is None, "unavailable metadata supplied completion"
+    assert effects.uncertain["whole-inspection"] == 1, effects.uncertain
     with pytest.raises(ValueError, match="uncertain reclamation"):
         effects.require_consistent()

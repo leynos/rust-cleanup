@@ -12,9 +12,9 @@ from pathlib import PurePosixPath
 
 import pytest
 from attempt_support import ORDER
-from reclamation_effects import Effects
+from reclamation_effects import Effects, key_of
 from test_group_survival_properties import _everything
-from test_reclamation_effects import _group, _run, completed_record
+from test_reclamation_effects import _group, _run, completed_record, held_first_output
 
 from rust_cleanup.artefact_contracts import GroupDisposition
 from rust_cleanup.artefact_vocabulary import GroupLayout, GroupState
@@ -214,3 +214,88 @@ def test_unreadable_post_unlink_metadata_cannot_qualify(
         effects.uncertain
     )
     uncompleted(effects)
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_a_full_length_reordered_record_cannot_qualify_confirmation(
+    tmp_path: Path,
+    layout: GroupLayout,
+) -> None:
+    """The real full prefix cannot certify a different delivered member sequence."""
+    group = _group(tmp_path, layout)
+    effects = Effects(limit=len(_everything(group.target)))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Effects, "record", lambda *_: None)
+        (record,) = _run(group, effects, tmp_path / "home")
+    completed_record(record, layout)
+    assert isinstance(record, GroupDisposition), record
+    reordered = tuple(reversed(record.completed_members))
+    assert len(reordered) == group.entries, (
+        "challenge order independently of cardinality"
+    )
+    assert reordered != record.completed_members, "the control needs a different order"
+    effects.record(dataclasses.replace(record, completed_members=reordered))
+    uncompleted(effects)
+
+
+def test_a_duplicate_group_context_is_rejected_without_replacing_evidence(
+    legacy_row: tuple[ArtefactGroup, Effects],
+) -> None:
+    """Closing one context does not authorize overwriting the same key."""
+    group, effects = legacy_row
+    with effects.group(group):
+        pass
+    original = effects.confirmed[key_of(group)]
+    assert effects.active is None, "the first context must be closed"
+    assert len(effects.confirmed) < effects.limit, "budget must not cause this refusal"
+    with (
+        pytest.raises(ValueError, match="group observation"),
+        effects.group(group),
+    ):
+        pytest.fail("duplicate observation was admitted")
+    assert effects.confirmed[key_of(group)] is original, "duplicate replaced evidence"
+    assert effects.active is None, "duplicate refusal leaked an active context"
+
+
+def test_a_nested_group_context_preserves_its_outer_attribution(
+    tmp_path: Path,
+    legacy_row: tuple[ArtefactGroup, Effects],
+) -> None:
+    """A distinct admissible key cannot nest inside an active observation."""
+    group, effects = legacy_row
+    other = _group(tmp_path / "other", GroupLayout.LEGACY)
+    with effects.group(group):
+        assert key_of(other) not in effects.confirmed, (
+            "a duplicate must not mask nesting"
+        )
+        assert len(effects.confirmed) < effects.limit, "budget must not mask nesting"
+        with (
+            pytest.raises(ValueError, match="group observation"),
+            effects.group(other),
+        ):
+            pytest.fail("nested observation was admitted")
+        assert effects.active == key_of(group), "nested refusal lost outer attribution"
+    assert effects.active is None, "outer observation was not restored"
+
+
+def test_a_member_without_an_active_group_stays_uncertain(
+    tmp_path: Path,
+    legacy_row: tuple[ArtefactGroup, Effects],
+) -> None:
+    """Actual absence alone cannot establish an attributed member confirmation."""
+    group, effects = legacy_row
+    with held_first_output(group, tmp_path) as (parent, path, member):
+        os.unlink(path.name, dir_fd=parent)
+        assert not os.path.lexists(path), "the owned output must actually be removed"
+        effects._member((parent, path.name), member)
+    assert effects.members == 0, "unattributed absence supplied a member count"
+    assert effects.first_file is None, "unattributed absence supplied file timing"
+    assert effects.uncertain["member-attribution"] == 1, effects.uncertain
+    uncompleted(effects)
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_an_invalid_observation_budget_is_refused(limit: int) -> None:
+    """The observer must not begin with a zero or negative retained-state bound."""
+    with pytest.raises(ValueError, match="positive observer budget"):
+        Effects(limit=limit)

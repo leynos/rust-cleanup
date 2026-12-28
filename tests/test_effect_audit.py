@@ -5,6 +5,7 @@ hook cannot be removed. Require audit intent without confirmation on refusal,
 a real positive unlink and independently released fixture guards.
 """
 
+import errno
 import json
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - owned bounded probe.
 import sys
@@ -33,6 +34,13 @@ def test_real_kernel_refusal_has_audit_intent_without_confirmed_removal(
         timeout=10,
     )
     seen = json.loads(done.stdout)
+    assert seen["refusal"] is not None, "the kernel refusal was not observed"
+    assert seen["refusal"]["errno"] == errno.EISDIR, "wrong kernel refusal"
+    assert seen["refusal"]["audit_seconds"] is not None, (
+        "the refusal lacked an audit event"
+    )
+    assert seen["refusal"]["confirmed"] == 0, "a failed syscall supplied confirmation"
+    assert seen["refusal"]["still_directory"], "the refusal changed the directory"
     assert all(
         seen[name]
         for name in ("audit_without_effect", "positive_unlink", "guards_released")

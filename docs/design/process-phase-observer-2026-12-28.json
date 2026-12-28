@@ -1,4 +1,11 @@
 {
+  "combined_focused": {
+    "inventory_checks": 1,
+    "log_sha256": "b4ee06bd6c9387c7b0a480d7cd7710946f43801ee1d09b70c8ce9d86d16ce0b2",
+    "observer_cases": 29,
+    "parent_effect_cases": 46,
+    "passed": 76
+  },
   "focused": {
     "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_phase_observer.py tests/test_phase_observer_properties.py tests/test_verify_contracts_shipped.py::test_the_inventory_lists_every_generated_property",
     "inventory_checks": 1,
@@ -16,12 +23,13 @@
       "markdownlint",
       "nixie"
     ],
-    "passed": 3918,
+    "passed": 3926,
     "skipped": 810,
     "snapshots": 11,
-    "test_log_sha256": "1bd5cc1195b575a7f6c494de0fe049e1b07fe08cfc1be129e4bdc1dd855d79a0"
+    "test_log_sha256": "ad9a92dae9209a5ed8d5fcfd087eaab982955d552c8f2fb8345f8e2746487b57"
   },
   "independent_quiet": "Direct fresh synthetic-source snapshot with unwrapped KERNEL reader; independent audit retained, inventory/attempt/measurement wrappers bypassed.",
+  "integrated_parent": "c5e600d46d6e5bbb7143cf92373545b617934b7d",
   "limits": [
     "Source-only synthetic process tables and injected mount classification; no native Cargo or actual process-lifetime witness.",
     "Ordinary inventory calls, root-listing audit intent, successful underlying detector scans and entry reads are distinct measurements.",
@@ -90,6 +98,23 @@
     "skipped": 810,
     "snapshots": 11,
     "test_log_sha256": "06056ab0ad89333379ada5d662e2e2dddddcc3420fc4e488804b4be2c19a1e0a"
+  },
+  "previous_parent_r4_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "aa375bcf22dab6ff0492d93d4969eece277c7153",
+    "passed": 3918,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "1bd5cc1195b575a7f6c494de0fe049e1b07fe08cfc1be129e4bdc1dd855d79a0"
   },
   "prior_focused": {
     "cases": 20,

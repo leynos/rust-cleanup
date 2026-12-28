@@ -12,12 +12,16 @@
     "A false whole-deletion result cannot confirm an already absent name.",
     "Matching-inode pre-call symlink and dangling post-call replacement are refused by no-follow observations.",
     "Generated terminal histories use an independent accepted-key set; generated physical prefixes require full cardinality.",
-    "Actual whole removal retains independent reacquisition in finally; observation interruption preserves the original object and no completion timing. Moving the probe out of finally fails its named control."
+    "Actual whole removal retains independent reacquisition in finally; observation interruption preserves the original object and no completion timing. Moving the probe out of finally fails its named control.",
+    "The child emits actual kernel errno, pre-syscall audit time, zero confirmed members and surviving-directory evidence. Omitting the refusal fails its parent regression.",
+    "Same-length reversed complete member order is refused in both layout grammars after genuine full confirmation.",
+    "Duplicate and distinct nested contexts preserve prior attribution; physically removed output without an active context stays uncertain.",
+    "Non-positive constructor budgets and unavailable whole-target metadata cannot establish completion."
   ],
   "focused": {
     "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_reclamation_effects.py tests/test_reclamation_delivery.py tests/test_effect_audit.py tests/test_reclamation_link_controls.py tests/test_reclamation_delivery_properties.py",
-    "log_sha256": "5957df6cfd7ee6526899d725c4abf4907a3ed41848536844fd2349e897bbf35a",
-    "passed": 38
+    "log_sha256": "beafc909fc529c6175dd2c5eaadd14f7a87d0ebfe15f8c8302b7d8b638e1fc7a",
+    "passed": 46
   },
   "full_local": {
     "gates": [
@@ -30,10 +34,10 @@
       "markdownlint",
       "nixie"
     ],
-    "passed": 3889,
+    "passed": 3897,
     "skipped": 810,
     "snapshots": 11,
-    "test_log_sha256": "1e39e3665ac22b2563d4c4c2e02a31e28c85b49bfc8e87c0d0ad5a0467e17e4e"
+    "test_log_sha256": "57b30aeba65a7a2b403036dc6935867de546fa2c9d931112de53ae670aefad30"
   },
   "guard_mutations": [
     {
@@ -133,16 +137,75 @@
     "snapshots": 11,
     "test_log_sha256": "584193a2937a6430b272c88efd80ffbd6d650d326164a3752bc83fcfcd14e44f"
   },
+  "previous_whole_finally_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "0a8e3a954a5ed29f93e370f1cf6a22c7581d0e8a",
+    "passed": 3889,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "1e39e3665ac22b2563d4c4c2e02a31e28c85b49bfc8e87c0d0ad5a0467e17e4e"
+  },
   "reference": "1fd68e5b0f1f2d9688846eea5cd9d8b2be578773",
+  "refusal_and_attribution_mutations": [
+    {
+      "control": "skipped-refusal",
+      "exit": 1,
+      "log_sha256": "bc100526d959561b7062e134033016603a01df48bfbc3693a7914c6691ada964",
+      "original_source_sha256": "33c4024d5ccd0228c10134ead9740d3de8fa250fbeb5198deed72881574a02a6",
+      "required_failure": "the kernel refusal was not observed",
+      "test": "tests/test_effect_audit.py"
+    },
+    {
+      "control": "lost-sequence",
+      "exit": 1,
+      "log_sha256": "21b41e4a0055fb7a5aee9184730f7010cb3f318fc98f71ecfcd3080a7648bd2a",
+      "original_source_sha256": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
+      "required_failure": "an uncertain row supplied group completion",
+      "test": "tests/test_reclamation_delivery.py::test_a_full_length_reordered_record_cannot_qualify_confirmation"
+    },
+    {
+      "control": "duplicate-context",
+      "exit": 1,
+      "log_sha256": "58ea077619ecfd096424c46327693d221049806d163d911378fac87b6b7e6fbb",
+      "original_source_sha256": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
+      "required_failure": "duplicate observation was admitted",
+      "test": "tests/test_reclamation_delivery.py::test_a_duplicate_group_context_is_rejected_without_replacing_evidence"
+    },
+    {
+      "control": "nested-context",
+      "exit": 1,
+      "log_sha256": "5fbb2e5f1b4a1b5f409a336b1fe062e6a1e12cec3aed48731877e736883a51a0",
+      "original_source_sha256": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
+      "required_failure": "nested observation was admitted",
+      "test": "tests/test_reclamation_delivery.py::test_a_nested_group_context_preserves_its_outer_attribution"
+    },
+    {
+      "control": "inactive-member",
+      "exit": 1,
+      "log_sha256": "18bf0870d72c92fa72ed6e31f9cc2c763c30def1235889729e9c3fd9ee89e82e",
+      "original_source_sha256": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
+      "required_failure": "KeyError",
+      "test": "tests/test_reclamation_delivery.py::test_a_member_without_an_active_group_stays_uncertain"
+    }
+  ],
   "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
   "source_sha256": {
-    "tests/audit_effect_probe.py": "fc1f86f6706e5e4c3d5041e6078a40b031df40b36e80050e653393c9c85a2140",
+    "tests/audit_effect_probe.py": "33c4024d5ccd0228c10134ead9740d3de8fa250fbeb5198deed72881574a02a6",
     "tests/reclamation_effects.py": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
-    "tests/test_effect_audit.py": "c6beee2c50d99507e55c43126104d0c554fa5fca38d47826b71068d4b7f8ee94",
-    "tests/test_reclamation_delivery.py": "0ff0f90ba0f3f7e7970ec96f406d4b95e2c115123f2dce3f730320ec4b6fbfa2",
+    "tests/test_effect_audit.py": "ce50ffcfd3456d7316ca350d1497ec0973150e9e573cc234218a1d5e8281a661",
+    "tests/test_reclamation_delivery.py": "23d0abcea9cf6a9aa495d28b735af6a9e92efb09267966c1a1fbb195468b2cb8",
     "tests/test_reclamation_delivery_properties.py": "b2b9c74abe4fd17dccf0811095ee6b154e4376d23e3ba92b2820737106845486",
     "tests/test_reclamation_effects.py": "7bd4beb460f8e277a34a5cde6f096edae9b7a35b22d4ac0aec3d60aa74e73f5b",
-    "tests/test_reclamation_link_controls.py": "a6484e686fcf6c666c886299512a77c6b041f1d20480a31fa9084ae999dadaec"
+    "tests/test_reclamation_link_controls.py": "582b7657826adaffa1b85055a39bd7add2859cd80110443dd1b132f7df2fa01a"
   },
   "whole_finally_control": {
     "exit": 1,

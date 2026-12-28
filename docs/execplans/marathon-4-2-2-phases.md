@@ -351,3 +351,23 @@ runtime or phase-observer defect. Hold final parent integration and readiness
 until that repair settles; do not repeatedly move this branch while it is
 active. The final integration milestone must repeat applicable gates and
 exact-candidate assessments. The wider roadmap remains open.
+
+The final parent carry adopts `c5e600d4` after its current completeness
+`8159125081` and proof `8159169810` assessments found no substantive defect.
+Reconciliation `8159213155` explicitly resolves the three saved testing
+findings on that candidate. The parent's older summary badge still needs
+refreshing before merge; no override is used. The parent is ready for its
+separate formal review. This one forward merge preserves all R5 source controls
+and the phase repair, without changing runtime or the 117-property inventory.
+Repeat the combined focused lane and all ordered gates before the integration
+milestone. Keep the larger concurrency programme open and renew this branch's
+assessments after publication on its actual parent/head.
+
+The final parent join passes 76 combined focused cases (29 phase,46 parent
+effect and one inventory check) and all eight ordered gates: 3,926 tests,810
+explicit optional/native skips and eleven snapshots. Five phase source digests
+match the gated tree. The prior 18 replay rows and six directed mutants retain
+their recorded scope; parent R5 changes no phase implementation or runtime.
+Update only progress and receipt metadata after that run, repeat documentation
+gates, publish this final integration milestone and obtain fresh exact-head
+completeness and proof assessments. The broader roadmap task remains open.
