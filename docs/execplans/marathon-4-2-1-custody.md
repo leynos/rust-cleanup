@@ -644,3 +644,14 @@ temporary-root retirement. The checkout remained clean. Only durable receipt
 and progress documentation change afterwards. Repeat documentation gates before
 publishing this milestone. M4r and all native/live-group/service boundaries
 remain open; source fixture evidence does not transfer across them.
+
+Hosted M3 CI `52342808612` rejects the generated matrix case identifier
+`68afe55c9420` as spelling. The prior local spelling run preceded staging the
+new JSON, so it did not inspect that payload. Add one exact identifier pattern
+to `typos.local.toml`, regenerate the committed configuration and stage new
+documents before the repeated gate. Preserve the published matrix bytes. The
+hosted mount witness and all six pinned Cargo lanes pass at `43cadc74`,
+including 1.99.1 and 1.100.1; those are source witnesses, not installed or
+concurrent-admission acceptance. Source/runtime/tests remain unchanged for this
+spelling-only repair. Repeat applicable formatting and documentation gates
+before the repair push; retain the failed CI evidence.
