@@ -1279,3 +1279,8 @@ refusal before the workload started, and the shell's 126 or 127 statuses for an
 executable that cannot be run or found. A workload status can be 2 as well, so
 use [`--refusal-fd`](#tell-a-refusal-from-the-workloads-status) when a wrapper
 must tell the two apart.
+
+If a selected directory or one of its parents becomes a symbolic link to
+another location during discovery, a detected change makes the sweep
+incomplete. Restore the selected directory and run a fresh preview. Stable
+aliases are still resolved when the command selects roots.

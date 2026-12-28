@@ -161,7 +161,11 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     _report_selection(root_coverage.selected(selection), events, correlation)
     render.render_skipped_roots(selection, verbose=args.verbose)
     run = CleanupRun(
-        config=config, dry_run=args.dry_run, events=events, correlation=correlation
+        config=config,
+        dry_run=args.dry_run,
+        events=events,
+        correlation=correlation,
+        roots_selected=True,
     )
     return _run_selected(selection, run, events, verbose=args.verbose)
 
