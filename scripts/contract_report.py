@@ -2,29 +2,20 @@
 
 Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
 each report here, and takes anything this module cannot recognize as not
-verified.
+verified. No function here reads a file. The listing, reports and verdict use
+the same line numbers from ``scripts.contract_source.read_harness``.
 """
 
-import ast
-import dataclasses
 import enum
-import json
 import re
 from pathlib import Path
+
+from scripts.contract_source import Expect, ParsedHarness, UnverifiedError
 
 VERIFIED, REFUTED, UNVERIFIED = 0, 1, 2
 _REPORT = re.compile(
     r"^(?P<path>.+?):(?P<line>\d+): (?P<kind>info|error): (?P<said>.*)"
 )
-
-
-class Expect(enum.Enum):
-    """What a postcondition must come to for the run to succeed."""
-
-    CONFIRMED = "required"
-    OPTIONAL = "not required"
-    REFUTED = "control: must be refuted"
-    UNMET = "control: precondition must be unmet"
 
 
 class Verdict(enum.Enum):
@@ -42,48 +33,6 @@ _SAID = {
     ("info", "Not confirmed."): Verdict.NOT_CONFIRMED,
     ("info", "Unable to meet precondition."): Verdict.UNMET,
 }
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Target:
-    """One harness function and its postconditions, in source order."""
-
-    function: str
-    expect: tuple[Expect, ...]
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Harness:
-    """A harness module and the targets it must offer."""
-
-    path: Path
-    targets: tuple[Target, ...]
-
-
-class UnverifiedError(Exception):
-    """A module whose report cannot be taken as verification."""
-
-
-def claim_lines(path: Path, keyword: str = "post:") -> dict[str, list[int]]:
-    """Find the contract lines of every function in a harness.
-
-    Returns
-    -------
-    dict[str, list[int]]
-        Line numbers by function, for functions that have such lines.
-    """
-    source = path.read_text(encoding="utf-8")
-    lines = source.splitlines()
-    found = {
-        node.name: [
-            number
-            for number in range(node.lineno, (node.end_lineno or node.lineno) + 1)
-            if lines[number - 1].strip().startswith(keyword)
-        ]
-        for node in ast.parse(source).body
-        if isinstance(node, ast.FunctionDef)
-    }
-    return {name: numbers for name, numbers in found.items() if numbers}
 
 
 def status_of(claims: list[tuple[Expect, Verdict]]) -> int:
@@ -106,35 +55,6 @@ def status_of(claims: list[tuple[Expect, Verdict]]) -> int:
     }
     missed = any(needed.get(expect, got) is not got for expect, got in claims)
     return UNVERIFIED if missed else VERIFIED
-
-
-def check_targets(harness: Harness, listing: str) -> None:
-    """Require CrossHair to analyse exactly the declared targets.
-
-    Raises
-    ------
-    UnverifiedError
-        If the harness's claims differ from the manifest, a declared target is
-        skipped, or an undeclared one is offered.
-    """
-    counted = {name: len(lines) for name, lines in claim_lines(harness.path).items()}
-    stated = {target.function: len(target.expect) for target in harness.targets}
-    if counted != stated:
-        message = f"manifest declares {stated}, the harness states {counted}"
-        raise UnverifiedError(message)
-    try:
-        targets = json.loads(listing)["targets"]
-        checked = {t["name"].rsplit(".", 1)[-1] for t in targets if t["checked"]}
-    except (ValueError, KeyError, TypeError) as error:
-        message = f"unreadable target list: {listing!r}"
-        raise UnverifiedError(message) from error
-    declared = {target.function for target in harness.targets}
-    if checked != declared:
-        message = (
-            f"skipped {sorted(declared - checked)}, "
-            f"undeclared {sorted(checked - declared)}"
-        )
-        raise UnverifiedError(message)
 
 
 def _read_line(path: Path, line: str) -> tuple[int, Verdict]:
@@ -162,8 +82,42 @@ def _read_line(path: Path, line: str) -> tuple[int, Verdict]:
     raise UnverifiedError(message)
 
 
+def _reported_claims(
+    harness: ParsedHarness, function: str, output: str
+) -> dict[int, tuple[Verdict, str]]:
+    """Map each report line to the claims it settles.
+
+    Returns
+    -------
+    dict[int, tuple[Verdict, str]]
+        Claim lines and their evidence, including unreached postconditions.
+
+    Raises
+    ------
+    UnverifiedError
+        If a report is unknown, repeated or about another target.
+    """
+    # An unmet precondition is reported at its own line and leaves every claim
+    # of the function unreached.
+    preconditions = dict.fromkeys(
+        harness.pre.get(function, []),
+        harness.post[function],
+    )
+    claims = {number: [number] for number in harness.post[function]}
+    reports: dict[int, tuple[Verdict, str]] = {}
+    for line in filter(None, output.splitlines()):
+        number, verdict = _read_line(harness.path, line)
+        reached = preconditions if verdict is Verdict.UNMET else claims
+        numbers = reached.get(number, claims.get(number, []))
+        if not numbers or reports.keys() & set(numbers):
+            message = f"unrecognized report: {line}"
+            raise UnverifiedError(message)
+        reports |= dict.fromkeys(numbers, (verdict, line))
+    return reports
+
+
 def read_report(
-    harness: Harness, function: str, answer: tuple[int, str, str]
+    harness: ParsedHarness, function: str, answer: tuple[int, str, str]
 ) -> dict[int, tuple[Verdict, str]]:
     """Read the report on one target, refusing whatever it does not recognize.
 
@@ -184,29 +138,14 @@ def read_report(
     failed = f"CrossHair failed with status {answer[0]}:\n{answer[2][-2000:]}"
     if answer[0] not in {0, 1} or answer[2]:
         raise UnverifiedError(failed)
-    # An unmet precondition is reported at its own line and leaves every claim
-    # of the function unreached.
-    preconditions = dict.fromkeys(
-        claim_lines(harness.path, "pre:").get(function, []),
-        claim_lines(harness.path)[function],
-    )
-    claims = {number: [number] for number in claim_lines(harness.path)[function]}
-    reports: dict[int, tuple[Verdict, str]] = {}
-    for line in filter(None, answer[1].splitlines()):
-        number, verdict = _read_line(harness.path, line)
-        reached = preconditions if verdict is Verdict.UNMET else claims
-        numbers = reached.get(number, claims.get(number, []))
-        if not numbers or reports.keys() & set(numbers):
-            message = f"unrecognized report: {line}"
-            raise UnverifiedError(message)
-        reports |= dict.fromkeys(numbers, (verdict, line))
+    reports = _reported_claims(harness, function, answer[1])
     if answer[0] != any(said is Verdict.REFUTED for said, _ in reports.values()):
         raise UnverifiedError(failed)
     return reports
 
 
 def describe(
-    harness: Harness, reports: dict[int, tuple[Verdict, str]]
+    harness: ParsedHarness, reports: dict[int, tuple[Verdict, str]]
 ) -> tuple[list[str], int]:
     """Set each declared claim against what CrossHair reported.
 
@@ -217,7 +156,7 @@ def describe(
     """
     claims: list[tuple[Expect, Verdict]] = []
     lines: list[str] = []
-    found = claim_lines(harness.path)
+    found = harness.post
     for target in harness.targets:
         for number, expect in zip(found[target.function], target.expect, strict=True):
             verdict, said = reports.get(number, (Verdict.MISSING, ""))

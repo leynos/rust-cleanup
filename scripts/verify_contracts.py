@@ -27,42 +27,36 @@ and the "Verify contracts" workflow run this script.
 
 import dataclasses
 import os
-import shutil
 import sys
-import sysconfig
 import tempfile
 import time
 from importlib import metadata
 from pathlib import Path
 
 import cyclopts
-from cuprum import (
-    ExecutionContext,
-    Program,
-    ProgramCatalogue,
-    ProjectSettings,
-    scoped,
-    sh,
-)
 
 # Run as a file, Python puts scripts/ on the path, not the repository root.
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from scripts import crosshair_process
 from scripts.contract_report import (
     REFUTED,
     UNVERIFIED,
     VERIFIED,
-    Expect,
-    Harness,
-    Target,
-    UnverifiedError,
     Verdict,
-    check_targets,
     describe,
     read_report,
 )
-from tests.checked_run import run_within
+from scripts.contract_source import (
+    Expect,
+    Harness,
+    ParsedHarness,
+    Target,
+    UnverifiedError,
+    check_targets,
+    read_harness,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESSES = ROOT / "tests" / "contracts"
@@ -78,20 +72,6 @@ _BUDGET = f"--per_condition_timeout={PER_CONDITION}"
 # whether a claim is confirmed, so none of the caller's others reach it.
 PASSED = ("PATH", "HOME", "TMPDIR")
 FIXED = {"LANG": "C.UTF-8", "PYTHONHASHSEED": "0"}
-ENV = Program("env")
-# CrossHair is taken from beside this interpreter, not from wherever ``PATH``
-# finds one: the run states the versions installed here.
-SCRIPTS: str | None = sysconfig.get_path("scripts")
-CATALOGUE = ProgramCatalogue(
-    projects=(
-        ProjectSettings(
-            name="verify-contracts",
-            programs=(ENV,),
-            documentation_locations=("docs/developers-guide.md",),
-            noise_rules=(),
-        ),
-    )
-)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -162,46 +142,8 @@ def environment(search_path: str) -> dict[str, str]:
     return passed | FIXED | {"PYTHONPATH": search_path}
 
 
-def _crosshair(
-    arguments: tuple[str, ...], source: Path, search_path: str, deadline: float
-) -> tuple[int, str, str]:
-    """Run CrossHair, stopping it at the wall-clock deadline.
-
-    Returns
-    -------
-    tuple[int, str, str]
-        Exit status, standard output, and standard error.
-
-    Raises
-    ------
-    UnverifiedError
-        If it cannot be started, or the deadline has passed or passes while it
-        runs.
-    """
-    message = "stopped at the wall-clock limit"
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        raise UnverifiedError(message)
-    crosshair = shutil.which("crosshair", path=SCRIPTS)
-    if crosshair is None:
-        message = "could not start CrossHair: not installed with this interpreter"
-        raise UnverifiedError(message)
-    given = (f"{name}={value}" for name, value in environment(search_path).items())
-    context = ExecutionContext(cwd=source)
-    with scoped(allowlist=CATALOGUE.allowlist):
-        command = sh.make(ENV, catalogue=CATALOGUE)("-i", *given, crosshair, *arguments)
-        try:
-            result = run_within(command, timeout=remaining, context=context)
-        except TimeoutError as error:
-            raise UnverifiedError(message) from error
-        except OSError as error:
-            message = f"could not start CrossHair: {error}"
-            raise UnverifiedError(message) from error
-    return result.exit_code, result.stdout or "", result.stderr or ""
-
-
 def _search(
-    harness: Harness, source: Path, deadline: float
+    harness: ParsedHarness, source: Path, deadline: float
 ) -> tuple[dict[int, tuple[Verdict, str]], list[str]]:
     """List a harness's targets and then check each one's contracts.
 
@@ -233,7 +175,9 @@ def _search(
         """
         limit = f"--per_path_timeout={PER_PATH}"
         arguments = ("check", *options, limit, "--analysis_kind=PEP316", name)
-        return _crosshair(arguments, source, search_path, deadline)
+        return crosshair_process.run_crosshair(
+            arguments, source, environment(search_path), deadline
+        )
 
     status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
     if status != 0 or stderr:
@@ -250,6 +194,21 @@ def _search(
         except UnverifiedError as fault:
             faults.append(f"not verified: {name}: {fault}")
     return reports, faults
+
+
+def _searchable(harnesses: tuple[Harness, ...], source: Path) -> bool:
+    """Check that there is something to search in the requested tree.
+
+    Returns
+    -------
+    bool
+        False for an empty manifest, missing package or split search path.
+    """
+    if not harnesses or not all(harness.targets for harness in harnesses):
+        return False
+    # Without a package in ``source``, the installed one would be searched.
+    package = source / "rust_cleanup" / "__init__.py"
+    return package.is_file() and os.pathsep not in str(source)
 
 
 def verify(
@@ -276,19 +235,14 @@ def verify(
     run_ends = time.monotonic() + limits.run
     lines: list[str] = []
     statuses = [VERIFIED]
-    # Without a package in ``source``, the installed one would be searched.
-    if not (
-        harnesses
-        and all(harness.targets for harness in harnesses)
-        and (source / "rust_cleanup" / "__init__.py").is_file()
-        and os.pathsep not in str(source)
-    ):
+    if not _searchable(harnesses, source):
         return Outcome(UNVERIFIED, (f"not verified: nothing to search in {source}",))
     for harness in harnesses:
         deadline = min(run_ends, time.monotonic() + limits.module)
         try:
-            reports, faults = _search(harness, source, deadline)
-            described, status = describe(harness, reports)
+            parsed = read_harness(harness)
+            reports, faults = _search(parsed, source, deadline)
+            described, status = describe(parsed, reports)
         except UnverifiedError as fault:
             described, status = [], UNVERIFIED
             faults = [f"not verified: {harness.path.stem}: {fault}"]
