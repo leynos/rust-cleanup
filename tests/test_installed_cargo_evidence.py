@@ -38,6 +38,7 @@ class Build:
 
     records: tuple[Row, ...]
     generated: tuple[Path, ...]
+    executables: dict[Path, str]
 
     def library(self) -> Row:
         """Find the library independently of fingerprint names.
@@ -112,7 +113,12 @@ def parse(output: str, target: Path) -> Build:
         for row in rows
         if row["reason"] == "build-script-executed"
     )
-    built = Build(artefacts, generated)
+    executables = {
+        Path(row["executable"]): digest(Path(row["executable"]))
+        for row in artefacts
+        if row["executable"] is not None
+    }
+    built = Build(artefacts, generated, executables)
     assert len(built.identities()) == len(artefacts), "duplicate compiler result"
     library = built.library()
     assert Path(library["target"]["src_path"]) == target.parent / "src/lib.rs", library[
@@ -177,6 +183,15 @@ def dep_info(profile: Path, build: Build) -> dict[Path, str]:
         if Path(name).parent == profile
         and Path(name).suffix in {"", ".so", ".a", ".rlib"}
     }
+    for row in build.records:
+        if row["target"]["kind"] != ["example"] or row["profile"]["test"]:
+            continue
+        name = row["target"]["name"]
+        example = profile / "examples" / name
+        if example.parent != profile / "examples":
+            continue
+        if str(example) == row["executable"] and str(example) in row["filenames"]:
+            paths.add(example.with_suffix(".d"))
     return {p: digest(p) for p in paths if p.is_file()}
 
 
@@ -212,6 +227,7 @@ def fresh_pair(
         and not row["profile"]["test"]
         for row in repeat.records
     ), "missing non-test binary"
+    assert initial.executables == repeat.executables, "executable changed"
     before, after = map(_files, snapshots)
     assert before.keys() == after.keys(), "wrong removal set"
     changed = frozenset(p for p in before if before[p] != after[p])
@@ -219,7 +235,7 @@ def fresh_pair(
     assert dep == dep_info(profile, repeat), "dep-info bytes changed"
     note(
         fresh=len(repeat.records),
-        rewritten=sorted(p.name for p in changed),
-        dep_info={p.name: d for p, d in dep.items()},
+        rewritten=sorted(str(p.relative_to(profile)) for p in changed),
+        dep_info={str(p.relative_to(profile)): d for p, d in dep.items()},
     )
     return Fresh(changed, dep, repeat.identities())

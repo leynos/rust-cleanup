@@ -404,16 +404,17 @@ path to device, inode, size and nanosecond mtime immediately before and after
 the repeat. Require nonempty compiler artefacts for the same expected local
 identities, including probe library and binary, all fresh on the repeat.
 Require an unchanged file set. Derive a narrow allowlist of top-level Cargo
-dep-info paths for the actual built outputs in this specific profile. The
-observed metadata delta before cleanup must be a subset of that allowlist,
-possibly empty. The post-clean fresh delta must equal the pre-clean delta and
-dep-info contents must match by digest throughout. Never whitelist all `.d`
-files, infer the allowlist from the observed differences, or hard-code
-`debug/smoke.d` in unrelated cases. Do not compare directory atimes or require
-old and rebuilt linked binaries to share an inode. Negative controls must
-reject a fresh log with no probe, a non-fresh repeat, altered dep-info bytes, a
-changed unrelated file, an extra rewrite on only one side, or identical
-unauthorized rewrites in both controls.
+dep-info paths for the actual built outputs in this specific profile. Include a
+sidecar under `examples/` only for the non-test example whose name, reported
+executable and reported output all agree. The observed metadata delta before
+cleanup must be a subset of that allowlist, possibly empty. The post-clean
+fresh delta must equal the pre-clean delta and dep-info contents must match by
+digest throughout. Never whitelist all `.d` files, infer the allowlist from the
+observed differences, or hard-code `debug/smoke.d` in unrelated cases. Do not
+compare directory atimes or require old and rebuilt linked binaries to share an
+inode. Negative controls must reject a fresh log with no probe, a non-fresh
+repeat, altered dep-info bytes, a changed unrelated file, an extra rewrite on
+only one side, or identical unauthorized rewrites in both controls.
 
 ### Age, preview and actual deletion
 
@@ -666,6 +667,24 @@ false assumptions about freshness and event shape. The checkout helpers also
 mix command streams and infer layout with a legacy-first shortcut. A check-only
 unit can share a kind name with the compiled library. Only the actual artefact
 identity distinguishes them reliably.
+
+At `5c7123b0af88c7a18284fe901f1630e107fa7340` the reference and installed
+corpus passed. The 1.100.1 pilot stopped **before cleanup** when an unchanged
+build rewrote `examples/demo.d` as well as `probe.d` and `libprobe.d`. The
+sidecar named the real executable in `examples/`, hard-linked into its per-unit
+output. A separate test-only pilot saw the same three rewrites in both fresh
+pairs with stable sidecar bytes. The checker now also compares every reported
+executable's digest within each pair and checks the retained example's identity
+and bytes across cleanup. Negative controls reject a sidecar with no matching
+example and changed executable bytes with unchanged size and timestamps.
+Example outputs remain protected. This changes the test oracle only. Rerun all
+cases on a fresh checkpoint.
+
+The reference runner needs a short private temporary directory outside `build/`
+for pytest and CmdMox. A fixture beneath `build/` invalidates the outside-root
+negative control. A long temporary path exceeds the Unix socket limit even with
+a short pytest base. The generated upstream projects and Cargo outputs still
+belong under the worktree's `build/` directory.
 
 ## Progress
 

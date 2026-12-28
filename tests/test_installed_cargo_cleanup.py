@@ -175,7 +175,14 @@ def _prepare(
     expected = closure(profile, unit)
     assert expected <= initial.keys(), expected - initial.keys()
     finals = [
-        profile / n for n in ("probe", "libprobe.rlib", "libfixed.a", "libshared.so")
+        profile / n
+        for n in (
+            "probe",
+            "libprobe.rlib",
+            "libfixed.a",
+            "libshared.so",
+            "examples/demo",
+        )
     ]
     retained = [*finals, generated] if generated is not None else []
     assert all(path in initial and path not in expected for path in retained), retained

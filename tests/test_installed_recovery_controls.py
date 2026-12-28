@@ -196,3 +196,71 @@ def test_rewrite_permission_does_not_transfer_between_cases(tmp_path: Path) -> N
     build, new, before, after = _rewrite(tmp_path / "new", "probe.d")
     with pytest.raises(AssertionError, match="unexpected rewrite"):
         fresh_pair((build, build), (before, after), allowed, new.parent)
+
+
+def _example_records(project: Path, demo: Path) -> tuple[Build, Build]:
+    """Issue otherwise identical logs with and without the protected example.
+
+    Returns
+    -------
+    tuple
+        A baseline and the matching example-bearing build.
+    """
+    target = project / "target"
+    library = _probe(project, "lib")
+    binary = _probe(project, "bin")
+    example = binary | {
+        "target": binary["target"] | {"name": "demo", "kind": ["example"]},
+        "filenames": [str(demo)],
+        "executable": str(demo),
+    }
+    return parse(_log(library, binary), target), parse(
+        _log(library, binary, example), target
+    )
+
+
+def test_example_dep_info_needs_its_own_executable(tmp_path: Path) -> None:
+    """An unrelated demo.d must fail even beside another recognized executable."""
+    profile = tmp_path / "target/debug"
+    demo = profile / "examples/demo"
+    demo.parent.mkdir(parents=True)
+    demo.write_bytes(b"demo")
+    sidecar = demo.with_suffix(".d")
+    sidecar.write_bytes(b"dependencies")
+    unrelated, observed = _example_records(tmp_path, demo)
+    before = {p: p.stat() for p in (demo, sidecar)}
+    os.utime(sidecar, (1, 1))
+    after = {p: p.stat() for p in (demo, sidecar)}
+    with pytest.raises(AssertionError, match="unexpected rewrite"):
+        fresh_pair(
+            (unrelated, unrelated),
+            (before, after),
+            dep_info(profile, unrelated),
+            profile,
+        )
+    allowed = dep_info(profile, observed)
+    assert set(allowed) == {sidecar}, allowed
+    assert fresh_pair(
+        (observed, observed), (before, after), allowed, profile
+    ).rewrites == {sidecar}, "missing paired example rewrite"
+
+
+def test_changed_executable_cannot_hide_behind_metadata(tmp_path: Path) -> None:
+    """Changing only executable bytes must disqualify the fresh pair."""
+    target = tmp_path / "target"
+    library = _probe(tmp_path, "lib")
+    binary = _probe(tmp_path, "bin")
+    output = target / "debug/probe"
+    output.write_bytes(b"old")
+    original = output.stat()
+    first = parse(_log(library, binary), target)
+    output.write_bytes(b"new")
+    os.utime(output, ns=(original.st_atime_ns, original.st_mtime_ns))
+    second = parse(_log(library, binary), target)
+    with pytest.raises(AssertionError, match="executable changed"):
+        fresh_pair(
+            (first, second),
+            ({output: original}, {output: output.stat()}),
+            {},
+            target / "debug",
+        )
