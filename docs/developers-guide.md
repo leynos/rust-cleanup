@@ -158,7 +158,9 @@ Some shapes do not search well. Write a claim around them.
 - A symbolic `Mode` beside a float can crash CrossHair, so harnesses name the
   mode in code.
 - A symbolic `CleanupConfig` or `FilesystemPlan` was not confirmed, so
-  harnesses build them from numbers.
+  harnesses build them from numbers. In the pressure harness each fixed pair
+  holds the entry and exit values for one mode. These four integers vary
+  independently, subject to the claim's preconditions.
 - Some claims are confirmed dependably only when split at a watermark, each
   part having one outcome. These are entry into critical, for any starting
   mode; "normal exactly when usage is below `pe`" at the start; and "normal

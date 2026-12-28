@@ -5,9 +5,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (review repairs). Previously complete (approved by the desk
-on 2026-12-25, with conditions; reopened and completed on 2026-12-26). One
-thing is open: the hosted workflow has not run.
+Status: locally qualified on 28 December 2026. Previously complete (approved by
+the desk on 2026-12-25, with conditions; reopened and completed on 2026-12-26).
+One thing is open: the hosted workflow has not run.
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-3-5`. Its exclusive boundary is
 the head of that layer: every commit after it belongs to this task. On
@@ -927,7 +927,25 @@ The property inventory and the classification of surviving mutants moved to
 - 2026-12-27: replayed with the stack onto main; the gate run is under
   `Progress`. No milestone changed.
 
-Revision note, 28 December 2026. Reopened for review of the replay on
-`8710b3cb`. Keep each symbolic argument visible to CrossHair and limit Pylint
-exceptions to the fifteen declarations that exceed four arguments. Recheck the
-manifest, controls and all gates before publication.
+Revision note, 28 December 2026. The first review repair limited Pylint
+exceptions to the fifteen declarations that exceeded four arguments. The D9
+revision below removes those exceptions.
+
+D9 update, 28 December 2026. Use a fixed pair of symbolic integers per mode.
+Projecting the pairs back to their four positions and expanding `_ordered`
+preserved all sixteen pressure targets, preconditions, postconditions and
+return expressions in the first prototype. Its ten seeded faults were refuted.
+Qualification on the pinned interpreter subsequently left the initial pressure
+entry claim unconfirmed, both directly and at six environment variables. Retain
+the upper interval through the stronger `initial_is_critical_at_watermark`
+claim, which requires critical mode from critical entry through 100 inclusive.
+Check the lower interval from pressure entry up to but excluding critical entry
+separately. Their union covers the former interval without a gap. Remove the
+argument-count exceptions and retain runtime imports. No production predicate
+changed.
+
+The split passed `make verify-contracts` and the ten seeded faults on the
+pinned interpreter. The revised pressure entry search also passed all 24
+environment sizes in the next layer's runner. The complete spread remains a
+separate gate for 1.3.2. The ordinary suite passed 2,083 tests and skipped 542
+opt-in cases.
