@@ -31,9 +31,9 @@
   critical mode
     --critical-stale-after DURATION: Critical-mode inactivity cutoff, for example
   2m
-    --artefacts: Remove eligible old artefact groups from retained targets in
-  normal mode.
-    Preview without removal using --dry-run
+    --artefacts: Remove eligible old artefact groups from retained targets in all
+  modes. Preview
+    without removal using --dry-run
     --no-artefacts: Remove only whole targets, and preview no artefacts; overrides
   the configuration
     file

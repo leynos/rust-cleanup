@@ -448,10 +448,17 @@ Tests script the ports instead of patching module attributes.
   callback appends outcomes. Reuse it for progress even on interruption. Keep
   profile stops keyed by target and profile across interleaved groups. No more
   than 512 positions run under one lease. At five seconds no new group may
-  begin. Already started attempts finish under their guards.
+  begin. Already started attempts finish under their guards. The dispatcher's
+  local remover records entry so that only actual calls trigger pressure
+  readings. A copied refusal cannot trigger a second read. Keep the reading
+  after profile release and before any next attempt, inside the outer time
+  budget. Deliver its warning after release. Reuse the whole plan's
+  `is_recovered` check before leasing and between groups. A deletion stage
+  covers every fixed position, including a suffix preserved before leasing. Its
+  outcome is `skipped` on prior recovery or `failed` on prior measurement loss.
   `Reclaimer.deletion_checks` supplies the same live adapters to both paths.
   The default `CleanupRun.prune_groups` is false. A command sets it only on
-  explicit opt-in. The current mutation path is limited to normal mode.
+  explicit opt-in. The switch applies to all modes.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
   its outcome stops: nothing, the profile, or the target, by Table 2 of the
   3.1.2 plan. Its `AttemptPorts` default to the production guard, second
@@ -617,15 +624,15 @@ Tests script the ports instead of patching module attributes.
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
 tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
 (`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
-plans must both use it, so add no other. A dry run uses them for its preview;
-nothing removes a group. `activity.partial_inventory` translates a whole-target
+plans must both use it, so add no other. Preview and enabled removal share the
+same selection. `activity.partial_inventory` translates a whole-target
 inspection into an inventory without groups, so the contracts do not depend on
 the adapter. `tests/test_combined_contracts.py` fails when the contract cases
 disagree with the code, and `tests/test_combined_design.py` when the proposed
 policy file or design §11 does, so change them together.
 `tests/test_combined_properties.py` holds the rules over generated inputs.
 
-Grouping is in six modules, which the dry-run preview calls. `ArtefactCollector`
+Grouping uses six modules shared by preview and execution. `ArtefactCollector`
 (`artefact_collect`) is given to `inventory_target` and keeps what a group
 could hold; its `device` and `partial` say what the walk saw. `find_groups`
 (`artefact_layout`) arranges those records by design §11.2. It requires the
@@ -696,9 +703,9 @@ independent vocabulary checks and StatsD exporter mappings together.
 
 `rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
-`unknown` with the reason to keep. The normal-mode batch enters it through
-`attempt_group`. Design §11.6 describes which Cargo operations can proceed
-without these locks and what else the guard cannot see.
+`unknown` with the reason to keep. The batch enters it through `attempt_group`.
+Design §11.6 describes which Cargo operations can proceed without these locks
+and what else the guard cannot see.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for

@@ -420,7 +420,20 @@ new eligibility or unratified eviction policy.
 
 ## Outcomes and retrospective
 
-Pending implementation. Record exact source and consumer revisions, red and
-green witnesses, controlled mutation failures, observed guard ordering, event
-and state evidence, resource limits, cleanup of owned fixtures, remaining
-blockers and the next eligible task before closing this plan.
+Fourteen fault histories and nine command and generated tests failed on the
+exact predecessor above. Restoring just pressure dispatch left eight of those
+nine failing. The integrated focused suite passed 140 tests with four
+snapshots. The command cases cover the five reference histories and distinguish
+a failed group with a recovered filesystem from unresolved pressure. Usage
+comes from a finite script on disposable real files. Two logical mounts on one
+device test isolation of plans. They do not establish physical mount support.
+
+The batch checks the filesystem stop before the local time or count cap. The
+record callback consumes evidence of entering removal exactly once. The clock
+includes measurement after profile release and before outer release. Warnings
+follow outer release. A secondary reporting failure during cancellation cannot
+displace the original exception.
+
+Keep 4.1.2 as the next independent check of age and persistence. Installed
+rebuilds are a separate 3.2.3 qualification. Full gate receipts and hosted
+review remain pending.

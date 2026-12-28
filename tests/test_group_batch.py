@@ -193,7 +193,7 @@ def test_the_batch_clock_is_checked_between_attempts(
     assert world.records[1].reason == expected, "second slot"
 
 
-def test_a_failed_usage_read_stops_all_remaining_groups() -> None:
+def test_recovery_stops_all_remaining_groups() -> None:
     """A stop after one success reaches every target in the unit."""
     world = World(A)
     run_batch(
@@ -201,12 +201,12 @@ def test_a_failed_usage_read_stops_all_remaining_groups() -> None:
         _leases(world),
         world.ports(),
         resolve=_unit,
-        should_stop=lambda: bool(world.records),
+        stop_reason=lambda: Reason.RECOVERY_WATERMARK if world.records else None,
     )
     assert [r.reason for r in world.records] == [None] + [
-        Reason.INVENTORY_UNAVAILABLE
+        Reason.RECOVERY_WATERMARK
     ] * 4, "usage"
-    assert world.calls.count("guard") == 1, "continued after losing usage"
+    assert world.calls.count("guard") == 1, "continued after recovery"
 
 
 def test_512_busy_profiles_do_not_buy_an_extra_slot() -> None:
@@ -349,8 +349,13 @@ def test_a_real_outer_lease_survives_until_interrupt_unwinding(tmp_path: Path) -
 def test_lost_usage_prevents_the_next_units_acquisition() -> None:
     """The previous batch lost the filesystem reading."""
     world = World(A)
-    run_batch(_batch(), _leases(world), world.ports(), should_stop=lambda: True)
+    run_batch(
+        _batch(),
+        _leases(world),
+        world.ports(),
+        stop_reason=lambda: Reason.USAGE_UNAVAILABLE,
+    )
     assert not world.calls, "tried a lease after losing usage"
-    assert [r.reason for r in world.records] == [Reason.INVENTORY_UNAVAILABLE] * len(
+    assert [r.reason for r in world.records] == [Reason.USAGE_UNAVAILABLE] * len(
         ROWS
     ), "suffix"

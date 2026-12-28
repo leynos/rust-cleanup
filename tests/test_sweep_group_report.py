@@ -5,6 +5,8 @@ import typing as typ
 import pytest
 from test_artefact_preview import _sweep, _target, make_group
 
+from rust_cleanup.lease_registry import LeaseRegistry
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
@@ -31,23 +33,27 @@ def test_a_missing_lock_is_reported_before_execution(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("isolate_xdg")
-def test_real_pressure_preserves_the_plan_without_claiming_progress(
+def test_real_pressure_counts_removal_without_claiming_recovery(
     tmp_path: Path,
 ) -> None:
-    """Until pressure dispatch, distinguish unsupported positions from outcomes."""
+    """Unchanged usage stays unresolved after successful group removal."""
     target = _target(tmp_path, "recent")
     make_group(target)
     outcome = _sweep(
-        tmp_path, dry_run=False, prune_groups=True, usage_getter=lambda _: 99.0
+        tmp_path,
+        dry_run=False,
+        prune_groups=True,
+        usage_getter=lambda _: 99.0,
+        lease_guard=LeaseRegistry(tmp_path / "leases"),
     )
     assert outcome.unresolved_pressure, outcome
     assert tuple(outcome) == (1, 0), outcome
     tally = outcome.artefact_report
     assert tally is not None, "no inventory"
-    assert tally.outside_mode == 1, tally
-    assert tally.initially_planned == 0, tally
-    assert not outcome.group_records, outcome
-    assert tally.counts.completed_member_paths == 0, tally
+    assert tally.outside_mode == 0, tally
+    assert tally.initially_planned == 1, tally
+    assert tally.counts.completed == len(outcome.group_records) == 1, outcome
+    assert tally.counts.completed_member_paths > 0, tally
 
 
 @pytest.mark.usefixtures("isolate_xdg")

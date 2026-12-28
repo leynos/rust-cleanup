@@ -415,7 +415,7 @@ case no command-line setting replaces it, because the file is not read.
 
 ## Artefact settings
 
-For a real normal-mode run, pass `--artefacts` to remove eligible old build
+For a real run in any mode, pass `--artefacts` to remove eligible old build
 groups from retained targets. First preview the same roots with
 `--dry-run --artefacts`. The command selects whole targets first. It will never
 switch to deleting individual groups from a target whose whole removal was
@@ -424,10 +424,14 @@ evidence are preserved. Build script run units are excluded.
 
 In this development candidate only the explicit switch enables group removal.
 An age or a file setting alone changes preview policy. Use `--no-artefacts` to
-disable both preview and removal of groups. Pressure and critical modes still
-remove only whole targets. The command reports group outcomes independently of
-deleted targets. A failed group can have lost some files. Follow it with an
-ordinary build in the workspace.
+disable both preview and removal of groups. In pressure and critical modes,
+whole targets and groups share one recovery watermark per filesystem. The
+command stops as soon as measured usage falls below it. Equality allows another
+attempt. Even a failed removal can change usage. If the next reading fails, the
+command preserves remaining groups there and reports unresolved pressure (exit
+status 3). The command reports group outcomes independently of deleted targets.
+A failed group can have lost some files. Follow it with an ordinary build in
+the workspace.
 
 ```toml
 [cleanup.artefacts]
@@ -1267,9 +1271,9 @@ Unpacking a result still gives the scanned and deleted whole-target counts. Read
 selection. A missing report means no selection finished. For example, a failed
 group that lost two files contributes two completed member paths and zero
 completed groups. `preserved` includes groups refused during planning and later
-attempts. Skipped entries and unexamined targets are separate. The normal-mode
-trial reports eligible positions in other modes under `outside_mode`. Dry runs
-still expose the preview in `outcome.artefacts`.
+attempts. Skipped entries and unexamined targets are separate. All modes now
+participate, so `outside_mode` remains zero. Dry runs still expose the preview
+in `outcome.artefacts`.
 
 `CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
 target, and `delete_leftover(holding, *, take_target)` finishes a

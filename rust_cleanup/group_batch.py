@@ -39,7 +39,7 @@ class _Options(typ.TypedDict, total=False):
     """The live unit resolver and the filesystem's stop signal."""
 
     resolve: cabc.Callable[[Path], Path]
-    should_stop: cabc.Callable[[], bool]
+    stop_reason: cabc.Callable[[], Reason | None]
 
 
 def _preserve(record: GroupDisposition, reason: Reason, ports: AttemptPorts) -> None:
@@ -130,13 +130,13 @@ def _held(
         Where to start preserving the unattempted suffix, if any.
     """
     resolve = options.get("resolve", reclaim_unit)
-    should_stop = options.get("should_stop", bool)
+    stop_reason = options.get("stop_reason", lambda: None)
     stopped = _Stops()
     for index, record in enumerate(batch.records):
+        if reason := stop_reason():
+            return index, reason
         if index >= BATCH_MAX_GROUPS:
             return index, Reason.BATCH_GROUP_CAP
-        if should_stop():
-            return index, Reason.INVENTORY_UNAVAILABLE
         if ports.clock() - started >= BATCH_MAX_HOLD_SECONDS:
             return index, Reason.BATCH_HOLD_TIME
         identity = _identity(batch, record.group.target, resolve)
@@ -156,8 +156,8 @@ def _claim(
     tuple[int, PreservationReason] | None
         The first unattempted position and its reason, if any.
     """
-    if options.get("should_stop", bool)():
-        return 0, Reason.INVENTORY_UNAVAILABLE
+    if reason := options.get("stop_reason", lambda: None)():
+        return 0, reason
     status, lease = guard.try_exclusive(batch.unit)
     try:
         started = ports.clock()
@@ -185,8 +185,8 @@ def run_batch(
     ports : AttemptPorts
         Supplies the invocation, clock and single sink for all dispositions.
     **options : _Options
-        Override ``resolve`` to look up a live unit, or pass ``should_stop``
-        to withhold the rest of this unit after losing filesystem usage.
+        Override ``resolve`` to look up a live unit, or pass ``stop_reason``
+        to withhold later groups after recovery or an unavailable reading.
 
     Examples
     --------
