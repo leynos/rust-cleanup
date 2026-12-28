@@ -849,3 +849,13 @@ Revision note, 28 December 2026. A real child disappeared between opening and
 reading its process status. The gate test now recognizes that exit on either
 operation. The injected read error failed before the correction. Other errors
 still fail the test. This affects only the test harness.
+
+### Hosted multicall regression on 28 December 2026
+
+Both hosted jobs on `d5590bbe` reported that coreutils rejected the copied
+program names. Its multicall dispatcher chooses the applet from the first
+argument. A disposable dispatcher that refuses every name except `sleep`
+reproduced both failures locally. Pass the original applet name when starting
+the copy. Verify the executable identity in procfs and require the child to
+remain alive through the attempt. Both dispatcher controls then passed. The
+cleaner's process checks and the target paths under test are unchanged.
