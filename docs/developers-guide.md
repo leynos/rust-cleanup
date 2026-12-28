@@ -1332,13 +1332,65 @@ a synced advisory sidecar before taking a lock. Its failure callback describes
 publication failure while lock safety remains independent. Inspection creates
 no registry, lock, marker or sidecar.
 
-To repeat the installed launcher contract, set `BUILDLIMITS_CONTRACT_ROOT` to
-the verified companion checkout and `BUILD_LIMITS_HOST_ACCEPTANCE=1`. Run
-`tests/test_lease_companion_systemd.py` with the companion's Python environment
-and this checkout and its `tests/` directory on `PYTHONPATH`. The fixture
-creates disposable units and a local pool. It checks ordinary completion and
-verified custodian plus supervisor loss, then removes only its own pending
-links after its writer exits.
+To repeat the installed launcher contract, run `make build` in both checkouts
+with matching Python versions. From the rust-cleanup checkout, point
+`BUILDLIMITS_CONTRACT_ROOT` at the verified companion checkout. Include the
+local virtual environment's packages so pytest can load the CmdMox plugin. Use
+only an isolated user manager test context.
+
+```bash
+export BUILD_LIMITS_HOST_ACCEPTANCE=1
+packages=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+export PYTHONPATH="$PWD:$PWD/tests:$packages"
+"$BUILDLIMITS_CONTRACT_ROOT/.venv/bin/python" -m pytest tests/test_lease_companion_systemd.py
+```
+
+The fixture creates disposable units and a local pool. Reuse the two marked
+workspaces from `test_lease_workflow` so both controls share one old activity
+timestamp. The contained writer edits an existing `target/build.o` in place,
+restores its old modification time and waits at a barrier. An upgraded cleaner
+sweeps the pair with the real registry and ordinary deletion. The workflow's
+inactive process and Cargo lock probes isolate custody as the protection under
+test. The control target must disappear. The other must receive a
+`lease-custody-pending` decision, and the writer must reopen its original file
+with unchanged device, inode and payload after release.
+
+Check physical exclusion on the pending links and query the registry
+separately. After killing only the verified fixture custodian and supervisor,
+the physical locks become available while the upgraded registry still returns
+`FENCED`. In that case, retain the original scope events descriptor, match it
+to the custodian's handle before signalling and wait for both writer exit
+through its process descriptor and verified scope emptiness. Check each private
+pending link against the original inode and its lock before removing only those
+links. On normal completion the custodian retires them. In both cases require a
+second sweep to reclaim the formerly protected target.
+
+On 28 December 2026 the installed launcher and cleaner had runtime tree
+`4a80ee5ff0c405af04a5b354385e88da43bb3a95`, identical to producer
+`5591bd3aec3970001877e83fd81cdf458f140aae`. The Buildlimits adapter was
+`41cce933ff2d6cf107541a4a6d93c86009a7f78a`. Both matched cases passed under
+CPython 3.15.2. Each sweep first scanned two targets and removed one. After
+recovery it scanned and removed one. Both successful runs left no pending
+links, test runtime or private work directory. The user manager showed no
+remaining test units. Replacing the writer with the earlier project-only
+barrier failed both payload checks. A dry sweep reported the planned deletion
+but failed both checks for actual control removal.
+
+The companion's separate `tests/test_lease_custody_systemd.py` run at those
+pins passed its revision control and four scope cases against a clean checkout
+of the launcher. The matched cleaner trials cover a contained uncached writer.
+They give no assurance for independently detached work, a shared cache or a
+legacy cleaner after both lock holders die.
+
+The [refreshed producer receipt](design/current-producer-custody-2026-12-28.md)
+supersedes that historical producer result only for its explicitly recorded
+candidate. Source `16ffbd08`, runtime `2902974c`, passed both scenarios from
+the checkout and installed wheel on a second Linux host. All case trees, worker
+runtimes, twelve owned unit names and the temporary wheel stage retired. Its
+exact wheel remains an owned build artefact. The reference metadata framework,
+consumer and subject are pinned separately. This does not refresh the
+consumer's historical assertion or qualify native Cargo, detached work or the
+combined successor.
 
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
@@ -1475,3 +1527,7 @@ descriptor numbers.
 [^kernfs-read]: [Linux v6.12 kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146).
 [^cgroup-events]: [Linux v6.12 cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666).
 [^cgroup-remove]: [Linux v6.12 cgroup removal path](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965).
+
+The [repaired producer receipt](design/repaired-producer-custody-2026-12-28.md)
+records the subsequent runtime and detailed checkout observations; the earlier
+source and combined receipts remain bound to their own pins.
