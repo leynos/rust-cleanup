@@ -1,0 +1,901 @@
+{
+  "accepted_case_trees_removed": true,
+  "additional_controller_sha256": {
+    "header_controls.py": "d4737a001ede9f72c3ba6a8940a2e33d789d4e4d341b549c5b42ca7ab025a41a",
+    "recover_header_preflight.py": "d3d9aa5c8c1a1098e37b27df679586c3ae39a261187bb5d9d4717ba63472c894"
+  },
+  "checkout_acquisition_observation": "checkout-recovered.exclusive_calls records a preflight acquisition released before the separate sweep. It does not directly observe the sweep registry acquisition. Production reclamation requires its own held exclusive lease before target deletion.",
+  "collector_log_sha256": "3b5ee5a520eb69281a2285097e6f328e5341e6abd67efffe866940685d9d9808",
+  "controls": [
+    {
+      "control": "wrong-source",
+      "specific_refusal": "wrong source pin",
+      "status": 1,
+      "workers_started": 0
+    },
+    {
+      "control": "wrong-runtime",
+      "specific_refusal": "wrong runtime pin",
+      "status": 1,
+      "workers_started": 0
+    },
+    {
+      "control": "wrong-wheel",
+      "specific_refusal": "wheel digest mismatch",
+      "status": 1,
+      "workers_started": 0
+    }
+  ],
+  "header_controls": [
+    {
+      "accepted": true,
+      "case": "direct",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": true,
+      "case": "bare",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": true,
+      "case": "quoted",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": false,
+      "case": "foreign",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": false,
+      "case": "flag",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": false,
+      "case": "environment",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": false,
+      "case": "trailing",
+      "scripts_executed": 0
+    },
+    {
+      "accepted": false,
+      "case": "body",
+      "scripts_executed": 0
+    }
+  ],
+  "helper_adaptation": {
+    "adapted_sha256": {
+      "collect.py": "69b58a77cbcd01f85ff4198b3af500f0726948ad59ba9b1319d1ed0be8691245",
+      "helpers/bootstrap.py": "8c4cc3824a89f7f64e13dc71ebc65fe59dd6657c01eb91f3b10cdf4c29d46d1f",
+      "helpers/checkout_observations.py": "fdcda98b73482bf8edd166cb46608181ea5c5bcfedf41d4c0bb9b8dc767ce52b",
+      "helpers/checkout_validation.py": "4047b69546c67d1106bdede9528b0b44d9577ba148bb960c8125e31226b03cf6",
+      "helpers/custody_checks.py": "4d9ae1dfd36ed4c6f69c53ed72c7553adc3b232a99c315c3102009344355cae1",
+      "helpers/legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+      "helpers/qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+      "helpers/scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6",
+      "prepare.py": "99b2672395b8a1f8c96bfdc7a1093323a1fb6d510b816a6a1a0b892c8cef55d5",
+      "run_controls.py": "ff8132299ae2984e3e207cee765dc99e6997cf17d679353771af77cf12f08da8",
+      "run_pair.py": "0086068867a0c91c9cd0e09a6f16e0f770dc4aef58db1550f13dd8db9dd01ad9"
+    },
+    "bounds": [
+      "Whole-target custody through private Python-writer admission; no live group, native host-pool or service claim.",
+      "The original paired witness and consumer historical pin remain unchanged.",
+      "Checkout exclusive_calls are preflight probes, not direct observation of sweep acquisition."
+    ],
+    "changes": [
+      "Candidate/evidence paths and exact source/runtime pins.",
+      "Add explicit actual/declared runtime validation before qualify.main and workers.",
+      "Require three source/runtime/wheel pre-worker controls instead of two.",
+      "Reuse reference240f46dc installed_wheel._uses_interpreter for certified UV direct/bare/quoted headers, retaining exact whole remaining body comparison. Excluded first attempt stopped at the older direct-only guard before workers."
+    ],
+    "consumer": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+    "historical_controller_artefact": "https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157122443",
+    "historical_helper_artefact": "https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157121569",
+    "metadata_framework_source": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+    "original_sha256": {
+      "collect.py": "ccba12e6b04bd17939c448a5c902acac9e7bf09ae99f94b789b1c9875e443890",
+      "helpers/bootstrap.py": "a5704312452b8d69e4a367479d5f0b1b3f37ac501e26d5b3decd1595fa51a48b",
+      "helpers/checkout_observations.py": "fdcda98b73482bf8edd166cb46608181ea5c5bcfedf41d4c0bb9b8dc767ce52b",
+      "helpers/checkout_validation.py": "4047b69546c67d1106bdede9528b0b44d9577ba148bb960c8125e31226b03cf6",
+      "helpers/custody_checks.py": "1d02aa6df2d6423b45a6726888291812ffd8a4392ea49a6c289854dd12c25a8f",
+      "helpers/legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+      "helpers/qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+      "helpers/scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6",
+      "prepare.py": "0255e432d57249cbce1692c7185a01780290f2e380185870aaf618e060ab1d9b",
+      "run_controls.py": "b7eb6f8ff13686a51b10f9d293f02082b733b255c2d533fda2833f1bf00c9c37",
+      "run_pair.py": "f00bfcd5206c45a0c020c74ed21fb9b5bf0aeca45b28156bf6f7473e591bdd6d"
+    },
+    "predecessor_runtime": "e81018ff703fa04884d14110536e587306897b3d",
+    "predecessor_source": "528e9fb28a06454f7b640ad4487c8d3480101899",
+    "subject_runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "subject_source": "b5f3283e371bbfc3a469d406c867c4ef26533010",
+    "unchanged_lifecycle_helpers": [
+      "helpers/checkout_observations.py",
+      "helpers/checkout_validation.py",
+      "helpers/legacy_cases.py",
+      "helpers/qualify.py",
+      "helpers/scope_worker.py"
+    ]
+  },
+  "helper_sha256": {
+    "bootstrap.py": "8c4cc3824a89f7f64e13dc71ebc65fe59dd6657c01eb91f3b10cdf4c29d46d1f",
+    "checkout_observations.py": "fdcda98b73482bf8edd166cb46608181ea5c5bcfedf41d4c0bb9b8dc767ce52b",
+    "checkout_validation.py": "4047b69546c67d1106bdede9528b0b44d9577ba148bb960c8125e31226b03cf6",
+    "custody_checks.py": "4d9ae1dfd36ed4c6f69c53ed72c7553adc3b232a99c315c3102009344355cae1",
+    "legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+    "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+    "scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6"
+  },
+  "host": "rohga.df12.net",
+  "installed_probe": {
+    "cyclopts": "5.9.0",
+    "dependencies": [
+      [
+        "Pygments",
+        "2.21.0"
+      ],
+      [
+        "attrs",
+        "26.1.0"
+      ],
+      [
+        "cyclopts",
+        "5.9.0"
+      ],
+      [
+        "docstring_parser",
+        "0.18.0"
+      ],
+      [
+        "markdown-it-py",
+        "4.3.0"
+      ],
+      [
+        "mdurl",
+        "0.1.2"
+      ],
+      [
+        "rich",
+        "15.0.0"
+      ],
+      [
+        "rich-rst",
+        "2.2.0"
+      ],
+      [
+        "rust-cleanup",
+        "0.1.0"
+      ]
+    ],
+    "isolated": 1,
+    "module": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo/.venv/lib/python3.14/site-packages/rust_cleanup/__init__.py",
+    "prefix": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo/.venv",
+    "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+    "version": "0.1.0"
+  },
+  "lanes": {
+    "checkout": {
+      "cases": [
+        {
+          "elapsed": 2.310413717292249,
+          "label": "normal",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.9620733121410012,
+          "label": "loss",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "observations": [
+        {
+          "cache": "direct",
+          "compilers": "blt1b610213-compilers.slice",
+          "parent": "blt1b610213.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.hzno13lt/blt-tw1hpkg4",
+          "slots": 1,
+          "unit": "blt1b610213-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo/case-e_o14qg7/TMPDIR/blt-work-8r7g9eel"
+        },
+        {
+          "edge": "normal",
+          "identity": {
+            "device": 28,
+            "inode": 1197472979
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope",
+          "population": "POPULATED",
+          "scope": "buildlimits-2047280-g1.scope"
+        },
+        {
+          "edge": "normal",
+          "kernel_locks": "held",
+          "lane": "checkout",
+          "links": [
+            {
+              "device": 2306,
+              "inode": 79332420
+            },
+            {
+              "device": 2306,
+              "inode": 79332418
+            },
+            {
+              "device": 2306,
+              "inode": 79332408
+            },
+            {
+              "device": 2306,
+              "inode": 79332412
+            },
+            {
+              "device": 2306,
+              "inode": 79332422
+            },
+            {
+              "device": 2306,
+              "inode": 79332396
+            },
+            {
+              "device": 2306,
+              "inode": 79332414
+            },
+            {
+              "device": 2306,
+              "inode": 79332406
+            },
+            {
+              "device": 2306,
+              "inode": 79332402
+            },
+            {
+              "device": 2306,
+              "inode": 79332404
+            },
+            {
+              "device": 2306,
+              "inode": 79332400
+            },
+            {
+              "device": 2306,
+              "inode": 79332398
+            },
+            {
+              "device": 2306,
+              "inode": 79332410
+            },
+            {
+              "device": 2306,
+              "inode": 79332416
+            }
+          ],
+          "phase": "checkout-fence",
+          "registry_status": "FENCED"
+        },
+        {
+          "cold_control_absent": true,
+          "current_identity": {
+            "device": 2306,
+            "inode": 79332384
+          },
+          "decisions": [
+            [
+              "protected",
+              "lease-custody-pending"
+            ],
+            [
+              "cold-control",
+              "deleted"
+            ]
+          ],
+          "edge": "normal",
+          "lane": "checkout",
+          "original_identity": {
+            "device": 2306,
+            "inode": 79332384
+          },
+          "payload_unchanged": true,
+          "phase": "checkout-protected"
+        },
+        {
+          "edge": "normal",
+          "lane": "checkout",
+          "phase": "checkout-writer-exit",
+          "pidfd_ready": true
+        },
+        {
+          "edge": "normal",
+          "identity": {
+            "device": 28,
+            "inode": 1197472979
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope-empty",
+          "population": "EMPTY"
+        },
+        {
+          "decision": "deleted",
+          "edge": "normal",
+          "exclusive_calls": [
+            {
+              "held": true,
+              "status": "ACQUIRED"
+            }
+          ],
+          "lane": "checkout",
+          "phase": "checkout-recovered",
+          "target_absent": true
+        },
+        {
+          "edge": "normal",
+          "lane": "checkout",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "checkout/normal",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        },
+        {
+          "cache": "direct",
+          "compilers": "blte147c6a5-compilers.slice",
+          "parent": "blte147c6a5.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.o3rlw6lg/blt-c_26h1mz",
+          "slots": 1,
+          "unit": "blte147c6a5-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo/case-efmr8ybm/TMPDIR/blt-work-c8xxr6u3"
+        },
+        {
+          "edge": "loss",
+          "identity": {
+            "device": 28,
+            "inode": 1197473610
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope",
+          "population": "POPULATED",
+          "scope": "buildlimits-2048335-g1.scope"
+        },
+        {
+          "edge": "loss",
+          "kernel_locks": "held",
+          "lane": "checkout",
+          "links": [
+            {
+              "device": 2306,
+              "inode": 79332408
+            },
+            {
+              "device": 2306,
+              "inode": 79332418
+            },
+            {
+              "device": 2306,
+              "inode": 79332396
+            },
+            {
+              "device": 2306,
+              "inode": 79332406
+            },
+            {
+              "device": 2306,
+              "inode": 79332416
+            },
+            {
+              "device": 2306,
+              "inode": 79332402
+            },
+            {
+              "device": 2306,
+              "inode": 79332412
+            },
+            {
+              "device": 2306,
+              "inode": 79332422
+            },
+            {
+              "device": 2306,
+              "inode": 79332420
+            },
+            {
+              "device": 2306,
+              "inode": 79332410
+            },
+            {
+              "device": 2306,
+              "inode": 79332404
+            },
+            {
+              "device": 2306,
+              "inode": 79332398
+            },
+            {
+              "device": 2306,
+              "inode": 79332400
+            },
+            {
+              "device": 2306,
+              "inode": 79332414
+            }
+          ],
+          "phase": "checkout-fence",
+          "registry_status": "FENCED"
+        },
+        {
+          "edge": "loss",
+          "kernel_locks": "available",
+          "lane": "checkout",
+          "links": [
+            {
+              "device": 2306,
+              "inode": 79332408
+            },
+            {
+              "device": 2306,
+              "inode": 79332418
+            },
+            {
+              "device": 2306,
+              "inode": 79332396
+            },
+            {
+              "device": 2306,
+              "inode": 79332406
+            },
+            {
+              "device": 2306,
+              "inode": 79332416
+            },
+            {
+              "device": 2306,
+              "inode": 79332402
+            },
+            {
+              "device": 2306,
+              "inode": 79332412
+            },
+            {
+              "device": 2306,
+              "inode": 79332422
+            },
+            {
+              "device": 2306,
+              "inode": 79332420
+            },
+            {
+              "device": 2306,
+              "inode": 79332410
+            },
+            {
+              "device": 2306,
+              "inode": 79332404
+            },
+            {
+              "device": 2306,
+              "inode": 79332398
+            },
+            {
+              "device": 2306,
+              "inode": 79332400
+            },
+            {
+              "device": 2306,
+              "inode": 79332414
+            }
+          ],
+          "phase": "checkout-fence",
+          "registry_status": "FENCED"
+        },
+        {
+          "cold_control_absent": true,
+          "current_identity": {
+            "device": 2306,
+            "inode": 79332384
+          },
+          "decisions": [
+            [
+              "cold-control",
+              "deleted"
+            ],
+            [
+              "protected",
+              "lease-custody-pending"
+            ]
+          ],
+          "edge": "loss",
+          "lane": "checkout",
+          "original_identity": {
+            "device": 2306,
+            "inode": 79332384
+          },
+          "payload_unchanged": true,
+          "phase": "checkout-protected"
+        },
+        {
+          "edge": "loss",
+          "lane": "checkout",
+          "phase": "checkout-writer-exit",
+          "pidfd_ready": true
+        },
+        {
+          "edge": "loss",
+          "identities": [
+            {
+              "device": 2306,
+              "inode": 79332408
+            },
+            {
+              "device": 2306,
+              "inode": 79332418
+            },
+            {
+              "device": 2306,
+              "inode": 79332396
+            },
+            {
+              "device": 2306,
+              "inode": 79332406
+            },
+            {
+              "device": 2306,
+              "inode": 79332416
+            },
+            {
+              "device": 2306,
+              "inode": 79332402
+            },
+            {
+              "device": 2306,
+              "inode": 79332412
+            },
+            {
+              "device": 2306,
+              "inode": 79332422
+            },
+            {
+              "device": 2306,
+              "inode": 79332420
+            },
+            {
+              "device": 2306,
+              "inode": 79332410
+            },
+            {
+              "device": 2306,
+              "inode": 79332404
+            },
+            {
+              "device": 2306,
+              "inode": 79332398
+            },
+            {
+              "device": 2306,
+              "inode": 79332400
+            },
+            {
+              "device": 2306,
+              "inode": 79332414
+            }
+          ],
+          "lane": "checkout",
+          "phase": "checkout-recovered-links",
+          "removed": 14,
+          "scope_empty": true
+        },
+        {
+          "edge": "loss",
+          "identity": {
+            "device": 28,
+            "inode": 1197473610
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope-empty",
+          "population": "EMPTY"
+        },
+        {
+          "decision": "deleted",
+          "edge": "loss",
+          "exclusive_calls": [
+            {
+              "held": true,
+              "status": "ACQUIRED"
+            }
+          ],
+          "lane": "checkout",
+          "phase": "checkout-recovered",
+          "target_absent": true
+        },
+        {
+          "edge": "loss",
+          "lane": "checkout",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "checkout/loss",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "4d9ae1dfd36ed4c6f69c53ed72c7553adc3b232a99c315c3102009344355cae1",
+          "legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "b5f3283e371bbfc3a469d406c867c4ef26533010",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "3460462d2590626a4407d9608ba1fa0306113464008e707c2266ed13ef4c0b55",
+          "source": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "result": {
+        "elapsed": 5.4259722931310534,
+        "resources": "Timing only; no claim of systemd worker peak RSS.",
+        "status": 0
+      },
+      "rows": [
+        "normal",
+        "loss"
+      ]
+    },
+    "wheel": {
+      "cases": [
+        {
+          "elapsed": 2.7196429949253798,
+          "label": "normal",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 2.5267390618100762,
+          "label": "loss",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "observations": [
+        {
+          "cache": "direct",
+          "compilers": "blt30777069-compilers.slice",
+          "parent": "blt30777069.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.jlyc1_kf/blt-yhlo8iz1",
+          "slots": 1,
+          "unit": "blt30777069-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo/case-fut2gy0u/TMPDIR/blt-work-je91iy1j"
+        },
+        {
+          "events_inode": 1197474762,
+          "links": 14,
+          "lock_inode": 79332456,
+          "loss": false,
+          "phase": "armed-observation",
+          "scope": "buildlimits-2049431-g1.scope"
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 1,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "empty": true,
+          "exclusive": true,
+          "loss": false,
+          "phase": "recovered",
+          "writer_exited": true
+        },
+        {
+          "edge": "normal",
+          "lane": "wheel",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "wheel/normal",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        },
+        {
+          "cache": "direct",
+          "compilers": "blt1004a71e-compilers.slice",
+          "parent": "blt1004a71e.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.djjwa57u/blt-es9vmqsi",
+          "slots": 1,
+          "unit": "blt1004a71e-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo/case-nc3w8kjr/TMPDIR/blt-work-ijd21wum"
+        },
+        {
+          "events_inode": 1197476290,
+          "links": 14,
+          "lock_inode": 79332456,
+          "loss": true,
+          "phase": "armed-observation",
+          "scope": "buildlimits-2051346-g1.scope"
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 1,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "empty": true,
+          "exclusive": true,
+          "loss": true,
+          "phase": "recovered",
+          "writer_exited": true
+        },
+        {
+          "edge": "loss",
+          "lane": "wheel",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "wheel/loss",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "4d9ae1dfd36ed4c6f69c53ed72c7553adc3b232a99c315c3102009344355cae1",
+          "legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "b5f3283e371bbfc3a469d406c867c4ef26533010",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "3460462d2590626a4407d9608ba1fa0306113464008e707c2266ed13ef4c0b55",
+          "source": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "result": {
+        "elapsed": 6.3784528924152255,
+        "resources": "Timing only; no claim of systemd worker peak RSS.",
+        "status": 0
+      },
+      "rows": [
+        "normal",
+        "loss"
+      ]
+    }
+  },
+  "limits": [
+    "Four contained uncached Python-writer cases through the actual pinned SDK and private one-token FIFO; no native Cargo or real host compiler-token claim.",
+    "The separately pinned reference framework supplies metadata/mount/case validation only; source and installed CLI subjects use the current producer.",
+    "Elapsed timing excludes any claim about peak memory of systemd-owned workers.",
+    "Native Cargo, detached cache work, full many-agent qualification, scheduled cleaner services and production rollout remain separate.",
+    "The consumer historical producer pin and old five-case consumer receipt are unchanged."
+  ],
+  "missing_observation_control": {
+    "original_observations": 14,
+    "removed_phase": "checkout-scope",
+    "source_log_sha256": "c9e7fe9d6d61c4e83298515dd5a523e89b94209bb5e7102a376c54f385a988eb",
+    "specific_refusal": "('normal', 'scope', 0)",
+    "validator_sha256": "4047b69546c67d1106bdede9528b0b44d9577ba148bb960c8125e31226b03cf6"
+  },
+  "mount_observation": {
+    "fstype": "ext4",
+    "id": 68,
+    "options": "rw,relatime,seclabel"
+  },
+  "original_paired_witness_blob": "18c033e7b1bf84dd725fcee95c2c684bbf8d3520",
+  "owned_units_absent": "all twelve owned unit names absent",
+  "owned_worker_runtimes_removed": true,
+  "platform": {
+    "kernel": "6.12.0-211.62.1.el10_2.x86_64",
+    "machine": "x86_64"
+  },
+  "preflight_recovery": {
+    "excluded_reason": "Unsupported header check in companion helper; no qualified lane.",
+    "physical_controller_lock_acquired": true,
+    "retained_files_sha256": {
+      "checkout.log": "f05085a3f4156e17fe1e77deee0255a15249dde742214546ec0d0b894c2c8c58",
+      "checkout.result.json": "bc312e0c0630740743f01bc5b233601bfd4f96af837a74556a4d33633b0dca35",
+      "controls.json": "d4742c33066d97da306f95b4fe3ed78a05bf10abdab840c2d6b696739a37832d",
+      "controls.log": "dfa1432de1bfb66ec8583ab124143daf71d9a077d3ae327bf2873393af06801f",
+      "lane-incomplete": "06a59af8d007cfb8961c958209e2caaf117871bd0c21a781f219bd922892f1e4",
+      "pair.log": "4bf6a62270d9fcda2a741d200ed386cd998178f5c84b5c21d9976d3fa464de0c",
+      "wrong-runtime.log": "9de513676f03ca492234c0d2fac3e4f711753d0e68000cafd43a07448a5f40f8",
+      "wrong-source.log": "45c641e337e34a95efdd3a727d8aae63fb85eda27e020d4eb8ed96cd7116b65a",
+      "wrong-wheel.log": "754a0cf3c0ba7ea378447bd205cc2f938ee8c89fe3732d18dfdf6f9d6a14833d"
+    },
+    "stage_identity": {
+      "device": 2306,
+      "inode": 79331483
+    },
+    "stage_retained": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/installed-acceptance.zi30s5mo",
+    "worker_evidence": "No custody receipt events, no case directories, approval rejected before pool construction.",
+    "workers_started": 0
+  },
+  "raw_log_sha256": {
+    "checkout.log": "c9e7fe9d6d61c4e83298515dd5a523e89b94209bb5e7102a376c54f385a988eb",
+    "wheel.log": "010329c9d9587b979edb4f6fe4318b5820da1b57923a898100dbda29aa82ad61"
+  },
+  "retained_wheel": "<qualification>/rust-cleanup.worktrees/qualify-current-combined-dec28/build/qualified-wheels/ff4bcf369c3cb7cfd2cbbfc15628bb55d88b0f52173bc2d80ad19de669618b62/rust_cleanup-0.1.0-py3-none-any.whl",
+  "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+  "schema": 1,
+  "source": "b5f3283e371bbfc3a469d406c867c4ef26533010",
+  "stage_removed": true,
+  "wheel_pins": [
+    "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "1747426f232ecbe022fc83eef7e56ccedcb9841c3acea82c43f1f6a013c05027",
+    "e7a9ee2d6bdaa4c7ca6762cc60501cb65ca33f852cda24e3a32fd73c97442486",
+    "6da88bf6300b07ead426357c3db4ca158d65796169a3cfcdcdc65103e5a55f54"
+  ],
+  "wheel_sha256": "ff4bcf369c3cb7cfd2cbbfc15628bb55d88b0f52173bc2d80ad19de669618b62"
+}

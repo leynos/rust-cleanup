@@ -55,6 +55,7 @@ engineering references.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
 
+- [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
   records the repaired runtime, source observations and installed acceptance.
 

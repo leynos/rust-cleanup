@@ -682,3 +682,19 @@ keep that archive pin and verify stage identity rather than rebuilding to hide
 the first failure. Retain all excluded logs and independent final retirement
 evidence. No native Cargo, actual host-pool or live-group claim follows from
 this repair.
+
+The repaired preflight passed all eight text-only header controls and repeated
+all three wrong-pin refusals before any worker. The current combined checkout
+and wheel then passed both normal completion and owner-loss cases. The isolated
+producer Python 3.14 collector verified all twelve owned transient unit names
+absent, external runtimes and case trees removed, exact wheel archived and
+owned stage removed after identity checks. Fourteen checkout observations are
+validated independently; removing scope observations from a copy fails that
+validator. Retain the excluded first preflight and its physical-lock recovery.
+The
+[current combined custody receipt](../design/combined-current-producer-custody-2026-12-28.md)
+binds source `b5f3283e`, runtime `c46dbe31`, consumer `41cce933` and the
+wheel. M4r remains open for installed compatibility and actual Cargo rebuild
+acceptance. These four Python-writer whole-target cases do not satisfy native
+or live-group concurrency qualification. Only documentation and receipts change
+here.
