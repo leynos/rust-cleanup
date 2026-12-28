@@ -162,6 +162,19 @@ NAMED = {
 }
 
 
+def _assert_recorded_kinds(found: list[removal.Unit], command: str) -> None:
+    """Check the complete per-package kind list before filtering any units."""
+    classed = collections.defaultdict(list)
+    for unit in found:
+        files = list(unit.fingerprint.iterdir())
+        # A second name of one would keep its group for ever.
+        assert {path.stat().st_nlink for path in files} == {1}, unit.name
+        package = unit.name.rsplit("-", 1)[0]
+        classed[package].append(kinds.kind_of([path.name for path in files]))
+    named = {name: " ".join(sorted(of)) for name, of in classed.items()}
+    assert named == NAMED[command], named
+
+
 @COMMANDS
 @support.ROWS
 def test_real_units_are_classed_as_recorded(
@@ -172,15 +185,7 @@ def test_real_units_are_classed_as_recorded(
     assert set(recorded["eligible_kinds"]) == kinds.ELIGIBLE_KINDS, "kinds differ"
     with support.probe_crate(support.require(row["cargo"])) as crate:
         found = _workspace(row, crate, command)
-        classed = collections.defaultdict(list)
-        for unit in found:
-            files = list(unit.fingerprint.iterdir())
-            # A second name of one would keep its group for ever.
-            assert {path.stat().st_nlink for path in files} == {1}, unit.name
-            package = unit.name.rsplit("-", 1)[0]
-            classed[package].append(kinds.kind_of([path.name for path in files]))
-        named = {name: " ".join(sorted(of)) for name, of in classed.items()}
-        assert named == NAMED[command[0]], named
+        _assert_recorded_kinds(found, command[0])
         expected = {
             unit.name.rsplit("-", 1)[1]
             for unit in _eligible(row, found)
