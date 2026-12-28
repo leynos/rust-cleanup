@@ -654,7 +654,7 @@ verification does not establish scheduler installation or production host
 behaviour. That boundary remains explicit rather than being inferred from a
 passing host-independent suite.
 
-### 9.1. Planned validation of existing code
+### 9.1. Validation of existing code
 
 [Roadmap step 1.3](roadmap.md#13-establish-a-stronger-verification-baseline-for-existing-cleanup-code)
 adds assurance for the current whole-target implementation before combined
@@ -670,16 +670,20 @@ failed-reading veto. `make verify-contracts` runs them on demand; the
 domains, and limits. These are bounded searches over a model of floating point,
 not proofs, and most of the sweep is outside them.[^verification]
 
-**CrossHair scope.** Qualify small, deterministic production predicates first:
-`initial_mode`, `transition_mode`, `mode_cutoff`, `exit_watermark`,
-`is_eligible`, and `is_recovered`. Contract domains must state valid policy
-constraints, finite usage/cutoff ranges, and supported special activity values
-such as the empty-target negative-infinity sentinel. Check threshold
-inclusivity, non-premature critical recovery, selected-mode retention windows,
-unknown/equal-age eligibility, and recovery's usage-failure veto. Do not spend
-symbolic search on live `/proc`, filesystem traversal, advisory locks, or the
-entire sweep. Regex-heavy parsers and broad mixed-type payloads instead start
-with generated examples.
+**CrossHair scope.** The harnesses use PEP 316 docstrings to keep contracts and
+dependencies outside production. The runner owns the manifest, budgets and
+verdicts because a process exit code alone cannot distinguish an unmet
+precondition from a successful search. Only command-line options can narrow the
+run. Inheriting options from the environment could silently change which claims
+were checked. This exception to the scripting standards also keeps the search
+reproducible across CI jobs.
+
+The contracts constrain policy values, finite usage and cutoff ranges, and
+special values such as the empty-target negative-infinity sentinel. Real
+processes, traversal and locks require separate witnesses. Generated examples
+cover complex parsers and payloads. The project excludes `hypothesis-crosshair`
+because it would run the same symbolic engine inside pytest without providing
+an independent check.
 
 A symbolic contract must reach the actual production predicate; a copied model
 or an impure operation hidden behind a pure-looking wrapper does not validate
