@@ -22,15 +22,20 @@ carry this repair bottom-up there after its own gates pass.
 - [x] Compare the historical/current producers, repair and combined integration.
 - [x] Commit planning checkpoint `de5c2115` after documentation gates.
 - [x] M1. Forward-merge, retain the stronger scope witness and qualify source.
-- [x] M2. Repeat the matched checkout and installed-wheel companion pair at
-  this producer, including loss of both owners and verified retirement.
+- [x] M2. Historical matched checkout and installed-wheel companion pair at
+  producer `16ffbd08`, including both-owner loss and verified retirement.
+- [x] M1r. Repair reviewer-identified failure paths and repeat source gates.
+- [ ] M2r. Repeat both checkout and installed cases at the repaired runtime,
+  retaining detailed source observations and verified retirement.
 - Follow-on: carry bottom-up and repeat matched installed acceptance in the
   combined successor; this is outside the present PR implementation scope.
 
-M1 and M2 are this PR's independently reviewable milestones. The follow-on is
-an integration obligation on the combined successor, not an assertion that this
-whole-target source contains the later combined cleaner. Keep its exact source
-and wheel receipts distinct. Native Cargo and phase 4.2.2 remain separate gates.
+M1 and M2 were the original independently reviewable milestones. M1r and M2r
+qualify the reviewer-driven repair before this PR can complete. The follow-on
+is an integration obligation on the combined successor, not an assertion that
+this whole-target source contains the later combined cleaner. Keep its exact
+source and wheel receipts distinct. Native Cargo and phase 4.2.2 remain
+separate gates.
 
 ## Design challenge and reconciliation
 
@@ -56,19 +61,21 @@ Candidate assessment and formal review use the authorized Git/SSH workflow.
 ## Proof sketch and invariants
 
 An intact accepted arm transfers one live, read-only original scope-events
-handle. Rejection retains no received rights. Persistent links cover the exact
-owned lease inodes before armed acknowledgement. Scope uncertainty cannot
-remove those links. Normal completion requires actual scope emptiness; owner
-loss does not establish writer exit. Retain the original held descriptor and
-compare device/inode, rather than accepting a path suffix that could name a
-different scope.
+handle. Rejection attempts every owned close; successful cleanup retains no
+received rights, while a failed close is reported without claiming release.
+Persistent links cover the exact owned lease inodes before armed
+acknowledgement. Scope uncertainty cannot remove those links. Normal completion
+requires actual scope emptiness; owner loss does not establish writer exit.
+Retain the original held descriptor and compare device/inode, rather than
+accepting a path suffix that could name a different scope.
 
-Strict inheritance selects one descriptor per lock identity and rolls back
-prior flags on failure. Legacy inheritance retains its documented sequence.
-Check duplicate identities, repeated descriptor numbers, different devices and
-partial setup failure. A missing/uncertain live registry name never becomes a
-positive lease or guard. The combined successor must retain its stronger held
-inode/live-name check independently of this merge.
+Strict inheritance selects one descriptor per lock identity and attempts to
+restore every prior flag on failure. A refused restoration is not a restored
+flag; preparation still refuses the handoff. Legacy inheritance retains its
+documented sequence. Check duplicate identities, repeated descriptor numbers,
+different devices and partial setup failure. A missing/uncertain live registry
+name never becomes a positive lease or guard. The combined successor must
+retain its stronger held inode/live-name check independently of this merge.
 
 Keep current whole-target semantics, exception identity, telemetry and refusal
 vocabulary. Generated tests inherited from the current producer are evaluated
@@ -235,3 +242,13 @@ case-completion summary as these missing details. Keep the consumer's
 historical producer assertion unchanged. Run all ordered gates and renew
 completeness, proof and original-issue assessments for the final candidate.
 Continue independent observer work while this qualification runs.
+
+M1r passed all eight ordered gates on 28 December: 2,157 tests, 544 explicit
+optional/native skips and five snapshots. Six named failure controls failed
+against the previous runtime and pass after repair. The existing focused
+custody suite passed 53 cases; the descriptor/failure selection passed 21. The
+device-number case injects metadata and does not claim a native mount witness.
+The source witness remains blob `18c033e7`; M2r remains open until this new
+runtime passes the checkout and wheel lanes. Only progress and user guidance
+changed after the complete source gates; repeat documentation gates and verify
+the source tree unchanged before publishing M1r.

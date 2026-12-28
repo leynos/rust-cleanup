@@ -77,7 +77,7 @@ def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] 
     Returns
     -------
     tuple[int, ...] | None
-        Selected rights in encounter order, or ``None`` after rollback.
+        Selected rights in encounter order, or ``None`` after attempted rollback.
 
     Examples
     --------
@@ -101,7 +101,7 @@ def prepare_inherited_descriptors(
     Returns
     -------
     tuple[int, ...] | None
-        All descriptor numbers in order, or ``None`` after rollback.
+        All descriptor numbers in order, or ``None`` after attempted rollback.
 
     Examples
     --------
@@ -143,7 +143,11 @@ def _prepare_descriptor(
 
 
 def _restore_inheritance(original: cabc.Mapping[int, bool]) -> None:
-    """Restore prior flags on every descriptor that preparation inspected."""
+    """Attempt prior flags on every descriptor preparation inspected.
+
+    For example, a refused first restoration does not hide later attempts.
+    Kernel failures mean a restored flag cannot be guaranteed.
+    """
     for descriptor, inheritable in original.items():
         with contextlib.suppress(OSError):
             os.set_inheritable(descriptor, inheritable)

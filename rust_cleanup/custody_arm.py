@@ -4,7 +4,6 @@ Only an intact packet naming one live scope transfers ownership to the
 custodian. This adapter keeps receipt and cleanup outside scope validation.
 """
 
-import contextlib
 import os
 import socket
 
@@ -78,10 +77,34 @@ def receive_scope_or_close_rights(
     If a packet contains two descriptors, attempt both closes even if one fails.
     """
     packet, rights, flags = _receive_arm(control)
-    with contextlib.ExitStack() as cleanup:
-        for descriptor in rights:
-            cleanup.callback(os.close, descriptor)
+    try:
         accepted = _accept_arm(packet, rights, flags, kernel)
-        if accepted is not None:
-            cleanup.pop_all()
-        return accepted
+    except BaseException as error:
+        if _close_rights(rights) is not None:
+            error.add_note("Received custody rights cleanup also failed")
+        raise
+    if accepted is None and (failure := _close_rights(rights)) is not None:
+        raise failure
+    return accepted
+
+
+def _close_rights(rights: list[int]) -> OSError | None:
+    """Attempt every owned close, retaining the first cleanup failure.
+
+    This receiver-local helper distinguishes a cleanup-only failure from one
+    accompanying a primary validation failure. It never claims a refused
+    close succeeded.
+
+    Returns
+    -------
+    OSError | None
+        For example, a failed first close still permits a second close attempt.
+    """
+    failure = None
+    for descriptor in rights:
+        try:
+            os.close(descriptor)
+        except OSError as error:
+            if failure is None:
+                failure = error
+    return failure
