@@ -527,7 +527,10 @@ child with cmd-mox; the witnesses run the real tools.
   the share under build script run units. That report is in
   `tests/baseline_share.py`; the record and its commit are handled in
   `tests/baseline_record.py`, and the child's refusals in
-  `tests/baseline_admission.py`.
+  `tests/baseline_admission.py`. Keep generated layout builders private to
+  their property tests. The share fixture records written sizes and visible
+  markers. The removal fixture derives owned directories from the generated
+  paths. Both must obtain expected answers independently of the measured code.
 
 ## Metrics export
 

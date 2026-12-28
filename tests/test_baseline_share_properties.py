@@ -65,6 +65,12 @@ class Written:
         if path.resolve() == path:
             self.files[path] = size
 
+    def write_outputs(self, build: Path, index: int, unit: Unit) -> None:
+        """Write generated files, including decoys like ``run-build-script-0-1``."""
+        for number, (size, named_as_marker) in enumerate(unit.outputs):
+            prefix = "run-build-script-" if named_as_marker else "gen-"
+            self.write(build / "out" / f"{prefix}{index}-{number}", size)
+
     def share(self) -> float:
         """Work out the share from the directories run units were given.
 
@@ -100,21 +106,31 @@ def _directories(target: Path, index: int, unit: Unit) -> tuple[Path, Path]:
     return profile / ".fingerprint" / name, profile / "build" / name
 
 
+def _link_build(root: Path, index: int, unit: Unit, build: Path) -> bool:
+    """Redirect a private build directory when requested.
+
+    Returns
+    -------
+    bool
+        False for the shared legacy ``build/a``, even if a link was requested.
+    """
+    shared = unit.layout == "legacy" and unit.name == "a"
+    if shared or not unit.linked_root:
+        return False
+    elsewhere = root / f"elsewhere-{index}"
+    elsewhere.mkdir()
+    build.parent.mkdir(parents=True, exist_ok=True)
+    build.symlink_to(elsewhere)
+    return True
+
+
 def _write_unit(root: Path, index: int, unit: Unit, written: Written) -> None:
     """Write one unit below ``root/target``."""
     fingerprint, build = _directories(root / "target", index, unit)
-    shared = unit.layout == "legacy" and unit.name == "a"
-    linked = unit.linked_root and not shared
-    if linked:
-        elsewhere = root / f"elsewhere-{index}"
-        elsewhere.mkdir()
-        build.parent.mkdir(parents=True, exist_ok=True)
-        build.symlink_to(elsewhere)
+    linked = _link_build(root, index, unit, build)
     marker = "run-build-script-build-script-build" if unit.runs else "lib-a"
     written.write(fingerprint / marker, 10)
-    for number, (size, named_as_marker) in enumerate(unit.outputs):
-        prefix = "run-build-script-" if named_as_marker else "gen-"
-        written.write(build / "out" / f"{prefix}{index}-{number}", size)
+    written.write_outputs(build, index, unit)
     if unit.links:
         (root / "big").write_bytes(b"x" * 1000)
         (build / "out").mkdir(parents=True, exist_ok=True)
@@ -122,11 +138,13 @@ def _write_unit(root: Path, index: int, unit: Unit, written: Written) -> None:
         if not unit.runs:
             (fingerprint / "run-build-script-linked").unlink(missing_ok=True)
             (fingerprint / "run-build-script-linked").symlink_to(root / "big")
-    # A per-unit marker behind a linked directory is never reached.
-    if unit.runs and not (linked and unit.layout == "per-unit"):
+    if not unit.runs:
+        return
+    if not linked:
+        written.held.update((fingerprint, build))
+    elif unit.layout != "per-unit":
+        # A linked build hides the fingerprint only in the per-unit layout.
         written.held.add(fingerprint)
-        if not linked:
-            written.held.add(build)
 
 
 RUN = Unit("legacy", "debug", "b", runs=True, outputs=((30, False),))
