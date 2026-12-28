@@ -1069,11 +1069,11 @@ entire artefact stage; a group deletion can stop later groups. Re-read usage
 after each attempted group mutation, including partial failure, because a
 failed recursive removal may already have freed space. Unknown usage stops
 further mutation on that filesystem and leaves recovery unresolved. Other
-filesystem plans continue independently. A reclaim unit recorded `lease-held` or
-`lease-unknown`, or withheld by the whole-target veto in section 11.6,
-contributes nothing to that filesystem's recovery in the invocation, so
-recovery can remain unresolved while eligible groups remain; it is reported as
-unresolved under the existing semantics.
+filesystem plans continue independently. A reclaim unit recorded `lease-held`,
+`lease-custody-pending` or `lease-unknown`, or withheld by the whole-target
+veto in section 11.6, contributes nothing to that filesystem's recovery in the
+invocation, so recovery can remain unresolved while eligible groups remain; it
+is reported as unresolved under the existing semantics.
 
 Keep the selected pressure mode and existing state-save policy. Do not derive
 free space from apparent file sizes or subtract an estimated byte count from a
@@ -1242,18 +1242,19 @@ reclamation. Every rule here is scoped to one reclaim unit in one filesystem
 plan, because build-tree leases are keyed by reclaim unit,
 `lease_identity.reclaim_unit` ignores devices, and the sweep carries out one
 filesystem plan at a time. A reclaim unit can contain several retained targets,
-so a build-tree lease on any one of them, or a `lease-unknown` result for it,
-preserves the groups of every retained target in the unit for that filesystem
-plan. This deliberately narrows R5, which vetoes per target, and only removes
-candidates. If planning records `lease-held` or `lease-unknown` for the unit,
-no group of the unit is planned. Otherwise the artefact stage takes the unit's
-exclusive build-tree lease at most once per filesystem plan per invocation,
-without waiting, through the same `LeaseGuard.try_exclusive` port that
-whole-target reclamation uses. It never takes a unit that contains any planned
-whole-target operation in that plan; this whole-target veto is fixed when the
-plan is made, not by whether the whole-target stage later attempts an
-acquisition. When the build-tree lease cannot be taken, every group of the unit
-is preserved for the invocation and there is no retry.
+so a build-tree lease, pending custody link or unknown lease status on any one
+of them preserves the groups of every retained target in the unit for that
+filesystem plan. This deliberately narrows R5, which vetoes per target, and
+only removes candidates. If planning records `lease-held`,
+`lease-custody-pending` or `lease-unknown` for the unit, no group of the unit
+is planned. Otherwise the artefact stage takes the unit's exclusive build-tree
+lease at most once per filesystem plan per invocation, without waiting, through
+the same `LeaseGuard.try_exclusive` port that whole-target reclamation uses. It
+never takes a unit that contains any planned whole-target operation in that
+plan; this whole-target veto is fixed when the plan is made, not by whether the
+whole-target stage later attempts an acquisition. When the build-tree lease
+cannot be taken, every group of the unit is preserved for the invocation and
+there is no retry.
 
 On success the unit's eligible groups in that plan, across all of its retained
 targets, run as one bounded batch, each group inside its own profile guard,
@@ -1520,13 +1521,13 @@ Verbose human output can name group members; structured events must not acquire
 path, environment, or raw-error payloads. A preview lists disjoint operations
 and labels group counts as planned; it cannot predict which deletions will
 satisfy recovery during the later run. A preview counts as preserved, not
-planned, the groups of a reclaim unit recorded `lease-held` or `lease-unknown`
-at planning, the groups of a reclaim unit that contains any planned
-whole-target operation in that filesystem plan, and the groups beyond the
-unit's per-plan group-count cap (each group taken uses one slot whatever its
-outcome), because the real run deterministically will not attempt them. A
-preview cannot predict runtime build-tree lease acquisition or the hold-time
-cutoff.
+planned, the groups of a reclaim unit recorded `lease-held`,
+`lease-custody-pending` or `lease-unknown` at planning, the groups of a reclaim
+unit that contains any planned whole-target operation in that filesystem plan,
+and the groups beyond the unit's per-plan group-count cap (each group taken
+uses one slot whatever its outcome), because the real run deterministically
+will not attempt them. A preview cannot predict runtime build-tree lease
+acquisition or the hold-time cutoff.
 
 A preview and a run record each group once, as `planned`, `completed`,
 `failed`, or `preserved` with a reason, and derive every counter from those
@@ -1536,9 +1537,9 @@ failed, `inventory-unavailable` when one could not be made, and
 or profile with a reason, so nothing skipped looks clean. Besides the
 access-time codes, the reasons are:
 
-- `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
-  `batch-group-cap`, `batch-hold-time`, `recovery-watermark`,
-  `usage-unavailable`, and `cancelled`;
+- `active-build`, `lease-held`, `lease-custody-pending`, `lease-unknown`,
+  `whole-target-in-unit`, `batch-group-cap`, `batch-hold-time`,
+  `recovery-watermark`, `usage-unavailable`, and `cancelled`;
 - `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
   `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
@@ -1744,10 +1745,10 @@ dropped when standard error is absent, and is never sent to standard output.
 ### 12.3. Cleanup-side exclusive leases
 
 Planning inspects the kernel lock table without writing registry state and
-records `lease-held` or `lease-unknown`. The table is read in pieces that can
-shift past a held lock when others are taken or dropped meanwhile, so it is
-read several times with different read sizes and merged; the result is a
-forecast that makes a miss unlikely but not impossible
+records `lease-held`, `lease-custody-pending` or `lease-unknown`. The table is
+read in pieces that can shift past a held lock when others are taken or dropped
+meanwhile, so it is read several times with different read sizes and merged;
+the result is a forecast that makes a miss unlikely but not impossible
 ([ADR 002](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-17)).
 Deletion never relies on it. Reclamation acquires the exclusive lease without
 waiting, records either reason when it cannot, and otherwise holds the lease
@@ -1756,6 +1757,20 @@ and inode, then the fresh build detector, Cargo lock, activity snapshot, Cargo
 evidence, and scope. The existing checks remain for unmanaged callers. Pressure
 and critical modes change which unleased trees are eligible, never whether a
 leased tree may be removed.
+
+For supervised custody, `lease_inspection.is_link_fenced` classifies a lock
+inode as fenced when `st_nlink > 1`. More than one hard link therefore prevents
+reclamation, even when the kernel lock is no longer held. The cleaner applies
+this rule after obtaining the exclusive lease. The check and the exclusive
+acquisition interlock with fence creation, so a cleaner cannot pass the check
+while a custodian is arming a fence.
+
+At exclusive acquisition, `lease_inspection.exclusive_status` compares the held
+descriptor with the final name under the open registry directory without
+following links. Both must identify the same owned regular inode. A missing
+name, invalid metadata or a read failure yields unknown. Either sample can show
+a pending link. This check can veto a claim and cannot grant one. It does not
+cover a subsequent non-cooperating registry replacement.
 
 ### 12.4. Receipts and telemetry
 
@@ -1771,22 +1786,38 @@ recorded: `recovery-watermark` when the exit threshold stopped it, and
 size-capped, and only the newest files are retained; a sweep that reaches its
 byte cap writes one truncation marker, so later decisions in that sweep are
 omitted rather than overflowing the file. Exported telemetry keeps aggregate
-counters including `protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`; it never carries a path. An unresolved pressure
-warning names how many candidates were protected, distinguishing protected
-space from a reclaim that freed too little.
+counters including `protected_lease_held`, `protected_lease_unknown`,
+`protected_lease_custody_pending`, and `protected_path_replaced`. It never
+carries a path. An unresolved pressure warning names how many candidates were
+protected, distinguishing protected space from a reclaim that freed too little.
 
 ### 12.5. Guarantee boundary and verification
 
 The strict guarantee applies only to trees whose writers and cleaner all
 participate and whose workload preserves or explicitly passes on the lease
-descriptors. Unmanaged writers remain covered only by the process snapshot,
-Cargo-lock probe, activity, evidence, and scope checks. The registry must be
-private, outside every deletion candidate, on a filesystem with working
+descriptors. The supervised extension is limited to contained, uncached writers
+under the trusted direct adapter path. Detached writers and cache writers are
+outside its guarantee. Unmanaged writers remain covered only by the process
+snapshot, Cargo-lock probe, activity, evidence, and scope checks. The registry
+must be private, outside every deletion candidate, on a filesystem with working
 advisory locks, and shared by every participant; a different marker version is
 reported as unknown and preserves the tree. Planning reads the kernel lock
 table, so launcher and cleaner must share a PID namespace for the read-only
 query to observe a shared holder; deletion takes the exclusive lock regardless.
+
+Custodian loss can drop the physical kernel locks while a writer remains.
+Pending hard links remain on the registry lock inodes and block upgraded
+cleaners through the link-count interlock. They do not preserve kernel lock
+ownership, and older cleaners do not honour them. Recovery is safe only after
+all writers are verified to have exited. An operator then inspects the private
+registry, identifies the pending links for that invocation, and removes only
+those reviewed links. Do not remove a lock inode or registry marker.
+
+Roll out cleaner support before enabling supervised producers. For rollback,
+disable new producers first and retain upgraded cleaners until existing writers
+have exited and their pending links have been reviewed and cleared. This
+sequence documents the compatibility boundary and does not authorize a
+deployment.
 
 The suite exercises real registries and child processes: an equally old leased
 tree survives while an unleased control is reclaimed; the held build then
@@ -1852,3 +1883,22 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 [^hypothesis-stateful]: [Hypothesis stateful testing guidance](https://hypothesis.readthedocs.io/en/latest/stateful.html),
                         including when ordinary generated sequences suffice,
                         consulted 2026-11-12.
+
+## Supervised lease custody
+
+The
+[ratified supervised lease extension](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody)
+separates process membership from registry ownership. The producer owns the
+locks and durable fence. The supervisor owns placement and launch gating. The
+cleaner still requires an exclusive lock and refuses linked locks. It checks
+link count after acquiring that lock, then reports `lease-custody-pending` for
+a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
+aggregate and carries no path.
+
+Custody compatibility decisions are pure functions in `custody_policy`.
+`custody_protocol` translates environment envelopes and arm packets.
+`CustodyEnvironment` supplies descriptor identity, persistence and scope reads.
+`CustodyProcess` supplies fork, session creation, inherited descriptor
+discovery and bounded diagnostics. The kernel adapters implement these ports.
+The custodian acknowledges execution only after persistence succeeds, then
+retains ownership until the original scope is empty.

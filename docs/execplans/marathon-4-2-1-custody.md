@@ -390,3 +390,20 @@ and runner tests passed in 19.05 seconds. The inventory now includes the
 byte-preservation property. These tests use the worktree environment and a stub
 Cargo command. They do not qualify the installed wheel, strict handoff or
 concurrent Cargo.
+
+### Integrated refusal checks on 28 December 2026
+
+The real merge of the printing branch is `c39b0fa4`. Before mapping custody
+into partial planning and batch refusal, the preview, sibling and late refusal
+controls failed. A fourth failure exposed a removed diagnostic hook. After
+repair, 270 focused tests passed, including an exclusive reacquisition at both
+the marker and diagnostic boundaries.
+
+A second investigation found that a successful exclusive lock could name a
+moved file. The old code also propagated a metadata read error. Four new tests
+failed on that implementation. Review required both the held and named inode to
+be owned regular files with positive link counts. Require identity before
+checking for a fence. The new tests hold an independent descriptor to the
+original inode and acquire it after refusal. A symlink to that same inode must
+fail. The revised lock, lifecycle and custody tests passed 56 cases before
+adding the combined busy and fenced regression.

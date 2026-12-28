@@ -6,21 +6,20 @@ sidecar failure.
 """
 
 import errno
+import fcntl
 import os
-import typing as typ
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from lease_support import make_unit
 
+from rust_cleanup import lease_registry
 from rust_cleanup.lease_inspection import inspect_lock, lock_table_identities
 from rust_cleanup.lease_marker import MARKER_CONTENT, MARKER_NAME
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_sidecar import Publication, digest, publish_unit
 from rust_cleanup.reclaim import LeaseStatus
-
-if typ.TYPE_CHECKING:
-    import pytest
 
 
 def test_a_shared_lease_keeps_the_exact_unit_after_marker_loss(
@@ -70,6 +69,20 @@ def test_the_lock_table_matches_an_inode_across_devices(tmp_path: Path) -> None:
     )
     assert inspect_lock(lock, frozenset()) is LeaseStatus.ACQUIRED, (
         "an unlisted inode was reported as held"
+    )
+
+
+def test_a_persistent_hard_link_is_reported_as_a_custody_fence(
+    tmp_path: Path,
+) -> None:
+    """Extra registry links identify a fence rather than a live lock holder."""
+    lock = tmp_path / "entry.lock"
+    lock.touch()
+    fence = tmp_path / "entry.pending"
+    os.link(lock, fence)
+
+    assert inspect_lock(lock, frozenset()) is LeaseStatus.FENCED, (
+        "a persistent custody link was counted as an active lock holder"
     )
 
 
@@ -238,3 +251,94 @@ def test_the_planning_cache_uses_an_injected_clock(
         now[0] = 2.0
         registry.inspect(unit)
         assert len(reads) == 2, "an advanced clock did not refresh the snapshot"
+
+
+def _change_lock_name(name: Path, fault: str) -> None:
+    """Disturb the live entry while an independent descriptor pins its inode."""
+    if fault == "unlinked":
+        name.unlink()
+        return
+    moved = name.rename(name.with_suffix(".moved"))
+    if fault == "symlink":
+        name.symlink_to(moved)
+    else:
+        name.write_bytes(b"replacement")
+
+
+@pytest.mark.parametrize("fault", ["unreadable", "unlinked", "replaced", "symlink"])
+def test_exclusive_claim_requires_the_live_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """Change the name only after the real exclusive lock succeeds."""
+    registry = LeaseRegistry(tmp_path / "leases")
+    unit = make_unit(tmp_path)
+    name = registry.directory / f"{digest(unit)}.lock"
+    claim = lease_registry._flock
+    opened: list[int] = []
+    initial, first = registry.try_exclusive(unit)
+    assert initial is LeaseStatus.ACQUIRED, initial
+    assert first is not None, "missing initial handle"
+    first.release()
+
+    def disturb(descriptor: int, operation: int, *, wait: bool) -> LeaseStatus:
+        """Interpose between acquisition and the custody link check.
+
+        Returns
+        -------
+        LeaseStatus
+            The original successful result despite the changed evidence.
+        """
+        status = claim(descriptor, operation, wait=wait)
+        assert status is LeaseStatus.ACQUIRED, status
+        opened.append(descriptor)
+        if fault == "unreadable":
+            patch.setattr(os, "fstat", mock.Mock(side_effect=OSError(errno.EIO, fault)))
+        else:
+            _change_lock_name(name, fault)
+        return status
+
+    with name.open("rb") as original:
+        with monkeypatch.context() as patch:
+            patch.setattr(lease_registry, "_flock", disturb)
+            status, lease = registry.try_exclusive(unit)
+        if lease is not None:
+            lease.release()
+        fcntl.flock(original, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    assert (status, lease) == (LeaseStatus.UNKNOWN, None), fault
+    (descriptor,) = opened
+    with pytest.raises(
+        OSError, check=lambda error: error.errno == errno.EBADF
+    ) as caught:
+        os.fstat(descriptor)
+    assert caught.value.errno == errno.EBADF, "an abandoned lock stayed open"
+    if fault == "replaced":
+        assert name.read_bytes() == b"replacement", "replacement was altered"
+
+
+def test_a_fence_outlasts_a_busy_lock(tmp_path: Path) -> None:
+    """Releasing a real shared writer cannot cancel an outstanding fence."""
+    registry = LeaseRegistry(tmp_path / "registry")
+    unit = make_unit(tmp_path)
+    _, writer = registry.acquire_shared(unit)
+    assert writer is not None, "writer must hold a lease"
+    fence = tmp_path / "private.pending"
+    try:
+        name = registry.directory / f"{digest(unit)}.lock"
+        assert registry.try_exclusive(unit) == (LeaseStatus.BUSY, None), (
+            "shared writer must exclude"
+        )
+        os.link(name, fence)
+        assert registry.try_exclusive(unit) == (LeaseStatus.FENCED, None), (
+            "pending link outranks busy"
+        )
+    finally:
+        writer.release()
+    assert registry.try_exclusive(unit) == (LeaseStatus.FENCED, None), (
+        "pending link outlives writer"
+    )
+    assert fence.samefile(name), "only release the original private link"
+    fence.unlink()
+    status, held = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, status
+    assert held is not None, "missing final handle"
+    held.release()

@@ -1,24 +1,15 @@
-"""Owner-controlled lease registry backing process-lifetime build leases.
+"""Owner-controlled registry for process-lifetime build leases.
 
-The registry is a private directory of persistent lock files, one per managed
-reclamation unit, keyed by a digest of the unit's canonical path. It lives
-under the per-user state directory, outside the trees the cleaner deletes.
-Lock files are opened without following links, checked for regular-file kind
-and ownership, and locked with the kernel's ``flock`` primitive. A lock is
-released when the last descriptor referring to its open file description is
-closed, which is what ties protection to process lifetime rather than to a
-timestamp, a PID, or a heartbeat.
+The private per-user registry lives outside reclaimed trees. Persistent lock
+files are keyed by canonical unit-path digests, opened without following links,
+and checked for regular-file kind and ownership before ``flock``. Protection
+lasts until the last descriptor for the open file description closes.
 
-A file is created once and never truncated, unlinked, or rotated while clients
-may use it. A ``.unit`` sidecar records the canonical path the digest stands
-for, so an operator can resolve an identifier without recomputing hashes. A
-versioned marker file makes an incompatible registry visible: participants
-that do not share the same marker content must not operate together.
-
-Shared leases are held by managed builds; the cleaner takes the matching
-exclusive lease without waiting. ``flock`` reports an incompatible holder as
-``EWOULDBLOCK``, and any unsupported or unreadable capability is reported as
-unknown rather than as free, so the cleaner preserves the tree.
+Clients never truncate, rotate or unlink locks. Advisory ``.unit`` sidecars map
+digests to paths. A versioned marker prevents incompatible clients cooperating.
+Builds hold shared leases; cleanup attempts exclusive acquisition without
+waiting. Conflicting holders and durable custody links preserve the tree.
+Unreadable or unsupported capabilities remain unknown rather than free.
 """
 
 import contextlib
@@ -32,6 +23,7 @@ from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_handle import Lease
 from rust_cleanup.lease_identity import canonical_path, reclaim_unit
 from rust_cleanup.lease_inspection import (
+    exclusive_status,
     inspect_lock,
     lock_table_identities,
     readable_registry,
@@ -194,6 +186,10 @@ class LeaseRegistry:
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, Lease | None]:
         """Take the exclusive lease for ``path`` without waiting.
 
+        Acquisition may create the registry and publish a synced unit sidecar
+        before locking. Publication failures are reported through the injected
+        ``on_unpublished`` callback.
+
         Parameters
         ----------
         path : pathlib.Path
@@ -210,6 +206,9 @@ class LeaseRegistry:
         self, path: Path, *, wait: bool = True
     ) -> tuple[LeaseStatus, Lease | None]:
         """Take the shared lease for ``path``.
+
+        This command may create the registry and publish a synced unit sidecar
+        before locking. Publication failures reach ``on_unpublished``.
 
         Parameters
         ----------
@@ -300,6 +299,11 @@ class LeaseRegistry:
                     on_failure=self._on_unpublished,
                 )
                 status = _flock(descriptor, operation, wait=wait)
+                # Check after locking so a concurrent custodian cannot arm
+                # between the link count sample and exclusive acquisition.
+                if operation == fcntl.LOCK_EX:
+                    name = f"{digest(target)}{LOCK_SUFFIX}"
+                    status = exclusive_status(directory_fd, name, descriptor, status)
             except BaseException:
                 os.close(descriptor)
                 _close_all(descriptors)

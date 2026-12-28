@@ -1449,3 +1449,40 @@ If interrupted, the command tries to warn about the outcomes recorded on that
 filesystem after releasing the guards. The totals can omit work in flight. An
 abrupt kill may leave no warning. Inspect the tree and run a normal Cargo build
 before relying on any affected outputs.
+
+A pending custody link preserves every retained group in its reclaim unit. The
+reason is `lease-custody-pending`. A fence observed at planning still protects
+those groups if it clears later in that invocation. A refusal at exclusive
+acquisition preserves the planned batch before any profile guard is taken.
+Retry with a fresh invocation after verified release.
+
+## Trial supervised leases
+
+The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
+requires a directly invoked adapter and supervisor verified together against
+[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
+Use only in isolated tests with a verified pin, a known output tree and
+contained uncached work. Never pass this option to Cargo, a legacy adapter, a
+shell or a shared cache. The launcher cannot identify an incompatible
+executable. Unsupported nesting and unleased fallback are refused.
+
+Upgrade cleaners first so all participants respect pending links. Install the
+matching supervisor and adapter before enabling the option. To roll back, stop
+new launches, drain every writer and verify no pending links remain before
+restoring legacy cleaners. A crash can strand a `.pending` link. Keep cleanup
+blocked even if the kernel lock is released. Wait until an operator verifies
+all associated scopes and writers have ended. Remove only the reviewed pending
+link, never its lock. Legacy process-lifetime leases remain the default for
+participating processes.
+
+An unrecognized scope population record keeps custody and pending links in
+place until the original scope reports verified emptiness. The custodian
+attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
+leaves custody intact.
+
+A `lease-custody-pending` protection reason means that persistent custody links
+prevent reclamation. It can describe an active custodian or a link left after
+custodian loss. Inspect the private lease registry for `.pending` links. Match
+each link's inode to its `.lock` entry. Verify that every writer has exited and
+that no custodian still owns that invocation before removing only the reviewed
+pending links. Never remove the lock files or registry marker.

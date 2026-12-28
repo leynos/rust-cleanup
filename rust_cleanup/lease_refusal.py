@@ -142,35 +142,6 @@ def _file_identity(descriptor: int) -> tuple[int, int] | None:
     return status.st_dev, status.st_ino
 
 
-def refuse_lease_collision(
-    descriptor: int | None, lease_descriptors: cabc.Iterable[int], status: int
-) -> int | None:
-    """Refuse a marker descriptor that names a lease, before writing anywhere.
-
-    Every refusal report writes the marker when one is bound, so a colliding
-    descriptor must be rejected before the first report rather than at each
-    call site. Standard error is the only channel left, so the caller sees a
-    refusal it cannot attribute rather than a corrupted registry lock file.
-
-    Parameters
-    ----------
-    descriptor : int | None
-        Marker descriptor supplied with ``--refusal-fd``.
-    lease_descriptors : collections.abc.Iterable[int]
-        Descriptors naming build-tree leases this invocation holds or inherits.
-    status : int
-        The refusal status to return when the descriptor collides.
-
-    Returns
-    -------
-    int | None
-        ``status`` for a collision, or ``None`` when the marker is safe.
-    """
-    if not names_a_lease(descriptor, lease_descriptors):
-        return None
-    return report_lease_collision(status)
-
-
 def report_lease_collision(status: int) -> int:
     """Report a collision already detected while the leases were open.
 

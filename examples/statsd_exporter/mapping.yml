@@ -140,6 +140,11 @@ mappings:
     help: "Candidates preserved because another holder owns their lease."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.protected_lease_custody_pending"
+    name: "rust_cleanup_${1}_protected_lease_custody_pending_total"
+    help: "Candidates preserved by a persistent lease custody fence."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.protected_lease_unknown"
     name: "rust_cleanup_${1}_protected_lease_unknown_total"
     help: "Candidates preserved because the lease could not be established."

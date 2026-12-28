@@ -85,94 +85,194 @@
     {
       "name": "recent-fingerprint",
       "stale_after_days": 2,
-      "fingerprint_times_seconds": [[3283199, 3283199], [3283201, 3283201]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          3283199,
+          3283199
+        ],
+        [
+          3283201,
+          3283201
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "keep"
     },
     {
       "name": "at-cutoff",
       "stale_after_days": 2,
-      "fingerprint_times_seconds": [[3283200, 3283200]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          3283200,
+          3283200
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "eligible"
     },
     {
       "name": "older",
       "stale_after_days": 2,
-      "fingerprint_times_seconds": [[3283199, 3283199], [3024000, 3024000]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          3283199,
+          3283199
+        ],
+        [
+          3024000,
+          3024000
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "eligible"
     },
     {
       "name": "one-day-at-cutoff",
       "stale_after_days": 1,
-      "fingerprint_times_seconds": [[3369600, 3369600]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          3369600,
+          3369600
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "eligible"
     },
     {
       "name": "future-atime",
       "stale_after_days": 2,
-      "fingerprint_times_seconds": [[3456001, 864000]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          3456001,
+          864000
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "keep"
     },
     {
       "name": "recent-modification-old-access",
       "stale_after_days": 2,
-      "fingerprint_times_seconds": [[864000, 3283201]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          864000,
+          3283201
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "keep"
     },
     {
       "name": "recent-output-directory",
       "stale_after_days": 2,
-      "fingerprint_times_seconds": [[864000, 864000]],
-      "directory_mtimes_seconds": [864000, 3283201],
+      "fingerprint_times_seconds": [
+        [
+          864000,
+          864000
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000,
+        3283201
+      ],
       "expected": "keep"
     },
     {
       "name": "empty-fingerprint",
       "stale_after_days": 2,
       "fingerprint_times_seconds": [],
-      "directory_mtimes_seconds": [3456000],
+      "directory_mtimes_seconds": [
+        3456000
+      ],
       "expected": "unknown"
     },
     {
       "name": "explicit-seven-days",
       "stale_after_days": 7,
-      "fingerprint_times_seconds": [[2851200, 2851200]],
-      "directory_mtimes_seconds": [864000],
+      "fingerprint_times_seconds": [
+        [
+          2851200,
+          2851200
+        ]
+      ],
+      "directory_mtimes_seconds": [
+        864000
+      ],
       "expected": "eligible"
     }
   ],
   "lock_cases": [
     {
       "name": "conditional-lock-absent",
-      "required": [".cargo-lock", ".cargo-build-lock"],
-      "conditional": [".cargo-artifact-lock"],
-      "present": [".cargo-lock", ".cargo-build-lock"],
+      "required": [
+        ".cargo-lock",
+        ".cargo-build-lock"
+      ],
+      "conditional": [
+        ".cargo-artifact-lock"
+      ],
+      "present": [
+        ".cargo-lock",
+        ".cargo-build-lock"
+      ],
       "expected": null
     },
     {
       "name": "conditional-lock-present",
-      "required": [".cargo-lock", ".cargo-build-lock"],
-      "conditional": [".cargo-artifact-lock"],
-      "present": [".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"],
+      "required": [
+        ".cargo-lock",
+        ".cargo-build-lock"
+      ],
+      "conditional": [
+        ".cargo-artifact-lock"
+      ],
+      "present": [
+        ".cargo-lock",
+        ".cargo-build-lock",
+        ".cargo-artifact-lock"
+      ],
       "expected": null
     },
     {
       "name": "required-lock-missing",
-      "required": [".cargo-lock", ".cargo-build-lock"],
-      "conditional": [".cargo-artifact-lock"],
-      "present": [".cargo-lock"],
+      "required": [
+        ".cargo-lock",
+        ".cargo-build-lock"
+      ],
+      "conditional": [
+        ".cargo-artifact-lock"
+      ],
+      "present": [
+        ".cargo-lock"
+      ],
       "expected": "guard-lock-missing"
     },
     {
       "name": "unlisted-lock",
-      "required": [".cargo-lock", ".cargo-build-lock"],
-      "conditional": [".cargo-artifact-lock"],
-      "present": [".cargo-lock", ".cargo-build-lock", ".cargo-new-lock"],
+      "required": [
+        ".cargo-lock",
+        ".cargo-build-lock"
+      ],
+      "conditional": [
+        ".cargo-artifact-lock"
+      ],
+      "present": [
+        ".cargo-lock",
+        ".cargo-build-lock",
+        ".cargo-new-lock"
+      ],
       "expected": "guard-lock-unlisted"
     }
   ],
@@ -186,6 +286,17 @@
       "expected_planned": 0,
       "expected_preserved": {
         "lease-held": 2
+      }
+    },
+    {
+      "name": "unit-custody-fence-pending",
+      "eligible_groups": 2,
+      "unit_state": "lease-custody-pending",
+      "lock_shortfall": null,
+      "lock_shortfall_groups": 0,
+      "expected_planned": 0,
+      "expected_preserved": {
+        "lease-custody-pending": 2
       }
     },
     {
@@ -344,32 +455,48 @@
     {
       "name": "whole-deletion-recovers",
       "exit_percent": 75,
-      "usage_readings": [82, 74],
+      "usage_readings": [
+        82,
+        74
+      ],
       "expected_next_action": "stop-before-artefacts"
     },
     {
       "name": "artefact-batch-recovers",
       "exit_percent": 90,
-      "usage_readings": [97, 94, 89],
+      "usage_readings": [
+        97,
+        94,
+        89
+      ],
       "expected_next_action": "stop-before-next-group"
     },
     {
       "name": "equality-does-not-recover",
       "exit_percent": 75,
-      "usage_readings": [82, 75],
+      "usage_readings": [
+        82,
+        75
+      ],
       "expected_next_action": "continue-if-safe-work-remains"
     },
     {
       "name": "partial-failure-reread",
       "exit_percent": 75,
-      "usage_readings": [82, 74],
+      "usage_readings": [
+        82,
+        74
+      ],
       "group_result": "partial-failure",
       "expected_next_action": "stop-before-next-group"
     },
     {
       "name": "reread-fails",
       "exit_percent": 75,
-      "usage_readings": [82, null],
+      "usage_readings": [
+        82,
+        null
+      ],
       "expected_next_action": "stop-unresolved"
     }
   ],

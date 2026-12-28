@@ -95,6 +95,7 @@ def _unit(_path: Path) -> Path:
 @pytest.mark.parametrize(
     ("status", "held", "reason"),
     [
+        (LeaseStatus.FENCED, None, Reason.LEASE_CUSTODY_PENDING),
         (LeaseStatus.BUSY, None, Reason.LEASE_HELD),
         (LeaseStatus.UNKNOWN, None, Reason.LEASE_UNKNOWN),
         (LeaseStatus.ACQUIRED, None, Reason.LEASE_UNKNOWN),

@@ -21,6 +21,7 @@ because the reclaimer takes the real exclusive lock.
 """
 
 import os
+import stat
 from pathlib import Path
 
 from rust_cleanup.lease_marker import (
@@ -36,6 +37,59 @@ _LOCK_TABLE_FIELDS = 6
 # The first size lets the kernel fill a page. The others make it split the table
 # elsewhere, so an entry skipped at one boundary is read at another.
 _READ_SIZES = (1 << 16, 3500, 3001, 2503)
+
+
+def is_link_fenced(status: os.stat_result) -> bool:
+    """Report whether a registry lock has a persistent custody fence.
+
+    Returns
+    -------
+    bool
+        Whether an extra hard link must prevent reclamation.
+    """
+    return status.st_nlink > 1
+
+
+def _valid_sample(sample: os.stat_result) -> bool:
+    """Check one observation of the exclusive registry lock.
+
+    Returns
+    -------
+    bool
+        True for a regular file with a name and the current effective owner.
+    """
+    if not stat.S_ISREG(sample.st_mode):
+        return False
+    return sample.st_uid == os.geteuid() and sample.st_nlink > 0
+
+
+def exclusive_status(
+    directory_fd: int, name: str, descriptor: int, result: LeaseStatus
+) -> LeaseStatus:
+    """Corroborate an exclusive attempt against its live registry entry.
+
+    A moved inode may still have one name, and following a symlink can make
+    the old inode appear to be present. Sample the name last without following
+    links. Either observation can establish a fence.
+
+    Returns
+    -------
+    LeaseStatus
+        The original result or a veto. For example, an unlinked lock yields
+        UNKNOWN even when the operation on its descriptor succeeded.
+    """
+    try:
+        held = os.fstat(descriptor)
+        live = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except OSError:
+        return LeaseStatus.UNKNOWN
+    if not os.path.samestat(held, live):
+        return LeaseStatus.UNKNOWN
+    if not all(map(_valid_sample, (held, live))):
+        return LeaseStatus.UNKNOWN
+    if is_link_fenced(held) or is_link_fenced(live):
+        return LeaseStatus.FENCED
+    return result
 
 
 def readable_registry(directory: Path) -> bool:
@@ -126,6 +180,8 @@ def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
         return LeaseStatus.ACQUIRED
     if status is None or identities is None:
         return LeaseStatus.UNKNOWN
+    if is_link_fenced(status):
+        return LeaseStatus.FENCED
     return (
         LeaseStatus.BUSY if str(status.st_ino) in identities else LeaseStatus.ACQUIRED
     )
