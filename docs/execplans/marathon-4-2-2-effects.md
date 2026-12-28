@@ -279,3 +279,28 @@ guide name both shared fixtures. Seven source digests match the gated tree.
 Only progress and receipt data change after the source run; repeat
 documentation gates, publish this milestone and renew both exact-head
 assessments. No cleanup runtime, native or installed boundary changed.
+
+## Revision 6: bind refusal evidence and distinguish the remaining guards
+
+Completeness `8158154657` and proof `8158254569` accept the R4 repairs but
+identify three further control gaps. Capture the actual kernel refusal's errno,
+audit event and zero-confirmation snapshot in the audit child. Emit that
+checked evidence and a positive flag set only after the real unlink. A skipped
+refusal call must fail the ordinary parent regression; literal success flags
+cannot establish this witness.
+
+After genuine complete confirmation, deliver a same-length reordered record and
+require refusal in both layouts. Add duplicate and nested group-context
+controls with distinct keys, preserving the outer attribution after refusal.
+Exercise a real known-output unlink under the existing guards followed by
+member observation without an active group; it must remain uncertain and supply
+no completion. Also pin the invalid-budget constructor boundary and
+whole-target unavailable metadata, completing the adjacent guard sweep without
+adding production behaviour or broader proof claims.
+
+Retain the existing generated histories, physical prefix and survivor oracles.
+Plant the skipped-refusal, lost sequence and context-guard defects, restore
+exact source and repeat focused plus all ordered gates. Record the observed
+refusal snapshot and bounded domains in the receipt. Publish only a validated
+repair; then renew both exact-head assessments. Hold dependent restacking until
+this testing repair settles. Formal review remains a separate later stage.
