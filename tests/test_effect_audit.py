@@ -28,8 +28,9 @@ def test_real_kernel_refusal_has_audit_intent_without_confirmed_removal(
         timeout=10,
     )
     seen = json.loads(done.stdout)
-    assert all(seen[name] for name in ("audit_without_effect", "positive_unlink")), (
-        "both the kernel refusal and positive control must be witnessed"
-    )
+    assert all(
+        seen[name]
+        for name in ("audit_without_effect", "positive_unlink", "guards_released")
+    ), "both the kernel refusal and positive control must be witnessed"
     assert seen["members"] == 1, "only the positive control was confirmed"
     assert not seen["group_completed"], "two syscalls do not complete this group"

@@ -256,25 +256,31 @@ def test_prior_absence_or_replacement_cannot_be_attributed_to_this_remover(
     group = _group(tmp_path, GroupLayout.LEGACY)
     effects = Effects(limit=len(_everything(group.target)))
     monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
-    with planning.guarded(group) as held:
-        listing = group_relisting.relist(held, group, frozenset())
-        member = next(
-            m
-            for m in listing.members
-            if m.relative_path == ORDER[GroupLayout.LEGACY][0]
-        )
-        path = group.target / member.relative_path
-        original = path.with_name(path.name + ".old")
-        path.rename(original)
-        if replacement:
-            path.write_bytes(b"replacement")
-        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            with effects.group(group):
-                effects.watch(monkeypatch)
-                group_removal._take(os.unlink, (parent, path.name), member, [])
-        finally:
-            os.close(parent)
+    status, lease = LeaseRegistry(tmp_path / "leases").try_exclusive(group.target)
+    assert status is LeaseStatus.ACQUIRED, status
+    assert lease is not None, status
+    try:
+        with lease, planning.guarded(group) as held:
+            listing = group_relisting.relist(held, group, frozenset())
+            member = next(
+                m
+                for m in listing.members
+                if m.relative_path == ORDER[GroupLayout.LEGACY][0]
+            )
+            path = group.target / member.relative_path
+            original = path.with_name(path.name + ".old")
+            path.rename(original)
+            if replacement:
+                path.write_bytes(b"replacement")
+            parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                with effects.group(group):
+                    effects.watch(monkeypatch)
+                    group_removal._take(os.unlink, (parent, path.name), member, [])
+            finally:
+                os.close(parent)
+    finally:
+        released_guards(tmp_path, group.target)
     assert original.read_bytes() == b"x", "the prior inode must survive"
     assert effects.first_file is None, (
         "prior absence or replacement cannot supply unlink timing"

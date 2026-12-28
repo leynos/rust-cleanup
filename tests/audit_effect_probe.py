@@ -11,6 +11,7 @@ import pytest
 import relisting_support as planning
 from attempt_support import ORDER
 from matrix_contract import require
+from profile_guard_support import EVERY_LOCK, states
 from reclamation_effects import Effects
 from sweep_events import Tally
 
@@ -94,20 +95,26 @@ class AuditRow:
 
     def run(self, group: ArtefactGroup, registry: LeaseRegistry) -> None:
         """Hold real guards for both controls, then independently claim again."""
-        with (
-            self.claim(registry),
-            planning.guarded(group) as held,
-            self.effects.group(group),
-        ):
-            listing = group_relisting.relist(held, group, frozenset())
-            sys.addaudithook(self.tally.hook)
-            with pytest.MonkeyPatch.context() as patch:
-                self.effects.watch(patch)
-                self.controls(listing.members, group.layout)
-            require(not self.tally.unplaced, self.tally.unplaced)
-            self.effects.require_consistent()
-        with self.claim(registry):
-            pass
+        try:
+            with (
+                self.claim(registry),
+                planning.guarded(group) as held,
+                self.effects.group(group),
+            ):
+                listing = group_relisting.relist(held, group, frozenset())
+                sys.addaudithook(self.tally.hook)
+                with pytest.MonkeyPatch.context() as patch:
+                    self.effects.watch(patch)
+                    self.controls(listing.members, group.layout)
+                require(not self.tally.unplaced, self.tally.unplaced)
+                self.effects.require_consistent()
+        finally:
+            with self.claim(registry):
+                pass
+            require(
+                states(self.target / "debug") == dict.fromkeys(EVERY_LOCK, "free"),
+                "audit fixture retained a profile guard",
+            )
 
 
 def main(directory: str, grammar: str) -> None:
@@ -124,6 +131,7 @@ def main(directory: str, grammar: str) -> None:
             "positive_unlink": True,
             "members": row.effects.members,
             "group_completed": row.effects.first_group is not None,
+            "guards_released": True,
         })
     )
 

@@ -180,3 +180,26 @@ selects the handwritten first output, keeping fingerprint metadata untouched.
 Only this progress and gate receipt change after the complete source run;
 repeat documentation gates and verify source identity before the milestone
 push. Exact-head completeness, proof and formal review remain outstanding.
+
+## Revision 3: independently verify fixture guard release
+
+Completeness response `8155882356` and proof response `8155922331` accept the
+bounded R1 repairs but identify two missing independent release checks. The
+audit child and the prior-absence/replacement fixture must reacquire the outer
+lease and each profile lock after their original contexts exit. Put these
+checks in finally paths so an assertion or cancellation cannot skip them.
+Retain the original real kernel-refusal and replacement controls. This adds no
+production behaviour or broader concurrency claim.
+
+The repaired focused suite passes all 32 cases. The ordered source gates pass
+3,883 tests with 810 explicit optional or native skips and eleven snapshots. A
+local editing mistake replaced this plan with test-source text before the
+Markdown gate; that gate rejected it. Restore the committed plan and append
+this revision, retaining the rejected text in leased evidence. Repeat the
+ordered gates on the restored candidate before publishing the R2 milestone.
+
+R2 passed all eight ordered local gates on the restored candidate: 3,883 tests,
+810 explicit optional/native skips and eleven snapshots. Its five recorded
+source digests match the completed source run. Repeat documentation gates on
+this progress and receipt update, then publish and renew the two exact-head
+assessments. The whole concurrency roadmap remains open.
