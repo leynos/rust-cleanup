@@ -63,6 +63,7 @@ def _listed(root: Path, state: Path, source: str) -> collections.Counter[str]:
         timeout=25,
     )
     seen = json.loads(done.stdout)
+    assert seen["planning_finished"], "the probe observed the planning boundary"
     assert seen["scanned"] == 2, "both targets are accepted"
     assert "unplaced" not in seen["listed"], "every listing is placed"
     return collections.Counter(seen["listed"])
