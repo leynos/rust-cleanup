@@ -393,7 +393,9 @@ Feature: Prune old Cargo groups from retained targets
 
 - [x] 2026-12-28. Reconciled roadmap 3.2.1 against design §§11.5–11.9 and the
   3.1.1/3.1.2 stack evidence.
-- [ ] M1 fixed disjoint planning.
+- [x] M1 fixed disjoint planning. The two-filesystem control originally
+  observed execution before the second walk. After freezing, the older group
+  wins the only slot. All 39 focused selection tests passed.
 - [ ] M2 guarded normal-mode mutation.
 - [ ] M3 installed command and real-Cargo acceptance.
 

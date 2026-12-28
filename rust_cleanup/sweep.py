@@ -76,8 +76,8 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.observability import EventPort
-    from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
+    from rust_cleanup.plans import FilesystemPlan
+    from rust_cleanup.reclaim import ActivityGetter
 
 
 def cleanup_scan_roots(
@@ -289,16 +289,21 @@ class _CleanupSweep:
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
-            # Each is called by its own name, which static analysis can follow.
-            grouped = (
-                self.preview.snapshot(targets)
+            self.fixed = (
+                self.preview.freeze(self.preview.snapshot(targets), unresolved)
                 if self.previewing
-                else self.planner.snapshot(targets)
-            ).grouped
-            diagnostics = [
-                self._process_filesystem(identity, grouped[identity])
-                for identity in sorted(grouped, key=filesystem_sort_key)
-            ]
+                else None
+            )
+            if self.fixed is not None:
+                diagnostics = [
+                    self._process_filesystem(plan) for plan in self.fixed.filesystems
+                ]
+            else:
+                grouped = self.planner.snapshot(targets).grouped
+                diagnostics = [
+                    self._process_filesystem(self.planner.plan(key, grouped[key]))
+                    for key in sorted(grouped, key=filesystem_sort_key)
+                ]
             if not self.run.dry_run:
                 save_state(self.store, self.trace)
             outcome = CleanupOutcome(
@@ -309,7 +314,7 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
-                artefacts=self.preview.result(unresolved) if self.previewing else None,
+                artefacts=self.fixed.preview if self.fixed is not None else None,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
@@ -329,10 +334,8 @@ class _CleanupSweep:
         )
         return outcome
 
-    def _process_filesystem(
-        self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
-    ) -> FilesystemDiagnostics:
-        """Select policy, reclaim candidates, then persist the chosen mode.
+    def _process_filesystem(self, plan: FilesystemPlan) -> FilesystemDiagnostics:
+        """Apply the selected policy, reclaim candidates, then persist the chosen mode.
 
         Returns
         -------
@@ -340,11 +343,6 @@ class _CleanupSweep:
             The completed per-filesystem sweep diagnostics.
         """
         span = Span(self.monotonic)
-        plan = (
-            self.preview.plan(identity, candidates)
-            if self.previewing
-            else self.planner.plan(identity, candidates)
-        )
         mode = plan.diagnostics.selected_mode.value
         self.events.emit(
             "filesystem_decision",

@@ -655,8 +655,13 @@ In a dry run with the strategy enabled the sweep plans through
 `artefact_preview.PreviewPlanner`, which plans whole targets as `Planner` does
 and collects groups on the same walk; it judges candidates with
 `Planner.open_plan`, `Planner.judge`, and `planning.record_verdicts`.
-`artefact_selection` settles a reclaim unit's state, keeps each unit's groups
-together (`unit_batched`), and records what the run's budget keeps (`planned`).
+`PreviewPlanner.freeze` completes every filesystem plan before finalizing the
+shared group budget. Its `FixedSelection` retains the original candidates and
+unit names of the winners. Use those observations for revalidation. Looking up
+identities again to construct the plan could adopt replacements. The whole-only
+path still measures and processes each filesystem in turn. `artefact_selection`
+settles a reclaim unit's state, keeps each unit's groups together
+(`unit_batched`), and records what the run's budget keeps (`planned`).
 `render_artefacts.render_preview` prints the result, and requires the keyword
 `verbose`. A new `PreservationReason` needs a phrase there, or
 `tests/test_artefact_preview_output.py` fails.
