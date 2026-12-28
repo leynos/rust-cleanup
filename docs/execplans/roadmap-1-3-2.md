@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE (approved by the desk on 2026-12-26, with conditions)
+Status: locally qualified on 28 December 2026. Hosted checks remain separate.
 
 Branch: `roadmap-1-3-2`, stacked on `roadmap-1-3-1`. Its exclusive boundary is
 the head of that layer. On 2026-12-27 the stack was replayed onto main (this
@@ -43,6 +43,12 @@ The cleaner's behaviour does not change.
 
 ## Tolerances (exception triggers)
 
+For the 28 December carry, compare against `02f47483` from 1.3.1. The old 1.3.2
+diff used 189 of 190 spread test lines, 293 of 295 test lines outside the
+harnesses, and 219 of 225 script lines. The lead approved 215 spread test lines
+within 325 test lines outside the harnesses, and 245 script lines for the
+shared source reader and failure controls. All other limits stand.
+
 Count with
 `git diff --numstat <boundary>…HEAD -- . ':(exclude)docs/execplans/'`, net
 lines.
@@ -54,18 +60,19 @@ lines.
   nearest history, 1.3.1, needed about 24 lines a claim, and this plan adds up
   to 16 claims in grouped shapes; it was twice raised (220 to 320 to 350), so
   the figure is stated with that in mind.
-- Other tests: more than 295 net lines in all, of which the spread's tests no
-  more than 190 (D6). Raised on 2026-12-26 from 90, and 130 more for the
-  spread's tests: first to 225 and 160 for the test that proves the `--claim`
-  change, then by 25 for the tests of what the spread says and of `CLAIM`, then
-  by 20 granted, and 17 more taken, for the test that starts the spread as a
-  process. Module docstrings a review asked for then took the two to 295 and
-  190. The 190 counts `tests/test_spread_contracts.py`; the spread's process
-  test shares a helper with the runner's in
-  `tests/test_verify_contracts_shipped.py` and counts in the total.
-- `scripts/`: more than 225 net lines (raised from 45, which allowed for
+- Other tests: more than 325 net lines in all, of which the spread's tests no
+  more than 215 (D6 and the 28 December revision). Raised on 2026-12-26 from
+  90, and 130 more for the spread's tests: first to 225 and 160 for the test
+  that proves the `--claim` change, then by 25 for the tests of what the spread
+  says and of `CLAIM`, then by 20 granted, and 17 more taken, for the test that
+  starts the spread as a process. Module docstrings a review asked for then
+  raised the limits to 295 and 190. The spread limit counts
+  `tests/test_spread_contracts.py`. The process test shares a helper with the
+  runner's test in `tests/test_verify_contracts_shipped.py` and counts in the
+  total.
+- `scripts/`: more than 245 net lines (raised from 45, which allowed for
   manifest entries only; D6; and on 2026-12-26 by 25 for the spread's verdict
-  line and versions).
+  line and versions, then by 20 for the shared reader on 28 December).
 - Documentation: more than 80 net lines.
 - Configuration: more than 25 net lines (raised from 10; D6).
 - A whole `make verify-contracts` run longer than 300 wall-clock seconds, stop.
@@ -84,6 +91,23 @@ lines.
 - Risk: 1.3.1 changes under review. Mitigation: replay from the boundary.
 
 ## Progress
+
+- [x] 2026-12-28. Apply the split runner in `79f4d1db` to the 1.3.2
+  candidate `d1371a4b`. The four broken-source controls failed before the
+  repair. The focused spread and shipped-runner suites then passed 33 tests.
+- [x] 2026-12-28. Repeat the spread on `02f47483`. All 31 targets qualified
+  at all 24 sizes in 947 seconds. The slowest single search took 38.2 seconds.
+  CodeScene scored all nine checked Python files 10.00.
+- [x] 2026-12-28. Replay the five watermark faults and three age faults
+  below in eight isolated source copies. For each, the named pytest example
+  failed and the pinned launcher refuted the corresponding required claim.
+- [x] 2026-12-28. After the D8 change, repeat the spread at all 24 sizes
+  for all nine targets in the changed file. This partial run qualified all nine
+  in 113 seconds. Repeat the eight fault checks and the local gates.
+  Formatting, type checking, lint, audit, Markdown, spelling and Nixie passed.
+  Two pytest workers passed 2,107 tests and skipped 542. The pinned verifier
+  confirmed all 33 claims in 176 seconds, refuted the narrow control at 80 and
+  reported the impossible precondition unmet.
 
 - [x] (2026-12-26) Draft.
 - [x] (2026-12-26) `EP-M1` default-threshold table claims: confirmed at all
@@ -116,6 +140,13 @@ lines.
   on four workers (`PYTEST_XDIST_WORKERS=4`): 2,125 passed, 513 skipped.
 
 ## Surprises & discoveries
+
+- On 28 December the first spread qualified 15 of the 16 symbolic pressure
+  targets in the proposed 1.3.1 harness `d04dd87e`. At six environment
+  variables CrossHair left `initial_is_not_normal_at_watermark` unconfirmed.
+  Under D9 in the 1.3.1 plan, the revised harness `d81216e4` checks that
+  assertion up to critical entry. At and above critical entry, the existing
+  critical-mode claim implies it. Both hashes identify file blobs.
 
 - The environment a search is given can decide its verdict; see the 1.3.1
   plan. Repeated runs in one environment were therefore not evidence, and
@@ -163,6 +194,22 @@ the two below with the special-time claims and `eligibility_of_special_ages`.
 
 ## Decision log
 
+- D7. On 28 December the spread adopted the source, process and report
+  modules from 1.3.1. Read each selected harness once before scheduling work.
+  Pass its line maps to each search. A missing, malformed or undecodable file,
+  or a changed claim count, leaves the affected target unverified. A
+  counterexample on a different target still takes precedence.
+
+- D8. The sweep of the default table found three copies of the pair of
+  production calls and no equivalent helper. Keep that pairing private to the
+  table as `_entry_modes`. Each row supplies the shipped configuration, retains
+  its own oracle and now gives a concrete example. The first draft hid the
+  configuration inside the helper, triggering the trivial forwarding check
+  (R9110). Comparing the syntax trees after expanding the helper found
+  identical domains, postconditions and calls across all 15 targets in the
+  default table and retention files. Recheck each with the pinned runner
+  because the report line numbers moved.
+
 - D1. Decision: the default table is a new harness,
   `tests/contracts/default_table_contracts.py`, one claim for each row of the
   table in design section 5. Rationale: the table is an oracle written
@@ -198,6 +245,14 @@ the two below with the special-time claims and `eligibility_of_special_ages`.
   desk.
 
 ## Outcomes & retrospective
+
+On 28 December, the full spread ran against the pressure file `d81216e4`,
+retention file `7d354fa1` and default table `aeaef32e`. After R9110 prompted
+the explicit configuration argument, the second run covered the entire revised
+default table `79ef3e8e` with repeated `--claim` options. The other two files,
+runner and budgets were unchanged. These are Git blob identifiers. The
+interpreter was Python 3.14.10 with CrossHair 0.0.118 and Z3 5.5.0.0. These
+results are bounded evidence about the named predicates.
 
 The shipped thresholds are claimed row by row, age eligibility on both sides of
 its comparison and at the special times, and the eight inputs that refuted the
@@ -245,6 +300,13 @@ as they stood when the plan was drafted.
 - `REQ-gaps`: unsupported searches name a generated-test fallback (`EP-M3`).
 
 ## Verification plan
+
+The carry assumes a stable checkout while the tool runs. The selected target
+must have the declared number of postconditions before a result can count. Run
+`.venv/bin/pytest tests/test_spread_contracts.py` and require the four
+broken-source cases to report a source or count error. A missing tool alone
+cannot satisfy those assertions. Check every size with the command double and
+run `make spread-contracts` for the real searches.
 
 Invariants, each over finite usage from 0 to 100 and finite times unless stated:
 
@@ -305,3 +367,7 @@ that "no differences found" is bounded evidence; tick 1.3.2.
 Every milestone ends with the repository gates, run one at a time:
 `make fmt check-fmt lint typecheck test markdownlint nixie audit`, then
 `make verify-contracts`.
+
+Revision note, 28 December 2026. Reopened the plan for the changed source
+reader on 1.3.1. The same budgets for the searches and the same negative
+controls apply after integration.

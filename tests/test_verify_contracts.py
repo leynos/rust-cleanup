@@ -13,17 +13,19 @@ import dataclasses
 import json
 import time
 import typing as typ
+from pathlib import Path
+from unittest import mock
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from scripts import contract_report as report_reader
+from scripts import contract_source as contracts
 from scripts import verify_contracts as runner
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
     from cmd_mox import CmdMox
     from cmd_mox.ipc import Invocation
@@ -56,10 +58,8 @@ def control(usage: int) -> int:
 '''
 FIRST, SECOND, PRE, CONTROL = 7, 8, 16, 17
 TARGETS = (
-    report_reader.Target(
-        "held", (report_reader.Expect.CONFIRMED, report_reader.Expect.CONFIRMED)
-    ),
-    report_reader.Target("control", (report_reader.Expect.REFUTED,)),
+    contracts.Target("held", (contracts.Expect.CONFIRMED, contracts.Expect.CONFIRMED)),
+    contracts.Target("control", (contracts.Expect.REFUTED,)),
 )
 CONFIRMED = "info: Confirmed over all paths."
 NOT_CONFIRMED = "info: Not confirmed."
@@ -101,22 +101,22 @@ def _printed(path: Path, **lines: str) -> str:
 
 
 @pytest.fixture
-def harness(tmp_path: Path) -> report_reader.Harness:
+def harness(tmp_path: Path) -> contracts.Harness:
     """Write a two-target harness to a temporary directory.
 
     Returns
     -------
-    report_reader.Harness
+    contracts.Harness
         The harness and what each of its claims must come to.
     """
     path = tmp_path / "demo.py"
     path.write_text(HARNESS, encoding="utf-8")
-    return report_reader.Harness(path, TARGETS)
+    return contracts.Harness(path, TARGETS)
 
 
 def _run_against(
     cmd_mox: CmdMox,
-    harness: report_reader.Harness,
+    harness: contracts.Harness,
     answer: cabc.Callable[[Invocation], tuple[str, str, int]],
     limits: runner.Limits | None = None,
 ) -> runner.Outcome:
@@ -150,7 +150,7 @@ def _share(printed: str, name: str) -> str:
 
 def _verify(
     cmd_mox: CmdMox,
-    harness: report_reader.Harness,
+    harness: contracts.Harness,
     printed: tuple[int, str, str],
     *,
     listing: str | None = None,
@@ -186,10 +186,16 @@ def _verify(
 
 
 def test_all_confirmed_with_refuted_control_succeeds(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
-    """The only shape of report that is a success."""
-    outcome = _verify(cmd_mox, harness, (1, _printed(harness.path), ""))
+    """Both targets and the final verdict share a single source read."""
+    with mock.patch.object(
+        Path, "read_text", autospec=True, side_effect=Path.read_text
+    ) as read:
+        outcome = _verify(cmd_mox, harness, (1, _printed(harness.path), ""))
+
+    reads = [call for call in read.call_args_list if call.args[0] == harness.path]
+    assert len(reads) == 1, reads
 
     assert outcome.status == report_reader.VERIFIED, outcome.lines
 
@@ -212,7 +218,7 @@ def test_all_confirmed_with_refuted_control_succeeds(
 )
 def test_any_other_report_fails(
     cmd_mox: CmdMox,
-    harness: report_reader.Harness,
+    harness: contracts.Harness,
     changes: dict[str, str],
     status: int,
 ) -> None:
@@ -232,7 +238,7 @@ def test_any_other_report_fails(
     ],
 )
 def test_a_tool_failure_is_not_a_counterexample(
-    cmd_mox: CmdMox, harness: report_reader.Harness, printed: tuple[int, str, str]
+    cmd_mox: CmdMox, harness: contracts.Harness, printed: tuple[int, str, str]
 ) -> None:
     """A broken run is reported as unverified, whatever status it exits with."""
     outcome = _verify(cmd_mox, harness, printed)
@@ -241,7 +247,7 @@ def test_a_tool_failure_is_not_a_counterexample(
 
 
 def test_a_skipped_target_fails_and_is_named(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
     """CrossHair says nothing of a target it cannot read the types of."""
     listing = _listing(checked=("control",))
@@ -257,11 +263,11 @@ def test_a_skipped_target_fails_and_is_named(
 
 
 def test_an_optional_claim_may_stay_unconfirmed_but_not_be_refuted(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
     """A claim not required is printed as unverified, never as confirmed."""
-    held = report_reader.Target(
-        "held", (report_reader.Expect.CONFIRMED, report_reader.Expect.OPTIONAL)
+    held = contracts.Target(
+        "held", (contracts.Expect.CONFIRMED, contracts.Expect.OPTIONAL)
     )
     optional = dataclasses.replace(harness, targets=(held, TARGETS[1]))
 
@@ -274,10 +280,10 @@ def test_an_optional_claim_may_stay_unconfirmed_but_not_be_refuted(
 
 
 def test_an_unmet_precondition_is_read_at_its_own_line(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
     """CrossHair names the precondition, not the claim it left unreached."""
-    control = report_reader.Target("control", (report_reader.Expect.UNMET,))
+    control = contracts.Target("control", (contracts.Expect.UNMET,))
     unmet = dataclasses.replace(harness, targets=(TARGETS[0], control))
     printed = _printed(harness.path, control="") + f"{harness.path}:{PRE}: {UNMET}\n"
 
@@ -287,7 +293,7 @@ def test_an_unmet_precondition_is_read_at_its_own_line(
 
 
 def test_a_required_claim_left_unreached_fails(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
     """Reading an unmet precondition must not turn it into a pass."""
     printed = _printed(harness.path, control="") + f"{harness.path}:{PRE}: {UNMET}\n"
@@ -299,10 +305,10 @@ def test_a_required_claim_left_unreached_fails(
 
 
 def test_a_claim_count_that_drifts_from_the_harness_fails(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
     """A removed postcondition must not pass unnoticed."""
-    held = report_reader.Target("held", (report_reader.Expect.CONFIRMED,) * 3)
+    held = contracts.Target("held", (contracts.Expect.CONFIRMED,) * 3)
     drifted = dataclasses.replace(harness, targets=(held, TARGETS[1]))
 
     outcome = _verify(cmd_mox, drifted, (1, _printed(harness.path), ""))
@@ -320,7 +326,7 @@ def test_success_needs_every_required_claim_confirmed(
     verdicts: list[report_reader.Verdict],
 ) -> None:
     """No mixture of verdicts passes unless all required ones are confirmed."""
-    claims = [(report_reader.Expect.CONFIRMED, verdict) for verdict in verdicts]
+    claims = [(contracts.Expect.CONFIRMED, verdict) for verdict in verdicts]
 
     status = report_reader.status_of(claims)
 
@@ -330,7 +336,7 @@ def test_success_needs_every_required_claim_confirmed(
 
 
 def test_a_hung_search_stops_at_the_wall_clock_limit(
-    cmd_mox: CmdMox, harness: report_reader.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness
 ) -> None:
     """Budgets count CPU seconds, so only the runner can end a stuck solver."""
 
@@ -357,7 +363,7 @@ def test_a_hung_search_stops_at_the_wall_clock_limit(
     ids=["spent run limit", "no crosshair"],
 )
 def test_a_search_that_cannot_start_is_not_verified(
-    harness: report_reader.Harness,
+    harness: contracts.Harness,
     monkeypatch: pytest.MonkeyPatch,
     case: tuple[str | None, float, str],
 ) -> None:
@@ -370,3 +376,19 @@ def test_a_search_that_cannot_start_is_not_verified(
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert any(reason in line for line in outcome.lines), outcome.lines
+
+
+@pytest.mark.parametrize("content", [None, b"def broken(", b"\xff"])
+def test_unreadable_harness_is_not_a_counterexample(
+    cmd_mox: CmdMox, harness: contracts.Harness, content: bytes | None
+) -> None:
+    """Even a successful target listing cannot qualify unreadable source."""
+    if content is None:
+        harness.path.unlink()
+    else:
+        harness.path.write_bytes(content)
+
+    outcome = _verify(cmd_mox, harness, (1, _printed(harness.path), ""))
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+    assert outcome.lines[0].startswith("not verified: demo: "), outcome.lines
