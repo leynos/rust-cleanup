@@ -878,3 +878,7 @@ reason = "The process tests share standard-library and pytest imports only. A co
 [[tool.duplication_gate.allow]]
 members = ["tests/cli_support.py::Observed", "tests/test_sweep_enrolment.py::EnrolmentCase", "rust_cleanup/root_coverage.py::RootCoverage"]
 reason = "These field declarations describe unrelated test fixtures and production root totals. Sharing their type would couple the CLI to test-only enrolment state. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/phase_probe.py", "tests/test_combined_sequence_support.py"]
+reason = "Only _plant and plant share explicit three-line age stamping. The child-probe and CLI-laboratory target ports differ; constructing a partial Lab or adding a port only for this fixture would obscure the schedules. Scope and reuse decision: docs/execplans/marathon-4-2-2-phases.md."

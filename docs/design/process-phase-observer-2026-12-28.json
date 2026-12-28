@@ -1,0 +1,844 @@
+{
+  "focused_log_sha256": "77ce535a6adf62e111ff988293428aecc3454f6d7d172130d252855ae00254f3",
+  "focused_tests": 18,
+  "full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "log_sha256": "31551aa4a60b24d60d477580acc64140af7474ab6101a2cccdfdc801d24fa033",
+    "passed": 3883,
+    "skipped": 810,
+    "snapshots": 11
+  },
+  "limits": [
+    "Source-only synthetic process tables and injected mount classification; no native Cargo or actual process-lifetime witness.",
+    "Ordinary inventory calls, root-listing audit intent, successful underlying detector scans and entry reads are distinct measurements.",
+    "Quiet observation compares independent listing series on equivalent fresh fixtures; no throughput or memory comparison is claimed.",
+    "Whole-target recheck attribution and real managed compiler admission are unqualified.",
+    "The predecessor observer repair still requires integration before this slice is ready.",
+    "The failed first xdist run was invalidated by inherited parent basetemp and provides no qualification."
+  ],
+  "parent_temp_regression": {
+    "correction": "Filter inherited pytest controls and require a fresh child-specific basetemp; retain the parent sentinel identity and bytes.",
+    "defective_exit": 1,
+    "log_sha256": "f599c80537c2b0b57636d26e80b4d945102bd5c65f5a2b94554ed1e59fe62587"
+  },
+  "rows": [
+    {
+      "layout": "legacy",
+      "mode": "observe",
+      "observations": {
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          4
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": true,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 10,
+          "first/target/debug/.fingerprint": 4,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "first/target/debug/build": 4,
+          "first/target/debug/build/p-0123456789abcdef": 2,
+          "first/target/debug/build/p-0123456789abcdef/out": 2,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "first/target/debug/deps": 4,
+          "first/target/debug/native": 4,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/.fingerprint": 1,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p-0123456789abcdef": 1,
+          "last/target/debug/build/p-0123456789abcdef/out": 1,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "last/target/debug/deps": 1,
+          "last/target/debug/native": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
+      "mode": "quiet",
+      "observations": {
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          0
+        ],
+        "group_snapshots": [
+          0,
+          0
+        ],
+        "guards_released": true,
+        "inventories": {},
+        "last_unchanged": true,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "snapshots": 0,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 10,
+          "first/target/debug/.fingerprint": 4,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "first/target/debug/build": 4,
+          "first/target/debug/build/p-0123456789abcdef": 2,
+          "first/target/debug/build/p-0123456789abcdef/out": 2,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "first/target/debug/deps": 4,
+          "first/target/debug/native": 4,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/.fingerprint": 1,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p-0123456789abcdef": 1,
+          "last/target/debug/build/p-0123456789abcdef/out": 1,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "last/target/debug/deps": 1,
+          "last/target/debug/native": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
+      "mode": "cached",
+      "observations": {
+        "acceptance_rejected": true,
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          0
+        ],
+        "group_snapshots": [
+          0,
+          0
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": false,
+        "process_listings": 1,
+        "reasons": [
+          null,
+          null
+        ],
+        "snapshots": 1,
+        "states": [
+          "completed",
+          "completed"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 10,
+          "first/target/debug/.fingerprint": 4,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "first/target/debug/build": 4,
+          "first/target/debug/build/p-0123456789abcdef": 2,
+          "first/target/debug/build/p-0123456789abcdef/out": 2,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "first/target/debug/deps": 4,
+          "first/target/debug/native": 4,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 10,
+          "last/target/debug/.fingerprint": 4,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "last/target/debug/build": 4,
+          "last/target/debug/build/p-0123456789abcdef": 2,
+          "last/target/debug/build/p-0123456789abcdef/out": 2,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "last/target/debug/deps": 4,
+          "last/target/debug/native": 4
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
+      "mode": "drop",
+      "observations": {
+        "acceptance_rejected": true,
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          4
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "guards_released": true,
+        "inventories": {},
+        "last_unchanged": true,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 10,
+          "first/target/debug/.fingerprint": 4,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "first/target/debug/build": 4,
+          "first/target/debug/build/p-0123456789abcdef": 2,
+          "first/target/debug/build/p-0123456789abcdef/out": 2,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "first/target/debug/deps": 4,
+          "first/target/debug/native": 4,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/.fingerprint": 1,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p-0123456789abcdef": 1,
+          "last/target/debug/build/p-0123456789abcdef/out": 1,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "last/target/debug/deps": 1,
+          "last/target/debug/native": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
+      "mode": "no-process",
+      "observations": {
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          0
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": false,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          null
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "completed"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 10,
+          "first/target/debug/.fingerprint": 4,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "first/target/debug/build": 4,
+          "first/target/debug/build/p-0123456789abcdef": 2,
+          "first/target/debug/build/p-0123456789abcdef/out": 2,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "first/target/debug/deps": 4,
+          "first/target/debug/native": 4,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 10,
+          "last/target/debug/.fingerprint": 4,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "last/target/debug/build": 4,
+          "last/target/debug/build/p-0123456789abcdef": 2,
+          "last/target/debug/build/p-0123456789abcdef/out": 2,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "last/target/debug/deps": 4,
+          "last/target/debug/native": 4
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
+      "mode": "cancel-observer",
+      "observations": {
+        "cancelled": true,
+        "first_removed": false,
+        "first_unchanged": true,
+        "group_entry_reads": [
+          0
+        ],
+        "group_snapshots": [
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": true,
+        "process_listings": 2,
+        "reasons": [
+          "cancelled"
+        ],
+        "snapshots": 2,
+        "states": [
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 5,
+          "first/target/debug/.fingerprint": 1,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "first/target/debug/build": 1,
+          "first/target/debug/build/p-0123456789abcdef": 1,
+          "first/target/debug/build/p-0123456789abcdef/out": 1,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "first/target/debug/deps": 1,
+          "first/target/debug/native": 1,
+          "last": 1,
+          "last/target": 4,
+          "last/target/debug": 2,
+          "last/target/debug/.fingerprint": 1,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p-0123456789abcdef": 1,
+          "last/target/debug/build/p-0123456789abcdef/out": 1,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "last/target/debug/deps": 1,
+          "last/target/debug/native": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
+      "mode": "cancel-attempt",
+      "observations": {
+        "cancelled": true,
+        "first_removed": false,
+        "first_unchanged": true,
+        "group_entry_reads": [
+          0
+        ],
+        "group_snapshots": [
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": true,
+        "process_listings": 2,
+        "reasons": [
+          "cancelled"
+        ],
+        "snapshots": 2,
+        "states": [
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 7,
+          "first/target/debug/.fingerprint": 3,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 2,
+          "first/target/debug/build": 3,
+          "first/target/debug/build/p-0123456789abcdef": 2,
+          "first/target/debug/build/p-0123456789abcdef/out": 2,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 2,
+          "first/target/debug/deps": 3,
+          "first/target/debug/native": 3,
+          "last": 1,
+          "last/target": 4,
+          "last/target/debug": 2,
+          "last/target/debug/.fingerprint": 1,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p-0123456789abcdef": 1,
+          "last/target/debug/build/p-0123456789abcdef/out": 1,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "last/target/debug/deps": 1,
+          "last/target/debug/native": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "observe",
+      "observations": {
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          4
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": true,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 8,
+          "first/target/debug/build": 3,
+          "first/target/debug/build/p": 3,
+          "first/target/debug/build/p/0123456789abcdef": 2,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "first/target/debug/build/p/0123456789abcdef/out": 2,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "first/target/debug/build/p/0123456789abcdef/run": 2,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p": 1,
+          "last/target/debug/build/p/0123456789abcdef": 1,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "last/target/debug/build/p/0123456789abcdef/out": 1,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "last/target/debug/build/p/0123456789abcdef/run": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "quiet",
+      "observations": {
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          0
+        ],
+        "group_snapshots": [
+          0,
+          0
+        ],
+        "guards_released": true,
+        "inventories": {},
+        "last_unchanged": true,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "snapshots": 0,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 8,
+          "first/target/debug/build": 3,
+          "first/target/debug/build/p": 3,
+          "first/target/debug/build/p/0123456789abcdef": 2,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "first/target/debug/build/p/0123456789abcdef/out": 2,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "first/target/debug/build/p/0123456789abcdef/run": 2,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p": 1,
+          "last/target/debug/build/p/0123456789abcdef": 1,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "last/target/debug/build/p/0123456789abcdef/out": 1,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "last/target/debug/build/p/0123456789abcdef/run": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "cached",
+      "observations": {
+        "acceptance_rejected": true,
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          0
+        ],
+        "group_snapshots": [
+          0,
+          0
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": false,
+        "process_listings": 1,
+        "reasons": [
+          null,
+          null
+        ],
+        "snapshots": 1,
+        "states": [
+          "completed",
+          "completed"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 8,
+          "first/target/debug/build": 3,
+          "first/target/debug/build/p": 3,
+          "first/target/debug/build/p/0123456789abcdef": 2,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "first/target/debug/build/p/0123456789abcdef/out": 2,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "first/target/debug/build/p/0123456789abcdef/run": 2,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 8,
+          "last/target/debug/build": 3,
+          "last/target/debug/build/p": 3,
+          "last/target/debug/build/p/0123456789abcdef": 2,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "last/target/debug/build/p/0123456789abcdef/out": 2,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "last/target/debug/build/p/0123456789abcdef/run": 2
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "drop",
+      "observations": {
+        "acceptance_rejected": true,
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          4
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "guards_released": true,
+        "inventories": {},
+        "last_unchanged": true,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 8,
+          "first/target/debug/build": 3,
+          "first/target/debug/build/p": 3,
+          "first/target/debug/build/p/0123456789abcdef": 2,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "first/target/debug/build/p/0123456789abcdef/out": 2,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "first/target/debug/build/p/0123456789abcdef/run": 2,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p": 1,
+          "last/target/debug/build/p/0123456789abcdef": 1,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "last/target/debug/build/p/0123456789abcdef/out": 1,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "last/target/debug/build/p/0123456789abcdef/run": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "no-process",
+      "observations": {
+        "cancelled": false,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          0
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": false,
+        "process_listings": 3,
+        "reasons": [
+          null,
+          null
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "completed"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 8,
+          "first/target/debug/build": 3,
+          "first/target/debug/build/p": 3,
+          "first/target/debug/build/p/0123456789abcdef": 2,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "first/target/debug/build/p/0123456789abcdef/out": 2,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "first/target/debug/build/p/0123456789abcdef/run": 2,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 8,
+          "last/target/debug/build": 3,
+          "last/target/debug/build/p": 3,
+          "last/target/debug/build/p/0123456789abcdef": 2,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "last/target/debug/build/p/0123456789abcdef/out": 2,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "last/target/debug/build/p/0123456789abcdef/run": 2
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "cancel-observer",
+      "observations": {
+        "cancelled": true,
+        "first_removed": false,
+        "first_unchanged": true,
+        "group_entry_reads": [
+          0
+        ],
+        "group_snapshots": [
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": true,
+        "process_listings": 2,
+        "reasons": [
+          "cancelled"
+        ],
+        "snapshots": 2,
+        "states": [
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 5,
+          "first/target/debug/build": 1,
+          "first/target/debug/build/p": 1,
+          "first/target/debug/build/p/0123456789abcdef": 1,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "first/target/debug/build/p/0123456789abcdef/out": 1,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "first/target/debug/build/p/0123456789abcdef/run": 1,
+          "last": 1,
+          "last/target": 4,
+          "last/target/debug": 2,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p": 1,
+          "last/target/debug/build/p/0123456789abcdef": 1,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "last/target/debug/build/p/0123456789abcdef/out": 1,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "last/target/debug/build/p/0123456789abcdef/run": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
+      "mode": "cancel-attempt",
+      "observations": {
+        "cancelled": true,
+        "first_removed": false,
+        "first_unchanged": true,
+        "group_entry_reads": [
+          0
+        ],
+        "group_snapshots": [
+          1
+        ],
+        "guards_released": true,
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_unchanged": true,
+        "process_listings": 2,
+        "reasons": [
+          "cancelled"
+        ],
+        "snapshots": 2,
+        "states": [
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 5,
+          "first/target/debug": 6,
+          "first/target/debug/build": 2,
+          "first/target/debug/build/p": 2,
+          "first/target/debug/build/p/0123456789abcdef": 2,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 2,
+          "first/target/debug/build/p/0123456789abcdef/out": 2,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 2,
+          "first/target/debug/build/p/0123456789abcdef/run": 2,
+          "last": 1,
+          "last/target": 4,
+          "last/target/debug": 2,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p": 1,
+          "last/target/debug/build/p/0123456789abcdef": 1,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "last/target/debug/build/p/0123456789abcdef/out": 1,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "last/target/debug/build/p/0123456789abcdef/run": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    }
+  ],
+  "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+  "source_parent": "1fd68e5b0f1f2d9688846eea5cd9d8b2be578773",
+  "source_sha256": {
+    "tests/phase_observer.py": "94874440d8ecd67fafce790aad2a9c7f19ec49806d184bab905d5f14a7ac2830",
+    "tests/phase_probe.py": "ba370bb34e7a0477bc11b98ed544d42e3e6bbe343c6083572d847afec5afd50a",
+    "tests/test_phase_observer.py": "3a441bb79dcde0f01b19ad5c314a545fcc1759632b964ed3e6b2ead1f89fdcd6"
+  }
+}

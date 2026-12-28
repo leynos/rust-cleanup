@@ -20,7 +20,7 @@ The contained-writer producer and native admission route are independent work.
 ## Progress
 
 - [x] Reconcile the existing inventory, process, attempt and effect observers.
-- [ ] Commit and publish this planning checkpoint; obtain a design challenge.
+- [x] Commit and publish this planning checkpoint; obtain a design challenge.
 - [ ] M1c. Implement scoped observation and meaningful failure controls.
 - [ ] Run ordered gates and publish the implementation milestone.
 - [ ] Reconcile exact candidate assessments, required checks and formal review.
@@ -180,3 +180,45 @@ the same physical-protection assertion. Test observer and attempt cancellation
 separately, preserving exception objects, restoring adapters and independently
 reacquiring the owned profile guards and outer leases. No independent native or
 OS-process witness is inferred from this schedule.
+
+## Implementation observations
+
+The probe must run inside a bounded pytest child because the reused physical
+helpers import behavioural scenarios that require pytest's configuration
+context. Its parent still imposes a 30-second timeout and requires exactly one
+JSON receipt. All permanent hooks terminate with that child. Seventeen focused
+tests pass, including two actual cached-result failures, two dropped-record
+failures, equal listing series on fresh quiet fixtures, both eligible controls,
+four cancellation cases, default factory precedence, sixteen key variants and
+budget/unplaced refusal. These are source-level schedules only.
+
+A narrow duplication exception names the two fixture files whose three-line age
+stamping matches. Their target construction ports differ; sharing a partial CLI
+laboratory or adding another port only to avoid those lines would obscure the
+fixtures. The CLI's function-key attempt was refused; its file-key attempt
+reported success without a tracked configuration change. The explicit narrow
+entry was then added to the existing configuration and the actual gate passed.
+No thresholds, other exceptions or production files changed.
+
+The predecessor's completeness and proof assessments found observer robustness
+gaps after this branch was cut. Its repair remains an explicit prerequisite
+before this slice's final integration and readiness. Keep this candidate's own
+focused results distinct from that repair and repeat full gates after the
+stable predecessor is carried.
+
+The first full xdist run exposed inherited `PYTEST_ADDOPTS`: the nested pytest
+selected the parent's disposable temporary root and invalidated that run's
+fixtures. None of that run's partial passes qualifies this slice. A named
+regression uses a separately owned sentinel directory; it fails before the
+repair. The child now filters inherited pytest controls and explicitly selects
+a fresh private sibling base, refusing an existing name. All 18 focused cases
+pass, including unchanged sentinel identity and bytes. Repeat the full gates on
+this corrected isolation boundary before committing the source checkpoint.
+
+All eight ordered local gates pass for the corrected source: 3,883 tests, 810
+explicit optional/native skips and eleven snapshots. The
+[receipt](../design/process-phase-observer-2026-12-28.json) retains fourteen
+bounded source rows, source digests and the child-isolation failure control.
+Publish this validated source checkpoint with its marker. The final milestone
+still requires carrying the predecessor repair, repeating integration gates and
+obtaining exact-candidate assessments; the PR remains draft.

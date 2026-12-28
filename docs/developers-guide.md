@@ -1744,3 +1744,20 @@ complement checks and fresh lock acquisitions after cancellation and failure.
 Its additional metadata probes have measurable cost; native benchmarks must
 compare instrumentation on and off. These local observations cannot establish
 universal filesystem race freedom or qualify a managed Cargo admission path.
+
+### Source phase-observer qualification
+
+The test-only `phase_observer.py` adapts existing inventory and batch import
+sites before the sweep captures their callables. Its snapshot adapter supplies
+owned synthetic process files to the real detector; the default factory
+selector remains unchanged. Permanent audit hooks run only in the short-lived
+`phase_probe.py` child. Audit enumeration intent, successful detector reads,
+per-entry reads and full group keys remain separate observations. Quiet,
+dropped-observation and stale-result controls have different purposes.
+
+The child reuses the CLI laboratory's physical guards and survivor oracle, but
+has its own target-construction port. Its explicit three-line age setup matches
+`test_combined_sequence_support.plant`; a narrow duplication exception keeps
+those distinct fixture boundaries visible. This is no runtime port or public
+telemetry surface. Whole-check phases, native Cargo, actual process lifetime
+and host compiler admission remain separately qualified obligations.

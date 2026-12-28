@@ -1,0 +1,210 @@
+"""Scoped source observers; permanent audit hooks belong only to probe children.
+
+Counts describe calls and listing intent, not bytes reclaimed or native Cargo.
+The default factory selector is untouched. Its snapshot method is adapted to
+owned process files before the sweep captures it. No observer walks a target.
+"""
+
+import collections
+import contextlib
+import dataclasses
+import typing as typ
+from pathlib import Path
+
+from matrix_contract import require
+from sweep_events import place
+
+from rust_cleanup import active_build, activity, artefact_preview, group_batch
+from rust_cleanup.proc_reader import KERNEL, ProcReader
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    import pytest
+
+    from rust_cleanup.artefact_contracts import ArtefactGroup
+
+type Key = tuple[str, ...]
+MAX_EVENTS = 20_000
+MAX_PATH = 4096
+
+
+def group_key(group: ArtefactGroup) -> Key:
+    """Bind all four identity components without joining Cargo grammars.
+
+    Returns
+    -------
+    tuple[str, ...]
+        For example, equal hashes in different targets still have different keys.
+    """
+    return str(group.target), str(group.profile), group.layout.value, group.hash
+
+
+@dataclasses.dataclass(slots=True)
+class Observer:
+    """Attribute calls while an independent hook observes physical listings."""
+
+    root: Path
+    processes: Path
+    mode: str = "observe"
+    calls: collections.Counter = dataclasses.field(default_factory=collections.Counter)
+    listings: collections.Counter = dataclasses.field(
+        default_factory=collections.Counter
+    )
+    groups: list[Key] = dataclasses.field(default_factory=list)
+    unplaced: list[str] = dataclasses.field(default_factory=list)
+    phase: tuple[str, Key] = ("planning", ())
+    active: bool = False
+    events: int = 0
+    error: BaseException | None = None
+    _opening: active_build.ProcActiveBuildDetector | None = None
+
+    def note(self, kind: str) -> None:
+        """Count a call without substituting evidence for the original operation."""
+        if self.mode == "quiet":
+            return
+        if self.mode == "drop" and kind == "inventory":
+            return
+        self._bound(kind)
+        self.calls[*self.phase, kind] += 1
+        if (self.phase[0], kind) == ("group", "snapshot") and self.error is not None:
+            raise self.error
+
+    def _bound(self, operation: str) -> None:
+        """Refuse overflow rather than return a truncated qualification."""
+        self.events += 1
+        require(
+            self.events <= MAX_EVENTS, f"phase observation overflow after {operation}"
+        )
+
+    def hook(self, event: str, arguments: tuple) -> None:
+        """Keep independently placed listing intent only during the sweep."""
+        if not self.active or event not in {"os.scandir", "os.listdir"}:
+            return
+        self._bound("listing")
+        named = place(*arguments[:2])
+        if named is None:
+            self.unplaced.append(event)
+            return
+        require(len(named) <= MAX_PATH, "phase observation path overflow")
+        path = Path(named)
+        if path == self.processes:
+            self.listings["processes", ""] += 1
+        elif path.is_relative_to(self.root):
+            self.listings["target", path.relative_to(self.root).as_posix()] += 1
+
+    @contextlib.contextmanager
+    def during(self, phase: str, key: Key) -> cabc.Generator[None]:
+        """Restore the outer phase even when the delegated operation raises.
+
+        Yields
+        ------
+        None
+            For example, an attempt nests group attribution inside planning.
+        """
+        previous = self.phase
+        self.phase = phase, key
+        try:
+            yield
+        finally:
+            self.phase = previous
+
+    def reading[**P, T](self, read: cabc.Callable[P, T]) -> cabc.Callable[P, T]:
+        """Observe an entry read while retaining its result or exception.
+
+        Returns
+        -------
+        collections.abc.Callable
+            The original operation with one attributed call report.
+        """
+
+        def observed(*args: P.args, **kwargs: P.kwargs) -> T:
+            """Delegate once.
+
+            Returns
+            -------
+            T
+                The unchanged operation result.
+            """
+            self.note("entry-attempt")
+            result = read(*args, **kwargs)
+            self.note("entry")
+            return result
+
+        return observed
+
+    @contextlib.contextmanager
+    def watch(self, patch: pytest.MonkeyPatch) -> cabc.Generator[None]:
+        """Install adapters before run construction, scoped by the caller's patch.
+
+        Yields
+        ------
+        None
+            The real sweep may run once; audit hooks must remain child-local.
+        """
+        reader = ProcReader(
+            open_directory=self.reading(KERNEL.open_directory),
+            read_file=self.reading(KERNEL.read_file),
+            read_link=self.reading(KERNEL.read_link),
+            list_directory=self.reading(KERNEL.list_directory),
+            look_up=self.reading(KERNEL.look_up),
+            read_path=self.reading(KERNEL.read_path),
+            resolve_path=self.reading(KERNEL.resolve_path),
+        )
+        original_snapshot = active_build.ProcActiveBuildDetector.snapshot
+        original_inventory = activity.inventory_target
+        original_attempt = group_batch.attempt_group
+
+        def snapshot() -> active_build.ProcActiveBuildDetector:
+            """Return a fresh detector, or plant actual cached-result reuse.
+
+            Returns
+            -------
+            ProcActiveBuildDetector
+                The detector returned by real production inspection code.
+            """
+            self.note("factory")
+            if self.mode == "cached" and self._opening is not None:
+                return self._opening
+            found = original_snapshot(self.processes, reader=reader)
+            if found.uncertain:
+                self.note("uncertain")
+            self.note("snapshot")
+            self._opening = found
+            return found
+
+        def inventory(*args: typ.Any, **kwargs: typ.Any) -> typ.Any:  # ruff: ignore[any-type] - forwards both captured inventory signatures.
+            """Observe the existing traversal without making another one.
+
+            Returns
+            -------
+            TargetInventory
+                The original traversal result.
+            """
+            with self.during("inventory", (str(args[0]),)):
+                self.note("inventory")
+                return original_inventory(*args, **kwargs)
+
+        def attempt(*args: typ.Any, **kwargs: typ.Any) -> typ.Any:  # ruff: ignore[any-type] - forwards the existing batch import site.
+            """Enter the complete group identity before its real guarded attempt.
+
+            Returns
+            -------
+            Attempt
+                The original attempt and delivered disposition.
+            """
+            key = group_key(args[0].group)
+            self.groups.append(key)
+            with self.during("group", key):
+                self.note("attempt")
+                return original_attempt(*args, **kwargs)
+
+        patch.setattr(active_build.ProcActiveBuildDetector, "snapshot", snapshot)
+        patch.setattr(activity, "inventory_target", inventory)
+        patch.setattr(artefact_preview, "inventory_target", inventory)
+        patch.setattr(group_batch, "attempt_group", attempt)
+        self.active = True
+        try:
+            yield
+        finally:
+            self.active = False

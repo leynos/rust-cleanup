@@ -57,6 +57,9 @@ engineering references.
 - [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
   records the exact source/wheel pair, real scope loss and remaining gates.
 
+- [Process-phase observer](design/process-phase-observer-2026-12-28.json)
+  records bounded freshness, attribution and child-isolation controls.
+
 - [Concurrent Cargo qualification programme](design/concurrent-cargo-qualification-programme.md)
   records the remaining 4.2.2 work and the boundaries of its stack slices.
 
