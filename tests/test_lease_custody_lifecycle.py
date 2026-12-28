@@ -141,6 +141,10 @@ def _complete_owner_lifecycles(owners: list[_LifecycleOwner]) -> None:
 
 def _check_fence_access(registry: LeaseRegistry, tree: Path, pending: set[int]) -> None:
     """Check the real cleaner while generated owner links remain."""
+    (lock,) = registry.directory.glob("*.lock")
+    assert lock.stat().st_nlink == len(pending) + 1, (
+        "each surviving owner adds one link to the registry entry"
+    )
     if pending:
         assert registry.try_exclusive(tree)[1] is None, "another fence survives"
     else:
@@ -193,6 +197,7 @@ def test_generated_fence_history(losses: list[bool], data: st.DataObject) -> Non
         pending = set(range(len(losses)))
         try:
             _start_owners(target, losses, owner_stack, owners)
+            _check_fence_access(*target, pending)
             for index in data.draw(st.permutations(range(len(losses)))):
                 owner = owners[index]
                 owner.events.write_bytes(b"populated 0\n")

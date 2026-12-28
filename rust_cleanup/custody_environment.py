@@ -12,8 +12,6 @@ import typing as typ
 import uuid
 from pathlib import Path
 
-from rust_cleanup.custody_diagnostics import record
-
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -38,7 +36,6 @@ class CustodyEnvironment(DescriptorQueries):
     sync_directory: cabc.Callable[[Path], None]
     unlink: cabc.Callable[[Path], None]
     sleep: cabc.Callable[[float], None]
-    report: cabc.Callable[[str], None] = record
 
 
 def _read_events(descriptor: int) -> bytes:
