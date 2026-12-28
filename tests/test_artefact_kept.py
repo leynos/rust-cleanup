@@ -72,6 +72,30 @@ def test_a_fingerprint_file_with_another_name_keeps_its_group(
     assert found.preserved_groups == ((Reason.SHARED_FINGERPRINT, 1),), found
 
 
+def _refuse_status(fingerprint: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make just the fingerprint unreadable to the inventory walk."""
+    real = Path.lstat
+
+    def refusing(path: Path) -> os.stat_result:
+        """Fail for the one file.
+
+        Returns
+        -------
+        os.stat_result
+            The real status of any other entry.
+
+        Raises
+        ------
+        PermissionError
+            For that one.
+        """
+        if path == fingerprint:
+            raise PermissionError(path)
+        return real(path)
+
+    monkeypatch.setattr(Path, "lstat", refusing)
+
+
 @pytest.mark.parametrize("flaw", ["marker-inside", "walk-partial"])
 def test_a_real_walk_that_cannot_vouch_for_a_group_gives_none(
     flaw: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -84,26 +108,7 @@ def test_a_real_walk_that_cannot_vouch_for_a_group_gives_none(
     if flaw == "marker-inside":
         (built / "CACHEDIR.TAG").touch()
     else:
-        real = Path.lstat
-
-        def refusing(path: Path) -> os.stat_result:
-            """Fail for the one file.
-
-            Returns
-            -------
-            os.stat_result
-                The real status of any other entry.
-
-            Raises
-            ------
-            PermissionError
-                For that one.
-            """
-            if path == fingerprint:
-                raise PermissionError(path)
-            return real(path)
-
-        monkeypatch.setattr(Path, "lstat", refusing)
+        _refuse_status(fingerprint, monkeypatch)
 
     found = trees.ten_days_on(target)
 

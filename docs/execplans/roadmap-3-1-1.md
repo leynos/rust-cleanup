@@ -1072,3 +1072,21 @@ Outcomes, and the replay boundary brought up to date.
 2026-12-27: the changes asked for by assessment are recorded in the Decision
 log. Progress, Outcomes, and the bases brought up to date. Status is now
 COMPLETE and the roadmap entry is ticked.
+
+### Guard review on 28 December 2026
+
+Keep the lock order and final name check unchanged. The conditional open is
+still lazy and follows both required acquisitions. Only a descriptor other than
+`None` joins the held set, including descriptor zero. Separate the trial clock
+deadline from the minimum counts in the release test. The moved-build witness
+still selects its pattern separately for each container and now delegates
+removal of its matched entries to a local fixture helper.
+
+Compared with `ac9d52bc`, 1,125 injected guard schedules gave identical call
+order, opened descriptors and outcomes, including refused and missing locks,
+changed evidence and read failures. On 378 simulated interrupt histories the
+trial counts, clock reads and results agreed. Both synthetic layout fixtures
+preserved the same containers and writer sequence. These comparisons cover the
+fixture logic only. The 78 focused guard and release tests also passed before
+and after extraction, including real locks and interruptions. The comparison
+did not invoke Cargo or extend the exclusion claim.

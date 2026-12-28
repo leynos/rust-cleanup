@@ -102,12 +102,31 @@ def _switch(overrides: cabc.Mapping[str, object], name: str) -> bool:
         If the value is neither ``None`` nor ``True``.
     """
     value = overrides.get(name)
-    if value is None:
-        return False
-    if value is not True:
+    if value is not None and value is not True:
         msg = f"the {name} switch must be True when it is given"
         raise ConfigError(msg)
-    return True
+    return value is True
+
+
+def _switches(overrides: cabc.Mapping[str, object]) -> tuple[bool, bool]:
+    """Validate both switches before reading the file policy.
+
+    Returns
+    -------
+    tuple[bool, bool]
+        The on and off flags, both false when omitted.
+
+    Raises
+    ------
+    ConfigError
+        For invalid or conflicting switches.
+    """
+    switched_on = _switch(overrides, "artefacts")
+    switched_off = _switch(overrides, "no_artefacts")
+    if switched_on and switched_off:
+        msg = "--artefacts and --no-artefacts cannot be used together"
+        raise ConfigError(msg)
+    return switched_on, switched_off
 
 
 def artefact_policy(
@@ -138,11 +157,7 @@ def artefact_policy(
         If the file's table or a command-line value is invalid, or both
         switches are given.
     """
-    switched_on = _switch(overrides, "artefacts")
-    switched_off = _switch(overrides, "no_artefacts")
-    if switched_on and switched_off:
-        msg = "--artefacts and --no-artefacts cannot be used together"
-        raise ConfigError(msg)
+    switched_on, switched_off = _switches(overrides)
     try:
         policy = _file_policy(cleanup_data.get("artefacts", {}))
     except ConfigError as error:
@@ -150,8 +165,6 @@ def artefact_policy(
         msg = f"{error} (in {source}). Correct or remove it.{note}"
         raise ConfigError(msg) from error
     age = overrides.get("artefact_stale_after")
-    days = policy.stale_after_days
-    if age is not None:
-        days = age_in_days(age, _AGE_OPTION)
+    days = policy.stale_after_days if age is None else age_in_days(age, _AGE_OPTION)
     enabled = (policy.enabled or switched_on) and not switched_off
     return contracts.ArtefactPolicy(enabled=enabled, stale_after_days=days)
