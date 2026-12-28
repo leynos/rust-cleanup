@@ -106,3 +106,8 @@ names; see
 
 Import provenance and validation conventions are recorded in the
 [Developers' guide](developers-guide.md#source-import).
+
+The installed acceptance helpers live under `tests/`. `installed_wheel.py`
+binds the source revision, archive and installed code. `installed_support.py`
+restricts command invocations to disposable cases and checks the observed
+filesystem decision. Only qualification tests use these ports.

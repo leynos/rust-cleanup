@@ -1234,3 +1234,22 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 [^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
 
 [issue-57]: https://github.com/leynos/rust-cleanup/issues/57
+
+## Qualifying the installed command
+
+The installed acceptance tests use a private directory named
+`build/installed-acceptance.*` inside a clean worktree. Build one wheel in its
+`wheels/` directory and install that wheel in a fresh Python 3.14 `.venv`
+there. Keep the project's test runner separate. See the
+[installed acceptance plan](execplans/marathon-3-2-3.md) for provisioning,
+resource limits and teardown.
+
+Set `RUST_CLEANUP_INSTALLED_STAGE` to the absolute private directory,
+`RUST_CLEANUP_INSTALLED_SOURCE` to the full HEAD and
+`RUST_CLEANUP_INSTALLED_SHA256` to the wheel digest. Run
+`tests/test_installed_contracts.py::test_installed_wheel_identity` serially. An
+unconfigured skip supplies no installation evidence. The identity check
+compares the wheel's RECORD, package bytes, console scripts and isolated
+imports with the pinned revision. Use the same admission check for each
+installed qualification lane. Recheck the stage before each operation. Never
+pass a live build tree to these helpers.
