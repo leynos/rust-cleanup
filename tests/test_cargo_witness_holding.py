@@ -231,6 +231,15 @@ def test_units_written_after_a_build_directory_move(row: dict, builds: str) -> N
     assert written is expected, support.advice(row["cargo"])
 
 
+def _remove_entries(container: Path, pattern: str) -> None:
+    """Remove only the matched units from one disposable witness container."""
+    for entry in container.glob(pattern):
+        if entry.is_dir():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+
+
 @support.ROWS
 def test_builds_succeed_with_the_old_units_removed(row: dict) -> None:
     """Both forms build after every unit left in the old profile is gone."""
@@ -240,11 +249,7 @@ def test_builds_succeed_with_the_old_units_removed(row: dict) -> None:
         for container in (".fingerprint", "deps", "build"):
             # Units go; a per-unit package directory and the containers stay.
             pattern = "*/*" if list(profile.glob("build/*/*/fingerprint")) else "*"
-            for entry in (profile / container).glob(pattern):
-                if entry.is_dir():
-                    shutil.rmtree(entry)
-                else:
-                    entry.unlink()
+            _remove_entries(profile / container, pattern)
         left = [path for path in profile.glob("deps/*") if path.is_file()]
         assert not left, f"units were not all removed: {left}"
 

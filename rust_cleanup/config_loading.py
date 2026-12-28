@@ -222,6 +222,23 @@ def _overlay_toml_section_settings(
             settings[setting_name] = section_data[toml_key]
 
 
+def _watermark_error(config: CleanupConfig) -> str | None:
+    """Compare the thresholds after every individual value is valid.
+
+    Returns
+    -------
+    str | None
+        The first ordering error, or ``None`` for valid thresholds.
+    """
+    if config.pressure.exit_percent >= config.pressure.enter_percent:
+        return "pressure.exit_percent must be lower than pressure.enter_percent"
+    if config.critical.exit_percent >= config.critical.enter_percent:
+        return "critical.exit_percent must be lower than critical.enter_percent"
+    if config.critical.enter_percent <= config.pressure.enter_percent:
+        return "critical.enter_percent must be greater than pressure.enter_percent"
+    return None
+
+
 def load_config(
     config_path: Path | None = None,
     cli_overrides: cabc.Mapping[str, object] | None = None,
@@ -282,13 +299,6 @@ def load_config(
             _cleanup_data(config_data), cli_overrides or {}, path
         ),
     )
-    if config.pressure.exit_percent >= config.pressure.enter_percent:
-        msg = "pressure.exit_percent must be lower than pressure.enter_percent"
-        raise ConfigError(msg)
-    if config.critical.exit_percent >= config.critical.enter_percent:
-        msg = "critical.exit_percent must be lower than critical.enter_percent"
-        raise ConfigError(msg)
-    if config.critical.enter_percent <= config.pressure.enter_percent:
-        msg = "critical.enter_percent must be greater than pressure.enter_percent"
+    if msg := _watermark_error(config):
         raise ConfigError(msg)
     return config
