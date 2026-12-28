@@ -11,7 +11,12 @@ import itertools
 import typing as typ
 
 from rust_cleanup.artefact_contracts import GroupCounts
-from rust_cleanup.artefact_reporting import ArtefactReport, project
+from rust_cleanup.artefact_reporting import (
+    ArtefactReport,
+    deletion_fields,
+    group_stage,
+    project,
+)
 from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.group_attempt import AttemptPorts
 from rust_cleanup.group_batch import UnitBatch, run_batch
@@ -22,19 +27,25 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.artefact_contracts import GroupDisposition
-    from rust_cleanup.artefact_preview import ArtefactPreview, FixedSelection
+    from rust_cleanup.artefact_preview import (
+        ArtefactPreview,
+        FixedSelection,
+    )
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclamation import Reclaimer
+    from rust_cleanup.sweep_telemetry import SweepTrace
 
 
 class GroupExecution:
     """Execute the fixed positions, retaining one terminal record per group."""
 
-    def __init__(self, fixed: FixedSelection, reclaimer: Reclaimer) -> None:
+    def __init__(
+        self, fixed: FixedSelection, reclaimer: Reclaimer, trace: SweepTrace
+    ) -> None:
         """Index the selected positions by their original filesystem."""
         self._fixed = fixed
-        self._outside_mode = 0
+        self._trace = trace
         self._reclaimer = reclaimer
         self.records: list[GroupDisposition] = []
         self._groups: collections.defaultdict[
@@ -44,22 +55,29 @@ class GroupExecution:
             target = fixed.targets[record.group.target]
             self._groups[target.filesystem].append(record)
 
-    def reclaim(self, plan: FilesystemPlan) -> None:
+        self.outside_mode = sum(
+            len(self._groups.pop(plan.diagnostics.identity, ()))
+            for plan in fixed.filesystems
+            if plan.diagnostics.selected_mode is not Mode.NORMAL
+        )
+
+    def reclaim_groups(self, plan: FilesystemPlan) -> None:
         """Attempt retained groups once after whole-target reclamation.
 
         For example, a later veto on a whole operation cannot add a group
         to the frozen positions.
         """
         positions = self._groups.pop(plan.diagnostics.identity, ())
-        if plan.diagnostics.selected_mode is not Mode.NORMAL:
-            self._outside_mode += len(positions)
+        if not positions:
             return
+        mode = plan.diagnostics.selected_mode.value
         start = len(self.records)
         try:
-            self._dispatch(plan, positions)
+            with group_stage(self._trace, "artefact_deletion", mode=mode) as fields:
+                self._run_stage(plan, positions, fields)
         except BaseException:
-            # Both guards have unwound. Even a broken warning sink must leave
-            # the original exception in charge of receipt and state unwinding.
+            # A finish sink can interrupt even after every disposition arrived.
+            # Do not retry delivery or replace the original interruption.
             with contextlib.suppress(BaseException):
                 counts = GroupCounts.from_dispositions(self.records[start:])
                 self._reclaimer.warn(
@@ -69,6 +87,28 @@ class GroupExecution:
                     f"Member paths removed: {counts.completed_member_paths}."
                 )
             raise
+
+    def _run_stage(
+        self,
+        plan: FilesystemPlan,
+        positions: cabc.Sequence[GroupDisposition],
+        fields: dict[str, object],
+    ) -> None:
+        """Publish only this filesystem's delivered records, even on failure."""
+        start = len(self.records)
+
+        def summarize() -> None:
+            """Attach the known prefix without counting an unobserved tail."""
+            counts = GroupCounts.from_dispositions(self.records[start:])
+            fields.update(deletion_fields(counts, lost_usage=plan.usage_failed))
+
+        try:
+            self._dispatch(plan, positions)
+        except BaseException:
+            with contextlib.suppress(BaseException):
+                summarize()
+            raise
+        summarize()
 
     def _dispatch(
         self, plan: FilesystemPlan, positions: cabc.Sequence[GroupDisposition]
@@ -110,7 +150,7 @@ class GroupExecution:
         return GroupResults(
             group_records=records,
             artefact_report=project(
-                self._fixed.preview, records, outside_mode=self._outside_mode
+                self._fixed.preview, records, outside_mode=self.outside_mode
             ),
         )
 
@@ -136,3 +176,43 @@ def group_results(
     if preview is not None:
         return GroupResults(artefacts=preview, artefact_report=project(preview))
     return execution.terminal_projection() if execution is not None else GroupResults()
+
+
+def freeze_groups(
+    freeze: cabc.Callable[[], FixedSelection],
+    trace: SweepTrace,
+    reclaimer: Reclaimer,
+) -> tuple[FixedSelection, GroupExecution | None]:
+    """Plan once, leaving the dry-run event stream unchanged.
+
+    Returns
+    -------
+    tuple
+        The frozen selection and, for a real sweep, its indexed dispatch.
+        For example, an empty real selection still records inventory.
+    """
+    if trace.dry_run:
+        return freeze(), None
+    with group_stage(trace, "artefact_inventory") as fields:
+        fixed = freeze()
+        execution = GroupExecution(fixed, reclaimer, trace)
+        preview = fixed.preview
+        fields.update(
+            groups_planned=len(preview.planned) - execution.outside_mode,
+            groups_preserved=sum(preview.preserved.values()),
+            entries_skipped=preview.skipped_entries,
+            targets_unexamined=sum(preview.unexamined.values()),
+            groups_outside_mode=execution.outside_mode,
+        )
+        if preview.unexamined:
+            fields["outcome"] = "incomplete"
+    return fixed, execution
+
+
+def execute_groups(execution: GroupExecution | None, plan: FilesystemPlan) -> None:
+    """Run a real group stage after whole operations on the same plan.
+
+    A disabled or dry sweep has no execution and emits no deletion events.
+    """
+    if execution is not None:
+        execution.reclaim_groups(plan)

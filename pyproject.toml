@@ -844,3 +844,7 @@ reason = "Only type-checking imports match. A shared module would couple indepen
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/artefact_reporting.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/render_artefacts.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
 reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/diagnostics.py", "rust_cleanup/artefact_reporting.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/render_artefacts.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

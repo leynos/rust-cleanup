@@ -684,6 +684,13 @@ from missing records. `group_execution.group_results` supplies only these
 optional outcome fields and does no filesystem work. Stop before projection if
 an interruption leaves only a prefix.
 
+Use `group_execution.freeze_groups` to run the shared inventory exactly once.
+Its callback keeps the walk within the inventory span. Use
+`artefact_reporting.group_stage` only at the inventory and deletion boundaries.
+A deletion finish takes its counts from the current slice of records after the
+guards unwind. Never emit an event per member. Extend the fixed fields,
+independent vocabulary checks and StatsD exporter mappings together.
+
 ### Profile guard
 
 `rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for

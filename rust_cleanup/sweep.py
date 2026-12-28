@@ -1,19 +1,20 @@
 """Pressure-aware orchestration of one cleanup sweep.
 
-The sweep discovers candidates once, decides per backing filesystem, and only
-then reclaims. Policy transitions stay pure in :mod:`rust_cleanup.pressure`;
-the query half of a decision lives in :mod:`rust_cleanup.planning` and the
-ordered deletion pass in :mod:`rust_cleanup.reclamation`, so what remains here
-is sequencing and composition.
-
-This is the library entry point's composition point: it wires missing adapters,
-deletes what is allowed and prints nothing; callers render `CleanupOutcome`.
+Discover candidates once, plan per filesystem and reclaim in order.
+This entry point supplies adapters for the pure pressure policy, planning
+and reclamation. Callers render the returned `CleanupOutcome`.
 """
 
 import functools
 import typing as typ
 
-from rust_cleanup import activity, discovery, fallback_survey, sweep_discovery
+from rust_cleanup import (
+    activity,
+    discovery,
+    fallback_survey,
+    group_execution,
+    sweep_discovery,
+)
 from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.artefact_preview import PreviewPlanner
 from rust_cleanup.bounded_reads import UnreadEvidence
@@ -34,7 +35,6 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
-from rust_cleanup.group_execution import GroupExecution, group_results
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
@@ -214,7 +214,7 @@ class _CleanupSweep:
         self.combined = run.config.artefacts.enabled and (
             run.dry_run or run.prune_groups
         )
-        self.groups: GroupExecution | None = None
+        self.groups: group_execution.GroupExecution | None = None
         self.preview = PreviewPlanner(self.planner, run, self.normal_reads)
         self.reclaimer = Reclaimer(
             dry_run=run.dry_run,
@@ -302,7 +302,7 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
-                **group_results(self.projection, self.groups),
+                **group_execution.group_results(self.projection, self.groups),
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
@@ -321,11 +321,12 @@ class _CleanupSweep:
         """
         self.projection = None
         if self.combined:
-            fixed = self.preview.freeze(self.preview.snapshot(targets), unresolved)
-            if self.run.dry_run:
-                self.projection = fixed.preview
-            else:
-                self.groups = GroupExecution(fixed, self.reclaimer)
+            fixed, self.groups = group_execution.freeze_groups(
+                lambda: self.preview.freeze(self.preview.snapshot(targets), unresolved),
+                self.trace,
+                self.reclaimer,
+            )
+            self.projection = fixed.preview if self.run.dry_run else None
             return [self._process_filesystem(plan) for plan in fixed.filesystems]
         grouped = self.planner.snapshot(targets).grouped
         return [
@@ -352,8 +353,7 @@ class _CleanupSweep:
         )
         try:
             self.reclaimer.reclaim(plan)
-            if self.groups is not None:
-                self.groups.reclaim(plan)
+            group_execution.execute_groups(self.groups, plan)
         finally:
             # Reclaimer decisions are written live; this covers dry-run and stops.
             record_receipts(

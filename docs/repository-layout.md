@@ -30,7 +30,8 @@ of an option.
   whole targets, `artefact_selection.py` settles each reclaim unit and orders
   what the run's budget keeps, and `render_artefacts.py` prints group summaries.
 - `artefact_reporting.py` projects the frozen inventory and terminal records
-  into separate counts for operators and library callers.
+  into separate counts for operators and library callers. It also brackets each
+  real group stage with bounded events through the sweep trace.
 - `profile_guard.py` holds one profile's Cargo locks, and `anchored.py` walks
   below a directory by handle; `group_relisting.py` lists a planned group again
   under that guard, and `group_surroundings.py` asks again about the

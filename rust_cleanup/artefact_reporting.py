@@ -1,5 +1,6 @@
 """Project frozen inventory and terminal attempts without revisiting the tree."""
 
+import contextlib
 import dataclasses
 import types
 import typing as typ
@@ -13,6 +14,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.artefact_preview import ArtefactPreview
     from rust_cleanup.artefact_vocabulary import PreservationReason
+    from rust_cleanup.sweep_telemetry import SweepTrace
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -90,7 +92,7 @@ def project(
     Raises
     ------
     ValueError
-        If positions were lost, duplicated or reported in the wrong state.
+        For count mismatches, duplicate identities or misplaced states.
     """
     size = len(preview.planned)
     limit = 0 if records is None else size
@@ -108,3 +110,56 @@ def project(
         skipped_entries=preview.skipped_entries,
         disabled_mounts=preview.disabled_mounts,
     )
+
+
+@contextlib.contextmanager
+def group_stage(
+    trace: SweepTrace, operation: str, *, mode: str | None = None
+) -> cabc.Generator[dict[str, object]]:
+    """Bracket a real inventory or filesystem stage outside both guards.
+
+    Yields
+    ------
+    dict[str, object]
+        Finish fields. For example, update groups_completed only after
+        the outer batch returns or unwinds.
+
+    Notes
+    -----
+    Propagate the original interruption even if the finish sink fails.
+    """
+    common: dict[str, object] = {"correlation": trace.correlation, "dry_run": False}
+    if mode is not None:
+        common["mode"] = mode
+    span = trace.span()
+    trace.events.emit(operation, "start", **common)
+    fields: dict[str, object] = {"outcome": "completed"}
+    try:
+        yield fields
+    except BaseException:
+        fields["outcome"] = "failed"
+        with contextlib.suppress(BaseException):
+            trace.events.emit(
+                operation, "finish", duration_ms=span.close(), **common, **fields
+            )
+        raise
+    trace.events.emit(operation, "finish", duration_ms=span.close(), **common, **fields)
+
+
+def deletion_fields(counts: GroupCounts, *, lost_usage: bool) -> dict[str, object]:
+    """Summarize only the records delivered by one filesystem.
+
+    Returns
+    -------
+    dict[str, object]
+        Separate counters even for a stage with only refusals.
+    """
+    outcome = "incomplete" if lost_usage else "completed"
+    return {
+        "outcome": "failed" if counts.failed else outcome,
+        "groups_completed": counts.completed,
+        "groups_failed": counts.failed,
+        "groups_preserved": counts.preserved,
+        "completed_member_paths": counts.completed_member_paths,
+        "affected_retained_targets": counts.affected_retained_targets,
+    }

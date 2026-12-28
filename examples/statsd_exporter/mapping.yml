@@ -170,3 +170,51 @@ mappings:
     help: "Build inspections before a deletion that could not be completed."
     honor_labels: true
     labels: *labels
+
+  # Add groups_preserved from artefact_inventory and artefact_deletion for
+  # total preservation. The two stages count disjoint groups.
+  - match: "rust_cleanup.*.groups_planned"
+    name: "rust_cleanup_${1}_groups_planned_total"
+    help: "Artefact groups planned during inventory."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.groups_preserved"
+    name: "rust_cleanup_${1}_groups_preserved_total"
+    help: "Groups preserved by this operation, counted separately at inventory and deletion."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.entries_skipped"
+    name: "rust_cleanup_${1}_entries_skipped_total"
+    help: "Entries skipped during artefact inventory."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.targets_unexamined"
+    name: "rust_cleanup_${1}_targets_unexamined_total"
+    help: "Retained targets that could not be examined for artefact groups."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.groups_outside_mode"
+    name: "rust_cleanup_${1}_groups_outside_mode_total"
+    help: "Planned groups outside the modes enabled for artefact deletion."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.groups_completed"
+    name: "rust_cleanup_${1}_groups_completed_total"
+    help: "Artefact groups removed completely."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.groups_failed"
+    name: "rust_cleanup_${1}_groups_failed_total"
+    help: "Artefact groups whose removal failed, including partial failures."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.completed_member_paths"
+    name: "rust_cleanup_${1}_completed_member_paths_total"
+    help: "Member paths whose removal was confirmed."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.affected_retained_targets"
+    name: "rust_cleanup_${1}_affected_retained_targets_total"
+    help: "Distinct retained targets with a completed group or confirmed member removal."
+    honor_labels: true
+    labels: *labels

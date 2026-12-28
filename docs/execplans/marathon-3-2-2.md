@@ -350,7 +350,13 @@ telemetry.
   All 13 focused tests passed after implementation. Five defective renderers
   lost warnings, misstated counts or member paths, or printed a raw name. Each
   failed at least one semantic assertion.
-- [ ] M3 verified additive real-only events, exporter mappings and full gates.
+- [x] M3 exercised the new events and exporter mappings. Six controls failed
+  without events. The 512-position refusal compared identities as well as
+  counts. A broken inventory finish retained the original interruption. A
+  successful deletion finish that interrupted its caller initially lost the
+  progress warning. Moving the handler outside the span preserved the completed
+  prefix and delivered the finish once. Recheck the integrated predecessor and
+  full gates before acceptance.
 
 No requested safety change or owner-only decision was identified. Adding
 structured preview events would contradict §11.8 and its existing regression.

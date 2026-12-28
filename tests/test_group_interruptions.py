@@ -5,12 +5,14 @@ import os
 import typing as typ
 
 import pytest
-from conftest import InactiveBuilds, synthetic_identity
+from conftest import InactiveBuilds, RecordingSink, synthetic_identity
 from profile_guard_support import REQUIRED, states
 from test_artefact_preview import OLD, _sweep, _target, make_group
 from test_combined_reclamation import _intact
+from test_group_events import BrokenFinish
 
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.observability import EventEmitter
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -72,6 +74,7 @@ def test_only_the_interrupted_filesystem_reports_progress(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sink: str
 ) -> None:
     """A partial unlink on the second logical mount excludes earlier successes."""
+    telemetry = RecordingSink()
     first, last, done, current = _two_units(tmp_path)
     make_group(last, "c", OLD + 10)
     probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), last)
@@ -105,6 +108,7 @@ def test_only_the_interrupted_filesystem_reports_progress(
                 dry_run=False,
                 prune_groups=True,
                 warn=warn,
+                events=EventEmitter(sink=telemetry),
                 identity_getter=lambda path: synthetic_identity(path.parent),
                 lease_guard=probe.registry,
                 monotonic=lambda: 0.0,
@@ -116,6 +120,25 @@ def test_only_the_interrupted_filesystem_reports_progress(
         assert (last / f"debug/.fingerprint/p-{current}" / name).is_file(), name
     _intact(last, "c")
     probe.check("0 completed, 1 failed, 0 preserved", 1)
+    _check_interrupted_events(telemetry)
+
+
+def _check_interrupted_events(telemetry: RecordingSink) -> None:
+    """Finish each filesystem with only its own reported prefix."""
+    success, interrupted = [
+        r
+        for r in telemetry.records
+        if r["operation"] == "artefact_deletion" and r["lifecycle"] == "finish"
+    ]
+    assert success["outcome"] == "completed", success
+    assert success["groups_completed"] == 1, success
+    assert interrupted["outcome"] == "failed", interrupted
+    assert interrupted["groups_completed"] == interrupted["groups_preserved"] == 0, (
+        interrupted
+    )
+    assert interrupted["groups_failed"] == interrupted["completed_member_paths"] == 1, (
+        interrupted
+    )
 
 
 def test_guard_inspection_cancelled_before_any_unlink(tmp_path: Path) -> None:
@@ -209,3 +232,31 @@ def test_release_failure_between_batches_keeps_the_completed_record(
     assert not (first / f"debug/deps/libp-{unit}.rlib").exists(), first
     _intact(pending, "b")
     probe.check("1 completed, 0 failed, 0 preserved", 4)
+
+
+def test_finish_cancellation_reports_confirmed_progress(tmp_path: Path) -> None:
+    """A sink can fail after all deletions, before CLI summary delivery."""
+    target = _target(tmp_path, "completed")
+    unit = make_group(target)
+    probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), target)
+    cancelled = KeyboardInterrupt()
+
+    sink = BrokenFinish("artefact_deletion", cancelled)
+    with pytest.raises(KeyboardInterrupt) as raised:
+        _sweep(
+            tmp_path,
+            dry_run=False,
+            prune_groups=True,
+            warn=probe.warn,
+            events=EventEmitter(sink=sink),
+            lease_guard=probe.registry,
+        )
+    assert raised.value is cancelled, "finish lost the original exception"
+    assert not (target / f"debug/.fingerprint/p-{unit}").exists(), target
+    probe.check("1 completed, 0 failed, 0 preserved", 4)
+    finishes = [
+        r
+        for r in sink.records
+        if r["operation"] == "artefact_deletion" and r["lifecycle"] == "finish"
+    ]
+    assert len(finishes) == 1, finishes

@@ -861,6 +861,20 @@ per-run correlation token, and raw exception text are never exported; the
 export has the same secrecy boundary as the journal records. An out-of-
 vocabulary label is dropped rather than written.
 
+The two group operations cover real combined runs only. Add
+`rust_cleanup_artefact_inventory_groups_preserved_total` and
+`rust_cleanup_artefact_deletion_groups_preserved_total` over the same interval
+to include refusals before and after selection. A series can be absent when no
+group reached execution. For example, to see confirmed member removals during
+the last hour, including partial progress, use:
+
+```promql
+sum(increase(rust_cleanup_artefact_deletion_completed_member_paths_total[1h]))
+```
+
+One group may contain several names for the same file. Neither the member count
+nor an estimated size tells you how much storage the filesystem freed.
+
 ### Answer "is reclamation keeping up with pressure?"
 
 Several series answer that question together:
