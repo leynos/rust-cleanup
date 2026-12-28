@@ -200,3 +200,111 @@ fallback decision would not establish the traversal being measured.
 Planning only. No M1d acceptance or native result is claimed. Next execute the
 reviewed tests and implementation, then carry stable upstream changes bottom up
 when their review findings settle.
+
+## Revision 2: explicit nested scopes and falsifiable correspondence
+
+Design response8164195532 requires the following contract before source work.
+Its review is against2342b588, not an implementation verdict. Preserve this
+revision's full acceptance obligations alongside the original purpose.
+
+Every observation has an ordered context lineage, canonical target where
+applicable, kind, attempt ordinal, attempt/return state and raw-audit start/end
+positions. Exclusive listing attribution belongs to the innermost active scope.
+Inclusive parent totals are derived separately and never added to exclusive
+totals. Unknown contexts, target mismatches and unexplained events refuse.
+Whole activity walks remain inside whole-recheck lineage and do not increase
+ordinary inventory counts. Full group keys retain target, profile, grammar and
+unit hash, without resolving another path in the callback.
+
+Patch sweep_discovery.scan_roots at the module used by
+sweep_telemetry.scan_every_root, and discovery.scan_target_dirs at the module
+used by sweep_discovery._checked_scan. An unstable root has one aggregate
+attempt but can have zero actual root-scan calls; record its incomplete scan
+rather than claiming one walk. Patch both inventory import sites without
+changing activity.newest_mtime's identity or collector. Patch aggregate
+Enrolment.enrol_targets separately from per-target _enrol_one and its two
+possible _still_verified calls. Dry-run aggregate calls return without any
+per-target enrolment. Patch both fallback_survey.survey and structural_veto;
+the latter performs a real recursive check if a fallback candidate later passes
+the base rule, including group_attempt's evidence recheck. Attribute their
+origin through discovery, enrolment, whole or group lineage. Retain the
+existing original return objects and exceptions.
+
+Use an explicitly prepared three-target fixture R: a marked stale whole target,
+a marked retained mixed-age target containing one eligible group, and a real
+Git-ignored fallback target with two accepted families, no root metadata and
+stale whole-target activity. Stamp all observed members before the sweep. The
+mixed target runs separately with legacy and per-unit groups. The fallback
+fixture uses the certified legacy evidence it actually supports; do not label
+it a new per-unit fallback qualification. All three are identified and the scan
+completes. Keep normal usage constant, all guards available, a synthetic empty
+process table and the existing fixed clock. Independently declare these
+expected counts from the control flow before executing the observer:
+
+| R mode              | Aggregate discovery / root walks | Ordinary inventories | Aggregate / per-target enrolment | Fallback surveys by origin     | Whole checks | Group attempts | Physical outcome                                                              |
+| ------------------- | -------------------------------- | -------------------- | -------------------------------- | ------------------------------ | ------------ | -------------- | ----------------------------------------------------------------------------- |
+| Whole-only mutation | 1 / 1                            | 3                    | 1 / 3                            | discovery1, enrolment2, whole1 | 2            | 0              | Both cold whole targets removed; mixed target unchanged                       |
+| Combined preview    | 1 / 1                            | 3                    | 1 / 0                            | discovery1                     | 0            | 0              | No mutation; two whole operations and one group planned                       |
+| Combined mutation   | 1 / 1                            | 3                    | 1 / 3                            | discovery1, enrolment2, whole1 | 2            | 1              | Two whole targets and the eligible mixed group removed; mixed target retained |
+
+Each row requires an attempt and matching successful return for its listed
+calls, raw per-path listing intent for traversing scopes and independent
+physical outcomes. No universal one-listing-per-call assertion is valid: walks
+list multiple directories and early refusals can stop before walking. If a
+fixture cannot satisfy an assumption, repair or split the fixture and revise
+this matrix with evidence before accepting results; never learn expected counts
+from the observer under test.
+
+Add directed rows for incomplete discovery, early per-target enrolment refusal
+and cancellation, with successful-return counts below attempts as appropriate.
+Add a fallback-admitted retained target whose root marker appears after
+planning: require structural_veto during the real group evidence check rather
+than assuming survey still runs. Keep an ordinary fallback-group row where
+survey does run during group revalidation. Preserve no-atime refusal and
+normal_reads reporting exactly. Use an independent positive unit, and retain
+the frozen whole/descendant veto for a whole-selected target made busy after
+planning. A separate eligible whole target must reach actual activity and
+evidence rechecks and be physically removed; the busy target can stop before
+activity, so it cannot stand in for that positive witness.
+
+Prepare expected canonical target keys, permitted listing paths and ordering
+intervals before the sweep. Retain the raw per-path audit series independently
+from wrapper records and reconcile scope intervals against those declared paths
+and the directed schedule. Wrong or dropped labels must not be rescued by
+equality of two counters sharing a mutable phase. Python hooks observe this
+process's listing intent only. Git subprocess traversal is not audited here;
+its real answer establishes admission, not measured Git traversal cost.
+
+Run equivalent fresh quiet fixtures with the same private Git configuration,
+ages, process input, state and mode. Compare raw listings and physical
+outcomes. Retain the separate constant-reader planning baseline: compare its
+relevant planning listing delta, without requiring identical cleanup outcomes
+after changing activity input. The extra-inventory control invokes the counted
+boundary itself: its chosen target goes from one ordinary inventory to two,
+other targets remain one and raw per-path audit deltas identify that target.
+For dropped-record controls first pass the normal row, then drop only a whole
+record and separately only a fallback record; raw audit and physical outcomes
+stay unchanged and the specific correspondence assertions must fail.
+
+Callbacks do no target resolution, content reads or survivor snapshots. Reuse
+only descriptor-name placement; take fixture identities before and physical
+snapshots after observation. The fixed-clock rows prove structural accounting,
+not absence of real deadline interference. Later real-clock cost trials must
+measure that separately. For every new adapter inject ordinary exception and
+cancellation under meaningful nested scopes, preserve original exception
+identity, restore lineage and every patched callable, and reacquire the real
+outer/profile guards independently.
+
+Bound the child report as well as retained events. Use an owned process session
+and the established deadline/exit-observation helpers where applicable. On
+timeout retire only the owned child and known descendants with verified
+identities, retaining evidence and checking actual exit. Any unknown retirement
+is inconclusive; do not delete its fixture or call the row accepted. This
+boundary matters because fallback launches actual Git children. No native Cargo
+or host-manager permission follows from these tests.
+
+Revision note: acceptance now includes both fallback walkers, nested exclusive
+attribution, a declared mode matrix, independent raw paths/intervals, the
+constant-reader comparison and controls that exercise actual counted
+boundaries. Implementation remains the next step after reconciling this
+challenge; the ongoing installed-lane repair proceeds independently.
