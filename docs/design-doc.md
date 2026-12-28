@@ -1597,6 +1597,10 @@ feature, package dependency, or production configuration change.
 
 ### 11.9. Verification and acceptance gates
 
+The [interaction receipt](design/combined-matrix-2026-12-28.md) separates
+prepared inputs from witnessed execution. Preserve this distinction when adding
+a refusal or a new custody state.
+
 The [JSON contract cases](design/combined-sweep-cases.json) fix TTL limit
 rules, exact age boundaries, name parsing, descendant suppression, and recovery
 outcomes. Their consistency has been checked independently; they are proposed

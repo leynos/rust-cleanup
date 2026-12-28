@@ -362,6 +362,9 @@ ignore_names = [
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
+    "_synthetic_processes", "pytest_collection_finish", "pytest_deselected",
+    "pytest_runtest_logreport", "pytest_sessionfinish", "pytest_addoption",
+    "pytest_configure",
 ]
 # pytest-bdd registers these step functions during module import.
 ignore_decorators = ["@rule", "@initialize", "@pytest_bdd.given", "@pytest_bdd.when", "@pytest_bdd.then"]
@@ -847,3 +850,23 @@ reason = "Only type-checking imports match. A shared module would couple indepen
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/diagnostics.py", "rust_cleanup/artefact_reporting.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/render_artefacts.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
 reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py"]
+reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/diagnostics.py", "tests/matrix_timeline.py", "rust_cleanup/artefact_reporting.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/render_artefacts.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_combined_sequence_support.py", "tests/test_combined_limits.py", "tests/test_lease_workflow_support.py"]
+reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_combined_sequences.py", "tests/test_reclamation_support.py"]
+reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/matrix_subject.py", "tests/test_combined_limits.py"]
+reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

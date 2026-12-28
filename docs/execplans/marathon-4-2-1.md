@@ -558,8 +558,8 @@ before running 4.2.2. The present base does not expose that state.
 - [x] Review scratch evidence and identify uncovered combinations.
 - [x] Receive independent review of the integrated exclusions and consent.
 - [ ] Reconcile both integrated prerequisites and qualify the actual base.
-- [ ] M1. Review constraints and independently verify coverage accounting.
-- [ ] M2. Execute the full interaction suite and directed witnesses.
+- [x] M1. Review constraints and independently verify coverage accounting.
+- [x] M2. Execute the full interaction suite and directed witnesses.
 - [ ] M3. Prove generated scope checks and reconcile candidate receipts.
 - [ ] Record gates, PR base and exact head, reviews and 4.2.2 handoff.
 
@@ -570,6 +570,10 @@ completions and validate the independent finite denominator.
 
 ## Outcomes and retrospective
 
-Pending. Include actual cardinalities, exclusions, bounded evidence,
-qualification gaps and next eligible work. Finite witnesses cannot establish
-universal filesystem race freedom.
+The [first integrated receipt](../design/combined-matrix-2026-12-28.md) records
+622 setup and 991 execution pairs, 53 directed cases and 29 process controls.
+The two-worker failure led to a serial-only report payload. The direct
+refusal-channel import keeps the existing lease test visible to the pinned
+analyser when pytest adds its required report parameter. The integrated
+predecessor, native evidence and custody join still require reconciliation
+before closure.

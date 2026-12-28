@@ -17,6 +17,7 @@ from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE, inherited_lease_descriptors
 from rust_cleanup.lease_identity import LeaseIdentityError, is_regular_file_following
 from rust_cleanup.lease_marker import create_marker, open_regular_file, read_marker
+from rust_cleanup.lease_refusal import RefusalChannel
 from rust_cleanup.lease_revalidation import outputs_changed, working_directory_changed
 
 _REFUSED = 2
@@ -70,7 +71,7 @@ def test_a_marker_that_cannot_be_written_keeps_the_refusal_status(
                 broken.setattr(select, "poll", fail_io)
             else:
                 broken.setattr(os, "write", lambda *_: 0)
-            status = lease_refusal.RefusalChannel(write_end).report(
+            status = RefusalChannel(write_end).report(
                 lease_refusal.RefusalClass.BUSY, "held", _REFUSED
             )
         with pytest.raises(BlockingIOError):

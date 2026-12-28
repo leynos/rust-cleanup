@@ -67,10 +67,9 @@ of an option.
   `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
   naming the trees, holding their locks and recording the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
-  fixed tokens of the combined cleanup, of which only the preview exists. A
-  real run uses only `TargetInventory`, for a target's activity, with the
-  reason why it lists no groups; a dry run's preview also uses the group
-  records.
+  fixed tokens of combined cleanup. Preview and explicitly enabled removal
+  share the retained-target inventory. `group_execution.py` records guarded
+  attempts and refreshes usage through the filesystem policy.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded

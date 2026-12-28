@@ -231,6 +231,13 @@ above.
 
 ## Static analysis exceptions
 
+The serial matrix uses six pytest hooks for option registration, configuration,
+collection, deselection, phase reports and session completion. Pytest discovers
+these by exact name, along with the sequence suite's autouse fixture
+`_synthetic_processes`. Vulture lists those seven names explicitly. Revisit
+these entries when changing the matrix plugin or fixture. The process controls
+exercise plugin discovery and refusal of incomplete runs.
+
 Vulture checks the top-level test tree. Its configured name exceptions cover
 pytest plugin registration (`pytestmark`, `pytest_plugins`), the logging
 restore fixture (`_restore_package_logging`), the autouse fixture
@@ -1319,3 +1326,46 @@ The explicit admission flag records the survey. It cannot authorize bypassing a
 supervisor. Keep the source and installed environments separate. Validate the
 collected matrix and successful teardown, and keep bounded receipts outside the
 fixture. A failed case remains in its stage for inspection.
+
+## Verifying combined policy interactions
+
+Use [the 4.2.1 plan](execplans/marathon-4-2-1.md) to qualify the command's
+behaviour under interacting policy choices. Ordinary tests exercise the rows.
+Two additional serial Make targets validate evidence collection. Use a private,
+leased evidence directory outside the checkout. Choose a fresh child name for
+each run. For example, in a clean candidate worktree run the following with
+`evidence` set to a new private directory.
+
+```sh
+export MATRIX_SOURCE="${evidence:?}/source"
+export MATRIX_OUTPUT="$evidence/result"
+test -z "$(git status --porcelain)" || exit 1
+git rev-parse HEAD HEAD:rust_cleanup HEAD:tests >"$MATRIX_SOURCE"
+make verify-matrix-controls && make verify-matrix
+```
+
+Record tool versions, admission, mount, command, timing and exit separately.
+Recheck the checkout and source record after the process exits. The collector
+requires one successful setup, call and teardown for each exact node. The
+caller links `pending` to `receipt.json` only on success. Both names refer to
+one inode. Leave failed attempts private. Do not reuse an output directory or
+promote pending evidence manually. These controls assume trusted test code and
+an exclusively owned parent directory.
+
+The matrix uses two independent calculations. `matrix_contract.py` builds
+bounded histories. `matrix_pairs.py` checks the constraints and counts
+reachable pairs. An input prepared for a stage that the command never reaches
+earns no execution coverage there. The directed list in `matrix-nodes.txt` is
+reviewed and pinned in `matrix_receipt.py`. Update both after reviewing each
+added or removed case. Never derive the expected list from the run being
+qualified.
+
+Keep the observers in the test suite. `matrix_subject.py` checks the fixture
+and the independently eligible sibling outside the scan roots.
+`matrix_trace.py` and `matrix_attempts.py` record the stages reached.
+`matrix_timeline.py` interleaves actual whole and group attempts with the
+scripted usage readings on one logical volume. Moving a reread ahead of its
+operation invalidates the row even if the values and final status agree.
+`test_combined_sequence_support.py` shares the existing unit writer, removal
+ordering and lock probes between the directed refusal and partial-failure
+tests. Keep real Cargo, mount and concurrent admission receipts separate.

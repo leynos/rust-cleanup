@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 96 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 97 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -111,6 +111,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `group_removal_properties`: `removal_keeps_its_invariants`                                            | Files changed before their group's check survive; outputs first; shared fingerprints refused                        | Two intruders; survival after a change inside a group's window                                   |
 | `mixed_ttl`: `ttl_substitution_preserves_a_retained_population`                                       | Different whole TTLs leave the retained groups unchanged                                                            | Three starting usage levels and one retained population                                          |
 | `mixed_histories`: `only_committed_initial_readings_drive_latches`                                    | Only initial readings committed after real sweeps affect later modes on either logical filesystem                   | More than four invocations, custom thresholds, physical device isolation                         |
+| `combined_forests`: `compare`                                                                         | Stronger access veto keeps a strict subset of removals for matched frozen groups and parent selections              | Other forests, native remounts, partial failures and competing writers                           |
 | `group_recovery`: `sizes_cannot_change_the_measured_prefix`                                           | Ordered attempts and stop reasons follow the same readings under two output sizes                                   | One filesystem, at most one whole target and eight groups, scripted failures                     |
 | `group_batch`: `busy_profiles_are_tried_only_once`                                                    | Each busy target and profile pair reaches its guard once, with all dispositions in plan order                       | More than 24 positions, actual lock contention                                                   |
 | `group_survival_properties`: `only_the_units_own_names_ever_go`                                       | Under each change, a disturbed unit loses nothing and a quiet one only its own names, inside the target and outside | Changes during removal; over three neighbours; three profiles; other devices; kinds Cargo writes |
