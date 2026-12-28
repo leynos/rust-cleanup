@@ -182,7 +182,8 @@ def _asked(
     above = path == group.profile.parent
     if above and not anchored.names_at(inside).isdisjoint(PROFILE_ENTRIES):
         return PreservationReason.REVALIDATION_CHANGED, None
-    container = path.parent == group.profile and path.name in CONTAINERS
+    # A per-unit package below build is itself a container of units.
+    container = group.profile in path.parents
     marked = _marked_container if container else _marked_above
     reason = barred(entry, device, marked=marked(inside))
     return reason, (status.st_dev, status.st_ino)

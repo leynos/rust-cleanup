@@ -210,7 +210,7 @@ def _run_unit(debug: Path) -> None:
             lambda debug: (debug / "shared").hardlink_to(
                 debug / f".fingerprint/p-{planning.HASH}/lib-p"
             ),
-            Reason.REVALIDATION_CHANGED,
+            Reason.SHARED_FINGERPRINT,
         ),
         (
             lambda debug: (debug / f"deps/libp-{planning.HASH}.json").hardlink_to(
@@ -238,10 +238,17 @@ def test_what_a_units_own_files_forbid_is_asked_again(
     """Even for a record that agrees with what is there."""
     group = _one(tmp_path / "target", GroupLayout.LEGACY)
     spoil(tmp_path / "target/debug")
-    if reason is not Reason.REVALIDATION_CHANGED:
-        group = planning.as_listed(group)
+    assert planning.checked(planning.as_listed(group)) == reason, "removable"
 
-    assert planning.checked(group) == reason, "removable"
+
+def test_changed_digest_precedes_a_shared_fingerprint(tmp_path: Path) -> None:
+    """Link creation can land in the same change-time tick as planning."""
+    group = _one(tmp_path / "target", GroupLayout.LEGACY)
+    member = tmp_path / f"target/debug/.fingerprint/p-{planning.HASH}/lib-p"
+    (tmp_path / "target/debug/shared").hardlink_to(member)
+    os.utime(member, ns=(member.stat().st_atime_ns, 0))
+    assert planning.as_listed(group).digest != group.digest, "digest did not move"
+    assert planning.checked(group) == Reason.REVALIDATION_CHANGED, "wrong veto"
 
 
 @pytest.mark.parametrize(
