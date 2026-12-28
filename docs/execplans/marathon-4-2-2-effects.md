@@ -3,12 +3,12 @@
 ## Purpose and scope
 
 Extend the host-free observation milestone of roadmap 4.2.2 after
-[the main plan](marathon-4-2-2.md) and #138 at `27f62306`. The historical
-baseline's first-removal time is an audit event before a system call. A failed
-unlink can emit that event without reclaiming anything. Preserve that series,
-but distinguish the first confirmed file unlink, delivered completed group and
-completed whole-target operation. Do not infer measured freed bytes from any of
-these observations.
+[the preceding observer plan](marathon-4-2-2.md) and #138 at `27f62306`. The
+historical baseline's first-removal time is an audit event before a system
+call. A failed unlink can emit that event without reclaiming anything. Preserve
+that series, but distinguish the first confirmed file unlink, delivered
+completed group and completed whole-target operation. Do not infer measured
+freed bytes from any of these observations.
 
 This branch adds test-only observation and its negative controls. It changes no
 production predicate, lease, guard, deletion order, pressure state or
@@ -19,8 +19,8 @@ join. Its installed qualification is continuing separately.
 ## Progress and dependencies
 
 - [x] Reconcile the existing Tally, matrix observers and held-handle remover.
-- [ ] Commit this planning checkpoint after documentation gates.
-- [ ] M1b. Implement and qualify confirmed-effect observation.
+- [x] Commit planning checkpoint `a92e1441` after documentation gates.
+- [x] M1b. Implement and qualify confirmed-effect observation.
 - [ ] Raise the dependent draft and reconcile exact-head checks and review.
 
 The earlier independent M2 observer review required these distinctions and
@@ -105,3 +105,19 @@ removed yields a preserved disposition, while a partial removal yields a failed
 one. Assert these existing semantics rather than changing production.
 Cancellation keeps the original exception and the confirmed physical prefix.
 The property inventory now records its bounded generated domain explicitly.
+
+The functional checkpoint `a6e64566` passed all eight gates with 3,863 tests
+and eleven snapshots. The final independent complement check also requires all
+surviving entries to retain their original type, inode and bytes. Two planted
+controls changed a surviving profile lock's bytes or replaced its inode after
+an otherwise completed removal. Both were red against the prior name-only
+oracle. The strengthened complement check passes all 14 focused cases and
+rejects both changes. It adds no production mutation or timing claim. Carry #138
+`0e2653d6` and repeat the final gates before completing M1b. The complete
+later work remains in
+[the concurrency programme](../design/concurrent-cargo-qualification-programme.md).
+
+The integrated source gates passed 3,865 tests and eleven snapshots. A
+duplicate blank line stopped the Markdown gate; the documentation-only repair
+passed formatting, Markdown/spelling and Nixie. Repeat the complete ordered
+gate run on this final recorded plan before the milestone push.

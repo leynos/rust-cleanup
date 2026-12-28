@@ -77,9 +77,13 @@ def _prefix(
     group: ArtefactGroup, before: dict, effects: Effects, expected: tuple[str, ...]
 ) -> None:
     """Compare both physical names and observer reports with a handwritten prefix."""
-    assert set(before) - set(_everything(group.target)) == set(expected), (
+    remaining = _everything(group.target)
+    assert set(before) - set(remaining) == set(expected), (
         "only the expected owned names may disappear"
     )
+    assert remaining == {
+        name: value for name, value in before.items() if name not in expected
+    }, "surviving fixture entries must retain their identities and contents"
     (confirmed,) = effects.confirmed.values()
     assert tuple(map(str, confirmed)) == expected, (
         "confirmation must match the independent physical prefix"
@@ -258,3 +262,22 @@ def test_prior_absence_or_replacement_cannot_be_attributed_to_this_remover(
     )
     with pytest.raises(ValueError, match="uncertain reclamation"):
         effects.require_consistent()
+
+
+@pytest.mark.parametrize("changed", ["bytes", "inode"])
+def test_survivor_changes_invalidate_an_otherwise_completed_receipt(
+    tmp_path: Path, changed: str
+) -> None:
+    """Correct removal counts cannot hide changed contents or a replaced lock."""
+    group = _group(tmp_path, GroupLayout.LEGACY)
+    before = _everything(group.target)
+    effects = Effects()
+    _run(group, effects, tmp_path / "home")
+    lock = group.target / "debug/.cargo-lock"
+    if changed == "bytes":
+        lock.write_bytes(b"changed")
+    else:
+        lock.rename(tmp_path / "previous-lock")
+        lock.write_bytes(b"")
+    with pytest.raises(AssertionError, match="surviving fixture entries"):
+        _prefix(group, before, effects, ORDER[GroupLayout.LEGACY])
