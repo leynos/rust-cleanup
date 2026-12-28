@@ -1,4 +1,11 @@
-"""Coverage labels from recorded sweep observations, independent of predictions."""
+"""Derive coverage labels from recorded sweeps without predicting outcomes.
+
+``FLOOR`` names the observation classes that the generated suites must reach.
+``classes`` and ``_late_class`` classify the existing record without running
+another sweep. ``history_rules`` re-exports these names for its consumers;
+``test_sweep_histories`` uses the floor to reject vacuous history coverage.
+Keep this observation boundary separate from independent expected decisions.
+"""
 
 import typing as typ
 
