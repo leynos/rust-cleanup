@@ -32,7 +32,6 @@ from rust_cleanup.artefact_vocabulary import (
     MountClass,
     PreservationReason,
     lock_file_shortfall,
-    preserves,
 )
 
 if typ.TYPE_CHECKING:
@@ -43,7 +42,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_manifest import Listing
 
 # Constants and not settings: at most this many candidates in a run, and at
-# most this many bytes of them.
+# most this many estimated bytes of candidate records.
 MAX_RUN_GROUPS = 100_000
 MAX_RUN_GROUP_BYTES = 90_000_000
 # Entries that yield no group, listed for one target; all are counted.
@@ -132,8 +131,8 @@ class _Judge:
         """
         for directory in group.fingerprints:
             found, point = self.invocation.mounts.locate(self.target / directory)
-            if preserves(found.atime_class):
-                reason = typ.cast("PreservationReason", found.reason)
+            reason = found.preservation_reason
+            if reason is not None:
                 self.mounts[point or self.target, reason] = None
                 return reason
         return None

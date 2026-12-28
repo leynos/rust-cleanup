@@ -99,6 +99,26 @@ class MountClass(typ.NamedTuple):
     atime_class: AtimeClass
     reason: PreservationReason | None = None
 
+    @property
+    def preservation_reason(self) -> PreservationReason | None:
+        """Give the veto used when planning or checking the mount again.
+
+        Returns
+        -------
+        PreservationReason | None
+            Only a working class without a veto permits a candidate.
+
+        Examples
+        --------
+        >>> MountClass(AtimeClass.DISABLED).preservation_reason.value
+        'atime-disabled'
+        """
+        if self.reason is not None or not preserves(self.atime_class):
+            return self.reason
+        if self.atime_class is AtimeClass.DISABLED:
+            return PreservationReason.ATIME_DISABLED
+        return PreservationReason.ATIME_UNREADABLE
+
 
 _WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
 

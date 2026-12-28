@@ -961,11 +961,12 @@ directory tree.
 Only a candidate is recorded: a group that age selects and that nothing
 preserves. A group that age selects and something keeps is counted by reason,
 and its listing dropped. An inventory lists at most 64 entries that yield no
-group, and counts the rest. A run holds at most 100,000 candidates and 90 MB of
-their records, constants and not settings, keeping the oldest across every
-target; each one left out is counted against its target under `run-group-cap`,
-and a later run reaches it. The byte limit counts object sizes as measured on
-CPython: it bounds memory there, and is not a promise for other runtimes.
+group, and counts the rest. A run keeps the oldest candidates across targets,
+up to 100,000 groups and an estimated 90 MB of records. Both limits are fixed.
+Every omitted candidate counts against its target under `run-group-cap`. The
+estimate combines object sizes with fixed charges measured on CPython. Long
+canonical target paths can retain additional bytes, so actual memory use can
+exceed the estimate even on CPython.
 
 | Boundary                       | Responsibility and reuse rule                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
