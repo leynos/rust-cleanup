@@ -469,3 +469,55 @@ checker rejected earlier quantified patterns, which were not retained. No
 cleaner or qualification Python source changed after the qualified code head.
 The metadata receipt names `eecf0f1a` and its wheel separately from this later
 documentation commit. Current assessments and formal review remain pending.
+
+### Revision 3: repair the current assessment gaps
+
+Completeness response8164064199 confirms the actual397c packet and678Git
+inputs, but identifies three in-scope harness defects. Keep its verified
+successful run as exact historical evidence; do not transfer readiness to a
+repaired candidate without a fresh lane and readback. Repair these before
+requesting renewed whole-plan and proof assessments.
+
+Require every case's three native programme records, semantic version/host/full
+commit/digest fields and repeated per-version identities. Independently require
+the exact build/check/test and clean sequence with fixed offline, single-job,
+message format and profile/triple arguments. Synthetic passing fixtures must
+encode that real protocol independently rather than repeating cargo build ten
+times. Add omitted programme, substituted digest/version/host, reordered or
+altered command and cross-case substitution regressions before the validator
+change. Keep Cargo commit allowlists distinct from observed rustc/rustdoc
+hashes.
+
+Broaden the installed workflow path filter to all tests, runtime, scripts,
+workflow/configuration and documentation inputs consumed by the frozen lane,
+including README and the lock/layout matrix. Add an independent trigger
+coverage regression using the actual workflow and a transitive local import
+inventory or a deliberately broad tests/docs/scripts pattern. A broad bounded
+repository filter is preferable to a fragile hand-maintained partial list. No
+undocumented path-filter silence qualifies a candidate.
+
+Bound each intermediate command's stdout and stderr before capture. Reuse the
+existing run_within echo/sink path and BoundedLog; keep command deadlines and
+env-i unchanged. Installed toolchain discovery must also use bounded captures
+rather than the source witness's subprocess capture_output path. Reuse its
+Toolchain value and actual installed-query semantics, not a second native
+command admission policy. All installed probe/CLI calls need the same finite
+capture boundary, including packaging identity probes. A bounded real Python
+child must prove both-stream overflow refusal and successful bounded capture.
+
+Enforce the JUnit file ceiling while pytest writes, not after. Investigate the
+pinned pytest9.2 implementation and introduce a qualification-only bounded
+writer for the exact owned report path if required; it must preserve normal
+JUnit semantics, path identity and failure information. Do not impose a file
+size rlimit on all Cargo descendants, because valid native outputs are not
+JUnit. Bound capture input and report construction as well as on-disk output;
+retain explicit residual third-party allocation limits. Exercise an actual
+pytest child with oversized report output, verify the file never exceeds its
+budget and no successful result publishes. A missing report or writer failure
+remains failed qualification, with stage retained and descendant status unknown.
+
+This revision is a bounded repair milestone M1s followed by a fresh M2 repeat.
+Commit the planning checkpoint before source repair. Run red-before controls,
+focused and mutation checks, all eight local gates and code health before the
+milestone push, then verify the actual new hosted packet. No runtime cleanup,
+managed admission, resource floor or deletion contract changes are authorized.
