@@ -373,3 +373,10 @@ calculation independently. A differential check against `bf75a4ad` agreed on
 repeated identities and excluded positions. This is a finite comparison over up
 to three positions. The inputs contain typed group records and mappings outside
 the qualified symbolic domain.
+
+The M3 run on `a939900c` passed 3,199 tests with nine snapshots and 772 skips.
+All ordinary gates passed. CodeScene found no new issue against `a0496431`.
+Sweep mean complexity fell from 4.78 to 4.44, still above four. The follow-up
+integration includes the updated nested-target and mount evidence from #130 at
+`3a4a40b2`. The retained-target command remains opt-in. The 3.2.1 overrun
+question and installed rebuild qualification remain open.
