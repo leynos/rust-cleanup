@@ -61,11 +61,12 @@ of an option.
   `lease_sidecar.py`, `private_directory.py`, and `lease_launcher.py` implement
   process-lifetime build-tree leases and the `rust-cleanup-lease` command;
   `lease_refusal.py` gives that command its bounded refusal marker for callers
-  that wrap it, and `lease_workload.py` execs the wrapped workload;
-  `lease_arguments.py` parses the command line. When the caller asks to run
-  past a refusal, `lease_unleased.py` starts the workload, with
-  `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
-  naming the trees, holding their locks and recording the run.
+  that wrap it, `lease_workload.py` execs the wrapped workload, and
+  `lease_streams.py` owns its standard streams; `lease_arguments.py` parses the
+  command line. When the caller asks to run past a refusal, `lease_unleased.py`
+  starts the workload, with `lease_lock_targets.py`, `lease_unleased_locks.py`
+  and `lease_journal.py` naming the trees, holding their locks and recording
+  the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
   fixed tokens of combined cleanup. Preview and explicitly enabled removal
   share the retained-target inventory. `group_execution.py` records guarded

@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 97 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 98 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -37,6 +37,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `lease_inspection_properties`: `a_table_that_shrinks_after_its_first_read_still_yields_what_was_seen` | Every delivered inode is returned; none is invented                                                                 | Growth within the first pass; change within one read                                             |
 | `lease_identity`: `lease_units_cover_every_ancestor_for_generated_paths`                              | Targets and ancestors, once each, byte order, input-order free                                                      | Links; odd names; paths that exist                                                               |
 | `lease_identity`: `reclaim_unit_is_the_outermost_generated_marker`                                    | Result is the outermost shaped ancestor                                                                             | Ancestors above the temporary root; links; unreadable directories                                |
+| `lease_printing`: `units_are_written_as_their_own_bytes`                                              | Byte paths are emitted in sequence without encoding loss                                                            | Injected binary stream, no actual consumer interruption                                          |
 | `lease_registry_properties`: `generated_acquisitions_match_the_holder_model`                          | Lock table agrees with a holder model                                                                               | One unit; no other processes; over 12 operations                                                 |
 | `lease_unleased_properties`: `a_start_holds_shared_locks_or_nothing`                                  | Busy keeps nothing; acquired holds every tree shared                                                                | Waiting on an exclusive holder; races; descriptor limits                                         |
 | `cargo_command`: `the_parser_agrees_with_the_reference`                                               | Subcommand and `-C` readings match a reference, or both refuse                                                      | Long options; over four words; `--`                                                              |

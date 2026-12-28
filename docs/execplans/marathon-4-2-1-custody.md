@@ -378,3 +378,15 @@ consumer versions, admission, platform, commands, negative controls, counts,
 failures, teardown and remaining limits. Update the ledger, guides, release
 notes and roadmap only to the witnessed boundary. Hand off the exact joined
 revision and unresolved host evidence to 4.2.2.
+
+### Launcher controls on 28 December 2026
+
+The planning checkpoint was `f3a6e8c8`. Before merging, the incoming command
+tests ran with the unavailable helper import omitted. Fifteen failed and one
+passed. The non-UTF-8 path raised a Unicode encoding error. The standard
+descriptor cases saw missing or wrongly bound descriptors. After merging the
+pinned printing branch, all 27 launcher tests and all 21 verification inventory
+and runner tests passed in 19.05 seconds. The inventory now includes the
+byte-preservation property. These tests use the worktree environment and a stub
+Cargo command. They do not qualify the installed wheel, strict handoff or
+concurrent Cargo.
