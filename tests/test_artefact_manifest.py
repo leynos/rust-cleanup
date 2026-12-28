@@ -16,8 +16,6 @@ from fault_doubles import raises_oserror
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from rust_cleanup.activity import inventory_target
-from rust_cleanup.artefact_collect import ArtefactCollector
 from rust_cleanup.artefact_contracts import Member
 from rust_cleanup.artefact_layout import find_groups
 from rust_cleanup.artefact_manifest import Listing, Manifest, manifest_of
@@ -48,13 +46,7 @@ def _listed(target: Path) -> Manifest:
     Manifest
         The group's.
     """
-    collector = ArtefactCollector(target)
-    inventory_target(target, collector)
-    assert collector.device is not None, "the target was not read"
-    assert not collector.partial, "something was not read"
-    (listing,) = find_groups(
-        collector.device, collector.members, partial=False
-    ).listings
+    (listing,) = trees.walked(target).listings
     return manifest_of(listing)
 
 
@@ -292,6 +284,7 @@ _TIMES = st.integers(_FIRST_NS, _LAST_NS)
 _UNSIGNED = st.integers(0, 2**64 - 1)
 
 
+@example(numbers=(1, 2, 3), mtime=10**19, ctime=-1)
 @example(numbers=(2**64 - 1,) * 3, mtime=_LAST_NS, ctime=_FIRST_NS)
 @example(numbers=(0, 0, 0), mtime=2**63, ctime=-(2**63) - 1)
 @given(numbers=st.tuples(_UNSIGNED, _UNSIGNED, _UNSIGNED), mtime=_TIMES, ctime=_TIMES)
