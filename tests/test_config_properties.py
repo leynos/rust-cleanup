@@ -133,6 +133,60 @@ def _assemble(settings_drawn: list[_Setting]) -> _Layered:
     return _Layered(toml, overrides, expected)
 
 
+def _enabled_layer(draw: st.DrawFn, source: str) -> _Layered:
+    """Draw an effective switch and shadow its opposite when both are given.
+
+    Returns
+    -------
+    _Layered
+        The enabled setting alone, including its expected value.
+    """
+    key = "artefacts_enabled"
+    if source == "default":
+        return _Layered("", {}, {key: _ARTEFACT_DEFAULTS[key]})
+    enabled = draw(st.booleans())
+    if source == "toml":
+        return _Layered(f"enabled = {str(enabled).lower()}\n", {}, {key: enabled})
+    option = "artefacts" if enabled else "no_artefacts"
+    shadow = (
+        f"enabled = {str(not enabled).lower()}\n" if source == "cli-over-toml" else ""
+    )
+    return _Layered(shadow, {option: True}, {key: enabled})
+
+
+def _age_layer(draw: st.DrawFn, source: str) -> _Layered:
+    """Draw a whole-day limit and any underlying file value.
+
+    Returns
+    -------
+    _Layered
+        The age setting alone, including its expected day count.
+    """
+    key = "artefacts_stale_after_days"
+    if source == "default":
+        return _Layered("", {}, {key: _ARTEFACT_DEFAULTS[key]})
+    days = draw(_DAYS)
+    if source == "toml":
+        return _Layered(f'stale_after = "{days}d"\n', {}, {key: days})
+    shadow = f'stale_after = "{draw(_DAYS)}d"\n' if source == "cli-over-toml" else ""
+    return _Layered(shadow, {"artefact_stale_after": f"{days}d"}, {key: days})
+
+
+def _combine(first: _Layered, second: _Layered, header: str = "") -> _Layered:
+    """Combine disjoint settings in file order.
+
+    Returns
+    -------
+    _Layered
+        Both settings under a shared header, or two complete tables.
+    """
+    return _Layered(
+        header + first.toml + second.toml,
+        first.overrides | second.overrides,
+        first.expected | second.expected,
+    )
+
+
 def _artefact_layers(draw: st.DrawFn) -> _Layered:
     """Place the two artefact settings, whose spellings differ by source.
 
@@ -142,32 +196,11 @@ def _artefact_layers(draw: st.DrawFn) -> _Layered:
         The table's text, the overrides and the two expected settings.
     """
     sources = {name: draw(_SOURCES, label=name) for name in _ARTEFACT_DEFAULTS}
-    expected: dict[str, object] = dict(_ARTEFACT_DEFAULTS)
-    overrides: dict[str, object] = {}
-    lines = []
-    source = sources["artefacts_enabled"]
-    if source != "default":
-        enabled = expected["artefacts_enabled"] = draw(st.booleans())
-        if source == "toml":
-            lines.append(f"enabled = {str(enabled).lower()}")
-        else:
-            overrides["artefacts" if enabled else "no_artefacts"] = True
-        if source == "cli-over-toml":
-            # The opposite value, so that a leak from the file always shows.
-            lines.append(f"enabled = {str(not enabled).lower()}")
-    source = sources["artefacts_stale_after_days"]
-    if source != "default":
-        days = expected["artefacts_stale_after_days"] = draw(_DAYS)
-        if source == "toml":
-            lines.append(f'stale_after = "{days}d"')
-        else:
-            overrides["artefact_stale_after"] = f"{days}d"
-        if source == "cli-over-toml":
-            lines.append(f'stale_after = "{draw(_DAYS)}d"')
+    enabled = _enabled_layer(draw, sources["artefacts_enabled"])
+    age = _age_layer(draw, sources["artefacts_stale_after_days"])
     for name, chosen in sources.items():
         event(f"{name} from {chosen}")
-    toml = "[cleanup.artefacts]\n" + "".join(f"{line}\n" for line in lines)
-    return _Layered(toml, overrides, expected)
+    return _combine(enabled, age, "[cleanup.artefacts]\n")
 
 
 def _mode_layers(draw: st.DrawFn) -> _Layered:
@@ -213,12 +246,7 @@ def _layered_policies(draw: st.DrawFn) -> _Layered:
     _Layered
         One constructed valid input and its expected result.
     """
-    modes, artefacts = _mode_layers(draw), _artefact_layers(draw)
-    return _Layered(
-        modes.toml + artefacts.toml,
-        modes.overrides | artefacts.overrides,
-        modes.expected | artefacts.expected,
-    )
+    return _combine(_mode_layers(draw), _artefact_layers(draw))
 
 
 @given(_layered_policies())

@@ -86,6 +86,32 @@ def shares_a_fingerprint(listing: Listing) -> bool:
     )
 
 
+def _file_names(
+    listing: Listing, directories: set[str]
+) -> tuple[dict[str, list[str]], list[str]]:
+    """Separate kind evidence from output names in one pass over the members.
+
+    Returns
+    -------
+    tuple
+        Direct file names for every fingerprint directory, including empty
+        lists, and output names outside all fingerprint subtrees. For example,
+        a nested fingerprint file contributes to neither collection.
+    """
+    inside = tuple(f"{directory}/" for directory in directories)
+    names: dict[str, list[str]] = {directory: [] for directory in directories}
+    outputs: list[str] = []
+    for member in listing.members:
+        if member.file_type is not FileType.FILE:
+            continue
+        parent, _, name = member.relative_path.rpartition("/")
+        if parent in names:
+            names[parent].append(name)
+        elif not member.relative_path.startswith(inside):
+            outputs.append(name)
+    return names, outputs
+
+
 def unit_reason(listing: Listing) -> PreservationReason | None:
     """Say why a group's own files keep it, whatever its age or mount.
 
@@ -113,17 +139,7 @@ def unit_reason(listing: Listing) -> PreservationReason | None:
     if shares_a_fingerprint(listing):
         return PreservationReason.SHARED_FINGERPRINT
     directories = set(listing.fingerprints)
-    inside = tuple(f"{directory}/" for directory in directories)
-    names: dict[str, list[str]] = {directory: [] for directory in directories}
-    outputs: list[str] = []
-    for member in listing.members:
-        if member.file_type is not FileType.FILE:
-            continue
-        parent, _, name = member.relative_path.rpartition("/")
-        if parent in names:
-            names[parent].append(name)
-        elif not member.relative_path.startswith(inside):
-            outputs.append(name)
+    names, outputs = _file_names(listing, directories)
     unwitnessed = any(kind_of(found) not in ELIGIBLE_KINDS for found in names.values())
     unwitnessed |= any(name.endswith(_SPLIT_DEBUG) for name in outputs)
     unwitnessed |= any(
