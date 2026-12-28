@@ -12,37 +12,35 @@ import json
 import sys
 from pathlib import Path
 
+from conftest import RecordingSink
 from sweep_events import place
 from sweep_support import inert_sweep
 
-from rust_cleanup import reclamation
 from rust_cleanup.artefact_contracts import ArtefactPolicy
 from rust_cleanup.config import DEFAULT_CONFIG
+from rust_cleanup.observability import EventEmitter
+
+_PLANNING_END = ("filesystem_decision", "start")
 
 
 def main(root: str, state: str, source: str) -> None:
     """Sweep ``root`` and print how often each directory below it was listed."""
     listed: collections.Counter[str] = collections.Counter()
-    planning = [True]
-    reclaim = reclamation.Reclaimer.reclaim
+    sink = RecordingSink()
 
     def hook(event: str, arguments: tuple) -> None:
         """Count one listing made before the deletion pass begins."""
-        if planning[0] and event in {"os.scandir", "os.listdir"}:
-            path = place(*arguments[:2])
-            if path is None:
-                listed["unplaced"] += 1
-            elif Path(path).is_relative_to(root):
-                listed[Path(path).relative_to(root).as_posix()] += 1
+        if (
+            event not in {"os.scandir", "os.listdir"}
+            or _PLANNING_END in sink.boundaries()
+        ):
+            return
+        path = place(*arguments[:2])
+        if path is None:
+            listed["unplaced"] += 1
+        elif Path(path).is_relative_to(root):
+            listed[Path(path).relative_to(root).as_posix()] += 1
 
-    def carry_out(
-        reclaimer: reclamation.Reclaimer, plan: reclamation.FilesystemPlan
-    ) -> None:
-        """Mark that planning is over, then carry the plan out."""
-        planning[0] = False
-        reclaim(reclaimer, plan)
-
-    reclamation.Reclaimer.reclaim = carry_out  # ty: ignore[invalid-assignment] - same signature.
     activity = (lambda _path: 1.0) if source == "constant" else None
     policy = ArtefactPolicy(enabled=source != "off")
     config = dataclasses.replace(DEFAULT_CONFIG, artefacts=policy)
@@ -53,8 +51,14 @@ def main(root: str, state: str, source: str) -> None:
         dry_run=True,
         activity_getter=activity,
         config=config,
+        events=EventEmitter(sink=sink),
     )
-    sys.stdout.write(json.dumps({"scanned": outcome.scanned, "listed": listed}))
+    result = {
+        "scanned": outcome.scanned,
+        "listed": listed,
+        "planning_finished": _PLANNING_END in sink.boundaries(),
+    }
+    sys.stdout.write(json.dumps(result))
 
 
 if __name__ == "__main__":

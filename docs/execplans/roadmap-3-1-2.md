@@ -853,9 +853,22 @@ still fail the test. This affects only the test harness.
 ### Hosted multicall regression on 28 December 2026
 
 Both hosted jobs on `d5590bbe` reported that coreutils rejected the copied
-program names. Its multicall dispatcher chooses the applet from the first
-argument. A disposable dispatcher that refuses every name except `sleep`
-reproduced both failures locally. Pass the original applet name when starting
-the copy. Verify the executable identity in procfs and require the child to
-remain alive through the attempt. Both dispatcher controls then passed. The
-cleaner's process checks and the target paths under test are unchanged.
+program names. A local dispatcher that checked only `argv[0]` accepted the
+original applet name when launching the copy. That control gave us false
+confidence. The hosted lint and Act jobs on `32c1fbfc` still rejected `program`
+and `build-script-build` despite the `/usr/bin/sleep` argument. Both children
+exited during inspection. The hosted behaviour disproves the assumption that
+setting the first argument suffices.
+
+Copy `/bin/sh` to each exact executable path. With an empty environment and a
+constant command, the shell signals readiness with its built-in `printf` and
+waits in its built-in `read` on a private pipe. Wait at most five seconds for
+one byte. Require the procfs executable to match the copy before and after the
+attempt, check that the child stayed alive and always reap it. The tests still
+require the production active-build veto and an untouched remover. No cleaner
+or Cargo behaviour changes.
+
+For a negative control, put a private `sleep` alias to `/bin/false` first on
+the test search path. Both old tests failed on the early exit. Both passed with
+the new fixture, including a separate run using Dash in place of the host's
+Bash. The focused attempt modules passed all 88 cases.
