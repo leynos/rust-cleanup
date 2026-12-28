@@ -156,8 +156,8 @@ class PolicyOverrides:
         Switch,
         Parameter(
             help=(
-                "Allow removal of old build artefacts from targets that are kept "
-                "(default). Shown by --dry-run; no artefact is removed by this release"
+                "Remove eligible old artefact groups from retained targets in "
+                "normal mode. Preview without removal using --dry-run"
             )
         ),
     ] = None
@@ -175,7 +175,7 @@ class PolicyOverrides:
         Parameter(
             help=(
                 "Whole days after which a build artefact counts as old, for "
-                "example 7d. Shown by --dry-run; no artefact is removed by this release"
+                "example 7d. Does not enable removal by itself"
             )
         ),
     ] = None

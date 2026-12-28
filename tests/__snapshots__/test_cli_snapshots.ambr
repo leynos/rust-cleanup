@@ -15,31 +15,31 @@
     --dry-run, -n: Report without deleting [default: False]
     --verbose, -v: Print per-target detail [default: False]
     --config PATH: TOML configuration path
-    --trust-output PATH: Record PATH as verified Cargo output and exit without 
-  sweeping; repeat the flag 
+    --trust-output PATH: Record PATH as verified Cargo output and exit without
+  sweeping; repeat the flag
     for several paths. The record still requires revalidation before any deletion
     --normal-stale-after DURATION: Normal-mode inactivity cutoff, for example 2h
-    --pressure-enter-percent INT: Used-capacity percentage that enters pressure 
+    --pressure-enter-percent INT: Used-capacity percentage that enters pressure
   mode
-    --pressure-exit-percent INT: Used-capacity percentage that recovers from 
+    --pressure-exit-percent INT: Used-capacity percentage that recovers from
   pressure mode
-    --pressure-stale-after DURATION: Pressure-mode inactivity cutoff, for example 
+    --pressure-stale-after DURATION: Pressure-mode inactivity cutoff, for example
   10m
-    --critical-enter-percent INT: Used-capacity percentage that enters critical 
+    --critical-enter-percent INT: Used-capacity percentage that enters critical
   mode
-    --critical-exit-percent INT: Used-capacity percentage that recovers from 
+    --critical-exit-percent INT: Used-capacity percentage that recovers from
   critical mode
-    --critical-stale-after DURATION: Critical-mode inactivity cutoff, for example 
+    --critical-stale-after DURATION: Critical-mode inactivity cutoff, for example
   2m
-    --artefacts: Allow removal of old build artefacts from targets that are kept 
-  (default). Shown
-    by --dry-run; no artefact is removed by this release
+    --artefacts: Remove eligible old artefact groups from retained targets in
+  normal mode.
+    Preview without removal using --dry-run
     --no-artefacts: Remove only whole targets, and preview no artefacts; overrides
   the configuration
     file
-    --artefact-stale-after DURATION: Whole days after which a build artefact 
-  counts as old, for example 7d. Shown by 
-    --dry-run; no artefact is removed by this release
+    --artefact-stale-after DURATION: Whole days after which a build artefact
+  counts as old, for example 7d. Does not
+    enable removal by itself
   
   
   '''

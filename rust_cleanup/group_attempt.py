@@ -4,7 +4,7 @@ One attempt ends in one record, ``completed``, ``preserved`` with a reason, or
 ``failed`` with a reason and the members removed, and says what the outcome
 stops: nothing, the profile, or the whole target. It unlinks nothing itself:
 the remover it is given does, from a listing made under the profile guard.
-Design §§11.4 to 11.6 describe the checks. No command calls this yet.
+Design §§11.4 to 11.6 describe the checks. Only the guarded group path may invoke it.
 
 The order is fixed. The target's identity, scope, evidence and mount, and the
 access-time class of the profile's mount, are asked before the guard, so that

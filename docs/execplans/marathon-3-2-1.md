@@ -396,7 +396,16 @@ Feature: Prune old Cargo groups from retained targets
 - [x] M1 fixed disjoint planning. The two-filesystem control originally
   observed execution before the second walk. After freezing, the older group
   wins the only slot. All 39 focused selection tests passed.
-- [ ] M2 guarded normal-mode mutation.
+- [x] M2 guarded normal-mode mutation. All six command scenarios passed.
+  A shared lease held during inspection excludes the group from the plan. A
+  writer that wins after planning instead yields a preserved disposition.
+  Refusing a fingerprint unlink left its metadata and reported only the removed
+  output. The changed whole candidate retained its unit veto. Removing that
+  veto, bypassing unknown guard refusal and charging estimated bytes to
+  measured usage each failed the corresponding control. Dropping the batch stop
+  for a profile failed three scoped tests. The other batch mutations covered
+  lease identity, target stop, deadline, lost usage and release. Pressure
+  dispatch remains deferred to 4.1.1.
 - [ ] M3 installed command and real-Cargo acceptance.
 
 ## Surprises & discoveries

@@ -63,7 +63,7 @@ class ArtefactPreview:
     Attributes
     ----------
     planned : tuple[GroupDisposition, ...]
-        Groups a later release could remove, filesystem by filesystem in
+        Groups the combined sweep can attempt, filesystem by filesystem in
         unit-batched order.
     preserved : collections.abc.Mapping[PreservationReason, int]
         How many old groups would be kept, by reason.
@@ -138,7 +138,7 @@ class FixedSelection:
 
 
 class PreviewPlanner:
-    """A planner that also records what old groups a later release could remove."""
+    """A planner that also records what old groups the combined sweep can attempt."""
 
     def __init__(
         self,

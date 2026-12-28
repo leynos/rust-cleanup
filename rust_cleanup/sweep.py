@@ -34,6 +34,7 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
+from rust_cleanup.group_execution import GroupExecution
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
@@ -210,8 +211,10 @@ class _CleanupSweep:
             now=self.now,
             warn=self.warn,
         )
-        # Only a dry run previews: a real one collects nothing.
-        self.previewing = run.dry_run and run.config.artefacts.enabled
+        self.combined = run.config.artefacts.enabled and (
+            run.dry_run or run.prune_groups
+        )
+        self.groups: GroupExecution | None = None
         self.preview = PreviewPlanner(self.planner, run, self.normal_reads)
         self.reclaimer = Reclaimer(
             dry_run=run.dry_run,
@@ -255,9 +258,7 @@ class _CleanupSweep:
         self.events.emit(
             "sweep", "start", dry_run=self.run.dry_run, correlation=self.correlation
         )
-        # Fallible I/O belongs to the run, not to constructing the sweep: the
-        # build snapshot, persisted state, and their adapters are established
-        # here so a constructor cannot fail with process or state reads.
+        # Construction must not touch running processes or persisted state.
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
         scan = scan_every_root(
@@ -301,7 +302,8 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
-                artefacts=self.fixed.preview if self.fixed is not None else None,
+                artefacts=self.projection,
+                group_records=tuple(self.groups.records) if self.groups else (),
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
@@ -318,10 +320,14 @@ class _CleanupSweep:
         list[FilesystemDiagnostics]
             One result per identified filesystem, in deterministic order.
         """
-        self.fixed = None
-        if self.previewing:
-            self.fixed = self.preview.freeze(self.preview.snapshot(targets), unresolved)
-            return [self._process_filesystem(plan) for plan in self.fixed.filesystems]
+        self.projection = None
+        if self.combined:
+            fixed = self.preview.freeze(self.preview.snapshot(targets), unresolved)
+            if self.run.dry_run:
+                self.projection = fixed.preview
+            else:
+                self.groups = GroupExecution(fixed, self.reclaimer)
+            return [self._process_filesystem(plan) for plan in fixed.filesystems]
         grouped = self.planner.snapshot(targets).grouped
         return [
             self._process_filesystem(self.planner.plan(key, grouped[key]))
@@ -347,6 +353,8 @@ class _CleanupSweep:
         )
         try:
             self.reclaimer.reclaim(plan)
+            if self.groups is not None:
+                self.groups.reclaim(plan)
         finally:
             # Reclaimer decisions are written live; this covers dry-run and stops.
             record_receipts(

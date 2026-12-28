@@ -434,17 +434,26 @@ Tests script the ports instead of patching module attributes.
   counts as activity. A call with `None` for the status means that something
   could not be read and the entries are not the complete set. The collector's
   errors propagate. A collector costs one extra `lstat` per file; in the
-  command, only a dry run's preview supplies one. `tests/legacy_activity.py` is
-  a frozen copy of the earlier walk, kept until roadmap 2.1.2 is merged. It
-  shares `entered_directories` and the marker name with production.
-  `tests/activity_trees.py` draws the trees on which the two walks are
-  compared, and `tests/listing_probe.py` counts, in a child process, the
-  directories one planning sweep lists.
+  command, both preview and explicit group reclamation supply one.
+  `tests/legacy_activity.py` is a frozen copy of the earlier walk, kept until
+  roadmap 2.1.2 is merged. It shares `entered_directories` and the marker name
+  with production. `tests/activity_trees.py` draws the trees on which the two
+  walks are compared, and `tests/listing_probe.py` counts, in a child process,
+  the directories one planning sweep lists.
 - `runs_within` (`running_programs.py`) says whether a process's executable
   lies below a directory, under ADR 001 A6. Only the group attempt calls it;
   `tests/test_unreached_modules.py` follows the imports of every console entry
-  point and fails if one reaches it. Name there each module built ahead of its
-  first caller.
+  point. Only the cleaner may reach the guarded group path.
+- `GroupExecution` partitions the final selection by filesystem once.
+  `run_batch` claims the planned unit and checks the handle and every live
+  target mapping. A mismatched lease preserves the batch. Only the record
+  callback appends outcomes. Reuse it for progress even on interruption. Keep
+  profile stops keyed by target and profile across interleaved groups. No more
+  than 512 positions run under one lease. At five seconds no new group may
+  begin. Already started attempts finish under their guards.
+  `Reclaimer.deletion_checks` supplies the same live adapters to both paths.
+  The default `CleanupRun.prune_groups` is false. A command sets it only on
+  explicit opt-in. The current mutation path is limited to normal mode.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
   its outcome stops: nothing, the profile, or the target, by Table 2 of the
   3.1.2 plan. Its `AttemptPorts` default to the production guard, second

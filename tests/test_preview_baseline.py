@@ -112,7 +112,7 @@ def test_the_measured_child_admits_the_tree_it_is_handed(
     "expected",
     [
         ("off", "Would delete 0 of 6 target directories\n"),
-        ("preview", "a later release could remove: 90, in 6 kept target(s)"),
+        ("preview", "eligible for guarded removal: 90, in 6 kept target(s)"),
         ("vetoed", "60: a whole target in this build tree is to be removed"),
         ("vetoed-interleaved", "60: a whole target in this build tree"),
     ],

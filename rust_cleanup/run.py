@@ -123,6 +123,8 @@ class CleanupRun:
     warn : collections.abc.Callable[[str], None] | None
         Sink for bounded warnings, or ``None`` to write them through the
         module logger.
+    prune_groups : bool
+        Explicit consent for guarded removal in normal mode. Keyword-only.
     mounts : MountLookup | None
         What the preview asks about the mounts holding a target's files, or
         ``None`` to ask the kernel. Keyword-only.
@@ -157,4 +159,5 @@ class CleanupRun:
     events: EventPort | None = None
     correlation: str | None = None
     warn: cabc.Callable[[str], None] | None = None
+    prune_groups: bool = dataclasses.field(default=False, kw_only=True)
     mounts: MountLookup | None = dataclasses.field(default=None, kw_only=True)

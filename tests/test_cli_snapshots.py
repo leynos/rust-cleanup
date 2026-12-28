@@ -36,7 +36,11 @@ def test_help_text_is_stable(
     seen = invoke("--help")
 
     assert (seen.status, seen.stderr) == (0, ""), "help did not end cleanly"
-    assert seen.stdout == snapshot, "the help text changed"
+    # Ignore terminal right padding while preserving wrapping and indentation.
+    help_text = "\n".join(line.rstrip() for line in seen.stdout.split("\n"))
+    assert "--artefacts" in help_text, help_text
+    assert "normal mode" in help_text, help_text
+    assert help_text == snapshot, "the help text changed"
 
 
 @pytest.mark.parametrize("argv", [("--bogus", "root"), ("-x",)], ids=["long", "short"])

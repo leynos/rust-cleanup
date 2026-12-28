@@ -74,12 +74,12 @@ when usage recovers, so it can delete fewer targets than the preview lists.
 
 Unless artefact cleanup is [turned off](#artefact-settings), a dry run prints a
 preview after its usual lines. It covers old *groups*, the files of one
-compiled item, in the targets that are kept. **This release removes none of
-them.** Targets that would be removed whole are not counted again.
+compiled item, in the targets that are kept. A preview changes no groups.
+Targets that would be removed whole are not counted again.
 
 ```plaintext
-Artefact preview: this release removes none of these. It removes only whole targets.
-  Old groups a later release could remove: 214, in 2 kept target(s)
+Artefact preview: dry run only. No groups were removed.
+  Old groups eligible for guarded removal: 214, in 2 kept target(s)
   Estimated size of those files: 3.2 GiB (not a measure of space freed)
   Old groups it would keep, by reason: 37
     22: a build might not restore this kind of file
@@ -415,17 +415,19 @@ case no command-line setting replaces it, because the file is not read.
 
 ## Artefact settings
 
-**This release removes no artefact: `rust-cleanup` removes only whole target
-directories.** These settings govern the [preview](#the-artefact-preview) in a
-dry run, and can be set before a later release also removes old build artefacts
-(the files of one compiled item) from targets that are kept. The strategy is on
-unless it is turned off.
+For a real normal-mode run, pass `--artefacts` to remove eligible old build
+groups from retained targets. First preview the same roots with
+`--dry-run --artefacts`. The command selects whole targets first. It will never
+switch to deleting individual groups from a target whose whole removal was
+cancelled. Busy build trees and profiles with uncertain lock or access time
+evidence are preserved. Build script run units are excluded.
 
-A real run given `--artefacts` or `--artefact-stale-after` prints
-`rust-cleanup: artefact cleanup is not available in this release; only whole
-targets are removed`
-on standard error. The file's settings, the default, and `--no-artefacts`
-print nothing.
+In this development candidate only the explicit switch enables group removal.
+An age or a file setting alone changes preview policy. Use `--no-artefacts` to
+disable both preview and removal of groups. Pressure and critical modes still
+remove only whole targets. The command reports group outcomes independently of
+deleted targets. A failed group can have lost some files. Follow it with an
+ordinary build in the workspace.
 
 ```toml
 [cleanup.artefacts]

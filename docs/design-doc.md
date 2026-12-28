@@ -733,8 +733,9 @@ it does not replace current whole-target safety checks with a new model.
 
 ## 11. Proposed combined target and artefact cleanup
 
-This section is accepted design. Only its dry-run preview is implemented: the
-current command removes no artefact.
+This section is accepted design. The command previews both strategies and can
+execute the combined plan in normal mode with `--artefacts`. Pressure dispatch
+and default activation remain separate qualification steps.
 [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the accepted
 architectural choice. The [implementation roadmap](roadmap.md) orders its
 delivery and compatibility gates.
