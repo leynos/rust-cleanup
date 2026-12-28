@@ -18,6 +18,23 @@
     "log_sha256": "10a5f27457352eebf441dfe29513d104cd83776ad61c9ee01affbf6c51ffbeb7",
     "passed": 37
   },
+  "full_local": {
+    "documentation_repair": "Source gates pass. Initial Markdown rejected a blank splitting the property table; documentation-only correction passed fmt/check-fmt/Markdown-spelling/Nixie. Source identity matches the gated Git tree. A stale pre-format digest for test_reclamation_effects.py was corrected against these same gated bytes.",
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "passed": 3888,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "584193a2937a6430b272c88efd80ffbd6d650d326164a3752bc83fcfcd14e44f"
+  },
   "guard_mutations": [
     {
       "control": "whole-result",
@@ -106,7 +123,7 @@
     "tests/test_effect_audit.py": "c6beee2c50d99507e55c43126104d0c554fa5fca38d47826b71068d4b7f8ee94",
     "tests/test_reclamation_delivery.py": "0ff0f90ba0f3f7e7970ec96f406d4b95e2c115123f2dce3f730320ec4b6fbfa2",
     "tests/test_reclamation_delivery_properties.py": "b2b9c74abe4fd17dccf0811095ee6b154e4376d23e3ba92b2820737106845486",
-    "tests/test_reclamation_effects.py": "2b4fee3a4b7f07205af8b213baf7cfc11c2dbf3997266d9fd4be0a037c54dcc9",
+    "tests/test_reclamation_effects.py": "7fbbbea39ba48f3e950ce3d0a40013e40e26c0a52d0bb14e42147fd2dd15cfa1",
     "tests/test_reclamation_link_controls.py": "a6484e686fcf6c666c886299512a77c6b041f1d20480a31fa9084ae999dadaec"
   }
 }

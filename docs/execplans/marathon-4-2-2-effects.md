@@ -242,3 +242,14 @@ No existing helper supplied that complete fixture scope. Its documented reuse
 is confined to these tests. Module docstrings explain their callers and roles.
 The focused suite passes after this refactor; repeat the complete ordered gates
 before publishing R3. Runtime and observer rules remain unchanged.
+
+R3 source gates pass with 3,888 tests, 810 explicit skips and eleven snapshots.
+Markdown rejected a blank that split the property inventory table; removing
+that blank restored the table. Formatting, Markdown/spelling and Nixie pass on
+the documentation-only correction. Source identity matches the pinned gated Git
+tree. A receipt assertion then caught one digest captured before formatting;
+the shell incorrectly continued to publish the source commit `c07c338c` before
+that receipt update. Correct the digest and gate receipt here, retaining the
+source and original logs unchanged. This is a documentation repair, not a new
+source run. Repeat documentation gates and renew both assessments only on the
+corrected published candidate.
