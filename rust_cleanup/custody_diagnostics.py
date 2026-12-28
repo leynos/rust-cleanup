@@ -2,7 +2,13 @@
 
 import syslog
 
-_ROUTINE = frozenset({"offer-accepted", "armed", "scope-empty", "fences-removed"})
+_ROUTINE = frozenset({
+    "offer-accepted",
+    "armed",
+    "scope-empty",
+    "fences-removed",
+    "preparation-cleanup-complete",
+})
 
 
 def record(category: str) -> None:

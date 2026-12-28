@@ -152,7 +152,6 @@ def _open_custodian(
     if peer is not None:
         with contextlib.suppress(OSError):
             peer.close()
-    process.report(failure)
     return CustodianStart(None, failure)
 
 

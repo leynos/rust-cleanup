@@ -287,3 +287,65 @@ def _fixture_scope(events: Path) -> CustodyEnvironment:
             else KERNEL.readlink(fd)
         ),
     )
+
+
+@pytest.mark.parametrize("blocked", [True, False], ids=["blocked", "raises"])
+def test_failed_fork_preserves_marker_and_releases_leases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, blocked: bool
+) -> None:
+    """A stalled or failed syslog cannot hold a lease or hide the refusal."""
+    import functools
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fault_support import fail_with_os_error
+
+    from rust_cleanup.lease_refusal import RefusalClass, marker_line
+
+    workspace = make_workspace(tmp_path / "ws")
+    monkeypatch.chdir(workspace)
+    registry = LeaseRegistry(tmp_path / "registry")
+    reporting, resume = threading.Event(), threading.Event()
+
+    def report(_priority: int, line: str) -> None:
+        """Hold the diagnostic until the cleaner and caller have checked state."""
+        assert line.endswith("outcome=fork-failed"), "only the failed stage is logged"
+        reporting.set()
+        if blocked:
+            assert resume.wait(10), "the caller must release the diagnostic"
+        else:
+            fail_with_os_error("syslog unavailable")()
+
+    monkeypatch.setattr("syslog.syslog", report)
+    process = dc.replace(PROCESS, fork=fail_with_os_error("private"))
+    start = functools.partial(lease_custody.start_custodian, process=process)
+    marker = tmp_path / "marker"
+    with marker.open("wb") as stream, ThreadPoolExecutor(max_workers=1) as pool:
+        invocation = pool.submit(
+            main,
+            [
+                "--lease-handoff",
+                "v1",
+                "--refusal-fd",
+                str(stream.fileno()),
+                "--",
+                "cargo",
+                "build",
+            ],
+            lease_registry=registry,
+            environment=launcher_environment(tmp_path, workspace),
+            custodian_start=start,
+        )
+        try:
+            assert reporting.wait(5), "the fork failure must reach syslog"
+            if blocked:
+                _assert_released(registry, workspace / "target")
+                assert marker.read_bytes() == marker_line(
+                    RefusalClass.DESCRIPTOR_HANDOFF
+                ), "announce before syslog"
+        finally:
+            resume.set()
+        assert invocation.result(timeout=5) == EXIT_REFUSED, "preserve refusal status"
+        assert marker.read_bytes() == marker_line(RefusalClass.DESCRIPTOR_HANDOFF), (
+            "announce exactly once"
+        )
