@@ -22,6 +22,18 @@ if typ.TYPE_CHECKING:
 DAY = 86_400 * 10**9
 
 
+def _verify_legacy(profile: Path, owned: frozenset[Path], suffix: str) -> None:
+    """Reject legacy members outside a hash-named entry or output."""
+    for path in owned:
+        parts = path.relative_to(profile).parts
+        head = (
+            parts[1]
+            if parts[0] in {".fingerprint", "build", "deps", "native"}
+            else parts[0]
+        )
+        assert re.fullmatch(rf"[^.]+-{suffix}(?:\..*)?", head), path
+
+
 def closure(profile: Path, unit: removal.Unit) -> frozenset[Path]:
     """Reject broad hash glob matches beyond the actual unit's grammar.
 
@@ -41,14 +53,7 @@ def closure(profile: Path, unit: removal.Unit) -> frozenset[Path]:
         assert root.parent.parent == profile / "build", unit.name
         assert all(p.is_relative_to(root) for p in owned), unit.name
     else:
-        for path in owned:
-            parts = path.relative_to(profile).parts
-            head = (
-                parts[1]
-                if parts[0] in {".fingerprint", "build", "deps", "native"}
-                else parts[0]
-            )
-            assert re.fullmatch(rf"[^.]+-{suffix}(?:\..*)?", head), path
+        _verify_legacy(profile, owned, suffix)
     return owned
 
 
@@ -65,14 +70,41 @@ def _retime(path: Path, expected: os.stat_result, access: int, modified: int) ->
         os.close(descriptor)
 
 
-def age(profile: Path, unit: removal.Unit, before: FileMap, control: str) -> None:
-    """Backdate only A2 evidence, then restore a single channel in controls."""
+def _age_paths(
+    profile: Path, unit: removal.Unit, before: FileMap
+) -> tuple[list[Path], list[Path]]:
+    """Isolate evidence before writing any timestamps.
+
+    Returns
+    -------
+    tuple
+        Single-link fingerprint files and the owned directories.
+    """
     owned = closure(profile, unit)
     dirs = sorted(p for p in owned if stat.S_ISDIR(before[p].st_mode))
     files = sorted(p for p in unit.members if p.parent == unit.fingerprint)
     assert files, unit.name
     assert dirs, unit.name
     assert all(before[p].st_nlink == 1 for p in files), unit.name
+    return files, dirs
+
+
+def _latest(files: list[Path], dirs: list[Path]) -> int:
+    """Read back the A2 evidence from the live paths.
+
+    Returns
+    -------
+    int
+        Latest file access or file or directory modification, in nanoseconds.
+    """
+    times = [p.lstat().st_mtime_ns for p in dirs + files]
+    times.extend(p.lstat().st_atime_ns for p in files)
+    return max(times)
+
+
+def age(profile: Path, unit: removal.Unit, before: FileMap, control: str) -> None:
+    """Backdate only A2 evidence, then restore a single channel in controls."""
+    files, dirs = _age_paths(profile, unit, before)
     now = time.time_ns()
     old = now - 5 * DAY
     chosen = {"atime": files[0], "mtime": files[0], "directory": unit.fingerprint}.get(
@@ -81,17 +113,35 @@ def age(profile: Path, unit: removal.Unit, before: FileMap, control: str) -> Non
     for path in [*files, *dirs]:
         expected = before[path]
         access = expected.st_atime_ns if path in dirs else old
-        modified = old
-        if path == chosen:
-            if control == "atime":
-                access = now
-            else:
-                modified = now
+        selected = path == chosen
+        if selected and control == "atime":
+            access = now
+        modified = now if selected and control != "atime" else old
         _retime(path, expected, access, modified)
-    times = [p.lstat().st_mtime_ns for p in dirs + files]
-    times.extend(p.lstat().st_atime_ns for p in files)
-    assert max(times) == (now if chosen else old), control
-    note(unit=unit.name, evidence=control, latest_ns=max(times))
+    latest = _latest(files, dirs)
+    assert latest == (now if chosen else old), control
+    note(unit=unit.name, evidence=control, latest_ns=latest)
+
+
+def _executable_units(units: list[removal.Unit], before: FileMap) -> list[removal.Unit]:
+    """Select independent output-bearing controls.
+
+    Returns
+    -------
+    list
+        At least three executable units in witness order.
+    """
+    candidates = [
+        u
+        for u in units
+        if u.kind in {"test-lib", "test-bin", "test-integration-test", "bin"}
+        and any(
+            not p.is_relative_to(u.fingerprint) and before[p].st_mode & 0o111
+            for p in u.members
+        )
+    ]
+    assert len(candidates) >= 3, "need independent output-bearing controls"
+    return candidates
 
 
 def controls(
@@ -103,16 +153,7 @@ def controls(
     assert len(runs) == 1, runs
     assert generated.is_file(), generated
     run = runs[0]
-    candidates = [
-        u
-        for u in units
-        if u.kind in {"test-lib", "test-bin", "test-integration-test", "bin"}
-        and any(
-            not p.is_relative_to(u.fingerprint) and before[p].st_mode & 0o111
-            for p in u.members
-        )
-    ]
-    assert len(candidates) >= 3, "need independent output-bearing controls"
+    candidates = _executable_units(units, before)
     seen = set(closure(profile, library))
     for unit, kind in zip(
         [run, *candidates[:3]], ("run", "atime", "mtime", "directory"), strict=True
@@ -123,20 +164,8 @@ def controls(
         age(profile, unit, before, kind)
 
 
-def _verify_result(result: Observation, root: Path, expected: frozenset[Path]) -> None:
-    """Check all completed paths and the correlated deletion receipt."""
-    lines = [line.strip() for line in result.stdout.splitlines()]
-    assert f"Group completed: {root}" in lines, lines
-    assert f"Member paths removed: {len(expected)} in 1 retained target(s)" in lines, (
-        lines
-    )
-    names = [
-        Path(line.removeprefix("Removed member: "))
-        for line in lines
-        if line.startswith("Removed member: ")
-    ]
-    assert len(names) == len(expected), names
-    assert set(names) == expected, names
+def _verify_counts(result: Observation, count: int) -> None:
+    """Match the deletion receipt to the inventory and removed path count."""
     inventory = [
         e
         for e in result.events
@@ -156,7 +185,24 @@ def _verify_result(result: Observation, root: Path, expected: frozenset[Path]) -
     assert row["groups_failed"] == 0, row
     assert row["groups_preserved"] == 0, row
     assert row["affected_retained_targets"] == 1, row
-    assert row["completed_member_paths"] == len(expected), row
+    assert row["completed_member_paths"] == count, row
+
+
+def _verify_result(result: Observation, root: Path, expected: frozenset[Path]) -> None:
+    """Check all completed paths and the correlated deletion receipt."""
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    assert f"Group completed: {root}" in lines, lines
+    assert f"Member paths removed: {len(expected)} in 1 retained target(s)" in lines, (
+        lines
+    )
+    names = [
+        Path(line.removeprefix("Removed member: "))
+        for line in lines
+        if line.startswith("Removed member: ")
+    ]
+    assert len(names) == len(expected), names
+    assert set(names) == expected, names
+    _verify_counts(result, len(expected))
 
 
 def _prepare(

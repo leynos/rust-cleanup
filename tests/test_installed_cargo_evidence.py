@@ -78,6 +78,55 @@ class Build:
         }
 
 
+def _successful_records(output: str) -> list[Row]:
+    """Require a single terminal success before trusting any outputs.
+
+    Returns
+    -------
+    list
+        Parsed Cargo records in emission order.
+    """
+    rows = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+    finishes = [row for row in rows if row["reason"] == "build-finished"]
+    assert len(finishes) == 1, finishes
+    assert finishes[0] is rows[-1], finishes
+    assert rows[-1]["success"] is True, finishes
+    return rows
+
+
+def _verify_artefact(row: Row, target: Path) -> None:
+    """Verify local source, flags and confined output names for one compiler result."""
+    source = Path(row["target"]["src_path"])
+    assert source.is_relative_to(target.parent), source
+    assert source.resolve(strict=True) == source, source
+    assert row["package_id"].startswith(f"path+{target.parent.as_uri()}"), row[
+        "package_id"
+    ]
+    assert type(row["fresh"]) is bool, row["target"]["name"]
+    assert type(row["profile"]["test"]) is bool, row["target"]["name"]
+    assert row["filenames"], row["target"]["name"]
+    assert all(_reported(n, target).is_file() for n in row["filenames"]), row["target"][
+        "name"
+    ]
+    if row["executable"] is not None:
+        assert _reported(row["executable"], target).is_file(), row["target"]["name"]
+
+
+def _product_digests(artefacts: tuple[Row, ...]) -> dict[Path, str]:
+    """Hash each reported compiler product after confinement checks.
+
+    Returns
+    -------
+    dict
+        Digests by output path, including non-executable libraries.
+    """
+    outputs = {Path(name) for row in artefacts for name in row["filenames"]}
+    outputs.update(
+        Path(row["executable"]) for row in artefacts if row["executable"] is not None
+    )
+    return {p: digest(p) for p in outputs}
+
+
 def parse(output: str, target: Path) -> Build:
     """Require a successful terminal record and confined compiler outputs.
 
@@ -86,44 +135,37 @@ def parse(output: str, target: Path) -> Build:
     Build
         Every compiler record, including dependencies.
     """
-    rows = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
-    finishes = [row for row in rows if row["reason"] == "build-finished"]
-    assert len(finishes) == 1, finishes
-    assert finishes[0] is rows[-1], finishes
-    assert rows[-1]["success"] is True, finishes
+    rows = _successful_records(output)
     artefacts = tuple(row for row in rows if row["reason"] == "compiler-artifact")
     assert artefacts, "no compiler output"
     for row in artefacts:
-        source = Path(row["target"]["src_path"])
-        assert source.is_relative_to(target.parent), source
-        assert source.resolve(strict=True) == source, source
-        assert row["package_id"].startswith(f"path+{target.parent.as_uri()}"), row[
-            "package_id"
-        ]
-        assert type(row["fresh"]) is bool, row["target"]["name"]
-        assert type(row["profile"]["test"]) is bool, row["target"]["name"]
-        assert row["filenames"], row["target"]["name"]
-        assert all(_reported(n, target).is_file() for n in row["filenames"]), row[
-            "target"
-        ]["name"]
-        if row["executable"] is not None:
-            assert _reported(row["executable"], target).is_file(), row["target"]["name"]
+        _verify_artefact(row, target)
     generated = tuple(
         _reported(row["out_dir"], target) / "gen.rs"
         for row in rows
         if row["reason"] == "build-script-executed"
     )
-    outputs = {Path(name) for row in artefacts for name in row["filenames"]}
-    outputs.update(
-        Path(row["executable"]) for row in artefacts if row["executable"] is not None
-    )
-    built = Build(artefacts, generated, {p: digest(p) for p in outputs})
+    built = Build(artefacts, generated, _product_digests(artefacts))
     assert len(built.identities()) == len(artefacts), "duplicate compiler result"
     library = built.library()
     assert Path(library["target"]["src_path"]) == target.parent / "src/lib.rs", library[
         "target"
     ]["src_path"]
     return built
+
+
+def _reported_library(build: Build, profile: Path, suffix: str) -> list[Path]:
+    """Constrain library results to the profile for this invocation.
+
+    Returns
+    -------
+    list
+        Cargo filenames with the required library suffix.
+    """
+    reported = [Path(p) for p in build.library()["filenames"] if p.endswith(suffix)]
+    assert reported, profile
+    assert all(p.is_relative_to(profile) for p in reported), reported
+    return reported
 
 
 def library_unit(profile: Path, build: Build, *, check: bool) -> removal.Unit:
@@ -135,9 +177,7 @@ def library_unit(profile: Path, build: Build, *, check: bool) -> removal.Unit:
         A check-only rmeta or compiled rlib, allowing uplifted hard links.
     """
     suffix = ".rmeta" if check else ".rlib"
-    reported = [Path(p) for p in build.library()["filenames"] if p.endswith(suffix)]
-    assert reported, profile
-    assert all(p.is_relative_to(profile) for p in reported), reported
+    reported = _reported_library(build, profile, suffix)
     matches = [
         unit
         for unit in removal.units(profile)
@@ -167,21 +207,32 @@ def _files(snapshot: FileMap) -> dict[Path, tuple[int, ...]]:
     }
 
 
-def dep_info(profile: Path, build: Build) -> dict[Path, str]:
-    """Derive permitted dep-info names from this build's top-level outputs.
+def _primary_dep_info(profile: Path, build: Build) -> set[Path]:
+    """Exclude nested files from the top-level output rule.
 
     Returns
     -------
-    dict
-        Existing dep-info paths and their expected contents.
+    set
+        Possible dep-info names beside top-level compiler outputs.
     """
-    paths = {
+    return {
         Path(name).with_suffix(".d")
         for row in build.records
         for name in row["filenames"]
         if Path(name).parent == profile
         and Path(name).suffix in {"", ".so", ".a", ".rlib"}
     }
+
+
+def _example_dep_info(profile: Path, build: Build) -> set[Path]:
+    """Admit only non-test examples naming their own executable.
+
+    Returns
+    -------
+    set
+        Candidate dep-info names for examples in this profile.
+    """
+    paths: set[Path] = set()
     for row in build.records:
         if row["target"]["kind"] != ["example"] or row["profile"]["test"]:
             continue
@@ -191,6 +242,19 @@ def dep_info(profile: Path, build: Build) -> dict[Path, str]:
             continue
         if str(example) == row["executable"] and str(example) in row["filenames"]:
             paths.add(example.with_suffix(".d"))
+    return paths
+
+
+def dep_info(profile: Path, build: Build) -> dict[Path, str]:
+    """Derive permitted dep-info names from this build's top-level outputs.
+
+    Returns
+    -------
+    dict
+        Existing dep-info paths and their expected contents.
+    """
+    paths = _primary_dep_info(profile, build)
+    paths.update(_example_dep_info(profile, build))
     return {p: digest(p) for p in paths if p.is_file()}
 
 

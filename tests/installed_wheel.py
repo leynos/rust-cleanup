@@ -132,23 +132,8 @@ def _files(package: Path) -> dict[str, bytes]:
     }
 
 
-def _members(data: bytes, info: str) -> dict[str, bytes]:
-    """Require exactly one matching RECORD row for every archive member.
-
-    Returns
-    -------
-    dict
-        The verified uncompressed members.
-    """
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        files = {name: archive.read(name) for name in archive.namelist()}
-        require(len(files) == len(archive.namelist()), "duplicate wheel member")
-    record = f"{info}/RECORD"
-    rows = list(csv.reader(io.StringIO(files[record].decode())))
-    require(
-        len(rows) == len(files) and {r[0] for r in rows} == files.keys(),
-        "incomplete RECORD",
-    )
+def _verify_record(files: dict[str, bytes], rows: list[list[str]], record: str) -> None:
+    """Check safe relative paths, hashes and sizes after proving complete coverage."""
     for name, digest, size in rows:
         require(
             Path(name).as_posix() == name
@@ -166,6 +151,26 @@ def _members(data: bytes, info: str) -> dict[str, bytes]:
             (digest, size) == ("sha256=" + encoded, str(len(content))),
             f"wrong RECORD entry for {name}",
         )
+
+
+def _members(data: bytes, info: str) -> dict[str, bytes]:
+    """Require exactly one matching RECORD row for every archive member.
+
+    Returns
+    -------
+    dict
+        The verified uncompressed members.
+    """
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+        require(len(files) == len(archive.namelist()), "duplicate wheel member")
+    record = f"{info}/RECORD"
+    rows = list(csv.reader(io.StringIO(files[record].decode())))
+    require(
+        len(rows) == len(files) and {r[0] for r in rows} == files.keys(),
+        "incomplete RECORD",
+    )
+    _verify_record(files, rows, record)
     return files
 
 

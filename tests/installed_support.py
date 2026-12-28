@@ -94,11 +94,22 @@ class Observation:
     seconds: float
     status: int
 
-    def validate(self, mode: Mode) -> None:
-        """Require observed normal retention, regardless of config intent."""
-        first, last = (
-            e for e in self.events if e.get("operation") == "filesystem_decision"
-        )
+    @staticmethod
+    def _validate_counts(last: dict[str, object]) -> None:
+        """Require one protected target and integer counters even for zero."""
+        counts = {
+            "scanned": 1,
+            "protected": 1,
+            "eligible": 0,
+            "deleted": 0,
+            "failed": 0,
+        }
+        for name, count in counts.items():
+            value = last.get(name)
+            require(type(value) is int and value == count, f"unexpected {name}")
+
+    def _validate_operations(self, mode: Mode) -> None:
+        """Reject group operations during preview and rollback."""
         if mode is not Mode.CLEANUP:
             for event in self.events:
                 require(
@@ -106,6 +117,13 @@ class Observation:
                     not in {"artefact_inventory", "artefact_deletion"},
                     "unexpected group operation",
                 )
+
+    def validate(self, mode: Mode) -> None:
+        """Require observed normal retention, regardless of config intent."""
+        first, last = (
+            e for e in self.events if e.get("operation") == "filesystem_decision"
+        )
+        self._validate_operations(mode)
         dry = mode is Mode.PREVIEW
         require(
             self.status == 0
@@ -126,16 +144,7 @@ class Observation:
             and last.get("outcome") == "completed",
             "unsafe decision",
         )
-        counts = {
-            "scanned": 1,
-            "protected": 1,
-            "eligible": 0,
-            "deleted": 0,
-            "failed": 0,
-        }
-        for name, count in counts.items():
-            value = last.get(name)
-            require(type(value) is int and value == count, f"unexpected {name}")
+        self._validate_counts(last)
         action = "Would delete" if dry else "Deleted"
         require(
             f"{action} 0 of 1 target directories" in self.stdout.splitlines(),
