@@ -87,7 +87,7 @@ def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] 
 def prepare_inherited_descriptors(
     leases: cabc.Sequence[Lease],
 ) -> tuple[int, ...] | None:
-    """Make every legacy lease descriptor inheritable.
+    """Change descriptor inheritance flags to make every legacy lease inheritable.
 
     Parameters
     ----------
@@ -107,8 +107,7 @@ def prepare_inherited_descriptors(
     return _inherit_selected(leases, seen=None)
 
 
-# Preserve the exposed names for callers while new code names the side effect.
-strict_descriptors = prepare_strict_descriptors
+# Preserve the legacy spelling used before strict custody was introduced.
 inherited_descriptors = prepare_inherited_descriptors
 
 

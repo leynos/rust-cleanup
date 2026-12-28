@@ -3,20 +3,21 @@
 Resolve Cargo output units and acquire them in order before replacing the
 launcher with the workload. Legacy descriptors remain inheritable. A trusted
 strict v1 adapter waits for custody acknowledgement before starting writers.
-Refusals exit 2 and
-name their class on ``--refusal-fd``. The optional unleased fallback is owned by
+Refusals exit 2 and name their class on ``--refusal-fd``. The fallback belongs to
 :mod:`rust_cleanup.lease_unleased` and is unavailable to strict custody.
 """
 
 import contextlib
 import dataclasses
 import datetime as dt
+import functools
 import os
 import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import custody_diagnostics, lease_batch, lease_custody
+from rust_cleanup import lease_batch, lease_custody
+from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.custody_protocol import child_environment
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
@@ -73,16 +74,6 @@ def _run(
 ) -> int:
     """Become the execution's workload with the lease descriptors inherited.
 
-    Parameters
-    ----------
-    execution : _Execution
-        The resolved invocation whose command, environment, and refusal
-        channel the workload runs with.
-    leases : collections.abc.Sequence[Lease]
-        Held leases whose descriptors are passed to the child.
-    lock_directory : pathlib.Path
-        Registry directory an inherited descriptor must belong to.
-
     Returns
     -------
     int
@@ -129,7 +120,7 @@ def _run_strict(
         )
         # Release leases and write the refusal marker before syslog can stall.
         with contextlib.suppress(OSError):
-            custody_diagnostics.record(started.failure or "unavailable")
+            execution.report(started.failure or "unavailable")
         return status
     with peer:
         child = child_environment(execution.environment, own, peer.fileno())
@@ -262,7 +253,7 @@ def main(
     *,
     lease_registry: LeaseRegistry | None = None,
     environment: cabc.Mapping[str, str] | None = None,
-    custodian_start: CustodianStarter = lease_custody.start_custodian,
+    process: CustodyProcess = PROCESS,
 ) -> int:
     """Run one workload under shared leases and return its status.
 
@@ -274,8 +265,8 @@ def main(
         Registry to acquire from. ``None`` selects the default user registry.
     environment : collections.abc.Mapping[str, str] | None
         Explicit invocation environment, or a snapshot of ``os.environ``.
-    custodian_start : CustodianStarter
-        Injected command that starts strict lease custody.
+    process : CustodyProcess
+        Custodian operations and the shared bounded diagnostic reporter.
 
     Returns
     -------
@@ -303,13 +294,16 @@ def main(
             RefusalClass.DESCRIPTOR_HANDOFF, "incompatible lease handoff", EXIT_REFUSED
         )
     execution = _Execution(
+        report=process.report,
         strict=strict,
         command=command,
         units=(),
         cwd=cwd,
         environment=environment,
         registry=lease_registry,
-        custodian_start=custodian_start,
+        custodian_start=functools.partial(
+            lease_custody.start_custodian, process=process
+        ),
         channel=channel,
         wait=not args.no_wait,
         # Printing units starts nothing, so there is nothing to run unleased.
@@ -338,6 +332,8 @@ class _Execution:
         Descriptor the caller asked a refusal to be named on.
     custodian_start : CustodianStarter
         Command that starts strict custody after preparation.
+    report : Callable[[str], None]
+        Reporter for custody refusal after releasing all leases.
     wait : bool
         Whether to wait for an exclusive holder instead of refusing.
     unleased_journal : pathlib.Path | None
@@ -353,6 +349,7 @@ class _Execution:
     registry: LeaseRegistry | None
     channel: RefusalChannel
     custodian_start: CustodianStarter = lease_custody.start_custodian
+    report: cabc.Callable[[str], None] = PROCESS.report
     strict: bool = False
     wait: bool = True
     unleased_journal: Path | None = None

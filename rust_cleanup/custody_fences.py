@@ -9,15 +9,18 @@ import os
 import typing as typ
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     import pathlib
 
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_process import PROCESS
 
 
 def _fence(
     directory: pathlib.Path,
     locks: tuple[int, ...],
     kernel: CustodyEnvironment = KERNEL,
+    report: cabc.Callable[[str], None] = PROCESS.report,
 ) -> list[pathlib.Path]:
     """Pin each locked inode with a unique, crash-persistent registry link.
 
@@ -44,7 +47,7 @@ def _fence(
     except OSError:
         # No acknowledgement was sent, so a failed preparation cannot have
         # authorized a writer. Unwind only links created by this invocation.
-        _discard_unarmed(pending, kernel)
+        _discard_unarmed(pending, kernel, report)
         raise
     return pending
 
@@ -103,11 +106,15 @@ def _require_identity(
         raise OSError(message)
 
 
-def _discard_unarmed(pending: list[pathlib.Path], kernel: CustodyEnvironment) -> None:
+def _discard_unarmed(
+    pending: list[pathlib.Path],
+    kernel: CustodyEnvironment,
+    report: cabc.Callable[[str], None],
+) -> None:
     """Report whether a failed preparation removed all its own links."""
     try:
         _remove_fences(pending, kernel)
     except OSError:
-        kernel.report("preparation-cleanup-failed")
+        report("preparation-cleanup-failed")
     else:
-        kernel.report("preparation-cleanup-complete")
+        report("preparation-cleanup-complete")

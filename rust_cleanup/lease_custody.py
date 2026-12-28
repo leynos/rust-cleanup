@@ -47,13 +47,13 @@ def _watch(
         process.report("arm-rejected")
         return False
     try:
-        pending = _fence(directory, locks, process.kernel)
+        pending = _fence(directory, locks, process.kernel, process.report)
     except OSError:
         process.report("fence-failed")
         raise
     control.sendall(b"armed")
     process.report("armed")
-    _wait_for_empty(events, process.kernel)
+    _wait_for_empty(events, process.kernel, process.report)
     process.report("scope-empty")
     try:
         _remove_fences(pending, process.kernel)

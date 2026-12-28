@@ -148,7 +148,6 @@ class _ScopeReadScenario:
             readlink=self._readlink,
             flags=lambda descriptor: fcntl.fcntl(descriptor, fcntl.F_GETFL),
             sleep=self._check_fence,
-            report=self._report,
         )
 
     def watch(self) -> None:

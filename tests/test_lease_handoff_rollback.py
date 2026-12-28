@@ -9,7 +9,6 @@ from rust_cleanup.lease_handoff import (
     inherited_descriptors,
     prepare_inherited_descriptors,
     prepare_strict_descriptors,
-    strict_descriptors,
 )
 from rust_cleanup.lease_registry import Lease
 
@@ -48,7 +47,7 @@ def test_a_late_preparation_failure_restores_all_prior_flags(
             setter(descriptor, bool(inheritable))
 
         monkeypatch.setattr(os, "set_inheritable", refuse_once)
-        assert (strict_descriptors if strict else inherited_descriptors)([
+        assert (prepare_strict_descriptors if strict else inherited_descriptors)([
             lease
         ]) is None, "a failed handoff must refuse"
         assert failed, "the late failure was exercised"
@@ -63,7 +62,6 @@ def test_a_late_preparation_failure_restores_all_prior_flags(
         prepare_inherited_descriptors,
         prepare_strict_descriptors,
         inherited_descriptors,
-        strict_descriptors,
     ],
 )
 @pytest.mark.parametrize("keyword", ["strict", "policy"])

@@ -7,6 +7,7 @@ operator sees. The successful path checks the severity of routine events.
 import dataclasses as dc
 import socket
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from fault_support import fail_with_os_error
@@ -39,21 +40,27 @@ def test_custody_reports_the_failed_phase(
     )
 
     if phase == "arm":
-        _run_watch(process)
+        _run_watch(process, armed=False)
         assert messages == ["arm-rejected"], "a rejected arm must be distinguishable"
     else:
         with pytest.raises(OSError, match="fixture"):
-            _run_watch(process)
+            _run_watch(process, armed=phase == "remove")
         assert messages[-1] == (
             "fence-failed" if phase == "fence" else "fence-removal-failed"
         ), "the failure category must name the failed phase"
 
 
-def _run_watch(process: CustodyProcess) -> None:
+def _run_watch(process: CustodyProcess, *, armed: bool = True) -> None:
     """Use a real control transport for the isolated phase diagnostics."""
     control, peer = socket.socketpair()
-    with control, peer:
-        lease_custody._watch(control, Path("/fixture"), (), process)
+    with peer:
+        try:
+            with control:
+                lease_custody._watch(control, Path("/fixture"), (), process)
+        finally:
+            assert peer.recv(10) == (b"armed" if armed else b""), (
+                "only a published fence permits an acknowledgement"
+            )
 
 
 def test_successful_custody_never_warns(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -88,3 +95,33 @@ def test_successful_custody_never_warns(monkeypatch: pytest.MonkeyPatch) -> None
         syslog.LOG_WARNING,
         "lease custody operation=custody outcome=fork-failed",
     ), "failed custody startup still warns"
+
+
+def test_one_process_reporter_observes_scope_and_preparation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same reporter observes uncertain scope reads and failed preparation."""
+    messages: list[str] = []
+    readings = iter([b"unknown\n", b"populated 0\n"])
+    sync = mock.Mock(side_effect=[None, OSError("fixture sync failure")])
+    kernel = dc.replace(
+        PROCESS.kernel,
+        sync_directory=sync,
+        read_events=lambda _: next(readings),
+        sleep=lambda _: None,
+    )
+    process = dc.replace(PROCESS, kernel=kernel, report=messages.append)
+    monkeypatch.setattr(lease_custody, "receive_scope_or_close_rights", lambda *_: 42)
+    control, peer = socket.socketpair()
+    with control, peer:
+        lease_custody._watch(control, Path("/fixture"), (), process)
+        with pytest.raises(OSError, match="fixture sync failure"):
+            lease_custody._watch(control, Path("/fixture"), (), process)
+    assert messages == [
+        "armed",
+        "scope-unknown",
+        "scope-empty",
+        "fences-removed",
+        "preparation-cleanup-complete",
+        "fence-failed",
+    ], "all stages use the process reporter in lifecycle order"

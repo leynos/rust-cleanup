@@ -1139,6 +1139,12 @@ acknowledgement. `custody_environment.py` supplies kernel operations for
 deterministic tests. `custody_process.py` groups the injectable fork, session,
 descriptor-discovery and diagnostic operations used by the supervisor.
 
+Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
+The launcher reports a failed custody start only after releasing the leases and
+writing the requested refusal marker. The custodian passes the same reporter
+into scope waiting and fence preparation cleanup. Kernel operations have no
+separate diagnostic sink.
+
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes
 launch. A populated scope retains custody. An empty scope allows removal of
@@ -1171,17 +1177,16 @@ links after its writer exits.
 
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
-inheritability. The public `strict_descriptors` and `inherited_descriptors`
-names remain compatibility entry points and perform the same preparation. The
-preparation callables bind a positional-only policy, so a caller cannot
-override the selected mode through a keyword argument. `start_custodian`
-validates once and reports a `CustodianStart` endpoint or bounded failure.
-Protocol constants and envelope translation belong to `custody_protocol`.
-`lease_batch.acquire_all` returns an `Acquisition` with one stored
-`AcquisitionOutcome` for success and refusal. Its legacy `status` and
-three-value unpacking view derive from that outcome without storing a second
-collision flag. `lease_batch.release_all` releases held leases in reverse
-acquisition order, including partial batches unwound after refusal.
+inheritability. The existing `inherited_descriptors` name remains available for
+legacy callers and also changes inheritance flags. Each preparation function
+fixes its policy, so a caller cannot override the selected mode through a
+keyword argument. `start_custodian` validates once and reports a
+`CustodianStart` endpoint or bounded failure. Protocol constants and envelope
+translation belong to `custody_protocol`. `lease_batch.acquire_all` returns an
+`Acquisition` with one stored `AcquisitionOutcome` for success and refusal. Its
+legacy `status` and three-value unpacking view derive from that outcome without
+storing a second collision flag. `lease_batch.release_all` releases held leases
+in reverse acquisition order, including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared

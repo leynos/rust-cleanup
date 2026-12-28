@@ -48,18 +48,16 @@ def test_only_empty_scope_permits_release(
             raise OSError(errno.ENODEV, "original cgroup removed")
         return record
 
-    kernel = dc.replace(
-        KERNEL, read_events=read_events, sleep=waits.append, report=reports.append
-    )
+    kernel = dc.replace(KERNEL, read_events=read_events, sleep=waits.append)
     if None in history:
         with pytest.raises(OSError, match="read failed"):
-            _wait_for_empty(31, kernel)
+            _wait_for_empty(31, kernel, reports.append)
         live = history[: history.index(None)]
         assert list(observations) == [*history[len(live) + 1 :], empty], (
             "failed reads must not consume later evidence of emptiness"
         )
     else:
-        _wait_for_empty(31, kernel)
+        _wait_for_empty(31, kernel, reports.append)
         live = history
         assert not list(observations), "release requires an empty observation"
     assert len(waits) == len(live), "retain custody for every non-empty observation"
