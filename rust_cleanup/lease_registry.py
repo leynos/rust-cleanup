@@ -125,7 +125,8 @@ class LeaseRegistry:
         -------
         LeaseStatus
             ``ACQUIRED`` when no holder exists, ``BUSY`` when any shared or
-            exclusive holder holds the unit, and ``UNKNOWN`` when the question
+            exclusive holder holds the unit, ``FENCED`` when pending custody
+            blocks reuse, and ``UNKNOWN`` when the question
             cannot be answered without writing.
         """
         located = self._locate(path)

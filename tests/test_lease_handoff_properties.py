@@ -114,10 +114,9 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
 ) -> None:
     """Every generated refusal point releases exactly the acquired prefix."""
     fail_at = min(failure_index, unit_count - 1)
-    root = Path(tempfile.mkdtemp())
     released: list[int] = []
     registry = _FailingRegistry(fail_at, released)
-    units = [root / f"unit-{index}" for index in range(unit_count)]
+    units = [Path(f"unit-{index}") for index in range(unit_count)]
 
     acquisition = acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)
 
@@ -224,11 +223,10 @@ def test_acquisition_exception_unwinds_and_preserves_original_exception(
 ) -> None:
     """Every generated exception point unwinds prior leases before reraising."""
     fail_at = min(failure_index, unit_count - 1)
-    root = Path(tempfile.mkdtemp())
     released: list[int] = []
     failure = _AcquisitionFailureError("injected registry failure")
     registry = _RaisingRegistry(fail_at, released, failure)
-    units = [root / f"unit-{index}" for index in range(unit_count)]
+    units = [Path(f"unit-{index}") for index in range(unit_count)]
 
     with pytest.raises(_AcquisitionFailureError) as observed:
         acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)

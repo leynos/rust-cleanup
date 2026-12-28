@@ -54,13 +54,25 @@ def _remove_fences(
 ) -> None:
     """Remove this custodian's persistent lock links after scope completion.
 
+    After all attempts, propagate the first removal error other than a link
+    that is already absent.
+
     Examples
     --------
     Each path recorded by ``_fence`` is unlinked once its original scope is
     known to be empty.
     """
+    first_error = None
     for marker in pending:
-        kernel.unlink(marker)
+        try:
+            kernel.unlink(marker)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            if first_error is None:
+                first_error = error
+    if first_error is not None:
+        raise first_error
 
 
 def _require_registry_source(source: pathlib.Path, directory: pathlib.Path) -> None:
@@ -93,12 +105,9 @@ def _require_identity(
 
 def _discard_unarmed(pending: list[pathlib.Path], kernel: CustodyEnvironment) -> None:
     """Report whether a failed preparation removed all its own links."""
-    failed = False
-    for marker in pending:
-        try:
-            kernel.unlink(marker)
-        except OSError:
-            failed = True
-    kernel.report(
-        "preparation-cleanup-failed" if failed else "preparation-cleanup-complete"
-    )
+    try:
+        _remove_fences(pending, kernel)
+    except OSError:
+        kernel.report("preparation-cleanup-failed")
+    else:
+        kernel.report("preparation-cleanup-complete")
