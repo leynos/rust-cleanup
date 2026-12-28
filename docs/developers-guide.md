@@ -1785,3 +1785,11 @@ diagnostics remain distinct. Extracting pass-through wrappers would obscure
 these observation points. The synthetic packet's expected pin rows are
 enumerated directly, separately from the verifier's comprehension, to preserve
 the independent oracle.
+
+`installed_native_provenance` records the existing native port's resolved
+Rustup and host standard-library inputs, plus the owned case's raw mount entry
+and kernel flags. It reuses the established digest callback and production
+mount parser/atime predicate. The port still owns admission and all commands;
+the new helper grants no deletion rights. Every accepted case must retain one
+matching provenance record. Synthetic parser and descriptor-lifetime tests
+remain separate from the actual installed/native repeat.

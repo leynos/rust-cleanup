@@ -369,3 +369,65 @@ spelling and Nixie passed. The controller receipt binds these boundaries. M2
 remains open until the actual hosted seventeen-case run and independently
 verified uploaded packet exist. Publish this milestone immediately, then
 continue M2 without seeking another approval.
+
+### M2 first native run and provenance repair
+
+M1 published `042b1877378b18f38c1ecb596f998b5cb192cc31`. Native Actions run
+52371608555 completed on workflow merge
+`54e9c386d05eba29621daa3befff454bb8a3120a`, base
+`e25fbf8c62f39ca615c3a954e5b9405b9e36eae7`. Its 123-second job passed all
+seventeen native cases, seven semantic controls, three pre-case pin refusals
+and the actual dropped-terminal refusal, executing 160 Cargo workload commands.
+Source CI52371608419 and Act52371608485 also passed.
+
+Download 18082426242 contains 410,249 ZIP bytes and 703,281 unpacked bytes in
+21 closed members. The API ZIP digest and every manifest member were verified.
+Independent Actions job/run/PR records, workflow Git parents and file bytes,
+673 exported Git input hashes, job-start timestamp, seventeen terminal and
+physical-teardown records, exact runtime `c46dbe31` and wheel
+`df57d093ad8e0175` all matched. The owned stage was retired. Preserve that
+exact initial boundary; it is not the later repaired candidate.
+
+Readback also exposed a completeness gap: the existing port checked that the
+host stdlib existed but retained no library hashes or Rustup identity. It
+reported mount ID and coalesced class, not the raw filesystem entry. Do not
+mark M2 complete from this initial run. Add qualification-only native
+provenance beside the existing port, preserving its admission and execution
+logic. Retain resolved toolchain root/host/std-library hashes, actual Rustup
+path/version/hash, and one bounded raw mount entry with kernel flags,
+filesystem and atime class. Require each case's provenance to agree with its
+version and removal mount ID; refuse missing, changed or ambiguous records.
+Reuse existing hashing and mount predicates; no production abstraction or
+deletion right changes.
+
+The initial provenance-focused lane passes 129 cases with two snapshots, and
+type checking passes. Synthetic mount controls are explicitly not native
+qualification. Add a fourth planted defect that removes the provenance
+requirement, restore source, run all gates and publish the bounded repair. Then
+repeat the actual hosted seventeen-case lane and independent download
+verification before completing M2. Keep the original packet and its limited
+first-run receipt as historical evidence.
+
+The final provenance-focused lane passes 131 cases with two snapshots, and lint
+passes without additional duplication exceptions. Independent real-file
+controls check library-set bounds and reject links before hashing; injected
+mount failures verify actual descriptor closure. Repeated complete case records
+must retain identical Rustup input and identical per-version toolchain inputs.
+Two individually valid changed-hash controls fail that correspondence check.
+The Rustup version query explicitly disables automatic installation in its
+private command environment. These are source-level controls; the repaired
+native run remains mandatory.
+
+### M1r. Complete native provenance before the M2 repeat
+
+This bounded repair milestone completes the runner's required provenance
+capture and validation before repeating M2. It changes only qualification
+helpers and their controls. All eight ordered gates pass: 3,976 tests, 810
+explicit skips and twelve snapshots; 131 focused cases and two snapshots pass.
+Four planted defects fail their specific controls, including omission of
+per-case provenance; exact source bytes are restored. CodeScene is clear. The
+[repair receipt](../design/installed-native-provenance-controls-2026-12-28.json)
+binds source hashes and the gated tree. The three original controller controls
+still match their exact final source. Publish the completed repair milestone
+and immediately run M2 again. The native package remains unqualified for the
+new provenance obligation until actual hosted data is downloaded and checked.

@@ -9,6 +9,7 @@ import typing as typ
 from pathlib import Path
 
 import cargo_witness_support as witness
+import installed_native_provenance as provenance
 from cargo_witness_profile import waits_for_a_profile
 from installed_wheel import checked, require
 from test_installed_files import note
@@ -136,9 +137,29 @@ def resolve(case: Case, version: str) -> witness.Toolchain:
         if name == "cargo":
             assert fields["commit-hash"].startswith(REVISIONS[version]), fields
         note(program=name, version=text.strip(), digest=digest(path))
-    lib = tool.cargo.parent.parent / "lib/rustlib" / tool.host / "lib"
-    assert any(lib.glob("libstd-*.rlib")), lib
+    _provenance(case, tool)
     return tool
+
+
+def _provenance(case: Case, tool: witness.Toolchain) -> None:
+    """Retain actual Rustup, standard-library and mount evidence after admission."""
+    rustup = Path(shutil.which("rustup") or "/unavailable/rustup").resolve(strict=True)
+    version = _run(
+        case,
+        (str(rustup), "--version"),
+        _environment(case, tool) | {"RUSTUP_AUTO_INSTALL": "0"},
+    )
+    note(
+        native_provenance={
+            "rustup": {
+                "path": str(rustup),
+                "version": version.strip(),
+                "sha256": digest(rustup),
+            },
+            "toolchain": provenance.toolchain_files(tool, digest),
+            "mount": provenance.mount(case.root, case.mount_id),
+        }
+    )
 
 
 def cargo(case: Case, tool: witness.Toolchain, arguments: tuple[str, ...]) -> str:

@@ -1,0 +1,78 @@
+{
+  "scope": "host-free native-provenance acceptance repair",
+  "source_parent": "042b1877378b18f38c1ecb596f998b5cb192cc31",
+  "runtime_tree": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+  "source_sha256": {
+    "tests/installed_lane_results.py": "22f1fe16179d0cdf17ea84da0704190965b2cae86b60fc1be4d33c626915f373",
+    "tests/installed_native_provenance.py": "191674ac026b2792c163d02aeea798a5d71ed907ea1fc155a49d8510d36ec7c3",
+    "tests/test_installed_cargo_port.py": "8afedb6602e3020ac5c888c99e6be2e0e0910c73a8b80ee1fb7126688d64f801",
+    "tests/test_installed_lane_results.py": "ed816fd59a94b1fd40944b0e2ce29663cc9950ffe833e05f06a34ab59706d1d3",
+    "tests/test_installed_native_provenance.py": "1b0128047cdbb4111c04112b3eab5ddb7e37b4fa781205dbf661d6da04cf33fa"
+  },
+  "focused": {
+    "passed": 131,
+    "snapshots": 2,
+    "native_commands": 0
+  },
+  "negative_controls": [
+    {
+      "control": "missing-provenance",
+      "test": "tests/test_installed_lane_results.py::test_a_missing_physical_or_command_observation_is_refused[native_provenance]",
+      "exit": 1,
+      "required_message": "DID NOT RAISE",
+      "source_sha256": "22f1fe16179d0cdf17ea84da0704190965b2cae86b60fc1be4d33c626915f373",
+      "mutated_sha256": "41a062b6a8b0c09a368e7bc6b7a112af5cb6390c2091abbc6cbd524ab821c8ef",
+      "log_sha256": "94155492880c1a5e9aa34ccd2fe59ff02199da81146b7a2b59b3b779aaebf68c"
+    },
+    {
+      "control": "wrong-runtime",
+      "test": "tests/test_installed_lane_subject.py::test_wrong_runtime_refuses_before_the_installed_probe",
+      "exit": 1,
+      "required_message": "DID NOT RAISE",
+      "source_sha256": "ff2a5997993600724a35d7f79a4e7cfede9172098fffccfdf2e6e9a960373098",
+      "mutated_sha256": "3ff908ad0bc4693175692d3a51616ea305d406b683a64de147222884c31c83ed",
+      "log_sha256": "d3a1400fe3c9755160cfcce656be90998350a5a3c614b3b34ad484a552fff99b"
+    },
+    {
+      "control": "dropped-result",
+      "test": "tests/test_installed_lane_run.py::test_dropped_actual_result_control_cannot_accept_its_input",
+      "exit": 1,
+      "required_message": "missing actual terminal was accepted",
+      "source_sha256": "22f1fe16179d0cdf17ea84da0704190965b2cae86b60fc1be4d33c626915f373",
+      "mutated_sha256": "fb16dc7223ad09dfaca3b3d92127d2a8cb68560932d62d4e0971cab517d7e010",
+      "log_sha256": "9aec18b0173578e82b4a14cbd3dfff5c3c3540078b504ec5e85e479cf5144eb4"
+    },
+    {
+      "control": "environment-overlay",
+      "test": "tests/test_installed_lane_output.py::test_parent_environment_does_not_reach_the_catalogued_child",
+      "exit": 1,
+      "required_message": "an unselected parent value crossed the child boundary",
+      "source_sha256": "63e5da1dcf401163f988c70bc0811ffee9d4d674c63618cc49b97fa94f5768de",
+      "mutated_sha256": "05a80c1c73eabaa436bce627e4f4ea6bc91ca4565707e6e030cbc374ab4e39a0",
+      "log_sha256": "fd7782f0b7d5e74f864ec637700ab05506c88a0d2f07e0cec3dfadd5223e4071"
+    }
+  ],
+  "full_local": {
+    "fmt": 0,
+    "check_fmt": 0,
+    "typecheck": 0,
+    "lint": 0,
+    "test": {
+      "passed": 3976,
+      "skipped": 810,
+      "snapshots": 12
+    },
+    "audit": 0,
+    "markdownlint": 0,
+    "nixie": 0,
+    "staged_code_health": 0
+  },
+  "native_repeat": "required after repair publication; earlier042b packet does not contain this provenance",
+  "limits": [
+    "Synthetic mount tests are source controls, not native mount qualification.",
+    "The first native run proves actual17-case recovery and stage retirement but lacks retained Rustup/stdlib/raw-mount provenance.",
+    "No shared-host managed SDK, service, scale, release or rollout claim."
+  ],
+  "gated_tree": "e7ae0f1b9131d82dc08fe3e8c0f18fb1b006f3d7",
+  "inherited_controller_source": "042b1877378b18f38c1ecb596f998b5cb192cc31"
+}

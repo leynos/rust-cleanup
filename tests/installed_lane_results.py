@@ -9,6 +9,7 @@ import collections
 import json
 import typing as typ
 
+import installed_native_provenance as provenance
 from defusedxml import ElementTree
 from installed_wheel import require
 
@@ -161,7 +162,27 @@ def observations(text: str) -> dict[str, list[dict]]:
     require(set(labels) == set(EXPECTED.values()), "missing recovery row")
     for label, case in labels.items():
         _complete(label, case, rows[case])
+    _same_inputs(rows)
     return rows
+
+
+def _same_inputs(rows: dict[str, list[dict]]) -> None:
+    """Keep repeated toolchain and Rustup identities stable across complete cases."""
+    values = [
+        row["native_provenance"]
+        for records in rows.values()
+        for row in records
+        if "native_provenance" in row
+    ]
+    rustup = values[0]["rustup"]
+    known: dict[str, dict] = {}
+    for data in values:
+        require(data["rustup"] == rustup, "changed Rustup provenance")
+        tool = data["toolchain"]
+        require(
+            known.setdefault(tool["version"], tool) == tool,
+            "changed toolchain provenance",
+        )
 
 
 def _label(row: dict) -> tuple[tuple[str, str], str]:
@@ -189,6 +210,15 @@ def _complete(label: tuple[str, str], name: str, rows: list[dict]) -> None:
     _retired(name, rows)
     _removed(label[1], rows)
     _commands(label, rows)
+    _provenance(label[0], rows)
+
+
+def _provenance(version: str, rows: list[dict]) -> None:
+    """Require the actual case's retained toolchain and mount provenance."""
+    records = [row["native_provenance"] for row in rows if "native_provenance" in row]
+    removed = next(row for row in rows if "removed" in row)
+    require(len(records) == 1, "missing native provenance")
+    provenance.validate(records[0], version, removed["mount_id"])
 
 
 def _retired(name: str, rows: list[dict]) -> None:

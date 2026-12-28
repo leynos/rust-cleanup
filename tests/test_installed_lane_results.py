@@ -3,6 +3,7 @@
 # Construct/serialize known test documents; all parsing uses defusedxml.
 import copy
 import json
+import os
 import typing as typ
 from xml.etree.ElementTree import Element, SubElement, tostring  # ruff: ignore[suspicious-xml-etree-import] - construct/serialize only
 
@@ -21,7 +22,7 @@ def _junit() -> Element:
 
     Returns
     -------
-    ElementTree.etree.ElementTree.Element
+    xml.etree.ElementTree.Element
         One suite; changing its totals does not change the expected identities.
     """
     root = Element("testsuites")
@@ -104,6 +105,36 @@ def test_missing_or_malformed_junit_is_refused(raw: bytes) -> None:
         lane.terminals(raw, 0)
 
 
+def _provenance(version: str) -> dict:
+    """Supply synthetic provenance independently of the native capture helper.
+
+    Returns
+    -------
+    dict
+        A closed metadata fixture; no native tool or mount assertion.
+    """
+    return {
+        "toolchain": {
+            "version": version,
+            "host": "x86_64-unknown-linux-gnu",
+            "root": "/synthetic/toolchain",
+            "stdlib": {"libstd-control.rlib": "a" * 64},
+        },
+        "rustup": {
+            "path": "/synthetic/rustup",
+            "version": "rustup 1.28.0",
+            "sha256": "b" * 64,
+        },
+        "mount": {
+            "id": 28,
+            "flags": os.ST_RELATIME,
+            "filesystem": "ext4",
+            "entry": "28 1 8:1 / / rw,relatime - ext4 /dev/test rw\n",
+            "atime_class": "coalesced",
+        },
+    }
+
+
 def _observations() -> list[dict]:
     """Supply a valid observation stream for parser mutation controls.
 
@@ -115,7 +146,10 @@ def _observations() -> list[dict]:
     rows = []
     for index, (version, profile) in enumerate(lane.EXPECTED.values()):
         name = f"case-{index}"
-        rows.append({"case": name, "version": version, "vector": profile})
+        rows.extend((
+            {"case": name, "version": version, "vector": profile},
+            {"native_provenance": _provenance(version)},
+        ))
         count = 10
         if profile == "check":
             count = 3
@@ -125,7 +159,11 @@ def _observations() -> list[dict]:
             {"argv": ["cargo", "build", "--offline"], "status": 0} for _ in range(count)
         )
         rows.extend((
-            {"removed": ["debug/owned"], "retained": {"debug/kept": "digest"}},
+            {
+                "removed": ["debug/owned"],
+                "retained": {"debug/kept": "digest"},
+                "mount_id": 28,
+            },
             {"case": name, "teardown": True},
         ))
     return rows
@@ -142,6 +180,19 @@ def _stream(rows: list[dict]) -> str:
     return "\n".join("recovery-receipt " + json.dumps(row) for row in rows)
 
 
+@pytest.mark.parametrize("kind", ["stdlib", "rustup"])
+def test_valid_but_changed_input_hashes_cannot_hide_between_cases(kind: str) -> None:
+    """Individually complete cases still need stable shared compiler inputs."""
+    rows = _observations()
+    data = next(row["native_provenance"] for row in rows if "native_provenance" in row)
+    if kind == "stdlib":
+        data["toolchain"]["stdlib"]["libstd-control.rlib"] = "f" * 64
+    else:
+        data["rustup"]["sha256"] = "f" * 64
+    with pytest.raises(ValueError, match=r"changed (Rustup|toolchain) provenance"):
+        lane.observations(_stream(rows))
+
+
 def test_complete_recovery_stream_has_a_positive_control() -> None:
     """Every synthetic case is attributed and independently requires retirement."""
     assert len(lane.observations(_stream(_observations()))) == 17, (
@@ -149,13 +200,14 @@ def test_complete_recovery_stream_has_a_positive_control() -> None:
     )
 
 
-@pytest.mark.parametrize("field", ["teardown", "removed", "argv"])
+@pytest.mark.parametrize("field", ["teardown", "removed", "argv", "native_provenance"])
 def test_a_missing_physical_or_command_observation_is_refused(field: str) -> None:
     """Terminal success alone does not establish actual work or fixture release."""
     rows = _observations()
     rows.pop(next(index for index, row in enumerate(rows) if field in row))
     with pytest.raises(
-        ValueError, match=r"retirement|removal|command|observation|row|retained"
+        ValueError,
+        match=r"retirement|removal|command|observation|row|retained|provenance",
     ):
         lane.observations(_stream(rows))
 
@@ -181,7 +233,8 @@ def test_inconsistent_recovery_evidence_cannot_publish(kind: str) -> None:
             else:
                 row[key] = {} if kind == "retained" else []
     with pytest.raises(
-        ValueError, match=r"retirement|removal|command|observation|row|retained"
+        ValueError,
+        match=r"retirement|removal|command|observation|row|retained|provenance",
     ):
         lane.observations(_stream(rows))
 
