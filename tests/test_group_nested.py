@@ -10,7 +10,7 @@ from profile_guard_support import held_guard
 
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.group_relisting import revalidate
+from rust_cleanup.group_relisting import CheckedGroup, revalidate
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -144,3 +144,19 @@ def test_a_group_too_deep_to_list_is_kept(
         seen = revalidate(held, group, judged)
 
     assert seen == Reason.INVENTORY_UNAVAILABLE, seen
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_new_mark_in_the_package_keeps_the_unit(tmp_path: Path, name: str) -> None:
+    """A package mark lies outside the unit recorded by the digest."""
+    target = tmp_path / "target"
+    planning.write_unit(target, GroupLayout.PER_UNIT, "tri/release")
+    package = target / "tri/release/build/p"
+    (target / "tri/CACHEDIR.TAG").touch()
+    (package / ".rust-cleanup-removing-file").touch()
+    (group,) = planning.planned(target, planning.invocation())
+    assert isinstance(planning.checked(group), CheckedGroup), "ordinary Cargo cache"
+
+    _plant(package, name)
+
+    assert planning.checked(group) == Reason.NESTED_TARGET_ROOT, name

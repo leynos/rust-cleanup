@@ -135,16 +135,24 @@ def test_the_groups_own_trouble_keeps_it_alone(
     assert not reached, "removal was reached"
 
 
+@pytest.mark.parametrize(
+    ("mount", "reason"),
+    [
+        (MountClass(AtimeClass.DISABLED, Reason.ATIME_DISABLED), Reason.ATIME_DISABLED),
+        (MountClass(AtimeClass.DISABLED), Reason.ATIME_DISABLED),
+        (MountClass(AtimeClass.UNAVAILABLE), Reason.ATIME_UNREADABLE),
+        (MountClass(AtimeClass.STRICT, Reason.ATIME_OVERLAY), Reason.ATIME_OVERLAY),
+    ],
+)
 def test_a_mount_that_stopped_recording_use_stops_the_target(
-    built: ArtefactGroup,
+    built: ArtefactGroup, mount: MountClass, reason: Reason
 ) -> None:
-    """Planning's classifier said the mount records use; the new one does not."""
+    """The fresh classification and any explicit reason can veto the plan."""
     reached: list[object] = []
-    disabled = MountClass(AtimeClass.DISABLED, Reason.ATIME_DISABLED)
 
-    found = _attempt(built, reached, Disturbed(atime=disabled))
+    found = _attempt(built, reached, Disturbed(atime=mount))
 
-    assert found == (Reason.ATIME_DISABLED, Stops.TARGET), "not asked afresh"
+    assert found == (reason, Stops.TARGET), "not asked afresh"
     assert not reached, "removal was reached"
 
 
