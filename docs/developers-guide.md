@@ -161,10 +161,12 @@ limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
 No test may depend on how full the machine's filesystem is, or on which
 processes are running on it, unless that is its subject. A test that sweeps in
-process replaces `sweep.usage_percent` with a fixed value and, where the result
-depends on it, supplies the build detector. A test that asserts what a run of
-the command does starts it through `tests/fixed_host.py`, which gives the child
-both before it calls the command's entry point.
+process supplies `usage_getter` and, where the result depends on it,
+`active_build_detector` to `cli.main`. These keyword arguments feed the existing
+`CleanupRun` ports for one invocation. Neither has a command-line or
+configuration equivalent. A test that asserts what a run of the command does
+starts it through `tests/fixed_host.py`, which gives the child both before it
+calls the command's entry point.
 
 ## Command-line parser
 

@@ -20,7 +20,7 @@ dependency changes or new host abstraction.
 - [x] Reproduce the host dependence. During #120 qualification the command
   reported an active build in a disposable tree. The #117 fixed host passed all
   13 affected cases on that same checkout.
-- [ ] Replace global adapter assignments with explicit port injection.
+- [x] Replace global adapter assignments with explicit port injection.
   Pass the chosen ports into the same run as the parsed configuration, events
   and correlation. Test both injected and default calls. Passing a usage getter
   into the old command must fail before the repair.
@@ -37,4 +37,6 @@ Report any unsupported host checks separately.
 
 ## Outcomes
 
-Pending the repair and review of the combined candidate.
+The old entry point failed all three leftover cases with the new usage
+argument. The repaired focused suite passed 49 tests with one host skip. A
+separate regression checks injection followed by a default command.

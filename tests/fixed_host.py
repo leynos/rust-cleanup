@@ -5,15 +5,11 @@ every one of its processes can be inspected. A test that asserts the result of
 a run gives the child both.
 """
 
-# A program for ``python -P -c``: the console script's own call, after the
-# sweep's usage query and its process inspection are replaced. The disk is half
-# full, and the inspection is a detector that read nothing, so it is certain and
-# names no build. Files, streams, and deletion are real.
+# The normal entry point with a half-full disk and a certain empty snapshot.
+# The files, streams, invocation lock and deletion remain real.
 PROGRAM = (
     "import sys, rust_cleanup\n"
-    "from rust_cleanup import active_build, sweep\n"
-    "sweep.usage_percent = lambda _: 50.0\n"
-    "detector = active_build.ProcActiveBuildDetector\n"
-    "detector.snapshot = detector\n"
-    "sys.exit(rust_cleanup.main())\n"
+    "from rust_cleanup.active_build import ProcActiveBuildDetector\n"
+    "sys.exit(rust_cleanup.main(usage_getter=lambda _: 50.0, "
+    "active_build_detector=ProcActiveBuildDetector()))\n"
 )
