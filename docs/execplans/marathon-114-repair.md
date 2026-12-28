@@ -270,3 +270,24 @@ witness `18c033e7` remain unchanged from the qualified source. Publish this
 receipt milestone and renew completeness, proof and original-issue assessments
 for its exact base/head. Publication and deployment remain outside this
 qualification.
+
+## Revision 4: close failure-history property and documentation gaps
+
+The refreshed pre-merge checks on `270f89fd` identify three genuine gaps in
+this repair's verification and documentation. The readable real-descriptor
+regression must require the bounded cleanup-failure note, so deleting the note
+cannot leave it green. Add a generated property for ordered owned descriptor
+lists of length zero through eight and arbitrary close-failure subsets. Require
+one attempt per descriptor, the original first cleanup exception or no error,
+and the original primary validation exception with bounded cleanup context. Use
+an injected close boundary, distinct from the retained real-descriptor
+regression, and record the generated domain in the existing property inventory.
+Show a deleted-note mutation fails before restoring the exact runtime source.
+
+Correct the developer guide's older unconditional rollback sentence and state
+how repeated descriptor numbers and distinct aliases are handled. The runtime
+and installed witness remain unchanged; retain the current qualified receipt
+and its original source/runtime pins. Commit this planning checkpoint before
+implementation, then run all ordered gates for the test/documentation repair.
+Renew affected exact-candidate assessments after publication; do not duplicate
+the three currently pending assessment requests.
