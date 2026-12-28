@@ -128,6 +128,27 @@ agent target or managed resource pool is involved in this slice.
 
 ## Recovery and review
 
+### Plan revision 3: qualify the second root property
+
+Responses `8151964071` and `8152022303` found no inspected source defect but
+could not establish a separate differential comparison for the descendant
+extension property. The original comparison covered its ordinary test run, not
+a replay of its original assertion and event. Extend the harness to capture
+that property's existing before/after selections, replay its original assertion
+and event without another selection, and record counts separately for both root
+properties. Force the extracted deep-nesting predicate false and require both
+property comparisons to fail through their ordinary paths.
+
+Publish the bounded comparison harness and final log excerpt in the assessment
+conversation, with their digests, so the reviewer can inspect imports, copied
+state, exception comparison, source stability and negative controls. Keep the
+reference implementation in leased scratch, pinned to the original Git tree.
+Add focused named controls for strict watermark equality/unavailable precedence
+and duplicate ending multiplicity; reuse the existing diagnostics fixture.
+These preserve model safety boundaries rather than duplicate production rules.
+Repeat the final differential qualification and all gates before the repair
+milestone. Earlier differential evidence remains bounded to its actual scope.
+
 ### Implementation qualification, 28 December 2026
 
 Extract recorded coverage labels into `history_labels.py`, retaining existing
