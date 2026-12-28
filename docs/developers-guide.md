@@ -793,13 +793,37 @@ publish a synced advisory sidecar before taking a lock. Its failure callback
 describes publication failure while lock safety remains independent. Inspection
 creates no registry, lock, marker or sidecar.
 
-To repeat the installed launcher contract, set `BUILDLIMITS_CONTRACT_ROOT` to
-the verified companion checkout and `BUILD_LIMITS_HOST_ACCEPTANCE=1`. Run
-`tests/test_lease_companion_systemd.py` with the companion's Python environment
-and this checkout and its `tests/` directory on `PYTHONPATH`. The fixture
-creates disposable units and a local pool. It checks ordinary completion and
-verified custodian plus supervisor loss, then removes only its own pending
-links after its writer exits.
+To repeat the installed launcher contract, run `make build` in both checkouts
+with matching Python versions. From the rust-cleanup checkout, point
+`BUILDLIMITS_CONTRACT_ROOT` at the verified companion checkout. Include the
+local virtual environment's packages so pytest can load the CmdMox plugin. Use
+only an isolated user manager test context.
+
+```bash
+export BUILD_LIMITS_HOST_ACCEPTANCE=1
+packages=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+export PYTHONPATH="$PWD:$PWD/tests:$packages"
+"$BUILDLIMITS_CONTRACT_ROOT/.venv/bin/python" -m pytest tests/test_lease_companion_systemd.py
+```
+
+The fixture creates disposable units and a local pool. Its writer waits at a
+barrier while the test checks a physical lock on each pending link and the
+cleaner's refusal. In the combined-loss case, the test kills only the verified
+custodian and fixture supervisor. The physical locks then become available, but
+the upgraded cleaner must return `FENCED` while the writer is still live. After
+releasing the barrier, wait for the writer's process descriptor to signal exit
+before removing the test's own pending links. The completion marker alone
+cannot establish that the process has exited.
+
+On 28 December 2026 the installed rust-cleanup launcher at
+`5591bd3aec3970001877e83fd81cdf458f140aae` and the Buildlimits adapter at
+`41cce933ff2d6cf107541a4a6d93c86009a7f78a` passed both cases with the directed
+barrier. Both runs left no pending link, test runtime or private work
+directory. A check of the user manager found no remaining test units. The
+companion's `tests/test_lease_custody_systemd.py` also passed its revision
+control and four scope cases against a clean checkout of that launcher. These
+checks cover a contained writer. They do not demonstrate protection of detached
+work or of a legacy cleaner after both lock holders die.
 
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
