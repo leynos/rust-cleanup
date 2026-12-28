@@ -216,15 +216,20 @@ def test_lost_reading_and_broken_sinks_keep_cancellation(
         )
     assert raised.value is original, "secondary error replaced the cancellation"
     assert script.reads == [(tmp_path, 82), (tmp_path, None)], script.reads
+    _check_warnings(probe, interrupt)
+    _check_finish(sink, interrupt)
+    assert not _output(first, "a").exists(), first
+    _intact(later, "b")
+
+
+def _check_warnings(probe: WarningProbe, interrupt: str) -> None:
+    """Only a returned lost reading can produce the bounded usage warning."""
     if interrupt == "record":
         probe.check("0 completed, 1 failed, 0 preserved", 1)
     else:
         assert probe.released == [True, True], probe.released
         assert probe.messages[0] == _LOSS, probe.messages
         assert "artefact cleanup interrupted" in probe.messages[1], probe.messages
-    _check_finish(sink, interrupt)
-    assert not _output(first, "a").exists(), first
-    _intact(later, "b")
 
 
 def _check_finish(sink: BrokenFinish, interrupt: str) -> None:

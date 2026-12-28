@@ -5,6 +5,8 @@ engineering references.
 
 ## Project guides
 
+- [Unreleased changes](release-notes.md) describe the opt-in candidate.
+
 - [Technical design](design-doc.md) explains the implemented architecture,
   deletion guards, verification targets, and the proposed combined sweep.
 
