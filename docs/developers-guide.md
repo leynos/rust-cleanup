@@ -70,9 +70,32 @@ The script takes its options from the command line only. This departs from the
 variables: an inherited `INPUT_MODULE` or `INPUT_SOURCE` would narrow the run,
 or search another tree, and it would still report `verified`.
 
-A new contract needs an entry in the runner's `MANIFEST`. A harness module
-imports every annotated type at run time, because CrossHair silently skips a
-function whose annotations it cannot resolve.
+### Writing a contract
+
+Write a function under `tests/contracts/` that calls the production predicate.
+Import its annotated types at run time. CrossHair silently skips a function
+whose annotations it cannot resolve. State the domain in PEP 316 `pre:` clauses
+and each claim in a `post:` clause. The runner selects `--analysis_kind=PEP316`.
+
+Add the function to `MANIFEST` in `scripts/verify_contracts.py`, with one
+`Expect` value per postcondition in source order. Use `CONFIRMED` for required
+claims. An `OPTIONAL` claim may remain inconclusive, but a counterexample still
+fails the run. Use `REFUTED` for a deliberately false control and `UNMET` for a
+control with an impossible precondition. Neither counts as evidence for a
+production claim.
+
+In `scripts/contract_source.py`, `read_harness` reads one source file into a
+`ParsedHarness`. Reuse its precondition and postcondition line numbers for
+every target in that module. A missing, undecodable or malformed source raises
+`UnverifiedError` before the runner lists the module. The function
+`check_targets` checks the listing against the manifest. In
+`scripts/contract_report.py`, `read_report` associates reports with claims and
+`status_of` compares observed verdicts with expectations. The launcher in
+`scripts/crosshair_process.py` sets the executable and deadline. It uses
+`tests/checked_run.py`'s `run_within` to return the command result even for a
+non-zero exit or raise `TimeoutError` at the deadline. In tests, the
+`let_the_stub_answer` fixture in `tests/crosshair_double.py` lets the runner
+find the CmdMox double and pass its socket and timeout settings.
 
 Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
 before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,
@@ -129,6 +152,11 @@ sample. Do this when a claim, the code under it or a pinned tool changes; it is
 not a gate and no workflow runs it. A claim that fails at any size is restated
 over parts that cover exactly the same inputs, and measured again.
 
+The spread reads each selected harness once with `read_harness` before starting
+its workers. It uses the same source line numbers for every size. An unreadable
+source or a mismatch in a selected target's postcondition count means that
+target cannot qualify. Keep the checkout unchanged until the run finishes.
+
 If a run leaves a claim unconfirmed, do not raise limits or add retries. First
 record the `argv`, working directory, environment variable names, load,
 `/proc/pressure` and memory figures, then search the claim again by hand with
@@ -173,7 +201,9 @@ Some shapes do not search well. Write a claim around them.
 - A symbolic `Mode` beside a float can crash CrossHair, so harnesses name the
   mode in code.
 - A symbolic `CleanupConfig` or `FilesystemPlan` was not confirmed, so
-  harnesses build them from numbers.
+  harnesses build them from numbers. In the pressure harness each fixed pair
+  holds the entry and exit values for one mode. These four integers vary
+  independently, subject to the claim's preconditions.
 - Some claims are confirmed dependably only when split at a watermark, each
   part having one outcome. These are entry into critical, for any starting
   mode; "normal exactly when usage is below `pe`" at the start; and "normal
@@ -433,7 +463,9 @@ Tests script the ports instead of patching module attributes.
   shares `entered_directories` and the marker name with production.
   `tests/activity_trees.py` draws the trees on which the two walks are
   compared, and `tests/listing_probe.py` counts, in a child process, the
-  directories one planning sweep lists.
+  directories one planning sweep lists. The probe uses one
+  synthetic filesystem and stops at the first `filesystem_decision` start
+  event. A missing event fails the measurement.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;

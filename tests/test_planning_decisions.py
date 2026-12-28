@@ -110,6 +110,16 @@ def _hold_to_the_ages(
         assert item.deleted_paths == oldest[: len(item.deleted_paths)], targets
 
 
+def _record_decisions(planned: CleanupOutcome) -> None:
+    """Report which modes and protections the generated sweeps exercised."""
+    for item in planned.filesystems:
+        event(f"mode: {item.selected_mode.value}")
+        for reason in item.protection_reasons:
+            event(f"protected: {reason}")
+        if item.eligible:
+            event("something eligible")
+
+
 @settings(max_examples=30)
 @given(targets=_TARGETS, usage=_USAGE)
 # Eligible, recent, unknown, and tied targets, on both filesystems.
@@ -135,12 +145,7 @@ def test_a_dry_run_decides_as_the_frozen_walk_would(
 
     assert planned.filesystems == expected.filesystems, targets
     assert planned.scanned == expected.scanned == len(targets), targets
-    for item in planned.filesystems:
-        event(f"mode: {item.selected_mode.value}")
-        for reason in item.protection_reasons:
-            event(f"protected: {reason}")
-        if item.eligible:
-            event("something eligible")
+    _record_decisions(planned)
     if len({age for _owner, age in targets}) < len(targets):
         event("tied or repeated ages")
 
