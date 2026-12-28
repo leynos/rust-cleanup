@@ -20,8 +20,8 @@ Then identify the exact candidate to use for roadmap 4.2.2.
 - [x] Reviewed the proof and controls and verified the incoming refs on
   28 December. Expert challenge added the blocked marker, canonical unit,
   absent lock, readiness and pinned consumer controls below.
-- [ ] M1. Merge PR #103 and preserve launcher output and descriptor safety.
-- [ ] M2. Merge PR #125 including PR #114 and integrate refusal into both
+- [x] M1. Merge PR #103 and preserve launcher output and descriptor safety.
+- [x] M2. Merge PR #125 including PR #114 and integrate refusal into both
       strategies.
 - [ ] M3. Requalify the expanded matrix, directed cases and CLI boundaries.
 - [ ] M4. Bind installed and companion evidence and hand off to 4.2.2.
@@ -407,3 +407,16 @@ checking for a fence. The new tests hold an independent descriptor to the
 original inode and acquire it after refusal. A symlink to that same inode must
 fail. The revised lock, lifecycle and custody tests passed 56 cases before
 adding the combined busy and fenced regression.
+
+PR #136 at `787659af72f2b5a78fa18ca5f44ac13ba5fc123a` joins `c39b0fa4` and
+`75a2165f`. All eight gates passed with 3,691 passes, ten snapshots and 810
+skips. The bounded search confirmed 33 clauses. CodeScene reported no new
+warnings. The next merge carries PR #135 at
+`780f848e31d0c4af7fd23668d18955a2e1b1d294` before adding custody rows. The
+upstream guard revisions and pending counter combined cleanly. Condense the
+custom deletion comment to keep the sweep within 400 lines.
+
+The joined duplication scan also flagged two pressure fixture sequences.
+Require the failed-reread case to prove both fingerprint children and the
+output exist before invoking cleanup. Reuse the existing atime-safe check. This
+rules out a vacuous absence assertion if fixture creation changes.

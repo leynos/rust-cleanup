@@ -288,10 +288,13 @@ def _take(directory: int, opened: list[int]) -> dict[str, int]:
                 GuardResult.UNSUPPORTED, PreservationReason.GUARD_LOCK_MISSING
             )
         held[name] = descriptor
-    if _CONDITIONAL in _lock_names(directory):
-        descriptor = _lock(directory, _CONDITIONAL, opened)
-        if descriptor is not None:
-            held[_CONDITIONAL] = descriptor
+    conditional = (
+        _lock(directory, _CONDITIONAL, opened)
+        if _CONDITIONAL in _lock_names(directory)
+        else None
+    )
+    if conditional is not None:
+        held[_CONDITIONAL] = conditional
     # Only now: opening for writing can give a file on overlay a new inode.
     if not _still_leads(directory, held):
         raise _RefusedError(*_UNKNOWN)

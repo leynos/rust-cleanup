@@ -331,3 +331,25 @@ def test_atime_only_renewal_keeps_a_known_group(
     _intact(held, "a")
     assert child.stat().st_atime_ns == (NOW - DAY) * 10**9, child
     assert not _output(held, "b").exists(), held
+
+
+@pytest.mark.parametrize("mode", list(_MODES))
+def test_group_age_keeps_whole_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str
+) -> None:
+    """Require the same oldest-first plan and attempts while group choices change."""
+    for age, digits in (("1d", "27"), ("7d", "7")):
+        home = tmp_path / age
+        lab = Lab(home, capsys)
+        # The oldest target sorts last by name. Both precede every group.
+        oldest = lab.target("z", 2 * DAY)
+        later = lab.target("a", DAY)
+        retained = lab.target("retained")
+        for digit in "27":
+            make_group(retained, digit, NOW - int(digit) * DAY)
+        _check_choices(lab, mode, [_AGE, age], Choices((oldest, later), digits))
+        assert lab.leased == [oldest, later, retained], lab.leased
+        assert not oldest.exists(), oldest
+        assert not later.exists(), later
+        assert not _output(retained, "7").exists(), retained
+        assert _output(retained, "2").exists() == (age == "7d"), retained

@@ -208,6 +208,23 @@ outside Table 1, for a signpost to the artefact settings.
   command a filesystem under no pressure: on a host over the pressure threshold
   they ended with status 3.
 
+- [x] (2026-12-28) Review of pull request #108 against `f20f5404` found
+  five new CodeScene issues. On `e63da3bd` the validator for a single setting
+  could not compare the three pairs of merged watermarks. The parser's switch
+  check accepts lists of tokens, while library callers supply scalar values.
+  Extract the two checks privately, preserving the first error. Split the
+  generated switch and age inputs and combine disjoint layers without changing
+  the order of draws. The existing mode builder uses different file keys and
+  cannot encode both artefact switches.
+- [x] (2026-12-28) Before and after the refactor, 146 focused tests passed.
+  A bounded comparison found identical results and error text for 2,240 loader
+  cases, including 140 switch conflicts and 80 invalid file settings with the
+  disabling switch present. It also matched all 256 generated policies,
+  overrides, expected values and event sequences with seed 108. These
+  observations cover the sampled domain only. Both loader modules now score 10.
+  The property module returns to its base score of 9.84, with the pre-existing
+  finding in `_assemble`.
+
 ## Surprises & discoveries
 
 - Observation: `rust_cleanup/config_loading.py` was exactly 400 lines.
