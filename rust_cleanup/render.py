@@ -18,6 +18,7 @@ import typing as typ
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
+    from rust_cleanup.root_coverage import RootCoverage
     from rust_cleanup.roots import RootSelection
     from rust_cleanup.run import CleanupRun
 
@@ -237,6 +238,29 @@ def render_omission_summary(outcome: CleanupOutcome, *, verbose: bool) -> None:
         f"rust-cleanup: no target directories found in {len(outcome.roots)} "
         f"scan root(s); {outcome.omitted} candidate(s) were not treated as "
         f"build output{hint}"
+    )
+
+
+def render_root_selection(coverage: RootCoverage) -> None:
+    """Show the pre-lock scope, including withheld roots on explicit refusal."""
+    detail = (
+        f"deduplicated={coverage.deduplicated}"
+        if coverage.withheld is None
+        else f"withheld={coverage.withheld}"
+    )
+    print(
+        f"Scan roots origin={coverage.origin} requested={coverage.requested} "
+        f"effective={coverage.effective} absent={coverage.absent} "
+        f"invalid={coverage.invalid} {detail}",
+        file=sys.stderr,
+    )
+
+
+def render_root_walks(outcome: CleanupOutcome) -> None:
+    """Show observed walks, for example zero for a lone holding directory."""
+    print(
+        f"Scan roots scanned={outcome.scanned_roots} failed={outcome.failed_roots}",
+        file=sys.stderr,
     )
 
 

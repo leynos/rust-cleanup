@@ -1,6 +1,6 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: COMPLETE. Review repairs passed local gates. Rollout remains separate.
+Status: IN PROGRESS. Review repair awaits full gates and a new wheel receipt.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
@@ -113,11 +113,12 @@ HOME and all relevant XDG paths, with a unique transient unit and dry runs.
   home. A seeded two-root fallback must miss three targets. Assume the OS
   supplies the canonical paths returned at selection. These tests cannot
   exclude concurrent path substitution.
-- An effective root contributes one successful walk only when its scan
-  completes. Aggregate per-root completeness before combining inspections.
-  Inject multiple errors under one root beside a successful sibling. A
-  subtraction of error totals would undercount. Check no deletion after a
-  failed scan and no successes on lock contention.
+- An effective root contributes one successful walk only when discovery
+  enters it and its scan completes. A recognized holding root is excluded. It
+  contributes neither a success nor a failure. Aggregate per-root completeness
+  before combining inspections. Inject multiple errors under one root beside a
+  successful sibling. A subtraction of error totals would undercount. Check no
+  deletion after a failed scan and no successes on lock contention.
 - Assert bounded tokens and counters with real emitted records and focused
   snapshots. Exercise absent defaults, invalid paths, configuration and CLI
   replacement, empty selection, and the two scenarios above. Check protected
@@ -151,6 +152,11 @@ renewable marathon lease.
 - [x] 2026-12-28 01:41 UTC. Reproduced missing explicit rejection counts,
   fixed the reporting boundary and repeated both scheduled previews.
 - [x] 2026-12-28 01:43 UTC. Validated the review changes.
+- [x] 2026-12-28 02:29 UTC. Reproduced the two holding-root miscounts and
+  the strict home inspection error on `d68eda15`. Added the two-root fallback
+  control. Repaired selection and walk accounting and checked generated cases.
+- [ ] Rerun full M1 gates and installed acceptance from a clean checkpoint.
+      Record the full source commit, runtime tree, wheel digest and receipts.
 
 ## Surprises & discoveries
 
@@ -182,6 +188,77 @@ the three controlled vocabularies. Keep the correlation token subject to the
 existing regular expression. Check accepted and rejected tokens in
 `tests/test_telemetry_properties.py`, and run `cs delta origin/main HEAD` and
 `cs check` on every changed Python file.
+
+Reviews 8136563132 and 8136594156 identified a root that discovery never
+enters. The absence of errors alone cannot establish completion. Count actual
+walks alongside failures in discovery. The same value feeds telemetry and the
+human summary. Keep pre-lock selection separate so a refusal cannot imply that
+any root was walked. Split typed reason classification, presentation and
+refusal policy after the unit architecture review. Generated aliases exposed a
+second case where repeated unsafe defaults were reported as duplicates. Check
+safety before deduplication and retain the repeated-home regression.
+
+## Installed acceptance commands
+
+The previous receipt below identifies a runtime tree only. The full source
+commit for the corrected wheel is pending a fresh run. Use the following Bash
+template from a clean worktree. Set `evidence` to the absolute path of the
+leased evidence directory. Run each transient timer in isolation. Collect the
+two invocation records, root counts, target totals and unit states.
+
+```bash
+set -eu
+test -z "$(git status --porcelain)"
+git rev-parse HEAD HEAD:rust_cleanup
+case_dir=$(mktemp -d "${evidence:?}/service-XXXXXXXX")
+install="$PWD/build/${case_dir##*/}/.venv"
+wheel="$PWD/dist/rust_cleanup-0.1.0-py3-none-any.whl"
+uv build --wheel
+sha256sum "$wheel"
+uv venv --python 3.14 "$install"
+uv pip install --python "$install/bin/python" "$wheel"
+mkdir -m 700 "$case_dir"/{home,config,state,runtime}
+for root in .lody/repos Projects scratch worktrees work
+do
+    target="$case_dir/home/$root/project/target"
+    mkdir -p "$target"
+    touch "$target/CACHEDIR.TAG" "$target/build.o"
+done
+
+preview() (
+    unit="rust-cleanup-${case_dir##*/}-$1"
+    log="$case_dir/$1.err"
+    systemd-run --user --on-active=2s --timer-property=AccuracySec=100ms --collect \
+        --unit="$unit" --working-directory="$case_dir" \
+        --property="StandardOutput=file:$case_dir/$1.out" --property="StandardError=file:$log" \
+        /usr/bin/env -i PATH=/usr/bin HOME="$case_dir/home" XDG_CONFIG_HOME="$case_dir/config" \
+        XDG_STATE_HOME="$case_dir/state" XDG_RUNTIME_DIR="$case_dir/runtime" \
+        "$install/bin/rust-cleanup" --dry-run
+    trap 'systemctl --user stop "$unit.timer" "$unit.service" || true' EXIT
+    for attempt in {1..30}
+    do
+        if grep -qs '"operation": "invocation", "outcome": "completed"' "$log"
+        then
+            break
+        fi
+        sleep 1
+    done
+    grep '"operation": "invocation", "outcome": "completed"' "$log"
+    grep -E 'Scan roots|"operation": "discovery"' "$log"
+    systemctl --user stop "$unit.timer"
+    systemctl --user show -p LoadState "$unit.timer" "$unit.service"
+    trap - EXIT
+)
+preview builtin
+mkdir "$case_dir/config/rust-cleanup"
+printf '%s\n' '[scan]' 'roots = ["~/scratch", "~/work"]' > "$case_dir/config/rust-cleanup/config.toml"
+preview config
+find "$case_dir/home" -type f -print
+```
+
+Require five roots and five targets for the fallback, then two of each for the
+configuration. Check that all ten fixture files remain and both services and
+timers have unloaded. A timeout or missing record blocks qualification.
 
 ## Outcomes & retrospective
 

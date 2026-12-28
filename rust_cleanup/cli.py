@@ -18,7 +18,7 @@ import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import render
+from rust_cleanup import render, root_coverage
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
 from rust_cleanup.errors import CleanupError
@@ -115,11 +115,7 @@ def _run_cleanup(
     except (CleanupError, OSError) as error:
         _report_error(error)
         return 1
-    print(
-        f"Scan roots scanned={len(outcome.roots) - outcome.failed_roots} "
-        f"failed={outcome.failed_roots}",
-        file=sys.stderr,
-    )
+    render.render_root_walks(outcome)
     if outcome.discovery_failed:
         print(
             "Error: refusing to clean up; the directory scan was incomplete",
@@ -162,22 +158,38 @@ def _dispatch(
         The command's status for this invocation.
     """
     try:
-        return _dispatch_selection(args, events, correlation, host)
+        request = _resolve_request(args)
     except ScanRootError as error:
         _report_error(error)
-        _report_refused_roots(len(args.paths), error, events, correlation)
+        _report_selection(
+            root_coverage.refused(len(args.paths), error), events, correlation
+        )
         return 1
+    except CleanupError as error:
+        _report_error(error)
+        return 2
+    if isinstance(request, int):
+        return request
+    config, selection = request
+    _report_selection(root_coverage.selected(selection), events, correlation)
+    render.render_skipped_roots(selection, verbose=args.verbose)
+    run = CleanupRun(
+        config=config,
+        dry_run=args.dry_run,
+        correlation=correlation,
+        usage_getter=host.usage_getter,
+        active_build_detector=host.active_build_detector,
+    )
+    return _run_selected(selection, run, events, verbose=args.verbose)
 
 
-def _dispatch_selection(
-    args: CliArguments, events: EventPort, correlation: str, host: _HostPorts
-) -> int:
-    """Validate paths before configuration and run the selected command.
+def _resolve_request(args: CliArguments) -> tuple[CleanupConfig, RootSelection] | int:
+    """Resolve a sweep request, respecting trust enrolment and validation order.
 
     Returns
     -------
-    int
-        Command status. For example, an invalid configuration returns 2.
+    tuple[CleanupConfig, RootSelection] | int
+        The configuration and scope, or a terminal status such as 2 for bad TOML.
     """
     explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
     try:
@@ -194,23 +206,25 @@ def _dispatch_selection(
     config = _load_cli_config(args.config, loader_values(args.overrides))
     if config is None:
         return 2
-    selection = _select_roots(explicit, config)
-    if isinstance(selection, int):
-        return selection
-    origin = "config" if config.scan.roots is not None else "builtin"
-    _report_selection(selection, "cli" if explicit else origin, events, correlation)
-    render.render_skipped_roots(selection, verbose=args.verbose)
+    return config, select_scan_roots(
+        explicit=explicit, configured=config.scan.roots, home=default_home
+    )
+
+
+def _run_selected(
+    selection: RootSelection, run: CleanupRun, events: EventPort, *, verbose: bool
+) -> int:
+    """Require a reliable boundary before acquiring the lock.
+
+    Returns
+    -------
+    int
+        The sweep status, or 1 if a root could not be inspected.
+    """
     if selection.inspection_failed:
         _report_error("refusing to clean up; a scan root could not be inspected")
         return 1
-    run = CleanupRun(
-        config=config,
-        dry_run=args.dry_run,
-        correlation=correlation,
-        usage_getter=host.usage_getter,
-        active_build_detector=host.active_build_detector,
-    )
-    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+    return _run_cleanup(selection.roots, run, events, verbose=verbose)
 
 
 def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
@@ -257,96 +271,35 @@ def _trust_output_conflict(args: CliArguments) -> str | None:
     return None
 
 
-def _report_refused_roots(
-    requested: int, error: ScanRootError, events: EventPort, correlation: str
-) -> None:
-    """Report the first bad argument without inspecting any later arguments.
-
-    For example, one missing path among three withholds the other two.
-    """
-    absent = int(error.is_missing)
-    invalid = 1 - absent
-    events.emit(
-        "root_selection",
-        "finish",
-        correlation=correlation,
-        origin="cli",
-        outcome="failed",
-        requested_roots=requested,
-        roots=0,
-        absent_roots=absent,
-        invalid_roots=invalid,
-        withheld_roots=requested - 1,
-    )
-    print(
-        f"Scan roots origin=cli requested={requested} effective=0 "
-        f"absent={absent} invalid={invalid} withheld={requested - 1}",
-        file=sys.stderr,
-    )
-
-
 def _report_selection(
-    selection: RootSelection, origin: str, events: EventPort, correlation: str
+    coverage: root_coverage.RootCoverage, events: EventPort, correlation: str
 ) -> None:
-    """Report the selection before locking, even when inspection refused it.
+    """Report the same evidence through both adapters, even on refusal."""
+    _emit_selection(coverage, events, correlation)
+    render.render_root_selection(coverage)
 
-    For example, three aliases of one root count as two redundant entries.
-    """
-    effective = len(selection.roots)
-    skipped = len(selection.skipped)
-    absent = sum(item.reason == "missing" for item in selection.skipped)
-    redundant = sum(
-        item.reason in {"duplicate", "nested"} for item in selection.skipped
+
+def _emit_selection(
+    coverage: root_coverage.RootCoverage, events: EventPort, correlation: str
+) -> None:
+    """Emit bounded fields for one selection, for example a rejected argument."""
+    detail = (
+        {"deduplicated_roots": coverage.deduplicated}
+        if coverage.withheld is None
+        else {"withheld_roots": coverage.withheld}
     )
-    invalid = skipped - absent - redundant
     events.emit(
         "root_selection",
         "finish",
         correlation=correlation,
-        origin=origin,
-        outcome="failed" if selection.inspection_failed else "complete",
-        requested_roots=effective + skipped,
-        roots=effective,
-        absent_roots=absent,
-        invalid_roots=invalid,
-        deduplicated_roots=redundant,
+        origin=coverage.origin.value,
+        outcome="failed" if coverage.failed else "complete",
+        requested_roots=coverage.requested,
+        roots=coverage.effective,
+        absent_roots=coverage.absent,
+        invalid_roots=coverage.invalid,
+        **detail,
     )
-    print(
-        f"Scan roots origin={origin} requested={effective + skipped} "
-        f"effective={effective} "
-        f"absent={absent} invalid={invalid} deduplicated={redundant}",
-        file=sys.stderr,
-    )
-
-
-def _select_roots(
-    explicit: tuple[Path, ...],
-    config: CleanupConfig,
-) -> RootSelection | int:
-    """Select the scan roots or report the status that stops the invocation.
-
-    Selection reads ``[scan].roots`` from the already-loaded configuration. An
-    uninspectable root ends the invocation before the lock is taken or anything
-    is deleted.
-
-    Returns
-    -------
-    RootSelection | int
-        The selected roots, or the status the command must return.
-    """
-    try:
-        selection = select_scan_roots(
-            explicit=explicit,
-            configured=config.scan.roots,
-            home=default_home,
-        )
-    except CleanupError as error:
-        _report_error(error)
-        return 2
-    except (OSError, RuntimeError) as error:
-        _report_error(error)
-        return 1
-    return selection
 
 
 def main(

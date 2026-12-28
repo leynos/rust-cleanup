@@ -113,6 +113,8 @@ class DiscoveryScan:
         nothing to delete or protect, so they do not make the scan incomplete.
     causes : collections.Counter[str]
         The failures counted by class, such as ``denied``, without paths.
+    scanned_roots : int
+        Completed root walks, excluding holding directories left unentered.
     failed_roots : int
         In a combined scan, how many individual walks failed.
     """
@@ -127,6 +129,7 @@ class DiscoveryScan:
         default_factory=collections.Counter
     )
     failed_roots: int = 0
+    scanned_roots: int = 0
 
     @property
     def complete(self) -> bool:

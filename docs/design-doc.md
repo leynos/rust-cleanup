@@ -159,7 +159,11 @@ partition requested entries. An explicit rejection ends validation immediately
 and classifies just the offending entry. All other arguments are withheld from
 use and the effective count is zero. The single discovery pass counts
 incomplete roots separately from failed inspections. A root with two failures
-counts once as failed. A refused lock produces no discovery record.
+counts once as failed. A selected holding directory is left unentered without
+an inspection failure. It contributes to neither walk count. A refused lock
+produces no discovery record. Classify each built-in alias to home or an
+ancestor as unsafe before deduplication. If the strict home check fails,
+withhold all usable defaults and refuse the sweep.
 
 Discovery considers directories named `target` and directories containing
 `.rustc_info.json`. It does not treat every marked cache as Rust output. A

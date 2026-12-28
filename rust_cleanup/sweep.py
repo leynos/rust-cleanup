@@ -257,10 +257,8 @@ class _CleanupSweep:
             scan.targets, self.roots, self.identity_getter, warn=self.warn
         )
         # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        # records, so keep it separate from resolution.
         self.enrolment.enrol_targets(targets, exempt)
-        unidentified = len(unresolved)
         try:
             # Before planning, so usage is read with that space already freed.
             self.leftovers = sweep_leftovers(
@@ -282,6 +280,7 @@ class _CleanupSweep:
                 unresolved_pressure=any(not item.exit_reached for item in diagnostics),
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
+                scanned_roots=scan.scanned_roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
             )
@@ -297,7 +296,7 @@ class _CleanupSweep:
             scanned=outcome.scanned,
             deleted=outcome.deleted,
             filesystems=len(diagnostics),
-            unidentified=unidentified,
+            unidentified=len(unresolved),
             omitted=outcome.omitted,
             roots=len(self.roots),
             correlation=self.correlation,
