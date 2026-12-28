@@ -1,9 +1,4 @@
-"""Pressure-aware orchestration of one cleanup sweep.
-
-Discover candidates once, plan per filesystem and reclaim in order.
-This entry point supplies adapters for the pure pressure policy, planning
-and reclamation. Callers render the returned `CleanupOutcome`.
-"""
+"""Discover once, plan per filesystem and reclaim under the selected policy."""
 
 import functools
 import typing as typ
@@ -137,6 +132,10 @@ class _CleanupSweep:
         self.activity_getter: ActivityGetter = (
             run.activity_getter or discovery.newest_mtime
         )
+        self._adopt_removal(run)
+
+    def _adopt_removal(self, run: CleanupRun) -> None:
+        """Keep injected deletion limits together with their fallback policy."""
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
             if run.delete_directory is not None
@@ -147,7 +146,6 @@ class _CleanupSweep:
         unset = delete_leftover if run.delete_directory is None else None
         given = run.delete_leftover
         self.delete_leftover = unset if given is None else given
-        # The default checker reads the provenance store, which is known later.
         self.fallback_checker: FallbackChecker | None = run.fallback
         self.mount_check = run.mount_check or mount_reason
 
@@ -162,10 +160,7 @@ class _CleanupSweep:
         self._adopt_state_siblings(run)
 
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
-        """Adopt the ports that live beside the persisted mode state.
-
-        The provenance store and receipt sink follow an injected state store.
-        """
+        """Keep provenance and receipts beside the injected state store."""
         state_directory = self.store.path.parent
         # Targets whose fingerprint records the fallback read normally.
         self.normal_reads: list[Path] = []
@@ -216,6 +211,10 @@ class _CleanupSweep:
         )
         self.groups: group_execution.GroupExecution | None = None
         self.preview = PreviewPlanner(self.planner, run, self.normal_reads)
+        self._build_reclaimer(run, base_accepted)
+
+    def _build_reclaimer(self, run: CleanupRun, base_accepted: frozenset[Path]) -> None:
+        """Use the planner's lock probe and the same lease registry for mutation."""
         self.reclaimer = Reclaimer(
             dry_run=run.dry_run,
             store=self.store,
@@ -245,9 +244,7 @@ class _CleanupSweep:
     def execute(self) -> CleanupOutcome:
         """Discover all candidates and process each backing filesystem.
 
-        An incomplete scan ends the sweep before anything is deleted or
-        persisted: a target list the sweep cannot trust must not drive
-        destructive or durable steps.
+        An incomplete scan ends the sweep before deletion or persistence.
 
         Returns
         -------
@@ -278,9 +275,7 @@ class _CleanupSweep:
         )
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
-        # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        # Publish provenance explicitly before planning verified targets.
         self.enrolment.enrol_targets(targets, exempt)
         unidentified = len(unresolved)
         try:
@@ -334,6 +329,20 @@ class _CleanupSweep:
             for key in sorted(grouped, key=filesystem_sort_key)
         ]
 
+    def _reclaim_with_receipts(self, plan: FilesystemPlan) -> None:
+        """Record the stopped prefix even when reclamation is interrupted."""
+        try:
+            self.reclaimer.reclaim(plan)
+            group_execution.execute_groups(self.groups, plan)
+        finally:
+            # Reclaimer decisions are written live; this covers dry-run and stops.
+            record_receipts(
+                self.receipts,
+                plan.diagnostics,
+                sweep_id=self.correlation,
+                dry_run=self.run.dry_run,
+            )
+
     def _process_filesystem(self, plan: FilesystemPlan) -> FilesystemDiagnostics:
         """Apply the selected policy, reclaim candidates, then persist the chosen mode.
 
@@ -351,17 +360,7 @@ class _CleanupSweep:
             dry_run=self.run.dry_run,
             correlation=self.correlation,
         )
-        try:
-            self.reclaimer.reclaim(plan)
-            group_execution.execute_groups(self.groups, plan)
-        finally:
-            # Reclaimer decisions are written live; this covers dry-run and stops.
-            record_receipts(
-                self.receipts,
-                plan.diagnostics,
-                sweep_id=self.correlation,
-                dry_run=self.run.dry_run,
-            )
+        self._reclaim_with_receipts(plan)
         self.reclaimer.record_outcome(plan)
         self.reclaimer.persist_mode(plan)
         emit_diagnostics(plan.diagnostics, dry_run=self.run.dry_run)

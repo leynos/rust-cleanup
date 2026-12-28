@@ -44,6 +44,17 @@ tests in the affected module then passed with two workers. The serial run
 independently checked exact membership and event counts.
 
 These results exercise disposable fixtures and injected histories. See the
-[installed Cargo plan](../execplans/marathon-3-2-3.md) for the separate command
-boundary. Repeat the matrix when integrating custody fences, before qualifying
-concurrent writers. The finite checks cannot establish universal race freedom.
+[installed Cargo receipt](installed-cargo-2026-12-28.md) for the separate
+command boundary. Repeat the matrix when integrating custody fences, before
+qualifying concurrent writers. The finite checks cannot establish universal
+race freedom.
+
+## Replay after the guard changes
+
+The [second receipt](combined-matrix-guards-2026-12-28.json) covers the staged
+merge with `95252b23` after the updated removal, guard, policy and persistence
+checks reached the suite. The runtime tree changed to
+`b9b2ead000c934319c0c8d8708e4e101bae50edc`. All 29 controls and 142 cases
+passed again. The node manifest, pair classifications and per-pair witness
+digests matched the first run. No custody states are included in either
+denominator.

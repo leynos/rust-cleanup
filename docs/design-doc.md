@@ -523,10 +523,11 @@ state roots. All scheduled and manual invocations must use consistent
 configuration, state, and runtime environments to share a lock. A missing file,
 even one named by `--config`, uses defaults. Unknown TOML keys and invalid
 values fail validation before deletion. `config_loading` reads the file and
-decides precedence between sources. `config_values` gives the checks that
-settings share; `artefact_config` checks artefact ages with them, and
-`scan_config` checks scan roots. An integer too long to read is a configuration
-error, exit status 2.[^cli]
+decides precedence between sources. `config_values` checks table shape and
+unknown keys. In `artefact_config`, `age_in_days` checks the day syntax and uses
+`config.parse_duration` for the duration bound. The `scan_config` module
+checks scan roots. An integer too long to read is a configuration error, exit
+status 2.[^cli]
 
 ### 7.3 Reporting and telemetry
 
@@ -1600,6 +1601,12 @@ feature, package dependency, or production configuration change.
 The [interaction receipt](design/combined-matrix-2026-12-28.md) separates
 prepared inputs from witnessed execution. Preserve this distinction when adding
 a refusal or a new custody state.
+
+The [installed recovery record](design/installed-cargo-2026-12-28.md) covers
+normal-mode cleanup and ordinary Cargo recovery on one measured mount. It
+distinguishes the 1.99.1 legacy layout from 1.100.1 per-unit output. This
+evidence does not qualify concurrent writers or justify removing build script
+run units.
 
 The [JSON contract cases](design/combined-sweep-cases.json) fix TTL limit
 rules, exact age boundaries, name parsing, descendant suppression, and recovery

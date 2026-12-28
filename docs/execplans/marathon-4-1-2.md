@@ -276,8 +276,8 @@ remains --no-artefacts or enabled = false. It restores no files.
 - [x] Review the planning checkpoint against the functional base.
 - [x] Reconcile #132 at `c3f3e2098b132bbde308619e58599fc467bfa2a0`.
 - [x] M1. Record execution, CLI, TTL and defect-control evidence.
-- [ ] M2. Record mode, state, isolation, generated and gate evidence.
-- [ ] Record PR base, exact head, reviews and next eligible 4.2.1 join.
+- [x] M2. Record mode, state, isolation, generated and gate evidence.
+- [x] Record PR base, assessed head, review and next eligible 4.2.1 join.
 
 The main risk is confusing changes in selection with changes in day policy. The
 independent retained witness and explicit crossing case separate these. A
@@ -299,4 +299,81 @@ fresh interpreter on disposable fixtures.
 The 18 day and age rows include independent activity and an owned per-unit
 output directory. Two logical identities shared a real device. The measurements
 were scripted. Neither a separate physical mount nor a Cargo rebuild is
-claimed. Ordinary gates and hosted review remain open.
+claimed. The following checkpoints supersede the initial gate status.
+
+### Integrated check and review of PR #133
+
+The first implementation at `74ba10cbc888e786e94d95a1902c50fd2f4903f3` passed
+the eight ordinary targets listed above from `make fmt` through `make nixie`.
+Two workers passed 3,319 tests and nine snapshots in 155.25 seconds. The 772
+skips included separate host lanes. The audit found no known vulnerabilities in
+audited packages and skipped the local project. The committed CodeScene delta
+against the predecessor reported no issues.
+
+The [assessment of PR #133][assessment] reviewed
+`6771959c0bc35c8204c552c623cb04e70b936d8f` on #132 at
+`846b2f8a18201b17c6e2459b840246800649bb88`. Both hosted checks,
+`act-validation` and `lint-test`, succeeded at that head. The runtime tree
+remained `b335ba3eb5465cf294fda424025bd3b53df2c7cb`. The review identified
+three missing witnesses and the stale hand-off. The witnesses now exercise the
+following cases.
+
+- In every mode, changing only the day limit from 1d to 7d changes the
+  retained group population. Both twins require the same two whole paths in age
+  order against each private root. Their names sort in the opposite order. Both
+  whole lease requests and deletions precede the retained unit.
+- Each of six source outcomes in both mount orders uses one identical
+  sibling expectation. At 97 the first group completes. At 90 the second still
+  runs. At 89 the third stays intact. Compare ordered hashes and eight relative
+  member paths, physical effects, the recovery reason, saved mode, one outer
+  lease and the critical deletion stage's five counters. The source never
+  selects critical, so the mode identifies the sibling event.
+- Start with only the unrelated key, select pressure at 82, complete a group
+  and lose the reread. Require status 3 and the same exact key set and file
+  permissions after saving. This case runs independently of generated draws.
+
+Run the four mixed suites and shipped-contract checks serially on fresh private
+trees. The review controls change one in-memory binding per pytest process.
+Reverse the frozen whole candidates only at 7d, reverse confirmed members on
+the sibling, inflate its member count by one, or write a missing mode after a
+failed reread. Each fails its corresponding assertion. The old fixed-age and
+sibling assertions admitted the first three defects.
+
+The review repair keeps the existing generated domains. The TTL property uses
+twelve examples and two explicit boundaries. The history property uses twelve
+examples of up to four invocations, plus one directed four-turn example. Each
+volume contributes at most one whole candidate and one group per turn. Neither
+property uses real disk pressure.
+
+With `UV_PYTHON=3.14`, `make verify-contracts` exited 0 in 132.17 seconds with
+89,648 KiB peak resident memory. CrossHair 0.0.118 on CPython 3.14.10 with Z3
+5.5.0.0 confirmed 33 required conditions, refuted the seeded error at 80 and
+reported the impossible precondition as unmet. The limits were 60 CPU seconds
+per condition, 30 per path and 600 wall seconds per module within 1,500 seconds
+overall. These checks concern the bounded predicates.
+
+The reviewed test blobs are `ede109e329126982f4ce947676a130c54b4534d4` for TTLs
+and `97c9dafc090789fc1b34a15c3ef645070310a1ac` for state. The following command
+passed 92 cases, exit 0, in 23.39 seconds overall with 74,940 KiB peak resident
+memory. Use a fresh private base for each run.
+
+```sh
+.venv/bin/python -m pytest -n0 --basetemp "$base" -q --tb=short \
+  tests/test_mixed_{ttl,pressure_state,histories,policy}.py \
+  tests/test_verify_contracts_shipped.py
+```
+
+The repair repeated the ordinary commands with `UV_PYTHON=3.14` and two pytest
+workers. Formatting, type checking, linting, testing and auditing exited 0. The
+test gate passed 3,323 cases and nine snapshots, with 772 skips. Its elapsed
+time was 127.70 seconds and peak resident memory was 150,892 KiB as measured by
+GNU time. The private test base was removed after both workers stopped. The
+same audit exclusion applied. `cs delta --staged` found no issues. After
+recording these results, `make fmt`, `make check-fmt`, `make markdownlint`
+(including spelling) and `make nixie` all exited 0.
+
+The next integration point is 4.2.1 with 3.2.3. Check the new PR head and its
+hosted checks before merging. This verification does not qualify an installed
+command, concurrent Cargo or deployment.
+
+[assessment]: https://github.com/leynos/rust-cleanup/pull/133#issuecomment-8140182237
