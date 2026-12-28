@@ -8,12 +8,16 @@
     "Whole deletion holds the real outer lease and independently acquires it afterwards.",
     "Original cancellation object escapes before or after the real unlink; post-effect interruption remains uncertain.",
     "Unavailable post-unlink metadata cannot supply positive file or group confirmation.",
-    "Audit and substitution fixtures independently check profile and outer-lease release in finally."
+    "Audit and substitution fixtures independently check profile and outer-lease release in finally.",
+    "A false whole-deletion result cannot confirm an already absent name.",
+    "Matching-inode pre-call symlink and dangling post-call replacement are refused by no-follow observations.",
+    "Generated terminal histories use an independent accepted-key set; generated physical prefixes require full cardinality.",
+    "Actual whole removal retains independent reacquisition in finally; observation interruption preserves the original object and no completion timing. Moving the probe out of finally fails its named control."
   ],
   "focused": {
-    "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_reclamation_effects.py tests/test_reclamation_delivery.py tests/test_effect_audit.py",
-    "log_sha256": "a889b57be582798387b327e12b2fab09a799b254f424f1841488e3f17fb53073",
-    "passed": 32
+    "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_reclamation_effects.py tests/test_reclamation_delivery.py tests/test_effect_audit.py tests/test_reclamation_link_controls.py tests/test_reclamation_delivery_properties.py",
+    "log_sha256": "5957df6cfd7ee6526899d725c4abf4907a3ed41848536844fd2349e897bbf35a",
+    "passed": 38
   },
   "full_local": {
     "gates": [
@@ -26,11 +30,43 @@
       "markdownlint",
       "nixie"
     ],
-    "passed": 3883,
+    "passed": 3889,
     "skipped": 810,
     "snapshots": 11,
-    "test_log_sha256": "0725e39fd72a2f9f86647c250394b6c98e96ced4081ab3012f25b0231f212bc1"
+    "test_log_sha256": "1e39e3665ac22b2563d4c4c2e02a31e28c85b49bfc8e87c0d0ad5a0467e17e4e"
   },
+  "guard_mutations": [
+    {
+      "control": "whole-result",
+      "exit": 1,
+      "log_sha256": "c08eb4d55ea9fe84bea3ac7d5dd0ddbb4ffb91b4239cef30194d87d9467cda3c"
+    },
+    {
+      "control": "before-follow",
+      "exit": 1,
+      "log_sha256": "63e14051aad08c5d92942e60c58bb86e378a12e2717cbf89c7b343d868ed1427"
+    },
+    {
+      "control": "after-follow",
+      "exit": 1,
+      "log_sha256": "89804480e7948ccdcf6f37cfa6a9972afb78cd0f577d2722f63f9ff84c6d6ac0"
+    },
+    {
+      "control": "duplicate-guard",
+      "exit": 1,
+      "log_sha256": "cc77ecf674ccd0ccd2443c7f0bf848432b85dc541fd469f3eddc23314a3a52ba"
+    },
+    {
+      "control": "terminal-bound",
+      "exit": 1,
+      "log_sha256": "910e93e7ad1469bb98c254a7a3952d44d1472d4942605ad11737ce794aa46272"
+    },
+    {
+      "control": "full-cardinality",
+      "exit": 1,
+      "log_sha256": "bafd4dc6432d257dbb56829ae21c4f2138b8ca0ea541e86fe3f76b52d4a8fc82"
+    }
+  ],
   "limits": [
     "Test-only directed and generated disposable fixtures, not native Cargo or installed-command qualification.",
     "Complete cardinality is the frozen group entry count, independently checked against the handwritten fixture order.",
@@ -62,13 +98,55 @@
     "snapshots": 11,
     "test_log_sha256": "96435798776c1e0a71de134151ddf2feb9640acd690180704eff02154f5bcde1"
   },
+  "previous_guard_release_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "1d079f0dbb171af8f3a295c02bd2471bcf641fa2",
+    "passed": 3883,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "0725e39fd72a2f9f86647c250394b6c98e96ced4081ab3012f25b0231f212bc1"
+  },
+  "previous_history_full_local": {
+    "documentation_repair": "Source gates pass. Initial Markdown rejected a blank splitting the property table; documentation-only correction passed fmt/check-fmt/Markdown-spelling/Nixie. Source identity matches the gated Git tree. A stale pre-format digest for test_reclamation_effects.py was corrected against these same gated bytes.",
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "69f8c62962db3876ad638a1e9291ec979a2daae7",
+    "passed": 3888,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "584193a2937a6430b272c88efd80ffbd6d650d326164a3752bc83fcfcd14e44f"
+  },
   "reference": "1fd68e5b0f1f2d9688846eea5cd9d8b2be578773",
   "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
   "source_sha256": {
-    "tests/audit_effect_probe.py": "5be2779e6624522b7bf4098a358a67ae11f9d05be9a75c714651ed414a13de01",
+    "tests/audit_effect_probe.py": "fc1f86f6706e5e4c3d5041e6078a40b031df40b36e80050e653393c9c85a2140",
     "tests/reclamation_effects.py": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
-    "tests/test_effect_audit.py": "9827703e081d4aa40c7cbcb200ff1c448bd79113cdd246091abc6328920ac809",
-    "tests/test_reclamation_delivery.py": "d7ff7872538b8da2086e45703084296dec2f87652df57193eefef2ad510cdd4f",
-    "tests/test_reclamation_effects.py": "39bb69d783070d36a3548d762f78bfabf838ae284218a16caa9ff7c021f27d17"
+    "tests/test_effect_audit.py": "c6beee2c50d99507e55c43126104d0c554fa5fca38d47826b71068d4b7f8ee94",
+    "tests/test_reclamation_delivery.py": "0ff0f90ba0f3f7e7970ec96f406d4b95e2c115123f2dce3f730320ec4b6fbfa2",
+    "tests/test_reclamation_delivery_properties.py": "b2b9c74abe4fd17dccf0811095ee6b154e4376d23e3ba92b2820737106845486",
+    "tests/test_reclamation_effects.py": "7bd4beb460f8e277a34a5cde6f096edae9b7a35b22d4ac0aec3d60aa74e73f5b",
+    "tests/test_reclamation_link_controls.py": "a6484e686fcf6c666c886299512a77c6b041f1d20480a31fa9084ae999dadaec"
+  },
+  "whole_finally_control": {
+    "exit": 1,
+    "log_sha256": "c9a1148eb15b7b1f4842088e92e8469f3b52bd8bde9f17eb9b1e6b94d0beabe0",
+    "mutation": "Move independent reacquisition out of finally; actual observation interruption skips it."
   }
 }

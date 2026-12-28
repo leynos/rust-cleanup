@@ -1751,7 +1751,14 @@ universal filesystem race freedom or qualify a managed Cargo admission path.
 
 The [observer repair receipt](design/confirmed-effect-observer-2026-12-28.json)
 records source identities and the failing-reference controls. Its child-only
-audit probe uses a real kernel refusal, separately from pre-call Python faults.
+`tests/audit_effect_probe.py` uses a real kernel refusal, separately from
+pre-call Python faults.
+
+The effect tests share `test_reclamation_effects.held_first_output` for direct
+name-substitution controls. It composes the existing real outer lease, profile
+guard and relisting helper, opens the handwritten first output's parent and
+independently checks release in finally. Its scope is these test fixtures;
+production and ordinary full-group attempts continue using their existing ports.
 
 ### Source phase-observer qualification
 
@@ -1769,3 +1776,16 @@ has its own target-construction port. Its explicit three-line age setup matches
 those distinct fixture boundaries visible. This is no runtime port or public
 telemetry surface. Whole-check phases, native Cargo, actual process lifetime
 and host compiler admission remain separately qualified obligations.
+
+The quiet phase control keeps only a direct fresh synthetic-process adapter and
+independent audit hook; it bypasses measurement wrappers. An observer-only
+extra traversal must fail the independent comparison. The directed report binds
+normalized target/profile/layout/hash keys to outcomes and separate factory,
+scan, audit and entry counts. Both groups have equal planned last-use evidence.
+Child reports expose their effective private basetemp and inherited pytest
+options; removed-isolation controls stay inside owned fallback roots.
+
+The private reader factory and keyed-count assertion split existing observer
+construction from its expected fixture table. Their reuse is confined to these
+source qualification tests. Generated nested, event-bound and path-bound
+histories qualify bookkeeping only; real removal remains in the child witness.

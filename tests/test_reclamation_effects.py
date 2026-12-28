@@ -1,10 +1,17 @@
-"""Real disposable removals qualify the timing observer's positive controls."""
+"""Qualify reclamation_effects against real disposable removal controls.
 
+Shared fixtures drive the production guard and remover, compare the physical
+survivor tree and require independent guard release. Delivery and audit tests
+reuse these fixtures; no native Cargo or measured-byte claim follows.
+"""
+
+import contextlib
 import dataclasses
 import itertools
 import os
 import typing as typ
 from pathlib import PurePosixPath
+from unittest import mock
 
 import pytest
 import relisting_support as planning
@@ -23,9 +30,10 @@ from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.removal import delete_directory
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
-    from rust_cleanup.artefact_contracts import ArtefactGroup
+    from rust_cleanup.artefact_contracts import ArtefactGroup, Member
 
 
 def _group(root: Path, layout: GroupLayout) -> ArtefactGroup:
@@ -189,7 +197,12 @@ def test_no_op_return_and_completion_record_cannot_qualify(
         effects.require_consistent()
 
 
-def test_whole_completion_needs_the_real_name_to_disappear(tmp_path: Path) -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_whole_completion_needs_the_real_name_to_disappear(
+    tmp_path: Path,
+    *,
+    interrupted: bool,
+) -> None:
     """A false success is rejected before the actual deletion positive control."""
     target = tmp_path / "target"
     target.mkdir()
@@ -201,21 +214,40 @@ def test_whole_completion_needs_the_real_name_to_disappear(tmp_path: Path) -> No
     )
     with pytest.raises(ValueError, match="uncertain reclamation"):
         false.require_consistent()
-    actual = Effects(limit=2)
+    error = KeyboardInterrupt("owned whole observation interruption")
+    actual = Effects(
+        limit=2, clock=mock.Mock(side_effect=[0, error if interrupted else 1])
+    )
     registry = LeaseRegistry(tmp_path / "leases")
     status, lease = registry.try_exclusive(target)
     assert status is LeaseStatus.ACQUIRED, status
     assert lease is not None, status
-    with lease:
-        actual.whole(target, succeeded=delete_directory(target))
-    status, again = registry.try_exclusive(target)
-    assert status is LeaseStatus.ACQUIRED, status
-    assert again is not None, status
-    again.release()
-    assert not target.exists(), "the positive control must physically remove the target"
-    assert actual.first_whole is not None, (
-        "a real completed whole removal must supply its time"
+    reacquired = False
+    expectation = (
+        pytest.raises(KeyboardInterrupt) if interrupted else contextlib.nullcontext()
     )
+    with expectation as caught:
+        try:
+            with lease:
+                actual.whole(target, succeeded=delete_directory(target))
+        finally:
+            status, again = registry.try_exclusive(target)
+            assert status is LeaseStatus.ACQUIRED, status
+            assert again is not None, status
+            again.release()
+            reacquired = True
+    assert reacquired, "independent reacquisition was skipped after interruption"
+    assert not target.exists(), "the positive control must physically remove the target"
+    if interrupted:
+        assert caught is not None, "the original observation interruption was lost"
+        assert caught.value is error, (
+            "independent cleanup replaced the original exception"
+        )
+        assert actual.first_whole is None, "interrupted observation supplied completion"
+    else:
+        assert actual.first_whole is not None, (
+            "a real completed whole removal must supply its time"
+        )
     actual.require_consistent()
 
 
@@ -248,39 +280,62 @@ def test_terminal_only_and_cross_identity_records_do_not_supply_completion(
         effects.require_consistent()
 
 
-@pytest.mark.parametrize("replacement", [False, True])
-def test_prior_absence_or_replacement_cannot_be_attributed_to_this_remover(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, replacement: bool
-) -> None:
-    """The expected inode must still occupy its name before the observed call."""
-    group = _group(tmp_path, GroupLayout.LEGACY)
-    effects = Effects(limit=len(_everything(group.target)))
-    monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
-    status, lease = LeaseRegistry(tmp_path / "leases").try_exclusive(group.target)
+@contextlib.contextmanager
+def held_first_output(
+    group: ArtefactGroup,
+    home: Path,
+) -> cabc.Generator[tuple[int, Path, Member]]:
+    """Share real fixture admission and the first handwritten output boundary.
+
+    Yields
+    ------
+    tuple[int, Path, Member]
+        Held parent, owned output name and its original manifest identity.
+    """
+    status, lease = LeaseRegistry(home / "leases").try_exclusive(group.target)
     assert status is LeaseStatus.ACQUIRED, status
     assert lease is not None, status
     try:
         with lease, planning.guarded(group) as held:
             listing = group_relisting.relist(held, group, frozenset())
             member = next(
-                m
-                for m in listing.members
-                if m.relative_path == ORDER[GroupLayout.LEGACY][0]
+                (
+                    m
+                    for m in listing.members
+                    if m.relative_path == ORDER[group.layout][0]
+                ),
+                None,
             )
+            assert member is not None, "the handwritten first output is missing"
             path = group.target / member.relative_path
-            original = path.with_name(path.name + ".old")
-            path.rename(original)
-            if replacement:
-                path.write_bytes(b"replacement")
             parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
-                with effects.group(group):
-                    effects.watch(monkeypatch)
-                    group_removal._take(os.unlink, (parent, path.name), member, [])
+                yield parent, path, member
             finally:
                 os.close(parent)
     finally:
-        released_guards(tmp_path, group.target)
+        released_guards(home, group.target)
+
+
+@pytest.mark.parametrize("replacement", ["absent", "file", "link"])
+def test_prior_absence_or_replacement_cannot_be_attributed_to_this_remover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replacement: str
+) -> None:
+    """The expected inode must still occupy its name before the observed call."""
+    group = _group(tmp_path, GroupLayout.LEGACY)
+    effects = Effects(limit=len(_everything(group.target)))
+    monkeypatch.setattr(group_removal, "_take", lambda *_args: None)
+    with held_first_output(group, tmp_path) as (parent, path, member):
+        original = path.with_name(path.name + ".old")
+        path.rename(original)
+        match replacement:
+            case "file":
+                path.write_bytes(b"replacement")
+            case "link":
+                path.symlink_to(original.name)
+        with effects.group(group):
+            effects.watch(monkeypatch)
+            group_removal._take(os.unlink, (parent, path.name), member, [])
     assert original.read_bytes() == b"x", "the prior inode must survive"
     assert effects.first_file is None, (
         "prior absence or replacement cannot supply unlink timing"

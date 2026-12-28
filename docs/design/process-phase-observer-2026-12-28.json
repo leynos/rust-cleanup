@@ -1,6 +1,10 @@
 {
-  "focused_log_sha256": "974cd28d2b8bb14d81ad8b2a8f94286300b37b028dfb911eafeaae3edac28149",
-  "focused_tests": 20,
+  "focused": {
+    "command": "uv run --frozen --python 3.14 pytest -q -n 0 tests/test_phase_observer.py tests/test_phase_observer_properties.py tests/test_verify_contracts_shipped.py::test_the_inventory_lists_every_generated_property",
+    "inventory_checks": 1,
+    "log_sha256": "07788bd2ee626b438241a3f2e41a1f6e8aa8b1c5c6ceaa4e5b4c86ddaafcff2e",
+    "observer_cases": 29
+  },
   "full_local": {
     "gates": [
       "fmt",
@@ -12,18 +16,57 @@
       "markdownlint",
       "nixie"
     ],
-    "passed": 3903,
+    "passed": 3918,
     "skipped": 810,
     "snapshots": 11,
-    "test_log_sha256": "06056ab0ad89333379ada5d662e2e2dddddcc3420fc4e488804b4be2c19a1e0a"
+    "test_log_sha256": "1bd5cc1195b575a7f6c494de0fe049e1b07fe08cfc1be129e4bdc1dd855d79a0"
   },
+  "independent_quiet": "Direct fresh synthetic-source snapshot with unwrapped KERNEL reader; independent audit retained, inventory/attempt/measurement wrappers bypassed.",
   "limits": [
     "Source-only synthetic process tables and injected mount classification; no native Cargo or actual process-lifetime witness.",
     "Ordinary inventory calls, root-listing audit intent, successful underlying detector scans and entry reads are distinct measurements.",
     "Quiet observation compares independent listing series on equivalent fresh fixtures; no throughput or memory comparison is claimed.",
     "Whole-target recheck attribution and real managed compiler admission are unqualified.",
-    "The failed first xdist run was invalidated by inherited parent basetemp and provides no qualification.",
-    "The joined candidate must pass its own full gates and exact-candidate assessments before readiness."
+    "The failed first xdist run was invalidated by inherited parent basetemp and provides no qualification."
+  ],
+  "negative_control_scope": "Six targeted mutants were rejected before private reader/keyed-table factoring; focused source tests and final gates are repeated after the stable parent join. All mutated bytes were restored. Parent/default cleanup stays inside separately owned temporary roots.",
+  "negative_controls": [
+    {
+      "control": "inherited-env",
+      "exit": 1,
+      "log_sha256": "e225127add098a93840ec10978002f2796d1df93533ff7501b13ddf5de20c7ec",
+      "required_message": "inherited pytest options leaked"
+    },
+    {
+      "control": "private-base",
+      "exit": 1,
+      "log_sha256": "f97389fb642871c251863317f6349c3a051acc3a6ded1e9c42dd9fbd1cb3276f",
+      "required_message": "child basetemp changed"
+    },
+    {
+      "control": "observer-walk",
+      "exit": 1,
+      "log_sha256": "01a9e867805d691e077937643e553a91c01362764f88e169d52baad06c4a1e16",
+      "required_message": "observation added a traversal"
+    },
+    {
+      "control": "phase-restore",
+      "exit": 1,
+      "log_sha256": "71c89b66cecf2a854e8be416fac4cc9ae4bdeb4c39a5f40a0d9658a48645477b",
+      "required_message": "phase failed to restore"
+    },
+    {
+      "control": "event-bound",
+      "exit": 1,
+      "log_sha256": "973bd0538919befdc6dba29aacf30c3b0dad05c267df8fe087db86332e1b211f",
+      "required_message": "DID NOT RAISE"
+    },
+    {
+      "control": "path-bound",
+      "exit": 1,
+      "log_sha256": "8c684e4df4c98bf6d826ccfa9ef6bcd505b461b9afe692e072f7841a72c17e4d",
+      "required_message": "DID NOT RAISE"
+    }
   ],
   "parent_temp_regression": {
     "correction": "Filter inherited pytest controls and require a fresh child-specific basetemp; retain the parent sentinel identity and bytes.",
@@ -31,6 +74,27 @@
     "log_sha256": "f599c80537c2b0b57636d26e80b4d945102bd5c65f5a2b94554ed1e59fe62587"
   },
   "phase_audit": "Independent actual audit events are attributed by opening/group/inventory phase and full group identity; drop-audit keeps aggregate events while its attribution assertion rejects the row.",
+  "previous_full_local": {
+    "gates": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "head": "c59e27375a7ed8a0bb13d9d0f8da30047d72226f",
+    "passed": 3903,
+    "skipped": 810,
+    "snapshots": 11,
+    "test_log_sha256": "06056ab0ad89333379ada5d662e2e2dddddcc3420fc4e488804b4be2c19a1e0a"
+  },
+  "prior_focused": {
+    "cases": 20,
+    "log_sha256": "974cd28d2b8bb14d81ad8b2a8f94286300b37b028dfb911eafeaae3edac28149"
+  },
   "prior_full_local": {
     "gates": [
       "fmt",
@@ -53,6 +117,7 @@
       "mode": "observe",
       "observations": {
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -63,12 +128,66 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-observe.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1,
@@ -88,6 +207,10 @@
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -128,38 +251,57 @@
       "mode": "quiet",
       "observations": {
         "cancelled": false,
+        "factories": 0,
         "first_removed": true,
         "first_unchanged": false,
-        "group_entry_reads": [
-          0,
-          0
-        ],
-        "group_snapshots": [
-          0,
-          0
-        ],
-        "guards_released": true,
+        "group_entry_reads": [],
+        "group_snapshots": [],
+        "groups": [],
+        "harness": {
+          "basetemp": "<qualification>/legacy-quiet.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {},
+        "last_removed": false,
         "last_unchanged": true,
-        "placement": {
-          "group_process": [
-            1,
-            1
-          ],
-          "group_targets": [
-            25,
-            4
-          ],
-          "inventory_targets": {
-            "first/target": 10,
-            "last/target": 10
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
           },
-          "opening_process": 1
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
+        "placement": {
+          "group_process": [],
+          "group_targets": [],
+          "inventory_targets": {},
+          "opening_process": 3
         },
         "process_listings": 3,
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 0,
         "states": [
@@ -197,10 +339,146 @@
     },
     {
       "layout": "legacy",
+      "mode": "extra-walk",
+      "observations": {
+        "acceptance_rejected": true,
+        "cancelled": false,
+        "factories": 3,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          4
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-extra-walk.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_removed": false,
+        "last_unchanged": true,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
+        "placement": {
+          "group_process": [
+            1,
+            1
+          ],
+          "group_targets": [
+            25,
+            4
+          ],
+          "inventory_targets": {
+            "first/target": 20,
+            "last/target": 10
+          },
+          "opening_process": 1
+        },
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 6,
+          "first/target/debug": 11,
+          "first/target/debug/.fingerprint": 5,
+          "first/target/debug/.fingerprint/p-0123456789abcdef": 3,
+          "first/target/debug/build": 5,
+          "first/target/debug/build/p-0123456789abcdef": 3,
+          "first/target/debug/build/p-0123456789abcdef/out": 3,
+          "first/target/debug/build/p-0123456789abcdef/out/deep": 3,
+          "first/target/debug/deps": 5,
+          "first/target/debug/native": 5,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/.fingerprint": 1,
+          "last/target/debug/.fingerprint/p-0123456789abcdef": 1,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p-0123456789abcdef": 1,
+          "last/target/debug/build/p-0123456789abcdef/out": 1,
+          "last/target/debug/build/p-0123456789abcdef/out/deep": 1,
+          "last/target/debug/deps": 1,
+          "last/target/debug/native": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "legacy",
       "mode": "cached",
       "observations": {
         "acceptance_rejected": true,
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -211,12 +489,66 @@
           0,
           0
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 0
+          },
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 0
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-cached.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": true,
         "last_unchanged": false,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          }
+        ],
         "placement": {
           "group_process": [
             0,
@@ -236,6 +568,10 @@
         "reasons": [
           null,
           null
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 1,
         "states": [
@@ -277,6 +613,7 @@
       "observations": {
         "acceptance_rejected": true,
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -287,9 +624,63 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-drop.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {},
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1,
@@ -309,6 +700,10 @@
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -350,6 +745,7 @@
       "observations": {
         "acceptance_rejected": true,
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -360,12 +756,66 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-drop-audit.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             0,
@@ -385,6 +835,10 @@
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -425,6 +879,7 @@
       "mode": "no-process",
       "observations": {
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -435,12 +890,66 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-no-process.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": true,
         "last_unchanged": false,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          }
+        ],
         "placement": {
           "group_process": [
             1,
@@ -460,6 +969,10 @@
         "reasons": [
           null,
           null
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -500,6 +1013,7 @@
       "mode": "cancel-observer",
       "observations": {
         "cancelled": true,
+        "factories": 2,
         "first_removed": false,
         "first_unchanged": true,
         "group_entry_reads": [
@@ -508,12 +1022,44 @@
         "group_snapshots": [
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-cancel-observer.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1
@@ -530,6 +1076,10 @@
         "process_listings": 2,
         "reasons": [
           "cancelled"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 2,
         "states": [
@@ -569,6 +1119,7 @@
       "mode": "cancel-attempt",
       "observations": {
         "cancelled": true,
+        "factories": 2,
         "first_removed": false,
         "first_unchanged": true,
         "group_entry_reads": [
@@ -577,12 +1128,44 @@
         "group_snapshots": [
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/legacy-cancel-attempt.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "legacy",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "legacy",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1
@@ -599,6 +1182,10 @@
         "process_listings": 2,
         "reasons": [
           "cancelled"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 2,
         "states": [
@@ -638,6 +1225,7 @@
       "mode": "observe",
       "observations": {
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -648,12 +1236,66 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-observe.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1,
@@ -673,6 +1315,10 @@
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -711,38 +1357,57 @@
       "mode": "quiet",
       "observations": {
         "cancelled": false,
+        "factories": 0,
         "first_removed": true,
         "first_unchanged": false,
-        "group_entry_reads": [
-          0,
-          0
-        ],
-        "group_snapshots": [
-          0,
-          0
-        ],
-        "guards_released": true,
+        "group_entry_reads": [],
+        "group_snapshots": [],
+        "groups": [],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-quiet.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {},
+        "last_removed": false,
         "last_unchanged": true,
-        "placement": {
-          "group_process": [
-            1,
-            1
-          ],
-          "group_targets": [
-            16,
-            4
-          ],
-          "inventory_targets": {
-            "first/target": 9,
-            "last/target": 9
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
           },
-          "opening_process": 1
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
+        "placement": {
+          "group_process": [],
+          "group_targets": [],
+          "inventory_targets": {},
+          "opening_process": 3
         },
         "process_listings": 3,
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 0,
         "states": [
@@ -778,10 +1443,144 @@
     },
     {
       "layout": "per-unit",
+      "mode": "extra-walk",
+      "observations": {
+        "acceptance_rejected": true,
+        "cancelled": false,
+        "factories": 3,
+        "first_removed": true,
+        "first_unchanged": false,
+        "group_entry_reads": [
+          0,
+          4
+        ],
+        "group_snapshots": [
+          1,
+          1
+        ],
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-extra-walk.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
+        "inventories": {
+          "first/target": 1,
+          "last/target": 1
+        },
+        "last_removed": false,
+        "last_unchanged": true,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
+        "placement": {
+          "group_process": [
+            1,
+            1
+          ],
+          "group_targets": [
+            16,
+            4
+          ],
+          "inventory_targets": {
+            "first/target": 18,
+            "last/target": 9
+          },
+          "opening_process": 1
+        },
+        "process_listings": 3,
+        "reasons": [
+          null,
+          "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
+        ],
+        "snapshots": 3,
+        "states": [
+          "completed",
+          "preserved"
+        ],
+        "target_listings": {
+          ".": 1,
+          "first": 1,
+          "first/target": 6,
+          "first/target/debug": 9,
+          "first/target/debug/build": 4,
+          "first/target/debug/build/p": 4,
+          "first/target/debug/build/p/0123456789abcdef": 3,
+          "first/target/debug/build/p/0123456789abcdef/fingerprint": 3,
+          "first/target/debug/build/p/0123456789abcdef/out": 3,
+          "first/target/debug/build/p/0123456789abcdef/out/deep": 3,
+          "first/target/debug/build/p/0123456789abcdef/run": 3,
+          "last": 1,
+          "last/target": 5,
+          "last/target/debug": 5,
+          "last/target/debug/build": 1,
+          "last/target/debug/build/p": 1,
+          "last/target/debug/build/p/0123456789abcdef": 1,
+          "last/target/debug/build/p/0123456789abcdef/fingerprint": 1,
+          "last/target/debug/build/p/0123456789abcdef/out": 1,
+          "last/target/debug/build/p/0123456789abcdef/out/deep": 1,
+          "last/target/debug/build/p/0123456789abcdef/run": 1
+        },
+        "uncertain": 0,
+        "unplaced": []
+      }
+    },
+    {
+      "layout": "per-unit",
       "mode": "cached",
       "observations": {
         "acceptance_rejected": true,
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -792,12 +1591,66 @@
           0,
           0
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 0
+          },
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 0
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-cached.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": true,
         "last_unchanged": false,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          }
+        ],
         "placement": {
           "group_process": [
             0,
@@ -817,6 +1670,10 @@
         "reasons": [
           null,
           null
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 1,
         "states": [
@@ -856,6 +1713,7 @@
       "observations": {
         "acceptance_rejected": true,
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -866,9 +1724,63 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-drop.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {},
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1,
@@ -888,6 +1800,10 @@
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -927,6 +1843,7 @@
       "observations": {
         "acceptance_rejected": true,
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -937,12 +1854,66 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 4,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 0,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-drop-audit.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             0,
@@ -962,6 +1933,10 @@
         "reasons": [
           null,
           "active-build"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -1000,6 +1975,7 @@
       "mode": "no-process",
       "observations": {
         "cancelled": false,
+        "factories": 3,
         "first_removed": true,
         "first_unchanged": false,
         "group_entry_reads": [
@@ -1010,12 +1986,66 @@
           1,
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          },
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-no-process.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": true,
         "last_unchanged": false,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          },
+          {
+            "key": [
+              "last/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "completed"
+          }
+        ],
         "placement": {
           "group_process": [
             1,
@@ -1035,6 +2065,10 @@
         "reasons": [
           null,
           null
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 3,
         "states": [
@@ -1073,6 +2107,7 @@
       "mode": "cancel-observer",
       "observations": {
         "cancelled": true,
+        "factories": 2,
         "first_removed": false,
         "first_unchanged": true,
         "group_entry_reads": [
@@ -1081,12 +2116,44 @@
         "group_snapshots": [
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-cancel-observer.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1
@@ -1103,6 +2170,10 @@
         "process_listings": 2,
         "reasons": [
           "cancelled"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 2,
         "states": [
@@ -1140,6 +2211,7 @@
       "mode": "cancel-attempt",
       "observations": {
         "cancelled": true,
+        "factories": 2,
         "first_removed": false,
         "first_unchanged": true,
         "group_entry_reads": [
@@ -1148,12 +2220,44 @@
         "group_snapshots": [
           1
         ],
-        "guards_released": true,
+        "groups": [
+          {
+            "entry_reads": 0,
+            "factory": 1,
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "process_listings": 1,
+            "snapshots": 1
+          }
+        ],
+        "harness": {
+          "basetemp": "<qualification>/per-unit-cancel-attempt.pytest",
+          "inherited_addopts": null,
+          "inherited_worker": null
+        },
         "inventories": {
           "first/target": 1,
           "last/target": 1
         },
+        "last_removed": false,
         "last_unchanged": true,
+        "layout": "per-unit",
+        "outcomes": [
+          {
+            "key": [
+              "first/target",
+              "debug",
+              "per-unit",
+              "0123456789abcdef"
+            ],
+            "last_used": 1799568000.0,
+            "state": "preserved"
+          }
+        ],
         "placement": {
           "group_process": [
             1
@@ -1170,6 +2274,10 @@
         "process_listings": 2,
         "reasons": [
           "cancelled"
+        ],
+        "released_targets": [
+          "first/target",
+          "last/target"
         ],
         "snapshots": 2,
         "states": [
@@ -1204,11 +2312,12 @@
     }
   ],
   "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
-  "source_parent": "1d079f0dbb171af8f3a295c02bd2471bcf641fa2",
+  "source_parent": "0a8e3a954a5ed29f93e370f1cf6a22c7581d0e8a",
   "source_sha256": {
-    "tests/phase_observer.py": "39d21cfc8203b8986b46b3204b69edc8c9ebcf1fe36175797d7e6199460382ee",
-    "tests/phase_probe.py": "9ebf7b5c7fd6620a9a40db2729496efd64fd94a377b6bbb5c814f8e22f6782ea",
+    "tests/phase_observer.py": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+    "tests/phase_probe.py": "e3944f45bb8a343fdc68d879fe2460f5951f1238f923b81f8d8ada41693b142b",
     "tests/reclamation_effects.py": "04338d58d757be1dcb43c7e50b1fca978e12b04a73eb0b973ab3a45d841b661e",
-    "tests/test_phase_observer.py": "9b814f81ceacd502a010da6ff48e46b19e8b23c8b51e769d82b65d846b38a5bc"
+    "tests/test_phase_observer.py": "1e880864e179114e722ddf3bbb329a4da85ba9f3b277bb8cd32568cb936bbb93",
+    "tests/test_phase_observer_properties.py": "4f2f89f54a42361d96ad7c48935d079b3c7bf674fc803d7197498e4679ce8108"
   }
 }

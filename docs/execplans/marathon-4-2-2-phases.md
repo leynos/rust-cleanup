@@ -301,3 +301,53 @@ substantive proof response, reconcile valid findings, carry #139's stable
 repair once, repeat focused rows and all ordered gates, then publish and renew
 both exact-candidate assessments. No production behaviour or observer
 measurement from another candidate is transferred.
+
+The repair's 29 focused cases pass. Parallel expected counts now use one
+explicit field table while retaining independent physical messages and full-key
+checks. The duplication gate also matches only the two-line empty-input return
+between the recursive test history and production diagnostic writer. The
+function-key exception did not match the scanner's block attribution; the
+considered two-file exception records this exact idiom and avoids coupling test
+recursion to production output. No threshold is changed. The central inventory
+adds three bounded bookkeeping properties, distinct from real child evidence.
+
+Both substantive responses are now reconciled: `8156924045` completeness and
+`8157004983` proof. Independent quiet input, explicit full keys/factory counts,
+known first/last member absence, equal ages and specific cached failure causes
+are implemented. Release checks execute in finally and record each verified
+target. The nested-temp test asserts the child's effective base and absent
+inherited options without passing dangerous options through. Its fallback root
+is separately owned so a removed private-base control cannot clean a shared
+pytest root. Both short module docstrings now explain their callers.
+
+All six directed mutations fail: removed environment filtering, removed private
+basetemp, a wrapper-only extra walk, missing phase restoration, missing event
+bound and missing path bound. Their exact messages and log digests are
+retained; all source bytes are restored. The three generated properties
+exercise bounded bookkeeping and do not replace the actual child audit/removal
+controls.
+
+Carry the stable predecessor `0a8e3a95` once. Preserve the staged repair tree
+and patch before the no-commit merge, apply its exact delta, retain both guide
+sections and union the property rows to 117. The joined focused lane passes 29
+observer cases and the inventory check. Eighteen normalized replay rows pass in
+both layouts, including independent extra-walk rejection and known second-group
+absence. The private reader factory and keyed expected-count helper address
+code-health findings without changing measured operations. Repeat the complete
+ordered gates on this exact joined source before the R1 milestone. Runtime
+remains `c3e80c3d`; the independently repaired combined producer has its own
+distinct qualification boundary.
+
+The repaired source at parent `0a8e3a95` passes all eight ordered gates: 3,918
+tests, 810 explicit optional/native skips and eleven snapshots. The 30-case
+focused log contains 29 observer cases plus the inventory check; 18 replay rows
+and six planted defects retain their separate boundaries. Five recorded source
+digests match the gated tree. Only progress and receipt metadata change
+afterwards; repeat documentation gates before publication.
+
+Publish this validated R1 source as a checkpoint. New M1b assessment findings
+still require additional upstream control robustness, without an observed
+runtime or phase-observer defect. Hold final parent integration and readiness
+until that repair settles; do not repeatedly move this branch while it is
+active. The final integration milestone must repeat applicable gates and
+exact-candidate assessments. The wider roadmap remains open.

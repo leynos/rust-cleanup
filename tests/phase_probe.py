@@ -1,4 +1,11 @@
-"""One owned source-level schedule; the permanent audit hook dies with this child."""
+"""Run an owned source-level scheduling witness in a bounded pytest child.
+
+The parent test_phase_observer launches this explicit test file with owned root,
+layout and mode environment inputs. phase_observer adapts synthetic process
+input and records independent audit intent; this module drives real guarded
+removal, checks physical controls and releases, then emits one PHASE_REPORT.
+Permanent audit hooks terminate with the child. No native Cargo claim follows.
+"""
 
 import dataclasses
 import json
@@ -13,7 +20,7 @@ from attempt_support import ORDER
 from conftest import make_target
 from matrix_attempts import adapt
 from matrix_contract import require
-from phase_observer import Observer
+from phase_observer import Observer, group_key
 from proc_support import ProcessSpec, write_proc_process
 from relisting_support import write_unit
 from sweep_support import inert_sweep
@@ -84,6 +91,7 @@ class Case:
     records: list[GroupDisposition] = dataclasses.field(default_factory=list)
     injected: bool = False
     cancelled: bool = False
+    released: list[str] = dataclasses.field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Prepare only named private roots before observation begins."""
@@ -92,6 +100,7 @@ class Case:
             in {
                 "observe",
                 "quiet",
+                "extra-walk",
                 "cached",
                 "drop",
                 "drop-audit",
@@ -106,7 +115,7 @@ class Case:
         self.processes = self.home / "processes"
         self.processes.mkdir()
         self.first = _plant(self.root, "first", self.layout, 5)
-        self.last = _plant(self.root, "last", self.layout, 4)
+        self.last = _plant(self.root, "last", self.layout, 5)
         self.before = _everything(self.last)
         self.original_first = _everything(self.first)
         self.observer = Observer(self.root, self.processes, self.mode)
@@ -122,7 +131,7 @@ class Case:
         ):
             return
         require(bool(result.completed_members), "no actual positive removal")
-        for member in result.completed_members:
+        for member in ORDER[self.layout]:
             require(not os.path.lexists(self.first / member), "positive member remains")
         if self.mode == "no-process":
             return
@@ -216,17 +225,57 @@ class Case:
     def run(self) -> None:
         """Check interruption identity, restoration and independent guard release."""
         installed = self.adapters()
+        expected_targets = (self.first, self.last)
         sys.addaudithook(self.observer.hook)
-        if self.mode in {"cancel-observer", "cancel-attempt"}:
-            with pytest.raises(KeyboardInterrupt) as caught:
+        try:
+            if self.mode in {"cancel-observer", "cancel-attempt"}:
+                with pytest.raises(KeyboardInterrupt) as caught:
+                    self.sweep()
+                require(
+                    caught.value is self.interruption, "cancellation object replaced"
+                )
+                self.cancelled = True
+            else:
                 self.sweep()
-            require(caught.value is self.interruption, "cancellation object replaced")
-            self.cancelled = True
-        else:
-            self.sweep()
-        require(installed == self.adapters(), "an observer adapter leaked")
-        for target in (self.first, self.last):
-            released_guards(self.home, target)
+            if len(self.records) == len(expected_targets):
+                require(
+                    len({r.group.last_used for r in self.records}) == 1,
+                    "planned fixture ages differ",
+                )
+        finally:
+            require(installed == self.adapters(), "an observer adapter leaked")
+            for target in expected_targets:
+                released_guards(self.home, target)
+                self.released.append(target.relative_to(self.root).as_posix())
+
+    def named_key(self, key: tuple[str, ...]) -> list[str]:
+        """Normalize only the owned target component, retaining the full identity.
+
+        Returns
+        -------
+        list[str]
+            Relative target, profile, certified grammar and hash.
+        """
+        return [Path(key[0]).relative_to(self.root).as_posix(), *key[1:]]
+
+    def group_observations(self) -> list[dict]:
+        """Bind actual grouped counts to their full identity, not list position.
+
+        Returns
+        -------
+        list[dict]
+            Every attempted key and its distinct factory/scan/audit/read counts.
+        """
+        return [
+            {
+                "key": self.named_key(key),
+                "factory": self.observer.calls["group", key, "factory"],
+                "snapshots": self.observer.calls["group", key, "snapshot"],
+                "entry_reads": self.observer.calls["group", key, "entry"],
+                "process_listings": self.observer.placed["group", key, "processes"],
+            }
+            for key in self.observer.groups
+        ]
 
     def report(self) -> dict:
         """Read physical survivors after the independently audited sweep ends.
@@ -237,6 +286,15 @@ class Case:
             Bounded source observations, never native or freed-byte evidence.
         """
         return self.attribution() | {
+            "layout": self.layout.value,
+            "outcomes": [
+                {
+                    "key": self.named_key(group_key(record.group)),
+                    "state": record.state.value,
+                    "last_used": record.group.last_used,
+                }
+                for record in self.records
+            ],
             "states": [record.state.value for record in self.records],
             "reasons": [
                 record.reason.value if record.reason else None
@@ -246,7 +304,10 @@ class Case:
                 not os.path.lexists(self.first / name) for name in ORDER[self.layout]
             ),
             "last_unchanged": _everything(self.last) == self.before,
-            "guards_released": True,
+            "last_removed": all(
+                not os.path.lexists(self.last / name) for name in ORDER[self.layout]
+            ),
+            "released_targets": self.released,
             "cancelled": self.cancelled,
             "first_unchanged": _everything(self.first) == self.original_first,
             "uncertain": _counts(self.observer, "uncertain"),
@@ -267,6 +328,8 @@ class Case:
                 for (phase, key, name), count in self.observer.calls.items()
                 if phase == "inventory" and name == "inventory"
             },
+            "factories": _counts(self.observer, "factory"),
+            "groups": self.group_observations(),
             "snapshots": _counts(self.observer, "snapshot"),
             "process_listings": self.observer.listings["processes", ""],
             "placement": self.observer.placement(),
@@ -286,7 +349,7 @@ class Case:
         }
 
 
-def test_owned_schedule() -> None:
+def test_owned_schedule(tmp_path_factory: pytest.TempPathFactory) -> None:
     """Run only when explicitly collected by the bounded parent probe."""
     case = Case(
         Path(os.environ["RUST_CLEANUP_PHASE_ROOT"]),
@@ -294,4 +357,11 @@ def test_owned_schedule() -> None:
         os.environ["RUST_CLEANUP_PHASE_MODE"],
     )
     case.run()
-    sys.stdout.write("PHASE_REPORT " + json.dumps(case.report()) + "\n")
+    report = case.report() | {
+        "harness": {
+            "basetemp": str(tmp_path_factory.getbasetemp()),
+            "inherited_addopts": os.environ.get("PYTEST_ADDOPTS"),
+            "inherited_worker": os.environ.get("PYTEST_XDIST_WORKER"),
+        }
+    }
+    sys.stdout.write("PHASE_REPORT " + json.dumps(report) + "\n")

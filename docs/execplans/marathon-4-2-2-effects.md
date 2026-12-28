@@ -203,3 +203,79 @@ R2 passed all eight ordered local gates on the restored candidate: 3,883 tests,
 source digests match the completed source run. Repeat documentation gates on
 this progress and receipt update, then publish and renew the two exact-head
 assessments. The whole concurrency roadmap remains open.
+
+## Revision 4: challenge remaining observer guards and histories
+
+The refreshed pre-merge summary `8150458228` accepts the main repairs but
+identifies missing controls for false whole-deletion results and no-follow
+member observations. Add an absent-target false-result case and link
+substitution controls. Demonstrate each relevant deleted guard or follow-link
+mutation fails, then restore the exact source. Use owned links and referents
+only; preserve original payload identity and independently released guards.
+
+Add generated terminal-delivery histories over bounded keys and storage limits,
+checking uniqueness, overflow and publication refusal against an independent
+set/history oracle. Generate confirmation prefix lengths over the existing
+handwritten member order, requiring full cardinality and sequence before
+completion. Retain the complete fixed identity table and real syscall controls.
+Document domains in the verification inventory. These are bounded test-helper
+properties, not universal filesystem or native Cargo proofs.
+
+Expand four module docstrings to describe their role and relationships,
+including why audit hooks live in disposable children. Change no runtime,
+thresholds or observer acceptance rule. Commit this plan before implementing;
+run focused controls and all ordered gates, then renew affected assessments.
+The current assessment conversations remain pending until substantive replies;
+do not duplicate them or request formal review while draft.
+
+R3 passes all 37 focused cases, including the two generated properties. Six
+planted observer defects each fail a targeted control: a removed false-result
+guard, pre-call and post-call link following, missing duplicate refusal,
+missing terminal bound and missing full-cardinality requirement. Restore exact
+observer bytes afterwards. The post-call control uses a dangling owned link; a
+link with an existing referent cannot distinguish the two metadata probes.
+
+The duplication gate identified repeated direct-fixture admission. The shared
+`held_first_output` helper now composes the established lease, profile guard,
+listing and independently checked retirement for both substitution boundaries.
+No existing helper supplied that complete fixture scope. Its documented reuse
+is confined to these tests. Module docstrings explain their callers and roles.
+The focused suite passes after this refactor; repeat the complete ordered gates
+before publishing R3. Runtime and observer rules remain unchanged.
+
+R3 source gates pass with 3,888 tests, 810 explicit skips and eleven snapshots.
+Markdown rejected a blank that split the property inventory table; removing
+that blank restored the table. Formatting, Markdown/spelling and Nixie pass on
+the documentation-only correction. Source identity matches the pinned gated Git
+tree. A receipt assertion then caught one digest captured before formatting;
+the shell incorrectly continued to publish the source commit `c07c338c` before
+that receipt update. Correct the digest and gate receipt here, retaining the
+source and original logs unchanged. This is a documentation repair, not a new
+source run. Repeat documentation gates and renew both assessments only on the
+corrected published candidate.
+
+## Revision 5: close the whole-fixture recovery boundary
+
+Proof response `8157494526` accepts the bounded correspondence controls but
+identifies two remaining plan obligations. Put the whole-target positive
+fixture's independent lease reacquisition in finally, and exercise interruption
+from the observation clock after actual deletion. Require the original
+exception object, no positive timing and successful independent reacquisition.
+Keep the ordinary positive control. Name the audit child file and shared
+held-first-output fixture in both developer and repository-layout guidance. No
+production code or observer rule changes.
+
+Commit this reviewed repair checkpoint before implementation. Repeat focused
+controls and all source/documentation gates, then renew affected exact-head
+assessments after publication. Do not duplicate the pending completeness reply;
+preserve each response for its actual candidate. Formal review stays separate.
+
+R4 passes all 38 focused cases and all eight ordered source gates: 3,889 tests,
+810 explicit optional/native skips and eleven snapshots. Moving the independent
+whole-lease probe out of finally makes the interrupted control fail; exact test
+bytes were restored. Original exception identity, actual deletion and no
+positive interrupted timing are asserted. The repository layout and developer
+guide name both shared fixtures. Seven source digests match the gated tree.
+Only progress and receipt data change after the source run; repeat
+documentation gates, publish this milestone and renew both exact-head
+assessments. No cleanup runtime, native or installed boundary changed.

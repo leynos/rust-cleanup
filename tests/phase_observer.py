@@ -60,6 +60,7 @@ class Observer:
     active: bool = False
     events: int = 0
     error: BaseException | None = None
+    extra_walked: bool = False
     _opening: active_build.ProcActiveBuildDetector | None = None
 
     def note(self, kind: str) -> None:
@@ -162,6 +163,45 @@ class Observer:
 
         return observed
 
+    def _reader(self) -> ProcReader:
+        """Build only the measured reader; quiet mode uses the original kernel port.
+
+        Returns
+        -------
+        ProcReader
+            For example, attempted reads and successful returns have separate counts.
+        """
+        return ProcReader(
+            open_directory=self.reading(KERNEL.open_directory),
+            read_file=self.reading(KERNEL.read_file),
+            read_link=self.reading(KERNEL.read_link),
+            list_directory=self.reading(KERNEL.list_directory),
+            look_up=self.reading(KERNEL.look_up),
+            read_path=self.reading(KERNEL.read_path),
+            resolve_path=self.reading(KERNEL.resolve_path),
+        )
+
+    @contextlib.contextmanager
+    def quiet(self, patch: pytest.MonkeyPatch) -> cabc.Generator[None]:
+        """Keep synthetic input and independent audit, bypassing measured wrappers.
+
+        Yields
+        ------
+        None
+            The source sweep uses the real uninstrumented reader and factory.
+        """
+        original = active_build.ProcActiveBuildDetector.snapshot
+        patch.setattr(
+            active_build.ProcActiveBuildDetector,
+            "snapshot",
+            lambda: original(self.processes, reader=KERNEL),
+        )
+        self.active = True
+        try:
+            yield
+        finally:
+            self.active = False
+
     @contextlib.contextmanager
     def watch(self, patch: pytest.MonkeyPatch) -> cabc.Generator[None]:
         """Install adapters before run construction, scoped by the caller's patch.
@@ -171,15 +211,11 @@ class Observer:
         None
             The real sweep may run once; audit hooks must remain child-local.
         """
-        reader = ProcReader(
-            open_directory=self.reading(KERNEL.open_directory),
-            read_file=self.reading(KERNEL.read_file),
-            read_link=self.reading(KERNEL.read_link),
-            list_directory=self.reading(KERNEL.list_directory),
-            look_up=self.reading(KERNEL.look_up),
-            read_path=self.reading(KERNEL.read_path),
-            resolve_path=self.reading(KERNEL.resolve_path),
-        )
+        if self.mode == "quiet":
+            with self.quiet(patch):
+                yield
+            return
+        reader = self._reader()
         original_snapshot = active_build.ProcActiveBuildDetector.snapshot
         original_inventory = activity.inventory_target
         original_attempt = group_batch.attempt_group
@@ -212,6 +248,9 @@ class Observer:
             """
             with self.during("inventory", (str(args[0]),)):
                 self.note("inventory")
+                if self.mode == "extra-walk" and not self.extra_walked:
+                    self.extra_walked = True
+                    original_inventory(args[0])
                 return original_inventory(*args, **kwargs)
 
         def attempt(*args: typ.Any, **kwargs: typ.Any) -> typ.Any:  # ruff: ignore[any-type] - forwards the existing batch import site.

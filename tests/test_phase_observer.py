@@ -1,4 +1,10 @@
-"""A child-local observer distinguishes fresh inspection from cached answers."""
+"""Qualify phase_observer through an isolated real-removal source schedule.
+
+Launch phase_probe.py in bounded pytest children with owned synthetic process
+roots. Compare physical controls, full-key factory/audit correspondence and an
+independent quiet path. Mutation and child-isolation controls distinguish
+observer failures from product outcomes; no native Cargo result is implied.
+"""
 
 import dataclasses
 import json
@@ -71,36 +77,69 @@ def _run(root: Path, layout: GroupLayout, mode: str = "observe") -> dict:
         if line.startswith("PHASE_REPORT ")
     ]
     assert len(reports) == 1, result.stdout
-    return json.loads(reports[0])
+    report = json.loads(reports[0])
+    assert report["layout"] == layout.value, "child fixture layout changed"
+    return report
 
 
 def _protected(seen: dict) -> None:
     """Require the physical positive and protected controls, independently."""
-    assert (seen["first_removed"], seen["last_unchanged"]) == (True, True), (
-        "positive removal or newly busy member protection failed"
-    )
-    assert seen["states"] == ["completed", "preserved"], seen
-    assert seen["reasons"] == [None, "active-build"], seen
+    for field, message in (
+        ("first_removed", "positive removal failed"),
+        ("last_unchanged", "newly busy member protection failed"),
+    ):
+        assert seen[field], message
+    assert {field: seen[field] for field in ("states", "reasons")} == {
+        "states": ["completed", "preserved"],
+        "reasons": [None, "active-build"],
+    }, seen
 
 
 def _attributed(seen: dict) -> None:
     """Compare call reports with independently audited process enumerations."""
     assert not seen["unplaced"], seen
 
-    assert seen["inventories"] == {"first/target": 1, "last/target": 1}, seen
+    assert seen["inventories"] == {"first/target": 1, "last/target": 1}, (
+        "ordinary inventory attribution"
+    )
     assert {
         name: seen[name] for name in ("uncertain", "process_listings", "snapshots")
     } == {"uncertain": 0, "process_listings": 3, "snapshots": 3}, seen
     assert seen["group_snapshots"] == [1, 1], seen
     assert seen["group_entry_reads"][0] == 0, seen
     assert seen["group_entry_reads"][1] > 0, seen
-    assert seen["guards_released"], seen
+    assert seen["released_targets"] == ["first/target", "last/target"], (
+        "independent guard checks missing"
+    )
     placed = seen["placement"]
     assert placed["opening_process"] == 1, placed
-    assert placed["group_process"] == [1, 1], placed
+    assert placed["group_process"] == [1, 1], "group process audit placement"
     assert set(placed["inventory_targets"]) == {"first/target", "last/target"}, placed
     assert all(value > 0 for value in placed["inventory_targets"].values()), placed
     assert all(value > 0 for value in placed["group_targets"]), placed
+    _keyed_counts(seen)
+
+
+def _keyed_counts(seen: dict) -> None:
+    """Compare full identities and factory/scan counts with the fixture declaration."""
+    expected = [
+        [place + "/target", "debug", seen["layout"], relisting_support.HASH]
+        for place in ("first", "last")
+    ]
+    assert [row["key"] for row in seen["outcomes"]] == expected, (
+        "outcome full-key correspondence"
+    )
+    assert [row["key"] for row in seen["groups"]] == expected, (
+        "phase full-key correspondence"
+    )
+    assert seen["factories"] == 3, "factory calls differ from underlying scans"
+    for field in ("factory", "snapshots", "process_listings"):
+        assert [row[field] for row in seen["groups"]] == [1, 1], (
+            f"group {field} attribution"
+        )
+    assert len({row["last_used"] for row in seen["outcomes"]}) == 1, (
+        "planned fixture ages differ"
+    )
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))
@@ -113,7 +152,9 @@ def test_cancellation_restores_adapters_and_releases_real_guards(
     assert seen["cancelled"], seen
     assert seen["first_unchanged"], seen
     assert seen["last_unchanged"], seen
-    assert seen["guards_released"], seen
+    assert seen["released_targets"] == ["first/target", "last/target"], (
+        "independent guard checks missing"
+    )
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))
@@ -135,12 +176,54 @@ def test_observation_adds_no_target_listing(
     quiet = _run(tmp_path / "quiet", layout, "quiet")
     _protected(observed)
     _protected(quiet)
-    assert observed["target_listings"] == quiet["target_listings"], (
-        "observation added a traversal"
-    )
-    assert observed["process_listings"] == quiet["process_listings"], (
-        "observation changed process enumeration"
-    )
+    assert quiet["inventories"] == {}, "quiet path retained inventory wrappers"
+    assert quiet["groups"] == [], "quiet path retained attempt wrappers"
+    assert quiet["snapshots"] == 0, "quiet path retained snapshot observation"
+    _same_listings(observed, quiet)
+
+
+def _same_listings(observed: dict, quiet: dict) -> None:
+    """Compare independent audit series from measured and unwrapped fixtures."""
+    for field, problem in (
+        ("target_listings", "added a traversal"),
+        ("process_listings", "changed process enumeration"),
+    ):
+        assert observed[field] == quiet[field], "observation " + problem
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_an_observer_only_walk_is_rejected_by_the_independent_comparator(
+    tmp_path: Path,
+    layout: GroupLayout,
+) -> None:
+    """A wrapper's extra traversal cannot hide in the separate quiet path."""
+    observed = _run(tmp_path / "observed", layout, "extra-walk")
+    quiet = _run(tmp_path / "quiet", layout, "quiet")
+    _protected(observed)
+    _protected(quiet)
+    with pytest.raises(AssertionError, match="observation added a traversal"):
+        _same_listings(observed, quiet)
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+@pytest.mark.parametrize("lost", ["key", "factory"])
+def test_directed_correspondence_rejects_lost_identity_or_factory_count(
+    tmp_path: Path,
+    layout: GroupLayout,
+    lost: str,
+) -> None:
+    """Challenge the projection with a copy of an otherwise qualified real row."""
+    seen = _run(tmp_path / "case", layout)
+    _protected(seen)
+    _attributed(seen)
+    if lost == "key":
+        seen["groups"][0]["key"][0] = "last/target"
+        message = "phase full-key correspondence"
+    else:
+        seen["groups"][0]["factory"] = 0
+        message = "group factory attribution"
+    with pytest.raises(AssertionError, match=message):
+        _attributed(seen)
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))
@@ -151,7 +234,16 @@ def test_actual_cached_or_dropped_work_fails_its_acceptance_assertion(
     """A real factory mutation differs from a lost observation record."""
     seen = _run(tmp_path / "case", layout, mode)
     check: cabc.Callable[[dict], None] = _protected if mode == "cached" else _attributed
-    message = "newly busy" if mode == "cached" else None
+    if mode == "cached":
+        assert seen["first_removed"], "cached control lacks a real positive removal"
+        assert seen["last_removed"], (
+            "cached control must actually remove the newly busy group"
+        )
+    message = {
+        "cached": "newly busy",
+        "drop": "ordinary inventory attribution",
+        "drop-audit": "group process audit placement",
+    }[mode]
     with pytest.raises(AssertionError, match=message):
         check(seen)
     if mode != "cached":
@@ -166,8 +258,10 @@ def test_both_groups_are_eligible_without_the_new_process(
     seen = _run(tmp_path / "case", layout, "no-process")
     assert seen["states"] == ["completed", "completed"], seen
     assert seen["first_removed"], seen
-    assert not seen["last_unchanged"], seen
-    assert seen["guards_released"], seen
+    assert seen["last_removed"], "known second-group members remain"
+    assert seen["released_targets"] == ["first/target", "last/target"], (
+        "independent guard checks missing"
+    )
 
 
 def test_default_factory_selects_fresh_snapshots_and_preserves_injection(
@@ -250,9 +344,18 @@ def test_nested_pytest_cannot_remove_a_parent_selected_directory(
     marker = forbidden / "parent-sentinel"
     marker.write_bytes(b"owned parent fixture")
     original = marker.stat()
+    fallback = tmp_path / "owned-fallback"
+    fallback.mkdir()
+    monkeypatch.setenv("PYTEST_DEBUG_TEMPROOT", str(fallback))
     monkeypatch.setenv("PYTEST_ADDOPTS", f"--basetemp={forbidden}")
     seen = _run(tmp_path / "case", GroupLayout.LEGACY)
     _protected(seen)
+    assert seen["harness"]["basetemp"] == str(tmp_path / "case.pytest"), (
+        "child basetemp changed"
+    )
+    assert seen["harness"]["inherited_addopts"] is None, (
+        "inherited pytest options leaked"
+    )
     assert marker.exists(), "the child removed a parent-selected directory"
     assert os.path.samestat(original, marker.stat()), "the child replaced the sentinel"
     assert marker.read_bytes() == b"owned parent fixture", (
