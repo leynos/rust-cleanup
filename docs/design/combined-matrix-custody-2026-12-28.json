@@ -1,0 +1,64 @@
+{
+  "parent": "823307d279ac23e1a3a8c2e3ce59ee629db89352",
+  "tree": "f355843413d5243069cbbb8da2538bfabc594016",
+  "runtime": "3a581210c52225b05aaaf1461a75c5416debfb79",
+  "tests": "9a3ae7bc5fb3d581c96cbc763d1b81528bd9060e",
+  "receipt_sha256": "09992f423e993649c474a1a66fddda6f7c95bc74e34bbc15f66940d4c4894a93",
+  "context": "b138d0453f446b9fb245e2ebf5dffc857f35261ecd9c3304b2e0c0a6d26c0eb5",
+  "membership": "8b84571b618d18d10ae5cd66c17cc0722208bf227e9482e562db01b7fa51df9a",
+  "phases": {
+    "call": 158,
+    "setup": 158,
+    "teardown": 158
+  },
+  "directed": 57,
+  "rows": 101,
+  "commands": {
+    "make verify-matrix-controls": {
+      "passed": 29,
+      "elapsed": "0:13.33",
+      "rss_kib": 65592
+    },
+    "make verify-matrix": {
+      "passed": 158,
+      "elapsed": "0:11.86",
+      "rss_kib": 75756
+    }
+  },
+  "coverage": {
+    "plan": "6e105fe1f389ac8cae208d9598fa5038028f6cf3af81d0dafbfb1b550fdc205a",
+    "schema": "6c230e6f83eea81d4f2ac4d631fe6447105c0897f603ce4c7f8b7ecc8b7d5503",
+    "setup": {
+      "axis_pairs": 66,
+      "exclusions": {},
+      "raw": 656,
+      "unique_witnesses": 125,
+      "witness_digest": "97cb46fe92b6f8f519e8ba0cce596651951cd8fd001ac249a865e9d31037c234",
+      "witnessed": 656
+    },
+    "trace": {
+      "axis_pairs": 120,
+      "exclusions": {
+        "age precedes protocol and access": 21,
+        "evidence prevents dispatch": 33,
+        "inner refusal": 9,
+        "lease prevents dispatch": 33,
+        "mount veto": 22,
+        "no measured plan": 38,
+        "no reread": 2,
+        "one group after whole": 6,
+        "outer refusal": 21,
+        "owner prevents dispatch": 22,
+        "ownership precedes lease": 8,
+        "partial listing": 2,
+        "protocol precedes access": 8,
+        "protocol prevents dispatch": 22,
+        "run prevents dispatch": 11
+      },
+      "raw": 1311,
+      "unique_witnesses": 325,
+      "witness_digest": "7b080c7e66382928c57e0d04816b221d007a24ad4afcb248dc91e6cbf23eb720",
+      "witnessed": 1053
+    }
+  }
+}

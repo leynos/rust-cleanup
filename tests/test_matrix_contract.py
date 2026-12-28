@@ -19,10 +19,10 @@ def test_small_model_has_no_uncertified_exclusions() -> None:
         "owner": ("free", "active"),
         "layout": ("legacy", "per-unit"),
         "access": ("strict", "disabled"),
-        "lease": ("free", "unknown"),
+        "lease": ("free", "unknown", "fenced"),
         "protocol": ("present", "absent"),
         "run": ("real", "dry"),
-        "outer": ("acquired", "busy"),
+        "outer": ("acquired", "busy", "fenced"),
         "guard": ("acquired", "unknown"),
         "removal": ("success", "partial"),
         "usage": ("initial_loss", "known", "reread_loss"),
@@ -33,7 +33,7 @@ def test_small_model_has_no_uncertified_exclusions() -> None:
         if projected:
             actual.update(pairs(projected))
     expected = {p for p, reason in universe(spec, execution=True).items() if not reason}
-    assert len(expected) == 296, "unexpected number of boundary cases"
+    assert len(expected) == 329, "unexpected number of boundary cases"
     assert actual == expected, (expected - actual, actual - expected)
 
 
@@ -42,13 +42,31 @@ def test_matrix_covers_the_reviewed_contract() -> None:
     assert generate() == ROWS, "unstable IDs or execution order"
     setup = observe(SETUP, {n: r["setup"] for n, r in ROWS.items()}, execution=False)
     trace = observe(AXES, {n: r["trace"] for n, r in ROWS.items()}, execution=True)
-    assert (len(ROWS), setup["raw"], setup["witnessed"]) == (89, 622, 622), setup
+    assert (len(ROWS), setup["raw"], setup["witnessed"]) == (101, 656, 656), setup
     assert (trace["raw"], trace["witnessed"], trace["unique_witnesses"]) == (
-        1214,
-        991,
-        299,
+        1311,
+        1053,
+        325,
     ), trace
-    assert trace["exclusions"]["one group after whole"] == 5, trace["exclusions"]
+    assert trace["exclusions"]["one group after whole"] == 6, trace["exclusions"]
+
+
+@pytest.mark.parametrize(
+    ("stage", "later", "invented"),
+    [
+        ("lease", "outer", "acquired"),
+        ("outer", "guard", "acquired"),
+        ("outer", "removal", "success"),
+        ("outer", "usage", "reread_loss"),
+    ],
+)
+def test_fence_precludes_later_credit(stage: str, later: str, invented: str) -> None:
+    """Reject a false execution witness even when all ordinary rows remain."""
+    traces = {n: r["trace"] for n, r in ROWS.items()}
+    # Isolate one impossible pair. No incidental veto can explain rejection.
+    traces["forged"] = dict.fromkeys(AXES) | {stage: "fenced", later: invented}
+    with pytest.raises(AssertionError, match="unreachable pair"):
+        observe(AXES, traces, execution=True)
 
 
 def test_unique_witness_cannot_be_dropped() -> None:

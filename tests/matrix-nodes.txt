@@ -51,3 +51,7 @@ test_combined_matrix.py::test_dry_loss[critical]
 test_matrix_review.py::test_oracle
 test_matrix_review.py::test_lifecycle
 test_matrix_review.py::test_consent
+test_custody_sequences.py::test_sole_veto[planning-legacy]
+test_custody_sequences.py::test_sole_veto[planning-per-unit]
+test_custody_sequences.py::test_sole_veto[late-legacy]
+test_custody_sequences.py::test_sole_veto[late-per-unit]

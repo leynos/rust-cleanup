@@ -23,7 +23,7 @@ Then identify the exact candidate to use for roadmap 4.2.2.
 - [x] M1. Merge PR #103 and preserve launcher output and descriptor safety.
 - [x] M2. Merge PR #125 including PR #114 and integrate refusal into both
       strategies.
-- [ ] M3. Requalify the expanded matrix, directed cases and CLI boundaries.
+- [x] M3. Requalify the expanded matrix, directed cases and CLI boundaries.
 - [ ] M4. Bind installed and companion evidence and hand off to 4.2.2.
 
 ## Conformance basis
@@ -420,3 +420,33 @@ The joined duplication scan also flagged two pressure fixture sequences.
 Require the failed-reread case to prove both fingerprint children and the
 output exist before invoking cleanup. Reuse the existing atime-safe check. This
 rules out a vacuous absence assertion if fixture creation changes.
+
+### M3 observations on 28 December
+
+The guard merge `823307d2` passed all eight gates with 3,744 passes and 810
+skips, plus 33 bounded clauses. The staged
+[custody matrix](../design/combined-matrix-2026-12-28.md#pending-custody-after-the-guard-merge)
+passed 158 cases and 29 publication controls. Review added a successful handle
+and unit check and observations of the outer shared container. The separate CLI
+cases cover the current two roots. Rebind them when joining #124. A simulated
+five-root declaration cannot qualify that merge.
+
+After improving the fixture diagnostics, the second run again passed all 158
+cases and 29 controls with the same membership and pair evidence. The published
+receipt records this second tree. The test-only survivor projection removes an
+expected whole subtree by exact name and slash prefix before applying the
+expected member list. It grants no production authority.
+
+The restarted host uses strictatime on the session temporary filesystem. Two
+legacy differential cases returned revalidation-changed because listing the
+unexpected fingerprint directory renewed its access time between manifests.
+Both remained protected. Check the structural veto on the actual held listing
+separately and allow the earlier changed-evidence refusal. All 28 differential
+cases then passed. This does not authorize removal of a directory found in
+fingerprint metadata.
+
+M3 completed on the staged runtime after all eight gates, 3,786 passing tests,
+810 skips, ten snapshots and 33 bounded confirmations. The third serial matrix
+replay again passed all 158 cases and 29 controls. M4 remains open. Installed,
+live companion and concurrent writer evidence need the joined runtime and the
+current #114 compatibility review.

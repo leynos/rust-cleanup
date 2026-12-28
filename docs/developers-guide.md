@@ -1626,3 +1626,15 @@ offline to prevent later migration. This chain establishes emptiness for the
 original handle even if the scope pathname is reused. Injected custody adapters
 must preserve that errno meaning. Other read errors propagate without removing
 pending links. Boundary tests cover `ENODEV`, `EIO`, `EBADF` and `EACCES`.
+
+### Private registry fixtures for the combined matrix
+
+Use tests/matrix_fences.py only for isolated synthetic homes where the test
+owns the target and registry. The existing companion cases need a supervisor
+and the lifecycle tests use injected custody packets. The matrix instead uses
+the producer's hard links, releases shared descriptors and observes exclusive
+refusal before removing only its own unchanged markers. Setup and teardown
+probes stay outside the measured command trace. Never use this fixture to
+reconcile an existing registry. The directed custody forest and turn observers
+are local to the two-group replay in tests/test_custody_sequences.py. Keep CLI
+origin checks separate from the finite pair count.

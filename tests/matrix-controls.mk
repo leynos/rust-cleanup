@@ -2,7 +2,7 @@
 # recursively start child test sessions.
 MATRIX_PYTHON ?= $(UV_ENV) $(UV_GATE) run -- python
 MATRIX_CASES ?= tests/test_combined_matrix.py tests/test_combined_sequences.py \
-	tests/test_combined_limits.py tests/test_combined_forests.py tests/test_matrix_review.py
+	tests/test_combined_limits.py tests/test_combined_forests.py tests/test_matrix_review.py tests/test_custody_sequences.py
 MATRIX_ROOT ?= tests
 
 .PHONY: verify-matrix-controls verify-matrix

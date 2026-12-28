@@ -24,7 +24,7 @@ _KEEP = {
 }
 _BUSY = (
     {"owner": ("active", "uncertain")},
-    {"owner": ("free",), "lease": ("held", "unknown")},
+    {"owner": ("free",), "lease": ("held", "unknown", "fenced")},
 )
 _FREE = {"owner": ("free",), "lease": ("free",)}
 _OLD = {"layout": AXES["layout"], "evidence": ("equal", "older")}
@@ -66,7 +66,7 @@ def _histories() -> cabc.Iterator[Levels]:
         if writer != _FREE or age != _READY:
             yield measured | plan | {"run": ("real",)}
     dispatch = measured | _FREE | _READY | {"run": ("real",)}
-    yield dispatch | {"outer": ("busy", "unknown")}
+    yield dispatch | {"outer": ("busy", "unknown", "fenced")}
     yield dispatch | _CLAIM | {"guard": ("busy", "unsupported", "unknown")}
     yield dispatch | _HELD
     yield pressure | _FREE | _READY | _HELD
@@ -76,7 +76,7 @@ def _check(history: set[Pair], denominator: dict[Pair, str | None]) -> None:
     """Check the exact partition, including the identities of excluded pairs."""
     legal = {p for p, r in denominator.items() if r is None}
     assert history == legal, history ^ legal
-    assert len(denominator) == 1214, "unexpected feasible universe size"
+    assert len(denominator) == 1311, "unexpected feasible universe size"
     assert all(reason for pair, reason in denominator.items() if pair not in history), (
         "unclassified unreachable pair"
     )
@@ -108,7 +108,7 @@ def test_oracle() -> None:
     failures = [
         p for p, reason in denominator.items() if reason == "one group after whole"
     ]
-    assert len(failures) == 5, failures
+    assert len(failures) == 6, failures
     for pair in failures:
         with pytest.raises(AssertionError):
             _check(history, denominator | {pair: None})

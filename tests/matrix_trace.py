@@ -11,6 +11,7 @@ import pytest
 import test_mixed_policy
 from matrix_attempts import instrument_attempt
 from matrix_contract import AXES, Row, require
+from matrix_fences import fenced
 from matrix_subject import CUSTOM, DAYS, TTL, Subject, _age, level
 from matrix_timeline import Timeline
 from test_mixed_policy import NOW
@@ -43,6 +44,7 @@ if typ.TYPE_CHECKING:
 _LEASE = {
     LeaseStatus.ACQUIRED: "free",
     LeaseStatus.BUSY: "held",
+    LeaseStatus.FENCED: "fenced",
     LeaseStatus.UNKNOWN: "unknown",
 }
 _PROTOCOL = {
@@ -95,8 +97,7 @@ class Probe:
         self.partial = subject.setup["evidence"] == "unavailable"
         self.unknown = subject.setup["lease"] == "unknown"
         registry = LeaseRegistry(subject.lab.home / "leases")
-        if subject.setup["lease"] == "held":
-            self.hold(registry)
+        self.arm(registry, subject.setup["lease"])
         age = max(pair[0] for pair in subject.times.values()) / 10**9
         self.setup.update(
             owner=self.owner.name.lower(),
@@ -115,8 +116,12 @@ class Probe:
         """
         return LeaseStatus.UNKNOWN if self.unknown else real(self.subject.target)
 
-    def hold(self, registry: LeaseRegistry) -> None:
-        """Leave a real shared lease open through the attempted claim."""
+    def arm(self, registry: LeaseRegistry, condition: str | None) -> None:
+        """Plant real contention at the specified stage, through command exit."""
+        if condition == "fenced":
+            self.release.enter_context(fenced(registry, self.subject.target))
+        if condition not in {"held", "busy"}:
+            return
         status, held = registry.acquire_shared(self.subject.target, wait=False)
         require(status is LeaseStatus.ACQUIRED and held is not None, status)
         if held is None:
@@ -193,13 +198,14 @@ class Probe:
             self.attempted.append(path)
             if path != subject.target:
                 return claim(path)
-            if subject.trace["outer"] == "busy":
-                self.hold(registry)
+            self.arm(registry, subject.trace["outer"])
             result = (
                 (LeaseStatus.UNKNOWN, None)
                 if subject.trace["outer"] == "unknown"
                 else claim(path)
             )
+            if result[0] is LeaseStatus.FENCED:
+                require(result[1] is None, path)
             self.observe("outer", result[0].name.lower())
             return result
 

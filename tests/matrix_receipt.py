@@ -22,8 +22,8 @@ from matrix_pairs import verify
 
 import rust_cleanup
 
-DIRECTED = "1dbeeeab96c8b45db9c81c703e78ee8eb4dcf52c5ec9e54d82559963e5626a49"
-EXPECTED_DIRECTED = 53
+DIRECTED = "8b84571b618d18d10ae5cd66c17cc0722208bf227e9482e562db01b7fa51df9a"
+EXPECTED_DIRECTED = 57
 PHASES = ("setup", "call", "teardown")
 
 
@@ -175,6 +175,7 @@ class Run:
                     "test_combined_matrix.py",
                     "test_matrix_review.py",
                     "test_combined_sequences.py",
+                    "test_custody_sequences.py",
                     "test_combined_limits.py",
                     "test_combined_forests.py",
                 },

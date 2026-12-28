@@ -15,6 +15,7 @@ import pytest
 import relisting_support as planning
 
 from rust_cleanup import group_relisting
+from rust_cleanup.artefact_manifest import unit_reason
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_relisting import CheckedGroup
@@ -192,8 +193,18 @@ def test_anything_but_files_in_a_fingerprint_directory_keeps(
     assert not planning.planned(target, planning.invocation()), "planning kept it"
     answer = planning.checked(planning.as_listed(group))
 
-    # A link is also refused as a link, wherever members are asked for one.
-    assert answer in {Reason.UNWITNESSED_KIND, Reason.MEMBER_LINK}, answer
+    # Directory enumeration can renew atime on strictatime mounts before
+    # the second manifest comparison. Check structural refusal separately.
+    with planning.guarded(group) as held:
+        listing = group_relisting.relist(held, group, frozenset())
+    assert unit_reason(listing) in {Reason.UNWITNESSED_KIND, Reason.MEMBER_LINK}, (
+        listing
+    )
+    assert answer in {
+        Reason.UNWITNESSED_KIND,
+        Reason.MEMBER_LINK,
+        Reason.REVALIDATION_CHANGED,
+    }, answer
 
 
 @pytest.mark.parametrize("layout", list(GroupLayout))

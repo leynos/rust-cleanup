@@ -20,10 +20,18 @@ _VETO = {
     "protocol": {"absent": "guard-lock-missing", "unlisted": "guard-lock-unlisted"},
     "access": {"disabled": "atime-disabled", "unavailable": "atime-unreadable"},
     "owner": {"active": "active-build", "uncertain": "active-build"},
-    "lease": {"held": "lease-held", "unknown": "lease-unknown"},
+    "lease": {
+        "held": "lease-held",
+        "unknown": "lease-unknown",
+        "fenced": "lease-custody-pending",
+    },
 }
 _STOP = {
-    "outer": {"busy": "lease-held", "unknown": "lease-unknown"},
+    "outer": {
+        "busy": "lease-held",
+        "unknown": "lease-unknown",
+        "fenced": "lease-custody-pending",
+    },
     "guard": {
         "busy": "guard-busy",
         "unknown": "guard-unknown",
@@ -156,12 +164,13 @@ def _assert_boundaries(probe: Probe) -> None:
     if subject.dry:
         assert not subject.lab.events("artefact_deletion"), subject.lab.errors
     assert set(states(subject.profile).values()) == {"free"}, subject.profile
-    status, lease = LeaseRegistry(subject.lab.home / "leases").acquire_shared(
-        subject.target, wait=False
+    status, lease = LeaseRegistry(subject.lab.home / "leases").try_exclusive(
+        subject.target
     )
     if lease:
         lease.release()
     assert status is LeaseStatus.ACQUIRED, status
+    assert lease is not None, subject.target
 
 
 @pytest.mark.usefixtures("isolate_xdg")
@@ -214,7 +223,7 @@ def test_dry_loss(
     prior: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Require the three initial-loss triples absent from the pairwise rows."""
-    template = ROWS["ec98188b1153"]
+    template = ROWS["80eebe7c8df1"]
     setup = template["setup"] | {"prior": prior}
     trace = template["trace"] | {"prior": prior}
     subject = Subject(Lab(tmp_path, capsys), setup, trace)
