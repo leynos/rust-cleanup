@@ -77,22 +77,24 @@ guidance. The first extraction produced 691 script lines and left source
 loading and command execution mixed with verdict handling. Separating those two
 responsibilities into their own modules also leaves room for the next layer's
 spread checks. The revised limits are 750 script lines and 22 files, including
-the two new modules. Other limits stand.
+the two new modules. The malformed listing review added 40 lines to the test
+allowance, to 1,115, for process controls and the shared script launcher
+brought forward from 1.3.2. Other limits stand.
 
 Count against the stack boundary with
 `git diff --numstat 8710b3cb...HEAD -- . ':(exclude)docs/execplans/'`. Net
 lines are additions minus deletions. `uv.lock` is generated and is checked by
 package name instead.
 
-- Files: more than 21, not counting `uv.lock`, stop and escalate (raised from
+- Files: more than 22, not counting `uv.lock`, stop and escalate (raised from
   16; D17, D20).
 - Production code under `rust_cleanup/`: any change, stop and escalate.
-- Runner code under `scripts/`: more than 640 net lines (raised from 300; D8,
+- Runner code under `scripts/`: more than 750 net lines (raised from 300; D8,
   D10, D17, D22).
 - The workflow and its contract test: 40 lines beyond the limits below.
 - Harness modules under `tests/contracts/`: more than 410 net lines (raised
   from 220; D11, D14, D20).
-- Test code elsewhere under `tests/`: more than 1,000 net lines (raised from
+- Test code elsewhere under `tests/`: more than 1,115 net lines (raised from
   350; D14, D17, D20, D22, and on 2026-12-26 by D23 and then, for the tests
   that start the script as a process, to 980, and for the module docstrings a
   review asked for, to 1,000).
@@ -101,7 +103,7 @@ package name instead.
   `mypy-extensions`, `pygls`, `typeshed-client`, `typing-inspect`, `z3-solver`,
   `cuprum`, `cmd-mox`, and `pywin32` (Windows only, from `cmd-mox`), stop and
   escalate.
-- Documentation: more than 260 net lines.
+- Documentation: more than 290 net lines.
 - Dependencies or interfaces beyond those above, stop and escalate.
 - Search: if a required contract is not confirmed in five consecutive runs at
   the stated budget, do not raise the budget past 120 CPU seconds; restate the
@@ -506,8 +508,9 @@ environment variables, and with 67, 79, 83 and 87 (24 sizes; 6 is what the
 runner gives), stopping at the first failure. Unsplit, 13 of 16 pressure and
 retention targets passed; `initial_is_not_critical_below` and
 `below_entry_from_normal` failed at 46 and `normal_again_from_critical` at 6.
-Split, all 18 targets (20 claims) confirmed at all 24 sizes, none taking more
-than 14 seconds.
+On 26 December, after the split, all 18 targets (20 claims) with separate
+watermark arguments confirmed at all 24 sizes, none taking more than 14
+seconds. The 28 December revision below records the later paired inputs.
 
 Table: the split claims. Each keeps `0 <= px < pe <= cx < ce <= 100`, and the
 parts of a row meet and do not overlap.
@@ -584,13 +587,15 @@ whole-module run, before D15.
 
 ## Outcomes & retrospective
 
-`make verify-contracts` confirms 20 required claims over the six targets and
-rejects both controls, in about a minute on a loaded 32-core machine, and each
-claim confirms at all 24 environment sizes. The inventory covers all 64
-generated properties and the one state machine, and a test keeps the properties
-complete. No production code changed and no production defect was found. The
-hosted workflow has not run: it can be dispatched only once it is on the
-default branch.
+The original 26 December harnesses confirmed 20 required claims over six
+production predicates at all 24 sizes. The 28 December harnesses use a
+different input representation. Their own `make verify-contracts` run checks
+one environment, with two negative controls. The separate 1.3.2 spread included
+the revised pressure file but used an extended retention file. The inventory
+covers all 64 generated properties and the one state machine, and a test keeps
+the properties complete. No production code changed and no production defect
+was found. The hosted workflow has not run: it can be dispatched only once it
+is on the default branch.
 
 Limits were raised on the way: the runner from 300 to 580 lines, harnesses from
 220 to 410, other tests from 350 to 760, and files from 16 to 21, each because
@@ -651,15 +656,17 @@ controls still fail for the intended reasons.
 A run is a set of declared postconditions. Each ends in exactly one of
 `confirmed`, `refuted`, `not-confirmed`, `precondition-unmet`, `skipped`, or
 `tool-error`. The run succeeds only when every required postcondition is
-`confirmed` and every negative control is `refuted`.
+`confirmed` and each control produces its expected result, one `refuted` and one
+`precondition-unmet`.
 
 ### Invariants and lemmas
 
 - `INV-no-vacuous-pass`: success implies that each declared target was listed
-  as checked and each of its postconditions was reported confirmed.
+  as checked and each required postcondition was reported confirmed.
 - `INV-unknown-fails`: any output line the runner does not recognize, any
   traceback, and any missing report make the run fail.
-- `INV-controls`: a run in which a negative control is not refuted fails.
+- `INV-controls`: the false claim must be refuted and the impossible
+  precondition reported unmet.
 - `INV-inventory-complete`: the inventory has one row for each `@given`
   function in `tests/`, and no row for a function that does not exist.
 - `L-harness-reaches-production`: each contract calls the production function
@@ -949,7 +956,57 @@ argument-count exceptions and retain runtime imports. No production predicate
 changed.
 
 The split passed `make verify-contracts` and the ten seeded faults on the
-pinned interpreter. The revised pressure entry search also passed all 24
-environment sizes in the next layer's runner. The complete spread remains a
-separate gate for 1.3.2. The ordinary suite passed 2,083 tests and skipped 542
-opt-in cases.
+pinned interpreter. The ordinary suite passed 2,083 tests and skipped 542
+opt-in cases. The initial receipt covered all 24 sizes for the revised pressure
+entry search alone. The later 1.3.2 receipt at `936a83ff` includes all sixteen
+pressure targets with the same paired harness blob `d81216e4`. That spread used
+retention blob `7d354fa1` from 1.3.2. It does not qualify every file in this
+revision across all sizes. Fixed variable names do not fix their values or
+guarantee reproducible solver outcomes.
+
+### Concrete witnesses and limits of the revised searches
+
+On Python 3.14, concrete calls exercised at least one satisfying input for each
+of the 18 required targets. For each call the harness preconditions held and
+its postconditions were checked against the returned value. The following
+inputs exercise all 20 clauses.
+
+- With pressure entry and exit `(80, 75)` and critical `(95, 90)`, use each
+  of 74, 75, 80, 90 and 95 where the claim admits it. This reaches all 14 mode
+  claims. From critical, 74 returns normal, 75 and 80 return pressure, and 90
+  and 95 return critical. From normal, 74 returns normal and 80 returns
+  pressure. The two below-critical transition clauses from normal only exclude
+  critical. They cannot by themselves detect a swap of the other two modes.
+- In normal, pressure and critical order, ages `(3, 2, 1)` return 3, 2 and 1
+  respectively. The same watermarks as above give exits `None`, 75 and 90.
+- At cutoff zero, unknown activity and zero are kept. Negative infinity is
+  eligible. These are selected age cases, not a general ordering proof.
+- A successful usage reading of 74 recovers below 75. Equality, failure at
+  74 and a missing watermark at 74 each prevent recovery.
+
+A witness for one input establishes reachability for that case. It says nothing
+about every permitted configuration. For example, when the pressure exit is
+zero the interval of non-negative usages below it is empty. The bounded
+searches rely on CrossHair's float model and cover neither filesystem races nor
+the sweep as a whole.
+
+### Malformed target listings
+
+The process regression on `02f47483` reproduced exit 1 with a traceback for a
+null name and exit 0 with a string `"false"` or integer 1 for `checked`. Reject
+malformed entries even if marked unchecked. The process must name the
+unreadable listing, exit 2 and print `NOT VERIFIED`. The same launcher checks
+all three normal verdicts and the command-line option error.
+
+The runner had no entry parser, so keep that check private to the listing
+reader. Separating it also keeps the JSON envelope check independent of the two
+field checks. The first full suite encountered one unrelated host process
+inspection failure in the CLI deletion control. Repeating the same suite
+without edits passed 2,096 tests with 542 skipped.
+
+The final parser passed the same full suite, plus 17 focused cases on Python
+3.14.10. Formatting, type checking, lint, audit, Markdown, spelling and Nixie
+passed. CodeScene found no new issues against `8710b3cb`. The pinned verifier
+confirmed 20 claims in 85 seconds, refuted the narrow control at 80 and
+reported the impossible precondition unmet. The harness files did not change
+during this repair.

@@ -88,12 +88,15 @@ In `scripts/contract_source.py`, `read_harness` reads one source file into a
 `ParsedHarness`. Reuse its precondition and postcondition line numbers for
 every target in that module. A missing, undecodable or malformed source raises
 `UnverifiedError` before the runner lists the module. The function
-`check_targets` checks the listing against the manifest. In
-`scripts/contract_report.py`, `read_report` associates reports with claims and
-`status_of` compares observed verdicts with expectations. The launcher in
-`scripts/crosshair_process.py` sets the executable and deadline. It uses
-`tests/checked_run.py`'s `run_within` to return the command result even for a
-non-zero exit or raise `TimeoutError` at the deadline. In tests, the
+`check_targets` requires an array of targets. Its private `_listing_entry`
+parser checks each entry, even a skipped target, for a non-blank string name
+and a JSON Boolean `checked`. A string such as `"false"` fails the listing
+before any claim in the module is searched. The checked names must match the
+manifest. In `scripts/contract_report.py`, `read_report` associates reports
+with claims and `status_of` compares observed verdicts with expectations. The
+launcher in `scripts/crosshair_process.py` sets the executable and deadline. It
+uses `tests/checked_run.py`'s `run_within` to return the command result even
+for a non-zero exit or raise `TimeoutError` at the deadline. In tests, the
 `let_the_stub_answer` fixture in `tests/crosshair_double.py` lets the runner
 find the CmdMox double and pass its socket and timeout settings.
 
