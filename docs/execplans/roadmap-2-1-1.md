@@ -84,17 +84,16 @@ The comparison base is the tip of the layer this branch sits on,
 | Category      | Paths                            | Limit |
 | ------------- | -------------------------------- | ----- |
 | Production    | `rust_cleanup/`                  | 180   |
-| Test code     | `tests/`                         | 1,190 |
+| Test code     | `tests/`                         | 1,220 |
 | Documentation | `docs/`, `README.md`             | 60    |
 | Configuration | `Makefile`, `pyproject.toml`, CI | 3     |
 | Files         | all counted paths                | 21    |
 
-These are the limits as last ruled (D6, D7, D13). The first estimate was about
-70 net production lines and 350 test lines; the limits leave about a third for
-review. Earlier tasks in this repository overran test limits repeatedly (1.1.2,
-1.2.1, and 1.2.2, the last from 1,800 to 2,600 lines), mostly from checks that
-review asked for, so the test limit is the generous one. Also stop and report
-when:
+D6, D7, D13, D16 and D17 set the limits. The first estimate was about 70 net
+production lines and 350 test lines; the limits leave about a third for review.
+Earlier tasks in this repository overran test limits repeatedly (1.1.2, 1.2.1,
+and 1.2.2, the last from 1,800 to 2,600 lines), mostly from checks that review
+asked for, so the test limit is the generous one. Also stop and report when:
 
 On 2026-12-26 the tests of the first review round took the test code from 1,009
 to 1,101 lines, taken under the desk's standing rule that review work may pass
@@ -207,6 +206,14 @@ task changes. `INV-decisions` below covers that method.
   run: `make fmt`, `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`,
   `audit` and `test` all pass, the tests on four workers
   (`PYTEST_XDIST_WORKERS=4`): 2,159 passed, 513 skipped.
+
+- [x] (2026-12-28) Replaced the planning probe's method assignment with
+  the event port. Required an observed boundary in both dry runs. The focused
+  suite passed 33 tests, including 200 generated trees and 30 generated sweep
+  decisions. Each of the four changed test files scored 10.00 in the local
+  CodeScene checks. With the event name changed to a missing name the
+  observation failed. An extra listing in the default run failed the count
+  before planning ended and left it unchanged after planning ended.
 
 ## Surprises & discoveries
 
@@ -357,6 +364,14 @@ Conditions of the approval:
   review rounds; the test of a link's own status, asked for by a pre-merge
   check the same day, makes them 1,190.
 
+- D17 (2026-12-28). The test changes already used all 1,190 lines. The
+  review allowance rose to 1,220 for the event sink, the boundary assertion and
+  separate reporting of Hypothesis coverage. The tests now use 1,210 lines
+  against `d1371a4b`. The planning probe reuses `RecordingSink` and stops
+  counting at the first `filesystem_decision` start. Both targets share one
+  synthetic filesystem, so this start follows their entire plan and precedes
+  any reclamation.
+
 ## Surprises after `EP-M2`
 
 - (2026-12-26) One full `make test` run failed: a workload-baseline test hit the
@@ -390,10 +405,10 @@ the head are not a finding. The claim rests on the equal counts, which do not
 depend on load, and on memory. No tolerance is met. An earlier pair, `fefbda5`
 and `c2226f8`, gave the same counts and similar memory under a load above 20.
 
-The real-Cargo witnesses passed in CI on `22d6419` for every pinned toolchain
-([run 51932949247][witness-run]).
+The real-Cargo witnesses passed in CI on `22d6419` for every pinned
+toolchain.[^1]
 
-[witness-run]: https://github.com/leynos/rust-cleanup/actions/runs/51932949247
+[^1]: [Run 51932949247](https://github.com/leynos/rust-cleanup/actions/runs/51932949247).
 
 Against `fefbda5` the finished change is 166 net production lines, 1,000 test
 lines, 27 documentation lines, no configuration, and 17 files: within the
@@ -579,9 +594,10 @@ These are exercised by pytest; no BDD runner is added.
 - `INV-listings`. Planning lists each directory of each accepted target once
   for activity, and no other directory because of this task. Method:
   audit-event counts in a child process, compared as multisets with the
-  constant-source run and with the same test run at the base. Planted fault: a
-  second walk; a walk with a collector that lists again. The baseline's
-  `planning_scans` must be equal before and after on the same workload.
+  constant-source run and with the same test run at the base. Both probes must
+  observe the planning boundary. Planted fault: a second walk; a walk with a
+  collector that lists again. The baseline's `planning_scans` must be equal
+  before and after on the same workload.
 - `INV-decisions`. For targets on up to two filesystems, a dry run through the
   production default and one through the frozen walk as `activity_getter` give
   equal protections, reasons, planned order, and counts, in each mode. Method:
@@ -650,3 +666,17 @@ No new dependency.
 Evidence goes in the repository's scratch sidecar under
 `evidence/roadmap-2-1-1/`: gate logs, planted-fault results, listing counts,
 and the two baseline records.
+
+Revision note, 28 December 2026. The planning measurement now uses the event
+port. Its direct method replacement and type suppression are gone. Coverage
+reporting moved out of the two generated checks, with the same assertions and
+examples. After integrating `936a83ff` from 1.3.2 into `c57351b2`, the local
+formatting, type, lint, audit, Markdown, spelling and Nixie checks passed. The
+two-worker test suite passed 2,141 tests and skipped 542. The session test
+directory was removed. The pinned verifier confirmed 33 claims in 128 seconds
+and returned both expected negative controls. The missing event and extra
+planning listing still failed their probes, while a listing after planning was
+accepted. CodeScene gave the four repaired test files 10.00. The warnings in
+`artefact_contracts.py` and `sweep.py` were identical on `936a83ff`. This
+integration did not repeat the separate Cargo witnesses or workload comparison.
+The receipts above identify the earlier revisions.
