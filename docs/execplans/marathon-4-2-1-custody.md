@@ -450,3 +450,24 @@ M3 completed on the staged runtime after all eight gates, 3,786 passing tests,
 replay again passed all 158 cases and 29 controls. M4 remains open. Installed,
 live companion and concurrent writer evidence need the joined runtime and the
 current #114 compatibility review.
+
+### M4 partial receipts and verifier carry
+
+The installed wheel from `854e88a4` passed identity, 46 reference and 18 corpus
+cases, followed by 17 real-Cargo workloads: 160 commands, 146 confirmed
+removals and 15 rejected receipt corruptions. The owned stage was verified
+absent. The compact evidence is
+[the installed custody Cargo receipt](../design/installed-cargo-custody-2026-12-28.json).
+The same wheel passed all four old/new legacy launcher pairs and seven
+unsupported negotiation refusals. Eight installed decisions prove actual
+independent reclamation and subsequent reclamation after the original lease is
+released. All 11 case trees were retired. See
+[the compatibility receipt](../design/installed-custody-compatibility-2026-12-28.json).
+These are installed local witnesses, not a systemd pair or a concurrency claim.
+
+Forward-merge #135 `fa08bc88`, including #134's exact quoted UV header
+recognition, before the installed supervisor repeat on the roots/properties
+join. Keep its original scope-inode witness. M4 remains open until that
+separate installed boundary and its negative controls complete. Retain the
+historical consumer pin and keep newer #114 source changes outside this
+receipt's claims.

@@ -70,3 +70,22 @@ admitted case was 20,790,910,976 bytes. Samples do not bound usage between
 cases. The source witness directory was empty at verification. Separate
 teardown checked ownership, mount boundaries, expected contents and lock
 availability, then confirmed all nine private pytest roots absent.
+
+## Repeat after the guard changes
+
+The [new series record](source-cargo-guards-2026-12-28.json) pins
+`95252b23f079bb2f01883f849e87a7f04e6af5e1`. It records 693 passes and two
+explicit triple-profile exclusions across all 695 distinct cases. The matching
+host rows for Cargo 1.100.1 run and release build passed. Eight altered records
+were rejected, including a missing host control.
+
+The first 130 cases completed before the host restart. The interrupted removal
+case was retained. A fresh worktree on the same commit completed 70 removal,
+145 guard and holding, 50 configuration and 300 matrix cases. The matrix
+stopped for capacity after 136 passes and two skips. Its partial record was
+retained and its session temporary tree removed after validation. Unused
+verification environments from this run were retired. The complete 300-case
+matrix then passed with its two declared exclusions. The record retains
+separate mount observations, minimum free space, command selectors, exact case
+membership, timings and hashes for each session. No interrupted or
+capacity-stopped attempt is credited as a complete series.

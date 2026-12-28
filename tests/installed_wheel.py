@@ -9,6 +9,7 @@ import io
 import json
 import os
 import re
+import shlex
 import stat
 import tomllib
 import typing as typ
@@ -174,6 +175,26 @@ def _members(data: bytes, info: str) -> dict[str, bytes]:
     return files
 
 
+def _uses_interpreter(lines: list[str], python: Path) -> bool:
+    """Recognize UV headers that select exactly the private interpreter.
+
+    Returns
+    -------
+    bool
+        False for /usr/bin/python3 when /private/bin/python is intended.
+    """
+    path = str(python)
+    direct = lines[:1] == [f"#!{path}"] and not any(c in " \t\r\n" for c in path)
+    word = shlex.quote(path)
+    programs = {word}
+    if word == path:
+        programs.add(f"'{path}'")
+    return direct or any(
+        lines[:3] == ["#!/bin/sh", f"'''exec' {program} \"$0\" \"$@\"", "' '''"]
+        for program in programs
+    )
+
+
 def _scripts(folder: Path, scripts: dict[str, str]) -> tuple[str, ...]:
     """Check both UV launchers and pin their bytes between commands.
 
@@ -195,13 +216,7 @@ def _scripts(folder: Path, scripts: dict[str, str]) -> tuple[str, ...]:
             and lines[-1].strip() == f"sys.exit({function}())",
             f"wrong console script {path}",
         )
-        direct = lines[0] == f"#!{python}"
-        trampoline = lines[:3] == [
-            "#!/bin/sh",
-            f"'''exec' {python} \"$0\" \"$@\"",
-            "' '''",
-        ]
-        require(direct or trampoline, f"wrong interpreter for {path}")
+        require(_uses_interpreter(lines, python), f"wrong interpreter for {path}")
         hashes.append(hashlib.sha256(data).hexdigest())
     return tuple(hashes)
 
