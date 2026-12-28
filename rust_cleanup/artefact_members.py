@@ -104,6 +104,23 @@ def marks_a_target(member: Member) -> bool:
     )
 
 
+def _kind_reason(device: int, listed: tuple[Member, ...]) -> PreservationReason | None:
+    """Check links, foreign devices and unsupported kinds in refusal order.
+
+    Returns
+    -------
+    PreservationReason | None
+        The first applicable refusal across the entire group, before name checks.
+    """
+    if any(member.file_type is FileType.LINK for member in listed):
+        return PreservationReason.MEMBER_LINK
+    if any(member.device != device for member in listed):
+        return PreservationReason.MEMBER_OTHER_DEVICE
+    if any(member.file_type is FileType.OTHER for member in listed):
+        return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
+    return None
+
+
 def member_reason(
     device: int, roots: cabc.Iterable[Member], members: cabc.Iterable[Member]
 ) -> PreservationReason | None:
@@ -130,14 +147,23 @@ def member_reason(
     True
     """
     listed = tuple(members)
-    if any(member.file_type is FileType.LINK for member in listed):
-        return PreservationReason.MEMBER_LINK
-    if any(member.device != device for member in listed):
-        return PreservationReason.MEMBER_OTHER_DEVICE
-    if any(member.file_type is FileType.OTHER for member in listed):
-        return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
+    if reason := _kind_reason(device, listed):
+        return reason
     if any(is_lock_name(name_of(member)) for member in listed):
         return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
+    return _nested_reason(roots, listed)
+
+
+def _nested_reason(
+    roots: cabc.Iterable[Member], listed: tuple[Member, ...]
+) -> PreservationReason | None:
+    """Check for marks strictly below a group root.
+
+    Returns
+    -------
+    PreservationReason | None
+        A nested target refusal, or no refusal for a mark at the root itself.
+    """
     tops = {root.relative_path for root in roots}
     if any(m.relative_path not in tops and marks_a_target(m) for m in listed):
         return PreservationReason.NESTED_TARGET_ROOT
