@@ -9,7 +9,7 @@ import pytest
 import test_installed_files as files
 from hypothesis import given
 from hypothesis import strategies as st
-from test_installed_cargo_evidence import dep_info, fresh_pair, parse
+from test_installed_cargo_evidence import compare_pairs, dep_info, fresh_pair, parse
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -102,12 +102,20 @@ def test_dep_info_is_tied_to_the_actual_profile_and_bytes(tmp_path: Path) -> Non
     assert observed.rewrites == {name}, observed
     unchanged_pair = fresh_pair((build, build), (after, after), allowed, profile)
     assert unchanged_pair != observed, "one-sided rewrite went unnoticed"
+    compare_pairs(profile, unchanged_pair, observed)
+    unrelated = dataclasses.replace(
+        observed, rewrites=frozenset({profile / "unknown.d"})
+    )
+    with pytest.raises(AssertionError, match="unpaired rewrite"):
+        compare_pairs(profile, unchanged_pair, unrelated)
+    unverified = dataclasses.replace(
+        observed, rewrites=frozenset({profile / "libprobe.d"})
+    )
+    with pytest.raises(AssertionError, match="unpaired rewrite"):
+        compare_pairs(profile, unchanged_pair, unverified)
     assert dataclasses.replace(observed, rewrites=frozenset()) == unchanged_pair, (
         observed
     )
-    name.write_bytes(b"new")
-    with pytest.raises(AssertionError, match="dep-info bytes changed"):
-        fresh_pair((build, build), (before, {name: name.stat()}), allowed, profile)
 
 
 def test_even_a_repeated_unrelated_rewrite_is_forbidden(tmp_path: Path) -> None:
@@ -257,10 +265,38 @@ def test_changed_executable_cannot_hide_behind_metadata(tmp_path: Path) -> None:
     output.write_bytes(b"new")
     os.utime(output, ns=(original.st_atime_ns, original.st_mtime_ns))
     second = parse(_log(library, binary), target)
-    with pytest.raises(AssertionError, match="executable changed"):
+    with pytest.raises(AssertionError, match="compiler output changed"):
         fresh_pair(
             (first, second),
             ({output: original}, {output: output.stat()}),
             {},
             target / "debug",
         )
+
+
+@pytest.mark.parametrize("change", ["contents", "inode"])
+def test_only_timestamp_changes_are_allowed(tmp_path: Path, change: str) -> None:
+    """Changing either the bytes or the identity invalidates the sidecar."""
+    build, name, before, _ = _rewrite(tmp_path, "probe.d")
+    profile = name.parent
+    allowed = dep_info(profile, build)
+    if change == "contents":
+        name.write_bytes(b"new")
+        reason = "dep-info bytes changed"
+    else:
+        replacement = profile / "replacement"
+        replacement.write_bytes(name.read_bytes())
+        replacement.replace(name)
+        reason = "replaced file"
+    with pytest.raises(AssertionError, match=reason):
+        fresh_pair((build, build), (before, {name: name.stat()}), allowed, profile)
+
+
+def test_missing_reported_executable_disqualifies_the_pair(tmp_path: Path) -> None:
+    """Unknown binary provenance cannot grant its top-level rewrite allowance."""
+    library = _probe(tmp_path, "lib")
+    binary = _probe(tmp_path, "bin") | {"executable": None}
+    target = tmp_path / "target"
+    build = parse(_log(library, binary), target)
+    with pytest.raises(AssertionError, match="missing non-test binary"):
+        fresh_pair((build, build), ({}, {}), {}, target / "debug")

@@ -38,7 +38,7 @@ class Build:
 
     records: tuple[Row, ...]
     generated: tuple[Path, ...]
-    executables: dict[Path, str]
+    products: dict[Path, str]
 
     def library(self) -> Row:
         """Find the library independently of fingerprint names.
@@ -113,12 +113,11 @@ def parse(output: str, target: Path) -> Build:
         for row in rows
         if row["reason"] == "build-script-executed"
     )
-    executables = {
-        Path(row["executable"]): digest(Path(row["executable"]))
-        for row in artefacts
-        if row["executable"] is not None
-    }
-    built = Build(artefacts, generated, executables)
+    outputs = {Path(name) for row in artefacts for name in row["filenames"]}
+    outputs.update(
+        Path(row["executable"]) for row in artefacts if row["executable"] is not None
+    )
+    built = Build(artefacts, generated, {p: digest(p) for p in outputs})
     assert len(built.identities()) == len(artefacts), "duplicate compiler result"
     library = built.library()
     assert Path(library["target"]["src_path"]) == target.parent / "src/lib.rs", library[
@@ -204,6 +203,33 @@ class Fresh:
     identities: set[tuple]
 
 
+def compare_pairs(profile: Path, initial: Fresh, recovered: Fresh) -> None:
+    """Allow only observed timestamp variability on verified probe sidecars."""
+    assert initial.identities == recovered.identities, "compiler identities changed"
+    assert initial.contents == recovered.contents, "dep-info bytes changed"
+    variable = {profile / name for name in ("examples/demo.d", "probe.d", "libprobe.d")}
+    delta = initial.rewrites ^ recovered.rewrites
+    assert delta <= variable & initial.contents.keys(), f"unpaired rewrite {delta}"
+
+
+def _reported_binary(build: Build, profile: Path) -> bool:
+    """Require the named non-test binary to have an actual reported executable.
+
+    Returns
+    -------
+    bool
+        Whether the binary was produced in this profile.
+    """
+    return any(
+        row["target"]["kind"] == ["bin"]
+        and row["target"]["name"] == "probe"
+        and not row["profile"]["test"]
+        and row["executable"] == str(profile / "probe")
+        and row["executable"] in row["filenames"]
+        for row in build.records
+    )
+
+
 def fresh_pair(
     builds: tuple[Build, Build],
     snapshots: tuple[FileMap, FileMap],
@@ -221,17 +247,15 @@ def fresh_pair(
     assert initial.identities() == repeat.identities(), "compiler identities changed"
     assert repeat.library(), "missing non-test library"
     assert all(row["fresh"] for row in repeat.records), "non-fresh repeat"
-    assert any(
-        row["target"]["kind"] == ["bin"]
-        and row["target"]["name"] == "probe"
-        and not row["profile"]["test"]
-        for row in repeat.records
-    ), "missing non-test binary"
-    assert initial.executables == repeat.executables, "executable changed"
+    assert all(_reported_binary(build, profile) for build in builds), (
+        "missing non-test binary"
+    )
+    assert initial.products == repeat.products, "compiler output changed"
     before, after = map(_files, snapshots)
     assert before.keys() == after.keys(), "wrong removal set"
     changed = frozenset(p for p in before if before[p] != after[p])
     assert changed <= dep.keys(), f"unexpected rewrite {changed}"
+    assert all(before[p][:3] == after[p][:3] for p in changed), "replaced file"
     assert dep == dep_info(profile, repeat), "dep-info bytes changed"
     note(
         fresh=len(repeat.records),

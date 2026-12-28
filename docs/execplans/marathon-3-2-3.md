@@ -407,14 +407,18 @@ Require an unchanged file set. Derive a narrow allowlist of top-level Cargo
 dep-info paths for the actual built outputs in this specific profile. Include a
 sidecar under `examples/` only for the non-test example whose name, reported
 executable and reported output all agree. The observed metadata delta before
-cleanup must be a subset of that allowlist, possibly empty. The post-clean
-fresh delta must equal the pre-clean delta and dep-info contents must match by
-digest throughout. Never whitelist all `.d` files, infer the allowlist from the
+cleanup must be a subset of that allowlist, possibly empty. Compare the two
+fresh deltas separately. Require identical rewrite sets except for mtime
+changes to verified `examples/demo.d`, `libprobe.d` and `probe.d` in the actual
+profile. These three sidecars must have a registered output and matching bytes.
+Compare the device, inode and size of every regular file and the bytes of all
+reported compiler outputs within each repeat. Require matching dep-info digests
+throughout. Never whitelist all `.d` files, infer the allowlist from the
 observed differences, or hard-code `debug/smoke.d` in unrelated cases. Do not
 compare directory atimes or require old and rebuilt linked binaries to share an
 inode. Negative controls must reject a fresh log with no probe, a non-fresh
-repeat, altered dep-info bytes, a changed unrelated file, an extra rewrite on
-only one side, or identical unauthorized rewrites in both controls.
+repeat, altered dep-info bytes, a changed unrelated file, an extra unauthorized
+rewrite on only one side, or identical unauthorized rewrites in both controls.
 
 ### Age, preview and actual deletion
 
@@ -685,6 +689,17 @@ for pytest and CmdMox. A fixture beneath `build/` invalidates the outside-root
 negative control. A long temporary path exceeds the Unix socket limit even with
 a short pytest base. The generated upstream projects and Cargo outputs still
 belong under the worktree's `build/` directory.
+
+At `79b181ee28bc5cac3d4e3b2db68279126805770a`, the 1.96.0 custom-profile
+workspace differed only in whether Cargo rewrote `probe.d` during the paired
+fresh builds. In a separate clean workspace, thirteen successive fresh
+comparisons without any cleanup produced eleven three-sidecar changes and two
+without `libprobe.d`. The contents and inodes matched throughout. These
+observations disprove exact rewrite-set equality as a general test of recovery.
+Record each observed set separately and allow timestamp-only variation for the
+three verified sidecars above. Keep the gate for unrelated names, changed
+contents, replaced sidecars and missing executable evidence. The policy,
+deletion set and eligible layouts are unchanged.
 
 ## Progress
 

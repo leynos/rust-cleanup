@@ -18,6 +18,7 @@ from test_installed_cargo_cleanup import exercise
 from test_installed_cargo_evidence import (
     Build,
     Fresh,
+    compare_pairs,
     dep_info,
     fresh_pair,
     library_unit,
@@ -216,7 +217,7 @@ def recover_workspace(trial: Trial) -> tuple[support.Case, float, Fresh, Fresh]:
             note(host_dependencies=sorted(u.name for u in removal.units(host)))
         removed = exercise(case, project.profile, unit, generated[0])
         restored, rebuilt = project.sequence(removed)
-        assert baseline == restored, "unexpected no-change behaviour"
+        compare_pairs(project.profile, baseline, restored)
         assert library_unit(project.profile, rebuilt, check=False).name == unit.name, (
             unit.name
         )
@@ -237,7 +238,7 @@ def recovered_workspace(recovery: tuple[support.Case, float, Fresh, Fresh]) -> N
     """Confirm successful recovery and teardown before emitting a receipt."""
     case, started, baseline, restored = recovery
     assert baseline.identities, "no records"
-    assert baseline == restored, "fresh pair mismatch"
+    assert baseline.identities == restored.identities, "fresh pair mismatch"
     finished(case, started)
 
 
