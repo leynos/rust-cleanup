@@ -77,10 +77,10 @@ test code counts where it lands and is credited where it leaves.
 
 | Milestone | Production | Tests | Documentation | Configuration | Files |
 | --------- | ---------- | ----- | ------------- | ------------- | ----- |
-| `EP-M1`   | 315        | 430   | 30            | 3             | 18    |
+| `EP-M1`   | 315        | 450   | 30            | 3             | 18    |
 | `EP-M2`   | 130        | 330   | 30            | 10            | 11    |
-| `EP-M3`   | 930        | 1,200 | 90            | 1             | 24    |
-| `EP-M4`   | 600        | 1,350 | 80            | 3             | 21    |
+| `EP-M3`   | 935        | 1,259 | 90            | 1             | 26    |
+| `EP-M4`   | 600        | 1,419 | 80            | 3             | 24    |
 
 Also stop and report when:
 
@@ -158,8 +158,9 @@ witness confirms it.
 
 `rust_cleanup/artefact_collect.py` is the collector. It keeps only entries that
 can matter (profile positions, `.fingerprint`, `build`, `deps`, `native`, and
-hashed names in the profile), as compact records; `incremental`, `examples`, and
-`doc` subtrees are dropped as they arrive. It remembers any call without a
+hashed names in the profile), as compact records. Drop unrelated files in
+`incremental`, `examples`, and `doc` while retaining potential custom targets
+with those names and their profile controls. It remembers any call without a
 status. `rust_cleanup/artefact_layout.py` is a pure function from those records
 to profiles, groups, and preserved entries with reasons, by design §11.2.
 
@@ -257,13 +258,14 @@ over 500 MB at 600 bytes each, in a tool that runs when resources are short.
 | Every member record                         | all members                        | over 500 MB                     |
 | (a) Records only for groups age selects     | members of old groups              | over 500 MB: no better          |
 | (b) Digest and counts per group             | every group                        | about 90,000 groups, 80 MB      |
-| (a) and (b): digests for candidates, capped | candidates, at most 100,000 groups | at most 90 MB on any machine    |
+| (a) and (b): digests for candidates, capped | candidates, at most 100,000 groups | 90 MB of estimated charges      |
 
 (a) alone bounds nothing: a machine short of space is the one where most groups
 are old. The last row is chosen, with these limits:
 
 - **retained**: at most 100,000 candidate groups in a run (`MAX_RUN_GROUPS`),
-  and at most 90 MB of them (`MAX_RUN_GROUP_BYTES`), whatever their names;
+  and at most 90 MB of estimated charges (`MAX_RUN_GROUP_BYTES`), based on
+  CPython measurements. A long target path may retain more than its charge.
 - **transient**: at most 600 bytes for each member of the one target being
   assembled, released before the next (25 MB for the sample's largest);
 - nothing retained for recent, preserved, or unrelated entries beyond counts.
@@ -422,8 +424,8 @@ Proposed, for approval.
 
 - P6. A group keeps a digest, not its member records (see "Memory"). This
   amends one roadmap sentence and design §11.4.
-- P7. At most 100,000 candidate groups and 90 MB in a run, constants and not
-  settings, keeping the oldest, with the new reason `run-group-cap`.
+- P7. Keep the oldest candidates up to fixed limits of 100,000 groups and an
+  estimated 90 MB of records. Count omissions under `run-group-cap`.
 - (2026-12-26) `EP-M1` accepted at 267 production lines (limit now 270) and 3
   of configuration. `EP-M3` may take 1 of configuration, to name
   `artefact_contracts.py` in the witness path filter.
@@ -524,6 +526,19 @@ Proposed, for approval.
   and each method reads or adds to that state, so a split would only pass it
   between parts. Nothing the command does changes. `EP-M3` is granted up to 930
   production lines.
+- (2026-12-28) Reconciled the `EP-M1` test allowance with the diff against
+  `c029e239`. The mount ID cache regression had taken the test total from 422
+  to 443 lines. Keep that control and allow seven more lines for two parsing
+  regressions and the opposing read-only flags case, bringing it to 450.
+  Production still fits at 306 lines. The parser accepts the same tables.
+- (2026-12-28) After review of #111, retain the grouping evidence for custom
+  target stems even where Cargo also uses those names for unrelated outputs.
+  Apply the container marker rule inside each per-unit package. Reuse the
+  16-byte signed timestamp encoding, pinned assertion and generated property
+  from #115 (`4f1db35b`) here, where the digest first appears. Nothing persists
+  that digest. Keep an explicit example for a time of `10**19` nanoseconds.
+  Against `1c17f924` these changes take production from 929 to 935 net lines
+  and tests from 1,201 to 1,259. Allow those totals and the existing 26 files.
 
 - (2026-12-26) `EP-M4` details, sent to the lead and to 2.2.2 before coding.
   `assemble` takes three arguments, since lint allows four at most. Recent
@@ -593,6 +608,14 @@ Proposed, for approval.
   production lines. With these, `EP-M4` is 583 production lines of 600, 1,403
   test lines of 1,350, and 24 files of 21 with this plan; the test lines and
   files are taken under the desk's standing rule, dated 2026-12-26.
+- (2026-12-28) Review of #112. Use `MountClass.preservation_reason` wherever
+  mount evidence can veto a group. A supplied reason stands even when the class
+  conflicts with it. A missing reason permits only the two working classes.
+  Keep the existing CPython charge calculation as agreed above. The byte
+  estimate cannot guarantee a memory ceiling. Against `8afaf219`, the mount
+  regressions and repeated audit trial take tests from 1,410 to 1,419 net
+  lines. Allow that total and the existing 24 files. Production remains within
+  600 lines.
 
 ## Surprises & discoveries
 
@@ -650,6 +673,27 @@ Proposed, for approval.
 - [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
   One now classes two directories alike but for that ID; with the ID dropped
   from the key, it alone of the classifier's tests fails.
+- [x] (2026-12-28) Reproduced the two #112 defects before repair. Six cases
+  admitted a group on conflicting or incomplete mount evidence. The second
+  audit trial saw the previous control write. Each trial now collects fresh
+  observations and requires its own control write. The focused eligibility,
+  preservation, budget, memory, mount and combined suites passed 227 tests.
+  After Vulture flagged the hook fixture, both trials now run inside one test
+  so xdist cannot separate them. All 45 eligibility tests passed again.
+- [x] (2026-12-28) Reproduced both review findings before the fix. The parser
+  lost the end of a 9p option containing a space. A writable btrfs subvolume
+  named `/a,ro,b` looked read-only. Keep the complete field and read its
+  leading mode only. A contrary `statvfs` reading still preserves the group.
+  The focused suite passed 182 tests and skipped six Cargo and 16 image
+  witnesses. Those skips provide no native qualification.
+- [x] (2026-12-28) Reproduced all three #111 findings before repair. The
+  collection, layout and manifest tests had eight failures. With the repairs,
+  those suites and the grouping properties, corpus, combined, inventory and
+  shipped-contract tests passed 312 cases. The 12 opt-in cargo-sweep cases were
+  skipped. A disposable XFS tree on `relatime` retained an exact `mtime_ns` of
+  `10**19` through collection and manifest creation under `doc/debug`. Adding
+  `doc/.rustc_info.json` suppressed the group. The fixture was removed. This
+  check exercised no Cargo process.
 
 ## Outcomes & retrospective
 

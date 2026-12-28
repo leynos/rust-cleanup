@@ -5,7 +5,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from mount_support import mount_line
 
-from rust_cleanup.mount_table import has_mount_at_or_below, parse_mount_points
+from rust_cleanup.mount_table import (
+    has_mount_at_or_below,
+    parse_mount_entries,
+    parse_mount_points,
+)
 
 # Any byte a file name may hold, including space, newline, backslash and bytes
 # that are not UTF-8.
@@ -172,6 +176,10 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
 def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
     """A false refusal would keep every target, so real shapes must parse."""
     assert parse_mount_points(line + b"\n") is not None, f"refused {line!r}"
+    entries = parse_mount_entries(line + b"\n")
+    expected = line.partition(b" - ")[2].split(b" ", 2)[2]
+    assert entries is not None, line
+    assert entries[0].super_options == expected, line
 
 
 @pytest.mark.parametrize(
