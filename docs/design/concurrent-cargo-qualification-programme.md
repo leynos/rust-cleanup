@@ -514,5 +514,7 @@ The first focused run refused the new fixture before the planning boundary: its
 private state directory did not exist. Create each test-owned state root before
 execution; do not weaken the boundary assertion. The repeat passed all four
 cases in 4.05 seconds, including both duplicate-walk controls and the existing
-generated planning property. Run the full gates on the integrated carry before
-declaring M1a complete.
+generated planning property. The bounded M1a ExecPlan records the later counter
+repair at `8d773db6`, its eight passing local gates and hosted CI/Act checks on
+28 December 2026. M1a is complete for that source arrangement. The wider M1–M5
+programme remains open; skipped native lanes are not qualified.
