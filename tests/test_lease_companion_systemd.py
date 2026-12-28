@@ -13,13 +13,23 @@ import select
 import signal
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - executes the launcher under test.
 import sys
+import typing as typ
 from pathlib import Path
 
 import pytest
-from cargo_resolution_support import make_workspace
+from test_lease_workflow import _decisions, _workflow_fixture
+from test_lease_workflow_support import SweepOptions, run_sweep
 
-from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.custody_policy import ScopePopulation
+from rust_cleanup.custody_scope import read_population
 from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from test_lease_workflow import _WorkflowFixture
+
+    from rust_cleanup.lease_registry import LeaseRegistry
 
 # Bound the wait so a broken test cannot leave a writer behind.
 _WRITER = """
@@ -27,10 +37,23 @@ import os
 import time
 from pathlib import Path
 
+output = Path(os.environ["CARGO_TARGET_DIR"]) / "build.o"
+if output != Path.cwd() / "target/build.o":
+    raise SystemExit("unexpected target")
+with output.open("r+b") as stream:
+    original = os.fstat(stream.fileno())
+    stream.write(b"contained-writer")
+    stream.flush()
+    os.utime(stream.fileno(), ns=(original.st_atime_ns, original.st_mtime_ns))
 Path("pid").write_text(str(os.getpid()), encoding="ascii")
 Path("pid").rename("writer")
 for _ in range(1500):
     if Path("release").exists():
+        with output.open("rb") as stream:
+            if not os.path.samestat(original, os.fstat(stream.fileno())):
+                raise SystemExit("output replaced")
+            if stream.read() != b"contained-writer":
+                raise SystemExit("output changed")
         Path("finished").touch()
         break
     time.sleep(0.01)
@@ -52,8 +75,9 @@ def test_real_launcher_retains_custody_until_scope_exit(
     sys.path.insert(0, str(Path(root) / "tests"))
     companion = importlib.import_module("systemd_harness")
 
-    project = make_workspace(tmp_path / "project")
-    registry = LeaseRegistry(tmp_path / "state/rust-cleanup/leases")
+    pair = _workflow_fixture(tmp_path)
+    project = pair.leased
+    original = (project / "target/build.o").stat()
     with contextlib.closing(companion.Harness(1)) as harness:
         harness.start()
         environment = {
@@ -61,42 +85,119 @@ def test_real_launcher_retains_custody_until_scope_exit(
             "XDG_STATE_HOME": str(tmp_path / "state"),
             "CARGO_TARGET_DIR": str(project / "target"),
         }
-        command = _writer_command(harness.adapter)
-        with subprocess.Popen(command, cwd=project, env=environment) as child:  # ruff: ignore[subprocess-without-shell-equals-true] - verified fixture argv.
+        with subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - verified fixture argv.
+            _writer_command(harness.adapter), cwd=project, env=environment
+        ) as child:
             assert companion.wait_for((project / "writer").exists), (
                 "writer starts after arm"
             )
-            writer = int((project / "writer").read_text(encoding="ascii"))
-            descriptor = os.pidfd_open(writer)
-            try:
-                _check_fence(registry, project, has_lock=True)
+            with _barrier(project) as (descriptor, events):
+                links = _check_fence(pair.registry, project, has_lock=True)
                 if lose_owners:
-                    _kill_verified_custodian(child.pid, project)
+                    _kill_verified_custodian(child.pid, project, events)
                     harness.kill_supervisor()
                     assert child.wait(timeout=20) != 0, (
                         "lost supervisor refuses adapter"
                     )
-                    _check_fence(registry, project, has_lock=False)
+                    assert (
+                        _check_fence(pair.registry, project, has_lock=False) == links
+                    ), "fence identities changed after owner loss"
+                _sweep_pair(pair, original)
                 _release_and_observe_exit(project, descriptor)
-            finally:
-                (project / "release").touch()
-                os.close(descriptor)
-            if lose_owners:
-                for pending in registry.directory.glob("*.pending"):
-                    pending.unlink()
-            else:
-                assert child.wait(timeout=20) == 0, (
-                    "workload status survives the handoff"
-                )
+                if lose_owners:
+                    assert companion.wait_for(
+                        lambda: read_population(events) is ScopePopulation.EMPTY
+                    ), "the original writer scope must be empty"
+                    _recover_links(links)
+                else:
+                    assert child.wait(timeout=20) == 0, (
+                        "workload status survives the handoff"
+                    )
         assert companion.wait_for(
-            lambda: registry.inspect(project / "target") is LeaseStatus.ACQUIRED
+            lambda: pair.registry.inspect(project / "target") is LeaseStatus.ACQUIRED
         ), "empty scope releases custody"
-        _, held = registry.try_exclusive(project / "target")
-        assert held is not None, "cleaner can reclaim after completion"
-        held.release()
+        _sweep_recovered(pair)
     assert not harness.runtime.exists(), "the isolated runtime has been removed"
     assert not harness.work.exists(), "the private work directory has been removed"
-    assert not list(registry.directory.glob("*.pending")), "no pending fence remains"
+    assert not list(pair.registry.directory.glob("*.pending")), (
+        "no pending fence remains"
+    )
+
+
+@contextlib.contextmanager
+def _barrier(project: Path) -> cabc.Generator[tuple[int, int]]:
+    """Keep the original writer and its populated scope identifiable.
+
+    Yields
+    ------
+    tuple[int, int]
+        Process and cgroup events descriptors retained across owner loss.
+    """
+    writer = int((project / "writer").read_text(encoding="ascii"))
+    descriptor = os.pidfd_open(writer)
+    try:
+        membership = Path(f"/proc/{writer}/cgroup").read_text(encoding="utf-8")
+        (scope,) = (
+            row[4:] for row in membership.splitlines() if row.startswith("0::/")
+        )
+        assert scope.endswith(".scope"), "expected a contained writer"
+        events = Path("/sys/fs/cgroup") / scope / "cgroup.events"
+        with events.open("rb") as stream:
+            assert read_population(stream.fileno()) is ScopePopulation.POPULATED, (
+                "writer must populate its scope"
+            )
+            yield descriptor, stream.fileno()
+    finally:
+        (project / "release").touch()
+        os.close(descriptor)
+
+
+def _sweep_pair(pair: _WorkflowFixture, original: os.stat_result) -> None:
+    """Show that only the actual fence explains the writer's survival."""
+    target = pair.leased / "target"
+    output = target / "build.o"
+    other = pair.control / "target"
+    options = SweepOptions(pair.registry.directory, pair.state_path)
+    assert output.read_bytes() == b"contained-writer", "no target write"
+    assert (
+        original.st_mtime_ns
+        == output.stat().st_mtime_ns
+        == (other / "build.o").stat().st_mtime_ns
+    ), "unequal activity"
+    outcome = run_sweep(pair.leased.parent, options)
+    assert tuple(outcome) == (2, 1), "expected only the unleased control to go"
+    assert outcome.protection_reasons == {"lease-custody-pending": 1}, "wrong veto"
+    assert not other.exists(), "unleased control survived"
+    assert os.path.samestat(original, output.stat()), "replaced output"
+    assert output.read_bytes() == b"contained-writer", "changed writer output"
+    decisions = _decisions(pair.state_path)
+    assert (str(target), "lease-custody-pending") in decisions, "missing fence receipt"
+    assert (str(other), "deleted") in decisions, "missing control deletion receipt"
+
+
+def _sweep_recovered(pair: _WorkflowFixture) -> None:
+    """Reclaim the unfenced target through the same sweep."""
+    target = pair.leased / "target"
+    _, held = pair.registry.try_exclusive(target)
+    assert held is not None, "cleaner can reclaim after completion"
+    held.release()
+    options = SweepOptions(pair.registry.directory, pair.state_path)
+    outcome = run_sweep(pair.leased.parent, options)
+    assert tuple(outcome) == (1, 1), "unexpected recovery counts"
+    assert not target.exists(), "recovered target survived"
+    assert (str(target), "deleted") in _decisions(pair.state_path), (
+        "missing recovery deletion receipt"
+    )
+
+
+def _recover_links(links: dict[Path, os.stat_result]) -> None:
+    """Recover only the fixture's known links to the original lock inodes."""
+    for path, original in links.items():
+        lock = path.with_suffix("").with_suffix(".lock")
+        assert os.path.samestat(original, path.lstat()), "replaced pending link"
+        assert os.path.samestat(original, lock.lstat()), "unmatched pending link"
+    for path in links:
+        path.unlink()
 
 
 def _writer_command(adapter: Path) -> list[str]:
@@ -121,9 +222,17 @@ def _writer_command(adapter: Path) -> list[str]:
     ]
 
 
-def _check_fence(registry: LeaseRegistry, project: Path, *, has_lock: bool) -> None:
-    """Check the persistent refusal independently of the kernel locks."""
-    links = list(registry.directory.glob("*.pending"))
+def _check_fence(
+    registry: LeaseRegistry, project: Path, *, has_lock: bool
+) -> dict[Path, os.stat_result]:
+    """Check the persistent refusal independently of the kernel locks.
+
+    Returns
+    -------
+    dict[Path, os.stat_result]
+        The private pending links and identities observed at the barrier.
+    """
+    links = {path: path.lstat() for path in registry.directory.glob("*.pending")}
     assert links, "a live writer must have durable custody"
     for pending in links:
         expected = (
@@ -134,6 +243,7 @@ def _check_fence(registry: LeaseRegistry, project: Path, *, has_lock: bool) -> N
     assert registry.try_exclusive(project / "target") == (LeaseStatus.FENCED, None), (
         "the upgraded cleaner must honour the fence even without a lock"
     )
+    return links
 
 
 def _release_and_observe_exit(project: Path, descriptor: int) -> None:
@@ -146,7 +256,7 @@ def _release_and_observe_exit(project: Path, descriptor: int) -> None:
     assert (project / "finished").exists(), "writer completed after release"
 
 
-def _kill_verified_custodian(adapter: int, project: Path) -> None:
+def _kill_verified_custodian(adapter: int, project: Path, events: int) -> None:
     """Signal only the fixture's child after checking its retained scope handle."""
     children = Path(f"/proc/{adapter}/task/{adapter}/children")
     (custodian,) = map(int, children.read_text(encoding="utf-8").split())
@@ -159,7 +269,7 @@ def _kill_verified_custodian(adapter: int, project: Path) -> None:
             "still our child"
         )
         assert any(
-            str(entry.readlink()).endswith(".scope/cgroup.events")
+            os.path.samestat(os.fstat(events), entry.stat())
             for entry in (proc / "fd").iterdir()
         ), "custodian has the original scope"
         signal.pidfd_send_signal(descriptor, signal.SIGKILL)

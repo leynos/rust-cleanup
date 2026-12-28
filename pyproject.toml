@@ -738,3 +738,7 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
 
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_companion_systemd.py", "tests/test_lease_exec.py"]
+reason = "The process tests share standard-library and pytest imports only. A common import module would hide which test controls signals. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

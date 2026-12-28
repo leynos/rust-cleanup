@@ -806,24 +806,42 @@ export PYTHONPATH="$PWD:$PWD/tests:$packages"
 "$BUILDLIMITS_CONTRACT_ROOT/.venv/bin/python" -m pytest tests/test_lease_companion_systemd.py
 ```
 
-The fixture creates disposable units and a local pool. Its writer waits at a
-barrier while the test checks a physical lock on each pending link and the
-cleaner's refusal. In the combined-loss case, the test kills only the verified
-custodian and fixture supervisor. The physical locks then become available, but
-the upgraded cleaner must return `FENCED` while the writer is still live. After
-releasing the barrier, wait for the writer's process descriptor to signal exit
-before removing the test's own pending links. The completion marker alone
-cannot establish that the process has exited.
+The fixture creates disposable units and a local pool. Reuse the two marked
+workspaces from `test_lease_workflow` so both controls share one old activity
+timestamp. The contained writer edits an existing `target/build.o` in place,
+restores its old modification time and waits at a barrier. An upgraded cleaner
+sweeps the pair with the real registry and ordinary deletion. The workflow's
+inactive process and Cargo lock probes isolate custody as the protection under
+test. The control target must disappear. The other must receive a
+`lease-custody-pending` decision, and the writer must reopen its original file
+with unchanged device, inode and payload after release.
 
-On 28 December 2026 the installed rust-cleanup launcher at
-`5591bd3aec3970001877e83fd81cdf458f140aae` and the Buildlimits adapter at
-`41cce933ff2d6cf107541a4a6d93c86009a7f78a` passed both cases with the directed
-barrier. Both runs left no pending link, test runtime or private work
-directory. A check of the user manager found no remaining test units. The
-companion's `tests/test_lease_custody_systemd.py` also passed its revision
-control and four scope cases against a clean checkout of that launcher. These
-checks cover a contained writer. They do not demonstrate protection of detached
-work or of a legacy cleaner after both lock holders die.
+Check physical exclusion on the pending links and query the registry
+separately. After killing only the verified fixture custodian and supervisor,
+the physical locks become available while the upgraded registry still returns
+`FENCED`. In that case, retain the original scope events descriptor, match it
+to the custodian's handle before signalling and wait for both writer exit
+through its process descriptor and verified scope emptiness. Check each private
+pending link against the original inode and its lock before removing only those
+links. On normal completion the custodian retires them. In both cases require a
+second sweep to reclaim the formerly protected target.
+
+On 28 December 2026 on ibara, the installed launcher and cleaner had runtime
+tree `4a80ee5ff0c405af04a5b354385e88da43bb3a95`, identical to producer
+`5591bd3aec3970001877e83fd81cdf458f140aae`. The Buildlimits adapter was
+`41cce933ff2d6cf107541a4a6d93c86009a7f78a`. Both matched cases passed under
+CPython 3.15.2. Each sweep first scanned two targets and removed one. After
+recovery it scanned and removed one. Both successful runs left no pending
+links, test runtime or private work directory. The user manager showed no
+remaining test units. Replacing the writer with the earlier project-only
+barrier failed both payload checks. A dry sweep reported the planned deletion
+but failed both checks for actual control removal.
+
+The companion's separate `tests/test_lease_custody_systemd.py` run at those
+pins passed its revision control and four scope cases against a clean checkout
+of the launcher. The matched cleaner trials cover a contained uncached writer.
+They give no assurance for independently detached work, a shared cache or a
+legacy cleaner after both lock holders die.
 
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
