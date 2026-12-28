@@ -88,12 +88,15 @@ In `scripts/contract_source.py`, `read_harness` reads one source file into a
 `ParsedHarness`. Reuse its precondition and postcondition line numbers for
 every target in that module. A missing, undecodable or malformed source raises
 `UnverifiedError` before the runner lists the module. The function
-`check_targets` checks the listing against the manifest. In
-`scripts/contract_report.py`, `read_report` associates reports with claims and
-`status_of` compares observed verdicts with expectations. The launcher in
-`scripts/crosshair_process.py` sets the executable and deadline. It uses
-`tests/checked_run.py`'s `run_within` to return the command result even for a
-non-zero exit or raise `TimeoutError` at the deadline. In tests, the
+`check_targets` requires an array of targets. Its private `_listing_entry`
+parser checks each entry, even a skipped target, for a non-blank string name
+and a JSON Boolean `checked`. A string such as `"false"` fails the listing
+before any claim in the module is searched. The checked names must match the
+manifest. In `scripts/contract_report.py`, `read_report` associates reports
+with claims and `status_of` compares observed verdicts with expectations. The
+launcher in `scripts/crosshair_process.py` sets the executable and deadline. It
+uses `tests/checked_run.py`'s `run_within` to return the command result even
+for a non-zero exit or raise `TimeoutError` at the deadline. In tests, the
 `let_the_stub_answer` fixture in `tests/crosshair_double.py` lets the runner
 find the CmdMox double and pass its socket and timeout settings.
 
@@ -170,12 +173,19 @@ symbolic search.
 
 Table: Input domains the contracts assume.
 
-| Input         | Domain                                                             |
-| ------------- | ------------------------------------------------------------------ |
-| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, as configuration loading demands |
-| Usage         | Finite, from 0 to 100                                              |
-| Activity time | Any float, or `None` for unknown                                   |
-| Cutoff time   | Any float                                                          |
+| Input         | Domain                                                       |
+| ------------- | ------------------------------------------------------------ |
+| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, the symbolic search domain |
+| Usage         | Finite, from 0 to 100                                        |
+| Activity time | Any float, or `None` for unknown                             |
+| Cutoff time   | Any float                                                    |
+
+The loader checks each exit against its own entry and requires critical entry
+above pressure entry. Only the symbolic watermark search requires `pe <= cx`.
+For example, pressure entry and exit (80, 75) and critical entry and exit (95,
+70) are valid. This configuration is outside that search. The generated
+histories below include an explicit regression that remains critical at 70 and
+leaves critical at 69.
 
 A target is eligible only when its activity is strictly before the cutoff.
 Unknown, equal, `+inf` and NaN activity are never eligible, and nothing is
@@ -189,12 +199,13 @@ it.
 
 Table: What is not searched, and the generated property that stands in.
 
-| Gap                                | Fallback                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Previous mode left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
-| Configuration left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
-| A whole plan and its order         | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
-| A sweep's deletions and saved mode | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
+| Gap                                 | Fallback                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Previous mode left symbolic         | `test_each_reading_selects_the_latched_mode`                                                   |
+| Valid configurations with `cx < pe` | `test_each_reading_selects_the_latched_mode`                                                   |
+| Configuration left symbolic         | `test_each_reading_selects_the_latched_mode`                                                   |
+| A whole plan and its order          | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
+| A sweep's deletions and saved mode  | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
 
 Some shapes do not search well. Write a claim around them.
 
@@ -395,7 +406,12 @@ switches are declared as lists.
 The loader is split by concern. `config_loading.py` decides precedence between
 sources, `config_values.py` checks single values and tables, `scan_config.py`
 owns `[scan]`, and `artefact_config.py` owns `[cleanup.artefacts]` and its
-options.
+options. Keep `_watermark_error` private to the loader. It compares thresholds
+only after all settings have been resolved. The loader's `_switches` checks
+scalar override values before the file policy. Cyclopts checks repeated tokens
+separately. In `tests/test_config_properties.py`, combine the independent
+switch and age layers only for disjoint settings. Each layer supplies its own
+expected value without consulting the loader.
 
 When an option changes, update:
 
@@ -1072,3 +1088,10 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 [^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
 
 [issue-57]: https://github.com/leynos/rust-cleanup/issues/57
+
+### Corroborating mount policy
+
+Keep the comparison of a parsed access-time policy with the live descriptor
+flags private to `atime_mounts._corroborate`. The caller still rejects
+malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
+`classify_sources` for classification so a caller cannot omit those checks.
