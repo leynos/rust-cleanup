@@ -1,0 +1,221 @@
+# Isolate compiler-free account witnesses in rootless Podman
+
+Status: IN PROGRESS. Roadmap 3.2.3 and the managed acceptance prerequisite for
+4.2.1. This is a successor to PR142, initially based on its checkpoint
+9bb94f78. It does not complete either roadmap item on its own.
+
+## Purpose and observable outcome
+
+A qualification fixture may create a test account only in a disposable rootless
+Podman container. The development host and hosted runner retain their original
+account databases and user managers. A real positive control starts and stops
+one private user service inside the container, then removes only the owned
+container. Failed startup, interruption and teardown remain visible. This pilot
+establishes a container execution boundary before migrating the existing hosted
+capability packet. It must not be reported as installed-wheel, host-systemd,
+Cargo, Buildlimits, concurrent or release qualification.
+
+## Conformance basis
+
+The owner explicitly requires Podman for account tests and names khufu,
+guildmaster-rpm, buildlimits and df12-ansible as patterns. This supersedes the
+bare-host fixture execution in docs/execplans/marathon-managed-native.md. ADR
+001 amendments A1-A3, ADR 002, design sections 9.1 and 11 and the Python 3.14
+standard-library product runtime remain unchanged. Qualification helpers may
+reuse the existing development dependencies, Cyclopts, Cuprum and CmdMox. All
+tests remain in tests/, following AGENTS.md rather than the older scripts/
+test-location example in scripting-standards.md.
+
+## Context and orientation
+
+No existing Podman runner exists in this repository. The existing
+installed_capture.captured and checked_run deadlines provide bounded command
+execution and output; installed_contract.require supplies refusal checks. The
+hosted capability entry point authenticates a VM and currently invokes commands
+directly there. It cannot simply be run in a container with copied Actions
+flags and called independently authenticated. Keep that path disabled for real
+account fixtures until its evidence contract is migrated.
+
+Reference snapshots inspected read-only on 29 December 2026 are khufu c8a06141,
+guildmaster-rpm 14d4219b, buildlimits 357acc3f and df12-ansible a2bb47c0.
+Khufu's open rootless/image-identity PRs, including #78 at 4286a13b, were
+consulted separately from main. Guildmaster supplies the strongest systemd
+fixture: immutable image inputs, rootless preflight, private cgroups, unique
+names, build serialization, captured failure diagnostics and exact retirement.
+Ansible supplies private logind/user-manager bootstrap and bounded fixture
+scheduling. Its fixture-local PAM modifications are not stock distro acceptance
+and must not be copied silently. Buildlimits shared admission and the existing
+neutral handoff remain separate; a container-local slot does not establish host
+admission or replace the #138 agreement.
+
+The actual guildmaster preflight passes on this host: Podman 5.8.9, rootless,
+cgroup v2, systemd manager, crun, reachable user manager, subordinate UID/GID
+ranges and delegated cpu,memory,pids. SELinux is absent. No container boot or
+private account witness has yet executed. The pinned Rocky base is not cached.
+
+## Constraints
+
+Use a rootless engine only. No rootful or privileged fallback, host PID or
+cgroup namespace, host systemd socket, host writable root, blanket SELinux
+label disabling, host package install, or host account command is permitted.
+Missing prerequisites fail explicitly without repairing the host. No account
+fixture may run outside a verified owned container, including on CI runners.
+
+Use one fixed digest-pinned base, one unique name and one admitted fixture at a
+time. Root inside its user namespace is allowed; host root is not. Use a
+private cgroup namespace, systemd as PID 1, finite memory/process/CPU limits,
+and bounded command deadlines. Do not mount the checkout writable. Build output
+belongs in the fixture worktree; retained logs and receipts belong in the main
+checkout's finite leased scratch. Preserve failed evidence.
+
+Do not delete images, volumes, unrelated containers or another task's scratch.
+Only an exact captured container identity belonging to this attempt may be
+stopped or removed. Mark creation pending before dispatch, so interruption
+between create and response does not lose recovery responsibility. Capture
+bounded diagnostics before teardown. Never claim teardown from command exit
+alone: verify absence of that original container. Preserve original failures
+and report cleanup failures together.
+
+## Verification plan
+
+The confinement invariant is that no account or manager command is passed to
+the host executor: every such command is a fixed Podman exec argument vector
+after container identity, namespaces and boot are checked. CmdMox tests must
+trap every external boundary and fail if an account command escapes. Pure
+argument checks also reject unsafe runtime state. A real container witness is
+mandatory; mocks alone do not discharge this invariant at the OS boundary.
+
+The ownership invariant is that all teardown actions name the captured ID,
+whose labels and name match this attempt. A timeout during creation records
+uncertainty; query the exact random name, verify ownership, and recover or
+report incomplete recovery. No broad prune or label-wide deletion is allowed.
+The engine is assumed to report its own state truthfully; this is a local
+qualification tool, not protection against a malicious container engine.
+
+The lifetime invariant is that completion requires the private service to
+retire and the container to be absent. Exercise successful, startup-refused,
+command-failed, interrupted and cleanup-failed histories. Process removal must
+be checked with the engine, separately from account database checks inside the
+fixture. Container cgroup isolation is a Linux/Podman assumption verified by
+actual inspect/proc observations, not a universal race proof.
+
+The evidence invariant is that the exact candidate, image digest and image ID,
+Containerfile digest, Podman/systemd versions, rootless/namespace facts,
+commands, outcomes and teardown are retained. Changed or missing evidence
+fails. Container userspace evidence cannot satisfy native host filesystem,
+installed-service, shared Buildlimits admission or rollout obligations.
+
+## Tolerances (exception triggers)
+
+Against 9bb94f78, exclude ExecPlans from size budgets. Allow at most 900 net
+lines of executable Python/test/build code, 160 configuration lines and 300
+non-plan documentation lines. No code file may exceed 400 lines; at most four
+new Python modules. Count with git diff --numstat and classify build recipes as
+code. This pilot is separate from the large PR142 diagnostic slice, whose
+repeated scope refinements motivated a small successor rather than another
+expanded parent. Do not add a general container framework or product port. Stop
+the affected milestone and record options if the estimate is exceeded; standing
+owner authorization permits a justified reviewed revision.
+
+Bound the fixture to one container, two CPUs, 1 GiB memory and 256 processes;
+one image build at a time, with a fifteen-minute build deadline and ten-minute
+fixture deadline. Check available capacity before admission. Never increase
+limits to make a failed test pass without recording the observed need.
+
+## Milestones and recovery
+
+EP-P1 commits this planning checkpoint and obtains an independent design
+challenge through the existing PR discussion. Reconcile material findings
+before implementation. No Daybreak connector or agent launch is required.
+Standing owner approval permits execution without another permission prompt.
+
+EP-P2 implements a bounded compiler-free pilot. Add a pinned Containerfile,
+small test-only command/ownership helper and Cyclopts entry point, reusing
+bounded Cuprum capture. Start with failing CmdMox tests for rootless refusal,
+private namespaces, exact IDs, early create failure and retirement. Add the
+minimum implementation. Keep the old account workflow from dispatching direct
+host commands; do not trigger another capability milestone while it remains
+unmigrated. Recovery leaves logs and the exact incomplete identity visible.
+
+EP-P3 executes the real pilot inside the rootless systemd fixture. Capture host
+account identity before and after; do not create a host account to test this.
+Verify actual PID 1, namespace separation and the owned container's private
+user manager, start/stop a harmless one-shot or holding service, then verify
+exact container retirement. Exercise a failed-start and interrupted
+positive-control path. An unsupported delegated controller or failed systemd
+boot is blocked evidence, not a green skip. Capture actual resource use and
+bounded logs; no Cargo builds are admitted in this pilot.
+
+EP-P4 migrates the hosted capability admission and packet only after the pilot
+proves feasible. Reconcile whether a separate PR is needed before expanding
+this pilot's scope. Bind both authenticated outer Actions metadata and inner
+container identity, rather than pretending container environment flags prove
+hosting. Preserve failed packets and public diagnostic privacy. Run full local
+gates in order before the milestone push, then inspect hosted evidence and
+ordinary policy reviews. Until then PR142 physical acceptance remains open.
+
+## Acceptance scenarios
+
+A proposed scenario, exercised by pytest and the real pilot rather than a new
+BDD dependency, is: Given a rootless engine and a private systemd fixture, when
+a disposable account starts its private service, then the host account database
+is unchanged and exact teardown leaves the container absent.
+
+The refusal scenario is: Given a rootful engine, shared namespace, changed
+container identity or unavailable manager, when qualification is requested,
+then no account command executes and failure plus bounded recovery evidence
+remain visible. A mocked scenario is never the actual OS witness.
+
+## Commands and gates
+
+Run make check-fmt, make typecheck, make lint, make test
+PYTEST_XDIST_WORKERS=2, make audit, make markdownlint and make nixie,
+serializing full pytest with the existing marathon flock. Use Python 3.14
+explicitly. Stage new files before spelling checks. Inspect CodeScene findings
+rather than trusting its exit status. Run focused before/red/after mutations
+only when no other gate reads the candidate. Restore exact source bytes
+afterwards.
+
+## Progress
+
+- [x] 2026-12-29: inspect reference repositories and rootless preflight.
+- [ ] EP-P1: commit plan and reconcile independent challenge.
+- [ ] EP-P2: implement and verify isolated execution boundary.
+- [ ] EP-P3: execute real owned-container controls and verify retirement.
+- [ ] EP-P4: reconcile authenticated hosted integration and remaining scope.
+
+## Risks
+
+Rootless systemd may lack effective delegation despite engine preflight. Treat
+this as an actual platform blocker; do not enable privileged fallback. An
+immutable Rocky userspace may not package Python 3.14. The initial account
+pilot needs no product Python runtime; later runtime qualification must use an
+explicit qualified interpreter and cannot silently lower the baseline. Rootless
+volume ownership/SELinux can alter observed metadata; capture it and preserve
+existing conservative refusal rather than ignoring attributes.
+
+## Surprises & discoveries
+
+The prior real-host experiment created an unintended account before its fake
+port intercepted execution. That account/private group/home has been retired
+under explicit separate owner approval, with an empty external mail spool
+preserved. Default-denied unit execution remains necessary even with containers.
+
+## Decision log
+
+Use a small successor PR for the container boundary rather than enlarging PR
+PR142. Preserve both outer Actions provenance and inner container identity as
+separate evidence. Choose a compiler-free pilot first because it can falsify
+the systemd/delegation premise without Cargo builds or any host account change.
+No safety invariant, product runtime dependency or eviction policy changes.
+
+## Outcomes & retrospective
+
+Pending. Preflight establishes only engine prerequisites; no container or
+managed acceptance is claimed. Continue eligible guard-stack review while
+container work proceeds.
+
+Revision 2026-12-29: initial plan records the owner's Podman direction,
+reference patterns, confinement proof obligations and bounded pilot. It leaves
+hosted integration explicitly unqualified until a real container witness and
+revised provenance contract exist.
