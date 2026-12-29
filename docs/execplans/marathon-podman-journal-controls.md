@@ -1,0 +1,125 @@
+# Exercise journal confirmation failure boundaries
+
+Status: IN PROGRESS. Roadmap 3.2.3 / 4.2.1 qualification prerequisite. Parent:
+PR146, exact source e354ba319e203361d41f70f99efcd7f816db45ea. This is a small
+test-only successor; the actual Podman pilot remains PR147.
+
+## Purpose and observable outcome
+
+Strengthen three focused controls requested by source assessment 8189098978: a
+file/directory-sync failure after prior confirmation in the same controller, a
+malformed retirement generation, and lease expiry during history inventory. The
+unmodified journal must pass, while representative seeded defects fail. No
+engine, account, container or systemd command is introduced or executed.
+
+## Conformance basis
+
+Preserve the accepted protocol in marathon-podman-capability.md and assessment
+8188446016. Existing source passes all seven gates, 4,407 tests and thirteen
+seeded controls; 8189098978 finds both original defects addressed subject to
+its stated assumptions. The new controls strengthen the admitted journal scope
+without changing ADR 001 A1-A3, ADR 002 or product behaviour.
+
+## Context and reuse
+
+Change only tests/test_managed_podman.py and
+tests/test_managed_podman_recovery.py. Reuse their private task/intent
+fixtures, real kernel flock and actual owned metadata operations. Extend the
+existing parameterized sync faults rather than adding another injection
+framework. Product and journal helper bytes must remain identical to the parent.
+
+## Constraints
+
+Keep the parent journal's 900-line own-change ceiling intact by placing these
+additional controls in a small qualification successor. Do not drop tests or
+raise that parent's budget. Test-created files remain isolated and private.
+Never use real agent targets or host account/service commands. Use Python 3.14
+and serial full pytest with two workers. Preserve every failed control log and
+restore exact source bytes after each seeded defect.
+
+## Verification plan
+
+I1: a failed new retirement cannot reuse an earlier in-memory confirmation.
+Prepare actual intent/creation and successful retirement under one held lock,
+then fail the next generation's real file or directory fsync. Admission must
+remain unresolved. Seed omission of confirmation revocation; the new cases must
+fail. Keep continuing-error/reopen observations separate.
+
+I2: a malformed retirement generation cannot become an empty successful
+history. Write a known retired attempt, corrupt only its owned generation, then
+reopen. Parsing/validation must refuse. Seed bypass of historic retirement
+validation; the new case must fail.
+
+I3: admission must read the lease clock after potentially slow history work. An
+injected history callback advances the trusted clock before returning.
+Admission must refuse without writing intent. Move the lease check before
+history in a seeded fault; only the delayed-history control should reject it.
+
+The existing library behaviour is expected to pass the added tests; this is a
+coverage change, not a newly claimed product fix. Seeded red/green controls
+substitute for a fictitious failing baseline. Real metadata fault injection and
+the deterministic clock remain distinct from native writeback/crash proof.
+Truthful observations, stable private root and ordinary successful filesystem
+operations remain explicit assumptions. No new formal proof is introduced.
+
+## Milestones
+
+EP-J1 commits the plan and reconciles a focused independent source challenge.
+Standing owner authorization permits immediate execution after substantive
+findings are addressed.
+
+EP-J2 adds the three focused controls, executes their positive/seeded-negative/
+restored histories, verifies helper-byte identity against the exact parent, and
+runs all gates. Publish the logical test-only PR against PR146. The actual
+runner may adopt this qualified successor; no physical pilot claim follows.
+
+## Commands and acceptance
+
+Run pytest on the two focused modules, then the repository gates in order: make
+check-fmt, make typecheck, make lint, make test PYTEST_XDIST_WORKERS=2, make
+audit, make markdownlint and make nixie. Serialize full pytest with the
+existing marathon-full-pytest.lock. Inspect CodeScene content. Stage new files
+before spelling; record exact source and test revisions plus all failures.
+
+## Tolerances
+
+Against e354ba319e203361d41f70f99efcd7f816db45ea, allow 70 net executable test
+lines, zero configuration changes, and zero non-plan prose lines. ExecPlans are
+excluded. No new module or helper abstraction is planned; each existing file
+stays under 400 lines. An actual source defect, missing fixture seam or larger
+change stops the affected scope for an explicitly reviewed plan revision under
+standing owner authorization.
+
+## Progress
+
+- [x] 2026-12-29: reconcile parent source verdict and create isolated worktree.
+- [ ] EP-J1: publish plan and reconcile challenge.
+- [ ] EP-J2: implement, seed defects, verify and publish qualified controls.
+
+## Risks
+
+A test that fails only because of an earlier pending guard is vacuous for
+confirmation revocation. Keep the successful first confirmation in the same
+held controller and assert it is revoked after the actual injected fault. The
+clock callback is a deterministic port history, not measured slow I/O.
+
+## Surprises & discoveries
+
+The source assessment clears original cached-retirement/stale-clock findings
+but requests these additional direct histories. Keep its root-durability
+integration prerequisite assigned to the real runner in PR147.
+
+## Decision log
+
+Use a small test-only successor to preserve the original review boundary and
+all requested controls. No product API, persistent format or safety policy is
+changed. Do not claim mutation resistance from code reading alone.
+
+## Outcomes & retrospective
+
+Pending execution and independent qualification. The real pilot, hosted
+provenance, Cargo, Buildlimits and managed-service roadmap obligations stay
+open.
+
+Revision 2026-12-29: scope the three requested direct controls as a bounded
+qualification successor without enlarging the journal parent.
