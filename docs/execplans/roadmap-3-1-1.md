@@ -917,3 +917,40 @@ existing follow-up; no threshold or runtime exemption is broadened.
 Revision 2026-12-29: replace the remaining personal guard wording noted in
 review 5085259887. This changes prose only; native evidence remains bound to
 02a1d987 and no process or guard behaviour changes.
+
+### Follow-up: group-signal failure recovery
+
+Source challenge 8184511904 accepts the mount-policy seam and confirms all
+seven original threads, but finds an additional cleanup failure: an exception
+from the group signal bypasses drainage, original-child reaping and pipe
+closure. Reporting that failure does not establish retirement. The current real
+tests record reaping after test-only pidfd fallback, which cannot prove the
+helper itself recovered. This finding blocks completion of the repair.
+
+Before implementation, challenge this bounded repair: obtain an original pidfd
+only after the controlled child/non-reaping authority checks, retain it through
+the group signal, and on signal failure attempt direct-child stop via that
+original descriptor. Never signal a remembered reaped PGID. Always attempt
+bounded drainage and close owned streams on failure, retaining group-signal,
+original-operation and recovery failures. An escaped descendant remains
+incomplete teardown; direct-child recovery does not certify group retirement.
+No universal descendant enumeration or process framework is introduced.
+
+Add a real live-child group-signal-refusal case with the group boundary
+explicitly injected to refuse, while actual original-pidfd stop and reaping
+run. Capture the helper result before the test's final fallback, and assert
+that the direct child is already reaped and its pipes closed. For lost group
+authority, require zero late group signals and explicit failed teardown; record
+pre-fallback status rather than crediting fallback as helper success. Retain
+independent worker deadlines and the fixed child's kernel alarm.
+
+Expected changes are confined to the existing process helper and its two
+teardown test modules, at most 150 net Python lines, no new module or runtime
+product change. Commit this plan checkpoint, obtain a source-plan challenge,
+then use failing tests, bounded implementation, actual negative controls and
+full Python 3.14 gates before the next implementation checkpoint. Native Cargo
+evidence remains bound to 02a1d987 until a new exact-head run executes.
+
+Revision 2026-12-29: record the newly evidenced signal-failure cleanup blocker
+and a bounded original-handle recovery proposal. The guard policy assessment is
+positive; merge and complete-plan conformance remain open.
