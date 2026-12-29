@@ -106,7 +106,7 @@ Found by reading every `open`, `read_prefix` and `opened_regular` in
 | `cargo_artefacts._holds_fingerprint_record` | fingerprint `.json`                      | `O_NOATIME`, refusal noted       | none                                   |
 | `cargo_artefacts.has_rustc_output`          | `deps/*.rmeta`, then `deps/*.d`          | plain read                       | `O_NOATIME`, refusal noted             |
 | `cargo_artefacts._holds_session`            | incremental `dep-graph.bin`, query cache | plain read                       | `O_NOATIME`, refusal noted             |
-| `holding.is_holding`                        | our own marker in a holding directory    | plain `Path.open`                | `O_NOATIME`; refusal noted by survey   |
+| `holding.is_holding`                        | the tool's marker in a holding directory | plain `Path.open`                | `O_NOATIME`; refusal noted by survey   |
 | `cargo_locks._lock_state`                   | `.cargo-lock`, `.cargo-build-lock`       | `os.open`, `flock`, nothing read | none: no read, so no access time moves |
 | `durability` (real runs)                    | writes the holding marker; syncs         | write and directory descriptors  | none: nothing read                     |
 | `atime_mounts`                              | the target's mount identity              | directory descriptor             | none: nothing read                     |

@@ -782,3 +782,28 @@ predicates remain pure. Await a specific causal defect or a corrected
 disposition; do not silently remove required renewal notices or alter accepted
 A2 failure semantics to satisfy that generic structural request. Current formal
 review, affected assessments and pre-merge rows must clear before merge.
+
+The old helper fails both new stationary-directory controls: optional and
+required each return without observing the directory. The repaired helper
+probes both owned paths and applies the existing skip/fail mode policy with a
+directory-specific diagnostic. Both negative and both moving-time positive
+controls pass, and type checking passes. These four deterministic unit cases
+simulate observations; they do not claim native nodiratime qualification. The
+original real-Cargo witness remains mandatory on a supported mount.
+
+The final repair passes all eight ordered local gates at tree
+`81d3a11c86dd727c2be7257c6c89e0cc33184421`:2,663 tests,562 explicit
+optional/native skips and six snapshots. The four precondition unit cases pass;
+the two stationary-directory cases fail against the original helper before
+repair. Red log SHA-256 is
+`6116407a3ea6206ad93f09863b437eacb833ae4e1b2a62283760442222f370eb`. Production
+modules remain byte-for-byte unchanged from the reviewed ebc5a56c source. Only
+the owned witness precondition and marker wording change.
+
+Response8169430010 withdraws the Domain Architecture warning and broad reader
+rewrite after checking the existing filesystem-adapter boundary. Preserve the
+explicit notices and marker-error contracts. The response does not itself
+update the saved row or formal approval state; reconcile both after publishing
+the actual inline repairs. Required hosted Cargo witnesses, affected current
+assessments and formal re-review remain pending before merge. Do not claim the
+deterministic mount model as native nodiratime qualification.
