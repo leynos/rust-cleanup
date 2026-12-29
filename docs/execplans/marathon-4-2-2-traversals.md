@@ -180,7 +180,8 @@ Record unsupported evidence conservatively; do not alter product policy.
 - [x] Reconcile predecessor, graph and exact production call sites.
 - [x] Publish planning checkpoints and obtain two substantive design challenges.
 - [x] Establish red tests, implement and qualify M1d source controls.
-- [ ] Complete gates, receipt, current assessments and formal review.
+- [x] Complete ordered local gates and the bounded source receipt.
+- [ ] Complete current assessments and formal review.
 
 ## Surprises and discoveries
 
@@ -460,3 +461,13 @@ the retained JSON receipt. Preserve these exact evidence identifiers and add
 only their two full-line spelling patterns, regenerating typos.toml through the
 normal gate. This is related configuration within the existing100line
 allowance, not a bare accepted word or an unrelated dictionary refresh.
+
+M1d all eight ordered local gates pass at tree
+`9f1ead6ba1c540e3e87bd3614fdae6d90da05d3e`:4,011 tests,810 explicit skips and
+eleven snapshots. The subsequent83-case focused run passes58.13seconds and
+retains52 final-source reports, including the six complete normal rows. Three
+final observer source defects fail their intended regressions and exact bytes
+are restored. Staged CodeScene is clear. All source/build/workflow bytes match
+the gated tree before this receipt-only update; renew documentation gates and
+CodeScene, then publish the M1d milestone. Current assessments, hosted CI and
+formal review remain open. The wider4.2.2 task is not complete.

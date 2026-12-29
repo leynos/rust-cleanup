@@ -1789,3 +1789,32 @@ The private reader factory and keyed-count assertion split existing observer
 construction from its expected fixture table. Their reuse is confined to these
 source qualification tests. Generated nested, event-bound and path-bound
 histories qualify bookkeeping only; real removal remains in the child witness.
+
+`traversal_observer` extends the phase observer for discovery, fallback
+surveys, provenance enrolment and whole-target rechecks. Its reuse scope is
+source qualification and later workload measurement only. Captured selectors
+and real guards/remover remain unchanged; fixture inputs bind process and mount
+evidence explicitly, including group-stage inspection. Full group keys include
+layout, so hashes never cross grammars. `traversal_contract` supplies
+independently declared call counts, path envelopes, lineage and interval
+oracles. Equivalent fresh quiet fixtures check the raw listing series and
+physical outcomes.
+
+The fixed traversal child has a private session, bounded immutable report and
+terminal output sent to DEVNULL. Its deadline signals only its unreaped owned
+group, then reaps and independently checks absence. Unknown retirement retains
+all evidence. This narrow driver is necessary because the existing Cuprum
+boundary cannot create that private session; it is not a generic process port.
+The probe runs Python and Git against owned fixtures, never native Cargo.
+Synthetic process tables, generation facts and mount evidence establish no
+native filesystem, managed writer, throughput or peak-memory qualification.
+
+The traversal duplication exceptions retain independent schedule state
+machines: the existing phase Case makes a process appear after confirmed group
+removal, while Veto first proves a selectable sibling and freezes whole
+selection before introducing activity. Both already reuse inert_sweep and real
+guards; sharing their state transitions would couple distinct oracles. Other
+exceptions name import-only or single observation/control statements, including
+irreversible child-only audit-hook installation. No production algorithm or
+duplication threshold is exempted. Inputs parses its two mode fields once
+rather than duplicating that operation.

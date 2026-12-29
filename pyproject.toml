@@ -894,3 +894,35 @@ reason = "Only _plant and plant share explicit three-line age stamping. The chil
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/lease_streams.py", "tests/test_phase_observer_properties.py"]
 reason = "Only the two-line empty-input early return matches. A test-history recursion guard and absent diagnostic stream have different domains; sharing a helper would couple source bookkeeping to production output. Scope: docs/execplans/marathon-4-2-2-phases.md."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_combined_sequence_support.py", "tests/test_combined_limits.py", "tests/test_lease_workflow_support.py", "tests/traversal_veto.py"]
+reason = "Only type-checking imports for distinct existing test fixtures match. A shared import facade would hide their separate dependencies. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/phase_probe.py", "tests/traversal_veto.py"]
+reason = "The independent source schedule classes and their fixture imports have similar lifecycle structure. Both already reuse inert_sweep and real guards. Case introduces a process after confirmed group removal in one invocation; Veto proves sibling selectability and a late busy whole-unit veto across three invocations. Combining their transitions would couple independent oracles and obscure the different barriers. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/traversal_schedule.py", "tests/test_workload_baseline.py"]
+reason = "Only type-checking imports match between the fixed traversal schedule and the independent workload baseline tests. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cli_scan_home_errors.py", "tests/test_cli_scan_roots.py", "tests/test_git_evidence.py", "tests/test_traversal_child.py"]
+reason = "The same single environment-setting call independently controls unrelated CLI, Git and child-boundary tests. Sharing a setter would obscure the environment value each test plants. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/phase_observer.py", "tests/traversal_observer.py"]
+reason = "Both permanent audit hooks independently ignore inactive and irrelevant events before touching state. The extension delegates to the predecessor only after its own admission; a guard-only helper adds no abstraction. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/phase_probe.py", "tests/traversal_schedule.py"]
+reason = "The same single addaudithook call installs the respective observer in its owned child. Hooks cannot be removed; a generic installer would hide the child-lifetime boundary. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_baseline_record.py", "tests/traversal_child.py"]
+reason = "The same single short wait occurs in an independent baseline timing test and the fixed private-group TERM/KILL allowance. They share no lifetime policy. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_verify_contracts.py", "tests/traversal_probe.py"]
+reason = "The same single successful SystemExit occurs in a verifier test and the owned descendant reaper. Sharing it would couple unrelated process protocols. Scope: docs/execplans/marathon-4-2-2-traversals.md D5."
