@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: correspondence repair qualification; revision 6; 29 December 2026.
+Status: nested restoration repair; revision 7; 29 December 2026.
 
 ## Purpose and conformance basis
 
@@ -562,3 +562,35 @@ The saved Developer Documentation row8164132182 still references the earlier
 actual repaired M1e results consistently with Progress and the receipt. It
 keeps current review and delivery work pending, without relabelling either
 qualified source as this later metadata-only update.
+
+## Revision 7: intermediate restoration at captured adapters
+
+Whole-plan response8170728350 confirms the three revision6 correspondence
+repairs but identifies an unfulfilled verification obligation from revision2.
+Final restoration is insufficient: assert the enclosing phase and exact stack
+while the parent remains entered after each child returns or raises. Extend the
+finite context property with those intermediate assertions on every unwind,
+including ordinary exception and cancellation. An explicit two-level example
+must make a temporary reset to planning observable even if final state is right.
+
+Exercise all nine newly captured watch call sites under meaningful parent
+contexts using their real owner/name bindings and valid argument shapes. Inject
+an original sentinel failure at each boundary, preserve that exact object,
+assert child lineage and parent phase/stack before parent exit, and verify all
+captured callables restore afterwards. These deterministic adapter controls do
+not claim real Cargo or process lifetime. Applicable real guard
+acquisition/release remains the separate directed group interruption witness;
+do not invent guards for discovery-only adapters.
+
+Reuse the existing observer, captured_sites and pytest patch contexts. Add one
+coherent test module for captured adapter restoration if the existing module
+would exceed400lines; its scope is qualification-only regression coverage. The
+bounded allowance becomes14code modules below3000netlines, with each still
+below400; retain the existing JSON/prose bounds. No production or observer
+implementation change is intended. Plant an intermediate-phase reset in the
+actual inherited context implementation, require the targeted new check to
+fail, and restore exact bytes. Preserve all eight earlier controls and their
+original receipt rather than relabel their tested source. Run the new focused
+checks and actual source schedules, all ordered gates, then append a separate
+current receipt, publish and renew whole-plan/proof/saved-row assessments.
+Commit this plan checkpoint before implementing the repair.
