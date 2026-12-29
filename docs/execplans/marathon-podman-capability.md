@@ -180,7 +180,8 @@ afterwards.
 ## Progress
 
 - [x] 2026-12-29: inspect reference repositories and rootless preflight.
-- [ ] EP-P1: commit plan and reconcile independent challenge.
+- [x] 2026-12-29: EP-P1 planning checkpoints and challenges 8184584087 /
+  8185128233 reconciled; source assessment remains separate.
 - [ ] EP-P2: implement and verify isolated execution boundary.
 - [ ] EP-P3: execute real owned-container controls and verify retirement.
 - [ ] EP-P4: reconcile authenticated hosted integration and remaining scope.
@@ -389,3 +390,67 @@ pilot's scope. Full integrated gates precede the merge checkpoint.
 
 Revision 2026-12-29: adopt the guarded active parent, remove duplicated route
 controls and make the new exact comparison base explicit before pilot code.
+
+### Restart journal component and bounded successor split
+
+The implemented EP-P2b component contains only closed metadata contracts and a
+private filesystem journal. It introduces no engine executor, account command,
+container admission or qualified packet. Against guarded parent b1b0f7e8 it
+uses three new Python modules and 671 net Python lines, 13 configuration lines
+and one verification-inventory row. The 900/160/300 own-change ceilings remain
+unchanged. The inherited delta against 9bb94f78 remains separately visible.
+
+The remaining real runner needs command boundaries, image construction,
+inspection, process/namespace observations, bounded service execution,
+interruption recovery and corresponding tests. The approximately 229 remaining
+code lines cannot credibly contain those obligations. Splitting the actual
+runner and its real controls into a successor keeps the accepted implementation
+scope and verification intact. Expanding this PR again would obscure the
+journal's review boundary; removing tests would weaken it. Under the owner's
+standing authorization, use the split after independent challenge, with EP-P2b
+as this PR's component deliverable and EP-P2c/EP-P3 in the immediate successor.
+EP-P4 still belongs to the later hosted-provenance successor. The encompassing
+pilot and roadmap tasks remain incomplete until their actual witnesses exist.
+
+The journal reuses lease_lock.flock_descriptor and close_all, bounded_reads,
+installed_lane_output.record, the existing bounded reader, private identity
+checks and durability.sync_directory. No equivalent durable pending-creation
+journal existed in the repository survey. Its scope is this qualification
+fixture only; it is neither a product API nor a general container framework.
+Pure record validators never grant engine authority. The future runner must
+supply real normalized engine/configuration/storage and lifecycle observations;
+setting absent/quiescent flags in a test does not establish those facts.
+
+Every operation checks the original held lock descriptor against its live name.
+Released references refuse. Pending or malformed history blocks new admission,
+including after controller exit; recovery cannot begin new work. Intent bytes,
+the attempt directory and its parent are synchronized before dispatch could
+occur. Partial writes are preserved and block progress. Known retirement may be
+recorded after lease expiry, but expired admission always refuses. Unknown
+creator quiescence is an explicit unresolved recovery condition. These checks
+assume cooperative same-user fixture code and a stable private task root; they
+are not universal protection against malicious engine or same-user mutation.
+
+The focused suite has 27 cases. Missing-module red preceded implementation;
+lock substitution and history overflow produced additional failing regressions.
+File/directory synchronization faults exercise actual private metadata writes.
+The independent literal-ID property covers malformed and different valid full
+identities. The generated-property inventory gate caught its missing row; the
+row is now present rather than suppressing that gate. Final source gates on
+Python 3.14.10 pass: 4,401 tests, 810 optional skips and 13 snapshots, plus
+formatting, types, lint, dependency audit, Markdown/spelling and Nixie. No
+introduced CodeScene finding was reported. Mutation results and the independent
+source/split challenge must be recorded before component completion.
+
+Revision 2026-12-29: bound this PR to the restart journal, preserve all actual
+pilot obligations in an immediate successor, and record the source evidence
+without claiming an engine, account or systemd witness.
+
+Nine actual before/red/after controls all reject their defective behaviour and
+restore exact helper bytes: pending admission (three failures), omitted creator
+quiescence, different full ID, replaced lock, unacquired flock, omitted file
+sync, omitted directory sync, history overflow and insufficient lease margin
+(one failure each). Positive controls pass before and after every mutation. No
+real engine or account command is involved. Independent source and split
+assessment remains pending; these results do not complete the encompassing
+pilot.

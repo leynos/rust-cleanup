@@ -935,3 +935,16 @@ reason = "Only the two-line inactive return guard repeats at the event and pre-t
 [[tool.duplication_gate.allow]]
 members = ["tests/checked_run.py", "tests/managed_capability.py"]
 reason = "Only TYPE_CHECKING imports of the shared Cuprum command interfaces match. The general deadline helper and hosted fixture composition own separate execution boundaries; a forwarding import module would add coupling without sharing behaviour. These top-level unnamed fragments have no function selector, so this exact pair is the narrow supported scope. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+
+[[tool.duplication_gate.allow]]
+members = ["tests/managed_podman_journal.py", "tests/managed_podman_journal.py", "tests/managed_podman_journal.py", "tests/managed_podman_journal.py"]
+reason = "Only calls of the existing _require_held helper match at four distinct journal boundaries; no state transition or I/O logic is copied. A wrapper around one helper call would conceal required fresh checks. Nose reports unnamed fragments, so these exact file members are the supported scope. Review any later matching family independently. Scope: docs/execplans/marathon-podman-capability.md#active-head-refusal-and-restart-obligations."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_managed_podman.py", "tests/test_managed_podman.py", "tests/test_managed_podman.py", "tests/test_safety_regressions.py"]
+reason = "Only explicit pytest.fail sentinels match. They independently detect a busy controller, unresolved creation, malformed journal and a symlinked product lock being admitted. A shared failure wrapper would obscure the negative controls; their arrangements and assertions differ. Nose reports unnamed fragments, requiring these exact file members. No actual repeated setup remains; the released/recovery arrangements are parameterized. Review later matches independently. Scope: docs/execplans/marathon-podman-capability.md#active-head-refusal-and-restart-obligations."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/managed_capability_precreation.py", "tests/managed_podman_journal.py"]
+reason = "Only one require/re.fullmatch statement matches. Source commits and journal attempt tokens intentionally use separate 40- and 32-character grammars; coupling them would share no parsing logic and could confuse identities. Both already reuse the existing require and regular-expression helpers. These unnamed fragments require exact file members. Review any later matching family independently. Scope: docs/execplans/marathon-podman-capability.md#active-head-refusal-and-restart-obligations."
