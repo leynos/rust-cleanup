@@ -830,6 +830,34 @@ optional skips and six snapshots. Final-byte controls repeat the original
 caller six failures and both omitted/leader-only faults two failures each, with
 successful before/restored runs and matching caller/helper/test hashes. Final
 fault receipt: pr123-waiting-final2-controls.json. The entire gate history
-remains retained; no intermediate failed run is called green. Hosted native
-required25 running cases, source assessment and formal review are pending. No
-Cargo ran locally and no installed/default/pressure completion is claimed.
+remains retained; no intermediate failed run is called green. At this local
+checkpoint, hosted native cases and source assessment were pending. The
+subsequent qualification below records their results; formal review and
+whole-programme completion remain open. No Cargo ran locally and no
+installed/default/pressure completion is claimed.
+
+### Pinned native and scoped source qualification at 3aad561f
+
+Exact source3aad561f6485ccfcbaa6655cededabea704824e2 passes all four hosted
+workflows: CI52583787990, Act52583788095, mount52583788256 and
+native52583788398. Required mode executes all25 running-module cases, five each
+on1.96.0/1.97.1/ 1.98.1/1.99.1/1.100.1. Legacy rows pass126 each; modern
+passes138 with two documented skips. The1.94.1 negative passes; stable drift
+was skipped. The retained503955-byte native log has SHA-256
+dab42acb507702647bac68b659cd8b7ada68112ad8e61cc6b879b6cf943e0f30.
+
+Scoped source response8195777610 binds base4b, head3aad and planblob
+8e0fb13faf74fd5166001376f6fd62b52d479b79. It finds no confirmed production/test
+defect, API incompatibility or native-witness non-vacuity failure in EP-M1,
+running-program EP-M2 part1 and EP-M1R. The synthetic checkout tree was
+verified equal to that head. The reviewer did not rerun tests or inspect full
+private fault/gate/CodeScene logs; those remain lead-reported. Static
+unreachability is not proof against arbitrary dynamic imports. The requested
+pending-status correction is recorded by this documentation checkpoint; no
+executable byte changes or new native execution is represented by it.
+
+This is not whole-plan clearance, formal approval or readiness. PR123 remains
+draft while the parent programme is unfinished. A saved Unit Architecture
+pre-merge blocker has unavailable details/freshness and must be refreshed or
+reconciled before merging; do not waive it from the scoped verdict. The next
+layer owns conservative interruption accounting and its full own acceptance.
