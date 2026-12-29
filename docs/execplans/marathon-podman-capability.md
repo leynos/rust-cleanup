@@ -500,9 +500,10 @@ an earlier arrangement stopped at the pending-state guard and was corrected
 before using it as evidence.
 
 Use the actual exclusive writing descriptor through complete write and fsync,
-then close and sync the directory. Reuse atomic_publish.open_temporary and
-write_all rather than closing record() and reopening its file. Failure at any
-stage remains a failed operation; do not retry sync as proof of data recovery.
+then close and sync the directory. Reuse the bounded serializer in
+installed_lane_output.record with an explicit same-writer synchronization
+option, rather than closing and reopening its file. Failure at any stage
+remains a failed operation; do not retry sync as proof of data recovery.
 
 Readable retirement records are historical observations, never fresh authority
 after reopening. Each controller starts with an empty confirmation set. Only a
@@ -538,3 +539,45 @@ References: [Linux VFS writeback error handling][writeback] and
 
 Revision 2026-12-29: withdraw retry-only storage recovery, retain writer error
 history, and require current lifecycle confirmation across controller restarts.
+
+Protocol challenge 8188446016 accepts implementation under its explicit
+assumptions. Fresh inspection and authorized recovery may run while the
+controller lock is held before begin; new fixture preparation or creation may
+not. The runner must establish actual lifecycle facts, not copy historical
+flags. The existing bounded receipt serializer gains an opt-in same-writer
+synchronization path, preserving its exclusive write and size limit. It is
+reused by this journal only; unrelated packet writes retain their existing
+policy. This avoids a second serializer or error-swallowing write wrapper.
+
+### Fresh-confirmation implementation evidence
+
+The revised source passes 33 focused cases. Complete source gates pass
+formatting, types, lint, 4,407 tests / 810 optional skips / 13 snapshots and
+dependency audit; the first documentation gate correctly rejected American
+spelling in the new test. Correct that spelling in both the injected error and
+matching assertion before repeating final gates. No skip or dictionary
+suppression is introduced.
+
+Thirteen actual before/red/after controls reject pending admission, absent
+quiescence, wrong full ID, replaced lock, unacquired flock, omitted writer file
+sync, omitted directory sync, history overflow, insufficient lease margin,
+stale clock, historical confirmation, failed-confirmation reuse and loss of the
+writing description. Failure counts are 3/1/1/1/1/2/2/1/1/1/1/1/1; every
+positive passes before and after, and all three helper files restore exactly.
+The cached-writeback loss remains an explicitly deterministic model; real
+metadata sync faults, access modes and actual kernel flock remain separate
+observations. No engine, account or systemd fixture has executed.
+
+Against guarded parent b1b0, own Python code is 879 net lines across four new
+modules plus the existing serializer enhancement, within 900. No module exceeds
+400 lines. The fresh confirmation set is controller-local, lost on restart and
+revoked before any new confirmation attempt. Eight preserved retirement
+generations are an explicit availability bound; exhaustion refuses. The next
+source assessment and final exact-source gates must clear before completion.
+
+Final revised-source gates now all pass on Python 3.14.10: 4,407 tests, 810
+optional skips and 13 snapshots, plus formatting, types, lint, dependency
+audit, Markdown/spelling and Nixie. The spelling correction changes the
+injected error and its matching assertion together. The three helpers retain
+the exact bytes restored by all thirteen controls. Source inspection remains
+pending; physical pilot and hosted provenance milestones remain open.

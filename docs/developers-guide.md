@@ -2040,3 +2040,27 @@ markers created by those test-owned fixtures, including links, FIFOs,
 directories, replacement bytes and absence. It supplies no runtime cleanup or
 arbitrary-path deletion interface. Moving the previously local helper removes
 the temporary test-to-test import without duplicating its fault behaviour.
+
+
+### Podman pilot restart journal
+
+The current compiler-free capability CLI and workflow refuse the former
+bare-host execution route. The successor Podman pilot is still unqualified. Its
+test-only managed_podman_contract and managed_podman_journal modules own closed
+metadata and one private, bounded restart journal; they execute no engine or
+account command. The future runner must derive one shared root from the main
+checkout and supply fresh original-object lifecycle observations.
+
+A controller lock grants inspection and authorized recovery. New fixture work
+requires begin, which rechecks the current lease/clock and refuses unconfirmed
+history. Stored retirement records are historical evidence. Every controller
+starts without confirmations; fresh retirement must write a new exclusive
+bounded generation successfully before admission can use it. Partial records
+and generation exhaustion preserve unresolved work.
+
+The existing installed_lane_output.record serializer accepts should_sync=True
+for this journal. It flushes and synchronizes the original writing descriptor,
+then closes and synchronizes the containing directory. Preserve any failure; a
+later successful sync is not writeback recovery. Default packet callers keep
+their existing write policy. This qualification-only enhancement introduces no
+product dependency or generic container framework.
