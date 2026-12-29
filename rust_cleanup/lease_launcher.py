@@ -7,7 +7,6 @@ Refusals exit 2 and name their class on ``--refusal-fd``. The fallback belongs t
 :mod:`rust_cleanup.lease_unleased` and is unavailable to strict custody.
 """
 
-import contextlib
 import dataclasses
 import datetime as dt
 import functools as ft
@@ -15,7 +14,12 @@ import os
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import custody_protocol, lease_batch, lease_custody
+from rust_cleanup import (
+    custody_protocol,
+    lease_batch,
+    lease_custody,
+    lease_strict_start,
+)
 from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_arguments import build_parser, command_words
@@ -36,7 +40,6 @@ from rust_cleanup.lease_refusal import (
 )
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
-from rust_cleanup.lease_strict_start import StartPorts, start_strict
 from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
 from rust_cleanup.lease_workload import start_workload
 from rust_cleanup.reclaim import LeaseStatus
@@ -52,9 +55,6 @@ type CustodianStarter = cabc.Callable[
 ]
 
 EXIT_REFUSED = 2
-
-# Named so the call site reads as a policy choice rather than a bare flag.
-_NOT_INHERITED = False
 
 
 def _utc_now() -> dt.datetime:
@@ -92,38 +92,12 @@ def _run(
             "cannot pass the build-tree lease to the workload",
             held=leases,
         )
-    runner = _run_strict if execution.strict else _run_legacy
-    return runner(execution, own, leases, lock_directory)
-
-
-def _run_strict(
-    execution: _Execution,
-    own: tuple[int, ...],
-    leases: cabc.Sequence[Lease],
-    lock_directory: Path,
-) -> int:
-    """Return the custody refusal or workload execution status.
-
-    Returns
-    -------
-    int
-        Refusal or workload status.
-    """
-    _withhold(execution.channel.descriptor)
-    ports = StartPorts(
-        ft.partial(execution.custodian_start, execution.offer_kind),
-        ft.partial(_refuse, execution, RefusalClass.DESCRIPTOR_HANDOFF, held=leases),
-        execution.report,
-    )
-    outcome = start_strict(ports, lock_directory, own)
-    peer = outcome.channel
-    if peer is None:
-        return outcome.status
-    with peer:
-        child = custody_protocol.child_environment(
-            execution.environment, own, peer.fileno()
+    if execution.strict:
+        refuse = ft.partial(
+            _refuse, execution, RefusalClass.DESCRIPTOR_HANDOFF, held=leases
         )
-        return start_workload(execution.command, child)
+        return lease_strict_start.run_strict(execution, own, lock_directory, refuse)
+    return _run_legacy(execution, own, leases, lock_directory)
 
 
 def _run_legacy(
@@ -147,20 +121,8 @@ def _run_legacy(
             "cannot pass an inherited build-tree lease to the workload",
             held=leases,
         )
-    _withhold(execution.channel.descriptor)
+    lease_strict_start.withhold_descriptor(execution.channel.descriptor)
     return start_workload(execution.command, environment)
-
-
-def _withhold(descriptor: int | None) -> None:
-    """Keep the marker descriptor out of a workload about to be exec'd.
-
-    A descriptor the caller opened is inheritable, so without this it would
-    pass to the workload, which could then forge a refusal.
-    """
-    if descriptor is not None:
-        # A descriptor that is already gone cannot be inherited either.
-        with contextlib.suppress(OSError):
-            os.set_inheritable(descriptor, _NOT_INHERITED)
 
 
 def _refuse(
@@ -291,11 +253,7 @@ def main(
         cwd=cwd,
         environment=environment,
         registry=lease_registry,
-        custodian_start=(
-            lambda selected, directory, locks: lease_custody.start_custodian(
-                selected, directory, locks, process=process
-            )
-        ),
+        custodian_start=lease_strict_start.bind_starter(process),
         channel=channel,
         wait=not args.no_wait,
         # Printing units starts nothing, so there is nothing to run unleased.

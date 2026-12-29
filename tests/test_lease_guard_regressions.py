@@ -76,7 +76,7 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         observed.append(os.get_inheritable(marker_write))
         return 0
 
-    monkeypatch.setattr(lease_launcher, "start_workload", inspect)
+    monkeypatch.setattr("rust_cleanup.lease_strict_start.start_workload", inspect)
     execution = lease_launcher._Execution(
         strict=True,
         command=("true",),
