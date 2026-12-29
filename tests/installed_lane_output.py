@@ -7,6 +7,7 @@ prior evidence; manifest includes only its explicit allowlist.
 
 import hashlib
 import json
+import os
 import typing as typ
 
 from installed_capture import captured as captured
@@ -16,21 +17,30 @@ from installed_contract import MIB as RECEIPT_LIMIT
 from installed_lane_results import small
 from installed_stream import BoundedLog as BoundedLog
 
+from rust_cleanup import durability
+
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
 BUNDLE_LIMIT = 32 * MIB
 
 
-def record(path: Path, value: dict) -> None:
+def record(path: Path, value: dict, *, should_sync: bool = False) -> None:
     """Write one immutable bounded qualification record.
 
     For example, a second write refuses instead of replacing prior evidence.
+    should_sync retains the writing descriptor through fsync, then synchronizes
+    the directory; it never treats a later sync retry as writeback recovery.
     """
     data = (json.dumps(value, indent=2, sort_keys=True) + "\n").encode()
     require(len(data) <= RECEIPT_LIMIT, "qualification receipt overflow")
     with path.open("xb") as stream:
         stream.write(data)
+        if should_sync:
+            stream.flush()
+            os.fsync(stream.fileno())
+    if should_sync:
+        durability.sync_directory(path.parent)
 
 
 def manifest(directory: Path, names: tuple[str, ...], identity: dict) -> None:

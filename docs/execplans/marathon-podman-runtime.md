@@ -130,8 +130,10 @@ I4 retains truthful failures: failed command, startup refusal, interruption,
 diagnostic failure and cleanup failure remain distinct and may be aggregated.
 No failed step becomes a passing fixture. Test real positive, failed-start and
 interrupt controls in separately owned attempts, each with exact teardown or an
-explicit retained unresolved identity. An unresolved first attempt blocks later
-controls rather than being silently bypassed.
+explicit retained unresolved identity. An unresolved attempt blocks reuse of
+its case. Only a separately registered isolated case may follow once every
+original creator and boundary has retired, with the old store and journal
+retained.
 
 Axioms are trusted local Podman/kernel/systemd behaviour, cooperative same-user
 fixture code, a private stable journal root and immutable observed inputs. This
@@ -660,7 +662,9 @@ older attempt. Reserve capacity for every historical attempt before reopening,
 counting failed writes and prior generations. No more than eight slots per
 attempt across the entire session. Exhaustion anywhere blocks further admission
 for that history. Exercise staggered histories where only the oldest has
-exhausted capacity. No recovery context may begin work.
+exhausted capacity. Recovery cannot begin a new attempt or preparation. Only a
+live-session-authorized supervised read-only inspection may supply fresh
+recovery facts.
 
 Bind every dispatch to an unconsumed live operation in addition to matching
 durable state. Consume it before dispatch. No retry from a readable prefix.
@@ -690,3 +694,9 @@ Keep the b0955d4e4844cdeb9ebde76071866bb135a84095 baseline, six modules below
 400 lines each, 1400 code, 80 configuration and 150 prose net lines across R2.
 Integrate and requalify PR148 before implementation. R3 physical evidence is
 still mandatory. No platform result follows from this review.
+
+Review 8203088206 accepts the metadata-only design with the recovery and
+independent-case clarifications above. The trusted administrative inventory and
+cooperative launcher are assumptions, not verified host isolation. Integrate
+PR148 b0955d4e before metadata changes. Recheck the complete predecessor
+candidate with this plan. Physical qualification stays open.

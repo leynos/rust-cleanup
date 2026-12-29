@@ -454,3 +454,179 @@ sync, omitted directory sync, history overflow and insufficient lease margin
 real engine or account command is involved. Independent source and split
 assessment remains pending; these results do not complete the encompassing
 pilot.
+
+### Reconcile journal assessment 8188056563
+
+The independent source assessment accepts the component/successor split and
+finds two real omissions. A long-held controller uses a stale admission time; a
+readable retired.json can survive a failed file or directory synchronization
+and currently be accepted on restart. Neither finding involves an active engine
+or host-account path. The prior 27-case result did not cover these histories.
+
+Change the private controller API to accept a trusted clock callable and read
+both clock and lease again at every begin. Update every test caller together;
+no timestamp compatibility wrapper is needed. Expired recovery remains separate.
+
+Before accepting any readable retirement on admission, revalidate its closed
+identity and synchronize the existing retirement file and containing directory.
+A continuing synchronization failure must fail admission, including after
+reopening. Once synchronization actually succeeds, those already validated
+bytes have their required durability; record this as recovery of metadata, not
+a successful earlier retirement operation or fresh engine observation. Do not
+add a visible commit marker whose own failed synchronization repeats the same
+defect. The original failed operation remains a failure in its caller's
+receipt. This relies on the already declared trusted observations and private
+stable root, not a claim of malicious same-user race protection.
+
+Extend the actual fsync fault cases to retirement and reopening, and inject a
+clock that advances while the lock is held. Include negative controls omitting
+the renewed lease check and the admission-time synchronization. The existing
+900-line own-code ceiling remains sufficient. A fresh source assessment must
+challenge the recovery semantics before this component is considered complete.
+
+Revision 2026-12-29: retain failed synchronization as an admission blocker
+until actual durability is re-established, and replace stale admission
+timestamps with fresh trusted-clock observations.
+
+### Withdraw sync retry and require fresh lifecycle confirmation
+
+Assessment 8188211024 correctly rejects retrying fsync on cached bytes after a
+writeback error. Linux can report the error once while marking affected pages
+clean; a later successful synchronization need not rewrite them. Opening a new
+descriptor after the writer closes can also miss the writer's error history.
+The proposed retry-only recovery is withdrawn and is not a source acceptance.
+The first corrected retirement regression does reproduce the published defect;
+an earlier arrangement stopped at the pending-state guard and was corrected
+before using it as evidence.
+
+Use the actual exclusive writing descriptor through complete write and fsync,
+then close and sync the directory. Reuse the bounded serializer in
+installed_lane_output.record with an explicit same-writer synchronization
+option, rather than closing and reopening its file. Failure at any stage
+remains a failed operation; do not retry sync as proof of data recovery.
+
+Readable retirement records are historical observations, never fresh authority
+after reopening. Each controller starts with an empty confirmation set. Only a
+successful retired call, supplied fresh original-ID/creator-quiescence/absence
+observations by the trusted runner, can confirm an attempt in that controller.
+It writes an exclusive new retirement generation through the actual writing
+descriptor and synchronizes its directory before confirming. Bound generations
+to eight per attempt; preserve every generation, and refuse malformed partial
+history or exhausted capacity. No overwritten records, deletion or cached
+confirmation is allowed. Unknown creator state is still unresolved.
+
+Entering a controller acquires exclusion only. Move new-work refusal to begin,
+which checks every historical attempt's current confirmation and then re-reads
+clock and lease immediately before writing new intent. A normal controller may
+freshly confirm old known objects before beginning; recovery mode cannot begin
+and may retire known objects after expiry. Change all private callers/tests
+together. The future executor must derive one stable root and must never start
+engine work before begin returns. Restart loses confirmations even after a
+successful retirement; that deliberately requires fresh lifecycle observations.
+
+Add the cached-readable/error/later-successful-sync/lost-record deterministic
+history as a model, separate from real metadata fsync faults. It must refuse
+admission without fresh confirmation. This is not native storage-crash testing.
+All successful storage operations still rely on ordinary kernel/filesystem
+semantics and a stable private root. No universal storage guarantee is claimed.
+Keep the unchanged own-code ceiling and obtain source reassessment.
+
+References: [Linux VFS writeback error handling][writeback] and
+[filesystem maintainer discussion][retry].
+
+[writeback]: https://www.kernel.org/doc/html/latest/filesystems/vfs.html
+[retry]: https://lists.openwall.net/linux-kernel/2020/09/08/1467
+
+Revision 2026-12-29: withdraw retry-only storage recovery, retain writer error
+history, and require current lifecycle confirmation across controller restarts.
+
+Protocol challenge 8188446016 accepts implementation under its explicit
+assumptions. Fresh inspection and authorized recovery may run while the
+controller lock is held before begin; new fixture preparation or creation may
+not. The runner must establish actual lifecycle facts, not copy historical
+flags. The existing bounded receipt serializer gains an opt-in same-writer
+synchronization path, preserving its exclusive write and size limit. It is
+reused by this journal only; unrelated packet writes retain their existing
+policy. This avoids a second serializer or error-swallowing write wrapper.
+
+### Fresh-confirmation implementation evidence
+
+The revised source passes 33 focused cases. Complete source gates pass
+formatting, types, lint, 4,407 tests / 810 optional skips / 13 snapshots and
+dependency audit; the first documentation gate correctly rejected American
+spelling in the new test. Correct that spelling in both the injected error and
+matching assertion before repeating final gates. No skip or dictionary
+suppression is introduced.
+
+Thirteen actual before/red/after controls reject pending admission, absent
+quiescence, wrong full ID, replaced lock, unacquired flock, omitted writer file
+sync, omitted directory sync, history overflow, insufficient lease margin,
+stale clock, historical confirmation, failed-confirmation reuse and loss of the
+writing description. Failure counts are 3/1/1/1/1/2/2/1/1/1/1/1/1; every
+positive passes before and after, and all three helper files restore exactly.
+The cached-writeback loss remains an explicitly deterministic model; real
+metadata sync faults, access modes and actual kernel flock remain separate
+observations. No engine, account or systemd fixture has executed.
+
+Against guarded parent b1b0, own Python code is 879 net lines across four new
+modules plus the existing serializer enhancement, within 900. No module exceeds
+400 lines. The fresh confirmation set is controller-local, lost on restart and
+revoked before any new confirmation attempt. Eight preserved retirement
+generations are an explicit availability bound; exhaustion refuses. The next
+source assessment and final exact-source gates must clear before completion.
+
+Final revised-source gates now all pass on Python 3.14.10: 4,407 tests, 810
+optional skips and 13 snapshots, plus formatting, types, lint, dependency
+audit, Markdown/spelling and Nixie. The spelling correction changes the
+injected error and its matching assertion together. The three helpers retain
+the exact bytes restored by all thirteen controls. Source inspection remains
+pending; physical pilot and hosted provenance milestones remain open.
+
+### Adopt the qualified coverage-prefix repair as the immediate predecessor
+
+PR149 at ca1e6276cf44ef3755bacee2a3eaef26968b5b68 is a separately scoped repair
+based on this pilot's existing PR142 boundary. Whole-plan assessment 8192975667
+finds all three prior findings addressed with no further in-scope
+implementation defect. Exact CI 52566688373, Act 52566688333 and
+installed-cargo 52566688423 pass. Local gates pass 4,375 tests, 810 skips, 16
+snapshots; five actual faults each fail one intended assertion with exact
+restoration. This is synthetic CLI refusal evidence, not physical/native
+qualification, and pytest branch instrumentation remains unavailable.
+
+Forward-merge that exact tested repair into this journal layer, preserving both
+histories. Retarget this PR onto PR149 so the prefix correction stays separate
+and the journal's own code budget is measured against the actual immediate
+predecessor. No journal/helper behaviour, product source or safety condition
+changes. The repaired CLI tests must still refuse before any account/service
+command and must copy all required private imports. Retain the stronger fresh
+confirmation protocol at current journal head
+e354ba319e203361d41f70f99efcd7f816db45ea; do not restore its older retry-sync
+proposal or cached-confirmation authority.
+
+Run the full seven gates with serialized two-worker pytest and inspect
+CodeScene before the integration milestone push. Check that own journal source
+bytes match the previously cleared source, and record new exact head/base and
+hosted results separately. Then the journal-controls successor may adopt this
+combined predecessor; the physical runner remains a later dependent layer. The
+original 900-code-line own budget and remaining pilot obligations stand. No
+engine, account, service or container fixture is dispatched by this adoption.
+
+Revision 2026-12-29: make the qualified prefix fix the immediate predecessor
+before resuming journal/control/runner integration. This is an adoption plan,
+not completion of the physical pilot or whole-roadmap acceptance.
+
+Integration challenge 8193142032 accepts the adoption subject to the actual
+combined qualification. The forward merge retains exact journal, contract and
+serializer bytes from e354ba319e203361d41f70f99efcd7f816db45ea and exact
+capability test/snapshot bytes from ca1e6276cf44ef3755bacee2a3eaef26968b5b68.
+The PR now targets that repair branch as its immediate predecessor. Its own
+Python delta remains 879 net lines, below 900, with no new product behaviour.
+
+All seven local gates pass on Python 3.14.10: 4,408 tests, 810 optional skips
+and 16 snapshots; CodeScene has no introduced finding. The combined copied CLI
+therefore exercises the preserved serializer/durability imports and its refusal
+boundary. Gate receipts remain in managed-native-dec28 under their original
+subjects; new continuation evidence uses the separately leased
+marathon-qualified-dec29 task. Exact post-publication hosted results remain a
+separate checkpoint. The master physical pilot is still incomplete and no
+engine, supervisor, account, service or container fixture was started.
