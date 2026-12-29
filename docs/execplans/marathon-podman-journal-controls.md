@@ -123,3 +123,27 @@ open.
 
 Revision 2026-12-29: scope the three requested direct controls as a bounded
 qualification successor without enlarging the journal parent.
+
+## Reconcile challenge 8189567204
+
+Before injecting each next-generation sync fault, confirm the first retirement
+under the same held controller and assert pending is empty. After the actual
+expected error, assert confirmation is revoked and begin refuses a different
+valid attempt without creating its intent. A reopened controller is a separate
+observation and cannot substitute for that same-controller assertion.
+
+Malformed history covers truncated JSON and well-formed JSON with an invalid
+closed-record shape. Reopening itself must raise the parsing/validation error;
+a later unresolved refusal would be vacuous. Separate mutations bypass all
+historical validation and the retirement contract alone, so both paths have an
+appropriate counterexample.
+
+Install the history wrapper only after controller entry and a known valid,
+resolved retirement. Advance the clock just before that wrapped history call
+returns. Moving the lease check before history must fail because new work is
+admitted; no unrelated pending guard or duplicate token can supply the failure.
+Run each mutation separately, retain exact failure assertions and restore
+helper bytes before gates. The seventy-line test ceiling remains sufficient.
+
+Revision 2026-12-29: adopt all four challenge requirements and make successful
+preconditions, same-controller authority and distinct failure paths explicit.
