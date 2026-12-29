@@ -973,3 +973,40 @@ Unowned contents remain intact. This demonstrates a real observation mutation,
 not a universal mount qualification. Preserve the exact before/after
 nanoseconds and teardown receipt in
 guard-review-dec29/pr120-atime-hypothesis.json.
+
+### Reconcile the EP-M3 atime challenge 8188880593
+
+The challenge confirms the mechanism and requires explicit incomplete-listing
+safety, precedence and non-vacuity. Keep revalidation_verdict's root/digest/
+last-use/eligibility comparisons before its member and unit vetoes. A real
+planned group changed afterwards must remain revalidation-changed. A synthetic
+matching baseline may reach unwitnessed-kind; these are distinct controls.
+
+Every pruned node must remain recorded as a direct directory child of a
+fingerprint root derived by group_shape. That structural fact makes unit_reason
+reject the complete group; a pruned listing must never produce CheckedGroup.
+Document the exception to all-descendant traversal in Listing's existing
+contract and the relisting module. Do not introduce another data model or
+represent unvisited links/markers as detected. No eligible supported group is
+pruned. The existing supported positive must retain a complete member manifest.
+
+Extend the enumeration trap to both layouts and debug and tri/debug profiles;
+assert the unsupported child is recorded, its descendants unvisited, its actual
+atime unchanged, and a supported positive produces CheckedGroup with all paths.
+A separate disposable probe on the same filesystem must establish that ordinary
+enumeration can advance directory atime in the native witness. If not, retain
+that observation as inconclusive while the directed trap still runs.
+
+The additional contract and control obligations justify revising this bounded
+repair to 30 net production lines, 90 net test lines and 20 non-plan prose
+lines, counted against 9ed8ec53. Source behaviour remains in group_relisting.py
+and the existing differential test; the existing Listing docstring and
+developer guide receive the truthful traversal exception. No new module, model
+or weakened reason precedence is authorized. This is a test-completeness scope
+revision, not permission to increase production work. Preserve the initial two
+failing traps and actual moving-atime witness. Full gates and planted controls
+precede source acceptance and re-integration of the actual guard tip.
+
+Revision 2026-12-29: adopt all challenge obligations, distinguish changed plans
+from synthetic baselines and bound the additional nested-profile/positive
+controls and truthful Listing documentation.
