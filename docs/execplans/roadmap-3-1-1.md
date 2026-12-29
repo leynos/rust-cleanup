@@ -1133,3 +1133,37 @@ review threads and whole-plan verdict remain open.
 
 Revision 2026-12-29: qualify the current predecessor/remover together, preserve
 historical acceptance and correct the marker-check claim before integration.
+
+### EP-M4 integration challenge reconciliation
+
+Assessment 8191230811 accepts forward integration subject to explicit hand-off
+controls. Add a supported positive for both legacy and per-unit layouts that
+obtains CheckedGroup through ordinary planning/revalidation and actually
+removes the unit. Add both refusal partitions for an unsupported direct
+fingerprint child: changed original plan and matching provisional baseline with
+unwitnessed-kind. No removal call is allowed on a reason; preserve the unknown
+child without enumerating it or moving judged atime. These supplement the
+existing hand-built adapter fixtures rather than crediting those fixtures as
+normal hand-off evidence. Seed universal refusal and erroneous hand-off to show
+the positive and refused oracles fail.
+
+Map confinement classes to actual reached cases: test_group_vetoes.py covers
+container, unit and package replacements; test_group_removal.py covers changed
+member identities, lost guards, output/fingerprint order, per-operation errors
+and interrupt one-name-ahead accounting. Existing directed cross-device cases
+cover mount refusal; generated rewrite/hard-link properties are not credited as
+generating fake devices. Execute these on the integrated candidate and retain
+seeded controls for each claimed changed protection. Reconcile the CheckedGroup
+docstring with the same above-root marker limit as the design.
+
+The concrete challenge reveals required qualification tests, not a new safety
+policy. Revise the pre-integration source budget from zero to 160 net test
+lines in at most one new focused test module, four net source-docstring lines,
+zero configuration and the existing 80 non-plan prose lines. ExecPlans remain
+excluded. Reuse relisting_support, existing guard fixtures and the real
+remover; no new helper framework or adapter. Merge before authoring these
+controls so their target is the actual accepted predecessor API. If required
+work exceeds these bounds, revise the plan before further implementation.
+
+Revision 2026-12-29: adopt the independent challenge’s normal hand-off,
+non-vacuity and exact marker wording requirements before the forward merge.
