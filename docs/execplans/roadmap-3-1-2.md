@@ -778,3 +778,58 @@ there is no claim to contain arbitrary detached descendants.
 The opening confinement summary now carries A3's moved-held-directory limit; A6
 process visibility remains an observation rather than a lease. These five
 concrete review corrections are adopted before implementation.
+
+### Waiting-case repair execution evidence
+
+The caller correction was written first, then exact qualified predecessor
+4b50457d was forward-merged cleanly before any process faults ran. Only the
+waiting caller changed; its observation function no longer kills a leader.
+Normal communication follows lock release and guaranteed existing-helper
+teardown covers observation errors, timeouts and lock-release failures.
+
+The focused suite passes 19 cases, including existing console-unreachability
+checks and their planted controls. Two harmless real-process histories each
+observe original leader reaping, closed pipes and descendant SIGKILL before
+independent fallback; both original descendants are then reaped. The initial
+instantaneous waitid observation raced exit reporting, so the oracle now waits
+for at most one second without reaping before evaluating the original status.
+Alarm exit cannot satisfy that oracle.
+
+Three actual caller defects were exercised and exact bytes restored: the
+original caller fails six focused cases; omitted teardown and leader-only
+teardown each fail both real observation/timeout cases. Each history passes
+before the defect and after restoration. Receipt
+pr123-waiting-final2-controls.json binds final helper/test/caller hashes in
+leased marathon-qualified-dec29. The two new test/support modules plus caller
+total 237 net Python lines against be24dd98, within the separately reviewed240
+allowance. This is no product, configuration or primitive-interface change. All
+seven gates and mandatory exact-head native25 running cases are still pending;
+no Cargo ran locally.
+
+The third lint failure reached the original stop/report threshold. Work paused
+for inspection: the successive findings were assertion diagnostics, mock
+attribute spelling for the dead-code tool, and repeated test scaffolding. No
+product defect or required protection was waived. Continue under the same
+reviewed allowance by sharing the single fixed waiting-case invocation and
+checking the driver-owned merged pipe directly. Do not add a duplication
+exception or configuration change. Repeat final-hash fault controls after this
+small consolidation and keep the earlier failed gate receipts.
+
+The final scaffolding consolidation uses a finite five-exit caller test:
+normal, observation failure, communication timeout, lost authority and refused
+group stop. A single fixed invocation and a private exception-identity
+assertion serve only these normative cases. The normal case still proves
+communication follows lock release; both real descendant cases remain separate.
+The focused suite passes19, typecheck and duplication now pass without
+configuration or exception changes. Repeat actual faults on these exact bytes,
+then rerun the full gates. Earlier failed scaffolding attempts remain evidence,
+not passes.
+
+The final integrated local milestone passes all seven gates: 3,054 tests, 722
+optional skips and six snapshots. Final-byte controls repeat the original
+caller six failures and both omitted/leader-only faults two failures each, with
+successful before/restored runs and matching caller/helper/test hashes. Final
+fault receipt: pr123-waiting-final2-controls.json. The entire gate history
+remains retained; no intermediate failed run is called green. Hosted native
+required25 running cases, source assessment and formal review are pending. No
+Cargo ran locally and no installed/default/pressure completion is claimed.

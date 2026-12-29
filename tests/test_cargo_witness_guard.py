@@ -28,9 +28,12 @@ def test_a_build_waits_while_the_guard_is_held(row: dict) -> None:
                 during = snapshot(profile)
                 current = outcome.held.current()
             except BaseException:
-                process.kill()
+                support._stop(process)
                 raise
-        output += process.communicate(timeout=support.DEADLINE_SECONDS)[0]
+        try:
+            output += process.communicate(timeout=support.DEADLINE_SECONDS)[0]
+        finally:
+            support._stop(process)
 
         assert waited, output
         assert during == before, support.advice(row["cargo"])

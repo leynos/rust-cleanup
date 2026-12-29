@@ -20,7 +20,7 @@ on:
       - rust_cleanup/fallback_survey.py
       - rust_cleanup/holding.py
       - rust_cleanup/mount_table.py
-      - rust_cleanup/profile_guard.py
+      - rust_cleanup/profile_guard*.py
       - tests/cargo_witness_*.py
       - tests/cargo_removal_support.py
       - tests/group_removal_support.py
@@ -56,6 +56,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         cargo: ${{ fromJSON(needs.versions.outputs.list) }}
     env:
