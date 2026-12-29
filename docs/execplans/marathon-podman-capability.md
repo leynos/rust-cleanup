@@ -454,3 +454,36 @@ sync, omitted directory sync, history overflow and insufficient lease margin
 real engine or account command is involved. Independent source and split
 assessment remains pending; these results do not complete the encompassing
 pilot.
+
+### Reconcile journal assessment 8188056563
+
+The independent source assessment accepts the component/successor split and
+finds two real omissions. A long-held controller uses a stale admission time; a
+readable retired.json can survive a failed file or directory synchronization
+and currently be accepted on restart. Neither finding involves an active engine
+or host-account path. The prior 27-case result did not cover these histories.
+
+Change the private controller API to accept a trusted clock callable and read
+both clock and lease again at every begin. Update every test caller together;
+no timestamp compatibility wrapper is needed. Expired recovery remains separate.
+
+Before accepting any readable retirement on admission, revalidate its closed
+identity and synchronize the existing retirement file and containing directory.
+A continuing synchronization failure must fail admission, including after
+reopening. Once synchronization actually succeeds, those already validated
+bytes have their required durability; record this as recovery of metadata, not
+a successful earlier retirement operation or fresh engine observation. Do not
+add a visible commit marker whose own failed synchronization repeats the same
+defect. The original failed operation remains a failure in its caller's
+receipt. This relies on the already declared trusted observations and private
+stable root, not a claim of malicious same-user race protection.
+
+Extend the actual fsync fault cases to retirement and reopening, and inject a
+clock that advances while the lock is held. Include negative controls omitting
+the renewed lease check and the admission-time synchronization. The existing
+900-line own-code ceiling remains sufficient. A fresh source assessment must
+challenge the recovery semantics before this component is considered complete.
+
+Revision 2026-12-29: retain failed synchronization as an admission blocker
+until actual durability is re-established, and replace stale admission
+timestamps with fresh trusted-clock observations.
