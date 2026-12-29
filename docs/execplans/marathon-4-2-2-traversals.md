@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: implementation qualification; revision 5; 28 December 2026.
+Status: correspondence repair qualification; revision 6; 29 December 2026.
 
 ## Purpose and conformance basis
 
@@ -471,3 +471,52 @@ are restored. Staged CodeScene is clear. All source/build/workflow bytes match
 the gated tree before this receipt-only update; renew documentation gates and
 CodeScene, then publish the M1d milestone. Current assessments, hosted CI and
 formal review remain open. The wider4.2.2 task is not complete.
+
+## M1e: strengthen evidence correspondence after inspection
+
+Whole-plan response8168959459 against `3839a26c` finds three genuine oracle
+gaps. Treat its counterexamples as the design challenge for this bounded
+repair, not as a reason to relax real-fixture or deletion guarantees.
+
+First, a whole-inventory leaf must have the same canonical target as every
+enclosing whole scope. Relabelling a cold whole and all copied lineage prefixes
+as the fallback target must fail even when raw paths, intervals, counters and
+physical outcomes remain unchanged. Add that actual-row regression and show red
+against the published oracle before fixing it. Reuse existing lineage and path
+checks; a small named whole-ancestor check has this scope only.
+
+Second, compute signed per-event/per-path audit deltas directly from raw
+records after normalizing only the owned case root and certified random holding
+component. The actual extra inventory must add events strictly within its
+chosen retained target; cold, fallback and process domains have no delta.
+Retain negative deltas rather than silently discarding them with Counter
+subtraction. Plant a changed foreign raw event while leaving summary counters
+and physical outcomes untouched; the corresponding check must refuse.
+
+Third, quiet comparison must read raw events, preserve event kinds and compare
+chronological event-kind histories for each normalized directory. Directory
+enumeration order across different directories is unspecified and may vary; its
+interleaving is not an invariant. The observed independent interval oracle
+still requires discovery before ordinary planning, all planning before whole
+work and whole work before groups. This explicit partial-order contract
+replaces the overbroad phrase equal raw listing series. Add negatives for a
+changed event kind and reordered kinds at one path despite equal aggregate
+counts, plus a positive for permitted interleaving across separate paths. None
+of these pure-oracle controls substitutes for the six actual quiet pairs.
+
+Keep new correspondence regressions in one focused test module so the existing
+matrix remains below400lines. Revise the code allowance to3,000net lines across
+thirteen files, still400per file; keep the existing100configuration, 1,200prose
+and10,000-line/one-MiB JSON receipt allowances. This small extension implements
+the accepted review findings and adds no product or native scope. Sweep
+existing helpers first: traversal_contract already owns normalization and
+correspondence, and no event-kind-preserving raw comparator exists there.
+Extend that qualification-only boundary, never the production library.
+
+Acceptance: named regressions fail against3839 behaviour before repair; all
+actual positive/fault/quiet rows still pass afterwards; specifically planted
+ancestor, kind/order and escaped-delta defects fail their intended assertions.
+Restore exact source after each mutation, retain raw evidence and qualified
+source pins, run all eight ordered gates and hosted CI, then renew affected
+whole-plan/proof assessments and saved pre-merge rows. Formal review remains
+blocked until those gates clear. The wider4.2.2 task remains open.
