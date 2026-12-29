@@ -341,3 +341,160 @@ host whose restart barrier governs every consumer remains the recommended
 alternative for strict native qualification until a complete recovery contract
 or owner-authorized qualified deployment exists. No service change, native
 command or custom adapter implementation is claimed by this review checkpoint.
+
+## Revision 4: isolate every managed native consumer on a disposable runner
+
+Revision3's shared-host route remains blocked by response8159314553. Losing an
+admission reply can leave an unrecorded compiler scope, and the installed
+singleton cannot grant this test authority over unrelated units. Do not retry
+that route, change Rohga's service or attach another supervisor to its device.
+The dedicated-host alternative from revision2 is the next bounded hypothesis.
+
+Use a fresh GitHub-hosted ubuntu-24.04 VM, never a self-hosted or slim runner.
+GitHub documents a distinct VM per ordinary hosted job and passwordless sudo on
+Linux.[^hosted-vm] These facts do not establish a working systemd user bus,
+cgroup delegation or native qualification. Probe the actual image first. If a
+private user manager, owned slice or required retirement evidence is
+unavailable, record a named blocked receipt and start no compiler. Changing
+services here means only the disposable job VM, never the managed host or
+deployment role.
+
+CodeGraph MCP was queried against the exact matched Buildlimits checkout
+`41cce933ff2d6cf107541a4a6d93c86009a7f78a`. The local source index has21,775
+nodes and46,353edges. The default Node26 command has an ABI mismatch; the
+already installed Node24 interpreter runs the same graph/MCP package without
+rebuilding anything. Context identifies adapter._entry and
+adapter_connection.send_compile_request, but source extraction returns null;
+exact source inspection corroborates their contracts. The requested
+codegraph-mcp skill remains missing. Local MCP plus named source reads is the
+recorded fallback, not a claim of complete call-graph accuracy.
+
+### Admission and custody hypothesis
+
+One private matched supervisor is the only consumer of its own one-slot test
+pool on the fresh VM. No native work is admitted on the lead host or Rohga. The
+job owns the whole private compiler slice, every connection and every compiler
+case. Its surviving controller can therefore enumerate and retire all work in
+that slice, including a scope whose admission reply was lost, without claiming
+authority over an unrelated writer. Unknown slice membership, changed
+supervisor generation or unavailable cgroup evidence blocks cleanup and
+publication. This does not solve the shared singleton's missing global request
+correlation or qualify guildmaster's kernel driver.
+
+The private FIFO is a test resource, not an actual /dev/guild grant. Its use is
+restricted to this completely owned VM and one compiler at a time after actual
+resource admission. Require the real matched supervisor to consume its slot,
+create the real systemd scope and report the actual admission; no status
+survey, mock token, fabricated receipt or configured capacity alone counts.
+Verify scope emptiness before release/next launch and whole-slice quiescence at
+each case boundary. Before any restart, the independent controller must stop
+new requests and verify every old scope retired. Do not infer that closing the
+FIFO handle or returning a token proves worker death. The current host-pool and
+native owner-loss claims remain blocked and separate.
+
+Preserve the ratified neutral producer/consumer convention. Use the actual
+installed rust-cleanup lease launcher and stock matched build-limits-rustc and
+build-limits-rustdoc entry points. Each compiler invocation gets its own strict
+handoff launcher, selected by a private Cargo wrapper shim; do not reuse one
+one-shot control socket across Cargo's multiple compiler children. Keep a
+separately surviving ordinary outer lease over the complete Cargo command and
+its owned case until Cargo, adapters and the entire private compiler slice are
+verified retired. This outer lifetime also protects Cargo's own writes between
+compiler invocations. It is not an additional handoff protocol. Queries,
+compilations and already-admitted nested work retain their distinct semantics.
+
+The shim may only prefix the accepted launcher/stock adapter to the exact
+resolved provisioned compiler argv. Pin all scripts and modules. The actual
+strict preflight must consume validated neutral rights, disable unsafe query
+bypass when required and deliver the custody control to the matched SDK. The
+matched stock adapter disables shared caching for leased work. Require actual
+same-connection cached=false, custody acknowledgement and real compiler output;
+a request setting or an ordinary legacy fallback cannot pass. Keep the accepted
+producer fence after uncertain transfer. Do not monkeypatch framing, retries,
+signal policy or execution to manufacture this outcome.
+
+A lost reply is still a failed attempt. Whole-slice ownership supplies bounded
+recovery, not success evidence: independently stop and verify all owned units,
+retain the affected fixture and report incomplete qualification. Neither a
+missing reply nor a deadline authorizes running the installed cleaner. Native
+owner-loss, detached cache work and many-agent stress remain later directed
+qualification milestones; this serial route cannot close them.
+
+### Source integration and bounded milestones
+
+The frozen predecessor for this route is now #144 at
+`ab4b1c6a390bf8a90544476252335eb63cc439a5`, runtime
+`c46dbe31dc1ea936073149fb3f6f111f47eb071f`, after its implementation and
+qualification assessments cleared. Its bounded installed runner, wheel
+identity, command capture, source manifests, native provenance, failure
+publication and17case rebuild matrix replace no code here; reuse them.
+Forward-merge that predecessor once, retaining this branch's investigation
+history and both parent histories, and target #144. Preserve the old #137 base
+receipt as historical. This is adoption of the current combined producer and
+qualification fixes, not transfer of an old native result to a new binary. Do
+not continually restack while either layer is actively repaired.
+
+M1 first qualifies the selected command boundary without native compilation.
+Use existing CmdMox conventions, deterministic ports and pure acceptance
+contracts for exact source/consumer/script pins, VM selection, one-slot
+resource floor, user manager/slice ownership, peer/generation, raw reply order,
+uncached admission, independent complete-slice enumeration and final
+quiescence. Cover wrong adjacent rustdoc, Cargo config/includes/aliases and
+inherited wrappers, lease refusal, missing/duplicate/reordered receipts, lost
+admission replies, controller cancellation and failed retirement. The tests
+must show no cleaner or fixture deletion on uncertain work, and prove a
+positive reaches the selected stock adapter rather than a no-op or unmanaged
+path. A mocked OS witness is not native admission. Sketch the acceptance state
+machine and its invariants before implementing the pure validator; generated
+bounded histories must use an independent or metamorphic oracle, never a second
+proof-only implementation.
+
+M1 also adds an opt-in hosted capability probe with no compiler work. Reuse the
+repository's pinned action and installation conventions. Assert fresh hosted VM
+identity, actual uid/boot/generation, supported cgroup hierarchy, bounded
+memory, free space and a functioning disposable user service. Record all
+installed candidate/consumer pins and teardown. Creating a user manager is
+permitted only on that ephemeral VM, with no credentials in logs and no
+production secrets. A successful capability probe is not a Cargo or
+resource-grant witness.
+
+M2 starts only after the admission/custody/retirement design challenge and M1
+negative controls clear. Run one small actual Cargo1.99.1 case, one protected
+control and a per-unit Cargo1.100.1 case before the complete17case matrix.
+Initial/post-removal code generation requires real grants and output. A fresh
+no-change build may acquire no compiler grant. Keep build/check/test,
+custom/triple profiles, conditional lock creation, exact removals, protected
+complements and ordinary/no-change rebuild assertions unchanged. Retain the
+existing corruption controls and add missing-admission, disconnected custody,
+no-op compiler and disabled-removal negative controls with real named failures.
+Qualify the installed wheel/command, not just the checkout.
+
+Keep every Cargo target/build path in its owning project worktree, one Cargo
+job, offline operation and no automatic toolchain installation. Establish
+resource floors before provisioning and before every case; provisioning and
+admission are distinct phases. Bound wall time, captured text, JUnit and total
+retained evidence with the existing helpers. An independently surviving
+watchdog owns recovery of the entire private slice and checks descriptors and
+retirement before removing only its own fixtures. Move or gate case teardown so
+final BDD and evidence assertions happen first. A timeout, returned token or
+successful Harness.close is insufficient. Record excluded attempts and actual
+teardown.
+
+Allow up to10coherent test modules, each below400lines,2,400net qualification
+code lines,200workflow/configuration lines and1,200prose lines for this route.
+Reuse existing ports/helpers before adding any abstraction; record narrow test
+reuse in the developer guide and repository layout. No cleaner runtime,
+Buildlimits product code, default, release pin or deployment change is
+included. Run all eight ordered project gates with two pytest workers and
+CodeScene at each implementation milestone; native and capability lanes are
+additional explicit gates. Record every skipped/unexecuted lane as blocked.
+Obtain current whole-plan, proof and all saved-row dispositions before
+readiness and formal review. The whole-roadmap managed concurrency task remains
+open beyond this bounded serial route. Commit this plan checkpoint before
+integration or code.
+
+[^hosted-vm]:
+    [GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+    VM isolation and administrative privileges, consulted29December2026 through
+    the requested Firecrawl search workflow. Actual user-manager capability
+    remains a required experiment.
