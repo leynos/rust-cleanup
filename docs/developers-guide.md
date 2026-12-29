@@ -1136,8 +1136,10 @@ returns the open events handle to the custodian. `lease_custody.py` owns
 process supervision. `custody_scope.py` validates and polls the original events
 handle, and `custody_fences.py` creates persistent links before the `armed`
 acknowledgement. `custody_environment.py` supplies kernel operations for
-deterministic tests. `custody_process.py` groups the injectable fork, session,
-descriptor-discovery and diagnostic operations used by the supervisor.
+deterministic tests. `custody_diagnostics.py` defines the bounded diagnostic
+vocabulary and selects journal priority. `custody_process.py` groups the
+injectable fork, session, descriptor-discovery and diagnostic operations used
+by the supervisor.
 
 Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
 The launcher reports a failed custody start only after releasing the leases and

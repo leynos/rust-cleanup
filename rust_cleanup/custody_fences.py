@@ -12,6 +12,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     import pathlib
 
+    from rust_cleanup.custody_diagnostics import CustodyCategory
+
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_process import PROCESS
 
@@ -20,7 +22,7 @@ def _fence(
     directory: pathlib.Path,
     locks: tuple[int, ...],
     kernel: CustodyEnvironment = KERNEL,
-    report: cabc.Callable[[str], None] = PROCESS.report,
+    report: cabc.Callable[[CustodyCategory], None] = PROCESS.report,
 ) -> list[pathlib.Path]:
     """Pin each locked inode with a unique, crash-persistent registry link.
 
@@ -109,7 +111,7 @@ def _require_identity(
 def _discard_unarmed(
     pending: list[pathlib.Path],
     kernel: CustodyEnvironment,
-    report: cabc.Callable[[str], None],
+    report: cabc.Callable[[CustodyCategory], None],
 ) -> None:
     """Report whether a failed preparation removed all its own links."""
     try:

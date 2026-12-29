@@ -16,9 +16,8 @@ import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import lease_batch, lease_custody
+from rust_cleanup import custody_protocol, lease_batch, lease_custody
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
-from rust_cleanup.custody_protocol import child_environment
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
     handoff_environment,
@@ -32,6 +31,7 @@ from rust_cleanup.lease_preflight import PreflightFailure, inspect_preflight
 from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
+    names_a_lease,
     report_lease_collision,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
@@ -44,6 +44,7 @@ from rust_cleanup.reclaim import LeaseStatus
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.custody_diagnostics import CustodyCategory
     from rust_cleanup.lease_registry import Lease
 
 type CustodianStarter = cabc.Callable[
@@ -123,7 +124,9 @@ def _run_strict(
             execution.report(started.failure or "unavailable")
         return status
     with peer:
-        child = child_environment(execution.environment, own, peer.fileno())
+        child = custody_protocol.child_environment(
+            execution.environment, own, peer.fileno()
+        )
         return start_workload(execution.command, child)
 
 
@@ -282,8 +285,10 @@ def main(
     environment = dict(os.environ if environment is None else environment)
     strict = args.lease_handoff is not None
     refusal = inspect_preflight(
-        environment,
-        channel.descriptor,
+        custody_protocol.offer_kind(environment),
+        marker_collision=names_a_lease(
+            channel.descriptor, custody_protocol.marker_conflicts(environment)
+        ),
         strict=strict,
         fallback=args.unleased_on_refusal is not None,
     )
@@ -349,7 +354,7 @@ class _Execution:
     registry: LeaseRegistry | None
     channel: RefusalChannel
     custodian_start: CustodianStarter = lease_custody.start_custodian
-    report: cabc.Callable[[str], None] = PROCESS.report
+    report: cabc.Callable[[CustodyCategory], None] = PROCESS.report
     strict: bool = False
     wait: bool = True
     unleased_journal: Path | None = None

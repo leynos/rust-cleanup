@@ -13,6 +13,7 @@ import pytest
 
 from rust_cleanup import custody_arm, custody_protocol
 from rust_cleanup.custody_environment import KERNEL
+from rust_cleanup.custody_policy import offer_is_locally_valid
 
 
 @pytest.mark.parametrize(
@@ -24,9 +25,9 @@ def test_offer_bounds_and_duplicates_are_rejected(
     lock_descriptors: tuple[int, ...],
 ) -> None:
     """Invalid lock sets are refused before sockets or children are created."""
-    assert not custody_protocol.offer_is_locally_valid({}, lock_descriptors), (
-        "offer bounds must be rejected before creating custody"
-    )
+    assert not offer_is_locally_valid(
+        custody_protocol.offer_kind({}), lock_descriptors, strict=True
+    ), "offer bounds must be rejected before creating custody"
 
 
 @pytest.mark.parametrize("flags", [0, socket.MSG_TRUNC, socket.MSG_CTRUNC])

@@ -19,6 +19,7 @@ from test_lease_custody import _assert_released, _fixture_scope
 from rust_cleanup import lease_custody
 from rust_cleanup.custody_environment import KERNEL
 from rust_cleanup.custody_process import PROCESS
+from rust_cleanup.custody_protocol import offer_kind
 from rust_cleanup.lease_launcher import main
 from rust_cleanup.lease_preflight import inspect_preflight
 
@@ -139,6 +140,9 @@ def test_unknown_handoff_version_is_a_usage_error(
 
 def test_non_strict_preflight_accepts_fallback() -> None:
     """The ordinary launcher can still opt into unleased fallback."""
-    assert inspect_preflight({}, None, strict=False, fallback=True) is None, (
-        "only strict handoff forbids fallback on a clean environment"
-    )
+    assert (
+        inspect_preflight(
+            offer_kind({}), marker_collision=False, strict=False, fallback=True
+        )
+        is None
+    ), "only strict handoff forbids fallback on a clean environment"

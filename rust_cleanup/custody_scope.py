@@ -16,6 +16,8 @@ from rust_cleanup.custody_process import PROCESS
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from rust_cleanup.custody_diagnostics import CustodyCategory
+
 
 def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
     """Read scope state through its original descriptor.
@@ -90,7 +92,7 @@ def read_population(
 def _wait_for_empty(
     events: int,
     kernel: CustodyEnvironment = KERNEL,
-    report: cabc.Callable[[str], None] = PROCESS.report,
+    report: cabc.Callable[[CustodyCategory], None] = PROCESS.report,
 ) -> None:
     """Retain custody on unknown observations and wait for verified emptiness.
 

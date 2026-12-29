@@ -21,6 +21,7 @@ from test_lease_workflow_support import launcher_environment, wait_for
 
 from rust_cleanup import custody_protocol, lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_policy import refuses_offer
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
@@ -40,8 +41,12 @@ def test_nested_offers_refused(offer: str) -> None:
 def test_legacy_is_never_translated(raw: str) -> None:
     """No number list alone establishes the v1 custody agreement."""
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
-    assert custody_protocol.incompatible(environment, strict=True), "mixed protocol"
-    assert not custody_protocol.incompatible(environment, strict=False), "legacy"
+    assert refuses_offer(custody_protocol.offer_kind(environment), strict=True), (
+        "mixed protocol"
+    )
+    assert not refuses_offer(custody_protocol.offer_kind(environment), strict=False), (
+        "legacy"
+    )
 
 
 def _offer_peer(
