@@ -36,7 +36,10 @@ def test_refusal_precedes_diagnostics() -> None:
         raise OSError(message)
 
     ports = StartPorts(
-        mock.Mock(return_value=CustodianStart(None, "fork-failed")), refuse, report
+        mock.Mock(return_value=CustodianStart(None, "fork-failed")),
+        refuse,
+        report,
+        mock.Mock(),
     )
     outcome = start_strict(ports, Path("registry"), (4,))
     assert outcome.channel is None, outcome
@@ -48,7 +51,9 @@ def test_channel_skips_refusal_and_diagnostics() -> None:
     channel = mock.Mock()
     refuse = mock.Mock(side_effect=AssertionError("unexpected refusal"))
     report = mock.Mock(side_effect=AssertionError("unexpected diagnostic"))
-    ports = StartPorts(mock.Mock(return_value=CustodianStart(channel)), refuse, report)
+    ports = StartPorts(
+        mock.Mock(return_value=CustodianStart(channel)), refuse, report, mock.Mock()
+    )
     outcome = start_strict(ports, Path("registry"), (4,))
     assert outcome.channel is channel, outcome
     assert outcome.status == 0, outcome

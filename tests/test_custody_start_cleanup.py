@@ -26,7 +26,7 @@ def test_missing_fence_does_not_interrupt_removal(tmp_path: Path) -> None:
     """An operator may already have removed an earlier marker."""
     last = tmp_path / "last.pending"
     last.touch()
-    custody_fences._remove_fences([tmp_path / "gone.pending", last])
+    custody_fences._remove_fences([tmp_path / "gone.pending", last], KERNEL)
     assert not last.exists(), "all remaining links must be removed"
 
 

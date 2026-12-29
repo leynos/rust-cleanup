@@ -21,9 +21,6 @@ import typing as typ
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
     PROTECT_CARGO_LOCK,
-    PROTECT_LEASE_CUSTODY_PENDING,
-    PROTECT_LEASE_HELD,
-    PROTECT_LEASE_UNKNOWN,
     PROTECT_RECENT,
     PROTECT_UNKNOWN_ACTIVITY,
     FilesystemDiagnostics,
@@ -43,6 +40,7 @@ from rust_cleanup.reclaim import (
     TargetCandidate,
     candidate_order,
     is_eligible,
+    lease_protection_reason,
 )
 from rust_cleanup.usage import measure_usage
 
@@ -249,8 +247,6 @@ def _protection_reason(
     if lock_probe.holds_lock(candidate.path) is not False:
         return PROTECT_CARGO_LOCK
     lease = lease_probe.inspect(candidate.path)
-    return {
-        LeaseStatus.BUSY: PROTECT_LEASE_HELD,
-        LeaseStatus.FENCED: PROTECT_LEASE_CUSTODY_PENDING,
-        LeaseStatus.ACQUIRED: None,
-    }.get(lease, PROTECT_LEASE_UNKNOWN)
+    if lease is LeaseStatus.ACQUIRED:
+        return None
+    return lease_protection_reason(lease)

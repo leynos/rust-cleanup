@@ -9,6 +9,7 @@ delegation. Separate rejection cases exercise the real scope validator.
 import dataclasses as dc
 import os
 import socket
+import typing as typ
 from pathlib import Path
 from unittest import mock
 
@@ -27,6 +28,9 @@ from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 
 @pytest.mark.parametrize("offer", ["v1:3", "v1:1", "v1:03", "v1:9,9", "v2:7", ""])
@@ -158,7 +162,7 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.chdir(workspace)
     registry = LeaseRegistry(tmp_path / "registry")
 
-    def inspect(_command: object, child: dict[str, str]) -> int:
+    def inspect(_command: object, child: cabc.Mapping[str, str]) -> int:
         """Check the inheritance set at the exec boundary.
 
         Returns
@@ -184,11 +188,11 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         assert inherited == set(offered), "no unlisted lease may survive exec"
         return 17
 
-    monkeypatch.setattr("rust_cleanup.lease_strict_start.start_workload", inspect)
     status = main(
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
         environment=env,
+        process=dc.replace(PROCESS, workload=inspect),
     )
     assert status == 17, "nested output must reach the adapter"
 

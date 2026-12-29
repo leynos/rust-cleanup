@@ -65,7 +65,7 @@ def test_fence_persists_identity_checked_links_before_return(tmp_path: Path) -> 
         sync_directory=lambda _path: calls.append("sync"),
     )
 
-    pending = custody_fences._fence(registry, (45,), kernel)
+    pending = custody_fences._fence(registry, (45,), kernel, lambda _category: None)
 
     assert [path.name for path in pending] == ["unit.opaque.pending"], (
         "the fence name is scoped to this invocation"
@@ -153,7 +153,7 @@ def test_fence_rejects_foreign_and_wrong_suffix_sources(tmp_path: Path) -> None:
     for source in (foreign, wrong_suffix):
         kernel = dc.replace(KERNEL, readlink=lambda _fd, source=source: source)
         with pytest.raises(OSError, match="unrecognized registry lock"):
-            custody_fences._fence(registry, (45,), kernel)
+            custody_fences._fence(registry, (45,), kernel, lambda _category: None)
         assert not list(registry.glob("*.pending")), "invalid source made a fence"
 
 
@@ -173,5 +173,5 @@ def test_fence_unwinds_a_changed_inode(tmp_path: Path) -> None:
     )
 
     with pytest.raises(OSError, match="registry lock changed"):
-        custody_fences._fence(registry, (45,), kernel)
+        custody_fences._fence(registry, (45,), kernel, lambda _category: None)
     assert not list(registry.glob("*.pending")), "changed identity retained a link"

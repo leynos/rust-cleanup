@@ -98,7 +98,16 @@ def _run(
         refuse = ft.partial(
             _refuse, execution, RefusalClass.DESCRIPTOR_HANDOFF, held=leases
         )
-        return lease_strict_start.run_strict(execution, own, lock_directory, refuse)
+        ports = lease_strict_start.StartPorts(
+            ft.partial(execution.custodian_start, execution.offer_kind),
+            refuse,
+            execution.report,
+            execution.workload or start_workload,
+        )
+        workload = lease_strict_start.StrictWorkload(
+            execution.command, execution.environment, execution.channel.descriptor
+        )
+        return lease_strict_start.run_strict(ports, workload, own, lock_directory)
     return _run_legacy(execution, own, leases, lock_directory)
 
 
@@ -249,6 +258,7 @@ def main(
             RefusalClass.DESCRIPTOR_HANDOFF, "incompatible lease handoff", EXIT_REFUSED
         )
     execution = _Execution(
+        workload=process.workload,
         report=process.report,
         offer_kind=kind,
         strict=strict,
@@ -280,6 +290,9 @@ class _Execution:
     environment: cabc.Mapping[str, str]
     registry: LeaseRegistry | None
     channel: RefusalChannel
+    workload: (
+        cabc.Callable[[cabc.Sequence[str], cabc.Mapping[str, str]], int] | None
+    ) = None
     custodian_start: CustodianStarter = lease_custody.start_custodian
     report: cabc.Callable[[CustodyCategory], None] = PROCESS.report
     offer_kind: OfferKind = OfferKind.ABSENT

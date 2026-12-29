@@ -13,16 +13,14 @@ if typ.TYPE_CHECKING:
     import pathlib
 
     from rust_cleanup.custody_diagnostics import CustodyCategory
-
-from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
-from rust_cleanup.custody_process import PROCESS
+    from rust_cleanup.custody_environment import CustodyEnvironment
 
 
 def _fence(
     directory: pathlib.Path,
     locks: tuple[int, ...],
-    kernel: CustodyEnvironment = KERNEL,
-    report: cabc.Callable[[CustodyCategory], None] = PROCESS.report,
+    kernel: CustodyEnvironment,
+    report: cabc.Callable[[CustodyCategory], None],
 ) -> list[pathlib.Path]:
     """Pin each locked inode with a unique, crash-persistent registry link.
 
@@ -54,9 +52,7 @@ def _fence(
     return pending
 
 
-def _remove_fences(
-    pending: list[pathlib.Path], kernel: CustodyEnvironment = KERNEL
-) -> None:
+def _remove_fences(pending: list[pathlib.Path], kernel: CustodyEnvironment) -> None:
     """Remove this custodian's persistent lock links after scope completion.
 
     After all attempts, propagate the first removal error other than a link

@@ -11,7 +11,6 @@ import typing as typ
 
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_policy import ScopePopulation
-from rust_cleanup.custody_process import PROCESS
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -97,8 +96,8 @@ def read_population(
 
 def _wait_for_empty(
     events: int,
-    kernel: CustodyEnvironment = KERNEL,
-    report: cabc.Callable[[CustodyCategory], None] = PROCESS.report,
+    kernel: CustodyEnvironment,
+    report: cabc.Callable[[CustodyCategory], None],
 ) -> None:
     """Retain custody on unknown observations and wait for verified emptiness.
 
