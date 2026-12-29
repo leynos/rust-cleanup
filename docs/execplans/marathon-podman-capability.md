@@ -369,3 +369,23 @@ containers remain outside this task's ownership and must never be pruned.
 Revision 2026-12-29: record the exact hosted negative boundary and require a
 durable, exclusive restart journal that preserves unknown creation instead of
 trusting lock release or a missing name. No container has started yet.
+
+### Forward integration of the guarded active parent
+
+Adopt parent b1b0f7e8a72b52982159a0450d92219443812330, which carries the same
+tested workflow/driver refusal and the colocated route controls. Remove this
+successor's duplicated test module. Before further pilot code, its Python and
+capability workflow trees are byte-identical to that guarded parent; only the
+pilot ExecPlan differs. All historical evidence keeps its subject.
+
+Use this actual predecessor as the counting baseline for the pilot's 900 net
+code, 160 configuration and 300 non-plan documentation limits. The original
+9bb94f78 comparison includes 248 net inherited Python lines; report that joined
+delta separately rather than counting it as new pilot code or hiding it.
+Current Python delta against b1b0f7e8 is zero, with no new module. Future pilot
+code remains bounded by the original own-change ceilings. This change of
+predecessor follows the accepted stack and safety backport, not a change to the
+pilot's scope. Full integrated gates precede the merge checkpoint.
+
+Revision 2026-12-29: adopt the guarded active parent, remove duplicated route
+controls and make the new exact comparison base explicit before pilot code.
