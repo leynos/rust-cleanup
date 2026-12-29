@@ -900,3 +900,30 @@ preserved the same containers and writer sequence. These comparisons cover the
 fixture logic only. The 78 focused guard and release tests also passed before
 and after extraction, including real locks and interruptions. The comparison
 did not invoke Cargo or extend the exclusion claim.
+
+### Adopt the current guard predecessor for EP-M3
+
+PR119 is now source-stable at 9ce85503ab507fabb331b79209dcf6d77ab540f3, whose
+tree equals integrated checkpoint d8241efe. It contains the actual PR116
+predecessor 92d29258 and the reviewed guard/process-cleanup repairs. Assessment
+8188062245 finds this slice consistent with EP-M1/EP-M2 source requirements and
+no current Unit Architecture source blocker. The stored old assessment still
+requires refresh, and formal review remains a separate merge obligation.
+
+Its seven local gates pass: 2,781 tests, 682 optional skips and six snapshots.
+Exact-head CI 52536817686, Act 52536817733, mount 52536817719 and native
+52536817685 pass. The native rows retain one 1.94.1 negative, 118 positive
+cases each for 1.96.0, 1.97.1, 1.98.1 and 1.99.1, and 130 with two documented
+skips for 1.100.1. Stable drift was skipped on this PR event and is not claimed
+as a pass.
+
+Forward-merge that exact predecessor into this EP-M3 branch, preserving both
+histories and resolving any shared-plan append conflicts by retaining their
+separate evidence subjects. Do not copy old unit/revalidation code over newer
+inventory, atime or guard fixes. Inspect the integrated diff against the exact
+predecessor, run all gates, and refresh source and actual native evidence
+before moving PR121. No roadmap task is completed by this restack. Guard
+acquisition, second listing and confined removal remain separate review slices.
+
+Revision 2026-12-29: adopt the qualified current guard tip bottom-up and retain
+exact-subject evidence boundaries before fresh EP-M3 verification.
