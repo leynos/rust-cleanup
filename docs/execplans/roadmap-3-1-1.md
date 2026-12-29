@@ -1059,3 +1059,30 @@ integrated qualification and ordinary required checks remain separate.
 Revision 2026-12-29: require original SIGKILL evidence before fallback,
 demonstrate the alarm false-positive with a real delayed execution, and record
 completed native results with exact subjects and limits.
+
+### Reconcile the actual predecessor before guard integration
+
+The live target ref roadmap-1-2-3 is now
+92d292585d5904ec69d26708f7ea64e1b789fd5f, verified with git ls-remote. The PR's
+cached baseRefOid still reports ebc5a56c; that ancestor carries PR115 but does
+not contain the later PR116 checkpoint. The target name is correct, but the
+current guard branch has not yet integrated its latest contents. Do not confuse
+the cached base snapshot with the live predecessor tip.
+
+PR116's 92d29258 source has recorded local gates (2,663 tests, 562 optional
+skips, six snapshots), native run 52427158765 and C/P assessments 8171064256
+and 8171096791. It is stable while awaiting its existing managed review queue.
+Adopt it once by forward merge before moving any PR120/PR121 branch. Preserve
+all original refs and histories; do not reimplement its atime repair or rebase
+other branches while this layer is changing.
+
+Inspect and resolve any overlap in the Cargo witness support using both
+accepted changes. Run all integrated baseline gates in order and preserve fresh
+mutation/native scope. The older exact f9c79070 run remains historical
+component evidence, not acceptance of the new integrated candidate. This
+reconciliation changes no guard, age, deletion or pressure safety decision. The
+remaining removal milestones and whole-plan completeness stay open.
+
+Revision 2026-12-29: distinguish the cached base from the actual target tip and
+schedule one bottom-up adoption of the qualified PR116 predecessor before
+restacking guarded revalidation and removal.
