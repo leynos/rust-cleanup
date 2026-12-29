@@ -1010,3 +1010,42 @@ precede source acceptance and re-integration of the actual guard tip.
 Revision 2026-12-29: adopt all challenge obligations, distinguish changed plans
 from synthetic baselines and bound the additional nested-profile/positive
 controls and truthful Listing documentation.
+
+### Fingerprint-child observation repair evidence
+
+The old walk fails both initial enumeration traps and all four refined
+layout/profile cases. The repair passes 104 focused differential/revalidation/
+rule cases. It derives target-relative fingerprint roots before descent,
+records each unsupported direct directory child without enumerating it and
+retains the existing unit veto. Listing's contract now states the refused
+subtree exception. Supported positives retain all 10 legacy or 8 per-unit
+members. Actual changed plans report revalidation-changed before a matching
+synthetic refused listing reports unwitnessed-kind. No unvisited marker/link is
+claimed.
+
+The actual disposable witness observes XFS device 2113, mount ID 678, flags
+4096, rw/relatime, with the classifier's coalesced class and no unavailable
+reason. A separate directory probe on that same filesystem advances from
+1798468926599798849 to 1798555326597646336 nanoseconds on ordinary enumeration.
+The four repaired layout/profile rows retain their exact respective initial
+atimes: 1798468926604872823, 1798468926614898804, 1798468926624513735 and
+1798468926633839234. Unknown contents remain intact and the owned tree is
+confirmed absent afterwards. This is one actual filesystem observation, not
+strictatime/noatime/platform-matrix or Cargo qualification.
+
+Five actual before/red/after controls remove pruning, omit the veto node, prune
+supported output too, bypass comparison precedence and substitute the wrong
+layout grammar. They fail 4/4/4/4/2 cases respectively, all positives pass
+again and exact source bytes restore. The native witness and control receipts
+are retained in leased guard-review-dec29/pr120-atime-repair-witness.json and
+pr120-atime-controls/receipt.json. CodeScene reports no introduced finding. The
+own change is 16 net production/docstring lines, 60 net test lines and 12 guide
+lines, within 30/90/20. Full gates and source assessment remain to be completed
+before the guarded predecessor is integrated again.
+
+All revised-source baseline gates now pass on Python 3.14.10: 2,877 tests, 697
+optional skips, six snapshots, formatting, types, lint and dependency audit.
+The final guide's extra blank line was corrected and documentation gates pass.
+Repeat planted controls on the final typed nanosecond fixture; they retain
+4/4/4/4/2 failures with exact helper restoration. This remains the standalone
+repair source, before re-integration of the qualified guard predecessor.

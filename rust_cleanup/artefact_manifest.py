@@ -110,7 +110,9 @@ class Listing:
     roots : tuple[str, ...]
         The top-level members, relative to the target, in path order.
     members : tuple[Member, ...]
-        Those and everything below them.
+        Roots and descendants, except beneath unsupported direct fingerprint
+        child directories during revalidation. Such a recorded child vetoes
+        the group; the unvisited descendants remain unknown.
     fingerprints : tuple[str, ...]
         The fingerprint directories, whose immediate children date the group.
     own : tuple[str, ...]

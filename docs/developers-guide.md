@@ -1258,3 +1258,14 @@ Keep the comparison of a parsed access-time policy with the live descriptor
 flags private to `atime_mounts._corroborate`. The caller still rejects
 malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
 `classify_sources` for classification so a caller cannot omit those checks.
+
+### Unsupported fingerprint children during revalidation
+
+A directory can appear directly inside a fingerprint after planning. Relisting
+records that unsupported child without enumerating it, preserving its judged
+access time. Its unknown descendants are omitted from this refused listing; the
+recorded direct child guarantees a unit-kind veto and cannot produce a
+CheckedGroup. Root, digest, last-use and eligibility comparisons retain their
+precedence, so an actual changed plan can report revalidation-changed first.
+Supported groups retain complete manifests. No unseen nested link or marker is
+reported as detected.
