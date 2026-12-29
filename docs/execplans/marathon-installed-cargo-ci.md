@@ -816,3 +816,23 @@ update. The durable neutral-boundary JSON retains the exact earlier native
 receipt and the separate repair bindings. Renew four documentation gates and
 CodeScene, publish the last repair without a checkpoint marker, then verify
 fresh hosted CI and native evidence before current assessments.
+
+### Durable M1u repaired-repeat reconciliation
+
+Completeness response8168863155 inspected the implementation and independently
+downloaded the current native packet. It found no confirmed remaining
+implementation defect, but correctly required the latest tested boundary in
+docs/design, distinct from its later documentation commit. The neutral-boundary
+JSON now records functional candidate
+`2f60caebde380f326e75aa85849530043a042e2d`, run52413650852, wheel
+`037040b02e8d30efaf673d7c1bdf940465b73a7923875780082623bf868b49f4`, 703 exact
+inputs and the complete independently verified acceptance. Preserve all earlier
+receipts under their own pins.
+
+The implementation milestones M1/M1r/M1s/M1t/M1u and the actual M2 repaired
+repeat are complete. This reconciliation closes the durable receipt omission.
+Current assessments, the saved pre-merge rows, formal review and final stack
+handoff remain the normal delivery lifecycle; none is bypassed or marked
+complete by this documentation checkpoint. Seek a whole-plan implementation
+verdict after publishing this reconciliation, and keep draft until its required
+assessments and saved rows clear.

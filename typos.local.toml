@@ -12,6 +12,8 @@ accepted = []
 
 [patterns]
 ignore = [
+  # Exact current repaired-run API metadata filename and digest.
+  '(?m)^      "artifacts\.json": "e33d93ba4947593c04f6eeedf3ce17ca6b8882029b207c4904ab0a8ca5b9a0a5",$',
   # Exact upstream API metadata filename and digest in the native receipt.
   '(?m)^      "artifacts\.json": "a91455b54c83232b2ee37d2f0ba65b709ce95f3736b592aede2df53c86f519a4",$',
   # Exact new case ID and API field/hash in the bounded native receipt.

@@ -52,6 +52,93 @@
     "Direct MIB re-export repaired without value change.",
     "Observer-veto duplication exception moved with neutral capture; three independent fresh-interpreter invocation sites explicitly documented."
   ],
+  "installed_coverage_repair_repeat": {
+    "actions_job": 162131616562,
+    "actions_run": 52413650852,
+    "archive_sha256": "a83c3137343b761ab3480767399b3474968194e60ad8cd6527243ae75e0a27af",
+    "artifact": {
+      "archive_download_url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098168561/zip",
+      "created_at": "2026-12-29T00:05:49Z",
+      "digest": "sha256:d1f7c3c6fff125800e0699a0d12c3352882b0e34576700ac38468d7df8fb9bb9",
+      "expired": false,
+      "expires_at": "2027-01-12T00:05:48Z",
+      "id": 18098168561,
+      "name": "installed-cargo-52413650852-1",
+      "node_id": "MDg6QXJ0aWZhY3QxODA5ODE2ODU2MQ==",
+      "size_in_bytes": 413915,
+      "updated_at": "2026-12-29T00:05:49Z",
+      "url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098168561",
+      "workflow_run": {
+        "head_branch": "marathon-installed-cargo-ci",
+        "head_repository_id": 1455263970,
+        "head_sha": "2f60caebde380f326e75aa85849530043a042e2d",
+        "id": 52413650852,
+        "repository_id": 1455263970
+      }
+    },
+    "bundle_verified": true,
+    "cargo_commands": 160,
+    "controller_sha256": "ddb43c57e1c5a9caa17d5b3ca79182464ea38a0908fc5a2dd42054c771e7fdc9",
+    "external_metadata_sha256": {
+      "artifacts.json": "e33d93ba4947593c04f6eeedf3ce17ca6b8882029b207c4904ab0a8ca5b9a0a5",
+      "jobs.json": "ef1507c5de8f4cde5e6600c04ddce8d30e7d902d86efe0d796f9e3406fdd9627",
+      "pr.json": "ec5a4294193431238c35be5a4d667e76fb4c70ecaec1998061093d050ffe8241",
+      "run.json": "6615eda54070b567366e7c5b0729fb9d5e6b0a67013bba0fea8406b9e897ba27",
+      "workflow-commit.json": "13e682bc8a9f0b8fab38ace2c270e04470bbf11ccbaa4e9d528b56961badc3a3",
+      "workflow-content.json": "95e6b4b081285ffae5a634ad9fe31946092841c5a71e48b4ff6c19bcb13a763a"
+    },
+    "hosting": {
+      "attempt": "1",
+      "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+      "event": "pull_request",
+      "head": "2f60caebde380f326e75aa85849530043a042e2d",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "52413650852",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/144/merge",
+      "workflow_sha": "fcb288cf99b687c472cc74cb2a60f19bbc8e66de"
+    },
+    "independent_build_inputs": 703,
+    "job_seconds": 103.0,
+    "job_start_matches_api": true,
+    "limits": [
+      "Ordinary serial installed recovery on one hosted Linux runner.",
+      "No managed SDK, strict owner-loss, resource-scale, systemd, release or deployed-host qualification.",
+      "Recorded native input hashes are observations, not independent upstream commit allowlists."
+    ],
+    "observed_cases": 17,
+    "packet_manifest_sha256": "d67da4ea75043848855bd6472e1e99984a49e4b9fc1e76e76045f39ddcac0b2c",
+    "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "semantic_controls": [
+      "test_an_incomplete_repeat_is_not_fresh",
+      "test_changed_executable_cannot_hide_behind_metadata",
+      "test_dep_info_is_tied_to_the_actual_profile_and_bytes",
+      "test_exact_deletion_includes_the_complement[excess]",
+      "test_exact_deletion_includes_the_complement[missed]",
+      "test_freshness_requires_the_actual_probe",
+      "test_recovery_needs_exact_effects_and_a_fresh_repeat"
+    ],
+    "source": "2f60caebde380f326e75aa85849530043a042e2d",
+    "terminal_cases": [
+      "test_check_only_recovers_before_conditional_lock_creation[1.100.1]",
+      "test_check_only_recovers_before_conditional_lock_creation[1.99.1]",
+      "test_workspace_recovers[custom-1.100.1]",
+      "test_workspace_recovers[custom-1.96.0]",
+      "test_workspace_recovers[custom-1.97.1]",
+      "test_workspace_recovers[custom-1.98.1]",
+      "test_workspace_recovers[custom-1.99.1]",
+      "test_workspace_recovers[host-1.100.1]",
+      "test_workspace_recovers[host-1.96.0]",
+      "test_workspace_recovers[host-1.97.1]",
+      "test_workspace_recovers[host-1.98.1]",
+      "test_workspace_recovers[host-1.99.1]",
+      "test_workspace_recovers[triple-1.100.1]",
+      "test_workspace_recovers[triple-1.96.0]",
+      "test_workspace_recovers[triple-1.97.1]",
+      "test_workspace_recovers[triple-1.98.1]",
+      "test_workspace_recovers[triple-1.99.1]"
+    ],
+    "wheel_sha256": "037040b02e8d30efaf673d7c1bdf940465b73a7923875780082623bf868b49f4"
+  },
   "installed_ea_repeat": {
     "actions_job": 162123518581,
     "actions_run": 52411240939,
@@ -303,6 +390,7 @@
     ],
     "native_commands": 0
   },
+  "reconciliation_boundary": "This durable metadata update records tested functional candidate 2f60caebde380f326e75aa85849530043a042e2d. A later documentation-only commit is distinct; no earlier receipt is relabelled as native qualification of that metadata head.",
   "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
   "source_sha256": {
     "tests/installed_capture.py": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",

@@ -54,3 +54,35 @@ and all eight ordered gates pass:4,059 tests,810 explicit skips and twelve
 snapshots. Source is bound to the repair's separate gated tree in JSON. The
 copy grants no native or authenticated source claim. Published repair CI and
 its hosted native repeat remain separate required evidence.
+
+## Reconciled repaired candidate
+
+Functional candidate `2f60caebde380f326e75aa85849530043a042e2d` passes the
+current CI,[^repair-ci] Act[^repair-act] and native[^repaired-native] runs. The
+JSON now retains that repeat separately from the earlier candidate. Independent
+readback verifies 23 packet members, 703 committed inputs, 17 native cases, 7
+semantic controls, 3 pin refusals, the dropped-terminal refusal, 160 Cargo
+commands and 17 provenance/teardown records. The wheel SHA-256 is
+`037040b02e8d30efaf673d7c1bdf940465b73a7923875780082623bf868b49f4`.
+
+Artefact 18098168561 contains 413,915 ZIP bytes with API SHA-256
+`d1f7c3c6fff125800e0699a0d12c3352882b0e34576700ac38468d7df8fb9bb9`. Workflow
+merge `fcb288cf99b687c472cc74cb2a60f19bbc8e66de` has the exact head/base
+parents and matching workflow bytes. Actual job 162131616562 lasted 103 seconds
+on ext4/relatime. Source modules, native command order, JUnit completion
+markers and actual stage retirement are independently checked.
+
+This receipt reconciliation is a later documentation-only boundary. It does not
+relabel the tested code revision as the metadata commit or extend serial
+recovery to managed concurrency, scale, systemd or rollout. Current
+assessments, pre-merge rows and formal review remain ordinary delivery
+requirements.
+
+[^repaired-native]:
+    <https://github.com/leynos/rust-cleanup/actions/runs/52413650852>
+
+[^repair-ci]:
+    <https://github.com/leynos/rust-cleanup/actions/runs/52413650869>
+
+[^repair-act]:
+    <https://github.com/leynos/rust-cleanup/actions/runs/52413650839>
