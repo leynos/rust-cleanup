@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: implementation qualification; revision 4; 28 December 2026.
+Status: implementation qualification; revision 5; 28 December 2026.
 
 ## Purpose and conformance basis
 
@@ -179,7 +179,7 @@ Record unsupported evidence conservatively; do not alter product policy.
 
 - [x] Reconcile predecessor, graph and exact production call sites.
 - [x] Publish planning checkpoints and obtain two substantive design challenges.
-- [ ] Establish red tests, implement and qualify M1d.
+- [x] Establish red tests, implement and qualify M1d source controls.
 - [ ] Complete gates, receipt, current assessments and formal review.
 
 ## Surprises and discoveries
@@ -197,9 +197,12 @@ fallback decision would not establish the traversal being measured.
 
 ## Outcomes and retrospective
 
-Planning only. No M1d acceptance or native result is claimed. Next execute the
-reviewed tests and implementation, then carry stable upstream changes bottom up
-when their review findings settle.
+The source controls pass83 cases, including actual guarded fixture removals,
+quiet comparisons, independent placement oracles and bounded process lifetime
+controls. Three individually planted source defects fail their named tests and
+are restored exactly. Full gates and current reviews remain open. This is not
+native or integrated producer qualification; carry stable upstream changes
+bottom up when their review findings settle.
 
 ## Revision 2: explicit nested scopes and falsifiable correspondence
 
@@ -414,3 +417,46 @@ This revision also records the justified fixed-process driver in D4, avoiding
 any generic subprocess framework. The owner's standing authorization covers
 this measured tolerance revision. Record actual gates and receipts before
 claiming the implementation milestone or requesting formal review.
+
+The initial staged CodeScene inspection found complexity in scope unwinding,
+interval/path ordering and directed fixture resource ownership. Split those
+coherent operations within their existing modules, preserving the independent
+oracle. The revised83-case source run passes, all three source mutations fail
+again against the final observer bytes and are restored exactly, and staged
+CodeScene is clear. Earlier lint findings in the diagnostic regression were
+corrected; the bounded Popen owner has a documented permanent exception because
+its context manager waits without the required deadline. Run all eight ordered
+gates against this final source before publishing the milestone.
+
+The full lint sweep also identified repeated mode parsing, import-only
+families, one-line audit/control calls and structurally similar independent
+schedule classes. Parse the mode once in Inputs. The remaining considered
+exceptions name every reported location and explain distinct state machines or
+observation points in developers-guide; existing inert_sweep and real guards
+already provide shared execution. No threshold or unrelated exception changes.
+The standalone duplication gate passes; repeat all ordered gates after these
+final source and declarative configuration repairs.
+
+## Implementation decision D6: retain bounded raw qualification evidence
+
+The pre-commit diff measures 8,605 JSON receipt lines, mostly the six complete
+normalized raw audit/lineage reports. Summaries alone cannot let a reviewer
+independently inspect the placement oracle; omitting raw paths to meet a prose
+allowance would weaken evidence. Revise the documentation tolerance to 1,200
+prose lines across five files and a separate 10,000-line, one-MiB JSON receipt
+in one file. The ExecPlan remains excluded. Actual prose is below one hundred
+net lines across those five files. Code remains below 2,600 lines across twelve
+files, each below 400; configuration adds 32 lines, below 100. The receipt
+retains 52 finite report summaries, with the six normal reports expanded; no
+unbounded logs or credentials are included.
+
+This is a measured evidence-format correction under the owner's standing
+authorization, not a product scope or safety change. Commit this planning
+checkpoint after documentation gates before the implementation milestone.
+Whole-project gates and hosted/current review remain required.
+
+The documentation gate correctly flags two pytest-truncated directory names in
+the retained JSON receipt. Preserve these exact evidence identifiers and add
+only their two full-line spelling patterns, regenerating typos.toml through the
+normal gate. This is related configuration within the existing100line
+allowance, not a bare accepted word or an unrelated dictionary refresh.
