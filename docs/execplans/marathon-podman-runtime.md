@@ -365,3 +365,74 @@ cgroup namespaces, with rootless resource support depending on the platform:
 
 Revision 2026-12-29: propose a bounded outside supervisor while preserving the
 container-only fixture boundary and requiring actual owned-work quiescence.
+
+### Reconcile preparation supervision challenge before dispatch
+
+Assessment 8191248938 requires seven concrete corrections. Starting one
+uniquely owned transient user service changes the host manager's runtime state;
+that service is transport supervision only, never a host acceptance fixture. No
+existing unit or manager configuration changes. A service cgroup is not a
+systemd .scope unit. Inspect the actual systemd version and use a service type
+whose exec/handshake failure is observable; start success alone cannot open the
+gate. No supervisor has been started by this plan.
+
+Persist the intent before requesting a service. The worker initially has no
+engine authority. A private attempt/intent-bound channel must present the live
+worker PID/start identity, unit InvocationID/MainPID, held original cgroup
+identity and effective CPU/memory/swap/PID controls. Controller EOF, death,
+timeout or mismatch closes the gate and exits without dispatch. Refuse a
+pre-existing unit name. Before any name-directed stop, recheck the original
+invocation and held cgroup; target an original pidfd or original owned boundary
+where possible, never a substituted unit. Preserve the original error through
+cleanup; uncertain original-work retirement remains pending.
+
+Replace the speculative containment premise with an admission contract for each
+phase: record the owned delegated parent and its migration permissions, local
+engine/version, client, runtime, builder and network helpers, and any external
+work-creating service. Admit only a documented version-specific composition
+that keeps all those participants below held original boundaries with effective
+inherited limits. Explicit cgroupfs configuration and an owned cgroup-parent
+are candidate mechanisms, not evidence by themselves. If an external service or
+escaping helper cannot be accounted for, refuse the pilot. Recursive
+cgroup.events emptiness establishes only the original subtree's absence; a
+harmless activity witness can falsify, never universally prove, the containment
+premise. Do not claim hostile same-UID confinement.
+
+Use a fresh supervised worker for each bounded preparation phase. Require its
+original exit and original boundary emptiness before the next preparation
+dispatch. The live fixture phase is one supervised operation spanning start,
+container inspection, all in-container acceptance commands and stop; it does
+not report inter-phase emptiness while its container or worker remains live.
+Retain its original boundary through the entire live interval. Later recovery
+inspection uses its own newly bound worker under the same journal lock; its
+retirement says nothing about earlier workers. Unknown earlier retirement
+continues to block fresh work.
+
+The harmless witness is a separately owned attempt using an admitted immutable
+base and exact stopped/running container identity, followed by actual stop,
+absence and worker-boundary retirement. It must write created.json before any
+retirement confirmation. A failed/uncertain pre-create witness remains blocked
+under the current protocol; do not invent a no-ID terminal state. Inspect
+version-specific interrupted-build residue, including Buildah-owned objects, by
+exact recorded ownership. No global prune or unrelated storage cleanup.
+
+Reader reuse requires translated and verified host PID, UID and cgroup path
+through the original container's namespace mappings. `_process` requires a live
+host-visible process; `_scope` requires an initially populated held boundary.
+Failed startup with no process instead needs explicit known-absence evidence;
+it cannot fabricate a live-scope witness. Keep account composition disabled.
+Directed controls must reach actual client, builder/helper work and a delayed
+live child; reject ineffective limits, substituted units, lost responses,
+unreadable handles, escapes and observer death. Interrupt before gate release,
+just after release, during every phase and with a live helper. The positive
+must retire exact owned work; universal refusal is insufficient.
+
+The required boundary/controls may require a further split within the current
+1400-code-line budget. Survey that decomposition before implementation and stop
+that scope for a revised concrete plan if it cannot fit. Stable-root
+durability, missing-history refusal, clean engine identity, networkless live
+fixtures and the separate EP-P4 provenance boundary remain mandatory.
+
+Revision 2026-12-29: adopt the seven supervision findings. Actual platform
+admission, implementation and physical pilot remain unexecuted; proceed with
+independent core qualification while this boundary is reconciled.
