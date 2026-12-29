@@ -71,21 +71,21 @@ records, the module boundaries, and the split with 3.1.2 (Q3).
   unit file. It says nothing for a profile with no uplifted output, which the
   design then requires preserving too: every profile built only by `check`,
   `clippy`, or `test` would never be pruned, which is much of what agents
-  build. I found no hazard that the requirement guards against. After the move,
-  Cargo writes no unit under `target/<profile>`; it uplifts there under
+  build. No hazard guarded by that requirement was found. After the move, Cargo
+  writes no unit under `target/<profile>`; it uplifts there under
   `.cargo-lock`, which the guard holds, and uplifted names are unhashed, so no
   group contains one. A move back takes the locks the guard holds.
   **Recommendation:** amend ADR 001, design §11.6, and the roadmap entry to
   drop the requirement (such a profile holds only abandoned units), with
   witnesses in `EP-M1` that no command writes a unit there after the move and
-  that the next build succeeds with old units removed. If you keep it, `EP-M3`
+  that the next build succeeds with old units removed. If retained, `EP-M3`
   adds the inode signal and preserves what it cannot settle (about 70
   production and 120 test lines more).
 - **Q2. Which filesystems may be pruned.** The design does not say what the
   guard does where `flock` does not exclude. Cargo takes **no lock at all** on
   NFS (its `util::flock`, as `rust_cleanup/cargo_locks.py` records; not
-  witnessed here) while our own `flock` there can succeed, so the guard would
-  report `acquired` beside a running build. Other hosts sharing CIFS, 9p,
+  witnessed here) while the guard's `flock` there can succeed, so the guard
+  would report `acquired` beside a running build. Other hosts sharing CIFS, 9p,
   virtiofs, or FUSE mounts are also invisible to it. **Recommendation:** an
   allow-list, `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`, `f2fs`, `bcachefs`, `zfs`,
   `tmpfs`, and `overlay`; anything else is `unsupported` with a new reason,
@@ -709,7 +709,10 @@ refactored. The invariants, each with its evidence above:
   writes in the profile (real Cargo, M1 and M2). Assumes the matrix; does not
   cover tests running, unadmitted writers, or removers that take no lock.
 - `INV-all`: the guard holds every lock of the set or none (M2).
-- `INV-none-made`: no lock file's existence, inode, or size changes (M2).
+- `INV-none-made`: no lock file's existence or size changes (M2). Opening
+  existing files for writing can copy up an overlay inode; this accepted
+  exception is checked by comparing the acquired descriptor with its live name
+  after all required opens.
 - `INV-confined`: nothing outside the group's listed members changes (M4,
   property over generated targets with links, mounts faked by device, and
   interposed changes; non-vacuity: each change class must be drawn and reach

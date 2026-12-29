@@ -1186,8 +1186,10 @@ Limits of the guard found in review (2026-12-26):
   them on files with no name. A guard taken afterwards locks the new files,
   reports itself current, and that Cargo still writes into the profile. No lock
   can show it; only process inspection can.
-- A lock file with a second hard link is one lock under two names, so the guard
-  answers `busy` for that profile for ever and its groups are kept.
+- Two certified lock names in the same profile that are hard links to one
+  inode make the guard contend with its own separately opened lock and answer
+  `busy`. An external hard link absent from the profile listing does not by
+  itself cause this outcome. An unknown profile lock name is unsupported.
 - Where `release/deps` is a link to `debug/deps`, a release build writes there
   while the guard holds the `debug` locks.
 - A process forked while the guard is held, without an exec, keeps the locks

@@ -444,7 +444,12 @@ Tests script the ports instead of patching module attributes.
 - `profile_guard` is an adapter, not a port: it is written against the system
   calls. Roadmap 3.1.2 puts the port above it, in `AttemptPorts`, and scripts
   it there. Its own tests inject faults at the system calls and their thin
-  wrappers, by patching `os` and `fcntl`, and give it a mount table by its path.
+  wrappers, by patching `os` and `fcntl`. An optional `mount_source` callable
+  supplies fresh mountinfo bytes per acquisition; the default reads the live
+  kernel table. This adapter evidence seam is not a user option. The pure
+  `profile_guard_mounts` decision reuses the shared parser and unchanged
+  accepted-type policy, including duplicate accepted matching entries. It
+  belongs only to profile locking; the stricter atime policy remains separate.
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
@@ -707,7 +712,10 @@ together (`unit_batched`), and records what the run's budget keeps (`planned`).
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
 `unknown` with the reason to keep. No command calls it yet. It is not proof of
 safety: design §11.6 says when Cargo holds no lock, and what else the guard
-cannot see.
+cannot see. Its `current()` maps `FileNotFoundError` and `NotADirectoryError`
+from either the path walk or the post-listing lock stat to false; permission
+failures and other read errors remain errors. A missing original path cannot
+establish a current identity.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for
@@ -1211,3 +1219,9 @@ Keep the comparison of a parsed access-time policy with the live descriptor
 flags private to `atime_mounts._corroborate`. The caller still rejects
 malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
 `classify_sources` for classification so a caller cannot omit those checks.
+
+The guard mount-policy and race suites retain explicit calls to the existing
+`profile_guard_support.make_profile` helper. The exact two-file duplication
+exception covers their import block and that shared helper call, reported
+without unit names. It does not exempt duplicated policy or a new fixture
+implementation; the import-facade follow-up remains applicable.
