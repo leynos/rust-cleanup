@@ -62,6 +62,8 @@ ignore = [
   '\bCARGO_TERM_COLOR\b',
   # `statsd_exporter` mapping key, spelled as its published API requires.
   '\bhonor_labels\b',
+  # Exact independently downloaded Actions metadata filename and digest.
+  '(?m)^      "artifacts\.json": "580a0f427e3830194786ea95ecbcd4659e8911e1a469491f4743398cbffcfdbb",$',
   # Exact reason emitted by Cargo in JSON build messages.
   '\bcompiler-artifact\b',
   # Cargo's own lock file name, quoted in the JSON contract cases.

@@ -684,3 +684,61 @@ history, not a competing implementation. M1 host-free/capability work remains
 open and M2 stays blocked. The synthetic profiling prototype supplies no native
 or real cgroup acceptance. Publish this validated integration milestone after
 renewed documentation gates; record the actual merge commit and new base/head.
+
+## Revision 6: compiler-free capability submilestone M1a
+
+The source join and independently downloaded unmanaged reference above now
+exist at `b4b877fe`. They do not satisfy M1 or M2. Review8171409621 permits
+compiler-free M1 investigation. This revision makes that first submilestone
+concrete before implementation; M1b still owns SDK observation, request
+correspondence and complete boundary retirement. M2 remains blocked.
+
+M1a adds an explicit capability phase to the existing installed-qualification
+Cyclopts command and the same installed-Cargo workflow, before any toolchain
+provisioning. Reuse the existing hosted survey, private leased task, bounded
+Cuprum capture and fixed upload catalogue. Do not impersonate another workflow
+or infer actual hosting from environment flags alone: acceptance also requires
+independent Actions API and downloaded packet correspondence. Pin this job to
+ordinary `ubuntu-24.04`, whose disposable VM is the ownership boundary.
+
+After the existing survey and explicit resource checks, create a uniquely named
+private test account only if it does not already exist. Start only that new
+account's user manager. Use a fixed harmless sleep service in a uniquely named
+private slice to observe its actual UID, main PID, invocation and cgroup. The
+controller stays outside that slice. Capture the service and slice membership
+while the fixture lives, stop the service, prove its owned process and slice
+retired, then stop that new user manager and disable its linger setting. No
+Cargo, SDK compiler, production unit, host grant or cleaner runs in this phase.
+
+Every external command uses fixed absolute programmes and bounded captured
+output/deadlines through the existing Cuprum port. Command arguments derive
+only from validated decimal run/attempt IDs, observed new UID and fixed unit
+names. Refuse existing accounts, unexpected identities, missing or changed
+cgroup evidence, a failed action, missing manager, insufficient resources or
+uncertain teardown. Record partial failure before export. Do not remove the
+account/home or delete an uncertain fixture: retain it while the VM exists. VM
+disposal can end that retention; cancellation may prevent final export.
+
+Require12GiB available disk, strictly less than99percent use, at least2GiB
+available memory under the actual cgroup limit, at least2available CPUs, and no
+existing managed device/helpers. This compiler-free probe is not an admission
+grant. A positive capability receipt proves only the fixed fixture and its
+actual teardown. Add a separately bounded capability receipt to the packet with
+an explicit schema; historical23-member packets stay historical. Do not
+silently interpret missing capability evidence as success.
+
+Before the milestone push run the full ordered repository gates. Host-free
+tests cover command shapes, launch/stop ordering, every refusal and partial
+retirement failure, identity/cgroup substitution, numeric resource boundaries
+and receipt semantics. Use CmdMox at the actual command port and independent
+physical observations at the actual hosted boundary. Include a negative control
+that withholds retirement evidence and fails before success can be recorded. An
+unavailable hosted manager is a blocked capability gate, not a green native
+qualification. Preserve all17unmanaged recovery cases as a distinct reference.
+
+New test-only capability modules own only this fixed VM fixture and its
+receipts; they are not generic account or service management abstractions.
+Reuse existing identity, command and task helpers rather than widening them.
+Keep within the existing ten-module/2,400-line implementation budget. No new
+production port or runtime dependency is introduced. Independent M1a evidence
+and the remaining M1b design obligations are required before M2 can proceed.

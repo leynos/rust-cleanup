@@ -33,6 +33,7 @@ extend-ignore-re = [
     "\"--color\"",
     "(?m)^            \\(\"mold\", \"-run\", \"cargo\", \"build\", \"--target-dir\", \"/x\"\\),$",
     "(?m)^          \"unit\": \"probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)\"$",
+    "(?m)^      \"artifacts\\.json\": \"580a0f427e3830194786ea95ecbcd4659e8911e1a469491f4743398cbffcfdbb\",$",
     "(?m)^      \"artifacts\\.json\": \"a91455b54c83232b2ee37d2f0ba65b709ce95f3736b592aede2df53c86f519a4\",$",
     "(?m)^      \"artifacts\\.json\": \"e33d93ba4947593c04f6eeedf3ce17ca6b8882029b207c4904ab0a8ca5b9a0a5\",$",
     "(?m)^    \"mold\",$",
