@@ -132,7 +132,7 @@ host account/service fixtures.
 ## Progress and outcome
 
 - [x] Preserve original stopped branch and create isolated auxiliary worktree.
-- [ ] EP-A1: reconcile source/plan challenge and qualified prerequisite.
+- [x] EP-A1: reconcile source/plan challenge and qualified prerequisite.
 - [ ] EP-A2: integrate and implement the conservative repair.
 - [ ] EP-A3: qualify all own deliverables, publish and reconcile review.
 
@@ -188,3 +188,13 @@ before-flag, after-flag/before-call and after-normal-return boundaries.
 Original narrower proof wording is replaced, not retained as a competing rule.
 Stable qualified PR123 remains a prerequisite; its new source3aad561f is still
 in hosted/native qualification and no claim is transferred from predecessor121.
+
+## EP-A1 prerequisite receipt
+
+Adopt PR123 at 7931debeb5c166e64804dabdfdb0276010ec9daa. Only the parent
+programme plan changed since 3aad561f6485ccfcbaa6655cededabea704824e2. The
+latter passed CI, Act, mount and required Cargo run 52583788398 with 25 running
+cases across five certified versions. Scoped review 8195777610 and
+documentation confirmation 8195934315 cover that subset. The saved Unit
+Architecture check still needs reconciliation before merge. Neither the
+programme nor the next integrated candidate inherits a pass from this receipt.
