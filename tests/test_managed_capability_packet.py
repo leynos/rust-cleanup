@@ -254,3 +254,36 @@ def test_independent_checkout_pin_is_required(
         ValueError, match="missing independently pinned capability checkout"
     ):
         packet.verify(directory, missing, metadata, workflow)
+
+
+def test_complete_failed_attribute_input_publishes_no_positive_qualification(
+    tmp_path: Path,
+    published: tuple[Path, dict, dict, bytes],
+) -> None:
+    """Actual publication remains false after a diagnostic-only account refusal."""
+    original, expected, metadata, workflow = published
+    task = evidence.ensure_task(
+        tmp_path / "failed", expected["source"], expected["hosting"]
+    )
+    for name in (
+        "preflight.json",
+        "before-head.json",
+        "after-head.json",
+        "capability-api.json",
+    ):
+        record(task / name, json.loads((original / name).read_text()))
+    failed = json.loads((original / "capability-result.json").read_text())
+    failed.update(status="failed", failure="ValueError")
+    failed.pop("account")
+    failed.pop("retirement")
+    failed["commands"] = failed["commands"][:1]
+    record(task / "capability-result.json", failed)
+    assert not packet.publish(task), "a complete failed observation became qualified"
+    directory = task / "capability-publish"
+    publication = json.loads((directory / "publication.json").read_text())
+    assert publication["missing"] == [], "the control failed for missing inputs"
+    assert publication["complete_local_packet"] is False, (
+        "failure became a positive flag"
+    )
+    with pytest.raises(ValueError, match="incomplete capability packet"):
+        packet.verify(directory, expected, metadata, workflow)
