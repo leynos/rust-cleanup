@@ -581,3 +581,36 @@ audit, Markdown/spelling and Nixie. The spelling correction changes the
 injected error and its matching assertion together. The three helpers retain
 the exact bytes restored by all thirteen controls. Source inspection remains
 pending; physical pilot and hosted provenance milestones remain open.
+
+### Adopt the qualified coverage-prefix repair as the immediate predecessor
+
+PR149 at ca1e6276cf44ef3755bacee2a3eaef26968b5b68 is a separately scoped repair
+based on this pilot's existing PR142 boundary. Whole-plan assessment 8192975667
+finds all three prior findings addressed with no further in-scope
+implementation defect. Exact CI 52566688373, Act 52566688333 and installed-
+cargo 52566688423 pass. Local gates pass 4,375 tests, 810 skips, 16 snapshots;
+five actual faults each fail one intended assertion with exact restoration.
+This is synthetic CLI refusal evidence, not physical/native qualification, and
+pytest branch instrumentation remains unavailable.
+
+Forward-merge that exact tested repair into this journal layer, preserving both
+histories. Retarget this PR onto PR149 so the prefix correction stays separate
+and the journal's own code budget is measured against the actual immediate
+predecessor. No journal/helper behaviour, product source or safety condition
+changes. The repaired CLI tests must still refuse before any account/service
+command and must copy all required private imports. Retain the stronger fresh
+confirmation protocol at current journal head
+e354ba319e203361d41f70f99efcd7f816db45ea; do not restore its older retry-sync
+proposal or cached-confirmation authority.
+
+Run the full seven gates with serialized two-worker pytest and inspect
+CodeScene before the integration milestone push. Check that own journal source
+bytes match the previously cleared source, and record new exact head/base and
+hosted results separately. Then the journal-controls successor may adopt this
+combined predecessor; the physical runner remains a later dependent layer. The
+original 900-code-line own budget and remaining pilot obligations stand. No
+engine, account, service or container fixture is dispatched by this adoption.
+
+Revision 2026-12-29: make the qualified prefix fix the immediate predecessor
+before resuming journal/control/runner integration. This is an adoption plan,
+not completion of the physical pilot or whole-roadmap acceptance.
