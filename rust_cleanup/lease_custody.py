@@ -32,6 +32,15 @@ def _watch(
 ) -> bool:
     """Hold until the original scope empties, failing closed on ambiguity.
 
+    One state machine owns the received scope handle and the prepared fences
+    across acknowledgement and waiting. Its ordered arm, fence and wait helpers
+    each implement a bounded step. Keeping their sequencing here makes the
+    acknowledgement point and the failure rule visible together: a failure
+    after publication never removes the protection before verified emptiness.
+    Splitting that orchestration would distribute ownership of the same handle
+    and pending links across commands without an additional lifecycle boundary.
+
+
     Returns
     -------
     bool
