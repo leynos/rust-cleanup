@@ -61,3 +61,30 @@ acceptance, pressure recovery and issue 80 in their later layers.
 
 Planning only. No source or native verdict has transferred from any older
 candidate. PR127 integration and qualification are still prerequisites.
+
+## Review 8203525296 and the EP-B2 oracle
+
+The independent NAMED table gives 14 units each for build and check with
+--all-targets and seven for doc. Reuse the per-package kind assertion before
+filtering. Compare attempted and expected multisets by profile, layout and unit
+hash. Reject unknown classes. Distinguish matrix run-build-script preservation
+from units with no owned output, including legacy build examples under
+examples/. Pin exclusions separately by command and layout. Unexpected
+omissions fail qualification.
+
+Enumerate fixture members and owned directories before removal. Require a
+unique completed list with exactly that membership and a COMPLETED outcome.
+Check outputs before fingerprints, preserve linked groups and check directory
+depth order. Compare the whole surviving tree including unowned names with its
+original snapshot minus the prefix. For N successful calls, inject EACCES
+before each zero-based call through N minus one. Require the injector to reach
+each position, both unlink and rmdir coverage, and counts per row, command and
+unit. Under unchanged guards step zero preserves with Stops.NOTHING. Later
+steps fail with Stops.PROFILE. Keep PR127's separately propagated interrupts,
+including the last post-call interrupt with every name gone on disk.
+
+For each restored trial require ordinary Cargo success and restoration of every
+required fixture member outside the matrix's permitted absence patterns. Remove
+a required member as a negative control. Require all 15 recovery cases to pass
+independently of the live-writer cases. Pin the actual qualified PR127 head
+before integration. This response leaves the original ceilings in force.
