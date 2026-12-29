@@ -50,7 +50,9 @@ def acquire_all(
     descriptor identities are gone by then. The marker is therefore checked
     against each newly acquired lease while it is still open, and a collision
     releases everything and reports ``MARKER_COLLISION`` with no lease, so the caller
-    refuses without writing into a lock file.
+    refuses without writing into a lock file. A persistent custody fence is
+    returned as FENCED even when wait is requested; it cannot be waited away
+    as though it were a transient exclusive holder.
 
     Parameters
     ----------

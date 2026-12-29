@@ -12,38 +12,41 @@ import os
 import typing as typ
 
 from rust_cleanup import custody_protocol, lease_custody
-from rust_cleanup.lease_workload import start_workload
 
 _NOT_INHERITED = False
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    import pathlib
-    import socket
+    from pathlib import Path
+    from socket import socket
+
+    type WorkloadStarter = cabc.Callable[
+        [cabc.Sequence[str], cabc.Mapping[str, str]], int
+    ]
 
     from rust_cleanup import custody_diagnostics, custody_process
-    from rust_cleanup.lease_launcher import CustodianStarter, _Execution
 
 
 @dc.dataclass(frozen=True, slots=True)
 class StartPorts:
     """Startup effects, e.g. refuse releases leases before report writes a warning."""
 
-    start: cabc.Callable[[pathlib.Path, tuple[int, ...]], lease_custody.CustodianStart]
+    start: cabc.Callable[[Path, tuple[int, ...]], lease_custody.CustodianStart]
     refuse: cabc.Callable[[str], int]
     report: cabc.Callable[[custody_diagnostics.CustodyCategory], None]
+    workload: WorkloadStarter
 
 
 @dc.dataclass(frozen=True, slots=True)
 class StartOutcome:
     """A channel enables exec; an absent channel carries the refusal exit status."""
 
-    channel: socket.socket | None
+    channel: socket | None
     status: int = 0
 
 
 def start_strict(
-    ports: StartPorts, directory: pathlib.Path, locks: tuple[int, ...]
+    ports: StartPorts, directory: Path, locks: tuple[int, ...]
 ) -> StartOutcome:
     """Establish custody, e.g. a failed fork refuses before its warning is sent.
 
@@ -62,7 +65,12 @@ def start_strict(
     return StartOutcome(None, status)
 
 
-def bind_starter(process: custody_process.CustodyProcess) -> CustodianStarter:
+def bind_starter(
+    process: custody_process.CustodyProcess,
+) -> cabc.Callable[
+    [custody_protocol.OfferKind, Path, tuple[int, ...]],
+    lease_custody.CustodianStart,
+]:
     """Bind process effects, e.g. a test process controls socket and fork failure.
 
     Returns
@@ -73,11 +81,20 @@ def bind_starter(process: custody_process.CustodyProcess) -> CustodianStarter:
     return ft.partial(lease_custody.start_custodian, process=process)
 
 
+@dc.dataclass(frozen=True, slots=True)
+class StrictWorkload:
+    """Workload inputs, e.g. its marker is withheld before the child execs."""
+
+    command: cabc.Sequence[str]
+    environment: cabc.Mapping[str, str]
+    descriptor: int | None
+
+
 def run_strict(
-    execution: _Execution,
+    ports: StartPorts,
+    workload: StrictWorkload,
     own: tuple[int, ...],
-    directory: pathlib.Path,
-    refuse: cabc.Callable[[str], int],
+    directory: Path,
 ) -> int:
     """Execute with accepted custody, e.g. a fork refusal returns its exit status.
 
@@ -86,21 +103,16 @@ def run_strict(
     int
         Refusal or workload execution status.
     """
-    withhold_descriptor(execution.channel.descriptor)
-    ports = StartPorts(
-        ft.partial(execution.custodian_start, execution.offer_kind),
-        refuse,
-        execution.report,
-    )
+    withhold_descriptor(workload.descriptor)
     outcome = start_strict(ports, directory, own)
     peer = outcome.channel
     if peer is None:
         return outcome.status
     with peer:
         child = custody_protocol.child_environment(
-            execution.environment, own, peer.fileno()
+            workload.environment, own, peer.fileno()
         )
-        return start_workload(execution.command, child)
+        return ports.workload(workload.command, child)
 
 
 def withhold_descriptor(descriptor: int | None) -> None:

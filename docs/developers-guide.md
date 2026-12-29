@@ -917,8 +917,28 @@ only an `OfferKind`; callers decode environment fields at the protocol boundary.
 refusal and lease release before attempting diagnostic delivery. Its
 `run_strict` executes only with a channel. `bind_starter` binds process effects
 without importing the launcher at runtime. The launcher supplies its refusal
-callback at composition. `_run_legacy` retains its inherited-descriptor
-startup. Unknown scope state retains custody until emptiness is established.
+callback and workload starter at composition. `run_strict` receives command,
+environment and marker descriptor in `StrictWorkload`, with held locks supplied
+explicitly, without depending on the launcher's private execution record.
+`StartPorts.workload` executes only after custody accepts the channel. The
+embedding `main(process=...)` workload port allows a caller to inspect that
+boundary without replacing a module global. Fence preparation, removal and
+scope waiting require explicit kernel and reporting dependencies.
+
+`CustodyProcess` remains the composition bundle for process launch, descriptor
+discovery and reporting. `CustodyEnvironment` already separates descriptor
+queries through `DescriptorQueries` and adds durable fence operations. These
+bundles supply the custodian transaction together. The fence and scope helpers
+receive only the bundle and reporter they use, so another split would add
+wiring without changing their ownership or lifecycle. `_run_legacy` retains its
+inherited-descriptor startup. Unknown scope state retains custody until
+emptiness is established.
+
+`reclaim.lease_protection_reason` maps refused or missing leases to stable
+receipt reasons for planning, reclamation and leftover cleanup. Each workflow
+retains its own successful acquisition check and reporting effects. Planning
+accepts an ACQUIRED observation; deletion also requires a holder before it can
+proceed. An ACQUIRED status with a missing holder remains protected as unknown.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`

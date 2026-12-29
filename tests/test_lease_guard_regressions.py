@@ -17,6 +17,7 @@ from rust_cleanup.lease_refusal import RefusalChannel
 from rust_cleanup.lease_registry import LeaseRegistry
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     import pytest
@@ -65,7 +66,9 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
     control_child = socket.socketpair()[1]
     observed: list[bool] = []
 
-    def inspect(_command: tuple[str, ...], _environment: dict[str, str]) -> int:
+    def inspect(
+        _command: cabc.Sequence[str], _environment: cabc.Mapping[str, str]
+    ) -> int:
         """Record descriptor inheritance at the workload boundary.
 
         Returns
@@ -76,8 +79,8 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         observed.append(os.get_inheritable(marker_write))
         return 0
 
-    monkeypatch.setattr("rust_cleanup.lease_strict_start.start_workload", inspect)
     execution = lease_launcher._Execution(
+        workload=inspect,
         strict=True,
         command=("true",),
         units=(unit,),
