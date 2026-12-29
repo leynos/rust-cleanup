@@ -1498,6 +1498,13 @@ completed member-path counts, and affected retained-target counts. Logical byte
 estimates must be labelled estimates rather than bytes freed, and partial
 failure must not increment a completed-group count.
 
+If an exception escapes after entry into the remover, including during guard
+release, record failure even with no confirmed paths. The final listed path may
+be provisional. Omit it even when an earlier error already popped another path.
+This lower bound can undercount removed members and affected targets. Use
+failure itself to require a fresh pressure measurement. An exception before
+entry preserves the group. Returned refusals keep their ordinary semantics.
+
 Add bounded artefact inventory and deletion event operations and aggregate
 counters to the existing emitter. Verbose human output can name group members;
 structured events must not acquire path, environment, or raw-error payloads. A

@@ -745,9 +745,13 @@ checks no owner or permission: a private per-user directory stays with
 `private_directory.open_private_directory`. The single-level `dir_fd` opens of
 the lease and provenance modules need none of this.
 
-Use `anchored.entry_gone` only to reconcile a removal interrupted after the
-last name was recorded. It owns its descriptor list and closes it before
-returning. Uncertain absence never establishes a completed removal.
+Only `attempt_group` uses the private `_Progress` record. It keeps the member
+list and remembers entry into removal through guard release. On unexpected
+exit, discard the last remaining name. The original parent handles have closed
+and a lookup by name could see a replacement. If a failed operation already
+popped its name, this rule can omit an earlier successful removal. Use the
+failed disposition to trigger a usage reread even when both the confirmed
+member count and affected retained-target count are zero.
 
 `lease_lock.close_all(descriptors)` closes each number once with
 `os.closerange`, ignoring errors, and empties the caller's list, all in one

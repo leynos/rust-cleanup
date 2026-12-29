@@ -188,10 +188,11 @@ the whole target. The batch (3.2.1) obeys it.
 | it gives a reason after a removal, `removal-failed` too                            | `failed`    | the profile           |
 | an interrupt, `cancelled`; any other exception, the latter                         | either      | the exception goes on |
 
-*Table 2: An exception out of the remover with nothing removed therefore gives
-`preserved` with `removal-failed`. A busy guard preserves at once; nothing
-waits or retries. A guard's answer is the profile's: a running build is about
-to use these groups, and A3 ends work there.*
+*Table 2: An exception before entering removal preserves the group. From
+remover entry through guard release it yields a failed group, even with no
+confirmed removals. A busy guard preserves at once; nothing waits or retries. A
+guard's answer is the profile's: a running build is about to use these groups,
+and A3 ends work there.*
 
 A remover's `inventory-unavailable` has no row of its own (decided 2026-12-27,
 at the replay). It is judged as any refusal: a group with more directories than
@@ -237,10 +238,11 @@ remover's parent handles have closed before the caller handles the exception. A
 fresh-path lookup cannot confirm the uncertain entry if its original parent
 moved. The later attempt must retain the confirmed prefix, discard the
 uncertain final name from confirmed members, and report a potentially changed
-failed attempt even when no member is confirmed. An error before any append
-still preserves. The existing disposition format permits a failed record with
-no confirmed members. Qualify this correction in the group-attempt layer; do
-not infer removal from a missing replacement pathname.
+failed attempt even when no member is confirmed. Entry into removal marks the
+boundary, including before the first append. After a failed syscall pops a
+name, dropping the remaining tail can undercount an earlier successful removal.
+A zero affected-target count therefore cannot rule out a change. Reread usage
+on failure regardless of that count.
 
 ### Time under the guard
 
@@ -797,7 +799,7 @@ and recheck both the refusal and interruption paths.
 Revision note, 28 December 2026. Carried the attempt onto the published process
 check and kept the guard tests' system-call fault injection. The remover drops
 the provisional last entry on an operating system error. An interruption can
-leave that entry pending, so the exception path checks it before recording.
+leave that entry pending. The old lookup is superseded by the prefix rule.
 Failure histories and recovery still follow separately.
 
 Revision note, 28 December 2026. A real child disappeared between opening and
