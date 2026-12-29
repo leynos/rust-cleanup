@@ -146,13 +146,14 @@ positive-control path. An unsupported delegated controller or failed systemd
 boot is blocked evidence, not a green skip. Capture actual resource use and
 bounded logs; no Cargo builds are admitted in this pilot.
 
-EP-P4 migrates the hosted capability admission and packet only after the pilot
-proves feasible. Reconcile whether a separate PR is needed before expanding
-this pilot's scope. Bind both authenticated outer Actions metadata and inner
-container identity, rather than pretending container environment flags prove
-hosting. Preserve failed packets and public diagnostic privacy. Run full local
-gates in order before the milestone push, then inspect hosted evidence and
-ordinary policy reviews. Until then PR142 physical acceptance remains open.
+EP-P4 is deferred to a separate successor after real pilot feasibility and a
+new provenance design review. It migrates hosted capability admission and
+packet evidence; it is not an implementation milestone of this pilot. Bind both
+authenticated outer Actions metadata and inner container identity, rather than
+pretending container environment flags prove hosting. Preserve failed packets
+and public diagnostic privacy. Run full local gates in order before the
+milestone push, then inspect hosted evidence and ordinary policy reviews. Until
+then PR142 physical acceptance remains open.
 
 ## Acceptance scenarios
 
@@ -219,3 +220,71 @@ Revision 2026-12-29: initial plan records the owner's Podman direction,
 reference patterns, confinement proof obligations and bounded pilot. It leaves
 hosted integration explicitly unqualified until a real container witness and
 revised provenance contract exist.
+
+### Reconcile independent challenge 8184584087
+
+The reviewer inspected the complete plan and parent workflow/driver, but did
+not execute tests, inspect the host or verify reference repositories. All seven
+required revisions are adopted; preflight remains prerequisite evidence. Hosted
+migration is explicitly a separate successor, not spare pilot scope.
+
+EP-P2a first disables the old host route in both the workflow and driver. The
+capability workflow step must return an explicit failed outcome rather than
+invoke the driver. The driver's real task-admission function must refuse before
+survey, command construction or account inspection; the existing synthetic
+tests that replace that boundary remain explicitly fake. Test direct CLI,
+direct driver, workflow dispatch and label selections with trapped execution.
+No flag may re-enable the host route. Preserve historical failed packet
+consumers as history, without accepting a current positive packet.
+
+For interrupted create, an absent name is insufficient while creation can still
+complete. Pin local engine execution, exclude remote APIs, and retain creation
+responsibility until the creating process and its owned work are proved
+quiescent. Only then resolve the exact attempt name to a full ID and matching
+labels. If quiescence or identity cannot be proved, report incomplete recovery
+and admit no further fixture. Test delayed create after an initial absent
+observation, response loss, collisions, replacement and repeated recovery. No
+--replace, --latest, broad prune or label-wide removal is allowed.
+
+Before pull, build and run, read actual CPU affinity/quota, memory availability
+and ancestor limits, PID limits and statvfs for engine storage, checkout and
+scratch filesystems. Require two CPUs, 2 GiB available memory/headroom, 384
+available PID slots, and 12 GiB free below 99 percent usage on each relevant
+filesystem. Unknown observations refuse. Deduplicate identical filesystems; do
+not offset a failed filesystem with space on another. Pull/build network access
+is explicit; the running fixture has none. Serialize builds under an owned
+flock and capture dynamic package/repository inputs and RPM versions. A timeout
+of the existing command helper proves no engine-work retirement. Interrupted
+build residue remains unknown until inspected using owned IDs; never prune
+unrelated Buildah/Podman storage to make a receipt green.
+
+Pin the resolved engine executable and observe its identity, local connection,
+configuration and graph root before admission. Treat the engine and selected
+image as trusted inputs; arbitrary same-UID interference is outside the proof.
+Bind clean candidate/context bytes, Containerfile hash, pinned base/platform,
+resulting image ID and package inputs. Reject image-declared volumes, inherited
+credentials and unrequested mounts. Inspect the full original container ID
+before account phases, requiring private PID/user/cgroup boundaries, no host
+sockets, no writable host mounts, no unexpected privilege or identity change.
+The pilot requires no checkout bind mount at all.
+
+Bind the container ID to PID 1 start identity, namespace handles, UID/GID maps,
+cgroup path and effective limits. Prove the private manager is ready, then
+observe a live holding service with an original process identity and scope
+before stop. Verify original-process and scope retirement before container
+removal. A no-op or unreadable observation fails; manager readiness is bounded.
+Do not modify PAM/logind blindly. Any required image-local adjustment receives
+an explicit recipe/review and fixture-specific qualification boundary.
+
+Take bounded hashes/stat observations of host passwd/group files and selected
+user-manager state before and after. Export no shadow contents or credentials.
+Unavailable observations mean unknown; equality describes those observation
+times, not absence of a transient host modification. Real failed-start and
+interrupted-run controls are mandatory. Capture the original error alongside
+cleanup outcomes, reject success on any unknown creation/lifetime/retirement/
+export fact, and test missing/substituted evidence with the actual verifier.
+
+Revision 2026-12-29: adopt all seven independent challenge requirements,
+prioritize disabling both real host routes, quantify resource floors, and move
+hosted provenance migration to a separately reviewed successor. No actual
+container creation is authorized by a successful mock or preflight result.
