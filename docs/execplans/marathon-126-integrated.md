@@ -38,15 +38,26 @@ private receipt; regression tests must make the defect reviewable in source.
 
 ## Invariants and proof sketch
 
-The certified remover appends a member before attempting its unlink. At an
-unexpected exception the final appended name can be either removed or intact;
-its closed parent handles are no longer available to the caller. Reopening a
-name cannot recover that original identity. Removing the final item from the
-record therefore preserves a lower bound on confirmed completion without
-inventing a new primitive protocol. Earlier entries remain the confirmed prefix
-under that remover contract. An exception before any append keeps an empty
-preserved record. An exception after any append produces FAILED, even when
-dropping its uncertain tail leaves no confirmed members.
+The certified remover appends before unlink, and pops the attempted name on an
+OSError. At an unexpected exception, the final remaining name may be uncertain
+or already confirmed: closed original parent handles are unavailable to the
+caller. Reopening a name cannot recover that original identity. Unconditionally
+discard the final remaining name and keep only a conservative lower bound on
+completion, while preserving the original exception. For example, A succeeds, B
+is appended then popped on OSError, and cleanup is interrupted: dropping A
+records no member although A was removed. Test and document this intentional
+undercount in both completed-member and affected-target projections.
+
+Use a private entered-remover flag, set immediately before ports.remove and
+retained through guard release. Unexpected exceptions before that flag produce
+PRESERVED. Exceptions after it produce FAILED/may-have-changed, including
+before the call/first append, after append/pop and after normal return during
+guard release. Do not infer whether removal began from the final list's
+contents. Normally returned refusals retain their existing path. This changes
+no predecessor API, port or GroupDisposition schema. The existing list and flag
+do not distinguish every successful tail from an uncertain one; measured
+pressure recovery, rather than an optimistic member count, determines actual
+recovery.
 
 A3's original held directory can be moved by an uncooperating actor; no
 universal outside-target race-freedom is claimed. A6's process inspection
@@ -168,3 +179,12 @@ repair ceilings remain separate from original milestone budgets; only one new
 focused test module is allowed. No deletion or attempt implementation has run
 for this revised checkpoint. Challenge the conservative entered-remover rule
 before EP-A2; do not guess at a stronger kernel absence proof.
+
+Source confirmation8195235188 accepts the private entered-remover choice and
+requires two clarifications now adopted above: conservative tail removal can
+undercount an already confirmed member after a later append/pop, and the flag
+remains set through guard release. Tests must exercise both and the
+before-flag, after-flag/before-call and after-normal-return boundaries.
+Original narrower proof wording is replaced, not retained as a competing rule.
+Stable qualified PR123 remains a prerequisite; its new source3aad561f is still
+in hosted/native qualification and no claim is transferred from predecessor121.
