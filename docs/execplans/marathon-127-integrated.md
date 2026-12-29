@@ -1,0 +1,60 @@
+# Qualify failure histories against confirmed removal prefixes
+
+Roadmap 3.1.2, PR127, EP-M3 of [the programme](roadmap-3-1-2.md). This plan
+adopts 4e79094713249ea819e5cda5dd04a8f6ead23a52 and preserves its original
+branch and worktree. Its immediate prerequisite is the stable, source-qualified
+PR126 with the reviewed interruption contract, all gates and required native
+receipts. Record the exact prerequisite before one forward merge. The owner
+authorized review, revision and execution. ADR001 A1–A3 and A6, ADR002, the
+programme budgets and original survival obligations remain.
+
+## Purpose and proof sketch
+
+A caught operating-system refusal before operation n leaves exactly n earlier
+members gone and confirmed, counting from zero. A propagated interrupt on
+either side of operation n confirms n earlier members, while the disk loses n
+or n + 1. The remover provisionally appends n before the call. The caller drops
+that final name even when the call succeeded. It records failure from remover
+entry, including n = 0. Use the fault schedule and handwritten layout order to
+derive these quantities independently. Never compute the next scan from the
+disposition. An empty confirmed prefix does not rule out changes. The separate
+append/pop and release histories belong to PR126.
+
+## Milestones and acceptance
+
+- [ ] EP-F1. Challenge this plan and reconcile the existing histories,
+  generated cases and original tolerances. Record the exact qualified base.
+- [ ] EP-F2. Integrate once and demonstrate the old exact-record assertions
+  fail for the first pre-call interruption and post-call cases. In the existing
+  failure suite separate expected state, confirmed prefix and actual disk
+  prefix. Retain the exact surviving tree and independent later scan, original
+  exception identity, reason, one record and stopping behaviour. Cover every
+  unlink and owned rmdir on both layouts alone and beside a neighbour. Keep
+  successful controls, links, aliases, timestamps, unknown entries and
+  generated changes. Check that candidate multiplicity, reasons and surviving
+  bytes remain observable. No new production abstraction, policy, runtime or
+  configuration. Limit this repair to 60 net test lines in existing files and
+  40 non-plan documentation lines. Keep files below 400 lines. Reconcile the
+  original verification inventory with live sources.
+- [ ] EP-F3. Run focused failure, survival, differential and interruption
+  tests. Plant wrong completion, preserved first interrupt, neighbour change,
+  lost alias and wrong next-scan controls in private copies. Require three
+  failures in three with passing controls and restored hashes. Preserve the
+  original programme faults and report any unexecuted rows. Run make check-fmt,
+  typecheck, lint, test with two workers and the shared marathon lock, audit,
+  markdownlint and nixie. Inspect CodeScene output. Publish and verify exact
+  hosted Cargo, mount, CI and Act results and whole own-plan review before
+  readiness.
+
+Use only owned disposable synthetic trees and leased evidence. No host fixtures
+or local Cargo builds. Stop on uncertain fixture retirement, missing admission
+or a changed prerequisite. Keep original revisions and red receipts and correct
+the affected layer without rewriting history. This layer cannot establish
+arbitrary race freedom, real rebuild recovery, command integration, pressure
+recovery, default operation or release readiness. PR129 owns EP-M4. Leave the
+roadmap open pending the whole programme.
+
+## Progress
+
+Planning checkpoint only. The original exact-record oracle conflicts with PR126
+after interruption. No integrated test verdict is claimed.
