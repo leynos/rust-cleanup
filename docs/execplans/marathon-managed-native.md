@@ -1060,13 +1060,19 @@ requests an independent challenge of the following bounded repair.
 
 ### Scope, invariants and proof sketch
 
-Use a committed minimal skeleton containing one bounded inert marker. Pass a
-literal relative skeleton argument under the already explicit candidate-root
-working directory. Before granting the real execution port, validate the
-canonical source root, directory identity, exact members, ownership, kinds,
-links and pinned marker bytes. After exclusive successful creation, verify the
-copied home marker and original home identity before granting account ownership
-or starting its manager. Unknown, substituted or unexpected input preserves
+Use a committed minimal skeleton containing one bounded inert marker. Pass an
+absolute skeleton argument derived from the verified candidate checkout, with
+an exact root-relative suffix in the versioned command contract. Bind the
+checkout in the receipt and require an independently supplied job checkout path
+at verification. Before granting the real execution port, validate the source
+revision, every directory component, exact members, ownership, kinds, links,
+ACL/xattr absence and pinned marker bytes. Recheck source identity at dispatch
+and after creation. The admitted single-consumer VM and stable checkout during
+useradd are explicit assumptions; a pathname check is not race-freedom proof.
+After exclusive successful creation, verify the copied home marker and original
+home identity before granting account ownership or starting its manager. Refuse
+inaccessible or unreadable home evidence; do not widen permissions or add a
+privileged generic reader. Unknown, substituted or unexpected input preserves
 failure. The marker is evidence of the selected small fixture, never evidence
 of process or scope retirement. Intentionally version the closed fixture
 command/result contracts if required; keep product and unmanaged contracts.
@@ -1114,3 +1120,30 @@ Do not increase the deadline, alter global skeleton contents, adopt a timed-out
 account, remove the pending local incident account, start a native experiment,
 or claim any production release/deployment action. The owner cleanup question
 remains pending independently of this work.
+
+### M1a.5 design resolution
+
+Response
+[8179190909](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8179190909)
+accepts the bounded direction subject to six conditions. It correctly rejects
+assuming sudo preserves a relative cwd: sudoers may override it. Resolution
+[8179329845](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8179329845)
+adopts an absolute checkout-bound argument, source/copy rechecks, refusal of
+inaccessible homes, actual watcher verification and intentional contract
+versioning. No root reader or home-permission widening is authorized by this
+repair.
+
+Audit the actual selected package/binary, account-creation configuration and
+known pre/post-hook directories in the admitted VM. Reject unexpected hooks and
+retain bounded observations. Account databases, subordinate IDs, logs and any
+mail-spool effect are confined to that disposable VM; the minimal skeleton is
+not a bound on every useradd effect. Upstream shadow 4.13 establishes relevant
+code paths, not byte identity with Ubuntu's selected patched build. Actual
+copied-marker/member observations must establish deployed behaviour, not exit
+zero alone.
+
+The existing anchored directory and descriptor-close helpers provide no-link
+component opening; their same-device restriction remains conservative for this
+fixture. Existing bounded Git/capture helpers provide selected-source evidence.
+A qualification-only pre-creation helper may compose these checks and the
+controller conditions. It is not a new cleaner port or generic root supervisor.
