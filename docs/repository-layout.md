@@ -161,3 +161,11 @@ unchanged revision table shared by execution and validation.
 `test_installed_qualification_cli` and its feature exercise actual CLI
 refusals, including real filesystem retirement failure followed by publication
 refusal. `test_installed_bound_properties` records finite generated contracts.
+
+The compiler-free capability slice of installed qualification lives in
+`tests/managed_capability*.py`, with bounded command, identity, resource,
+fixture and separate packet responsibilities described in the
+[developer guide](developers-guide.md#compiler-free-managed-qualification-capability).
+Its matching tests, behavioural feature and explicitly synthetic JSON inputs
+remain in the top-level test tree. No helper is a production account manager or
+a second compiler-admission convention.

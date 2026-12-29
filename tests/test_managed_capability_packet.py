@@ -1,0 +1,192 @@
+"""Challenge version-one capability packets independently of their publisher.
+
+Invented inputs are labelled synthetic in the fixture directory. Mutations
+rehash a closed packet when needed so semantic failures cannot hide behind
+a checksum failure. No fixture here claims actual hosted qualification.
+"""
+
+import base64
+import hashlib
+import json
+from pathlib import Path
+
+import installed_lane_evidence as evidence
+import managed_capability_packet as packet
+import pytest
+from installed_lane_output import record
+from installed_stubs import change_field
+
+FIXTURES = Path(__file__).parent / "fixtures/managed-capability"
+
+
+def test_external_runtime_pin_cannot_be_replaced(
+    published: tuple[Path, dict, dict, bytes],
+) -> None:
+    """The declared runtime must equal the independent Git tree."""
+    directory, expected, metadata, workflow = published
+    with pytest.raises(ValueError, match="independently pinned capability runtime"):
+        packet.verify(directory, expected | {"runtime": "f" * 40}, metadata, workflow)
+
+
+@pytest.fixture
+def observations() -> tuple[dict, dict]:
+    """Load independently mutable positive synthetic observations.
+
+    Returns
+    -------
+    tuple
+        Context and raw result, not real account or cgroup observations.
+    """
+    return (
+        json.loads((FIXTURES / "context.json").read_text(encoding="utf-8")),
+        json.loads((FIXTURES / "result.json").read_text(encoding="utf-8")),
+    )
+
+
+@pytest.fixture
+def published(
+    tmp_path: Path, observations: tuple[dict, dict]
+) -> tuple[Path, dict, dict, bytes]:
+    """Compose the actual bounded publisher around synthetic input records.
+
+    Returns
+    -------
+    tuple
+        Packet directory and independent acceptance inputs.
+    """
+    context, result = observations
+    metadata = json.loads((FIXTURES / "metadata.json").read_text(encoding="utf-8"))
+    task = evidence.ensure_task(tmp_path, context["source"], context["hosting"])
+    for name, value in {
+        "preflight.json": context,
+        "before-head.json": {
+            "head": context["source"],
+            "base": context["hosting"]["base"],
+        },
+        "after-head.json": {
+            "head": context["source"],
+            "base": context["hosting"]["base"],
+        },
+        "capability-api.json": metadata,
+        "capability-result.json": result,
+    }.items():
+        record(task / name, value)
+    assert packet.publish(task), "positive synthetic packet failed publication"
+    return (
+        task / "capability-publish",
+        context | {"runtime": "d" * 40},
+        metadata,
+        base64.b64decode(metadata["workflow"]["content"]),
+    )
+
+
+def test_closed_positive_packet_verifies(
+    published: tuple[Path, dict, dict, bytes],
+) -> None:
+    """A complete packet joins the external job without claiming native work."""
+    observed = packet.verify(*published)
+    assert observed["job"] == 456, "independent job identity was lost"
+    assert observed["qualified"] == "compiler-free fixture and retirement only", (
+        "capability overclaimed native or installed-service acceptance"
+    )
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("status",), "failed"),
+        (("version",), 2),
+        (("mode",), "unmanaged"),
+        (("context", "source"), "f" * 40),
+        (("account", "uid"), 1001),
+        (("account", "home"), "/home/foreign"),
+        (("manager", "pidfd_checks", 1, "events"), []),
+        (("service", "raw_status"), "Uid:\t0\t0\t0\t0\n"),
+        (("service", "raw_stat"), "102 (other) S 0\n"),
+        (("service", "raw_cgroup"), ["0::/foreign"]),
+        (("service", "unit", "InvocationID"), "unknown"),
+        (("scopes", 0, "checks", 1), {"raw": "populated 1\n", "population": "empty"}),
+        (("scopes", 1, "checks", 2), {"errno": 5, "population": "empty"}),
+        (
+            ("scopes", 2, "name_checks", 1),
+            {"device": 1, "inode": 99, "directory": True},
+        ),
+        (("retirement", "linger_absent"), False),
+        (("commands", 0, "status"), "unknown"),
+        (("commands", 4, "argv"), ["/usr/bin/cargo", "build"]),
+        (
+            ("commands", 11, "stdout"),
+            "MainPID=101\nActiveState=active\nInvocationID=\nControlGroup=\n",
+        ),
+        (("resources", "home", "facts", "free"), 0),
+    ],
+)
+def test_raw_or_summary_corruption_refuses(
+    observations: tuple[dict, dict], path: tuple, value: object
+) -> None:
+    """Passing summaries cannot conceal each independent defective observation."""
+    context, result = observations
+    change_field(result, path, value)
+    with pytest.raises(ValueError, match=r"\S"):
+        packet.result(result, context)
+
+
+@pytest.mark.parametrize(
+    ("step", "conclusion", "reason"),
+    [
+        (0, "success", "native continuation"),
+        (-1, "skipped", "actual capability step did not pass"),
+    ],
+)
+def test_actual_job_steps_enforce_capability_only(
+    published: tuple[Path, dict, dict, bytes],
+    step: int,
+    conclusion: str,
+    reason: str,
+) -> None:
+    """Require both native exclusions and execution of the actual fixture probe."""
+    directory, expected, metadata, workflow = published
+    metadata["jobs"]["jobs"][0]["steps"][step]["conclusion"] = conclusion
+    with pytest.raises(ValueError, match=reason):
+        packet.verify(directory, expected, metadata, workflow)
+
+
+def test_rehashed_withheld_retirement_still_refuses(
+    published: tuple[Path, dict, dict, bytes],
+) -> None:
+    """A valid checksum cannot make an absent original-process exit into proof."""
+    directory, context, metadata, workflow = published
+    path = directory / "capability-result.json"
+    value = json.loads(path.read_text(encoding="utf-8"))
+    value["service"]["pidfd_checks"][1]["events"] = []
+    original_size = path.stat().st_size
+    path.write_text(json.dumps(value))
+    digest_path = directory / "manifest.json"
+    digest = json.loads(digest_path.read_text(encoding="utf-8"))
+    payload = path.read_bytes()
+    digest["files"][path.name] = {
+        "size": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+    }
+    digest["total_bytes"] += len(payload) - original_size
+    digest_path.write_text(json.dumps(digest))
+    with pytest.raises(ValueError, match="pidfd did not retire"):
+        packet.verify(directory, context, metadata, workflow)
+
+
+def test_missing_input_publishes_failure_without_inventing_result(
+    tmp_path: Path,
+) -> None:
+    """Partial evidence remains uploadable but cannot be called a complete probe."""
+    context = json.loads((FIXTURES / "context.json").read_text(encoding="utf-8"))
+    task = evidence.ensure_task(tmp_path, context["source"], context["hosting"])
+    assert not packet.publish(task), "missing probe became successful"
+    result = json.loads(
+        (task / "capability-publish/publication.json").read_text(encoding="utf-8")
+    )
+    assert "capability-result.json" in result["missing"], (
+        "missing original evidence was hidden"
+    )
+    assert not (task / "capability-result.json").exists(), (
+        "publisher manufactured a result"
+    )

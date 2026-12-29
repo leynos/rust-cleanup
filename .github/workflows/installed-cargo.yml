@@ -4,6 +4,7 @@ name: installed-cargo
 # separate from source-level Cargo witnesses and managed-host concurrency.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     # Qualification hashes the complete committed export. Any repository input
     # can change that subject; a partial import list is not a safe trigger.
     paths:
@@ -14,6 +15,12 @@ on:
         description: Exact forty-character candidate commit
         required: true
         type: string
+      mode:
+        description: Separate unmanaged recovery or compiler-free capability
+        required: true
+        default: unmanaged
+        type: choice
+        options: [unmanaged, capability]
 
 permissions:
   contents: read
@@ -22,12 +29,16 @@ permissions:
 
 jobs:
   installed-recovery:
-    runs-on: ubuntu-latest
+    if: github.event.action != 'labeled' || github.event.label.name == 'qualification:capability-only'
+    runs-on: ubuntu-24.04
     timeout-minutes: 210
     env:
       QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha || inputs.candidate }}
       QUALIFICATION_BASE: ${{ github.event.pull_request.base.sha || '' }}
       QUALIFICATION_PR: ${{ github.event.pull_request.number || '' }}
+      QUALIFICATION_MODE: >-
+        ${{ (contains(github.event.pull_request.labels.*.name, 'qualification:capability-only')
+        || inputs.mode == 'capability') && 'capability' || 'unmanaged' }}
       RUSTUP_AUTO_INSTALL: '0'
       UV_PYTHON: '3.14'
     steps:
@@ -71,9 +82,51 @@ jobs:
           fi
           jq -e --arg head "$QUALIFICATION_HEAD" --arg base "$QUALIFICATION_BASE" \
             '.head == $head and (.base // "") == $base' "$task/before-head.json"
+      - name: Bind compiler-free capability to public Actions metadata
+        if: env.QUALIFICATION_MODE == 'capability'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          task="${GITHUB_WORKSPACE}.scratch/evidence/installed-cargo-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}" \
+            --jq '{id, run_attempt, head_sha, event, path, conclusion,
+              repository: {full_name: .repository.full_name, private: .repository.private},
+              head_repository: {full_name: .head_repository.full_name},
+              pull_requests: [.pull_requests[] | {number}]}' > "$task/capability-run-api.json"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" \
+            --jq '{total_count, jobs: [.jobs[] | {id, name, run_id, run_attempt, head_sha, labels,
+              runner_group_name, runner_name, conclusion,
+              steps: [.steps[] | {name, conclusion}]}]}' > "$task/capability-jobs-api.json"
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_WORKFLOW_SHA}" \
+            --jq '{sha, parents: [.parents[] | {sha}]}' > "$task/capability-commit-api.json"
+          gh api \
+            "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/installed-cargo.yml?ref=${GITHUB_WORKFLOW_SHA}" \
+            --jq '{encoding, content, sha}' > "$task/capability-workflow-api.json"
+          if [[ -n "$QUALIFICATION_PR" ]]; then
+            [[ "$QUALIFICATION_PR" =~ ^[0-9]+$ ]]
+            gh api "repos/${GITHUB_REPOSITORY}/pulls/${QUALIFICATION_PR}" \
+              --jq '{number, state, user: {login: .user.login},
+                head: {sha: .head.sha, repo: {full_name: .head.repo.full_name}},
+                base: {sha: .base.sha, repo: {full_name: .base.repo.full_name}},
+                labels: [.labels[] | {name}]}' > "$task/capability-pr-api.json"
+          else
+            printf 'null\n' > "$task/capability-pr-api.json"
+          fi
+          jq -n --slurpfile run "$task/capability-run-api.json" \
+            --slurpfile jobs "$task/capability-jobs-api.json" \
+            --slurpfile pr "$task/capability-pr-api.json" \
+            --slurpfile commit "$task/capability-commit-api.json" \
+            --slurpfile workflow "$task/capability-workflow-api.json" \
+            '{run: $run[0], jobs: $jobs[0], pr: $pr[0], commit: $commit[0], workflow: $workflow[0]}' \
+            > "$task/capability-api.json"
+      - name: Observe and retire compiler-free private fixture
+        if: env.QUALIFICATION_MODE == 'capability'
+        run: .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase capability
       - name: Provision exact toolchains
+        if: env.QUALIFICATION_MODE == 'unmanaged'
         run: make cargo-witness-toolchains CARGO_WITNESS_TOOLCHAINS="1.96.0 1.97.1 1.98.1 1.99.1 1.100.1"
       - name: Qualify installed candidate serially
+        if: env.QUALIFICATION_MODE == 'unmanaged'
         run: .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase run
       - name: Verify live candidate after qualification
         if: always()
@@ -95,12 +148,20 @@ jobs:
         if: always()
         run: |
           task="${GITHUB_WORKSPACE}.scratch/evidence/installed-cargo-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          echo "packet=$task/publish/" >> "$GITHUB_OUTPUT"
-          .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase publish
+          if [[ "$QUALIFICATION_MODE" == capability ]]; then
+            echo "packet=$task/capability-publish/" >> "$GITHUB_OUTPUT"
+            .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase publish-capability
+          else
+            test "$QUALIFICATION_MODE" = unmanaged
+            echo "packet=$task/publish/" >> "$GITHUB_OUTPUT"
+            .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase publish
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: installed-cargo-${{ github.run_id }}-${{ github.run_attempt }}
+          name: >-
+            ${{ env.QUALIFICATION_MODE == 'capability' && 'capability' || 'installed-cargo'
+            }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.evidence.outputs.packet }}
           if-no-files-found: error
           retention-days: 14

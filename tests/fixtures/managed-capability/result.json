@@ -1,0 +1,486 @@
+{
+  "account": {
+    "gid": 50001,
+    "home": "/home/rccap63b2f3a939d48b68",
+    "home_identity": {
+      "device": 1,
+      "gid": 50001,
+      "inode": 42,
+      "mode": 488,
+      "uid": 50001
+    },
+    "name": "rccap63b2f3a939d48b68",
+    "uid": 50001
+  },
+  "commands": [
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/sbin/useradd",
+        "--create-home",
+        "--user-group",
+        "--shell",
+        "/usr/sbin/nologin",
+        "rccap63b2f3a939d48b68"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/loginctl",
+        "enable-linger",
+        "rccap63b2f3a939d48b68"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "start",
+        "user@50001.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "user@50001.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=101\nInvocationID=11111111111111111111111111111111\nControlGroup=/user.slice/user-50001.slice/user@50001.service\nActiveState=active\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemd-run",
+        "--user",
+        "--unit=rccap63b2f3a939d48b68.service",
+        "--slice=rccap63b2f3a939d48b68.slice",
+        "--property=Type=exec",
+        "--property=RuntimeMaxSec=60",
+        "--property=TimeoutStopSec=5",
+        "/usr/bin/sleep",
+        "45"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "rccap63b2f3a939d48b68.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=102\nInvocationID=22222222222222222222222222222222\nControlGroup=/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service\nActiveState=active\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "rccap63b2f3a939d48b68.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=102\nInvocationID=22222222222222222222222222222222\nControlGroup=/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service\nActiveState=active\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "stop",
+        "rccap63b2f3a939d48b68.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "stop",
+        "rccap63b2f3a939d48b68.slice"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "stop",
+        "user@50001.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/loginctl",
+        "disable-linger",
+        "rccap63b2f3a939d48b68"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "user@50001.service"
+      ],
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=0\nInvocationID=\nControlGroup=\nActiveState=inactive\n"
+    }
+  ],
+  "context": {
+    "hosting": {
+      "attempt": "1",
+      "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "event": "pull_request",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "123",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/142/merge",
+      "workflow_sha": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "controller_cgroup": "0::/runner.slice\n",
+  "controller_uid": 1001,
+  "job": {
+    "job": 456,
+    "mode": "capability",
+    "runner": "GitHub Actions synthetic"
+  },
+  "manager": {
+    "cgroup": "/user.slice/user-50001.slice/user@50001.service",
+    "pid": 101,
+    "pidfd_checks": [
+      {
+        "events": [],
+        "milliseconds": 0
+      },
+      {
+        "events": [
+          1
+        ],
+        "milliseconds": 1000
+      }
+    ],
+    "raw_cgroup": [
+      "0::/user.slice/user-50001.slice/user@50001.service"
+    ],
+    "raw_stat": "101 (synthetic) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 12345\n",
+    "raw_status": "Uid:\t50001\t50001\t50001\t50001\n",
+    "start_ticks": "12345",
+    "uid": 50001,
+    "unit": {
+      "ActiveState": "active",
+      "ControlGroup": "/user.slice/user-50001.slice/user@50001.service",
+      "InvocationID": "11111111111111111111111111111111",
+      "MainPID": "101"
+    }
+  },
+  "mode": "capability",
+  "resources": {
+    "home": {
+      "ancestors": [],
+      "facts": {
+        "cpus": 2,
+        "free": 53687091200,
+        "memory_available": 4294967296,
+        "total": 107374182400,
+        "used": 53687091200
+      }
+    },
+    "task": {
+      "ancestors": [],
+      "facts": {
+        "cpus": 2,
+        "free": 53687091200,
+        "memory_available": 4294967296,
+        "total": 107374182400,
+        "used": 53687091200
+      }
+    }
+  },
+  "retirement": {
+    "linger_absent": true,
+    "manager": true,
+    "rechecked": true,
+    "service": true,
+    "slice": true
+  },
+  "runtime": "dddddddddddddddddddddddddddddddddddddddd",
+  "scopes": [
+    {
+      "checks": [
+        {
+          "population": "populated",
+          "raw": "populated 1\nfrozen 0\n"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        }
+      ],
+      "device": 1,
+      "inode": 1,
+      "name_checks": [
+        {
+          "device": 1,
+          "directory": true,
+          "inode": 1
+        },
+        {
+          "absent": true
+        },
+        {
+          "absent": true
+        }
+      ],
+      "path": "/sys/fs/cgroup/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service"
+    },
+    {
+      "checks": [
+        {
+          "population": "populated",
+          "raw": "populated 1\nfrozen 0\n"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        }
+      ],
+      "device": 1,
+      "inode": 2,
+      "name_checks": [
+        {
+          "device": 1,
+          "directory": true,
+          "inode": 2
+        },
+        {
+          "absent": true
+        },
+        {
+          "absent": true
+        }
+      ],
+      "path": "/sys/fs/cgroup/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice"
+    },
+    {
+      "checks": [
+        {
+          "population": "populated",
+          "raw": "populated 1\nfrozen 0\n"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        }
+      ],
+      "device": 1,
+      "inode": 3,
+      "name_checks": [
+        {
+          "device": 1,
+          "directory": true,
+          "inode": 3
+        },
+        {
+          "absent": true
+        }
+      ],
+      "path": "/sys/fs/cgroup/user.slice/user-50001.slice/user@50001.service"
+    }
+  ],
+  "service": {
+    "cgroup": "/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service",
+    "pid": 102,
+    "pidfd_checks": [
+      {
+        "events": [],
+        "milliseconds": 0
+      },
+      {
+        "events": [
+          1
+        ],
+        "milliseconds": 1000
+      }
+    ],
+    "raw_cgroup": [
+      "0::/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service"
+    ],
+    "raw_stat": "102 (synthetic) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 12345\n",
+    "raw_status": "Uid:\t50001\t50001\t50001\t50001\n",
+    "start_ticks": "12345",
+    "uid": 50001,
+    "unit": {
+      "ActiveState": "active",
+      "ControlGroup": "/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service",
+      "InvocationID": "22222222222222222222222222222222",
+      "MainPID": "102"
+    }
+  },
+  "service_start_attempted": true,
+  "status": "passed-local",
+  "version": 1
+}

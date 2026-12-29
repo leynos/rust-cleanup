@@ -42,3 +42,15 @@ def stub_launcher(monkeypatch: pytest.MonkeyPatch) -> Program:
     monkeypatch.setattr(wheel, "ENV", name)
     monkeypatch.setattr(wheel, "CATALOGUE", ProgramCatalogue(projects=[settings]))
     return name
+
+
+def change_field(values: dict, path: tuple, replacement: object) -> None:
+    """Change a fixed synthetic contract field before an independent validator.
+
+    For example, a path of ("jobs", "count") changes only that nested field.
+    Callers own the data and provide a non-empty path; this is not a file port.
+    """
+    parent = values
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = replacement

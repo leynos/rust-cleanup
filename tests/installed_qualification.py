@@ -25,7 +25,11 @@ app = cyclopts.App()
 
 @app.default
 def main(
-    source: str, *, phase: typ.Literal["survey", "run", "publish"] = "run"
+    source: str,
+    *,
+    phase: typ.Literal[
+        "survey", "run", "publish", "capability", "publish-capability"
+    ] = "run",
 ) -> None:
     """Run one explicit qualification phase for an exact commit.
 
@@ -48,6 +52,12 @@ def main(
         "run": lane.execute,
         "publish": lane.publish,
     }
+    if phase in {"capability", "publish-capability"}:
+        capability = importlib.import_module("managed_capability")
+        actions.update({
+            "capability": capability.execute,
+            "publish-capability": capability.publish,
+        })
     result = actions[phase](source, dict(os.environ), clock=time.time)
     print(result)
 

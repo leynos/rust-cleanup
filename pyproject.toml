@@ -924,3 +924,7 @@ reason = "The same three managed-helper names are deliberately refused before fi
 [[tool.duplication_gate.allow]]
 members = ["tests/test_installed_dependencies.py::test_programme_validation_does_not_import_the_execution_test", "tests/test_installed_dependencies.py::test_base_wheel_command_does_not_import_qualification_modules", "tests/test_installed_dependencies.py::test_subject_import_does_not_resolve_uv"]
 reason = "The three fresh-interpreter command invocations independently observe reversed wheel imports, validator imports and early programme resolution. Each retains its own executable script and distinct assertion; an invocation-only wrapper would hide the boundary without sharing policy. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/installed_native_provenance.py", "tests/managed_capability_packet.py"]
+reason = "Nose 0.20.0 matches only the scalar require guards in _mount_record and _source_records. Keep distinct mount and packet identities visible at their acceptance boundaries; both already reuse require. Mount-ID tampering and rehashed packet corruption controls exercise them independently. This is not shared parsing or duplicated workflow logic."

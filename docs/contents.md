@@ -102,3 +102,6 @@ records the source-only replay after the repaired producer carry.
 - [Joined roots and custody source candidate](design/managed-candidate-integration-2026-12-29.md):
   exact source-integration gates and the separate blocked managed-native
   boundary.
+
+- [Shared qualification packet bookkeeping](design/qualification-packet-bookkeeping.md)
+- [Compiler-free capability source controls](design/managed-capability-source-controls-2026-12-29.md)

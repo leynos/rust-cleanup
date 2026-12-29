@@ -797,3 +797,60 @@ or failed probe cannot become a successful packet. Preserve the existing
 controls and an actually failing withheld-retirement control. Physical
 acceptance requires the exact hosted candidate and independent packet readback.
 M1a does not establish the cleaner's installed systemd acceptance.
+
+## M1a implementation boundaries after the challenge
+
+The seven dispositions now require independent closed-packet validation and
+explicit separation of observation from lifecycle control. Keep twelve coherent
+test modules and at most2,800net Python lines for this slice, rather than
+forcing the initial ten-module/2,400-line estimate through the400-line file
+limit. This is a bounded refinement of qualification code organization, not a
+production abstraction or new eviction scope. Native work remains blocked; the
+compiler-free physical attempt still requires every prior gate.
+
+The extra boundaries are the pure capability observation contract versus packet
+curation, and held-handle observation versus lifecycle/recovery. Committed
+version-one command vectors live in a small JSON contract rather than a large
+dispatch table. They admit only the fixed account, manager, service and stop
+vectors. Local tests use explicitly synthetic metadata and process/scope
+records, alongside actual self-pidfd reads, actual directory substitution and a
+held ordinary-file population control. None is called a real hosted cgroup or
+systemd witness.
+
+Proof sketch: account authority starts absent and becomes known only after
+exclusive successful creation and fresh UID/group/home binding. Unknown
+creation cannot enter the service lifecycle. The selected capability route has
+no native dispatch edge, and the downloaded job must independently show both
+native steps skipped. Completion requires live original process/scope
+identities before stop, actual original pidfd exit and repeated original-scope
+emptiness, verified manager stop and persisted linger absence. A command
+return, error or deadline cannot supply a missing observation. Failure is
+absorbing for that attempt even when recovery later succeeds. Recovery attempts
+each still-owned stop and retains its individual outcome.
+
+The generated budget property has a finite integer domain: increasing free disk
+while decreasing used disk by the same amount, increasing available memory and
+increasing available CPUs preserve an admitted budget. Total disk and the
+observation types stay fixed. This follows from monotone lower bounds and the
+strict used/total inequality; no claim extends to missing observations,
+changing mounts, actual capacity grants or process races. Directed ancestor,
+equality and malformed-evidence controls complement it. Verus would add an
+unneeded duplicate implementation and distribution cost for this test-only
+predicate; retain the established Python verification path.
+
+M1a.0 isolates the existing packet-allocation/finalization refactor as a
+checkpoint commit before the functional feature. The native catalogue, semantic
+predicates, publication fields and manifest bytes remain unchanged. M1a.1
+completes the host-free source/controls milestone and runs the ordered gates
+before its one CI push. M1a.2 then runs the explicitly selected hosted physical
+probe and independent closed-packet readback. Neither checkpoint marks M1b, M2
+or either numbered roadmap task complete.
+
+### Source-controls checkpoint
+
+The [source receipt](../design/managed-capability-source-controls-2026-12-29.md)
+records4,239passing tests,810explicit optional/native skips,13snapshots, three
+detected and exactly restored helper mutations, and all eight gates. Only exact
+GitHub API spellings needed dictionary corrections after the full test run;
+code, workflow, project and lock bytes remained frozen. Source controls do not
+constitute the unrun hosted physical gate.

@@ -1,0 +1,94 @@
+{
+  "commit": {
+    "parents": [
+      {
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "sha": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "jobs": {
+    "jobs": [
+      {
+        "conclusion": "success",
+        "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id": 456,
+        "labels": [
+          "ubuntu-24.04"
+        ],
+        "name": "installed-recovery",
+        "run_attempt": 1,
+        "run_id": 123,
+        "runner_group_name": "GitHub Actions",
+        "runner_name": "GitHub Actions synthetic",
+        "steps": [
+          {
+            "conclusion": "skipped",
+            "name": "Provision exact toolchains"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Qualify installed candidate serially"
+          },
+          {
+            "conclusion": "success",
+            "name": "Observe and retire compiler-free private fixture"
+          }
+        ]
+      }
+    ],
+    "total_count": 1
+  },
+  "pr": {
+    "base": {
+      "repo": {
+        "full_name": "leynos/rust-cleanup"
+      },
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "head": {
+      "repo": {
+        "full_name": "leynos/rust-cleanup"
+      },
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "labels": [
+      {
+        "name": "qualification:capability-only"
+      }
+    ],
+    "number": 142,
+    "state": "open",
+    "user": {
+      "login": "leynos"
+    }
+  },
+  "run": {
+    "conclusion": "success",
+    "event": "pull_request",
+    "head_repository": {
+      "full_name": "leynos/rust-cleanup"
+    },
+    "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "id": 123,
+    "path": ".github/workflows/installed-cargo.yml",
+    "pull_requests": [
+      {
+        "number": 142
+      }
+    ],
+    "repository": {
+      "full_name": "leynos/rust-cleanup",
+      "private": false
+    },
+    "run_attempt": 1
+  },
+  "workflow": {
+    "content": "bmFtZTogc3ludGhldGljIGNhcGFiaWxpdHkgZml4dHVyZQo=",
+    "encoding": "base64",
+    "sha": "0bfc32cdda0627c398c37583d1d7f503ec162114"
+  }
+}

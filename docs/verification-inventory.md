@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 123 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 124 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -18,6 +18,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 
 | File and property                                                                                     | Asserts                                                                                                             | Uncovered                                                                                                              |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `managed_capability_budget`: `improving_admitted_resources_preserves_admission`                       | Increasing admitted free disk, memory and CPUs while reducing used disk preserves resource admission                | Bounded synthetic integer budgets; no hosting, actual capacity, native grant or process lifetime proof                 |
 | `baseline_share_properties`: `the_share_is_that_of_the_run_units`                                     | Generated run-unit bytes and visible markers determine the expected share                                           | Actual Cargo layout discovery and process concurrency                                                                  |
 | `cargo_removal_properties`: `removing_a_unit_takes_it_whole_and_nothing_else`                         | Both layouts remove exactly the generated unit and preserve unrelated entries with required locks held              | Production eligibility, live writers and uncooperative clean                                                           |
 | `root_accounting`: `default_containment`                                                              | Five default declarations reject aliases encompassing home without losing safe roots                                | Name changes after selection                                                                                           |

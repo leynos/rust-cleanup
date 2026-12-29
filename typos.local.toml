@@ -64,6 +64,9 @@ ignore = [
   '\bhonor_labels\b',
   # Exact independently downloaded Actions metadata filename and digest.
   '(?m)^      "artifacts\.json": "580a0f427e3830194786ea95ecbcd4659e8911e1a469491f4743398cbffcfdbb",$',
+  # Exact GitHub event spellings are external API identifiers.
+  "(?m)^    types: \\[opened, synchronize, reopened, labeled\\]$",
+  "(?m)^    if: github\\.event\\.action != 'labeled' \\|\\| github\\.event\\.label\\.name == 'qualification:capability-only'$",
   # Exact reason emitted by Cargo in JSON build messages.
   '\bcompiler-artifact\b',
   # Cargo's own lock file name, quoted in the JSON contract cases.

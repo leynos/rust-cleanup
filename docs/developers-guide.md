@@ -1931,3 +1931,61 @@ environments exercise the intended host refusal while preserving the real
 locked-interpreter guard. The copied root supplies neither authenticated Git
 identity nor a native admission grant. The hosted success lane still runs the
 original command under its actual locked project environment.
+
+## Compiler-free managed qualification capability
+
+The installed-Cargo workflow has separate unmanaged and capability modes. The
+default remains the existing unmanaged17-case installed recovery. A PR label
+`qualification:capability-only`, or the equivalent dispatch mode after the
+workflow reaches main, explicitly selects the compiler-free probe. This mode
+skips toolchain provisioning and native execution on success, refusal and
+cancellation. It does not enable the cleaner or install a live service.
+
+The existing Cyclopts entry point adds `--phase capability` and
+`--phase publish-capability`. These require the locked Python3.14 project
+interpreter, the original hosted survey and a fresh ordinary ubuntu-24.04 VM.
+Public run, attempt, PR, job and executing-workflow API records must match the
+exact candidate before privileged commands. Credentials stay in the metadata
+step; every fixture command applies an explicit clean environment.
+
+The test-only helpers have deliberately narrow ownership and reuse rules:
+`managed_capability_identity` joins the selected workflow and job;
+`managed_capability_budget` reads actual disk, effective CPU and all memory
+ancestors; `managed_capability_commands` constructs only fixed bounded Cuprum
+commands; `managed_capability_fixture` owns a new private account's harmless
+sleep service and retirement observations; `managed_capability` composes those
+phases. `managed_capability_packet` owns only the separate version-one closed
+capability packet. These are not generic account/service ports or optional
+production cleaner dependencies. They reuse the installed survey, leased task,
+bounded capture, no-follow reads, immutable records and manifest helpers, plus
+the existing held-cgroup population classifier.
+
+Exclusive successful account creation precedes ownership. Collision or lost
+creation response refuses adoption. The controller stays outside the new
+manager and slice. Live original PID/start/UID/invocation observations and held
+pidfds/cgroup descriptors precede stopping. Actual original task exit,
+held-boundary emptiness, manager stop, persisted linger absence and a final
+recheck precede success. Unknown or replaced evidence fails the attempt.
+Recovery commands never convert a failed attempt into a successful receipt. The
+account/home is retained; cancellation may prevent export, and disposable VM
+destruction ends retention. No production user manager is touched.
+
+Capability publication uses `capability-publish/` and a separately named
+Actions artefact. The existing unmanaged23-member protocol is unchanged.
+Independent acceptance must join downloaded bytes and raw process/scope
+observations to independently fetched run/job metadata and committed workflow
+bytes, including both native steps being skipped. Synthetic fixtures and local
+primitive tests are not a hosted cgroup or service witness. This probe does not
+qualify managed native admission, custody/request correlation, scale, or the
+installed cleaner's systemd service. M1b and M2 remain separate gates.
+
+Qualification packet bookkeeping is shared through
+`installed_lane_evidence.begin_packet` and `finish_packet`. The former permits
+only the existing unmanaged and compiler-free namespace names, validates the
+private task and allocates a fresh destination. The latter writes the supplied
+bounded publication and existing manifest. Each consumer retains its own closed
+file catalogue and semantic acceptance; this is not a plug-in interface. The
+allocation/finalization extraction is an atomic refactor ahead of the
+capability implementation. `installed_stubs.change_field` changes only a fixed
+nested field in explicitly synthetic negative-control data. Its callers retain
+independent validators and positive controls.
