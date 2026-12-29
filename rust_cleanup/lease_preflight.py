@@ -5,14 +5,8 @@ refusal could write into a lease, then applies custody compatibility policy.
 """
 
 import enum
-import typing as typ
 
 from rust_cleanup.custody_policy import OfferKind, refuses_offer
-from rust_cleanup.custody_protocol import incompatible, marker_conflicts
-from rust_cleanup.lease_refusal import names_a_lease
-
-if typ.TYPE_CHECKING:
-    import collections.abc as cabc
 
 
 class PreflightFailure(enum.Enum):
@@ -23,9 +17,9 @@ class PreflightFailure(enum.Enum):
 
 
 def inspect_preflight(
-    environment: cabc.Mapping[str, str],
-    marker: int | None,
+    kind: OfferKind,
     *,
+    marker_collision: bool,
     strict: bool,
     fallback: bool,
 ) -> PreflightFailure | None:
@@ -36,10 +30,8 @@ def inspect_preflight(
     PreflightFailure | None
         The refusal decision, or None when launch preparation may proceed.
     """
-    if names_a_lease(marker, marker_conflicts(environment)):
+    if marker_collision:
         return PreflightFailure.MARKER_COLLISION
-    if refuses_offer(
-        OfferKind.ABSENT, strict=strict, fallback=fallback
-    ) or incompatible(environment, strict=strict):
+    if refuses_offer(kind, strict=strict, fallback=fallback):
         return PreflightFailure.INCOMPATIBLE
     return None

@@ -1,4 +1,8 @@
-"""Failed descriptor preparation preserves the caller's inheritance state."""
+"""Failed descriptor preparation preserves the caller's inheritance state.
+
+These rollback tests cover failed preparation before the complete custody
+lifecycle tests exercise retention through verified scope emptiness.
+"""
 
 import os
 import typing as typ

@@ -1,4 +1,8 @@
-"""Generated descriptor identity and partial lease unwind contracts."""
+"""Generated descriptor identity and partial lease unwind contracts.
+
+Generated descriptor offers complement the custody policy table and real
+launcher tests by checking inherited descriptor ownership across inputs.
+"""
 
 import os
 import tempfile

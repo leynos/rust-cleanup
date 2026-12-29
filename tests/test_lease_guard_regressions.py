@@ -1,4 +1,8 @@
-"""Guard unsafe fallback and refusal-marker inheritance on strict launches."""
+"""Guard unsafe fallback and refusal-marker inheritance on strict launches.
+
+These regressions protect refusal and ownership checks before the wider
+custody lifecycle tests exercise successful handoff.
+"""
 
 import os
 import socket

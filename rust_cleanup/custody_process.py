@@ -10,7 +10,7 @@ import socket
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.custody_diagnostics import record
+from rust_cleanup.custody_diagnostics import CustodyCategory, record
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 
 if typ.TYPE_CHECKING:
@@ -48,7 +48,7 @@ class CustodyProcess:
     fork: cabc.Callable[[], int] = os.fork
     setsid: cabc.Callable[[], None] = os.setsid
     descriptors: cabc.Callable[[], tuple[int, ...]] = _descriptors
-    report: cabc.Callable[[str], None] = record
+    report: cabc.Callable[[CustodyCategory], None] = record
 
 
 PROCESS = CustodyProcess()
