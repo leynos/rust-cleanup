@@ -812,3 +812,27 @@ scratch evidence. No owner decision is needed for these accepted-contract
 repairs. Agent launches remain suspended following the owner's warning;
 lead-owned CodeGraph MCP exploration and independent GitHub source challenges
 provide the available planning review path.
+
+Independent challenge
+[8181682047](https://github.com/leynos/rust-cleanup/pull/119#issuecomment-8181682047)
+accepts the narrower adapter seam. Required cases include duplicate accepted
+mount entries, conflicting types, malformed/empty/unmatched/unreadable tables,
+fresh results across acquisitions, lock disappearance between listing and stat,
+and propagation of other read failures. The two-argument guard remains valid.
+The pure mount-policy extraction belongs in a small feature module because the
+current guard is already 396 lines. A repository sweep found the shared parser
+but no equivalent profile-lock policy; the atime classifier has deliberately
+different ambiguity rules and must not replace this decision.
+
+The same challenge requires owned process-group identity before signalling,
+including an exited leader whose descendant holds a pipe. The proposed fixture
+rule retains the exclusive direct child unreaped until failure teardown, using
+a non-reaping exit observation in the polling harness. Its reserved process ID
+then prevents group-ID reuse through the signal. Successful communication may
+reap normally. A caller that already reaped the child grants no later group
+signal authority. Bound both communicate and direct-child wait, preserve
+teardown failure rather than claiming retirement, and test timeout after the
+group signal. This assumes the harness is the only child waiter and its
+compiler fixtures do not deliberately escape their session. It does not prove
+arbitrary descendant retirement. Confirm this ownership refinement separately
+before editing fixture teardown; the independent mount-policy work is eligible.
