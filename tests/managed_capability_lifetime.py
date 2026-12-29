@@ -8,6 +8,7 @@ after uncertain creation. It owns no native admission or production service.
 import asyncio
 import contextlib
 import dataclasses
+import sys
 import typing as typ
 from pathlib import Path
 
@@ -103,8 +104,14 @@ def _retire(commands: Commands, receipt: dict, held: Held) -> None:
     }
 
 
-def _recover(commands: Commands, receipt: dict) -> None:
-    """Attempt every still-owned stop without converting failure to qualification."""
+def _recover(
+    commands: Commands, receipt: dict, *, original: BaseException | None = None
+) -> None:
+    """Attempt every owned stop, deferring unexpected errors and interruptions.
+
+    For example, a broken adapter still permits the remaining owned stops.
+    An interruption already in flight retains priority over recovery errors.
+    """
     actions = (
         [lambda: commands.unit("stop"), lambda: commands.unit("stop-slice")]
         if receipt.get("service_start_attempted")
@@ -115,19 +122,28 @@ def _recover(commands: Commands, receipt: dict) -> None:
         lambda: commands.linger(enabled=False),
     ]
     receipt["recovery"] = []
-    interrupted: BaseException | None = None
+    interrupted = (
+        original
+        if isinstance(original, (KeyboardInterrupt, asyncio.CancelledError))
+        else None
+    )
+    unexpected: Exception | None = None
     for action in actions:
         try:
             action()
             receipt["recovery"].append("command-returned")
         except (KeyboardInterrupt, asyncio.CancelledError) as error:
             receipt["recovery"].append(type(error).__name__)
-            if interrupted is None:
-                interrupted = error
+            interrupted = interrupted or error
         except (OSError, ValueError, RuntimeError) as error:
             receipt["recovery"].append(type(error).__name__)
+        except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] - deferred.
+            receipt["recovery"].append(type(error).__name__)
+            unexpected = unexpected or error
     if interrupted is not None:
         raise interrupted
+    if unexpected is not None:
+        raise unexpected
 
 
 def execute(commands: Commands, receipt: dict) -> None:
@@ -154,4 +170,4 @@ def execute(commands: Commands, receipt: dict) -> None:
             completed = True
     finally:
         if not completed:
-            _recover(commands, receipt)
+            _recover(commands, receipt, original=sys.exception())

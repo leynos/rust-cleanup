@@ -16,6 +16,7 @@ import stat
 import typing as typ
 from pathlib import Path
 
+import managed_capability_identity as identity
 import managed_capability_precreation as precreation
 from installed_contract import require
 from installed_lane_results import small
@@ -87,6 +88,7 @@ def _account(commands: Commands) -> dict:
         all(copied["directory"][key] == value for key, value in home.items()),
         "changed copied home identity",
     )
+    identity.marker_record(copied, account.pw_uid, account.pw_gid)
     home["skeleton"] = copied
     require(commands.source_binding is not None, "missing fixture source binding")
     precreation.recheck(commands.root, typ.cast("dict", commands.source_binding))

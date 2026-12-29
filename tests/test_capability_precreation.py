@@ -150,7 +150,11 @@ def source_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, 
         Real source directory and bound metadata. Only the later hosted lane
         witnesses actual Git selection and privileged account creation.
     """
-    _home(tmp_path / precreation.SKELETON)
+    home = _home(tmp_path / precreation.SKELETON)
+    for directory in home.parents:
+        if directory == tmp_path:
+            break
+        directory.chmod(0o755)
     git = mock.Mock(
         return_value=types.SimpleNamespace(stdout=precreation.CONTENT.decode())
     )
@@ -353,3 +357,19 @@ def test_owned_audit_inputs_refuse_unknown_effects_and_retain_facts(
         assert result["hooks"][precreation.HOOKS[0]] == "empty", (
             "the real empty hook directory was not read"
         )
+
+
+@pytest.mark.parametrize("component", [".", "tests", "tests/fixtures"])
+def test_unsafe_source_component_refuses_before_copy(
+    source_home: tuple[Path, dict],
+    component: str,
+) -> None:
+    """A writable intermediate directory cannot hide behind a safe final marker."""
+    root, bound = source_home
+    directory = root / component
+    directory.chmod(0o777)
+    with pytest.raises(ValueError, match="unsafe fixture directory"):
+        precreation.recheck(root, bound)
+    assert (
+        root / precreation.SKELETON / precreation.MARKER
+    ).read_bytes() == precreation.CONTENT, "source refusal changed the owned marker"

@@ -85,15 +85,22 @@ def marker(
     opened: list[int] = []
     try:
         directory = _directory(checkout if checkout is not None else path, opened)
+        boundary = len(opened) - 1
         if checkout is not None:
             require(path == checkout / SKELETON, "unexpected skeleton suffix")
             directory = anchored.open_below(directory, SKELETON, opened)
+        # Prefixes above the explicit boundary belong to the admitted VM;
+        # checkout-relative components must each satisfy the source policy.
+        for descriptor in opened[boundary:]:
+            info = stat_record(os.fstat(descriptor))
+            require(
+                info["uid"] == uid and not info["mode"] & 0o022,
+                "unsafe fixture directory",
+            )
+            require(
+                not os.listxattr(descriptor), "unknown fixture directory attributes"
+            )
         before = stat_record(os.fstat(directory))
-        require(
-            before["uid"] == uid and not before["mode"] & 0o022,
-            "unsafe fixture directory",
-        )
-        require(not os.listxattr(directory), "unknown fixture directory attributes")
         with os.scandir(directory) as entries:
             members = [item.name for item in itertools.islice(entries, 2)]
         require(members == [MARKER], "unexpected fixture home members")
