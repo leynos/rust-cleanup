@@ -1311,3 +1311,44 @@ actual evidence and alternatives before making that change. Continue eligible
 independent work. Preserve the twenty-module and 5,600-net-Python-line limits,
 each file below 400 lines, finite evidence leases and rollback through forward
 commits. M1a, M1b/M2 and later physical acceptance remain open.
+
+### M1a.6 diagnostic evidence and privacy resolution
+
+Source challenge
+[8182943743](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8182943743)
+requires explicit evidence, privacy, failure and end-to-end boundaries. The
+chosen evidence channel is the public Actions job log, retrieved independently
+with exact run/job metadata. The failed packet continues to retain only the
+exception type and cannot become acceptable to the positive verifier. No new
+positive or failed-result wire field is introduced.
+
+Raw attribute names are untrusted and may be private. Replace the original
+raw-name proposal with a closed public vocabulary: the exact standard labels
+`system.posix_acl_access`, `system.posix_acl_default`, `security.selinux`,
+`security.capability`, `security.SMACK64`, `system.nfs4_acl`, and
+`system.richacl`. Report at most four sorted complete recognized labels, a
+count of omitted recognized labels and a count of redacted other names. Never
+print unknown names, prefixes or values. Long, undecodable and disruptive names
+remain redacted counts. No reported label is truncated. The diagnostic is ASCII
+JSON bounded to 512 encoded bytes, with a fixed unavailable fallback. These are
+diagnostic labels, never accepted attributes.
+
+Use the result of the existing single listxattr call for both refusal and
+formatting. Listing failure remains an error. Ordinary formatting failure or an
+oversized diagnostic retains ValueError and the original refusal prefix.
+Interruption still propagates and grants no ownership. Test native owned
+attributes on directory, marker and intermediate source components, listing and
+formatting faults, empty and non-empty cases, many recognized labels and
+long/unusual unknown names. Check encoded bounds, redaction, ordering, omitted
+counts, one lookup, descriptor closure and unchanged positive observations.
+Exercise actual Cyclopts error output through a trapped fixture composition;
+its limits must be explicit. The next fresh hosted CLI/publication path remains
+the mandatory physical witness, not replaced by the local trap. Failed packets
+must still fail verification.
+
+The extra failure, redaction and CLI controls justify increasing this slice's
+net-Python ceiling from 5,600 to 5,700 lines. This is a bounded qualification
+refinement under standing plan-revision authorization, not new product scope.
+The twenty-module and 400-line-per-file limits stay in force. Reuse the
+existing failed-start/recovery test module for these controls. All previous
+safety decisions and the independent physical-acceptance boundary remain.
