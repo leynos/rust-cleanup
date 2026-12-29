@@ -839,3 +839,48 @@ group signal. This assumes the harness is the only child waiter and its
 compiler fixtures do not deliberately escape their session. It does not prove
 arbitrary descendant retirement. Confirm this ownership refinement separately
 before editing fixture teardown; the independent mount-policy work is eligible.
+
+The mount-policy checkpoint passes the ordered local gates at `98198319`: 2,750
+tests, 682 optional skips and six snapshots under CPython 3.14; no new staged
+CodeScene findings. The actual predecessor policy agrees on 1,530 bounded
+inputs. The initial focused diagnostic run used Python 3.15; it is superseded
+by the full baseline run, not passed off as baseline qualification. New tests
+first failed in ten cases and passed the permission-error control; source
+freshness and missing-name handling now pass. No new Cargo witness has run and
+the complete review-repair milestone remains open.
+
+Source challenge
+[8181807952](https://github.com/leynos/rust-cleanup/pull/119#issuecomment-8181807952)
+adds automatic-reaping and Popen interrupt controls. The
+[CPython 3.14 subprocess implementation](https://github.com/python/cpython/blob/3.14/Lib/subprocess.py)
+confirms that `communicate()` and `wait()` can reap after KeyboardInterrupt,
+and `kill()` first polls. Therefore the new fixture-only process helper must
+refuse a late group signal after either operation loses the original child.
+Preserve both the original failure and any teardown failure in an exception
+group. Do not infer whole-group retirement from a successful signal or child
+wait alone.
+
+Before launching a fixture, require Python's default SIGCHLD disposition and
+explicitly reinstall it in that process to clear automatic-reaping flags. The
+harness remains the sole waiter and signal-disposition writer. Validate that
+disposition and a non-reaping own-child observation immediately before a group
+signal; any unavailable, foreign or reaped identity refuses. Keep the leader
+unreaped while polling and while awaiting its exit before a snapshot. After
+signalling, bound communication and direct-child wait separately. Close only
+the owned pipe endpoints when communication cannot finish, retain the fixture
+tree and report failure. A successful ordinary completion grants no later group
+signal. These assumptions apply only to controlled witness processes, not the
+product cleaner or arbitrary escaped descendants.
+
+A repository sweep found no existing equivalent of this witness-specific
+non-reaping group-stop helper. The existing support file is 400 lines, so move
+that I/O boundary into `cargo_witness_process.py`; keep its callers fixed to
+owned Cargo fixtures. Add trapped tests first, then real harmless child/group
+controls inside an independently bounded Python process. Include live and
+exited-unreaped leaders, an already-reaped leader with a signal trap, automatic
+or competing reaping, real communicate interruption with inherited stdout,
+group-signal errors and a post-signal communication timeout. Every control
+reports direct-child reaping and any unresolved descendant limit. This is
+fixture robustness, not a general supervisor or additional cleaner. The
+signal-sender regression also needs an independent worker deadline; a future
+timeout cannot make executor shutdown bounded by itself.
