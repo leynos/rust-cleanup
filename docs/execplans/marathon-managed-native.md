@@ -1443,3 +1443,32 @@ deriving a future regression oracle from the implementation.
 
 Revision 2026-12-29: make the line-count comparison base and excluded earlier
 bookkeeping explicit, and retain the source assessment's physical limitations.
+
+### Required deactivation at the active parent head
+
+Source assessment 8185128233 verifies the refusal on successor 3bd70e96 but
+identifies a still-active route on this parent f8939a6b: its capability label
+and manual branch dispatch can select the old driver. The successor cannot
+disable another revision. Before any real Podman pilot, adopt the already
+implemented and tested refusal from successor commit 36f662bb at this earliest
+applicable parent. Do not rewrite historical commits or claim they are disabled.
+
+This is a bounded deactivation required by the owner's explicit Podman
+instruction, not further capability functionality. Adopt only the workflow
+refusal, real task-admission refusal and focused controls. Reuse the existing
+recovery test file, keeping the twenty-new-module limit. The source-slice
+ceiling from 9d2a2f22 is revised to 5,800 net lines solely for this
+deactivation; record the measured result and the separate joined-checkpoint
+total. No other implementation may consume that allowance. Parent source
+diagnostics remain unchanged, and no historical failed packet becomes accepted.
+
+Commit this plan checkpoint, reproduce the route controls failing before
+adoption and passing afterwards, run all local baseline gates and negative
+controls, then publish a checkpoint and independently inspect the active head.
+Keep this parent draft. Forward-integrate the fix into the successor and remove
+its now-duplicated controls there before further pilot work. Actual hosted
+negative run 52518041034 proves refusal only at 3bd70e96, not at this parent.
+
+Revision 2026-12-29: adopt the review's active-parent route finding and scope a
+minimal deactivation backport under the owner's Podman direction. Historical
+revision access remains distinct from current branch selection.
