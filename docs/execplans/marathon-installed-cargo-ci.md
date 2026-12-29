@@ -32,6 +32,18 @@ ground; it supplies no Buildlimits or lease-owner-loss claim.
 - [x] M1t. Make stages and clocks explicit at379c062, gated treec05021e0.
 - [x] M2 M1t repeat. Independently verify379c062 run52402176415 and its23-member
   packet; the full pins and limits are recorded below.
+- [x] M1u. Extract neutral installed foundations; gates pass at tree
+  `46f0bbeccbde79c59384f9f221b8d713ce7f5787`:4,059 tests,810 skips and twelve
+  snapshots. Publish `ea886861437ca43a6c0990bbb855999431fb2bb4` and verify its
+  native run52411240939.
+- [x] M1u coverage-interpreter repair. Gates pass at tree
+  `91e3f51fa650d63823f431d2a25d9b5d94b5f50b`; publish functional candidate
+  `2f60caebde380f326e75aa85849530043a042e2d`.
+- [x] M2 repaired repeat. Verify CI52413650869, Act52413650839 and native
+  run52413650852, job162131616562, with703 exact committed inputs and the
+  complete23-member downloaded packet.
+- [x] Retain that exact functional candidate in the durable neutral-boundary
+  receipt at metadata commit `e41c437f5d4b6175a84e6399e5fc54b80aece420`.
 - [ ] Reconcile receipts, current assessments, formal review and stack handoff.
 
 The owner authorizes implementation and normal-policy PR delivery without
@@ -836,3 +848,12 @@ handoff remain the normal delivery lifecycle; none is bypassed or marked
 complete by this documentation checkpoint. Seek a whole-plan implementation
 verdict after publishing this reconciliation, and keep draft until its required
 assessments and saved rows clear.
+
+Saved Developer Documentation row8159521593 at00:24UTC correctly requires the
+progress checklist to reflect M1u, its coverage repair and current M2 results.
+The checklist above now records those completed implementation milestones and
+the durable receipt separately. The historical narrative retains its original
+execution order; its later result addenda supersede earlier pending wording.
+Only current assessments, formal review and final handoff remain open in the
+combined delivery-lifecycle checkbox. No review or readiness requirement is
+waived, and no new native claim is assigned to a later metadata commit.
