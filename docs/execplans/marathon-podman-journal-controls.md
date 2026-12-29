@@ -93,7 +93,7 @@ standing owner authorization.
 ## Progress
 
 - [x] 2026-12-29: reconcile parent source verdict and create isolated worktree.
-- [ ] EP-J1: publish plan and reconcile challenge.
+- [x] 2026-12-29: EP-J1 checkpoints and challenge 8189567204 reconciled.
 - [ ] EP-J2: implement, seed defects, verify and publish qualified controls.
 
 ## Risks
@@ -147,3 +147,25 @@ helper bytes before gates. The seventy-line test ceiling remains sufficient.
 
 Revision 2026-12-29: adopt all four challenge requirements and make successful
 preconditions, same-controller authority and distinct failure paths explicit.
+
+The expanded focused suite passes 38 cases against the unchanged journal. Own
+changes are 51 net test lines across the two existing modules, within 70; no
+product, helper, configuration or new module changes exist. Five actual seeded
+controls separately omit confirmation revocation for next-file and
+next-directory sync failure, bypass history parsing, bypass only the closed
+retirement contract, and move the lease check before valid history. Each
+produces one intended failure, with passing positives before and after and
+exact helper restoration. Their assertions show retained old authority,
+unvalidated controller entry, and actual failure to refuse expired admission.
+No failed control is credited as crash durability or a container witness. The
+receipts are retained in leased
+guard-review-dec29/podman-journal-extra-controls. Full local gates and source
+completeness assessment remain pending.
+
+All seven local gates pass on Python 3.14.10: 4,412 tests, 810 optional skips
+and 13 snapshots, plus formatting, typechecking, lint, dependency audit,
+Markdown/spelling and Nixie. CodeScene has no introduced finding. Product and
+journal/serializer helper bytes match the exact predecessor. The source
+milestone is implemented; published-candidate completeness, current-head CI and
+ordinary review remain pending. The actual pilot and root durability
+integration requirements remain with PR147.

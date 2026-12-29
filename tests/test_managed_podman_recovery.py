@@ -27,6 +27,8 @@ if typ.TYPE_CHECKING:
         ("intent", "directory", CleanupError),
         ("retired", "file", OSError),
         ("retired", "directory", CleanupError),
+        ("retired-again", "file", OSError),
+        ("retired-again", "directory", CleanupError),
     ],
 )
 def test_failed_record_sync_never_returns_admission_authority(
@@ -37,67 +39,100 @@ def test_failed_record_sync_never_returns_admission_authority(
 ) -> None:
     """Actual owned metadata writes cannot skip file or containing-directory sync."""
     kind, phase, failure = case
+    record_kind = kind.removesuffix("-again")
     with journal.controller(task, _now) as owned:
-        if kind == "retired":
+        if record_kind == "retired":
             owned.begin(intent)
             owned.created(TOKEN, OBJECT)
-    actual = os.fsync
+        if kind.endswith("-again"):
+            owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+            assert not owned.pending(), "the first confirmation was not established"
+        actual = os.fsync
 
-    def sync(descriptor: int) -> None:
-        """Fail only this attempt's selected real descriptor before durability.
+        def sync(descriptor: int) -> None:
+            """Fail only this attempt's selected real descriptor before durability.
 
-        Raises
-        ------
-        OSError
-            At the injected file or directory synchronization point.
-        """
-        path = task / TOKEN
-        selected = (
-            [item for item in path.iterdir() if item.name.startswith(kind)]
-            if phase == "file"
-            else [path]
-        )
-        opened = os.fstat(descriptor)
-        if any(
-            (opened.st_dev, opened.st_ino) == (item.stat().st_dev, item.stat().st_ino)
-            for item in selected
-        ):
-            message = "injected record sync failure"
-            raise OSError(message)
-        actual(descriptor)
+            Raises
+            ------
+            OSError
+                At the injected file or directory synchronization point.
+            """
+            path = task / TOKEN
+            selected = (
+                [item for item in path.iterdir() if item.name.startswith(record_kind)]
+                if phase == "file"
+                else [path]
+            )
+            opened = os.fstat(descriptor)
+            if any(
+                (opened.st_dev, opened.st_ino)
+                == (item.stat().st_dev, item.stat().st_ino)
+                for item in selected
+            ):
+                message = "injected record sync failure"
+                raise OSError(message)
+            actual(descriptor)
 
-    monkeypatch.setattr(os, "fsync", sync)
-    with journal.controller(task, _now, recovery=kind == "retired") as owned:
+        monkeypatch.setattr(os, "fsync", sync)
         action = (
             functools.partial(owned.begin, intent)
-            if kind == "intent"
+            if record_kind == "intent"
             else functools.partial(
                 owned.retired, TOKEN, OBJECT, absent=True, quiescent=True
             )
         )
         with pytest.raises(failure, match="injected record sync"):
             action()
+        if kind.endswith("-again"):
+            assert owned.pending() == (TOKEN,), "failed sync retained old authority"
+            with pytest.raises(ValueError, match="unresolved"):
+                owned.begin(_another(intent))
+            assert not (task / ("f" * 32)).exists(), "failed sync published new intent"
     with (
         journal.controller(task, _now) as owned,
         pytest.raises(ValueError, match="unresolved"),
     ):
         owned.begin(_another(intent))
     monkeypatch.setattr(os, "fsync", actual)
-    if kind == "retired":
+    if record_kind == "retired":
         with journal.controller(task, _now) as owned:
             assert owned.pending() == (TOKEN,), "sync retry restored authority"
             owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
             assert not owned.pending(), "fresh confirmation did not retire the attempt"
 
 
-def test_clock_expiry_while_held_refuses_new_work(task: Path, intent: dict) -> None:
-    """A held controller cannot spend an old admission margin indefinitely."""
+@pytest.mark.parametrize("when", ["before", "history"])
+def test_clock_expiry_while_held_refuses_new_work(
+    task: Path, intent: dict, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    """Lease expiry after valid history cannot reuse an earlier admission clock."""
     instant = [NOW]
     with journal.controller(task, lambda: instant[0]) as owned:
-        instant[0] += dt.timedelta(days=3)
+        owned.begin(intent)
+        owned.created(TOKEN, OBJECT)
+        owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+        assert not owned.pending(), "the history was not valid and resolved"
+        if when == "history":
+            history = owned.pending
+
+            def delayed_history() -> tuple[str, ...]:
+                """Return valid history after advancing the deterministic clock.
+
+                Returns
+                -------
+                tuple
+                    The real history, before the admission clock is re-read.
+                """
+                result = history()
+                instant[0] += dt.timedelta(days=3)
+                return result
+
+            monkeypatch.setattr(owned, "pending", delayed_history)
+        else:
+            instant[0] += dt.timedelta(days=3)
         with pytest.raises(ValueError, match="expired"):
-            owned.begin(intent)
-        assert not (task / TOKEN).exists(), "expired admission published an intent"
+            owned.begin(_another(intent))
+        assert not (task / ("f" * 32)).exists(), "expired admission published an intent"
 
 
 def test_cached_failed_writeback_cannot_confirm_a_restarted_controller(
