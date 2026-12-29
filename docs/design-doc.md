@@ -1212,8 +1212,11 @@ writes through its upper directory, where the two sides lock different inodes.
 Both are limits.
 
 The mount table is asked when a group is listed again, not between that and its
-unlinks. The remover asks again for the locks, links, other devices, and marks,
-but a bind mount of the same file system made in between is not seen.
+unlinks. The remover rechecks locks, links, other devices and target markers
+above the group roots. Inside those roots it uses the earlier member listing: a
+`.rustc_info.json` added after revalidation is not rediscovered, so listed
+files may still be removed while the new marker remains. A bind mount of the
+same file system made in between is not seen.
 
 The locks are asked again before the group and before each link group of its
 fingerprint. A loss still visible then keeps what has not gone, the fingerprint

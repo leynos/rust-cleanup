@@ -5,9 +5,11 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE (2026-12-26; `EP-M4` accepted at `d54ac01`, with the follow-up
-`21a7e64` and the review fixes of 2026-12-27). Approved at `894fc5d`, with
-conditions; Q1 to Q3 are answered in the Decision log.
+Status: IN PROGRESS (2026-12-29; exact integrated requalification). Historical
+`EP-M4` acceptance was at `d54ac01`, with follow-up `21a7e64` and the review
+fixes of 2026-12-27. The plan was approved at `894fc5d`, with conditions; Q1 to
+Q3 are answered in the Decision log. Preserve those historical subjects while
+qualifying the current predecessor and remover together.
 
 Branch: `roadmap-3-1-1`, a layer of a stack. It was cut from `126efc9`, the
 head of `roadmap-2-1-2-m4-r2`, which holds the inventory, configuration, and
@@ -1090,3 +1092,44 @@ preserved the same containers and writer sequence. These comparisons cover the
 fixture logic only. The 78 focused guard and release tests also passed before
 and after extraction, including real locks and interruptions. The comparison
 did not invoke Cargo or extend the exclusion claim.
+
+### Adopt the qualified relisting predecessor for EP-M4
+
+The current PR120 head is ad6eda45b24f4dbc266e0c6666dba9d1b0b3dec8. It carries
+the actual qualified guard predecessor and the reviewed unsupported-fingerprint
+child atime repair. Its source assessment 8189581459 finds no implementation
+failure in the scoped repair. Seven integrated local gates pass on Python
+3.14.10: 2,920 tests, 697 optional skips and six snapshots. Exact-head CI
+52550779370, Act 52550779403, mount 52550779472 and native 52550779397 pass.
+The native 1.96.0/1.97.1/1.98.1/1.99.1 rows pass 121 cases each; 1.100.1 passes
+133 with two documented skips; 1.94.1 supplies one negative. Stable drift was
+skipped on this PR event. None of these results is installed-wheel or managed
+concurrency acceptance.
+
+Before the forward merge, reconcile the remaining inline finding 5069754790:
+barred_above rechecks target markers above group roots, while member_reason
+uses the listing made during revalidation inside the roots. The design now
+states that exact limit, including a new internal .rustc_info.json remaining
+while listed files may go. This is a truthful documentation correction, not a
+new marker scan or relaxation of participating-writer protection. Product
+removal, fixed planning, output-before-fingerprint order and A3 rules stay
+unchanged. No live agent tree is used as a test fixture.
+
+Forward-merge the exact current relisting tip once after the plan challenge.
+Retain all newer mount/process ownership and relisting fixes; preserve both
+histories in any documentation conflicts. Check that a refused provisional
+listing cannot reach removal through the normal revalidation result. Run all
+local gates, directed relevant controls and the pinned actual-Cargo witness
+workflow on the integrated head before whole-master completeness assessment. Do
+not transfer older native identities or mark current qualification complete
+from the historical checkbox. Upper branches wait for this layer to stabilize.
+
+Own pre-integration changes are bounded to this plan and 80 non-plan prose
+lines in the existing design document. ExecPlans are excluded. No new source
+helper, API, dependency, safety policy or implementation module is planned
+here. Any actual integration defect requires its own bounded repair checkpoint
+before implementation. The full source and native qualification, remaining
+review threads and whole-plan verdict remain open.
+
+Revision 2026-12-29: qualify the current predecessor/remover together, preserve
+historical acceptance and correct the marker-check claim before integration.
