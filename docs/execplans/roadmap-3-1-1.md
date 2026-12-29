@@ -215,7 +215,7 @@ Starvation:
 
 The existing `FileLockProbe` briefly takes `LOCK_EX` on `.cargo-lock`. It opens
 its own file description, so under the guard it would report the profile held
-by ourselves: **revalidation under the guard must not call it.** Elsewhere its
+by the guard: **revalidation under the guard must not call it.** Elsewhere its
 momentary lock can make the guard answer `busy`, which only keeps a group. The
 whole-target stage and the artefact stage run one after the other in a sweep,
 and the invocation lock or, across lock paths, the non-blocking locks keep two
