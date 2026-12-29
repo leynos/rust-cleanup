@@ -927,3 +927,49 @@ acquisition, second listing and confined removal remain separate review slices.
 
 Revision 2026-12-29: adopt the qualified current guard tip bottom-up and retain
 exact-subject evidence boundaries before fresh EP-M3 verification.
+
+### Investigate judged directory access-time mutation in EP-M3
+
+The integrated restack passed formatting, types and lint. Its first full test
+process was interrupted with status 143 and no result; that is not a pass. The
+unchanged retry completed with 2,915 passes, 697 optional skips,six snapshots
+and one failure: per-unit-directory-gone in the differential fingerprint test.
+Preserve both logs. The merge resolution is retained in leased recovery before
+aborting the uncommitted merge so this repair plan can be committed first.
+
+The concrete hypothesis is that _members_below records a fingerprint child that
+is a directory, then enumerates it. That enumeration can advance the very
+access time used by amendment A2. The next listing can therefore give
+revalidation-changed before the unwitnessed-kind veto. The test currently
+expects only the latter veto. Do not simply widen its accepted reasons or
+suppress the test. First establish a directed enumeration trap and an actual
+metadata witness; source inspection alone does not certify native atime modes.
+
+Fingerprint child directories are always unsupported partial candidates. If the
+hypothesis holds, record the child but do not descend into it: the existing
+unit-kind veto must preserve the complete group. Derive fingerprint roots from
+the existing layout/group-shape helper, preserving both grammars; never infer
+identity by joining hashes across them. All other group members must retain the
+existing held-handle traversal, device/link checks and complete manifest
+behaviour. Do not open unsupported children merely to determine that they are
+unsupported.
+
+Constrain a justified fix to the existing relisting module and differential
+test: at most 30 net production lines and 50 net test lines, no new module or
+abstraction. Challenge the hypothesis, precedence, traversal completeness and
+non-vacuity before implementation. If falsified, retain the evidence and
+reassess rather than implementing the predicted fix. Restore the exact current
+guard predecessor once the bounded repair is qualified. The production safety
+invariants and whole-target semantics do not change.
+
+Revision 2026-12-29: record the actual failed integrated gate and a falsifiable
+atime hypothesis before any repair; no CI or acceptance is claimed from an
+interrupted test run.
+
+The actual owned-filesystem hypothesis witness confirms that as_listed advances
+the fingerprint child's directory atime in both layouts. The legacy verdict is
+unwitnessed-kind; per-unit gives revalidation-changed in the recorded run.
+Unowned contents remain intact. This demonstrates a real observation mutation,
+not a universal mount qualification. Preserve the exact before/after
+nanoseconds and teardown receipt in
+guard-review-dec29/pr120-atime-hypothesis.json.
