@@ -1332,14 +1332,22 @@ workers, reap their fixed orphan explicitly, and use original pidfds for final
 fixture recovery. They are separate from real Cargo and from
 Buildlimits-managed concurrent acceptance.
 
+The unlocked-build gate in `held_process` retains each session leader until the
+single group stop. Its private reader drains the merged stream while the gate
+is held and retains at most 4096 bytes. Nested clean and build commands reuse
+the crate launch environment, check the existing signal disposition, and refuse
+truncated output. Each owns a separate group. A successful exit and a closed
+pipe cannot establish descendant retirement. The isolated driver checks a
+nested descendant that closes its pipe before teardown.
+
 The waiting-build caller owns teardown from process creation through lock
 release and communication. Its private `cargo_witness_waiting_cases` adapter
 reuses the existing group driver while substituting only launch/observation
-ports. This is confined to the waiting-case failure histories, rather than a
-new process supervisor. Its real harmless pipe holders must be killed and the
-leader reaped before the driver's separate original-pidfd fallback runs. A
-missing retirement receipt fails the witness; outer worker reaping alone proves
-no nested retirement. Real Cargo remains a separate hosted witness.
+ports. The same driver also exercises the nested command. Its real harmless
+pipe holders must be killed and the leader reaped before the driver's separate
+original-pidfd fallback runs. A missing retirement receipt fails the witness;
+outer worker reaping alone proves no nested retirement. Real Cargo remains a
+separate hosted witness.
 
 The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
 the outer multiprocessing deadline, pipe ownership and direct-child reaping. A

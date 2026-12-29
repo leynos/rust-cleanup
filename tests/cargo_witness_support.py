@@ -1,9 +1,4 @@
-"""Run real Cargo against tiny crates while chosen profile locks are held.
-
-The witness modules use this to show which lock files exclude which commands.
-Nothing here downloads anything: toolchains are installed beforehand, and the
-probe crate has no dependencies.
-"""
+"""Run installed Cargo against dependency-free probes under profile locks."""
 
 import contextlib
 import dataclasses
@@ -224,15 +219,23 @@ class Crate:
     def start(self, arguments: cabc.Sequence[str]) -> subprocess.Popen[bytes]:
         """Start one offline Cargo command with a minimal environment.
 
-        The target and build directories are always given, so that a user's
-        Cargo configuration cannot move them. ``build.target`` cannot be
-        overridden that way; :meth:`finish` detects it. Cargo leads its own
-        session, so that it and its compilers can be stopped together.
+        Returns
+        -------
+        subprocess.Popen[bytes]
+            The session leader with its output streams joined.
+        """
+        prepare()
+        return self._launch([*arguments, "--offline"], self.path)
+
+    def _launch(
+        self, arguments: cabc.Sequence[str], cwd: Path
+    ) -> subprocess.Popen[bytes]:
+        """Fix both build directories. The caller establishes signal policy.
 
         Returns
         -------
         subprocess.Popen[bytes]
-            The process, its two streams joined.
+            The session leader.
         """
         kept = ("PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR")
         environment = {key: os.environ[key] for key in kept if key in os.environ}
@@ -246,10 +249,9 @@ class Crate:
             "CARGO_TERM_COLOR": "never",
             "CARGO_BUILD_JOBS": "1",
         }
-        prepare()
         return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - resolved cargo, no shell.
-            [str(self.toolchain.cargo), *arguments, "--offline"],
-            cwd=self.path,
+            [str(self.toolchain.cargo), *arguments],
+            cwd=cwd,
             env=environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

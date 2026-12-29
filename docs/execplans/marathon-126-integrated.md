@@ -133,11 +133,10 @@ host account/service fixtures.
 
 - [x] Preserve original stopped branch and create isolated auxiliary worktree.
 - [x] EP-A1: reconcile source/plan challenge and qualified prerequisite.
-- [ ] EP-A2: integrate and implement the conservative repair.
+- [x] EP-A2: integrate and implement the conservative repair.
 - [ ] EP-A3: qualify all own deliverables, publish and reconcile review.
 
-No implementation, native run, deletion, engine or host fixture is claimed by
-this planning checkpoint. Current PR123 qualification remains a prerequisite.
+The initial planning checkpoint has been superseded by the receipts below.
 
 ## Reconcile source challenge 8195007827
 
@@ -305,3 +304,24 @@ Aggregate multiple errors without losing the primary. An incomplete reader or
 lost original authority fails qualification. Exercise simultaneous body, stop
 and reader failures. This correction supersedes nested calls through
 Crate.finish and leaves unrelated callers unchanged.
+
+## EP-A2W source receipt and EP-A3 local gates
+
+The seven inert gate cases failed against the inherited harness. The corrected
+caller retains the leader through waitid status observation and a single group
+stop. The original driver also verifies a descendant that closes its output
+descriptors. The nested command path checks the existing default disposition
+and shares Crate launch internals. All seven argument shapes are checked
+independently. The target-dir expectation was corrected to retain its joined
+options. A real flood runs on both sides of release. The witness correction
+uses 313 net test lines, within 320.
+
+Three cycles per fault in witness126-1ty1ex3a/receipt.json each passed
+beforehand and after restoration. Premature poll, omitted stop, duplicate stop,
+accepting nonzero status, lost primary, lost reader error and nested signal
+reset failed 7, 9, 9, 2, 2, 1 and 1 inert cases respectively. CodeScene
+reported no new findings after simplifying reader ownership. The integrated
+Python 3.14.10 gate passed 3227 tests with 757 skips and six snapshots.
+Formatting, types, lint, audit, Markdown and Nixie passed. The project itself
+is unavailable on PyPI for audit. Hosted Cargo and whole delivery review remain
+necessary. No host acceptance fixture ran.
