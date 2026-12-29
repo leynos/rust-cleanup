@@ -198,12 +198,26 @@ fallback decision would not establish the traversal being measured.
 
 ## Outcomes and retrospective
 
-The source controls pass83 cases, including actual guarded fixture removals,
-quiet comparisons, independent placement oracles and bounded process lifetime
-controls. Three individually planted source defects fail their named tests and
-are restored exactly. Full gates and current reviews remain open. This is not
-native or integrated producer qualification; carry stable upstream changes
-bottom up when their review findings settle.
+M1d source `3839a26cc003ea0d90d7cc3d049fb60bc6088c3f` passed its83 focused
+cases and all eight local gates at tree
+`9f1ead6ba1c540e3e87bd3614fdae6d90da05d3e`:4,011 tests,810 explicit skips and
+eleven snapshots. The later independent review identified three genuine
+correspondence gaps; the original receipt remains an immutable historical
+boundary rather than qualification of the repair.
+
+M1e source `2a754b17d8d5866d3409f8f58612ceaf5858b2a3` fixes whole ancestry,
+confined signed raw deltas and per-directory event histories. Four regressions
+fail before repair;89 focused cases and eight specific-red restored mutants
+qualify the repaired oracle. All eight local gates pass at tree
+`d7bfec49e1df05bc9b4d573d35edc1b55a129aa5`:4,017 tests,810 explicit skips and
+eleven snapshots. CI52420131890 and Act52420131885 pass. The current structured
+receipt retains53 actual reports, including six complete normal rows, with the
+source and evidence bounds stated explicitly.
+
+Current assessments, formal review and stack handoff remain pending delivery
+work. Neither boundary establishes native Cargo, managed admission, scale,
+cost, systemd or rollout qualification. Carry stable upstream changes bottom up
+when their review findings settle; the wider4.2.2 roadmap task remains open.
 
 ## Revision 2: explicit nested scopes and falsifiable correspondence
 
@@ -542,3 +556,9 @@ clear. Source/build/workflow bytes match the gated tree before this receipt
 update. Renew documentation gates and CodeScene, publish the M1e milestone,
 then renew hosted CI, affected assessments and saved pre-merge rows. The wider
 native, cost and many-agent programme remains open.
+
+The saved Developer Documentation row8164132182 still references the earlier
+3839 Outcomes wording. This section now records both historical M1d and the
+actual repaired M1e results consistently with Progress and the receipt. It
+keeps current review and delivery work pending, without relabelling either
+qualified source as this later metadata-only update.
