@@ -42,7 +42,10 @@ batches.
 After this task, a test can show: a group that was rebuilt, used, or moved
 since planning is left whole; a removal that fails part way leaves the
 fingerprint that was not yet reached; and targets, shared directories, lock
-files, unrecognized files, and anything outside the target survive.
+files and unrecognized files survive the tested schedules. Under A3, an
+uncooperating actor may move the original held group directory outside the
+target; operations can still follow that original held directory. This is no
+universal guarantee for arbitrary concurrent moves.
 
 ## Constraints
 
@@ -587,7 +590,7 @@ in the same test where it is allowed.
 | `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                                                                     | Skip each step 1 to 4, 6 to 9, in turn.                       |
 | `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                                                                     | Compare the digest only.                                      |
 | `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                                                         | Remove in plain path order; continue after an error.          |
-| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                                                             | Count the failed member; report `completed`.                  |
+| `INV-honest`    | Confirmed members form a completed prefix. An interrupted uncertain tail is discarded and FAILED means may have changed, even with zero confirmed members.                                     | Count the failed member; report `completed`.                  |
 | `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                                                                     | Remove empty parents up to the target.                        |
 | `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                                                                    | Remove a directory that emptied.                              |
 | `INV-locks`     | Lock files survive with their inodes.                                                                                                                                                          | Add a lock name to the listing.                               |
@@ -743,3 +746,35 @@ upper implementation within this process-only layer.
 Revision 2026-12-29: record the reviewed witness-lifetime repair, mandatory
 native rows, corrected invariant bounds and independently evidenced future
 accounting obligation before implementation. No new deletion policy is made.
+
+### Adopt final acceptance corrections from 8194559336
+
+The accounting invariant is a confirmed prefix rather than exact knowledge of
+every removed path after an interrupt. The later PR126 layer must exercise
+interrupts before append, between append and unlink, after unlink and after a
+confirmed prefix. FAILED with no confirmed members is potentially changed for
+pressure rereads. Current affected-retained-target counts do not include that
+case; they must not be described as exact changed-target counts. Resolve that
+downstream distinction in the bounded accounting layer without altering this
+process-only layer's production code. No new issue is needed: the existing
+PR126 acceptance obligation owns it.
+
+Both the real harmless observation-failure and communication-timeout controls
+must invoke the revised waiting-case caller itself. Their omitted-finally and
+leader-only teardown faults replace only that caller's cleanup interface. The
+normal communication occurs after releasing held locks. Observe the original
+leader reaped and original descendant killed by SIGKILL before the driver's
+independent fallback. Testing stop directly does not satisfy this obligation.
+
+The driver owns its descendants through original pidfds and finite kernel
+alarms. bounded_worker owns only its direct worker. A worker crash or deadline
+that prevents its retirement receipt is a failed witness, never evidence of
+nested retirement. Do not continue native qualification on missing teardown
+evidence; retain the exact original process evidence for recovery. Alarm exit
+is a protective failure bound, not successful cleanup. The successful-path
+claim is confined to schedules where the driver returns its observed receipt;
+there is no claim to contain arbitrary detached descendants.
+
+The opening confinement summary now carries A3's moved-held-directory limit; A6
+process visibility remains an observation rather than a lease. These five
+concrete review corrections are adopted before implementation.
