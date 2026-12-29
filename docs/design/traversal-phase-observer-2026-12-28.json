@@ -108,6 +108,82 @@
     ],
     "native_commands": 0
   },
+  "nested_restoration_repair": {
+    "comparison_source": "49b2166921e265bff1a1ec79112d63b9f2db93d6",
+    "duplication_scope": "One file-level two-member exception for the reported one-line cardinality family in _check and _assert_call; no threshold changes.",
+    "final_boundary_selection": {
+      "log_sha256": "507199c252b33074b300a2bcf0b5e4a418a857184f95667e52a77630cca1da26",
+      "passed": 28
+    },
+    "finding": 8170728350,
+    "focused": {
+      "actual_report_count": 53,
+      "log_sha256": "193ea547ecf482931d73e7631f6d8cbaea524b5d1a8ff1b91d89732f9506924a",
+      "passed": 116,
+      "scope": "116-case schedule selection before the subsequent test-only signature/argument factoring; actual schedule helper bodies unchanged. Current final boundary/property selection separately repeats28cases.",
+      "seconds": 57.86
+    },
+    "full_gates": {
+      "explicit_optional_native_skips": 810,
+      "ordered": [
+        "fmt",
+        "check-fmt",
+        "typecheck",
+        "lint",
+        "test",
+        "audit",
+        "markdownlint",
+        "nixie"
+      ],
+      "passed": 4044,
+      "seconds": 164.58,
+      "snapshots": 11
+    },
+    "gated_tree": "6bd214e1d40b6ee39bef291bbed8e550644fbe9b",
+    "mutation": {
+      "before_sha256": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+      "controls": [
+        {
+          "control": "old-property",
+          "exit": 0,
+          "log_sha256": "d2d744b6b2df2bbb0d73cb7a43f6675bd03881bc2a2c2a74e54ecf18667789e2"
+        },
+        {
+          "control": "new-property",
+          "exit": 1,
+          "log_sha256": "d9c13426306864e623c4263573a539f3dc5945696561e3a8147ab7d8f3f8d227"
+        },
+        {
+          "control": "captured-adapters",
+          "exit": 1,
+          "log_sha256": "8f2a636bac36e974c420a3fee7f8f3e3dc1e67eafa12826bfc4a4318f9b2c608"
+        }
+      ],
+      "mutated_sha256": "9b9601bfb8fd15185e3bcaab6071b663d351cf60b6f29323ef0e5fb5adec76b4",
+      "mutation": "temporary nested phase reset to planning with final state still restored",
+      "restored": true,
+      "source": "tests/phase_observer.py"
+    },
+    "previous_receipt_scope": "Top-level M1e fields and previous_qualification retain their recorded source identity. The new property and captured adapter tests have this separate current receipt.",
+    "qualification_status": "all eight ordered local gates and targeted mutation complete; current hosted checks and assessments pending",
+    "scope": "All nine new watch bindings under entered parent scopes; return, ordinary error and cancellation; exact parent phase/stack before enclosing exit; callable identities restored. Existing real held-group interruption remains separate.",
+    "source_sha256": {
+      "tests/test_traversal_child.py": "71763af4a395defab30fb2c67af2a923d03df263abf64fa5e5c9ab0fb9240851",
+      "tests/test_traversal_correspondence.py": "ec89dbfdbd5297e6fb6550ba8e2e6d013e1bdc51c32c52c84bc0d5f71f071e6a",
+      "tests/test_traversal_matrix.py": "6e915ae27edc3ee4a33684645b8569d0ff2c6918c6e66fd1b5c572de241f8e55",
+      "tests/test_traversal_nested_adapters.py": "f73266495610b3ebf10b8e4127916db3ae55ed358be182cd491f2df2ab6f0ec2",
+      "tests/test_traversal_observer.py": "9cc8b478a93fd6067a5e0e674e842cf776a12d8c687c72f2fe88c072942b6aa1",
+      "tests/test_traversal_observer_properties.py": "717c31b4747916977089d804b8ce85d561f8f58b3747e7ba1df53ed8ccd92db2",
+      "tests/traversal_child.py": "74fbda83c16a7b8964964a10de64d1f3f7d95532a7ac3346b31a7c3764dadea0",
+      "tests/traversal_contract.py": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
+      "tests/traversal_fixtures.py": "4750035bc5cba04abf861b8d8a7c87db3a45c204496f3bb43e716b5c20901bb1",
+      "tests/traversal_inputs.py": "299341a67c4e4a028e02266fec8c205cc1cf747806246e658ab30ce4af7370c8",
+      "tests/traversal_observer.py": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
+      "tests/traversal_probe.py": "595903719d572d3b08eaf9d21f7e45932ef1d5155d31dff9090ae57b72f1a8ae",
+      "tests/traversal_schedule.py": "d868dbdf95a01a5264706f11d5eae3af1d150512ede08e9b012db1e8e49fc50a",
+      "tests/traversal_veto.py": "14fa06ee4367d8a5d9dab7a5b750cf2870701ab359b29dfa28baeeb782f74402"
+    }
+  },
   "normalization": "Each report replaces its own case directory with $CASE. Original byte count and SHA-256 bind the retained raw report. Random owned holding names are retained.",
   "predecessor": "1331ac201c239bbeedcfb08705df060f300d0131",
   "previous_qualification": {

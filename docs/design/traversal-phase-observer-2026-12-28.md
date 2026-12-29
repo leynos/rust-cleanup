@@ -59,3 +59,34 @@ walks are outside Python audit events. Finite context and delta properties are
 not OS proofs. No native Cargo, managed admission, host mount matrix, scale,
 throughput, memory, systemd, release or deployment result is claimed. Current
 hosted checks and assessments remain separate required obligations.
+
+## Intermediate restoration repair
+
+Response8170728350 identifies a missing verification obligation after the M1e
+correspondence repair. The strengthened finite property now asserts the exact
+parent phase and stack immediately after every child exit, including error and
+cancellation. Twenty-seven controls exercise all nine actual captured watch
+bindings under entered parent contexts, preserve original argument/result/error
+identity and restore every captured callable. These injected boundary failures
+do not qualify native work. Actual held-group interruption and independently
+reacquired real guards remain their own physical witness.
+
+A temporary nested reset to planning in the inherited context passes the old
+property but fails the strengthened property and captured-adapter controls.
+Exact source bytes are restored. The separate nested-restoration JSON receipt
+records this targeted mutation and its log hashes, current14source hashes and
+the actual116-case focused pass in57.86seconds. The earlier eight controls and
+53report M1e receipt retain their original identity; they are not relabelled as
+this additional verification. All ordered gates and current hosted assessment
+remain required. The property inventory recount uses the existing automated
+inventory convention:119generated properties and one state machine.
+
+The final nested-restoration candidate passes all eight ordered gates at tree
+`6bd214e1d40b6ee39bef291bbed8e550644fbe9b`:4,044 tests,810 explicit
+optional/native skips and eleven snapshots in164.58seconds. The
+final28boundary/property cases pass after test-fixture factoring; the full gate
+repeats every actual source schedule. Earlier focused reports retain their
+declared source boundary. The current JSON binds14source hashes and the
+independently restored targeted mutation. Source/build/workflow bytes remain
+frozen through this receipt-only update. Current hosted verification,
+assessments and formal review remain required.

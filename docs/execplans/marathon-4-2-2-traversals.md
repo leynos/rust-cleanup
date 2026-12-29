@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: nested restoration repair; revision 7; 29 December 2026.
+Status: nested restoration qualified locally; revision 7; 29 December 2026.
 
 ## Purpose and conformance basis
 
@@ -181,6 +181,7 @@ Record unsupported evidence conservatively; do not alter product policy.
 - [x] Publish planning checkpoints and obtain two substantive design challenges.
 - [x] Establish red tests, implement and qualify M1d source controls.
 - [x] Complete ordered local gates and the bounded source receipt.
+- [x] Repair intermediate parent restoration coverage and qualify revision7.
 - [ ] Complete current assessments and formal review.
 
 ## Surprises and discoveries
@@ -197,6 +198,18 @@ Reuse real Git/fallback fixtures and independent audit placement. A mocked
 fallback decision would not establish the traversal being measured.
 
 ## Outcomes and retrospective
+
+Revision7 completes the nested-restoration verification repair after M1e. All
+eight ordered local gates pass at `6bd214e1d40b6ee39bef291bbed8e550644fbe9b`:
+4,044 tests,810 explicit optional/native skips and eleven snapshots in164.58s.
+The final28boundary/property cases pass after the fixture factoring, and the
+full gate reruns all actual source schedules. The earlier116focused schedule
+selection and53reports retain their stated scope. An intermediate phase-reset
+mutation passes the old property and fails both strengthened checks; exact
+source bytes are restored. The separate JSON records14current source hashes,
+all gates and this additional targeted control. Current hosted checks,
+assessments and formal review remain required; native and cost qualification
+remain separate programme work.
 
 M1d source `3839a26cc003ea0d90d7cc3d049fb60bc6088c3f` passed its83 focused
 cases and all eight local gates at tree
@@ -594,3 +607,35 @@ original receipt rather than relabel their tested source. Run the new focused
 checks and actual source schedules, all ordered gates, then append a separate
 current receipt, publish and renew whole-plan/proof/saved-row assessments.
 Commit this plan checkpoint before implementing the repair.
+
+The revision7 targeted mutation is non-vacuous: an intermediate reset to
+planning passes the old context property but fails both the strengthened
+property and the27captured-adapter cases. Exact inherited source bytes are
+restored. The new checks assert parent state before parent exit, exact original
+exception and all captured callable identities. The focused suite
+passes116cases in57.86s. Existing real held-group guard-release checks remain
+separate and pass in that suite. Recounting by the automated inventory
+convention finds119properties, matching119table rows; the introduction is
+corrected from117. No observer or production implementation changes. The
+separate JSON receipt preserves earlier M1e evidence and binds this additional
+source qualification. Full gates and current assessments remain pending.
+
+Gate preflights require small test-only signature and model helpers to keep
+method size, local count and nesting within the existing limits. Their reuse is
+restricted to the captured-boundary fixture, as documented in the developer
+guide. A one-line cardinality assertion is ranked with the unrelated matrix
+universe assertion; retain both independent semantic bounds in one considered
+two-location duplication exception. No assertion, threshold, runtime port or
+acceptance criterion is weakened. Earlier unsuccessful style-gate attempts are
+retained; repeat the same ordered gates on the corrected source.
+
+The final revision7 candidate passes the actual eight ordered gates at
+`6bd214e1d40b6ee39bef291bbed8e550644fbe9b`, including4,044tests/810explicit
+optional/native skips and eleven snapshots. Style-gate failures are retained
+separately; the accepted run has no failed or unexecuted gate. The duplicate
+detector reports only file-level members for the single cardinality family; the
+considered exception names both files and both intended functions. No threshold
+changes. Source/build/workflow bytes match this gated tree before receipt-only
+updates. Publish after renewed documentation gates and CodeScene, then renew
+the exact candidate's hosted checks, whole-plan/proof verdicts and ten saved
+rows.

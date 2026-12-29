@@ -930,3 +930,7 @@ reason = "The same single successful SystemExit occurs in a verifier test and th
 [[tool.duplication_gate.allow]]
 members = ["tests/test_traversal_matrix.py::test_placement_controls_reject_changed_records_without_changing_the_walk", "tests/test_traversal_correspondence.py::test_changed_whole_ancestor_cannot_relabel_a_cold_inventory"]
 reason = "Independent real positive rows mutate leaf/drop/interval evidence and whole ancestry respectively, then explicitly preserve raw work and physical outcomes before the intended rejection. Both already share run_probe and the actual contract; an assertion-only wrapper would hide the immutable-evidence negative controls. Scope: docs/execplans/marathon-4-2-2-traversals.md M1e."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_matrix_review.py", "tests/test_traversal_nested_adapters.py"]
+reason = "These one-line cardinality assertions check unrelated independent oracles: the exact feasible-pair universe and single delegation at a captured adapter. Sharing an assertion helper would hide the distinct semantic bounds; keep both explicit. The report gives only file-level members for this one-line family; the intended locations remain _check and _assert_call."

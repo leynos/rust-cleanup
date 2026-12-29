@@ -3,11 +3,28 @@
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from traversal_observer import TraversalObserver
 
 
+def _expected_phases(labels: list[str]) -> list[str]:
+    """Declare the phase schedule independently of observer state.
+
+    Returns
+    -------
+    list[str]
+        For example, whole then inventory means whole then whole-inventory.
+    """
+    return [
+        "whole-inventory" if label == "inventory" and "whole" in labels[:i] else label
+        for i, label in enumerate(labels)
+    ]
+
+
+@example(["whole", "survey"], "return")
+@example(["whole", "survey"], "error")
+@example(["whole", "survey"], "cancel")
 @given(
     st.lists(
         st.sampled_from(("whole", "inventory", "survey", "process", "enrolment")),
@@ -23,13 +40,13 @@ def test_nested_lineage_and_intervals_survive_every_bounded_unwind(
     root = Path("/owned-source-fixture")
     target = root / "target"
     observer = TraversalObserver(root, root / "processes")
-    error = (
-        ValueError("owned failure")
-        if terminal == "error"
-        else KeyboardInterrupt("owned cancellation")
-        if terminal == "cancel"
-        else None
-    )
+    errors = {
+        "return": None,
+        "error": ValueError("owned failure"),
+        "cancel": KeyboardInterrupt("owned cancellation"),
+    }
+    error = errors[terminal]
+    phases = _expected_phases(labels)
 
     def enter(index: int) -> None:
         """Emit one model event on entry and another only after a child returns."""
@@ -41,7 +58,17 @@ def test_nested_lineage_and_intervals_survive_every_bounded_unwind(
             # Deliberately model events directly: the separate child schedules
             # qualify actual OS audit intent and cannot be replaced by this.
             observer.raw.append(("os.scandir", str(target)))
-            enter(index + 1)
+            parent_stack = tuple(observer.stack)
+            parent_phase = phases[index]
+            try:
+                enter(index + 1)
+            finally:
+                assert observer.phase == (parent_phase, (str(target),)), (
+                    "intermediate parent phase was not restored"
+                )
+                assert tuple(observer.stack) == parent_stack, (
+                    "intermediate parent stack was not restored"
+                )
             observer.raw.append(("os.scandir", str(target)))
 
     if error is None:
@@ -54,12 +81,7 @@ def test_nested_lineage_and_intervals_survive_every_bounded_unwind(
     assert not observer.stack, "generated context leaked"
     assert len(observer.scopes) == len(labels), "generated scope count changed"
     expected = []
-    for index, (label, scope) in enumerate(zip(labels, observer.scopes, strict=True)):
-        phase = (
-            "whole-inventory"
-            if label == "inventory" and "whole" in labels[:index]
-            else label
-        )
+    for index, (phase, scope) in enumerate(zip(phases, observer.scopes, strict=True)):
         expected.append((phase, (str(target),)))
         assert scope.lineage == tuple(expected), "generated full lineage changed"
         assert scope.start == index, "generated interval start changed"
