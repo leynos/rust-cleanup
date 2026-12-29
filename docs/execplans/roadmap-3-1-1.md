@@ -214,7 +214,7 @@ Starvation:
 - Builds that never pause starve the cleaner. That is accepted (design §11.6).
 
 The existing `FileLockProbe` briefly takes `LOCK_EX` on `.cargo-lock`. It opens
-its own file description, so under our guard it would report the profile held
+its own file description, so under the guard it would report the profile held
 by ourselves: **revalidation under the guard must not call it.** Elsewhere its
 momentary lock can make the guard answer `busy`, which only keeps a group. The
 whole-target stage and the artefact stage run one after the other in a sweep,
@@ -264,7 +264,7 @@ tests run against the production remover, so there is one implementation.
 
 - No command path calls the guard, `revalidate`, or `remove_group`. Output,
   events, exit statuses, and decisions of the command are unchanged.
-- No lock file is created, truncated, renamed, or removed by us.
+- No lock file is created, truncated, renamed, or removed by the guard.
 - No lock call waits.
 - No change to the build-tree lease, its registry, the launcher, or
   `FileLockProbe`'s behaviour.
@@ -374,7 +374,7 @@ All dated 2026-12-26, journeyman, proposed.
 
 - D1. Take `.cargo-build-lock`, `.cargo-lock`, then `.cargo-artifact-lock`.
   Deterministic, and the conditional one is looked for under the required two.
-  Order does not matter for deadlock, since nothing of ours waits.
+  Order does not matter for deadlock, since the guard never waits.
 - D2. Open lock files read-write, as Cargo does, so that overlay copy-up cannot
   give the two sides different inodes; an unwritable lock is `unknown`.
 - D3. Map failures as Table 2; unlike the probe, an unsupported `flock` is
@@ -884,3 +884,32 @@ reports direct-child reaping and any unresolved descendant limit. This is
 fixture robustness, not a general supervisor or additional cleaner. The
 signal-sender regression also needs an independent worker deadline; a future
 timeout cannot make executor shutdown bounded by itself.
+
+The real group controls use an isolated, independently bounded worker with
+Linux's process-local child-subreaper flag, so the deliberately orphaned pipe
+holder is adopted and explicitly reaped. The fixed children additionally have a
+kernel alarm. Final fixture recovery uses held original pidfds, never a
+remembered reaped group ID. This test-only use follows the
+[Linux subreaper contract](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html);
+it adds no runtime dependency or host-global setting. Ten initial trapped and
+real cases passed under CPython 3.14, including actual communicate interruption
+and an actual competing waiter. The descriptor-sender defect first failed its
+independent deadline control, then all five descriptor cases passed. Final
+baseline gates, mutation controls, source review and real Cargo remain pending.
+
+The teardown failure boundary catches BaseException only to re-raise it, or to
+aggregate it with the original failure already in flight. This permanent,
+fixture-only boundary preserves both unexpected adapter errors and interrupted
+teardown, rather than hiding the original operation. New TypeError and
+KeyboardInterrupt fault cases fail before the correction. Default SIGCHLD
+validation is shared by launch preparation and the group-signal check; it is
+not a general signal policy. Keep the sender's retrying join in the active
+trial frame: moving the join behind a function call exposed a real pending
+interrupt at helper entry. Classification runs only after the sender is joined.
+
+The two outer-deadline implementations now share `bounded_worker`, after a
+repository sweep found no existing equivalent. The helper owns only its direct
+multiprocessing child and IPC endpoints; fixed targets retain responsibility
+for their nested original handles and alarms. This removes the actual copied
+shutdown logic. Exact import/helper-call duplication exceptions retain their
+existing follow-up; no threshold or runtime exemption is broadened.

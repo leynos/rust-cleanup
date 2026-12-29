@@ -1225,3 +1225,30 @@ The guard mount-policy and race suites retain explicit calls to the existing
 exception covers their import block and that shared helper call, reported
 without unit names. It does not exempt duplicated policy or a new fixture
 implementation; the import-facade follow-up remains applicable.
+
+Cargo witness fixtures use one compiler job and one owned process group per
+Cargo invocation. The fixture-only `cargo_witness_process` helper resets
+SIGCHLD only under the controlled default disposition, observes the exclusive
+child without reaping during lock snapshots, and signals a group only while
+that original child's ID is reserved. An interrupt-reaped child or unavailable
+own-child evidence refuses a late signal. Bounded communication and reaping
+failures, including unexpected errors and interruptions, remain visible with
+the original failure; failing crate trees are retained. No arbitrary descendant
+containment is claimed. Real process controls run in isolated subreaper
+workers, reap their fixed orphan explicitly, and use original pidfds for final
+fixture recovery. They are separate from real Cargo and from
+Buildlimits-managed concurrent acceptance.
+
+The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
+the outer multiprocessing deadline, pipe ownership and direct-child reaping. A
+repository sweep found no equivalent existing helper. This test-only helper
+accepts only the two trusted in-repository worker functions; those targets own
+nested children and their original-handle recovery. It is not a product
+supervisor or an arbitrary-descendant containment claim. Exact duplication
+exceptions cover the process suites' import block and repeated calls to the
+already shared stop helper, not repeated lifecycle implementations.
+
+The exact `bounded_worker`/`cargo_witness_group_cases` duplication exception is
+one syntactically identical close call on different owned types: a process
+handle and an IPC connection. Their lifetimes remain explicit. A shared close
+wrapper would not share a lifecycle contract or improve either guarantee.

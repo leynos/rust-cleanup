@@ -1,10 +1,8 @@
 """``close_all`` is not split by an interrupt, and closes each number once."""
 
 import collections
-import concurrent.futures
 import contextlib
 import fcntl
-import multiprocessing
 import os
 import signal
 import threading
@@ -12,6 +10,7 @@ import time
 import typing as typ
 from unittest import mock
 
+from bounded_worker import run as run_worker
 from cargo_witness_holding import lock_state
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -19,6 +18,7 @@ from hypothesis import strategies as st
 from rust_cleanup import lease_lock
 
 if typ.TYPE_CHECKING:
+    from multiprocessing.connection import Connection
     from pathlib import Path
 
     import pytest
@@ -72,15 +72,18 @@ def _trial() -> str:
         ``whole`` when all closed or all stayed open otherwise, else what split.
     """
     descriptors = [os.dup(0) for _ in range(_DESCRIPTORS)]
-    numbers, ready = list(descriptors), threading.Event()
-    main, surfaced, during = threading.get_ident(), False, False
+    numbers, ready, stopped = list(descriptors), threading.Event(), threading.Event()
+    main, during = threading.get_ident(), False
+    release_observations: set[bool] = set()
 
     def shoot() -> None:
         """Send one interrupt once the first number has gone."""
         nonlocal during
         ready.set()
-        while _open_of(numbers[:1]):
+        while _open_of(numbers[:1]) and not stopped.is_set():
             pass
+        if stopped.is_set():
+            return
         signal.pthread_kill(main, signal.SIGINT)
         during = bool(_open_of(numbers[-1:]))
 
@@ -89,11 +92,32 @@ def _trial() -> str:
         sender.start()
         ready.wait()
         lease_lock.close_all(descriptors)
-        sender.join()
-        time.sleep(0.001)
     except KeyboardInterrupt as error:
-        surfaced = _from_the_release(error)
-        sender.join()
+        release_observations.add(_from_the_release(error))
+    finally:
+        while True:
+            try:
+                stopped.set()
+                sender.join()
+                time.sleep(0.001)
+                break
+            except KeyboardInterrupt as error:
+                release_observations.add(_from_the_release(error))
+    return _trial_result(
+        numbers, descriptors, during=during, surfaced=True in release_observations
+    )
+
+
+def _trial_result(
+    numbers: list[int], descriptors: list[int], *, during: bool, surfaced: bool
+) -> str:
+    """Classify the release only after its sender and pending signal are finished.
+
+    Returns
+    -------
+    str
+        A whole, observed-during-release, or split descriptor outcome.
+    """
     left, listed = _open_of(numbers), len(descriptors)
     if (left, listed) not in {(0, 0), (_DESCRIPTORS, _DESCRIPTORS)}:
         return f"split: {left} open, {listed} listed"
@@ -125,9 +149,7 @@ def test_a_real_interrupt_never_splits_a_release() -> None:
     Some interrupts must have been raised by the release itself, or nothing was
     shown.
     """
-    spawned = multiprocessing.get_context("spawn")
-    with concurrent.futures.ProcessPoolExecutor(1, mp_context=spawned) as child:
-        reached, split = child.submit(_run_trials).result(timeout=2 * _BOUND)
+    reached, split = _bounded_trials(2 * _BOUND)
 
     assert not split, split
     assert reached, f"no interrupt was raised by the release in {_BOUND:.0f} s"
@@ -194,3 +216,58 @@ def test_every_number_from_zero_up_is_given_once_in_order(numbers: list[int]) ->
     wanted = [mock.call(n, n + 1) for n in numbers if n >= 0]
     assert closerange.call_args_list == wanted, closerange.call_args_list
     assert not listed, "some are still listed"
+
+
+def _report_trial(connection: Connection, *, early_interrupt: bool) -> None:
+    """Run only owned descriptor trials in a child whose parent has a deadline."""
+    if early_interrupt:
+        actual = lease_lock.close_all
+        calls = 0
+
+        def interrupt_first(descriptors: list[int]) -> None:
+            """Interrupt before the first close, then allow owned cleanup.
+
+            Raises
+            ------
+            KeyboardInterrupt
+                Only on the first call, before any descriptor closes.
+            """
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise KeyboardInterrupt
+            actual(descriptors)
+
+        with mock.patch.object(lease_lock, "close_all", interrupt_first):
+            result = (0, [_trial()])
+    else:
+        result = _run_trials()
+    connection.send(result)
+    connection.close()
+
+
+def _bounded_trials(
+    seconds: float, *, early_interrupt: bool = False
+) -> tuple[int, list[str]]:
+    """Return one child result after bounded exit, killing only that owned child.
+
+    Returns
+    -------
+    tuple[int, list[str]]
+        Trial evidence; a timed-out worker is a failure, never a passing result.
+    """
+    return typ.cast(
+        "tuple[int, list[str]]",
+        run_worker(
+            _report_trial,
+            seconds=seconds,
+            keywords={"early_interrupt": early_interrupt},
+        ),
+    )
+
+
+def test_an_interrupt_before_first_close_cannot_strand_the_sender() -> None:
+    """The independent parent deadline catches a sender waiting on an unclosed FD."""
+    reached, states = _bounded_trials(3, early_interrupt=True)
+    assert reached == 0, "an early interrupt was claimed to arise in the release"
+    assert states == ["whole"], "the early interruption split the descriptor release"
