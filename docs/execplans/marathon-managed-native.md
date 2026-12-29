@@ -1187,3 +1187,36 @@ receives an import-only exception. Its unnamed top-level fragments cannot use
 function selectors. No runtime clone, global threshold or new fixture execution
 route is waived. The existing import-facade follow-up remains in force. Re-run
 all source gates and final mutation controls after these clarity changes.
+
+### M1a.5 independent source refinement before the next hosted attempt
+
+Response
+[8181201615](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8181201615)
+retrieved source checkpoint `283049df` and verified its tree
+`38009e88e395bdd5d132a6abe4921877f6de9e44`. It inspected source and fixtures,
+not tests, mutations or a hosted packet. Hold the next physical attempt until
+its three findings are resolved:
+
+- Unexpected ordinary recovery errors must not suppress later owned actions.
+  Retain every error, attempt the remaining bounded actions, then propagate an
+  unexpected error while preserving any original interruption. Add a TypeError
+  history and an original-interruption history with later recovery errors.
+- Validate ownership, permissions and xattr absence on the checkout and every
+  skeleton-relative component. Mounted prefixes above the explicit checkout or
+  home boundary remain trusted under the admitted fresh-VM/stable-checkout
+  assumption and are opened without following links. Add an unsafe
+  intermediate-component control with a reason-specific refusal.
+- Apply the same copied-home mode and marker predicate before assigning UID and
+  at independent packet verification. Test readable permitted and refused modes
+  on newly owned files without widening any real home permissions or adding a
+  privileged reader.
+
+The selected package version and observed binary digest are an image audit, not
+independent proof of package-to-binary provenance; keep that limit in the
+receipt and physical interpretation. The prior source receipt remains evidence
+for its exact retrievable checkpoint, not these later repairs. Re-run affected
+controls and complete source gates, retaining fresh exact hashes before the
+changed-source hosted milestone. The refinement permits twenty new modules and
+up to 5,600 net Python lines, with every code file below 400 lines; its
+additional lines implement these three reviewed safety conditions, not product
+scope. Owner cleanup approval remains separately pending.

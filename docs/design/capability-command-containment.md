@@ -240,3 +240,19 @@ them. A separate atomic follow-up moves that test helper into fault_support.
 The only new analysis exception is the exact checked_run/managed_capability
 TYPE_CHECKING import pair. It covers command-interface imports, with no runtime
 logic and no threshold change; the existing import-facade follow-up applies.
+
+The [M1a.5 source receipt](managed-capability-home-controls-2026-12-29.json)
+binds the retrievable checkpoint tree, exact source bytes, eight final mutation
+controls and all eight ordered local gates. The full run reports 4,346 passing
+tests, 810 explicit skips and 13 snapshots with two workers. Six mutated files
+were restored exactly. The receipt's source commit exists on the published
+branch; the receipt itself is a documentation-only successor with source hashes
+rechecked. This remains source evidence until the fresh hosted attempt and
+independent packet verification establish physical retirement.
+
+Independent response 8181201615 verified the retrievable source tree and found
+three remaining refinements: unexpected recovery exceptions, intermediate
+source-component policy and live/packet copied-home mode alignment. The M1a.5
+receipt remains evidence for its recorded checkpoint. The next physical attempt
+stays on hold while these refinements are implemented and rechecked. The image
+audit does not independently bind the observed binary to its package version.

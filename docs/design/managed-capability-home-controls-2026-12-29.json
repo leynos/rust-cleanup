@@ -1,0 +1,740 @@
+{
+  "additional_prerequisite": "9104affb76cd22fb404829be2597377175b285da",
+  "base": "ab4b1c6a390bf8a90544476252335eb63cc439a5",
+  "command_version": 2,
+  "design_resolution": 8179329845,
+  "design_responses": [
+    8179037505,
+    8179190909
+  ],
+  "envelope_version": 1,
+  "gate_commit": "283049df423c0ecb00366cca2fbc3d0dfd04cdd4",
+  "gate_tree": "38009e88e395bdd5d132a6abe4921877f6de9e44",
+  "gates": [
+    {
+      "command": [
+        "make",
+        "check-fmt"
+      ],
+      "gate": "check-fmt",
+      "seconds": 0.39,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "typecheck"
+      ],
+      "gate": "typecheck",
+      "seconds": 0.64,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "lint"
+      ],
+      "gate": "lint",
+      "seconds": 55.67,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "test",
+        "PYTEST_XDIST_WORKERS=2"
+      ],
+      "gate": "test",
+      "seconds": 136.89,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "audit"
+      ],
+      "gate": "audit",
+      "seconds": 3.73,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "markdownlint"
+      ],
+      "gate": "markdownlint",
+      "seconds": 8.52,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "nixie"
+      ],
+      "gate": "nixie",
+      "seconds": 0.22,
+      "status": 0
+    },
+    {
+      "command": [
+        "cs",
+        "delta",
+        "--staged",
+        "--output-format",
+        "json"
+      ],
+      "gate": "codescene",
+      "seconds": 2.59,
+      "status": 0
+    }
+  ],
+  "historical_failed_probe": {
+    "artefact": 18126857618,
+    "artefact_bytes": 10210,
+    "artefact_sha256": "5816d84896fbbaad1e0fde7b611b1ede53996ec23ffa03dd008b81b3e527fa86",
+    "creation": "unknown",
+    "diagnostic_failures": [],
+    "job": 162347343668,
+    "native_steps": "both skipped",
+    "original_before_cancellation": "not-exited",
+    "original_pidfd_close": "closed",
+    "packet_members": 9,
+    "publication": false,
+    "run": 52478614458,
+    "source": "160db6d95a80f176804bbd38f1cfe83ce5841ed3"
+  },
+  "limits": [
+    "Source controls do not establish physical account/service/scope retirement.",
+    "No deadline increase, global skeleton edit, permission widening or privileged home reader.",
+    "Mounted read-only prefixes do not relax production descendant/device confinement.",
+    "Stable source during the external copy and one non-competing controller remain explicit assumptions.",
+    "No managed Cargo, owner-loss, many-agent, installed cleaner-service, release or deployment qualification.",
+    "Optional native lanes did not execute in the local pytest run."
+  ],
+  "mutations": {
+    "base_head": "cdefab8b86475ea23aafb19063ae0c24763aa537",
+    "controls": [
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_recovery.py",
+            "-k",
+            "reaches_slice"
+          ],
+          "seconds": 2.622,
+          "status": 0,
+          "summary": "3 passed, 1 deselected in 0.14s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_recovery.py",
+            "-k",
+            "reaches_slice"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "3 passed, 1 deselected in 0.14s"
+        },
+        "expected_failures": 3,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_recovery.py",
+            "-k",
+            "reaches_slice"
+          ],
+          "seconds": 2.672,
+          "status": 1,
+          "summary": "3 failed, 1 deselected in 0.17s"
+        },
+        "name": "slice-stop",
+        "path": "tests/managed_capability_lifetime.py",
+        "selector": "reaches_slice"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_recovery.py",
+            "-k",
+            "reaches_slice"
+          ],
+          "seconds": 2.722,
+          "status": 0,
+          "summary": "3 passed, 1 deselected in 0.13s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_recovery.py",
+            "-k",
+            "reaches_slice"
+          ],
+          "seconds": 2.521,
+          "status": 0,
+          "summary": "3 passed, 1 deselected in 0.13s"
+        },
+        "expected_failures": 2,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_recovery.py",
+            "-k",
+            "reaches_slice"
+          ],
+          "seconds": 2.772,
+          "status": 1,
+          "summary": "2 failed, 1 passed, 1 deselected in 0.17s"
+        },
+        "name": "interrupted-recovery",
+        "path": "tests/managed_capability_lifetime.py",
+        "selector": "reaches_slice"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_creation_diagnostic.py",
+            "-k",
+            "uncertified_actual_loop_watcher"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "1 passed, 14 deselected in 0.15s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_creation_diagnostic.py",
+            "-k",
+            "uncertified_actual_loop_watcher"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "1 passed, 14 deselected in 0.15s"
+        },
+        "expected_failures": 1,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_creation_diagnostic.py",
+            "-k",
+            "uncertified_actual_loop_watcher"
+          ],
+          "seconds": 2.822,
+          "status": 1,
+          "summary": "1 failed, 14 deselected in 0.25s"
+        },
+        "name": "actual-watcher",
+        "path": "tests/managed_creation_diagnostic.py",
+        "selector": "uncertified_actual_loop_watcher"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "source_replacement_refuses_before_execution"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "1 passed, 30 deselected in 0.17s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "source_replacement_refuses_before_execution"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "1 passed, 30 deselected in 0.18s"
+        },
+        "expected_failures": 1,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "source_replacement_refuses_before_execution"
+          ],
+          "seconds": 2.672,
+          "status": 1,
+          "summary": "1 failed, 30 deselected in 0.21s"
+        },
+        "name": "dispatch-source",
+        "path": "tests/managed_capability.py",
+        "selector": "source_replacement_refuses_before_execution"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "actual_marker_requires_exact_owned_members and (extra or missing)"
+          ],
+          "seconds": 2.621,
+          "status": 0,
+          "summary": "2 passed, 29 deselected in 0.18s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "actual_marker_requires_exact_owned_members and (extra or missing)"
+          ],
+          "seconds": 2.671,
+          "status": 0,
+          "summary": "2 passed, 29 deselected in 0.17s"
+        },
+        "expected_failures": 2,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "actual_marker_requires_exact_owned_members and (extra or missing)"
+          ],
+          "seconds": 2.772,
+          "status": 1,
+          "summary": "2 failed, 29 deselected in 0.23s"
+        },
+        "name": "exact-members",
+        "path": "tests/managed_capability_precreation.py",
+        "selector": "actual_marker_requires_exact_owned_members and (extra or missing)"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_capability_packet.py",
+            "-k",
+            "rehashed_defective and checkout"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "1 passed, 37 deselected in 0.18s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_capability_packet.py",
+            "-k",
+            "rehashed_defective and checkout"
+          ],
+          "seconds": 2.571,
+          "status": 0,
+          "summary": "1 passed, 37 deselected in 0.15s"
+        },
+        "expected_failures": 1,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_capability_packet.py",
+            "-k",
+            "rehashed_defective and checkout"
+          ],
+          "seconds": 2.672,
+          "status": 1,
+          "summary": "1 failed, 37 deselected in 0.19s"
+        },
+        "name": "checkout-pin",
+        "path": "tests/managed_capability_packet.py",
+        "selector": "rehashed_defective and checkout"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_capability_packet.py",
+            "-k",
+            "rehashed_defective and diagnostic"
+          ],
+          "seconds": 2.621,
+          "status": 0,
+          "summary": "1 passed, 37 deselected in 0.14s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_capability_packet.py",
+            "-k",
+            "rehashed_defective and diagnostic"
+          ],
+          "seconds": 2.571,
+          "status": 0,
+          "summary": "1 passed, 37 deselected in 0.15s"
+        },
+        "expected_failures": 1,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_managed_capability_packet.py",
+            "-k",
+            "rehashed_defective and diagnostic"
+          ],
+          "seconds": 2.622,
+          "status": 1,
+          "summary": "1 failed, 37 deselected in 0.19s"
+        },
+        "name": "diagnostic-extras",
+        "path": "tests/managed_capability_contract.py",
+        "selector": "rehashed_defective and diagnostic"
+      },
+      {
+        "after": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "actual_marker_requires_exact_owned_members and bytes"
+          ],
+          "seconds": 2.672,
+          "status": 0,
+          "summary": "1 passed, 30 deselected in 0.17s"
+        },
+        "before": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "actual_marker_requires_exact_owned_members and bytes"
+          ],
+          "seconds": 2.571,
+          "status": 0,
+          "summary": "1 passed, 30 deselected in 0.17s"
+        },
+        "expected_failures": 1,
+        "mutant": {
+          "command": [
+            "/data/leynos/Projects/rust-cleanup.worktrees/marathon-managed-native/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "0",
+            "tests/test_capability_precreation.py",
+            "-k",
+            "actual_marker_requires_exact_owned_members and bytes"
+          ],
+          "seconds": 2.571,
+          "status": 1,
+          "summary": "1 failed, 30 deselected in 0.20s"
+        },
+        "name": "marker-bytes",
+        "path": "tests/managed_capability_precreation.py",
+        "selector": "actual_marker_requires_exact_owned_members and bytes"
+      }
+    ],
+    "original_sha256": {
+      "tests/managed_capability.py": "5bb2ec0c792c12986ddcc2a652743abbf76e83c44fe203b6f9bb3190552baede",
+      "tests/managed_capability_contract.py": "f33ff8b14cc804dd19836fd1241b1eff8dcf7b69c49f03cb2fe98e22cc925439",
+      "tests/managed_capability_lifetime.py": "059cc1b66620d3c0a49b03ff0d31c717da235fec888db0437259cc826dcae5b2",
+      "tests/managed_capability_packet.py": "b81daad393a4e241956adb386a7e9840a58a0085d055a8a12960b14e119db7be",
+      "tests/managed_capability_precreation.py": "f020fa277480ca6118ccb6ed009d6e03a023dc6e24fe5c67bd798f0bd349b269",
+      "tests/managed_creation_diagnostic.py": "688ff74e77de09a330e790d8b68f518a4701108af621b994c2396947752b1dc0"
+    },
+    "restored_sha256": {
+      "tests/managed_capability.py": "5bb2ec0c792c12986ddcc2a652743abbf76e83c44fe203b6f9bb3190552baede",
+      "tests/managed_capability_contract.py": "f33ff8b14cc804dd19836fd1241b1eff8dcf7b69c49f03cb2fe98e22cc925439",
+      "tests/managed_capability_lifetime.py": "059cc1b66620d3c0a49b03ff0d31c717da235fec888db0437259cc826dcae5b2",
+      "tests/managed_capability_packet.py": "b81daad393a4e241956adb386a7e9840a58a0085d055a8a12960b14e119db7be",
+      "tests/managed_capability_precreation.py": "f020fa277480ca6118ccb6ed009d6e03a023dc6e24fe5c67bd798f0bd349b269",
+      "tests/managed_creation_diagnostic.py": "688ff74e77de09a330e790d8b68f518a4701108af621b994c2396947752b1dc0"
+    }
+  },
+  "pending": [
+    "Resolve source response8181201615: unexpected recovery errors, intermediate components, copied-home acceptance.",
+    "Fresh changed-source compiler-free hosted observation and independent packet verification.",
+    "Physical M1a acceptance; separate M1b and M2.",
+    "Atomic extraction of the reused owned-marker test helper after this functional checkpoint.",
+    "Owner approval for the untouched local incident account cleanup."
+  ],
+  "pytest": {
+    "passed": 4346,
+    "seconds": 135.45,
+    "skipped": 810,
+    "snapshots": 13,
+    "workers": 2
+  },
+  "result_version": 3,
+  "runtime": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "source_challenge": {
+    "hosted_packet_inspected": false,
+    "inspected_commit": "283049df423c0ecb00366cca2fbc3d0dfd04cdd4",
+    "response": 8181201615,
+    "status": "three source refinements required before hosted attempt",
+    "tests_executed": false,
+    "verified_tree": "38009e88e395bdd5d132a6abe4921877f6de9e44"
+  },
+  "source_files": {
+    "pyproject.toml": {
+      "lines": 937,
+      "sha256": "e5f278802b75c88ee4333327a1588ed324f5df62802ed4b4293608bffd3bb497"
+    },
+    "tests/capability_command_support.py": {
+      "lines": 103,
+      "sha256": "c46c3925a3ce4d8261570b091a77620e3d3eb37270aa519b93db9d8a39dc98ac"
+    },
+    "tests/checked_run.py": {
+      "lines": 215,
+      "sha256": "36f99cd2f8c399a6e41770b746dc8d4f6a498ecfb9e67b1f6d6e170f21da1f29"
+    },
+    "tests/fixtures/managed-capability/commands.json": {
+      "lines": 143,
+      "sha256": "ff9cd9d38d70b1efe654bc6aadb8ed85db6cd26fdfa1a04c4ae416b7e63cd58a"
+    },
+    "tests/fixtures/managed-capability/home-skeleton/.rust-cleanup-capability": {
+      "lines": 1,
+      "sha256": "0d1066c27033c62b65c25bc6fda8670db2a3789f5e1bfa2c8d2da45448c47278"
+    },
+    "tests/fixtures/managed-capability/result.json": {
+      "lines": 611,
+      "sha256": "c62663a823d3b3d98d88dec215cdb805b62895bd4a912fb268d9c39aeae15e37"
+    },
+    "tests/installed_capture.py": {
+      "lines": 115,
+      "sha256": "188fe04b9891c1181cdfd34d0f1b0eaf275aeca90635fd4e97260f1d340b4ae4"
+    },
+    "tests/installed_qualification.py": {
+      "lines": 66,
+      "sha256": "9da8de7a3661003551ccb35fcb2008b987feb1fe8b4f3872eee80151dde05944"
+    },
+    "tests/installed_stubs.py": {
+      "lines": 56,
+      "sha256": "64f6091b5720f9bc3e36433e37dcb707b2cc4e1f0968e0b1eebb614c5b5d78a6"
+    },
+    "tests/isolation_support.py": {
+      "lines": 168,
+      "sha256": "40f6eea9a325824a5712a96323361a997e34db02ab393a37a1ac2d99d71bce22"
+    },
+    "tests/managed_capability.py": {
+      "lines": 198,
+      "sha256": "5bb2ec0c792c12986ddcc2a652743abbf76e83c44fe203b6f9bb3190552baede"
+    },
+    "tests/managed_capability_budget.py": {
+      "lines": 192,
+      "sha256": "09ba494b347704b5e5f5e95c151a5efa4ac37075e222e1d443ea2a415ad138c3"
+    },
+    "tests/managed_capability_commands.py": {
+      "lines": 254,
+      "sha256": "3e562d59a437490f56b83c2f69b92251ea30796796ad33bd725af2f974571f9a"
+    },
+    "tests/managed_capability_contract.py": {
+      "lines": 393,
+      "sha256": "f33ff8b14cc804dd19836fd1241b1eff8dcf7b69c49f03cb2fe98e22cc925439"
+    },
+    "tests/managed_capability_fixture.py": {
+      "lines": 353,
+      "sha256": "d98e9730e47640b742d04d73090014d827026a60754cdf3d498470d1db0d4ab2"
+    },
+    "tests/managed_capability_identity.py": {
+      "lines": 389,
+      "sha256": "60d59b8eaae641b7f0802dd1002658141dba9a70d7c6816340529f2ff4bb9ec8"
+    },
+    "tests/managed_capability_lifetime.py": {
+      "lines": 157,
+      "sha256": "059cc1b66620d3c0a49b03ff0d31c717da235fec888db0437259cc826dcae5b2"
+    },
+    "tests/managed_capability_packet.py": {
+      "lines": 236,
+      "sha256": "b81daad393a4e241956adb386a7e9840a58a0085d055a8a12960b14e119db7be"
+    },
+    "tests/managed_capability_precreation.py": {
+      "lines": 230,
+      "sha256": "f020fa277480ca6118ccb6ed009d6e03a023dc6e24fe5c67bd798f0bd349b269"
+    },
+    "tests/managed_creation_diagnostic.py": {
+      "lines": 235,
+      "sha256": "688ff74e77de09a330e790d8b68f518a4701108af621b994c2396947752b1dc0"
+    },
+    "tests/test_capability_host_isolation.py": {
+      "lines": 378,
+      "sha256": "dfd045b9d21d98aee289b60900516d1461b3b5e664369a61f706218aca4d13cb"
+    },
+    "tests/test_capability_precreation.py": {
+      "lines": 355,
+      "sha256": "e46273352f2db35ff8a346a7520f09eac6fe04439a4551050245aafc0f82c654"
+    },
+    "tests/test_capability_recovery.py": {
+      "lines": 58,
+      "sha256": "7e7fc29ed9a40c68d09921e503ad8ba3d54a704ec4c72126b30bfb8595ce4163"
+    },
+    "tests/test_installed_discard.py": {
+      "lines": 111,
+      "sha256": "c91110bb3f024dc7f73be65fa69c1343125a98dc77643648b2e680e0c93a6a42"
+    },
+    "tests/test_managed_capability_budget.py": {
+      "lines": 172,
+      "sha256": "a25a215c26deb0c71f4ca5fce32850bc328b2a792f27fdca1b51f17bf2b027e8"
+    },
+    "tests/test_managed_capability_fixture.py": {
+      "lines": 386,
+      "sha256": "a398e3c21576315a696d026c6ccb31b1a8c6ed8d0ea51fe0b4a1f4ad0705aba5"
+    },
+    "tests/test_managed_capability_identity.py": {
+      "lines": 360,
+      "sha256": "657bb9bc9f838cf2118e0686dd4dc2ec2813f10acb5f0678d2ae0d4b2650590c"
+    },
+    "tests/test_managed_capability_packet.py": {
+      "lines": 256,
+      "sha256": "2cad36f498335e4d2f9a8c77fc389bd7056fd56f8ed154b456408c1ee6c6c159"
+    },
+    "tests/test_managed_creation_diagnostic.py": {
+      "lines": 395,
+      "sha256": "9e1e8a2918a41611ddf6cb8abb46254d389b888e9d51f0443dc7ccf9b36ecce3"
+    }
+  },
+  "source_scope": {
+    "changed_python_files": 25,
+    "maximum_python_file_lines": 395,
+    "net_python_lines": 5341,
+    "new_modules": 20
+  },
+  "version": 1
+}
