@@ -10,6 +10,7 @@ import dataclasses as dc
 import os
 import socket
 from pathlib import Path
+from unittest import mock
 
 import hypothesis as hyp
 import pytest
@@ -306,6 +307,9 @@ def test_failed_fork_preserves_marker_and_releases_leases(
 
     from rust_cleanup.lease_refusal import RefusalClass, marker_line
 
+    classify = mock.Mock(wraps=custody_protocol.offer_kind)
+    monkeypatch.setattr(custody_protocol, "offer_kind", classify)
+    monkeypatch.setattr(lease_custody, "offer_kind", classify)
     workspace = make_workspace(tmp_path / "ws")
     monkeypatch.chdir(workspace)
     registry = LeaseRegistry(tmp_path / "registry")
@@ -351,3 +355,5 @@ def test_failed_fork_preserves_marker_and_releases_leases(
         assert marker.read_bytes() == marker_line(RefusalClass.DESCRIPTOR_HANDOFF), (
             "announce exactly once"
         )
+
+    assert classify.call_count == 1, "classify once before custody startup"

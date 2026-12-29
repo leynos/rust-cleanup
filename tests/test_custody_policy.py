@@ -28,7 +28,7 @@ def test_compatibility_requires_the_selected_ownership_contract(
     ("locks", "accepted"),
     [
         ((), False),
-        ((2,), False),
+        ((2,), True),
         ((3,), True),
         ((3, 3), False),
         (tuple(range(3, 19)), True),
