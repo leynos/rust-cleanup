@@ -1,0 +1,63 @@
+# Qualify ordinary Cargo recovery after each attempted removal
+
+Roadmap 3.1.2, PR129, final EP-M4 layer of the [programme](roadmap-3-1-2.md).
+Adopt the stopped source at 4ce6af607a2f106b17022d1a57936836f64af401 without
+rewriting its history. Require the qualified integrated PR127 after PR126
+before one forward merge. Preserve ADR001 A1–A3 and A6, ADR002 and the original
+programme obligations. The owner authorized review, revision and execution. The
+inherited check mark is provisional. Leave the roadmap open until integrated
+acceptance.
+
+## Recovery claim
+
+For each eligible output-bearing unit in the existing real build, check and doc
+corpus, record a complete guarded attempt and restore the saved tree before
+refusing each unlink or rmdir in turn. The n-th refusal leaves the first n
+completed names gone and every later name present. A successful ordinary
+invocation must restore all required members. Only the pinned matrix's explicit
+omissions are allowed. Keep build-script run units excluded. No release,
+installed-command, concurrent-agent or universal race claim follows from this
+isolated primitive.
+
+## Milestones
+
+- [ ] EP-B1. Review the inherited witnesses, recovery and fault schedules,
+  actual matrix and dependency status. Reconcile findings and pin PR127.
+- [ ] EP-B2. Merge once, preserving PR127's separate interrupt and disk
+  prefixes when sharing its syscall hook. Prove the iteration domain cannot
+  silently shrink. Compare successful path membership to the independent
+  fixture enumeration of files and owned directories before deletion. Require
+  unique paths, completed state, removed outputs before fingerprint files, and
+  exact disk survival at each failure. Check state separately at zero and later
+  refusals. Preserve restoration of links and timestamps. Use the established
+  fixture and matrix helpers. Keep the previously accepted exclusion of run
+  units and no-output units.
+- [ ] EP-B3. Reject omitted, duplicated, reordered and incorrectly counted
+  members and a false recovery with passing controls before and after. For
+  deterministic faults require three detections in three in private copies.
+  Measure complete real executions for all five certified rows, negative
+  control and documented skips on the exact hosted candidate. Keep review
+  receipts for all inherited layers and request whole programme assessment.
+  Reconcile roadmap status only on complete evidence.
+
+## Gates and recovery
+
+Use Python 3.14. Run make check-fmt, typecheck, lint, serialized test with two
+workers and the shared marathon lock, audit, markdownlint and nixie. Inspect
+CodeScene content and CI, Act, mount and required native results. Use the
+existing hosted witness lane with at most two matrix jobs and one compiler job
+per invocation. No local Cargo, host account fixture, shared build tree or
+unbounded build. Preserve failing receipts and original worktrees. Stop native
+progression on uncertain retirement or toolchain drift. No proof can replace
+the ordinary Cargo invocation.
+
+Retain the programme limit of 350 net EP-M4 test lines including adopted work,
+120 non-plan documentation lines and no new production or configuration change.
+Keep modules under 400 lines. If a larger correction is necessary, review the
+revised split before proceeding. Keep command integration, test workload
+acceptance, pressure recovery and issue 80 in their later layers.
+
+## Progress
+
+Planning only. No source or native verdict has transferred from any older
+candidate. PR127 integration and qualification are still prerequisites.
