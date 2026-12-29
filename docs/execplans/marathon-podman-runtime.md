@@ -436,3 +436,30 @@ fixtures and the separate EP-P4 provenance boundary remain mandatory.
 Revision 2026-12-29: adopt the seven supervision findings. Actual platform
 admission, implementation and physical pilot remain unexecuted; proceed with
 independent core qualification while this boundary is reconciled.
+
+### Bind cancellation to original handles, not unit names
+
+Assessment 8191883815 confirms five dispositions and requires two precise
+clarifications. Do not issue a name-directed stop, even after an identity
+recheck: that cannot close replacement between check and action. Cancellation
+may signal only the original held worker pidfd and use an originally held,
+identity-bound cgroup kill descriptor for an admitted owned boundary where the
+platform supports it. If either required original action or complete retirement
+observation is unavailable, preserve pending responsibility; no name-based
+fallback. Unit-name lookups are observations only. Directed tests replace the
+unit immediately after the last observation and prove that the replacement
+receives no signal or stop. Existing manager configuration and unrelated units
+remain unchanged.
+
+A phase records the complete finite set of original boundaries containing its
+work. Each original boundary retains its own identity, population handle and
+retirement evidence. Require every one empty plus original creator retirement
+before the next preparation dispatch or lifecycle confirmation; a single worker
+boundary is insufficient if admitted work occupies another. Missing or
+unaccounted boundaries refuse admission or leave recovery pending. Recovery
+inspection workers have separate sets and cannot retire earlier work by their
+own emptiness. Exercise one empty boundary alongside a delayed live helper in
+another to reject an erroneous any-empty aggregation.
+
+Revision 2026-12-29: close the named-stop race by refusing that operation and
+require all original phase boundaries to retire. No worker or engine started.
