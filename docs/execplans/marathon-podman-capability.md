@@ -587,11 +587,11 @@ pending; physical pilot and hosted provenance milestones remain open.
 PR149 at ca1e6276cf44ef3755bacee2a3eaef26968b5b68 is a separately scoped repair
 based on this pilot's existing PR142 boundary. Whole-plan assessment 8192975667
 finds all three prior findings addressed with no further in-scope
-implementation defect. Exact CI 52566688373, Act 52566688333 and installed-
-cargo 52566688423 pass. Local gates pass 4,375 tests, 810 skips, 16 snapshots;
-five actual faults each fail one intended assertion with exact restoration.
-This is synthetic CLI refusal evidence, not physical/native qualification, and
-pytest branch instrumentation remains unavailable.
+implementation defect. Exact CI 52566688373, Act 52566688333 and
+installed-cargo 52566688423 pass. Local gates pass 4,375 tests, 810 skips, 16
+snapshots; five actual faults each fail one intended assertion with exact
+restoration. This is synthetic CLI refusal evidence, not physical/native
+qualification, and pytest branch instrumentation remains unavailable.
 
 Forward-merge that exact tested repair into this journal layer, preserving both
 histories. Retarget this PR onto PR149 so the prefix correction stays separate
@@ -614,3 +614,19 @@ engine, account, service or container fixture is dispatched by this adoption.
 Revision 2026-12-29: make the qualified prefix fix the immediate predecessor
 before resuming journal/control/runner integration. This is an adoption plan,
 not completion of the physical pilot or whole-roadmap acceptance.
+
+Integration challenge 8193142032 accepts the adoption subject to the actual
+combined qualification. The forward merge retains exact journal, contract and
+serializer bytes from e354ba319e203361d41f70f99efcd7f816db45ea and exact
+capability test/snapshot bytes from ca1e6276cf44ef3755bacee2a3eaef26968b5b68.
+The PR now targets that repair branch as its immediate predecessor. Its own
+Python delta remains 879 net lines, below 900, with no new product behaviour.
+
+All seven local gates pass on Python 3.14.10: 4,408 tests, 810 optional skips
+and 16 snapshots; CodeScene has no introduced finding. The combined copied CLI
+therefore exercises the preserved serializer/durability imports and its refusal
+boundary. Gate receipts remain in managed-native-dec28 under their original
+subjects; new continuation evidence uses the separately leased
+marathon-qualified-dec29 task. Exact post-publication hosted results remain a
+separate checkpoint. The master physical pilot is still incomplete and no
+engine, supervisor, account, service or container fixture was started.
