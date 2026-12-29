@@ -85,7 +85,7 @@ interrupts before append, between append and unlink, after unlink, and after a
 confirmed prefix, for KeyboardInterrupt and unexpected ordinary exceptions.
 Include parent disappearance, parent replacement/link substitution and moved
 original output survival. Preserve lock/guard release and original exception.
-Use hand-written expected prefixes and independent actual filesystem checks;
+Use handwritten expected prefixes and independent actual filesystem checks;
 never derive expected completion from the disposition being tested.
 
 EP-A3: qualify the existing complete attempt layer, not only the repaired rows.
@@ -127,3 +127,44 @@ host account/service fixtures.
 
 No implementation, native run, deletion, engine or host fixture is claimed by
 this planning checkpoint. Current PR123 qualification remains a prerequisite.
+
+## Reconcile source challenge 8195007827
+
+Do not infer whether removal began from the final mutable list. The certified
+remover can append, pop after OSError and then encounter interruption during
+cleanup. Choose a private attempt-progress record containing its existing
+member list and an entered-remover flag, set immediately before ports.remove.
+This changes no predecessor/API/port/record schema. The record belongs only to
+this attempt's control flow, rather than a general transaction abstraction. An
+unexpected exception after entry is conservatively FAILED/may-have-changed,
+including before the first append; exceptions before entry remain preserved.
+This may cause an extra pressure reread without claiming any removed path. It
+avoids assuming that a popped operation proves no filesystem change and
+requires no new lifetime protocol. Update the programme's former before-append
+rule explicitly when the qualified predecessor is integrated. Do not silently
+reuse that earlier narrower claim.
+
+Real guarded-remover tests must reach before append, between append and unlink,
+after unlink and cleanup after append/pop. Cover unlink and owned-directory
+rmdir, each with and without a confirmed prefix, plus unexpected ordinary
+exceptions and KeyboardInterrupt. Move an original held parent before unlink
+and assert its original surviving bytes at the moved location; test a distinct
+replacement and a symlink separately. Assert original exception identity, one
+record, handwritten confirmed prefix and guard release. Preserve A3's explicit
+identity-check/unlink race limit. Update old interruption expectations, not
+merely add passing tests alongside contradictory assertions.
+
+For an empty FAILED record, assert failed1, completed_member_paths0 and
+affected_retained_targets0. Document the count limit in both guides/programme
+and verify FAILED-based usage rereads at the later composition layer. Map each
+original attempt-order, veto, refusal, guard and unreachability obligation to
+its test/fault control. Preserve the parent three-in-three fault requirement.
+Native integrated acceptance includes35 unlocked-attempt and25 running-module
+cases across the five certified Cargo rows, with actual version/skip counts.
+Missing required platform/native evidence stays open.
+
+All account/service fixtures require disposable owned Podman containers. The
+repair ceilings remain separate from original milestone budgets; only one new
+focused test module is allowed. No deletion or attempt implementation has run
+for this revised checkpoint. Challenge the conservative entered-remover rule
+before EP-A2; do not guess at a stronger kernel absence proof.
