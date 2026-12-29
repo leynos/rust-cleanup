@@ -240,3 +240,47 @@ change. It is separate from the 200-line interruption repair. Keep the original
 tests and do not weaken their assertions. Stop native qualification on
 uncertain process retirement or unavailable platform evidence. Preserve the
 unrepaired stopped branch for comparison and report any budget change.
+
+## EP-A2 and EP-A2W reconciliation
+
+The forward merge b485956a retained both documentation histories. The old
+caller failed 40 of the initial 48 guarded cases. The first release hook also
+interrupted too soon. Correct that hook and add pre-directory cases. The final
+52 guarded cases passed on Python 3.14.10. Accounting uses 197 net test lines
+and removes more production code than it adds. The private control receipt
+controls126-hntt74g0/receipt.json records three passing baseline, failing
+mutant and passing restoration cycles per fault. Lookup by old path, retained
+tail and empty failure as preservation failed 30, 42 and 26 cases. The order
+and veto suite test_group_attempt rejects skipped identity, scope, evidence,
+mount, access time, build, running, listing, time and guard checks. Its general
+rows missed the refusal mutant. The dedicated refusal suite rejects it at
+found-changed and still-unread. The built suite owns real guard and removal
+positives. The static unreachability suite plants an import. Full integrated
+gates and native execution remain outstanding.
+
+Review 8203040614 supersedes the earlier post-stop status and single-read
+proposals. Observe release status with WNOWAIT before teardown. Reject nonzero,
+signalled and prematurely reaped leaders, even a cached zero. Test simultaneous
+nonzero exit and teardown failure with both errors visible. Use one original
+waiter per child. In the gate body only, mark a controlled nested launch
+context. Nested prepare still checks default disposition but does not rewrite
+it. Outside this context preparation keeps its original reset. Require this in
+a test with two nested commands. The original leader must remain observable
+after them.
+
+Drain the merged pipe throughout the gate with a bounded non-blocking reader
+and a stop event. Keep at most 4096 bytes. Transfer sole pipe ownership from
+Popen to this reader before waiting so communicate cannot buffer the rest. End
+the reader with a bounded join, close the pipe and always attempt group
+teardown, including setup failure. Check diagnostics on early exit, floods
+larger than the pipe before and after release, a descendant holding the pipe,
+early reap with no late signal, release, observation and body exceptions,
+original exception identity and single stop. Test the exact argv, cwd,
+environment, session and preparation order for each of the seven launches. Keep
+Crate.start unchanged for its callers. Share its launch internals.
+
+The earlier 160-line estimate did not allow for the additional continuous drain
+and nested-launch protocol. Revise the EP-A2W ceiling before execution to 320
+net test/support lines across existing modules only, each below 400. No new
+module, configuration, production change or weakening of controls. All other
+budgets remain. Recheck this adjustment before implementation.
