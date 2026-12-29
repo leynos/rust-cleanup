@@ -16,10 +16,8 @@ from hypothesis import strategies as st
 from rust_cleanup.lease_batch import AcquisitionOutcome, acquire_all
 from rust_cleanup.lease_handle import Lease
 from rust_cleanup.lease_handoff import prepare_strict_descriptors
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
-
-if typ.TYPE_CHECKING:
-    from rust_cleanup.lease_registry import LeaseRegistry
 
 
 @hyp.given(st.lists(st.integers(min_value=1, max_value=5), min_size=1, max_size=8))
@@ -231,3 +229,29 @@ def test_acquisition_exception_unwinds_and_preserves_original_exception(
     assert released == list(reversed(range(fail_at))), (
         "every acquired lease is released in reverse order"
     )
+
+
+@pytest.mark.parametrize("wait", [False, True])
+def test_shared_launch_proceeds_beside_a_persistent_cleanup_fence(
+    tmp_path: Path, *, wait: bool
+) -> None:
+    """A fence blocks cleanup while allowing another managed shared writer."""
+    registry = LeaseRegistry(tmp_path / "registry")
+    unit = tmp_path / "target"
+    unit.mkdir()
+    status, holder = registry.acquire_shared(unit)
+    assert status is LeaseStatus.ACQUIRED, "fixture acquired"
+    assert holder is not None, "fixture holds a descriptor"
+    lock = next(registry.directory.glob("*.lock"))
+    fence = lock.with_suffix(".pending")
+    fence.hardlink_to(lock)
+    holder.release()
+    assert registry.try_exclusive(unit)[0] is LeaseStatus.FENCED, "cleanup refuses"
+    acquired = acquire_all(registry, [unit], wait=wait)
+    try:
+        assert acquired.outcome is AcquisitionOutcome.ACQUIRED, "shared writer starts"
+        assert len(acquired.leases) == 1, "the writer retains its lease"
+        assert fence.exists(), "shared launch preserves cleanup protection"
+    finally:
+        for lease in acquired.leases:
+            lease.release()

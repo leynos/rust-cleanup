@@ -1,4 +1,4 @@
-"""Bounded, secret-safe JSON telemetry for cleanup sweeps.
+"""Bounded JSON telemetry for the sweep and CLI, including launcher lease counts.
 
 Fixed tokens exclude secrets. Unknown fields or values are dropped and warned.
 """

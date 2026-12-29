@@ -208,17 +208,17 @@ class LeaseRegistry:
     ) -> tuple[LeaseStatus, Lease | None]:
         """Take the shared lease for ``path``.
 
-        This command may create the registry and publish a synced unit sidecar
-        before locking. Publication failures reach ``on_unpublished``.
+        Registry creation and synced sidecar publication can precede locking.
+        Publication failures reach ``on_unpublished``. Only exclusive cleanup
+        checks persistent fences and reports FENCED.
 
         Parameters
         ----------
         path : pathlib.Path
             Build directory whose managed unit is leased.
         wait : bool, default=True
-            Whether to block until an exclusive holder releases the unit. A
-            managed build waits before touching its tree; a non-blocking
-            caller treats a busy unit as a refusal to start.
+            Wait for an exclusive holder to release the unit, or refuse to
+            start if it is busy.
 
         Returns
         -------

@@ -12,7 +12,6 @@ from pathlib import Path
 
 from rust_cleanup.custody_diagnostics import CustodyCategory, record
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
-from rust_cleanup.lease_workload import start_workload
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -44,9 +43,6 @@ def _socketpair() -> tuple[socket.socket, socket.socket]:
 class CustodyProcess:
     """Injected process supervision and bounded diagnostic operations."""
 
-    workload: cabc.Callable[[cabc.Sequence[str], cabc.Mapping[str, str]], int] = (
-        start_workload
-    )
     kernel: CustodyEnvironment = KERNEL
     socketpair: cabc.Callable[[], tuple[socket.socket, socket.socket]] = _socketpair
     fork: cabc.Callable[[], int] = os.fork

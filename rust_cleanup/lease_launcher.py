@@ -8,28 +8,20 @@ Refusals exit 2 and name their class on ``--refusal-fd``. The fallback belongs t
 """
 
 import dataclasses
-import datetime as dt
-import functools as ft
 import os
 import typing as typ
 from pathlib import Path
 
 from rust_cleanup import (
     custody_protocol,
-    lease_batch,
-    lease_custody,
     lease_strict_start,
 )
-from rust_cleanup.custody_policy import OfferKind
-from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_arguments import build_parser, command_words
-from rust_cleanup.lease_handoff import (
-    handoff_environment,
-    prepare_inherited_descriptors,
-    prepare_strict_descriptors,
-)
 from rust_cleanup.lease_identity import LeaseIdentityError
-from rust_cleanup.lease_lock_targets import Workload
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
+from rust_cleanup.lease_launch_execution import _execute
+from rust_cleanup.lease_launch_refusal import _refuse
+from rust_cleanup.lease_launch_state import Execution
 from rust_cleanup.lease_policy import lease_units_for
 from rust_cleanup.lease_preflight import PreflightFailure, inspect_preflight
 from rust_cleanup.lease_refusal import (
@@ -38,156 +30,17 @@ from rust_cleanup.lease_refusal import (
     names_a_lease,
     report_lease_collision,
 )
-from rust_cleanup.lease_registry import LeaseRegistry
-from rust_cleanup.lease_revalidation import environment_changed
-from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
-from rust_cleanup.lease_workload import start_workload
-from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.custody_diagnostics import CustodyCategory
-    from rust_cleanup.lease_registry import Lease
+    from rust_cleanup.lease_registry import LeaseRegistry
 
-type CustodianStarter = cabc.Callable[
-    [OfferKind, Path, tuple[int, ...]], lease_custody.CustodianStart
-]
 
 EXIT_REFUSED = 2
 
 
-def _utc_now() -> dt.datetime:
-    """Return the current time in UTC.
-
-    Returns
-    -------
-    datetime.datetime
-        An aware timestamp.
-    """
-    return dt.datetime.now(dt.UTC)
-
-
-def _run(
-    execution: _Execution,
-    leases: cabc.Sequence[Lease],
-    lock_directory: Path,
-) -> int:
-    """Become the workload or return its refusal status.
-
-    Returns
-    -------
-    int
-        Refusal or workload status.
-    """
-    own = (
-        prepare_strict_descriptors(leases)
-        if execution.strict
-        else prepare_inherited_descriptors(leases)
-    )
-    if own is None:
-        return _refuse(
-            execution,
-            RefusalClass.DESCRIPTOR_HANDOFF,
-            "cannot pass the build-tree lease to the workload",
-            held=leases,
-        )
-    if execution.strict:
-        refuse = ft.partial(
-            _refuse, execution, RefusalClass.DESCRIPTOR_HANDOFF, held=leases
-        )
-        ports = lease_strict_start.StartPorts(
-            ft.partial(execution.custodian_start, execution.offer_kind),
-            refuse,
-            execution.report,
-            execution.workload or start_workload,
-        )
-        workload = lease_strict_start.StrictWorkload(
-            execution.command, execution.environment, execution.channel.descriptor
-        )
-        return lease_strict_start.run_strict(ports, workload, own, lock_directory)
-    return _run_legacy(execution, own, leases, lock_directory)
-
-
-def _run_legacy(
-    execution: _Execution,
-    own: tuple[int, ...],
-    leases: cabc.Sequence[Lease],
-    lock_directory: Path,
-) -> int:
-    """Return the legacy handoff refusal or workload execution status.
-
-    Returns
-    -------
-    int
-        Refusal or workload status.
-    """
-    environment = handoff_environment(execution.environment, lock_directory, own)
-    if environment is None:
-        return _refuse(
-            execution,
-            RefusalClass.DESCRIPTOR_HANDOFF,
-            "cannot pass an inherited build-tree lease to the workload",
-            held=leases,
-        )
-    lease_strict_start.withhold_descriptor(execution.channel.descriptor)
-    return start_workload(execution.command, environment)
-
-
-def _refuse(
-    execution: _Execution,
-    refusal: RefusalClass,
-    message: str,
-    *,
-    held: cabc.Sequence[Lease] = (),
-) -> int:
-    """Refuse the start, or run it unleased when the caller asked for that.
-
-    A refusal releases the leases before it reports, so waiting for a caller
-    that never reads its marker pipe cannot hold them; a duplicate release from
-    the caller's ``finally`` is harmless. An unleased start keeps them until
-    exec, and takes its own locks first.
-
-    Returns
-    -------
-    int
-        The refusal status. A workload started unleased does not return.
-    """
-    journal = execution.unleased_journal
-    if journal is None or not execution.command:
-        lease_batch.release_all(held)
-        # Typed so that static analysis can follow the call to the channel.
-        channel: RefusalChannel = execution.channel
-        return channel.report(refusal, message, EXIT_REFUSED)
-    registry = execution.registry or LeaseRegistry()
-    start = UnleasedStart(
-        journal,
-        Workload(execution.command, execution.environment, execution.cwd),
-        registry.directory,
-        execution.wait,
-        execution.now,
-    )
-    return start_unleased(start, refusal, message, refused_status=EXIT_REFUSED)
-
-
-def _describe(status: LeaseStatus) -> tuple[RefusalClass, str]:
-    """Return the refusal class and a bounded explanation of a refused acquisition.
-
-    Returns
-    -------
-    tuple[RefusalClass, str]
-        The refusal class a caller can act on, and human-readable text.
-    """
-    if status is LeaseStatus.BUSY:
-        return (
-            RefusalClass.BUSY,
-            "refusing to start: another holder owns a managed build tree",
-        )
-    registry = "refusing to start: the build-tree lease registry is unavailable"
-    return (RefusalClass.REGISTRY_UNAVAILABLE, f"{registry} or unsupported")
-
-
-def _resolve_and_run(execution: _Execution, *, print_units: bool) -> int:
+def _resolve_and_run(execution: Execution, *, print_units: bool) -> int:
     """Resolve output units and either print them or start the invocation.
 
     Returns
@@ -222,7 +75,7 @@ def main(
     *,
     lease_registry: LeaseRegistry | None = None,
     environment: cabc.Mapping[str, str] | None = None,
-    process: CustodyProcess = PROCESS,
+    dependencies: LaunchDependencies | None = None,
 ) -> int:
     """Run one workload under shared leases and return its status.
 
@@ -232,6 +85,7 @@ def main(
         A refusal or start-failure status. A started workload replaces this
         process, so its status is the process's own.
     """
+    dependencies = dependencies or LaunchDependencies()
     args = build_parser().parse_args(argv)
     command = command_words(args.command)
     channel = RefusalChannel(args.refusal_fd)
@@ -253,9 +107,9 @@ def main(
         return channel.report(
             RefusalClass.DESCRIPTOR_HANDOFF, "incompatible lease handoff", EXIT_REFUSED
         )
-    execution = _Execution(
-        workload=process.workload,
-        report=process.report,
+    execution = Execution(
+        workload=dependencies.workload,
+        report=dependencies.process.report,
         offer_kind=kind,
         strict=strict,
         command=command,
@@ -263,79 +117,10 @@ def main(
         cwd=cwd,
         environment=environment,
         registry=lease_registry,
-        custodian_start=lease_strict_start.bind_starter(process),
+        custodian_start=lease_strict_start.bind_starter(dependencies.process),
         channel=channel,
         wait=not args.no_wait,
         # Printing units starts nothing, so there is nothing to run unleased.
         unleased_journal=None if args.print_units else args.unleased_on_refusal,
     )
     return _resolve_and_run(execution, print_units=args.print_units)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _Execution:
-    """The resolved invocation one launcher execution runs.
-
-    The custody command receives the preclassified offer. Its failure path
-    releases held leases and reports the refusal before the diagnostic sink.
-    """
-
-    command: cabc.Sequence[str]
-    units: cabc.Sequence[Path]
-    cwd: Path
-    environment: cabc.Mapping[str, str]
-    registry: LeaseRegistry | None
-    channel: RefusalChannel
-    workload: (
-        cabc.Callable[[cabc.Sequence[str], cabc.Mapping[str, str]], int] | None
-    ) = None
-    custodian_start: CustodianStarter = lease_custody.start_custodian
-    report: cabc.Callable[[CustodyCategory], None] = PROCESS.report
-    offer_kind: OfferKind = OfferKind.ABSENT
-    strict: bool = False
-    wait: bool = True
-    unleased_journal: Path | None = None
-    now: cabc.Callable[[], dt.datetime] = _utc_now
-
-
-def _execute(execution: _Execution) -> int:
-    """Acquire every unit, re-check the environment, and run the workload.
-
-    Returns
-    -------
-    int
-        A refusal or start-failure status. A started workload does not return.
-    """
-    registry = execution.registry or LeaseRegistry()
-    acquisition = lease_batch.acquire_all(
-        registry,
-        execution.units,
-        wait=execution.wait,
-        marker=execution.channel.descriptor,
-    )
-    if acquisition.outcome is lease_batch.AcquisitionOutcome.MARKER_COLLISION:
-        return report_lease_collision(EXIT_REFUSED)
-    status, leases = LeaseStatus(acquisition.outcome.value), acquisition.leases
-    if status is not LeaseStatus.ACQUIRED:
-        refusal_class, message = _describe(status)
-        if status is LeaseStatus.BUSY:
-            # A held tree is never started unleased.
-            return execution.channel.report(refusal_class, message, EXIT_REFUSED)
-        return _refuse(execution, refusal_class, message)
-    try:
-        refusal = environment_changed(
-            execution.cwd,
-            execution.command,
-            execution.units,
-            execution.environment,
-        )
-        if refusal is not None:
-            return _refuse(
-                execution,
-                RefusalClass.ENVIRONMENT_CHANGED,
-                refusal.message,
-                held=leases,
-            )
-        return _run(execution, leases, registry.directory)
-    finally:
-        lease_batch.release_all(leases)
