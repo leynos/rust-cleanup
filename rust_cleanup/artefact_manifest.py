@@ -1,9 +1,9 @@
 """Reduce one group's listing to what revalidation compares (design §11.4).
 
-A group's manifest is every member and descendant with its identity. Planning
-holds the results for every target at once, so it keeps only a digest of them,
-with counts, a logical size, and the link groups. Removal lists the group again,
-and requires an equal digest and a last use that has not moved.
+An accepted manifest covers every member and descendant; a refused, pruned
+listing has a provisional manifest. Planning keeps a digest with counts,
+logical size and link groups. Removal requires an equal digest and unchanged
+last use; the unsupported child keeps a pruned listing ineligible.
 
 The digest is over a version tag, the number of entries, and then each entry in
 path order: a type byte, the path's bytes, a NUL, and five fixed-width
