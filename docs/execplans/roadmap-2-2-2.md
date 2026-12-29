@@ -744,3 +744,41 @@ From 1.2.3, every evidence file read in a target asks for `O_NOATIME`, and a
 refused read leaves the target unexamined. The constraint above on a dry run
 describes this task as it was built, when only the fingerprint record asked. See
 [roadmap-1-2-3.md](roadmap-1-2-3.md).
+
+## Review return: mount preconditions and wording, 29 December 2026
+
+Formal review of `ebc5a56cb306a945cdd01dbc507c8045d5964b36` against
+`9b77cdb568d374c3fb83c19420084f0ee8fa0716` identifies two bounded repairs. The
+marker documentation should say the tool's marker. The real atime witness
+checks moving file time but also requires moving directory time later; on a
+nodiratime mount that missing precondition fails the witness instead of
+skipping when optional. Check a separately owned directory's access time before
+building Cargo. A non-moving directory skips in optional mode and fails with a
+named directory-time diagnostic in required mode. Keep the existing file-time
+probe.
+
+Use deterministic injected lstat observations over private control paths to
+model moving file time with stationary directory time. Both optional and
+required cases must fail against the old helper before repair, then reach the
+correct skip/fail outcome after it. A positive supports both observations.
+These unit controls do not qualify an actual nodiratime mount. The required
+real-Cargo workflow must still execute on a natively witnessed supported mount.
+No local or shared-host native compiler is authorized by this repair.
+
+The source sweep finds the existing _require_moving_times helper owns the
+precondition and mode policy; extend it rather than add a generic filesystem
+port. There is no production runtime or predicate change. Keep file sizes
+below400lines and this repair below100net test lines across two modules and
+100documentation lines across the two existing plans. Commit this reviewed
+checkpoint first, implement the specific regressions, then run all ordered
+local gates and applicable hosted Cargo witnesses before publishing the final
+repair. Preserve original refs and the immediate predecessor; do not restack
+descendants while this review round is active.
+
+The separate Domain Architecture warning requests a broad reader refactor.
+Disposition request RC116-DOMAIN-DISPOSITION-20261229 explains why the named
+Path-based functions already are filesystem evidence adapters and the byte
+predicates remain pure. Await a specific causal defect or a corrected
+disposition; do not silently remove required renewal notices or alter accepted
+A2 failure semantics to satisfy that generic structural request. Current formal
+review, affected assessments and pre-merge rows must clear before merge.
