@@ -33,7 +33,7 @@ append/pop and release histories belong to PR126.
   successful controls, links, aliases, timestamps, unknown entries and
   generated changes. Check that candidate multiplicity, reasons and surviving
   bytes remain observable. No new production abstraction, policy, runtime or
-  configuration. Limit this repair to 60 net test lines in existing files and
+  configuration. Limit this repair to 46 net test lines in existing files and
   40 non-plan documentation lines. Keep files below 400 lines. Reconcile the
   original verification inventory with live sources.
 - [ ] EP-F3. Run focused failure, survival, differential and interruption
@@ -58,3 +58,20 @@ roadmap open pending the whole programme.
 
 Planning checkpoint only. The original exact-record oracle conflicts with PR126
 after interruption. No integrated test verdict is claimed.
+
+## Reconcile 8203066057
+
+The 578 existing net test lines leave 46 under the programme ceiling of 624
+including its allowance. Stop at that total. The only planned exception to the
+assertion freeze is replacing obsolete exact interrupted-record expectations
+with the reviewed PR126 rule. Keep all disk checks exact. Pin first before-call
+and first after-call failures with identical empty confirmed prefixes and
+different disk prefixes, plus the final post-call case. Fault the disk or
+subsequent sweep independently of a correct record. Require every owned name
+present before and absent after successful removal, with successful outcome,
+for both layouts. Keep alias and linked-output generation in the survival
+domain. The fixed failure histories do not establish survival during
+interruption for every generated arrangement. Verify the inventory count and
+uncovered column against the integrated property set. Preserve the parent's
+corrected Table 2 and INV-honest on merge. No change to production or
+broadening of the qualification claim.
