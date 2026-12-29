@@ -1692,3 +1692,48 @@ the private shared fixture and actual wrapped directory-call observations
 remove that duplication without suppression. New exact-head hosted/native
 qualification and whole-master assessment remain pending. No installed-wheel,
 managed concurrency or universal race-freedom claim follows.
+
+### Whole-plan assessment: independent confinement oracle
+
+Assessment 8192128686 of rc-121-whole-master-1 finds no confirmed production
+defect, but INV-confined is not fully verified. The generated property derives
+removed files from the remover's completed list and records only unlink
+basenames. It cannot independently detect an unlisted same-basename file
+removed through the wrong parent. Directed replacement tests do not discharge
+that generated obligation. Whole-plan clearance remains pending.
+
+Repair the existing generated property with private unlisted sentinels created
+after the checked listing, including same-basename siblings inside the unit,
+outside the unit and outside the target but inside the disposable fixture root.
+Snapshot their identities and bytes independently; intentional intruders change
+listed members only and are accounted for separately. Observe actual unlink
+parent descriptors with fstat plus final names, checked against the original
+allowed parent identities. Compare actual remaining listed paths with reported
+completion separately. Do not derive confinement from completed. Preserve A3's
+original-directory-handle race limit; no universal pathname race freedom is
+claimed. Keep a real positive removal and all existing generated
+rewrite/replacement/hard-link schedules.
+
+Seed an actual wrong-parent same-basename unlink in the disposable fixture. The
+parent-identity and sentinel checks must reject it for their intended reasons,
+independently of completed-list accounting; repeat positive/restored controls
+and preserve exact helper bytes. Requalify the complete candidate. No
+production policy or API change is authorized by this repair.
+
+The prior 160-net-test-line allowance covered the normal hand-off controls but
+missed this independent oracle obligation. Revisit decomposition rather than
+weakening it: keep the correction in the existing 159-line generated-property
+module, with one narrowly scoped observation fixture and one explicit positive
+regression. Survey found before_call observes positional names only, so it
+cannot provide the required parent-descriptor evidence; reuse the actual
+system-call adapter seam and retain that helper elsewhere. Document any private
+observation helper's scope in the developer guide. Estimate 95 additional test
+lines on top of the current roughly 95 net test-fixture lines; revise the own
+qualification allowance to 210 net test lines, zero configuration, four net
+source-docstring lines and 80 non-plan prose lines. No new module or generic
+framework. This is a concrete verification repair to the whole accepted plan,
+not a reduction of its obligations.
+
+Revision 2026-12-29: record the independent confinement-oracle gap and bounded
+repair before implementation. The preceding exact e07 qualification remains
+valid for its own source; it does not prove the missing oracle.
