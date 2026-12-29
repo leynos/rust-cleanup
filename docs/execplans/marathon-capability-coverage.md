@@ -1,7 +1,7 @@
 # Qualify retired capability CLI under coverage Python
 
-Status: LOCALLY QUALIFIED; hosted coverage and assessment pending. Roadmap
-3.2.3 qualification repair. Comparison base:
+Status: ASSESSMENT REPAIR IN PROGRESS; prior candidate locally/hosted
+qualified. Roadmap 3.2.3 qualification repair. Comparison base:
 b1b0f7e8a72b52982159a0450d92219443812330 (PR142).
 
 ## Purpose and context
@@ -114,7 +114,7 @@ Before app dispatch, child-local traps replace command construction/execution,
 fixture preparation, revision lookup and publication. All normal cases must
 reach the intended refusal without any trap. For seeded retired-route defects,
 replace _task only in the disposable copy with a controlled task and surveyed
-context so execute reaches Commands and publish reaches revision lookup; the
+context so execute reaches Commands and publish reaches packet.publish; the
 expected trap must fire and the ordinary refusal assertion must fail. Seed the
 attribute refusal/redaction independently. Do not delete a raise and credit an
 unrelated unpacking failure. Preserve nonzero exit, public label, exact refusal
@@ -164,3 +164,33 @@ packaging dependency changes. Hosted coverage is still required.
 Revision 2026-12-29: record the implemented private-copy boundary, focused
 snapshots, actual negative controls and local gates without transferring them
 to hosted, installed or native qualification.
+
+### Whole-plan assessment repair
+
+Assessment 8192271717 of rc-149-capability-coverage-1 confirms the bounded
+coverage-prefix repair but identifies an incomplete child-prefix oracle.
+Require the complete list of PREFIX= output lines to equal the one exact
+parent-prefix line; substring containment is insufficient. Seed a child report
+that extends the parent prefix and require the new oracle to fail, alongside
+the four retained controls. Keep the 70-net-test-line ceiling and unchanged
+production/helper bytes. This adds no execution authority or interface.
+
+Correct the plan's mistaken publish-control description: execute reaches
+Commands after the controlled task return; publish reaches packet.publish.
+Publication, not revision lookup, is its actual trapped next boundary. This is
+a factual plan-record correction matching existing code, not a new behaviour.
+
+The prior exact candidate 249cc8fe6d97eabb814a4c65e15160039eb8d8eb passes CI
+52562562166, Act 52562562179 and installed-cargo 52562562042, including all
+four intended CLI partitions in the coverage environment. The hosted log warns
+that SlipCover could not activate pytest branch coverage; no branch-coverage
+qualification is claimed here. The repair qualifies command refusal under the
+coverage interpreter, not the instrumentation tool's internals. Keep this
+limitation visible in the acceptance receipt.
+
+Requalify the prefix-oracle repair locally and on its new hosted head before
+candidate-bound reassessment. This prior qualified candidate is not silently
+credited as the post-repair head.
+
+Revision 2026-12-29: reconcile the three assessment findings before changing
+the prefix oracle. Whole-plan clearance remains pending the repaired candidate.
