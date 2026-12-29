@@ -325,3 +325,19 @@ Python 3.14.10 gate passed 3227 tests with 757 skips and six snapshots.
 Formatting, types, lint, audit, Markdown and Nixie passed. The project itself
 is unavailable on PyPI for audit. Hosted Cargo and whole delivery review remain
 necessary. No host acceptance fixture ran.
+
+## EP-A3 review correction
+
+Source assessment 8203597743 independently confirmed all four hosted runs on
+5ee85f7b. Cargo run 52636707750 passed seven unlocked and five running cases on
+each certified version. Cargo 1.100.1 skipped two separate lock cases. Stable
+drift skipped. The native log has SHA256
+e91bf20fe0ece6afe200a523f1d0f57ab20766e565bb8bf8259bb52430f2e7d4.
+
+Before closing this milestone, add three paths to the existing Cargo workflow
+filter for the attempt and its two support modules. This narrow configuration
+exception changes no command or admission limit. Clarify the predecessor
+docstring and programme on empty exceptional records. Extend the inert gate
+table with a killed leader, checking negative status and continued teardown.
+Require failure when the status sign is lost, rerun local gates and refresh
+hosted evidence on the corrected revision. Preserve all other ceilings.
