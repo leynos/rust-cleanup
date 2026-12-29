@@ -34,7 +34,7 @@ if sys.argv[1] in ('pipe', 'interrupt'):
     print(leaf, flush=True)
 else:
     print(0, flush=True)
-    if sys.argv[1] == 'live':
+    if sys.argv[1] in ('live', 'signal-failure'):
         time.sleep(60)
 """
 
@@ -132,9 +132,35 @@ def _interrupted(process: subprocess.Popen[bytes], receipt: dict) -> None:
             raise RuntimeError(message)
 
 
+def _refused(process: subprocess.Popen[bytes], receipt: dict) -> None:
+    """Capture real refusal recovery before the worker's separate fallback."""
+    try:
+        fixture.stop(process)
+    except PermissionError:
+        receipt["teardown_failed"] = True
+    receipt["helper_reaped"] = process.returncode is not None
+    receipt["helper_pipes_closed"] = all(
+        stream is None or stream.closed
+        for stream in (process.stdin, process.stdout, process.stderr)
+    )
+
+
+def _refuse_group_signal(case: str) -> None:
+    """Inject only this fixed real-child control's unavailable group operation.
+
+    Raises
+    ------
+    PermissionError
+        For the named refusal case before the actual group signal.
+    """
+    if case == "signal-failure":
+        message = "injected owned group refusal"
+        raise PermissionError(message)
+
+
 def _exercise(process: subprocess.Popen[bytes], case: str, receipt: dict) -> None:
     """Exercise the actual communication path while recording group authority."""
-    if case != "live":
+    if case not in {"live", "signal-failure"}:
         fixture.wait_exited(process, 2)
         receipt["observation_unreaped"] = process.returncode is None
     actual = os.killpg
@@ -152,10 +178,13 @@ def _exercise(process: subprocess.Popen[bytes], case: str, receipt: dict) -> Non
             raise RuntimeError(message)
         os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
         receipt["group_signals"] += 1
+        _refuse_group_signal(case)
         actual(group, kind)
 
     with mock.patch.object(os, "killpg", observed_group):
         match case:
+            case "signal-failure":
+                _refused(process, receipt)
             case "interrupt":
                 _interrupted(process, receipt)
             case "competing":

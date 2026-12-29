@@ -975,3 +975,47 @@ verify no original-handle or group signal follows lost authority.
 Revision 2026-12-29: define acquisition failure, ESRCH, interruption and
 all-stage aggregation from the accepted source-plan challenge. Implementation
 and actual recovery evidence remain pending.
+
+### Signal-failure recovery source outcome
+
+The helper retains an original pidfd only after controlled non-reaping child
+checks. Pidfd acquisition failure is retained while an authorized group attempt
+still runs. Failed group signalling, including ESRCH/interruption, attempts
+held-child recovery. Every pidfd close, communication, owned-stream close and
+bounded wait is independently attempted; one failure propagates unchanged and
+several propagate together. The original operation remains visible. Lost
+authority never grants a late group signal or stale-PID open. Descriptor zero
+is covered. Direct-child recovery does not prove group retirement when its
+group operation failed.
+
+The real refusal control observes helper failure, child return status and
+closed pipes before any test-only fallback. Its positive path passes. Eight
+initial cases failed against the prior helper. Final source passes all local
+Python 3.14.10 gates: 2,777 tests, 682 optional skips, six snapshots,
+formatting, types, lint, audit, Markdown/spelling and Nixie. CodeScene reports
+no introduced finding. The change is 150 net Python lines across the three
+planned files, within the 150-line limit; no product code or new module changes.
+
+A first source candidate passed deterministic gates but introduced a CodeScene
+complex-method finding. Before publication, separate the existing controlled
+identity check into the local _require_group helper, leaving command recovery
+in _signal_owned. Its scope is this test adapter only, not a new product port.
+AST comparison verifies the authority and recovery bodies are unchanged across
+that extraction; this is structural evidence, not a universal I/O proof. Final
+gates and all controls were repeated on the refined source.
+
+Four actual before/red/after controls remove held-child recovery, abort later
+recovery stages, open a remembered PID before authority checks, and omit the
+bounded wait. They produce 1/5/4/5 failures respectively. The first uses a real
+harmless child and kernel alarm; fallback retains final custody, while only the
+helper's pre-fallback state supplies acceptance. All source bytes restore
+exactly. Controls are retained under guard-review-dec29/signal-controls-final;
+pr119-signal-source-freeze.json binds final source and gate evidence.
+
+Native Cargo evidence remains at 02a1d987 until this new exact source runs.
+Independent source assessment and ordinary required checks remain outstanding;
+the master plan and stack are not complete from these source results.
+
+Revision 2026-12-29: record bounded signal-failure recovery, pre-fallback real
+acceptance, full source gates, structural refinement and four controls.
+Preserve native, group-retirement and whole-plan boundaries.

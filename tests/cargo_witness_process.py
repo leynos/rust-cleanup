@@ -6,7 +6,6 @@ may intervene. An unreaped direct child reserves its group ID through the
 signal. Lost authority is a failed witness, never a late group signal.
 """
 
-import contextlib
 import os
 import signal
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - fixed owned fixture handles.
@@ -15,6 +14,7 @@ import time
 import typing as typ
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from subprocess import Popen
 
 _STOP_SECONDS = 5.0
@@ -73,13 +73,13 @@ def wait_exited(process: Popen[bytes], timeout: float) -> None:
         time.sleep(0.01)
 
 
-def _signal_owned(process: Popen[bytes]) -> None:
-    """Signal only while the controlled original child remains unreaped.
+def _require_group(process: Popen[bytes]) -> None:
+    """Require original-child authority before acquiring a handle or signalling.
 
     Raises
     ------
     RuntimeError
-        If child authority or the controlled disposition is unavailable.
+        If the controlled disposition, child or group authority is unavailable.
     """
     try:
         _default_disposition()
@@ -90,44 +90,93 @@ def _signal_owned(process: Popen[bytes]) -> None:
     except (OSError, AttributeError) as error:
         message = "unavailable original witness child authority"
         raise RuntimeError(message) from error
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(process.pid, signal.SIGKILL)
+
+
+def _signal_owned(process: Popen[bytes]) -> None:
+    """Stop the verified group with original-handle child recovery on failure.
+
+    ESRCH and interruption remain failures, even if held-child recovery works.
+    Failed pidfd acquisition still permits the authorized group attempt.
+    Neither path proves group retirement. All stage failures remain visible.
+    """
+    _require_group(process)
+    failures: list[BaseException] = []
+    descriptor = None
+    try:
+        descriptor = os.pidfd_open(process.pid)
+    except BaseException as error:  # ruff: ignore[catch-exception-or-base-exception] - retained for later aggregation.
+        failures.append(error)
+    try:
+        _attempt(failures, lambda: os.killpg(process.pid, signal.SIGKILL))
+        if failures and descriptor is not None:
+            _attempt(
+                failures, lambda: signal.pidfd_send_signal(descriptor, signal.SIGKILL)
+            )
+    finally:
+        if descriptor is not None:
+            _attempt(failures, lambda: os.close(descriptor))
+    _raise_failed(failures)
 
 
 def _stop(process: Popen[bytes], original: BaseException | None) -> None:
     """Stop and reap with bounded waits; a reaped leader grants no group signal.
 
-    Raises
-    ------
-    RuntimeError
-        If group authority was lost or pipe drainage remains incomplete.
+    Lost group authority and incomplete drainage propagate as failed recovery.
     """
-    if process.returncode is not None and original is not None:
-        message = "witness teardown lost its original child before group stop"
-        raise RuntimeError(message)
+    failures: list[BaseException] = []
     if process.returncode is not None:
-        return
-    _signal_owned(process)
-    _drain_stopped(process)
+        if original is None:
+            return
+        message = "witness teardown lost its original child before group stop"
+        failures.append(RuntimeError(message))
+    else:
+        _attempt(failures, lambda: _signal_owned(process))
+    _attempt(failures, lambda: _drain_stopped(process))
+    _raise_failed(failures)
 
 
 def _drain_stopped(process: Popen[bytes]) -> None:
-    """Bound pipe drainage and direct-child reaping after the owned group signal.
+    """Attempt each bounded recovery stage even when a preceding stage fails.
+
+    For example, a pipe held past the deadline cannot skip other stream closes
+    or the direct-child wait. The original timeout remains a failed witness.
+
+    Multiple failures propagate together; a lone timeout propagates unchanged.
+    """
+    failures: list[BaseException] = []
+    _attempt(failures, lambda: process.communicate(timeout=_STOP_SECONDS))
+    for stream in (process.stdin, process.stdout, process.stderr):
+        if stream is not None:
+            _attempt(failures, stream.close)
+    _attempt(failures, lambda: process.wait(timeout=_STOP_SECONDS))
+    _raise_failed(failures)
+
+
+def _attempt(failures: list[BaseException], action: cabc.Callable[[], object]) -> None:
+    """Retain each recovery failure while allowing the next owned action.
+
+    For example, an interrupted pipe close cannot skip the direct-child wait.
+    This collector is confined to the fixture's bounded recovery stages.
+    """
+    try:
+        action()
+    except BaseException as error:  # ruff: ignore[catch-exception-or-base-exception] - retained for later aggregation.
+        failures.append(error)
+
+
+def _raise_failed(failures: list[BaseException]) -> None:
+    """Propagate one original error or all independently attempted stage failures.
 
     Raises
     ------
-    RuntimeError
-        If the output pipe remains held after the stop deadline.
+    BaseExceptionGroup
+        If several stages failed; for example, signalling and pipe closure.
     """
-    try:
-        process.communicate(timeout=_STOP_SECONDS)
-    except subprocess.TimeoutExpired as error:
-        for stream in (process.stdin, process.stdout, process.stderr):
-            if stream is not None:
-                stream.close()
-        process.wait(timeout=_STOP_SECONDS)
-        message = "witness teardown did not finish after group stop"
-        raise RuntimeError(message) from error
+    if len(failures) == 1:
+        raise failures[0]
+    if failures:
+        message = "incomplete witness recovery stages"
+        raise BaseExceptionGroup(message, failures)
 
 
 def stop(process: Popen[bytes]) -> None:
