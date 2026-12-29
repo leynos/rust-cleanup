@@ -190,7 +190,8 @@ schedulers.
 ## Progress
 
 - [x] 2026-12-29: create isolated worktree with git donkey at journal parent.
-- [ ] EP-R1: publish/reconcile plan challenge.
+- [x] 2026-12-29: EP-R1 reviewed; final original-handle/all-boundary
+  corrections confirmed in8192432987. Physical prerequisites remain untested.
 - [ ] EP-R2: implement and verify fixed isolated runner.
 - [ ] EP-R3: execute and verify real positive/failed/interrupted controls.
 
@@ -463,3 +464,58 @@ another to reject an erroneous any-empty aggregation.
 
 Revision 2026-12-29: close the named-stop race by refusing that operation and
 require all original phase boundaries to retire. No worker or engine started.
+
+### Adopt the integrated journal and verification predecessor
+
+The final EP-R1 corrections at0d5b6928 were confirmed by source response
+8192432987. They do not establish native containment or platform support.
+Before implementing any worker or engine dispatch, forward-merge exact journal
+controls head b0955d4e4844cdeb9ebde76071866bb135a84095 once and target PR148.
+Its immediate base is14663de on149ca1e. All seven local gates pass4,416 tests,
+810 optional skips and16 snapshots; all three exact-head hosted checks pass.
+The own-layer source assessment8194997333 found no source/baseline defect but
+could not inspect private mutation receipts; the bounded evidence was supplied
+publicly in8195110922. Physical/root provisioning/crash-durability claims
+remain open here. Do not transfer deterministic fsync faults into native
+acceptance.
+
+Use the current trusted-clock/fresh-confirmation journal API. Preserve exact
+journal/test hashes and prefix admission fixes; do not revive old cached
+retirement or fsync-retry authority. Count this runner's own1400-code,80-config
+and150-prose allowance against the new immediate predecessor, excluding
+identified incoming changes. This corrects the comparison base, not an increase
+in its own limits. Requalify integrated source before engine dispatch.
+
+Split EP-R2 into reviewable source milestones while retaining its complete
+acceptance obligations. EP-R2a provisions and validates the stable private root
+and closed phase-receipt chain using only metadata in owned synthetic trees.
+EP-R2b implements the fixed supervised worker, bound release gate, original
+handles and engine/inspection recipe. EP-R2c connects the fixed CLI and
+verifies all source controls. EP-R3 still owns actual
+positive/failed/interrupted Podman acceptance; all remain required before
+whole-plan completion. No account or service fixture moves onto the host. Host
+transient user services, if admitted, remain reviewed transport supervision
+only, rather than acceptance fixtures.
+
+EP-R2a must never recreate missing established history during an ordinary run.
+Derive the stable sidecar from the main checkout/common repository, not the
+current worktree. Explicit initial provisioning is a distinct trusted
+operation, allowed only after recorded first-use checks and never automatic on
+missing history. Keep a durable independently named bootstrap anchor outside
+the journal root; an existing anchor, partial state or identity disagreement
+refuses initialization. Synchronize actual writing descriptors and required
+ancestors before returning authority. The ordinary provider requires both
+original anchor/root identities and finite valid lease, refuses links/foreign
+ownership and unexpected missing state, and never treats absence as retirement.
+
+A wholesale loss of both authority records cannot be distinguished from first
+use by merely looking at the absent path. Do not claim otherwise: explicit
+provisioning is a trusted initial administrative boundary, never automatic
+recovery. An uncertain earlier engine attempt requires original retirement or
+an owner recovery decision; bootstrap is not a bypass. This split is fixture
+infrastructure, not a new cleaner protocol or product dependency.
+
+Review these dependency, decomposition and provisioning details before EP-R2a.
+First source tests use disposable owned metadata only; no supervisor, image,
+container, account or service starts for this planning checkpoint. The existing
+all-original-boundary cancellation and platform admission obligations remain.
