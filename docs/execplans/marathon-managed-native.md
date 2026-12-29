@@ -1472,3 +1472,36 @@ negative run 52518041034 proves refusal only at 3bd70e96, not at this parent.
 Revision 2026-12-29: adopt the review's active-parent route finding and scope a
 minimal deactivation backport under the owner's Podman direction. Historical
 revision access remains distinct from current branch selection.
+
+### Active-parent deactivation outcome
+
+The tested workflow and real task-admission refusal from 36f662bb are adopted
+at this active parent. No environment flag restores that entry point. Focused
+controls are colocated in the existing recovery test module rather than adding
+a twenty-first module. Five controls first failed against this parent's old
+route. After adoption, full Python 3.14.10 gates pass: 4,374 tests, 810
+optional skips, 13 snapshots, formatting, types, lint, audit, Markdown/spelling
+and Nixie. Staged CodeScene reports no introduced finding. The reported
+full-test gate wall time includes serialized admission; pytest itself takes
+141.81 s.
+
+Two actual before/red/after controls restore the driver and workflow defects;
+each fails the intended test and then passes after exact restoration. No real
+account, service or container was created. The source receipt is
+m1a-host-retirement-source-freeze.json in the leased managed-native task;
+controls are retained in retired-route-parent under the recovery lease.
+
+The source-slice delta from 9d2a2f22 is 5,755 net Python lines across 27 files,
+within the deactivation-only 5,800 ceiling. From b4b877fe the complete joined
+delta is 5,794 across 29 files, including the earlier 39 bookkeeping lines. The
+twenty-new-module and per-file bounds remain. This is an explicit safety
+deactivation under owner direction, not another physical-qualification claim.
+
+Publish this checkpoint, independently inspect the current guarded head,
+forward-integrate it into the Podman successor and remove duplicate successor
+controls. Historical refs remain distinct; no old packet becomes qualified.
+Keep this parent draft and M1a physical acceptance open.
+
+Revision 2026-12-29: record the adopted active-parent refusal, exact scope,
+full local gates and two non-vacuous controls. No container work executes until
+both active heads carry the guarded source.

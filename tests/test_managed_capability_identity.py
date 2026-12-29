@@ -211,7 +211,10 @@ def test_capability_workflow_routes_away_from_native_steps() -> None:
         )
     execute = steps["Observe and retire compiler-free private fixture"]
     assert "env" not in execute, "workflow credentials reached the fixture step"
-    assert "--phase capability" in execute["run"], "workflow selected a native phase"
+    assert "--phase capability" not in execute["run"], (
+        "workflow can create a host account"
+    )
+    assert "exit 3" in execute["run"], "retired host route did not fail visibly"
     curate = steps["Curate bounded evidence even after failure"]["run"]
     assert "--phase publish-capability" in curate, (
         "capability evidence reused unmanaged publication"

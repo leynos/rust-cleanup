@@ -121,7 +121,11 @@ jobs:
             > "$task/capability-api.json"
       - name: Observe and retire compiler-free private fixture
         if: env.QUALIFICATION_MODE == 'capability'
-        run: .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase capability
+        # Account fixtures must use the separately qualified Podman boundary.
+        # Keep dispatch and label selection visibly failed until it exists.
+        run: |
+          echo 'bare-host capability disabled; use the Podman pilot' >&2
+          exit 3
       - name: Provision exact toolchains
         if: env.QUALIFICATION_MODE == 'unmanaged'
         run: make cargo-witness-toolchains CARGO_WITNESS_TOOLCHAINS="1.96.0 1.97.1 1.98.1 1.99.1 1.100.1"

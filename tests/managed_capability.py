@@ -11,8 +11,6 @@ import time
 import typing as typ
 from pathlib import Path
 
-import installed_lane_admission as admission
-import installed_lane_evidence as evidence
 import installed_wheel as wheel
 import managed_capability_identity as hosting_identity
 import managed_capability_lifetime as lifetime
@@ -180,19 +178,18 @@ def publish(
 
 
 def _task(
-    source: str, environment: cabc.Mapping[str, str], clock: cabc.Callable[[], float]
+    _source: str, _environment: cabc.Mapping[str, str], _clock: cabc.Callable[[], float]
 ) -> tuple[Path, dict]:
-    """Resurvey each selected phase before rejoining its original leased task.
+    """Refuse the retired host fixture before any real admission or command.
 
-    Returns
-    -------
-    tuple
-        The exact task and fresh survey; no prior observation is cached.
+    The owner requires a verified Podman boundary. For example, copied hosted
+    flags cannot restore this former VM route; synthetic tests replace this
+    entire boundary with an explicit fake and cannot authorize a live fixture.
+
+    Raises
+    ------
+    ValueError
+        Always, until a separately reviewed container admission replaces it.
     """
-    require(
-        environment.get("QUALIFICATION_MODE") == "capability", "capability not selected"
-    )
-    surveyed = admission.survey(ROOT, environment, source, clock=clock)
-    return evidence.ensure_task(
-        ROOT, source, surveyed["hosting"], clock=clock
-    ), surveyed
+    message = "bare-host capability disabled; use the Podman pilot"
+    raise ValueError(message)
