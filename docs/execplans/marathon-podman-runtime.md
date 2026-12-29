@@ -225,3 +225,72 @@ substitute for the real observations.
 Revision 2026-12-29: split the bounded actual pilot from the restart journal,
 retain all physical obligations and identify image-preparation ordering for
 independent challenge before implementation.
+
+### Reconcile challenge 8188303849 before implementation
+
+All eight required revisions are accepted. Receipt admission uses closed,
+bounded append-only records in an owned finite evidence task outside the
+journal attempt directory. Each record binds attempt, exact serialized intent
+hash, previous record hash and phase. The ordered phases are input facts,
+derived image, created container and lifecycle outcome. Before each later
+dispatch, synchronize the actual writing descriptor and directory. Missing,
+reordered, substituted, partial or extra records refuse. The independent
+verifier must inspect that chain and actual observed identities, never a
+success label. The journal permits only its own bounded record names; it is not
+an arbitrary receipt directory.
+
+Input image identity means base digest plus exact recipe/context bytes. Record
+selected architecture/platform and resulting full image ID, image
+configuration, RPM versions and repository metadata used during package
+installation. Packages are observed dynamic inputs unless separately pinned;
+the recipe hash alone is not a reproducible-output guarantee. Create only by
+the recorded full derived image ID. Reinspect its original container's image,
+labels, mounts, privilege and namespaces before any account or manager command.
+
+Derive one root through the main checkout identified by Git's common directory,
+then its sibling scratch/recovery/podman-pilot-controller. No CLI-selected
+alternative root or copied worktree-local lock is accepted. Exercise two actual
+worktrees contending on the same root and refusing a pending creator. Validate
+canonical private ownership and finite lease; no task is deleted to retry.
+
+Every engine call, including captured inspection and recovery, must explicitly
+use env -i before its fixed local Podman argument vector; captured() alone does
+not supply that boundary. Normalize executable metadata/hash, engine version,
+rootless UID, storage driver and canonical graphroot/runroot/configuration
+identities, configuration content digests and selected runtime/cgroup settings.
+Compare fresh facts before admission and each phase. Unknown or changed facts
+refuse. Retain no secret contents. The running fixture uses network=none;
+network access during image preparation is separate, explicit and bounded.
+
+Extend resource observations with every ancestor's PID current/max and exact
+headroom, and check all relevant filesystem paths after deduplication by
+device. Configured flags are insufficient evidence: read effective build and
+running fixture CPU, memory, swap and PID limits. Missing or unsupported
+observations refuse. Test strict 99 percent and exact 12 GiB / 2 GiB / 2 CPU /
+384 PID boundaries, parent constraints and every missing field.
+
+A local client exit is not proof that detached builder/creator work retired.
+The existing bounded Cuprum wrapper does not itself establish that fact. Before
+native preparation, challenge a task-owned supervision/cgroup design that binds
+original client and owned work, proves quiescence, and cannot release ownership
+while work remains. No engine dispatch is allowed until this obligation has an
+implemented witness. An unavailable observation or timeout remains pending.
+Known failed preparation before a container ID is retained as an explicitly
+blocked attempt under the current journal; there is no invented successful
+pre-create terminal record. Preserve delayed-work and response-loss histories.
+A later extension may add a separately reviewed pre-create recovery protocol;
+absence of a name does not authorize it.
+
+Bind private manager and holding service to the original container/PID 1
+identity. The interrupted control must interrupt after the live holding witness
+exists. Failed startup must show whether any original service process was
+created: unknown is not the same as known absence. Observe PID/start/cgroup
+before stop and verify original-process/scope retirement before exact container
+removal. Preserve failures and incomplete teardown. This remains source
+planning; no native pilot, Cargo, installed service or hosted packet is
+qualified.
+
+Revision 2026-12-29: adopt all eight challenge findings, close receipt
+ordering, root selection, environment, resource and lifetime obligations, and
+identify preparation supervision as the next design obligation before engine
+dispatch.
