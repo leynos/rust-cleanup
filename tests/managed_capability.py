@@ -21,7 +21,7 @@ from installed_contract import require
 from installed_lane_output import RECEIPT_LIMIT, record
 from installed_lane_results import small
 from managed_capability_budget import observe
-from managed_capability_commands import Commands
+from managed_capability_commands import Commands, bounded_execution
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -76,7 +76,11 @@ def execute(
         receipt["controller_cgroup"] = small(Path("/proc/self/cgroup"), 65536).decode(
             "ascii"
         )
-        lifetime.execute(commands, receipt)
+        commands.execution = bounded_execution
+        try:
+            lifetime.execute(commands, receipt)
+        finally:
+            commands.execution = None
         require(
             wheel._revision(source) == receipt["runtime"], "capability source changed"
         )

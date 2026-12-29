@@ -14,13 +14,11 @@ from pathlib import Path
 from unittest import mock
 
 import installed_qualification as entry
-import installed_stubs
-import installed_wheel as wheel
-import managed_capability_commands as commands_module
 import managed_capability_fixture as fixture
 import managed_capability_identity as identity
 import pytest
 import yaml
+from capability_command_support import intercepted_execution
 from installed_stubs import change_field
 from managed_capability_commands import Commands
 
@@ -225,11 +223,9 @@ def test_actual_command_port_is_clean_and_fixed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cmd_mox: CmdMox, status: int
 ) -> None:
     """CmdMox intercepts the real bounded Cuprum boundary before any sudo call."""
-    launcher = installed_stubs.stub_launcher(monkeypatch)
-    monkeypatch.setattr(commands_module, "ENV", launcher)
-    monkeypatch.setattr(commands_module, "CATALOGUE", wheel.CATALOGUE)
     selected = Commands(tmp_path, "123", "1")
-    cmd_mox.mock(launcher).with_args(
+    selected.execution = intercepted_execution(cmd_mox, monkeypatch)
+    cmd_mox.mock("fixture-env").with_args(
         "-i",
         "LANG=C.UTF-8",
         "PATH=/usr/bin:/bin",
@@ -304,36 +300,31 @@ def test_capability_dispatch_retains_real_interpreter_guard(
 
 @pytest.mark.parametrize("unit", [False, True], ids=["manager", "service"])
 def test_inspection_commands_retain_bounded_raw_streams(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, unit: bool
+    tmp_path: Path, *, unit: bool
 ) -> None:
     """Both actual show dispatches select bounded capture rather than discard."""
-    captured = mock.Mock(
+    execution = mock.Mock(
         return_value=mock.Mock(
             exit_code=0, stdout="raw unit evidence", stderr="warning"
         )
     )
-    discarded = mock.Mock(side_effect=AssertionError("inspection output discarded"))
-    monkeypatch.setattr(commands_module, "captured", captured)
-    monkeypatch.setattr(commands_module, "run_without_output", discarded)
-    selected = Commands(tmp_path, "123", "1", uid=50001)
+    selected = Commands(tmp_path, "123", "1", uid=50001, execution=execution)
     output = selected.unit("show") if unit else selected.manager("show")
     assert output == "raw unit evidence", "show lost actual raw output"
     assert selected.observations[0]["output"] == "captured", "show selected discard"
     assert selected.observations[0]["stderr"] == "warning", (
         "show lost actual diagnostics"
     )
-    captured.assert_called_once()
-    discarded.assert_not_called()
+    execution.assert_called_once()
+    assert execution.call_args.args[2] == "capture", "show selected a non-capture port"
 
 
 def test_exit_only_timeout_keeps_creation_unknown(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Discarded streams cannot turn a timed-out creation into owned success."""
     discarded = mock.Mock(side_effect=TimeoutError)
-    monkeypatch.setattr(commands_module, "run_without_output", discarded)
-    selected = Commands(tmp_path, "123", "1")
+    selected = Commands(tmp_path, "123", "1", execution=discarded)
     with pytest.raises(TimeoutError):
         selected.create()
     assert selected.uid is None, "uncertain creation granted ownership"
@@ -346,19 +337,17 @@ def test_exit_only_timeout_keeps_creation_unknown(
     assert selected.observations[0]["stdout"] is None, (
         "timeout invented output evidence"
     )
-    assert discarded.call_args.kwargs["timeout"] == 20, "discard changed the deadline"
+    assert discarded.call_args.args[2] == "creation", "creation selected another mode"
 
 
 def test_exit_only_refuses_line_observers_before_creation(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Discard must share capture's pre-spawn refusal of unbounded line observers."""
     from cuprum import observe
 
     discarded = mock.Mock(side_effect=AssertionError("observed creation launched"))
-    monkeypatch.setattr(commands_module, "run_without_output", discarded)
-    selected = Commands(tmp_path, "123", "1")
+    selected = Commands(tmp_path, "123", "1", execution=discarded)
     with (
         observe(lambda _event: None),
         pytest.raises(ValueError, match="unbounded qualification line observer"),

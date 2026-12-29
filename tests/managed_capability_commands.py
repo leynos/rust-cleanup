@@ -15,9 +15,13 @@ from cuprum import ExecutionContext, sh
 from installed_capture import CATALOGUE, ENV, captured, require_bounded_observers
 from installed_contract import require
 from installed_wheel import SYSTEM
+from managed_creation_diagnostic import creation
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
+
+    from cuprum import CommandResult, SafeCmd
 
 
 COMMAND_LIMIT = 32
@@ -34,6 +38,9 @@ class Commands:
     attempt: str
     observations: list[dict] = dataclasses.field(default_factory=list)
     uid: int | None = None
+    execution: (
+        cabc.Callable[[SafeCmd, ExecutionContext, str, dict], CommandResult] | None
+    ) = None
 
     def __post_init__(self) -> None:
         """Refuse malformed identities before deriving any account argument."""
@@ -58,7 +65,7 @@ class Commands:
         digest = hashlib.sha256((self.run + "/" + self.attempt).encode()).hexdigest()
         return "rccap" + digest[:16]
 
-    def _call(self, *words: str, capture_output: bool = False) -> str:
+    def _call(self, *words: str, mode: str = "discard") -> str:
         """Run a fixed command under a clean environment and deadline.
 
         Returns
@@ -66,7 +73,17 @@ class Commands:
         str
             Bounded actual inspection output, otherwise empty with discarded
             streams explicitly recorded as unavailable, even on failure.
+
+        Raises
+        ------
+        ValueError
+            If no admitted or explicit fake execution port was supplied.
         """
+        execution = self.execution
+        if execution is None:
+            message = "capability execution requires an admitted or explicit fake port"
+            raise ValueError(message)
+        require(mode in {"capture", "discard", "creation"}, "unknown capability mode")
         require(
             len(self.observations) < COMMAND_LIMIT,
             "capability command budget exhausted",
@@ -82,14 +99,15 @@ class Commands:
         observation = {
             "argv": list(command.argv_with_program),
             "status": "unknown",
-            "output": "captured" if capture_output else "discarded",
+            "output": "captured" if mode == "capture" else "discarded",
             "stdout": None,
             "stderr": None,
         }
         self.observations.append(observation)
         context = ExecutionContext(cwd=self.root, errors="strict")
-        if capture_output:
-            result = captured(command, context, seconds=20)
+        result = execution(command, context, mode, observation)
+        out = ""
+        if mode == "capture":
             out, error = result.stdout or "", result.stderr or ""
             require(
                 len(out.encode()) <= STDOUT_LIMIT
@@ -97,9 +115,6 @@ class Commands:
                 "capability command evidence overflow",
             )
             observation.update(stdout=out, stderr=error)
-        else:
-            result = run_without_output(command, context=context, timeout=20)
-            out = ""
         observation["status"] = result.exit_code
         require(result.exit_code == 0, "capability command failed")
         return out
@@ -114,6 +129,7 @@ class Commands:
             "--shell",
             "/usr/sbin/nologin",
             self.name,
+            mode="creation",
         )
 
     def linger(self, *, enabled: bool) -> None:
@@ -146,7 +162,7 @@ class Commands:
             action,
             *args,
             f"user@{self.uid}.service",
-            capture_output=action == "show",
+            mode="capture" if action == "show" else "discard",
         )
 
     def unit(self, action: str) -> str:
@@ -199,4 +215,34 @@ class Commands:
                 else f"{self.name}.service"
             )
             args = ("/usr/bin/systemctl", "--user", verb, *extra, unit)
-        return self._call(*prefix, *args, capture_output=action == "show")
+        return self._call(
+            *prefix, *args, mode="capture" if action == "show" else "discard"
+        )
+
+
+def bounded_execution(
+    command: SafeCmd, context: ExecutionContext, mode: str, observation: dict
+) -> CommandResult:
+    """Execute an explicitly admitted capability command using the existing helpers.
+
+    Returns
+    -------
+    CommandResult
+        Actual status and selected output. For example, creation alone installs
+        the bounded diagnostic; ordinary inspection retains bounded raw streams.
+
+    Raises
+    ------
+    ValueError
+        If the requested execution mode is unknown.
+    """
+    match mode:
+        case "capture":
+            return captured(command, context, seconds=20)
+        case "discard":
+            return run_without_output(command, context=context, timeout=20)
+        case "creation":
+            return creation(command, context, observation)
+        case _:
+            message = "unknown capability execution mode"
+            raise ValueError(message)

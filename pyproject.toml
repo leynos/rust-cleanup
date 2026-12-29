@@ -355,10 +355,13 @@ exclude = ["*/tests/contracts/*"]
 # Pytest discovers fixtures and plugins; Python dispatches callable protocols.
 # RunOptions fields are consumed through **kwargs when constructing CleanupRun.
 # Hypothesis calls the state-machine methods that carry these decorators.
+# The capability session fixture is registered by isolation_support; the
+# host-isolation controls fail if its private binding is not installed.
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
     "_isolate_xdg", "isolate_xdg", "_accept_admission", "let_the_stub_answer",
+    "_disable_privileged_capability_launcher", "_no_creation_observer_leak",
     "_isolated_cargo_environment", "_never_replace_the_test_process", "__call__",
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
@@ -854,8 +857,8 @@ members = ["rust_cleanup/diagnostics.py", "rust_cleanup/artefact_reporting.py", 
 reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py", "tests/attempt_support.py", "tests/test_late_scope.py", "tests/test_cargo_witness_attempt.py"]
-reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py", "tests/attempt_support.py", "tests/test_late_scope.py", "tests/test_cargo_witness_attempt.py", "rust_cleanup/artefact_manifest.py", "tests/capability_command_support.py", "tests/test_managed_creation_diagnostic.py"]
+reason = "Only imports match. Separate test observers and production ports need their own dependencies. The newly ranked manifest fragment and the capability additions are also type-only interface imports; an import facade would couple their distinct roles. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/diagnostics.py", "tests/matrix_timeline.py", "rust_cleanup/artefact_reporting.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/render_artefacts.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py", "rust_cleanup/render.py"]
@@ -924,3 +927,7 @@ reason = "The three fresh-interpreter command invocations independently observe 
 [[tool.duplication_gate.allow]]
 members = ["tests/installed_native_provenance.py", "tests/managed_capability_packet.py"]
 reason = "Nose 0.20.0 matches only the scalar require guards in _mount_record and _source_records. Keep distinct mount and packet identities visible at their acceptance boundaries; both already reuse require. Mount-ID tampering and rehashed packet corruption controls exercise them independently. This is not shared parsing or duplicated workflow logic."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/managed_creation_diagnostic.py", "tests/managed_creation_diagnostic.py"]
+reason = "Only the two-line inactive return guard repeats at the event and pre-timeout callback boundaries. Their exception and evidence semantics differ; both must refuse late callbacks next to their own code. A shared guard wrapper would add callback machinery around a scalar state check. Nose reports unnamed fragments, so function-qualified keys cannot match; this exact file is the narrow supported scope. Independent late-event and late-deadline controls detect omission of either guard. Scope: docs/design/capability-command-containment.md."

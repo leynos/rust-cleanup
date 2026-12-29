@@ -35,6 +35,13 @@ def test_account_collision_or_lost_create_does_not_grant_ownership(
         [] if lost else [types.SimpleNamespace(pw_name=selected.name, pw_uid=50001)]
     )
     monkeypatch.setattr(fixture.pwd, "getpwall", lambda: initial)
+    monkeypatch.setattr(fixture.grp, "getgrall", lambda: [])
+    # This fault history concerns creation, not the host's existing home names.
+    absent = {
+        f"/home/{selected.name}": False,
+        f"/var/lib/systemd/linger/{selected.name}": False,
+    }
+    monkeypatch.setattr(fixture.os.path, "lexists", absent.__getitem__)
     creation = mock.Mock(
         side_effect=TimeoutError if lost else AssertionError("collision adopted")
     )
@@ -44,6 +51,7 @@ def test_account_collision_or_lost_create_does_not_grant_ownership(
     with pytest.raises(TimeoutError if lost else ValueError):
         fixture._account(selected)
     lookup.assert_not_called()
+    assert creation.call_count == int(lost), "the selected creation fault was skipped"
     assert selected.uid is None, "uncertain creation granted account ownership"
 
 

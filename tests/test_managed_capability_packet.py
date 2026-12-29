@@ -113,6 +113,7 @@ def test_closed_positive_packet_verifies(
         ),
         (("retirement", "linger_absent"), False),
         (("commands", 0, "status"), "unknown"),
+        (("commands", 0, "diagnostic"), {"version": 1, "binding": "unknown"}),
         (("commands", 0, "stdout"), ""),
         (("commands", 0, "output"), "captured"),
         (("commands", 3, "output"), "discarded"),
