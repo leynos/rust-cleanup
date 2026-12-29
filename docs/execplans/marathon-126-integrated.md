@@ -198,3 +198,45 @@ cases across five certified versions. Scoped review 8195777610 and
 documentation confirmation 8195934315 cover that subset. The saved Unit
 Architecture check still needs reconciliation before merge. Neither the
 programme nor the next integrated candidate inherits a pass from this receipt.
+
+## EP-A2W witness lifetime correction before native qualification
+
+Inspection after integration found that the adopted gate harness uses poll,
+wait and a second unconditional group stop after reaping. This invalidates its
+original-child authority. Its alternate-directory launch also inherits the
+controller environment. Do not run this harness as inherited, even for a
+negative control. The accounting repair is independent. Its current focused
+cases pass, but native acceptance and the complete milestone remain open.
+
+Before any real gate case, reuse cargo_witness_process.prepare, exited,
+wait_exited and stop. Only one waiter owns the unreaped session leader. No
+poll, reaping wait or communicate before the single finally stop. Keep the
+caller inside that scope through its last non-reaping observation. Observe
+early status with waitid and WNOWAIT and take at most 4096 bytes of diagnostic
+output without blocking. Wait for normal exit without reaping, then require the
+original exit status zero after teardown. Preserve the first failure and any
+teardown failure together. Retain existing gate timeouts, seven invocation
+shapes, live veto and post-exit positive control. Share the existing Crate
+launch environment through a private test-only extraction for alternate
+directories. Keep the same worktree target and build directories, pinned
+compiler, offline mode, single job and exact manifest argument spellings. No
+production port or runtime change.
+
+Use inert process doubles first to reject premature reaping, omitted stop,
+duplicate stop, success on nonzero exit and loss of the primary exception.
+Exercise hang, early exit, observation failure, body failure and successful
+release. Retain actual owned process and pipe-holder controls for normal,
+exceptional, early-exit and timeout paths. Require guard observations before
+stop, closed streams and reaped leader, and no surviving fixture child. Keep
+direct-launch tests compiler-free and verify the explicit environment and
+prepare-before-launch ordering. Mutate copies only with doubles for unsafe
+teardown faults. Reuse predecessor tests for lost authority and bounded
+recovery. Require three failing runs per planted fault with passing controls.
+Only then run the full gates and hosted Cargo matrix in EP-A3.
+
+This bounded correction owns at most 160 additional net test lines in existing
+witness/support modules, no new module, production, configuration or API
+change. It is separate from the 200-line interruption repair. Keep the original
+tests and do not weaken their assertions. Stop native qualification on
+uncertain process retirement or unavailable platform evidence. Preserve the
+unrepaired stopped branch for comparison and report any budget change.
