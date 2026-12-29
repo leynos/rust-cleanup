@@ -2063,3 +2063,20 @@ then closes and synchronizes the containing directory. Preserve any failure; a
 later successful sync is not writeback recovery. Default packet callers keep
 their existing write policy. This qualification-only enhancement introduces no
 product dependency or generic container framework.
+
+The test-only module `managed_podman_session` derives the shared recovery
+parent from Git's absolute common directory. Its cooperating launchers hold a
+directory lock and reserve an exclusive session marker. A live bootstrap
+capability requires the original handles and successful synchronization. There
+is no cold reconstruction from anchor bytes. The inventory binds registered
+store directories and checks for overlaps. It assumes one trusted
+administrative inventory. The current code permits one case and cannot yet
+transfer custody to another case.
+
+The companion `managed_podman_phases` module consumes each in-memory step
+before the operation. It binds the resulting observation digest or full ID to
+the previous receipt and journal intent. A failed step remains spent.
+Rechecking a complete prefix cannot prove engine absence or retire a worker.
+Only the eventual fixed pilot composition may supply those observations. These
+helpers are for disposable fixture qualification only. The current CLI still
+refuses to dispatch an engine.

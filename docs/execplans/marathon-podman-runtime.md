@@ -700,3 +700,27 @@ independent-case clarifications above. The trusted administrative inventory and
 cooperative launcher are assumptions, not verified host isolation. Integrate
 PR148 b0955d4e before metadata changes. Recheck the complete predecessor
 candidate with this plan. Physical qualification stays open.
+
+### EP-R2a metadata implementation checkpoint
+
+The forward merge at 7c66d581683009e5e0939f75d9cb31074589d677 changed only this
+plan relative to PR148. All seven local gates passed on that tree, including
+4416 tests, 810 skips and 16 snapshots. CodeScene against the old merge parent
+reported an inherited 70-line recovery test. The actual PR148 delta contained
+no finding.
+
+Exercise real linked repositories, competing directory locks, spent session
+markers, swapped roots, changed leases and nine synchronization failures,
+including final anchor and parent. Check oldest-history exhaustion, overlapping
+stores, all phase prefix lengths, changed intent, interrupted creation return
+and a complete lifecycle remaining pending. The property inventory records the
+pure next-phase oracle separately. Use only disposable metadata and injected
+observation results. No Podman or host account or service command.
+
+This checkpoint cannot transfer to another case. Keep the global session spent
+until EP-R2b owns actual original-handle retirement. It also lacks the trusted
+inventory loader and physical observation verifier. Before connecting the
+worker, bind rechecks at every dispatch, including the session and storage
+identities, current leases, capacity, creator boundaries and complete
+retirement of earlier work. Keep CLI refusal in force. No independent
+inspection, engine qualification or systemd acceptance is claimed here.

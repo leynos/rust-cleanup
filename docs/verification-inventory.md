@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 124 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 125 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -137,6 +137,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `group_relisting`: `check`                                                                            | An unchanged group is listed as planning listed it; a linked container leaves no legacy group                       | Changes between plan and listing; over three units; other links                                                        |
 | `group_removal_properties`: `removal_keeps_its_invariants`                                            | Files changed before their group's check survive; outputs first; shared fingerprints refused                        | Two intruders; survival after a change inside a group's window                                                         |
 | `mixed_ttl`: `ttl_substitution_preserves_a_retained_population`                                       | Different whole TTLs leave the retained groups unchanged                                                            | Three starting usage levels and one retained population                                                                |
+| `managed_podman_phases`: `exact_prefix`                                                               | Only the next phase of a complete prefix can proceed                                                                | Disk history, failed synchronization and engine or session authority                                                   |
 | `managed_podman`: `foreign_object_identity_never_matches`                                             | Only the exact full original identity matches; malformed and different valid hex IDs refuse                         | Actual engine provenance, process or namespace lifetime, concurrent identity changes                                   |
 | `mixed_histories`: `only_committed_initial_readings_drive_latches`                                    | Only initial readings committed after real sweeps affect later modes on either logical filesystem                   | More than four invocations, custom thresholds, physical device isolation                                               |
 | `combined_forests`: `compare`                                                                         | Stronger access veto keeps a strict subset of removals for matched frozen groups and parent selections              | Other forests, native remounts, partial failures and competing writers                                                 |
