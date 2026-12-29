@@ -1737,3 +1737,33 @@ not a reduction of its obligations.
 Revision 2026-12-29: record the independent confinement-oracle gap and bounded
 repair before implementation. The preceding exact e07 qualification remains
 valid for its own source; it does not prove the missing oracle.
+
+Oracle implementation discovery: deriving the missing-file set in input order
+is not evidence of unlink order. Hypothesis shrank this test-oracle mistake to
+[(0, fingerprint), (1, output)] with no intruder. Preserve it as the named
+fingerprint-first-input positive regression. Derive actual removal order from
+observed unlink calls filtered by independent final path absence, and compare
+that set to reported completion separately. No production defect was found.
+
+The repaired generated suite now includes explicit reached rewrite, replace and
+hard-link intruders plus two input-order positives. Four actual faults each
+fail one intended assertion: wrong-parent same-basename unlink, that same fault
+with parent checking disabled (independent sentinels catch it), false
+completion and universal refusal. Positives pass before/after each and all
+source/test bytes restore. Receipts: guard-review-dec29/pr121-confinement-
+controls/receipt.json. Full final gates and candidate reassessment remain open.
+
+The independent-oracle repair passes all seven local gates on Python 3.14.10:
+2,989 tests, 697 optional skips and six snapshots. CodeScene reports no
+introduced finding. The final frozen/slotted observation fixture repeats all
+four seeded controls, each with one intended assertion failure and restored
+positive runs; final hashes match the qualified test bytes. Final receipt:
+guard-review-dec29/pr121-confinement-controls/final-slots/receipt.json.
+
+The generated module is 253 lines; its own repair adds 94 net lines, keeping
+the complete integration qualification test delta below 210. Production source
+is unchanged from e07. Existing contract-search and native receipts retain that
+exact source boundary. Publish the repair milestone, inspect the new
+candidate's actual hosted checks and native rows, then request a renewed
+whole-master assessment. The assessment and review remain open; no whole-plan
+clearance, command integration or roadmap completion is inferred.

@@ -1338,3 +1338,12 @@ Relisting and normal removal hand-off tests share this arrangement; their
 independent assertions remain local. No existing fixture provided this exact
 shape. Keep this helper scoped to those refusal tests rather than introducing a
 general filesystem fixture or a product adapter.
+
+The private `_Confinement` fixture in the generated removal property observes
+actual unlink parent descriptor identities and names. It creates same-basename
+unlisted sentinels after the checked listing and compares their identities and
+bytes independently of reported completion. Its outside-target files stay
+inside the disposable fixture root. Intentional intruders touch listed members
+only; directory-move and mount schedules remain directed tests with A3's stated
+limits. This observation helper is scoped to that property and its positive
+regressions; it is not a new product port or a second remover.
