@@ -159,7 +159,8 @@ blocked and independently evidenced; continue other eligible roadmap work.
 
 ## Tolerances (exception triggers)
 
-Count against 20f270c3 using git diff --numstat, excluding ExecPlans. Based on
+Count own changes against b0955d4e4844cdeb9ebde76071866bb135a84095 using git
+diff --numstat, excluding ExecPlans and identifying incoming changes. Based on
 four small qualification responsibilities and their callers/tests, allow 1400
 net code lines including recipe/executable workflow hunks, 80 configuration
 lines and 150 non-plan prose lines. At most six new Python modules, none over
@@ -519,3 +520,90 @@ Review these dependency, decomposition and provisioning details before EP-R2a.
 First source tests use disposable owned metadata only; no supervisor, image,
 container, account or service starts for this planning checkpoint. The existing
 all-original-boundary cancellation and platform admission obligations remain.
+
+### Reconcile adoption challenge 8195300579
+
+Reopening consumes fresh retirement generations; no old receipt alone grants
+admission. Within a bounded pilot session, the outer orchestrator keeps the
+original creator pidfds and every original boundary handle across controller
+contexts. A later context can confirm only after a new exact-ID engine absence
+observation, original creator retirement and all original boundaries empty. Its
+new inspection worker must also retire. Missing original handles, controller
+hard death, unknown object identity or changed evidence stays pending. A cold
+standalone invocation has no automatic recovery authority. Source tests cover
+sequential contexts with live retained facts, unavailable-fact refusal and all
+eight generations; the ninth confirmation refuses. Budget each attempt for at
+most three planned confirmations, including witness, ordinary reopening and
+recovery; injected extra failures consume remaining generations rather than
+resetting the counter. Generation exhaustion is an explicit refusal, not a
+reason to recreate history. No persistent new custodian service is proposed.
+
+The no-ID pre-create rule remains unchanged. Directed uncertain pre-create
+cases therefore cannot share a reusable authority/store with later native
+cases. Use separately owned qualification checkouts and private engine
+graphroot, runroot, temporary and XDG runtime/config directories for
+independent cases. Each actual checkout uses git donkey and its own common
+repository; that one repository's worktrees always share one stable journal.
+Bind every store/runtime directory identity in the closed engine-context digest
+and reject substitution or reuse of another case's store. This is test-fixture
+isolation, not a new root override or a retry against an unresolved engine. The
+shared default Podman store and its existing objects are not used for these
+cases.
+
+Only one case, image build and supervised creator set runs at a time. Before
+starting an independent case require the previous original creators and all
+original boundaries retired, even when its journal/object state stays pending.
+Retain that pending journal and store with truthful teardown limits; never
+rename/delete history or manufacture a no-ID terminal state to admit work.
+Recheck actual capacity with retained stores included, and record measured
+setup/disk costs. If the original creator set cannot be retired, stop native
+work globally and continue compiler-free source work. Source copies and build
+output stay in their own worktrees; logs and recovery facts retain scratch
+leases. Test that a different worktree of one repository cannot bypass its
+pending root, and that independent cases cannot select each other's store.
+
+Initial provisioning uses two explicit preallocated finite recovery tasks,
+created with git scratch: podman-pilot-controller and podman-pilot-bootstrap.
+The latter holds the independently named authority anchor. Scratch allocation
+is not engine authority. Before creating authority, reserve the anchor with one
+O_CREAT|O_EXCL|O_NOFOLLOW operation in the original private bootstrap
+directory. A second provisioner refuses. Write a bounded preparing record to
+that original descriptor, flush/fsync it and sync its parent. Validate the
+private controller root contains only its finite scratch manifest, hold its
+identity and synchronize that manifest, root and required newly created
+ancestors from child to parent. Then append the complete anchor record binding
+original root device/inode and preparing-record digest, synchronize the same
+writing descriptor and parent again, and revalidate live identities. Only the
+complete two-record anchor can authorize ordinary journal opening. Partial,
+extra or mismatched state refuses; no writeback retry or bootstrap recovery.
+Test concurrent provisioners from two worktrees and interruption at every
+persistence boundary. Explicit first-use trust is still required; absence of
+both tasks cannot prove absence of earlier work.
+
+The external receipt chain has complete phase prefixes: inputs; inputs/base;
+inputs/base/derived; inputs/base/derived/created; and that prefix plus
+lifecycle. Each record binds exact prior bytes, attempt and serialized intent
+digest. A missing future phase is normal; an incomplete present record,
+skipped/reordered phase or unexpected extra is not. Validate under the journal
+lock before every dispatch and before retirement confirmation. Synchronize an
+immutable record on its actual writing descriptor and its parent before the
+next phase starts. After create, first synchronize journal.created with the
+full original ID, then the matching external created receipt. Interruption
+between these writes retains pending responsibility and authorizes no retry/new
+attempt or lifecycle confirmation. Original-handle cancellation can still stop
+owned work, but does not fabricate a missing receipt. Test both write
+boundaries and inverse order.
+
+EP-R2a source exit criteria: initial-reservation race has one winner; every
+partial durability boundary refuses ordinary opening; stable common-root and
+store bindings reject substitutions; generated receipt-prefix histories accept
+only complete legal prefixes and changed intent/previous hashes refuse. Use
+existing bounded readers/serializer and command ports; do not call the private
+directory helper that creates missing state from ordinary admission. EP-R2b
+must independently establish bound release gates, original-handle cancellation,
+all-boundary retirement and actual effective-limit rejection at command/OS
+boundaries. EP-R2c must prove fixed CLI wiring, no host acceptance route and
+current packaged-source provenance. EP-R3 owns actual container and platform
+witnesses. The six-new-module and400-line limits apply across all EP-R2
+milestones together; if full controls do not fit, revise the split before
+removing any verification. No worker or engine has started.
