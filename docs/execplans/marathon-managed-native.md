@@ -936,3 +936,62 @@ records all eight gates, 4,257 passes, 810 explicit skips and 13 snapshots. The
 actual helper mutation detects re-enabled capture, then restores the original
 bytes exactly. The current receipt covers source controls only; the fresh
 exact-source hosted physical gate remains pending.
+
+## M1a.4: observe the actual creation deadline without widening authority
+
+The second physical attempt, run `52459804125` at `0978f9a1`, still failed
+before creation became known. The independently checked failed packet records
+actual discard/null streams, one unknown command, no account or service, and
+both native steps skipped. Independent response `8176100910` inspected the
+exact source and pinned Cuprum wheel; it permits an internal observer only on
+the verified no-output branch, subject to six controls below. It executed no
+tests and did not independently verify the hosted packet.
+
+First implement failing host-free controls, then one bounded diagnostic module
+and a dedicated test module. The repaired slice ceiling becomes fifteen
+coherent modules and 3,700 net Python lines; no file exceeds 400 lines. This
+increase addresses two actual physical failures and the reviewed diagnostic
+obligations, without adding product scope or a native execution route.
+
+Register a synchronous internal Cuprum event recorder only around the initial
+exit-only creation command, after the existing external-observer refusal. Keep
+all captured inspection guards unchanged. Admit only a bounded sequence of
+plan/start/exit scalars: no output lines, environment, arbitrary locals or
+process-tree walk. Bind the installed Cuprum version and actual no-output
+flags; a source control must reject any stream-consumer construction while a
+real large no-newline producer still finishes.
+
+The start hook must not throw after spawn. Its only process operations are
+non-blocking pidfd creation and a non-reaping own-child check with waitid,
+WNOWAIT and WNOHANG. The controller starts one command at a time and no other
+child launcher runs inside the synchronous callback; a reaped, foreign,
+substituted or unavailable PID remains unknown. Do not infer a useradd child
+from the direct env/sudo process. Hold the original descriptor until the call
+ends. Do not read proc files inside a callback or infer liveness from a PID
+alone. Unexpected observer errors become a bounded failure flag; report them
+after cancellation or return, before creation could grant ownership.
+
+Add a narrowly scoped optional pre-timeout observation to the existing
+exit-only deadline helper. It may only poll the held original pidfd without
+waiting and update bounded in-memory fields. It must run before cancellation
+changes the process evidence, preserve the deadline/cleanup if it fails, and
+never authorize anything. Existing capture/checked APIs retain their behaviour.
+The synchronous diagnostic contains no blocking reads or arbitrary callbacks;
+this is a stated timing assumption alongside normal scheduling. Test a stalled
+asynchronous diagnostic and a failing pre-timeout observation to establish that
+neither can turn the deadline into success or avoid command cancellation.
+
+Test actual live and immediate-exit children, unavailable pidfd, non-child/PID
+substitution, inherited external hooks, nested calls, cancellation and a late
+callback. No hook error may escape before Cuprum enters its process wait.
+Detach observers and close every owned descriptor on success, failure and
+cancellation. Retain bounded diagnostics only in failed evidence; successful
+result version two keeps its exact fields and cannot include diagnostic
+substitutes for account or retirement evidence. Challenge a rehashed failed
+packet to prove it cannot qualify. Do not adopt an uncertain account.
+
+M1a.4 requires actual focused controls, ordered gates and one changed-source
+hosted attempt, then independent packet inspection. A missing start event is
+unknown, not evidence that no child was created. A pidfd exit does not prove
+successful account creation or descendant retirement. Keep the 20-second
+command deadline and all original physical gates. M1b and M2 remain open.

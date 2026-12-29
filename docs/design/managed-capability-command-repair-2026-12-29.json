@@ -36,9 +36,9 @@
   },
   "envelope_version": 1,
   "failed_hosted_probe": {
-    "artifact": 18115109912,
-    "artifact_bytes": 9993,
-    "artifact_sha256": "61eaa94c6512a2888344a9c9d1bef7e3f88ec6bad67725300ec8fd6854f1e1fa",
+    "artefact": 18115109912,
+    "artefact_bytes": 9993,
+    "artefact_sha256": "61eaa94c6512a2888344a9c9d1bef7e3f88ec6bad67725300ec8fd6854f1e1fa",
     "creation": "unknown",
     "job": 162268280863,
     "native_steps": "both skipped",

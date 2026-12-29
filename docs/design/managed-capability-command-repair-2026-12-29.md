@@ -28,7 +28,7 @@ strings; the closed packet envelope and fixed command vectors remain version
 one. Independent rehashed-packet controls reject contradictory policies,
 missing inspection output, oversized diagnostics and old result records.
 
-Two changed-output assertions failed against the original behavior. Real
+Two changed-output assertions failed against the original behaviour. Real
 non-privileged children exercise both inherited streams, actual exit status, a
 live-child deadline and interruption. Original descendant pidfds prove their
 separate retirement. Re-enabling capture in the actual shared helper produces
@@ -55,3 +55,18 @@ A fresh exact-source hosted capability success and independent downloaded
 packet verification remain mandatory. This source receipt establishes no
 managed Cargo, owner-loss, many-agent, installed cleaner-service, release or
 deployment acceptance. M1b and M2 continue as successor obligations.
+
+The first hosted source-CI run at this repair caught four spelling errors in
+this new receipt after it became tracked. The earlier local spelling command
+had missed its untracked files. The tracked-file red control reproduces those
+errors; corrected receipt fields use the repository's own British spelling.
+This documentation repair does not change tested executable bytes.
+
+The fresh physical attempt at `0978f9a1`, run `52459804125`, also timed out at
+account creation with actual discarded output. Its separately downloaded
+nine-member failed packet is artefact `18119101854`, 10,023 bytes, SHA256
+`febd5dedc5d53f738b9001e6810554383c6c3ff51c704d0fbdb0d22336816919`. Result
+version two records the sole command as unknown with discarded/null streams; no
+account, manager or service observation exists. Both native steps skipped. This
+excludes capture pipes for this attempt, without diagnosing the first attempt
+or establishing which direct process or await remained pending.
