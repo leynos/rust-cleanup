@@ -7,6 +7,7 @@ one consumer, and its checkout must remain unchanged during useradd's copy.
 
 import hashlib
 import itertools
+import json
 import os
 import re
 import signal
@@ -43,6 +44,54 @@ def stat_record(info: os.stat_result) -> dict[str, int]:
         "ctime_ns": info.st_ctime_ns,
         "mtime_ns": info.st_mtime_ns,
     }
+
+
+_DIAGNOSTIC_BYTES = 512
+_ATTRIBUTE_LABELS = frozenset({
+    "system.posix_acl_access",
+    "system.posix_acl_default",
+    "security.selinux",
+    "security.capability",
+    "security.SMACK64",
+    "system.nfs4_acl",
+    "system.richacl",
+})
+
+
+def _no_attributes(descriptor: int, kind: str) -> None:
+    """Refuse listed attributes, reporting only fixed public labels and counts.
+
+    For example, a private user name is counted as redacted, never printed.
+    The single listing also decides refusal; diagnostic failure cannot allow it.
+
+    Raises
+    ------
+    ValueError
+        If any name is listed, even a recognized diagnostic label.
+    """
+    names = os.listxattr(descriptor)
+    if not names:
+        return
+    detail = "unavailable"
+    try:
+        known = sorted(set(names) & _ATTRIBUTE_LABELS)
+        detail = json.dumps(
+            {
+                "names": known[:4],
+                "omitted_known": max(0, len(known) - 4),
+                "redacted": len(names)
+                - sum(name in _ATTRIBUTE_LABELS for name in names),
+            },
+            ensure_ascii=True,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        if len(detail.encode("ascii")) > _DIAGNOSTIC_BYTES or not detail.isprintable():
+            detail = "unavailable"
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - preserve the known refusal.
+        detail = "unavailable"
+    message = f"unknown fixture {kind} attributes: {detail}"
+    raise ValueError(message)
 
 
 def _directory(path: Path, opened: list[int]) -> int:
@@ -97,9 +146,7 @@ def marker(
                 info["uid"] == uid and not info["mode"] & 0o022,
                 "unsafe fixture directory",
             )
-            require(
-                not os.listxattr(descriptor), "unknown fixture directory attributes"
-            )
+            _no_attributes(descriptor, "directory")
         before = stat_record(os.fstat(directory))
         with os.scandir(directory) as entries:
             members = [item.name for item in itertools.islice(entries, 2)]
@@ -115,7 +162,7 @@ def marker(
         info = stat_record(os.fstat(descriptor))
         identity.marker_identity(info, uid, gid)
         require(info["device"] == before["device"], "foreign-device fixture marker")
-        require(not os.listxattr(descriptor), "unknown fixture marker attributes")
+        _no_attributes(descriptor, "marker")
         require(
             os.read(descriptor, len(CONTENT) + 1) == CONTENT,
             "different fixture marker bytes",

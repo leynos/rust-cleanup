@@ -1,19 +1,19 @@
 """Challenge failed-start recovery without invoking any host commands."""
 
 import asyncio
+import json
 import os
 import types
-import typing as typ
+from pathlib import Path
 from unittest import mock
 
 import managed_capability_fixture as fixture
 import managed_capability_lifetime as lifetime
 import managed_capability_precreation as precreation
 import pytest
+from cuprum import ExecutionContext
+from installed_capture import captured, python_command
 from managed_capability_commands import Commands
-
-if typ.TYPE_CHECKING:
-    from pathlib import Path
 
 
 @pytest.mark.parametrize(
@@ -76,11 +76,15 @@ def test_recovery_does_not_stop_an_unattempted_service_or_slice() -> None:
     )
 
 
-@pytest.mark.parametrize("mode", [0o755, 0o750])
+@pytest.mark.parametrize(
+    ("mode", "attribute"),
+    [(0o755, None), (0o750, None), (0o755, "directory"), (0o755, "marker")],
+)
 def test_copied_home_mode_refuses_before_assigning_account_authority(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     mode: int,
+    attribute: str | None,
 ) -> None:
     """Real owned home permissions use the consumer rule before UID assignment.
 
@@ -93,6 +97,17 @@ def test_copied_home_mode_refuses_before_assigning_account_authority(
     marker = home / precreation.MARKER
     marker.write_bytes(precreation.CONTENT)
     marker.chmod(0o644)
+    if attribute is not None:
+        try:
+            os.setxattr(
+                home if attribute == "directory" else marker,
+                "user.rust_cleanup_fixture",
+                b"must-not-be-read",
+            )
+        except OSError:
+            pytest.skip("native user xattrs unavailable on this fixture filesystem")
+    values = mock.Mock(side_effect=AssertionError("attribute value read"))
+    monkeypatch.setattr(precreation.os, "getxattr", values)
     execution = mock.Mock(return_value=types.SimpleNamespace(exit_code=0))
     commands = Commands(tmp_path, "123", "1", execution=execution, source_binding={})
     account = types.SimpleNamespace(
@@ -108,10 +123,19 @@ def test_copied_home_mode_refuses_before_assigning_account_authority(
     monkeypatch.setattr(fixture, "_new_account", mock.Mock())
     monkeypatch.setattr(fixture, "_new_group", mock.Mock())
     monkeypatch.setattr(precreation, "recheck", mock.Mock())
-    if mode == 0o750:
-        with pytest.raises(ValueError, match="unavailable copied fixture evidence"):
+    if mode == 0o750 or attribute is not None:
+        reason = (
+            "unavailable copied fixture evidence"
+            if attribute is None
+            else f"unknown fixture {attribute} attributes"
+        )
+        with pytest.raises(ValueError, match=reason) as refusal:
             fixture._account(commands)
-        assert commands.uid is None, "inaccessible home gained account authority"
+        if attribute is not None:
+            assert '"redacted":1' in str(refusal.value), (
+                "native attribute diagnostic was not emitted"
+            )
+        assert commands.uid is None, "refused home gained account authority"
     else:
         observed = fixture._account(commands)
         assert commands.uid == os.getuid(), (
@@ -119,6 +143,7 @@ def test_copied_home_mode_refuses_before_assigning_account_authority(
         )
         assert observed["home"] == str(home), "the owned home observation changed"
     execution.assert_called_once()
+    values.assert_not_called()
     assert home.stat().st_mode & 0o777 == mode, "validation widened home permissions"
 
 
@@ -154,3 +179,98 @@ def test_execute_preserves_inflight_interrupt_after_unexpected_recovery_error(
     ], "an in-flight interruption suppressed manager or linger recovery"
     assert len(receipt["recovery"]) == 4, "recovery skipped an owned action"
     assert receipt["status"] == "failed", "recovery changed the failed result"
+
+
+@pytest.mark.parametrize("kind", ["directory", "marker"])
+def test_attribute_refusal_reports_only_bounded_public_labels(
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    """Untrusted names cannot become public log text, even for known attributes."""
+    names = [
+        *sorted(precreation._ATTRIBUTE_LABELS),
+        "user.private\n" * 100,
+        "user.\udcff",
+        "unknown",
+    ]
+    listing = mock.Mock(return_value=names)
+    monkeypatch.setattr(precreation.os, "listxattr", listing)
+    with pytest.raises(
+        ValueError, match=f"unknown fixture {kind} attributes: "
+    ) as caught:
+        precreation._no_attributes(0, kind)
+    text = str(caught.value)
+    detail = json.loads(text.split(": ", 1)[1])
+    assert detail["names"] == sorted(precreation._ATTRIBUTE_LABELS)[:4], (
+        "public labels changed"
+    )
+    assert detail["omitted_known"] == 3, "omitted labels were hidden"
+    assert detail["redacted"] == 3, "unknown names were not counted as redacted"
+    assert len(text.encode("ascii")) <= 560, "encoded refusal exceeded its bound"
+    assert text.isprintable(), "a diagnostic can inject a control character or log line"
+    assert "private" not in text, "an untrusted attribute name escaped redaction"
+    listing.assert_called_once_with(0)
+
+
+@pytest.mark.parametrize(
+    "fault", ["empty", "listing", "formatting", "oversized", "controls"]
+)
+def test_attribute_diagnostic_failure_cannot_change_the_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+    fault: str,
+) -> None:
+    """Only an empty successful listing passes; failed diagnostics never do."""
+    listing = mock.Mock(return_value=[] if fault == "empty" else ["user.private"])
+    monkeypatch.setattr(precreation.os, "listxattr", listing)
+    match fault:
+        case "empty":
+            assert precreation._no_attributes(0, "marker") is None, (
+                "empty evidence was refused"
+            )
+        case "listing":
+            listing.configure_mock(side_effect=OSError("unavailable attributes"))
+            with pytest.raises(OSError, match="unavailable attributes"):
+                precreation._no_attributes(0, "marker")
+        case _:
+            replacement = mock.Mock(side_effect=RuntimeError("formatter unavailable"))
+            if fault != "formatting":
+                replacement = mock.Mock(
+                    return_value="x" * 2048 if fault == "oversized" else "\n"
+                )
+            monkeypatch.setattr(precreation.json, "dumps", replacement)
+            with pytest.raises(
+                ValueError, match="unknown fixture marker attributes: unavailable"
+            ):
+                precreation._no_attributes(0, "marker")
+    listing.assert_called_once_with(0)
+
+
+def test_actual_capability_cli_keeps_attribute_details_public_and_failed(
+    tmp_path: Path,
+) -> None:
+    """The real CLI emits safe refusal text through an explicitly trapped fixture.
+
+    Its admission/account composition is synthetic; the fresh Podman fixture
+    remains the physical witness. No local account command can run here.
+    """
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import installed_qualification as cli
+import managed_capability as capability
+import managed_capability_precreation as precreation
+precreation.os.listxattr = lambda _fd: ['system.posix_acl_access', 'user.MUST_NOT_LOG']
+def refuse(*_args, **_kwargs):
+    precreation._no_attributes(0, 'directory')
+capability.execute = refuse
+cli.app(['a' * 40, '--phase', 'capability'])
+"""
+    command = python_command()("-I", "-c", code, str(Path(__file__).parent))
+    result = captured(command, ExecutionContext(cwd=tmp_path), seconds=5)
+    output = (result.stdout or "") + (result.stderr or "")
+    assert result.exit_code != 0, "attribute refusal became CLI success"
+    assert "unknown fixture directory attributes:" in output, (
+        "the real refusal path was missed"
+    )
+    assert "system.posix_acl_access" in output, "the public diagnostic label was lost"
+    assert "MUST_NOT_LOG" not in output, "the CLI exposed an untrusted name"

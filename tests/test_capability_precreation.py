@@ -360,15 +360,25 @@ def test_owned_audit_inputs_refuse_unknown_effects_and_retain_facts(
 
 
 @pytest.mark.parametrize("component", [".", "tests", "tests/fixtures"])
+@pytest.mark.parametrize("fault", ["mode", "attributes"])
 def test_unsafe_source_component_refuses_before_copy(
     source_home: tuple[Path, dict],
     component: str,
+    fault: str,
 ) -> None:
     """A writable intermediate directory cannot hide behind a safe final marker."""
     root, bound = source_home
     directory = root / component
-    directory.chmod(0o777)
-    with pytest.raises(ValueError, match="unsafe fixture directory"):
+    reason = "unsafe fixture directory"
+    if fault == "mode":
+        directory.chmod(0o777)
+    else:
+        try:
+            os.setxattr(directory, "user.rust_cleanup_fixture", b"unknown")
+        except OSError:
+            pytest.skip("native user xattrs unavailable on this fixture filesystem")
+        reason = "unknown fixture directory attributes"
+    with pytest.raises(ValueError, match=reason):
         precreation.recheck(root, bound)
     assert (
         root / precreation.SKELETON / precreation.MARKER

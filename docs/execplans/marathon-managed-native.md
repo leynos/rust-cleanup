@@ -1352,3 +1352,80 @@ refinement under standing plan-revision authorization, not new product scope.
 The twenty-module and 400-line-per-file limits stay in force. Reuse the
 existing failed-start/recovery test module for these controls. All previous
 safety decisions and the independent physical-acceptance boundary remain.
+
+### Owner direction: container-isolated account fixtures
+
+The owner now requires Podman containers for account-creation tests and names
+`leynos/khufu`, `leynos/guildmaster-rpm`, `leynos/buildlimits`, and
+`leynos/df12-ansible` as patterns. This supersedes the bare-host execution part
+of the earlier fixture plan. Do not start another real account fixture on the
+development host or directly on a hosted runner. Keep new commits as
+checkpoints until the qualification workflow runs the fixture inside a verified
+disposable Podman container. Default-denied execution and explicit fake ports
+continue to protect unit tests.
+
+Reconcile the current source and open PRs of all four references before
+choosing an adapter. Initial runtime inspection confirms rootless Podman 5.8.9
+with cgroup v2, the systemd manager and crun; it does not establish a booted
+private systemd fixture. Reuse the reference contracts for immutable image
+identity, private cgroup/PID boundaries, delegated-controller preflight, unique
+ownership, bounded admission and exact teardown. Do not use rootful or
+privileged fallback, host PID/cgroup binds or a host systemd socket to make a
+fixture pass.
+
+Container observations are a separate evidence boundary. Preserve explicit
+limits for host filesystem and installed-service acceptance, and revise the
+hosted provenance contract before treating container evidence as M1a success.
+M1b/M2, publication and production rollout remain separate. Complete the
+independent PR #119 source/native review work while this migration proceeds.
+
+The owner separately authorized retirement of the accidental local account.
+Exact host/account/group/home identities matched, all 3,131 inspected thread
+statuses excluded that UID/GID, and its manager was inactive. The account,
+private group and six-file owned home were removed and absence verified. An
+empty mail spool outside the approved home remains preserved; no complete
+removal of all incidental account-created files is claimed. Exact private
+receipts remain in the leased account-retirement recovery task. No new account
+test was run on the host.
+
+### M1a.6 source checkpoint and scope reconciliation, 29 December
+
+The fixed-label diagnostic is implemented without changing acceptance. Only
+seven recognized labels may appear, at most four per refusal, with
+omission/redaction counts and a 512-byte ASCII bound. Attribute values and
+unrecognized names never become public output. Listing failure propagates;
+ordinary formatting failure retains refusal. The same single listing decides
+both refusal and diagnostics. Native owned-directory/marker and intermediate
+attribute controls refuse before fake account authority; actual CLI composition
+and failed packet publication remain failed. No new account fixture executed.
+
+All local gates passed on Python 3.14.10: 4,370 tests, 810 optional skips and
+13 snapshots; formatting, types, lint, audit, Markdown/spelling and Nixie pass.
+Staged CodeScene reports no introduced findings. Four actual before/red/after
+controls produce five, one, two and four failures respectively for fail-open,
+untrusted-label publication, missing output bounds and repeated listing. The
+original source bytes are restored exactly. The leased source receipt is
+m1a6-source-freeze.json in the managed-native evidence task. Earlier lint
+failures are retained as failures; no physical qualification is inferred.
+
+The final scope check stopped checkpoint publication: formatter expansion and
+the actual CLI/failed-publication controls bring the Python delta to 5,717 net
+lines across 27 files, exceeding the estimated 5,700 by 17. Options are to drop
+acceptance controls, split these tightly related diagnostics from their tests,
+or revise the source-only ceiling to 5,750 under standing owner authorization.
+Retain the controls and revise the ceiling; no additional implementation is
+added by this revision. The twenty-new-module and per-file limits remain.
+Repeated refinements are evidence to stop growing this parent: the Podman
+boundary already has its own successor plan and branch. No further feature or
+container implementation belongs in this PR. Request explicit assessment of
+this accounting alongside source correctness before any ready transition.
+
+Continue with the separately committed Podman pilot plan at 8303cb6b before
+another real account test. M1a remains physically incomplete, and this source
+checkpoint must retain the CI-skip marker because the old hosted account
+workflow has not yet been migrated. The next source assessment must inspect the
+published implementation; the prior assessment covered only the plan.
+
+Revision 2026-12-29: record diagnostic implementation, full source gates and
+four non-vacuous controls, reconcile the measured 17-line estimate overrun, and
+retain the owner-directed Podman prerequisite and physical boundaries.

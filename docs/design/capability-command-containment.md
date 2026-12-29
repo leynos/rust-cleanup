@@ -306,3 +306,20 @@ false. This is a failed physical observation, with no retirement evidence. The
 next diagnostic change must retain that refusal and report bounded names from
 the same held descriptor, without reading attribute values, changing
 permissions or attributes, adding a privileged reader, or granting ownership.
+
+## Owner-directed fixture isolation and incident retirement
+
+The owner requires disposable Podman containers for account-creation tests,
+using the existing estate patterns. Further bare-host fixture execution is
+suspended while the container adapter and provenance contract are reconciled. A
+rootless engine preflight is not evidence that private systemd boot, account
+binding or retirement works. Container qualification and host acceptance must
+remain distinguishable.
+
+After explicit owner authorization, the accidental account, its private group
+and its six-file owned home were removed following exact identity, inactive
+manager, mount and task-absence checks. Their absence was verified. One empty
+mail spool outside the approved home remains preserved. Earlier receipts record
+the then-pending cleanup state; this later disposition supersedes that status
+without rewriting their evidence subjects. Private identities and operation
+receipts remain in leased recovery evidence.
