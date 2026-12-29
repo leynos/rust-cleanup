@@ -122,26 +122,43 @@ def _recover(
         lambda: commands.linger(enabled=False),
     ]
     receipt["recovery"] = []
-    interrupted = (
-        original
-        if isinstance(original, (KeyboardInterrupt, asyncio.CancelledError))
-        else None
-    )
-    unexpected: Exception | None = None
+    errors: list[BaseException] = []
     for action in actions:
         try:
             action()
             receipt["recovery"].append("command-returned")
-        except (KeyboardInterrupt, asyncio.CancelledError) as error:
+        except (Exception, KeyboardInterrupt, asyncio.CancelledError) as error:  # ruff: ignore[catch-exception-or-base-exception] - deferred.
             receipt["recovery"].append(type(error).__name__)
-            interrupted = interrupted or error
-        except (OSError, ValueError, RuntimeError) as error:
-            receipt["recovery"].append(type(error).__name__)
-        except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] - deferred.
-            receipt["recovery"].append(type(error).__name__)
-            unexpected = unexpected or error
+            errors.append(error)
+    _recovery_failure(errors, original)
+
+
+def _recovery_failure(
+    errors: list[BaseException], original: BaseException | None
+) -> None:
+    """Preserve the first interruption, otherwise the first unexpected failure.
+
+    For example, an in-flight cancellation outranks a later adapter TypeError.
+    Known stop failures remain receipt evidence for the original failed attempt.
+    """
+    interrupted = next(
+        (
+            error
+            for error in (original, *errors)
+            if isinstance(error, (KeyboardInterrupt, asyncio.CancelledError))
+        ),
+        None,
+    )
     if interrupted is not None:
         raise interrupted
+    unexpected = next(
+        (
+            error
+            for error in errors
+            if not isinstance(error, (OSError, ValueError, RuntimeError))
+        ),
+        None,
+    )
     if unexpected is not None:
         raise unexpected
 

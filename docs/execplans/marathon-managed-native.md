@@ -1220,3 +1220,26 @@ changed-source hosted milestone. The refinement permits twenty new modules and
 up to 5,600 net Python lines, with every code file below 400 lines; its
 additional lines implement these three reviewed safety conditions, not product
 scope. Owner cleanup approval remains separately pending.
+
+### M1a.5 recovery refactor after source checkpoint
+
+Checkpoint `6a3f22c5` completes the three source-review corrections. The full
+CPython 3.14 suite passes 4,356 tests, 810 skips and thirteen snapshots; four
+actual mutations fail against omitted protections and restore every original
+file. The first staged CodeScene report was inspected after the commit and
+identified recovery complexity, so this checkpoint does not satisfy that gate
+or permit a hosted milestone. A separate atomic refactor isolates pure failure
+priority from the fixed owned action loop. It is local to fixture recovery,
+adds no port or policy, and preserves the original interruption ahead of later
+adapter failures. The broad ordinary-exception capture is permanent and scoped
+to attempting all owned recovery actions; unexpected errors are re-raised.
+
+The actual old and new functions agree on 1,029 bounded histories of three
+failure slots, seven error choices and three original-interruption states. That
+comparison does not prove every Python exception or OS schedule. An initial
+extraction still raised a CodeScene nested-logic finding; the final priority
+selection uses explicit first-match queries and retains the named regression
+cases. Re-run all local gates and staged analysis before committing this
+refactor. Hosted qualification remains pending and is not inferred from source
+tests. Then complete the separately planned owned-marker helper extraction into
+existing fault_support before the final source challenge.
