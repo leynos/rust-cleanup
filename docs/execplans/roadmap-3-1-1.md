@@ -954,3 +954,24 @@ evidence remains bound to 02a1d987 until a new exact-head run executes.
 Revision 2026-12-29: record the newly evidenced signal-failure cleanup blocker
 and a bounded original-handle recovery proposal. The guard policy assessment is
 positive; merge and complete-plan conformance remain open.
+
+The follow-up challenge 8184675196 accepts the proposed ownership ordering
+subject to explicit failure handling. Acquire the pidfd only after original
+child identity is established; a remembered PID after loss is never reopened.
+If pidfd acquisition fails, retain that error and still attempt the authorized
+group signal while its controlled child remains unreaped. Treat ESRCH from
+group signalling as failed evidence, attempt held-child recovery if available,
+and retain unknown group retirement. Interruptions enter the same recovery.
+
+After any signal-path failure, attempt bounded communication, each owned stream
+close and bounded direct-child wait independently. Aggregate all failures,
+including pidfd close, without hiding interruption or the original operation. A
+small test-only failure collector is confined to these recovery stages; it is
+not a product port or general process framework. Close the held pidfd on every
+path. Real pre-fallback assertions must be separate from final resource
+custody. Add explicit acquisition/signal/drain/close/wait fault cases and
+verify no original-handle or group signal follows lost authority.
+
+Revision 2026-12-29: define acquisition failure, ESRCH, interruption and
+all-stage aggregation from the accepted source-plan challenge. Implementation
+and actual recovery evidence remain pending.
