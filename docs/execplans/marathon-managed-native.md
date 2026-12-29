@@ -159,14 +159,15 @@ escape. A positive command must retain the exact toolchain and supervised
 environment. Demonstrate each negative control against the defective route.
 Host-free tests do not qualify the actual token pool, systemd or Cargo.
 
-M2 runs only on the separately owned Rohga qualification checkout, after a
-fresh disk/memory and healthy admission survey. Preserve the existing minimum
-free-space boundary and one native lane. No local native Cargo is admitted on
-the space-constrained lead host. Use the installed wheel/console script and
-record exact source, runtime, wheel, consumer and tool digests. Exercise the
-existing 17-case supported matrix, including real Cargo 1.99.1 and 1.100.1,
-legacy/per-unit, custom/triple profiles, build/check/test, pruning and
-no-change rebuild. Unsupported native cases remain explicitly unqualified.
+Historical M2 proposal, superseded by revision4: it would run on the separately
+owned Rohga qualification checkout, after a fresh disk/memory and healthy
+admission survey. Preserve the existing minimum free-space boundary and one
+native lane. No local native Cargo is admitted on the space-constrained lead
+host. Use the installed wheel/console script and record exact source, runtime,
+wheel, consumer and tool digests. Exercise the existing 17-case supported
+matrix, including real Cargo 1.99.1 and 1.100.1, legacy/per-unit, custom/triple
+profiles, build/check/test, pruning and no-change rebuild. Unsupported native
+cases remain explicitly unqualified.
 
 For every positive case retain actual grant/scope observations, exact commands,
 real removal/rebuild assertions and measured resources. Require all seeded
@@ -498,3 +499,157 @@ integration or code.
     VM isolation and administrative privileges, consulted29December2026 through
     the requested Firecrawl search workflow. Actual user-manager capability
     remains a required experiment.
+
+## Revision 5: make M1's lifetime and observation obligations concrete
+
+Response8171409621 permits M1 host-free work and the no-compiler capability
+probe, but keeps M2 blocked on eight concrete obligations. This revision
+specifies their implementation hypotheses. It does not claim that the
+observations or recovery work. Demonstrate them under M1, then obtain the
+command/receipt/retirement challenge again before any native M2 command.
+
+### Controller and compiler launch sequence
+
+The surviving watchdog/controller holds actual shared leases directly through
+the existing LeaseRegistry API for the exact canonical target and build units.
+It owns the same private registry the installed cleaner uses. Its lease fds
+stay non-inheritable; Cargo starts with close_fds and no inherited legacy or
+strict offer fields. Reject inherited offers before creating this environment;
+never silently strip a caller's offer. The controller's independent descriptor
+remains held throughout Cargo's writes and verified retirement. This avoids
+putting an outer legacy offer into a strict child, which the producer correctly
+refuses. Prove the selected units by the existing resolution function and
+actual held-descriptor identities, not by a separately invented path rule.
+
+The private rustc shim receives Cargo's resolved real compiler as its first
+argument. After verifying that exact certified path and the private invocation,
+its top-level vector is:
+
+```text
+rust-cleanup-lease --lease-handoff v1 -- build-limits-rustc REAL_RUSTC ARGS...
+```
+
+The private RUSTDOC shim receives rustdoc arguments, not a compiler path:
+
+```text
+rust-cleanup-lease --lease-handoff v1 -- build-limits-rustdoc ARGS...
+```
+
+Every executable above is an absolute verified installed path in the owned
+candidate or matched-consumer environment. Pin BUILD_LIMITS_RUSTUP and the
+explicit toolchain; verify its rustdoc resolution equals the certified adjacent
+binary before accepting the invocation. No installer or network fallback is
+allowed. These vectors name the existing accepted CLI, not new product flags.
+
+Already-admitted nested work must not receive another strict offer. Use the
+matched SDK's existing admitted-scope rule only after independently checking
+actual membership in the owned live scope and the current generation. A foreign
+marker, missing scope or inherited custody field refuses. The shim then
+delegates to the existing stock adapter without a new handoff; nested work
+stays under its actual parent's accounted scope and controller lease. Record it
+separately from a new grant and exercise its actual rejection and positive
+paths. The outer controller remains alive for Cargo's test binaries, build
+scripts and own filesystem writes as well as compiler children.
+
+### Observation prototype, not a new protocol
+
+The stock caller does not expose all reply fields. M1 will test a private
+standard-library Python profiling observer, installed only in the owned SDK
+interpreter's site customization, over the unmodified pinned SDK code. The
+cleaner interpreter remains separate. It neither replaces SDK functions nor
+changes their arguments, return values, framing, retries, signals or dispatch.
+Record this additional qualification input's exact source and interpreter; do
+not call it uninstrumented performance or stock-environment qualification.
+
+Capture only explicit allowlisted function call/return events from exact pinned
+SDK code objects. At send_compile_request observe the actual connected socket,
+peer credentials, invocation argv, leased/cacheable fields and control
+identity. At receive_reply observe the decoded actual reply on that same
+connection, including Admitted.group/cached and terminal exit. At the
+supervisor's `_arm_scope` observe its actual scope handle/control and
+successful exact armed reply, then join the corresponding requester/group and
+real physical scope. Corroborate the producer fence and original held
+descriptor independently. The journal/status alone cannot substitute for this
+evidence. Prototype the join against actual Python-only supervised work before
+any native compiler.
+
+Callbacks retain only bounded whitelisted scalars and write owned per-process
+records. They must not copy environments or credentials. Observer failure,
+missing/duplicate/disconnected events, unexpected code/import identity, output
+overflow or incomplete finalization makes the lane inconclusive and blocks
+cleaner invocation; it must not change SDK execution to manufacture a receipt.
+Test original call/return/error identity and observable output with and without
+the observer. Include a dropped observation and a falsely successful arm result
+in the bounded negative controls. If the exact same-connection/custody join
+cannot be demonstrated without changing SDK behaviour, leave M2 blocked and
+revise this boundary. Profiling is a test observer, not a product dependency.
+
+### Quiescence and watchdog ordering
+
+Use one exclusively locked session on the VM and a dedicated private user and
+manager. The controller/watchdog runs outside the parent slice it owns and may
+retire. Put Cargo, its adapters, test/build-script children, the supervisor,
+compiler scopes and producer custodians inside declared owned boundaries. A
+complete collector recursively enumerates the relevant cgroups without skipping
+unreadable names. Compare device/inode, mount, unit identity and generation;
+unknown, malformed, replaced, unexpected or foreign membership refuses. Do not
+reuse slice_member_pids as an assertion of complete observation.
+
+For each Cargo command first freeze new controller launches. On completion or
+failure, stop Cargo/adapters and verify their owned units retired; stop the
+private supervisor and verify its unit plus held pre-placement children
+retired; then drain the remaining owned compiler/custodian boundary and
+independently verify the entire parent empty. There must be no surviving source
+that can repopulate it. Only after those checks may the controller release its
+outer leases or invoke the cleaner. A subsequent command uses a newly verified
+supervisor generation; no pool restart/refill occurs while old work can
+survive. A lost reply remains failed even when this bounded recovery succeeds.
+Add late-request, pre-placement-child, unexpected-unit,
+unreadable/replaced-cgroup and controller-loss controls. Controller loss stops
+qualification; it is not a strict owner-loss success. The surviving watchdog
+retains protection while it reconciles only its owned units.
+
+Gate case deletion on every pre-teardown BDD, physical, receipt and quiescence
+assertion. Then check actual absence separately and fail final publication if
+it is false. A failed/uncertain case stays untouched while the VM exists.
+Export bounded credential-free manifests, statuses, hashes, actual commands and
+refusal facts before normal VM disposal; never promise survival of the tree
+after the VM is destroyed. Cancellation or runner destruction can prevent
+export, in which case evidence is unavailable and teardown unproved.
+
+### Numeric admission and milestone disposition
+
+Retain minimum12GiB available and strict below99percent usage at setup, every
+case boundary and before each cleaner call. Require at least2GiB available
+memory, using the lower of MemAvailable and the applicable cgroup's remaining
+memory budget; unreadable/unbounded evidence is reported explicitly. Require at
+least two available CPUs and admit one compiler slot with Cargo jobs1. The
+session lock prevents a second qualification controller. Record hierarchical
+memory/process/resource facts for the entire owned workload boundary, including
+supervisor workers and non-compiler Cargo work; account for the external
+watchdog separately. Low disk/memory, a competing session or an out-of-boundary
+worker blocks native work and cleaner invocation. These floors are constraints,
+not guarantees that the runner will meet them.
+
+Preserve17cases across all five toolchains, after the two small early native
+positives and protected control. Requalify the final merged candidate, wheel,
+SDK imports, shims, observer and supervisor configuration; the unmanaged #144
+receipt remains separate. M1 may implement host-free controls and the real
+Python-only capability/observation probe now. M2 stays blocked until those
+results and the complete controller/receipt/retirement sequence are reviewed.
+All production-host, kernel-driver, native owner-loss, cache and scale claims
+remain outside this bounded route. Commit this response before adopting the
+frozen #144 source and implementing M1.
+
+Source reconciliation before the one-time merge finds that the current #137
+ancestry also carries the accepted five-root/truthful-coverage work absent from
+the #136 base of #144. The shared merge base is
+`cb70631c8653e2f05b1c9138f09785bdf6feaf02`. Preserve that root selection,
+coverage, CLI and telemetry behaviour while adopting the newer custody guard,
+producer and bounded installed harness. Neither side may overwrite the other's
+accepted work. The joined runtime will therefore have a new identity rather
+than simply c46; qualify that exact result and do not transfer either parent's
+native/companion receipt. Reconcile conflicts by responsibility, retain both
+parent histories and run the root/CLI, custody/guard and installed suites plus
+all ordered gates before committing the integration milestone. This is adoption
+of existing accepted work, not new root scope or cleaner policy.
