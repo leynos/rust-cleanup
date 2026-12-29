@@ -854,3 +854,48 @@ detected and exactly restored helper mutations, and all eight gates. Only exact
 GitHub API spellings needed dictionary corrections after the full test run;
 code, workflow, project and lock bytes remained frozen. Source controls do not
 constitute the unrun hosted physical gate.
+
+## M1a command-boundary repair after the first hosted attempt
+
+Run52454495812 at0a08a1d9 failed at the initial account-creation deadline;
+creation remains unknown and no account was adopted. Both native steps were
+skipped. The independently downloaded nine-member failed packet has artefact
+ID18115109912 and SHA256
+`61eaa94c6512a2888344a9c9d1bef7e3f88ec6bad67725300ec8fd6854f1e1fa`. This is a
+failed physical attempt, not acceptance. Act passed; source CI also found three
+dispatch tests assuming a virtual-environment interpreter under its
+system-Python coverage runner.
+
+Independent challenge8175490271 inspected0a08a1d9 and the digest-verified
+Cuprum0.1.0 wheel. It supports actual output discard for exit-only commands,
+while retaining bounded captured output for every inspection command. A local
+controlled descendant demonstrated the pipe mechanism, but neither that control
+nor a future success diagnoses the earlier hosted timeout.
+
+M1a.3 first adds failing non-privileged controls for the exact captured-echo
+path versus a discarded-output path, actual non-zero exit, live-child timeout,
+interrupt, and controlled descendant retirement. Add a bounded exit-only
+function to the existing checked_run helper; no existing equivalent supports
+both capture=False and echo=False. It reuses the established deadline and
+cancellation machinery. Its scope is commands whose output is deliberately
+unused; captured and checked command APIs retain their current contracts.
+Record discarded streams as null with an explicit output policy. Version the
+capability result as2; retain the packet envelope and fixed command-vector
+versions as1. Independently reject missing or contradictory output policies,
+discarded inspection evidence and old result versions. Unknown creation stays
+failed; actual zero exit and fresh account binding remain prerequisites. Keep
+the20second command limit and all original process/scope retirement checks.
+
+The CLI dispatch test must explicitly supply its synthetic locked prefix and
+run under both the local virtual environment and a simulated system prefix. Do
+not weaken the production interpreter guard. Run focused controls, then all
+eight ordered gates before one repair milestone push. The next fresh hosted
+attempt must still prove actual live fixture and original retirement, followed
+by independent downloaded packet verification. A further timeout with actual
+discard excludes inherited capture pipes for that attempt only. M1b and M2
+remain blocked by their existing peer, custody and complete-boundary duties.
+
+The user requires avoiding the warning associated with agent launches. No
+Daybreak or delegated process is used. Lead-owned bounded controls and the
+independent GitHub challenge replace unavailable delegated falsification; this
+does not claim the hypothesis-debugging skill's delegated workflow ran.
