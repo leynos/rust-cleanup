@@ -288,3 +288,30 @@ Revision 2026-12-29: adopt all seven independent challenge requirements,
 prioritize disabling both real host routes, quantify resource floors, and move
 hosted provenance migration to a separately reviewed successor. No actual
 container creation is authorized by a successful mock or preflight result.
+
+### EP-P2a source outcome
+
+The old real task-admission boundary now always refuses before survey or
+command construction. Both execute and publication use it. Synthetic driver
+tests replace that entire boundary explicitly; no flag restores the real route.
+The workflow capability step reports failure status 3 rather than invoking an
+account driver. Its label and manual selections still select that same refused
+step and cannot fall through into unmanaged/native provisioning.
+
+Five targeted cases failed against the old route. After implementation, 85
+focused cases pass. The full local source gates pass on Python 3.14.10: 4,360
+tests, 810 optional skips and 13 snapshots, plus formatting, types, lint,
+audit, Markdown/spelling and Nixie. Staged CodeScene has no introduced finding.
+Two actual before/red/after controls independently restore the driver route and
+workflow invocation; each fails its intended trap/contract test, then passes
+after exact restoration. This is source evidence, not a real container,
+workflow dispatch, account, manager or capability qualification.
+
+These gates cover the branch's current 9bb94f78-based source, before forward
+integration of the parent's later diagnostic checkpoint. Integrate and verify
+the combined tree before a milestone push. The retired-route controls live in
+an expiry-bounded recovery task; no account or container was created.
+
+Revision 2026-12-29: record the implemented host-route refusal and its source
+and mutation evidence. EP-P2/P3 remain incomplete; actual container feasibility
+and original-process retirement have not executed.
