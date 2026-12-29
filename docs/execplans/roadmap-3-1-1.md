@@ -756,3 +756,59 @@ preserved the same containers and writer sequence. These comparisons cover the
 fixture logic only. The 78 focused guard and release tests also passed before
 and after extraction, including real locks and interruptions. The comparison
 did not invoke Cargo or extend the exclusion claim.
+
+### Review reconciliation on 29 December 2026
+
+The existing work is carried forward without rewriting its history in
+`marathon-119-integrated`, head `9b86c70489cbea14d2bd2c6b1ab478684aed8e7c`, for
+PR #119. The current published base is
+`ebc5a56cb306a945cdd01dbc507c8045d5964b36` on `roadmap-1-2-3`. The original
+worktree remains untouched. The scope remains roadmap 3.1.1, ADR 001 A1–A3 and
+design §11.6; no command gains removal behaviour.
+
+The independent review requests a narrower filesystem-policy seam. The accepted
+architecture already makes `profile_guard` a syscall adapter, with
+`AttemptPorts` above it in 3.1.2. Preserve that boundary: accept an optional
+mount-table reader, called freshly for each acquisition, and isolate the
+existing mount-ID/type decision in a pure function. Reuse `mount_table` parsing
+and the existing accepted-type set without expansion. Do not introduce a second
+syscall framework or cache mount evidence. Document the distinction between an
+injectable evidence source and the higher application port.
+
+The review also identifies unbounded fixture teardown. Before running new Cargo
+witnesses, make failure and timeout paths use the existing owned-process group
+stop/reap helper. Test its use with harmless owned processes. Ensure a signal
+sender waiting for the first descriptor close can be stopped if an external
+interrupt arrives first. No unrelated process or worktree is a test fixture.
+Preserve the descriptor-release assertion and positive reclamation controls.
+
+Proof obligations are: acquisition still takes every certified lock in its
+existing order or releases all acquired descriptors; unknown mount evidence
+preserves the profile; every injected mount read is fresh; missing paths map to
+a false current-identity result while other read failures remain errors; and
+every started fixture process is reaped on both normal and exceptional paths.
+Read-only assertions concern file existence and size, with the already accepted
+overlay copy-up inode exception. A hard-link busy claim applies only to two
+certified lock names in the same profile, not an arbitrary external hard link.
+
+This is one review-repair milestone, preceded by this planning checkpoint.
+First record a design challenge on the actual source and the proposed seam.
+Then add failing tests for the teardown histories and pure policy boundaries,
+implement the repairs, and clarify the three documentation inaccuracies and
+portable lock basename assertion. Keep modules below 400 lines; use existing
+fixture helpers rather than unrelated abstractions. Run focused tests and
+actual disposable Cargo acceptance under managed build admission, followed by
+`make check-fmt`, `make typecheck`, `make lint`,
+`make test PYTEST_XDIST_WORKERS=2`, `make audit`, `make markdownlint`,
+`make nixie` and staged CodeScene review. A native lane that cannot execute
+remains blocked. Commit and push repairs as checkpoints until the whole
+milestone passes. Record per-thread evidence, reply to genuine and conflicting
+findings, and request the ordinary formal review only through the existing
+queue discipline. No merge is permitted while required review or acceptance
+remains unresolved.
+
+Recovery is a forward corrective commit; retain the original head and finite
+scratch evidence. No owner decision is needed for these accepted-contract
+repairs. Agent launches remain suspended following the owner's warning;
+lead-owned CodeGraph MCP exploration and independent GitHub source challenges
+provide the available planning review path.
