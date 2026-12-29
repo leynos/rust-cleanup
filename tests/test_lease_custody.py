@@ -25,6 +25,7 @@ from rust_cleanup import custody_protocol, lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_policy import OfferKind, refuses_offer
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
@@ -192,7 +193,7 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
         environment=env,
-        process=dc.replace(PROCESS, workload=inspect),
+        dependencies=LaunchDependencies(workload=inspect),
     )
     assert status == 17, "nested output must reach the adapter"
 
@@ -251,7 +252,9 @@ def test_failed_offer_releases_before_diagnostic(
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
         environment=env,
-        process=dc.replace(PROCESS, socketpair=fail_with_os_error("private")),
+        dependencies=LaunchDependencies(
+            process=dc.replace(PROCESS, socketpair=fail_with_os_error("private"))
+        ),
     )
     assert status == EXIT_REFUSED, "a failed offer cannot start the workload"
     assert any(
@@ -343,7 +346,7 @@ def test_failed_fork_preserves_marker_and_releases_leases(
             ],
             lease_registry=registry,
             environment=launcher_environment(tmp_path, workspace),
-            process=process,
+            dependencies=LaunchDependencies(process=process),
         )
         try:
             assert reporting.wait(5), "the fork failure must reach the reporter"

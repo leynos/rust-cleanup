@@ -1,4 +1,8 @@
-"""Strict startup exposes an outcome and orders refusal before diagnostics."""
+"""Protect the launcher and custody startup boundary.
+
+The launcher consumes the outcome to decide whether execution may proceed.
+These tests keep refusal ahead of diagnostic transport failures.
+"""
 
 from pathlib import Path
 from unittest import mock

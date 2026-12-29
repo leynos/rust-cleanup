@@ -1218,11 +1218,13 @@ cleaner's `lease-custody-pending` protection reason.
 
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
 `lease_launcher.main` owns marker reporting. Embedded callers and tests can
-pass an explicit environment and a `CustodyProcess` through the `process`
-parameter. The launcher records the classified `OfferKind` in its execution
-record and binds the process into its starter. The starter consumes that kind,
-the directory and lock descriptors. `lease_custody.start_custodian` accepts
-only an `OfferKind`; callers decode environment fields at the protocol boundary.
+pass an explicit environment and `LaunchDependencies` through the
+`dependencies` parameter. This composes independent custody supervision and
+workload execution callbacks. Both strict and legacy modes use that workload.
+The launcher records the classified `OfferKind` in its execution record and
+binds the process into its starter. The starter consumes that kind, the
+directory and lock descriptors. `lease_custody.start_custodian` accepts only an
+`OfferKind`; callers decode environment fields at the protocol boundary.
 
 `lease_strict_start.start_strict` receives `StartPorts` and returns a
 `StartOutcome` containing either a channel or a refusal status. It completes
@@ -1233,16 +1235,17 @@ callback and workload starter at composition. `run_strict` receives command,
 environment and marker descriptor in `StrictWorkload`, with held locks supplied
 explicitly, without depending on the launcher's private execution record.
 `StartPorts.workload` executes only after custody accepts the channel. The
-embedding `main(process=...)` workload port allows a caller to inspect that
-boundary without replacing a module global. Fence preparation, removal and
+embedding `main(dependencies=...)` workload port allows a caller to inspect
+that boundary without replacing a module global. Fence preparation, removal and
 scope waiting require explicit kernel and reporting dependencies.
 
-`CustodyProcess` remains the composition bundle for process launch, descriptor
-discovery and reporting. `CustodyEnvironment` already separates descriptor
-queries through `DescriptorQueries` and adds durable fence operations. These
-bundles supply the custodian transaction together. The fence and scope helpers
-receive only the bundle and reporter they use, so another split would add
-wiring without changing their ownership or lifecycle. `_run_legacy` retains its
+`CustodyProcess` remains the composition bundle for custody process launch,
+descriptor discovery and reporting. It carries no workload starter.
+`CustodyEnvironment` already separates descriptor queries through
+`DescriptorQueries` and adds durable fence operations. These bundles supply the
+custodian transaction together. The fence and scope helpers receive only the
+bundle and reporter they use, so another split would add wiring without
+changing their ownership or lifecycle. `_run_legacy` retains its
 inherited-descriptor startup. Unknown scope state retains custody until
 emptiness is established.
 
@@ -1251,6 +1254,13 @@ receipt reasons for planning, reclamation and leftover cleanup. Each workflow
 retains its own successful acquisition check and reporting effects. Planning
 accepts an ACQUIRED observation; deletion also requires a holder before it can
 proceed. An ACQUIRED status with a missing holder remains protected as unknown.
+
+`lease_launcher` owns argument handling and preflight. `lease_launch_state`
+owns resolved invocation data. `lease_launch_execution` sequences acquisition,
+revalidation and release. `lease_launch_refusal` owns lease release before
+refusal reporting and fallback. `lease_strict_start` and `lease_legacy_start`
+own their respective handoffs. `lease_launch_dependencies` composes their
+independent execution and supervision effects.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`

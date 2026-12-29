@@ -12,7 +12,9 @@ from unittest import mock
 from lease_support import held_shared_lease
 from test_lease_workflow_support import launcher_environment
 
-from rust_cleanup import lease_custody, lease_launcher
+from rust_cleanup import lease_custody, lease_launch_execution, lease_launcher
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
+from rust_cleanup.lease_launch_state import Execution
 from rust_cleanup.lease_refusal import RefusalChannel
 from rust_cleanup.lease_registry import LeaseRegistry
 
@@ -36,8 +38,6 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
     unexpected_start = mock.Mock(
         side_effect=AssertionError("strict refusal must not launch work")
     )
-    monkeypatch.setattr(lease_launcher, "start_workload", unexpected_start)
-    monkeypatch.setattr(lease_launcher, "start_unleased", unexpected_start)
     registry = LeaseRegistry(tmp_path / "registry")
 
     status = lease_launcher.main(
@@ -51,6 +51,7 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
         ],
         lease_registry=registry,
         environment=launcher_environment(tmp_path, workspace),
+        dependencies=LaunchDependencies(workload=unexpected_start),
     )
 
     assert status == lease_launcher.EXIT_REFUSED, "strict refusal exits refused"
@@ -79,7 +80,7 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         observed.append(os.get_inheritable(marker_write))
         return 0
 
-    execution = lease_launcher._Execution(
+    execution = Execution(
         workload=inspect,
         strict=True,
         command=("true",),
@@ -93,7 +94,7 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
     try:
         inherited_on_entry = True
         os.set_inheritable(marker_write, inherited_on_entry)
-        result = lease_launcher._run(execution, [lease], registry.directory)
+        result = lease_launch_execution._run(execution, [lease], registry.directory)
         assert result == 0, "strict workload reaches exec boundary"
         assert observed == [False], "marker cannot be inherited by workload"
     finally:
