@@ -742,3 +742,58 @@ Reuse existing identity, command and task helpers rather than widening them.
 Keep within the existing ten-module/2,400-line implementation budget. No new
 production port or runtime dependency is introduced. Independent M1a evidence
 and the remaining M1b design obligations are required before M2 can proceed.
+
+## Revision 7: M1a challenge dispositions before physical execution
+
+Full-read response8172736967 inspected head38fb4c7f and plan blob
+`fb09f0078e74b6e32d99077c42b5178871bce4b7`. It permits M1a implementation
+subject to seven concrete controls and leaves M1b/M2 blocked. Adopt every
+control rather than transferring unmanaged acceptance.
+
+First, M1a is an explicitly selected compiler-free attempt, never an automatic
+prelude to native work. Add the PR label `qualification:capability-only` as its
+selection, and support the equivalent workflow-dispatch mode once the workflow
+is on main. The workflow is currently absent from main, so dispatch alone would
+make pre-merge physical qualification circular. The scoped PR label avoids that
+dependency without changing repository variables or any production service.
+Select capability versus unmanaged mode once, guard both toolchain provisioning
+and native execution, and test success, refusal and cancellation routing.
+Ordinary unmanaged attempts keep their separate packet and assertions. Do not
+add a mandatory capability member to historical or current unmanaged packets.
+
+Before any privileged command, independently match the API's current PR, run,
+attempt, exact candidate, base, workflow identity, selected mode and job to the
+checked source and the ordinary hosted `ubuntu-24.04` runner. Reject forks,
+unexpected owners, labels, jobs, identities or conflicting metadata. Keep
+workflow credentials in the metadata-fetch step only; every fixture command
+uses an explicit clean environment. Environment flags alone do not authorize
+account creation. Acceptance repeats these joins against independently fetched
+run/job metadata and the downloaded closed packet.
+
+Exclusive account creation must return success before its observed name, new
+UID, home and manager become owned. A timeout after creation remains unknown,
+not permission to adopt the resulting account. Validate bounded ASCII
+identifiers and reject collisions or UID/home substitution. Never remove the
+account/home. The controller must remain outside both the fixture slice and the
+new user's manager. Original live PID/start identity, invocation, UID and held
+cgroup handles precede stop. Unit/cgroup identity, original process retirement
+and slice emptiness precede manager stop and verified linger disablement;
+recheck no repopulation before success. Failed or unreadable evidence stays
+failed even if recovery commands later return zero.
+
+Recovery attempts every still-owned stop action after intermediate failures
+without broadening ownership. Generic command deadlines do not prove child
+retirement. Record failure when possible, preserve uncertain fixtures while the
+VM exists and retain bounded partial evidence. No cancellation/export guarantee
+extends past VM disposal. Measure disk on both the evidence task and
+account-home filesystem, effective CPU quotas/affinity and all applicable
+memory ancestors, including the controller. Unknown or hidden limits refuse.
+
+M1a gets a separately versioned capability-only closed packet. Its local
+publisher and independent semantic validator bind the original fixture and
+retirement evidence to source/run/attempt and label/mode selection. A missing
+or failed probe cannot become a successful packet. Preserve the existing
+23-member unmanaged contract exactly. Host-free tests include all seven review
+controls and an actually failing withheld-retirement control. Physical
+acceptance requires the exact hosted candidate and independent packet readback.
+M1a does not establish the cleaner's installed systemd acceptance.
