@@ -284,3 +284,24 @@ and nested-launch protocol. Revise the EP-A2W ceiling before execution to 320
 net test/support lines across existing modules only, each below 400. No new
 module, configuration, production change or weakening of controls. All other
 budgets remain. Recheck this adjustment before implementation.
+
+### Nested authority correction from 8203103835
+
+Use a private nested-command path only inside this gate. Share the launch
+implementation, checking the default disposition without resetting it for each
+nested launch. Each nested child owns a separate session and uses the same
+bounded reader, non-reaping exit check and single group stop as the outer
+child. Never call Crate.finish inside the held interval. Preserve the ordinary
+command's profile-wait and build-target checks. Refuse truncated nested
+diagnostics rather than miss a wait. Test a harmless nested leader whose
+descendant closes its pipe and survives until the stop. Observe its actual
+retirement before the controlled driver's fallback. The ordinary post-gate
+rebuild keeps the existing Crate path.
+
+Retain the original exception during cleanup. Attempt the single stop, bounded
+reader join, pipe close and reader error reporting independently using the
+existing witness failure collector. A lone primary failure keeps its identity.
+Aggregate multiple errors without losing the primary. An incomplete reader or
+lost original authority fails qualification. Exercise simultaneous body, stop
+and reader failures. This correction supersedes nested calls through
+Crate.finish and leaves unrelated callers unchanged.
