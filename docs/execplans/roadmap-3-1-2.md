@@ -632,3 +632,49 @@ takes its final head.
 Revision note, 28 December 2026. The first layer now targets the published
 third guard layer. The next layer must carry the group attempt onto this base
 and recheck both the refusal and interruption paths.
+
+### Adopt the currently qualified guard/removal predecessor
+
+The current PR121 head is 4b50457d964533efc51fd50fd9fdce1088d2ca4d, based on
+ad6eda45b24f4dbc266e0c6666dba9d1b0b3dec8. Whole-master assessment 8193014553
+supports its EP-M1–M4 implementation with no remaining confirmed in-scope
+production defect or verification failure. Its independent unlink
+parent/sentinel oracle resolves the earlier confinement evidence gap. All five
+exact hosted workflows pass, including native 52566684810; local seven gates
+pass 2,989 tests, 697 optional skips and six snapshots, with CodeScene clear.
+Native legacy rows pass 121 each; modern 1.100.1 passes 133 with two documented
+skips; 1.94.1 supplies a negative; stable drift was skipped. These are guard
+primitive witnesses, not installed combined-cleaner or concurrent acceptance.
+Formal review and saved pre-merge reconciliation remain separately open.
+
+This stopped source layer at 3cde759baffe80ea402d84d2218546af6d001adf
+implements EP-M1 and only the running-program part of EP-M2. Preserve that
+actual scope and original branches. The master plan's remaining attempt,
+failure-history and rebuild milestones are delivered by its existing upper
+layers; they are not complete merely because the process probe exists here.
+Keep the accepted A6 limitations: a process observation is no acquired lease,
+can miss later launches and invisible programs, and cannot replace the wider
+reclaim-unit protection or fresh participating-writer checks. No cleanup
+command may gain a call to this probe in this adoption.
+
+After a focused dependency/design challenge, forward-merge that exact PR121
+head once into the isolated marathon-123-integrated worktree. Preserve newer
+mount policy, original-process ownership, atime-preserving fingerprint-child
+listing and removal-oracle fixes. Reconcile both documentation/configuration
+histories rather than overwriting either. Run the seven gates with serialized
+two-worker pytest, the current exact-head pinned native witnesses and
+CodeScene. Retain the real running-program positive/negative witness and its
+existing controls; mocked process readers do not replace Cargo evidence. Record
+the merged source and precise executed rows before assessment or readiness. No
+whole 3.1.2 completion is claimed at this partial layer.
+
+Own pre-integration allowance is this ExecPlan and 80 net non-plan prose lines,
+zero new executable/configuration lines. Incoming predecessor changes are
+separately identified. Any actual integration defect requires a bounded repair
+checkpoint before implementation. The original per-milestone source budgets and
+no-command-call/no-new-dependency constraints remain unchanged. Do not
+continually restack every upper branch while this layer is being qualified.
+
+Revision 2026-12-29: adopt the source-qualified guard stack into the next
+process-witness layer without transferring its historical native/whole-plan
+claims or marking unfinished milestones complete.
