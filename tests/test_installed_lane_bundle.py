@@ -26,6 +26,20 @@ if typ.TYPE_CHECKING:
 SOURCE = "a" * 40
 RUNTIME = "b" * 40
 HOSTING = {"run_id": "123", "attempt": "1", "head": SOURCE, "base": "c" * 40}
+
+
+@pytest.mark.parametrize("name", ["../outside", "unexpected", "publish/child"])
+def test_packet_allocation_rejects_unknown_names(tmp_path: Path, name: str) -> None:
+    """The common allocator cannot widen either protocol's fixed namespace."""
+    task = evidence.ensure_task(tmp_path, SOURCE, HOSTING)
+    before = set(task.parent.iterdir())
+    with pytest.raises(ValueError, match="packet kind"):
+        evidence.begin_packet(task, name)
+    assert set(task.parent.iterdir()) == before, (
+        "invalid namespace wrote outside its packet"
+    )
+
+
 COMMITTED = {
     name: {"size": 4, "sha256": hashlib.sha256(b"data").hexdigest()}
     for name in ("pyproject.toml", "uv.lock", "README.md", "rust_cleanup/__init__.py")

@@ -118,10 +118,7 @@ def publish(task: Path) -> bool:
         Whether all local files and the successful local result were available.
         This does not assert that upload or independent readback succeeded.
     """
-    identity(task, private=True)
-    context = json.loads(small(task / "context.json", RECEIPT_LIMIT))
-    destination = task / "publish"
-    destination.mkdir(mode=0o700)
+    destination, context = begin_packet(task, "publish")
     names, missing = _copy(task, destination)
     result = _result(destination) if "result.json" in names else {}
     complete = (
@@ -136,9 +133,37 @@ def publish(task: Path) -> bool:
         "remote_readback": "not established by publication",
         "result_status": result.get("status", "unavailable"),
     }
+    finish_packet(destination, names, context, publication)
+    return complete
+
+
+def begin_packet(task: Path, name: str) -> tuple[Path, dict]:
+    """Allocate one fresh destination for a fixed qualification packet kind.
+
+    Returns
+    -------
+    tuple
+        Its private destination and original context; unknown names refuse.
+    """
+    require(
+        name in {"publish", "capability-publish"}, "unknown qualification packet kind"
+    )
+    identity(task, private=True)
+    context = json.loads(small(task / "context.json", RECEIPT_LIMIT))
+    destination = task / name
+    destination.mkdir(mode=0o700)
+    return destination, context
+
+
+def finish_packet(
+    destination: Path, names: list[str], context: dict, publication: dict
+) -> None:
+    """Write a bounded publication and manifest without deciding its semantics.
+
+    For example, failed evidence remains failed even when finalization succeeds.
+    """
     record(destination / "publication.json", publication)
     manifest(destination, (*names, "publication.json"), context)
-    return complete
 
 
 def _copy(task: Path, destination: Path) -> tuple[list[str], list[str]]:
