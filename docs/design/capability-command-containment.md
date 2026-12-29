@@ -287,3 +287,22 @@ run a fresh compiler-free hosted observation, independently pin its caller
 checkout and verify the closed downloaded packet. Actual liveness and original
 process/scope retirement remain necessary. Neither this receipt nor the source
 review completes M1a, managed Cargo, a release or a production rollout.
+
+## Fourth hosted observation: copied-home attribute refusal
+
+[Run 52502593449](https://github.com/leynos/rust-cleanup/actions/runs/52502593449)
+observed candidate `70613959`. Creation returned zero with actual discarded
+output, so the earlier creation deadline did not recur on this attempt. The
+bound source has no attributes, but observation of the copied home refused
+unknown directory attributes. Attribute names were not retained, so their class
+and effect remain unresolved. Account authority was never assigned and no
+manager or service command ran. Both native steps were skipped.
+
+The
+[failed-packet receipt](managed-capability-attribute-refusal-2026-12-29.json)
+records the independently downloaded artefact: nine closed members, every
+manifest hash and the 37,547-byte member total checked. Publication remains
+false. This is a failed physical observation, with no retirement evidence. The
+next diagnostic change must retain that refusal and report bounded names from
+the same held descriptor, without reading attribute values, changing
+permissions or attributes, adding a privileged reader, or granting ownership.

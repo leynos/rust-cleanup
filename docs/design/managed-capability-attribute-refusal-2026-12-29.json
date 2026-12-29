@@ -1,0 +1,31 @@
+{
+  "run": 52502593449,
+  "job": 162428014697,
+  "source": "706139597f93d849ded92e04724896836372c1ab",
+  "artifact": 18137620543,
+  "zip_sha256": "ad8709f5fa4288d979f432b256ffc6f35cc4fe8c93c3c84250f64d8c136c3bda",
+  "zip_bytes": 16195,
+  "members": 9,
+  "manifest_bytes": 37547,
+  "all_hashes_checked": true,
+  "publication_complete": false,
+  "status": "failed",
+  "failure": "ValueError",
+  "command_count": 1,
+  "command_statuses": [
+    0
+  ],
+  "account_bound": false,
+  "retirement_recorded": false,
+  "positive_acceptance": false,
+  "boundary": "independently downloaded failed hosted capability packet; not positive qualification",
+  "job_conclusion": "failure",
+  "source_attributes": "absent in retained bound source evidence",
+  "failure_location": "copied-home marker directory attribute refusal after a known zero creation return",
+  "attribute_names": "not recorded; unresolved",
+  "manager_or_service_command_executed": false,
+  "native_steps": "skipped",
+  "scope_retirement_proven": false,
+  "diagnosis": "minimal skeleton avoided the previous initial creation deadline on this attempt; the unknown copied-home attribute class is not identified",
+  "next_step": "retain refusal and add bounded read-only names diagnostics on the already opened descriptor"
+}

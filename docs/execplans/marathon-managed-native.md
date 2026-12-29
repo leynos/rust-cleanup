@@ -1274,3 +1274,40 @@ source review. Download and independently verify its actual packet against the
 job checkout, source/runtime revisions, job identity and original observations.
 If it fails, retain the failed packet and make a bounded repair, continuing
 independent eligible work. No production host operation is authorized.
+
+## M1a.6: identify copied-home attributes while retaining refusal
+
+The fourth physical attempt, run `52502593449` at `70613959`, no longer hits
+the creation deadline. Its one command returns zero, then the copied home's
+directory-attribute check refuses before UID authority is assigned. The source
+binding records absent source attributes. No manager/service command runs and
+both native steps skip. Independently downloaded artefact `18137620543` has
+nine closed members, checked hashes and a false publication record. The actual
+attribute names and their meaning are unknown; do not infer a benign class.
+
+This bounded diagnostic milestone changes no acceptance decision. Reuse the
+existing no-attribute checks through a small private helper, because both the
+directory and marker checks need the same bounded reporting. Report at most
+four sorted names, each truncated to 64 characters, from the already opened
+descriptor. Never read attribute values or traverse another directory. Keep
+ValueError and the existing refusal prefixes; keep every positive wire field
+and protocol version unchanged. No permissions, ACLs, source attributes or home
+contents are modified. No privileged reader or account-adoption fallback is
+introduced. The fixture remains failed, not qualified.
+
+Before implementation, record an independent challenge to this diagnostic
+scope. Add actual owned-xattr controls for the bounded failure message and
+intermediate-directory refusal where the native fixture supports user xattrs;
+record unsupported cases explicitly. Unknown names still refuse, and positive
+empty-attribute cases still pass. Use execution traps and the existing denied
+port so local controls cannot create accounts or start services. Do not change
+accepted source or copied-home safety conditions to make the hosted image pass.
+
+Run the ordered local gates, exact source review and meaningful negative
+controls, then one fresh hosted diagnostic observation. Keep its remote head
+fixed until completion and independently download/verify the failed or positive
+packet. If image attributes require an acceptance-policy change, document
+actual evidence and alternatives before making that change. Continue eligible
+independent work. Preserve the twenty-module and 5,600-net-Python-line limits,
+each file below 400 lines, finite evidence leases and rollback through forward
+commits. M1a, M1b/M2 and later physical acceptance remain open.
