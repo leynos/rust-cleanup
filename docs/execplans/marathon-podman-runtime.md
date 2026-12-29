@@ -294,3 +294,19 @@ Revision 2026-12-29: adopt all eight challenge findings, close receipt
 ordering, root selection, environment, resource and lifetime obligations, and
 identify preparation supervision as the next design obligation before engine
 dispatch.
+
+### Stable-root durability prerequisite
+
+Source assessment 8189098978 finds the journal's original defects addressed at
+9f67ef63, while requiring durable root provisioning before dispatch. Require an
+already provisioned canonical controller root; the runner never recreates a
+missing established root as empty. Validate the main-checkout relationship,
+private ownership and finite manifest, and establish durability of the root and
+its directory hierarchy before admitting any fixture preparation. Unknown or
+unexpectedly missing history refuses. Root creation/bootstrap is a separate
+explicit setup operation with no engine or account work. Recovery uses the same
+established root and cannot bypass this requirement. Rootless container and
+creator observations still supply the journal's current confirmations.
+
+Revision 2026-12-29: retain root provisioning and missing-history refusal as
+explicit pre-dispatch obligations from the journal's final source assessment.
