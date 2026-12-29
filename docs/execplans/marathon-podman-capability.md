@@ -487,3 +487,54 @@ challenge the recovery semantics before this component is considered complete.
 Revision 2026-12-29: retain failed synchronization as an admission blocker
 until actual durability is re-established, and replace stale admission
 timestamps with fresh trusted-clock observations.
+
+### Withdraw sync retry and require fresh lifecycle confirmation
+
+Assessment 8188211024 correctly rejects retrying fsync on cached bytes after a
+writeback error. Linux can report the error once while marking affected pages
+clean; a later successful synchronization need not rewrite them. Opening a new
+descriptor after the writer closes can also miss the writer's error history.
+The proposed retry-only recovery is withdrawn and is not a source acceptance.
+The first corrected retirement regression does reproduce the published defect;
+an earlier arrangement stopped at the pending-state guard and was corrected
+before using it as evidence.
+
+Use the actual exclusive writing descriptor through complete write and fsync,
+then close and sync the directory. Reuse atomic_publish.open_temporary and
+write_all rather than closing record() and reopening its file. Failure at any
+stage remains a failed operation; do not retry sync as proof of data recovery.
+
+Readable retirement records are historical observations, never fresh authority
+after reopening. Each controller starts with an empty confirmation set. Only a
+successful retired call, supplied fresh original-ID/creator-quiescence/absence
+observations by the trusted runner, can confirm an attempt in that controller.
+It writes an exclusive new retirement generation through the actual writing
+descriptor and synchronizes its directory before confirming. Bound generations
+to eight per attempt; preserve every generation, and refuse malformed partial
+history or exhausted capacity. No overwritten records, deletion or cached
+confirmation is allowed. Unknown creator state is still unresolved.
+
+Entering a controller acquires exclusion only. Move new-work refusal to begin,
+which checks every historical attempt's current confirmation and then re-reads
+clock and lease immediately before writing new intent. A normal controller may
+freshly confirm old known objects before beginning; recovery mode cannot begin
+and may retire known objects after expiry. Change all private callers/tests
+together. The future executor must derive one stable root and must never start
+engine work before begin returns. Restart loses confirmations even after a
+successful retirement; that deliberately requires fresh lifecycle observations.
+
+Add the cached-readable/error/later-successful-sync/lost-record deterministic
+history as a model, separate from real metadata fsync faults. It must refuse
+admission without fresh confirmation. This is not native storage-crash testing.
+All successful storage operations still rely on ordinary kernel/filesystem
+semantics and a stable private root. No universal storage guarantee is claimed.
+Keep the unchanged own-code ceiling and obtain source reassessment.
+
+References: [Linux VFS writeback error handling][writeback] and
+[filesystem maintainer discussion][retry].
+
+[writeback]: https://www.kernel.org/doc/html/latest/filesystems/vfs.html
+[retry]: https://lists.openwall.net/linux-kernel/2020/09/08/1467
+
+Revision 2026-12-29: withdraw retry-only storage recovery, retain writer error
+history, and require current lifecycle confirmation across controller restarts.
