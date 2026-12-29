@@ -15,6 +15,7 @@ from custody_support import track_custody_process
 
 from rust_cleanup import lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import PROCESS
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
@@ -108,7 +109,7 @@ def _rejected_arm(
         dc.replace(PROCESS, kernel=_fixture_kernel(tmp_path), report=lambda _: None)
     )
     started = lease_custody.start_custodian(
-        {}, registry.directory, lease.descriptors, process=process
+        OfferKind.ABSENT, registry.directory, lease.descriptors, process=process
     )
     peer = started.channel
     assert peer is not None, "custodian starts"

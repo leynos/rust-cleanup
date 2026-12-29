@@ -12,7 +12,6 @@ aborting the launcher.
 """
 
 import contextlib
-import enum
 import itertools
 import os
 import stat
@@ -29,78 +28,102 @@ LEASE_FDS_VARIABLE = "RUST_CLEANUP_LEASE_FDS"
 # Named so the call site reads as a policy choice rather than a bare flag: the
 # workload's children must inherit the lease descriptor.
 _INHERITABLE = True
-_NOT_INHERITED = False
 
 # Standard streams are never lease descriptors, and the workload already owns
 # them.
 _FIRST_LEASE_DESCRIPTOR = 3
 
 
-class InheritancePolicy(enum.Enum):
-    """Choose whether aliases are inherited or withheld at exec."""
+def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
+    """Withhold aliases, e.g. two leases for one inode offer one descriptor.
 
-    LEGACY_ALL = enum.auto()
-    STRICT_DISTINCT = enum.auto()
+    Parameters
+    ----------
+    leases : Sequence[Lease]
+        Acquired leases whose distinct file identities form the strict offer.
 
-    def __call__(self, leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-        """Change descriptor inheritance flags under the selected explicit policy.
+    Returns
+    -------
+    tuple[int, ...] | None
+        Distinct descriptors, or no offer when flag preparation fails.
+    """
+    seen: set[tuple[int, int]] = set()
 
-        Strict offers pass one open description per file identity. Leave aliases
-        owned by their original leases but close them at exec. Legacy workloads
-        continue to inherit the entire batch.
+    def select_distinct(descriptor: int) -> bool:
+        """Select the first descriptor for each device and inode pair.
 
         Returns
         -------
-        tuple[int, ...] | None
-            The descriptor numbers, or ``None`` when the hand-off failed.
+        bool
+            Whether this file identity has not appeared in the current batch.
         """
-        seen: set[tuple[int, int]] = set()
-        original: dict[int, bool] = {}
-        descriptors: list[int] = []
-        batches = (lease.descriptors for lease in leases)
-        for descriptor in itertools.chain.from_iterable(batches):
-            try:
-                if _prepare_descriptor(descriptor, original, seen, policy=self):
-                    descriptors.append(descriptor)
-            except OSError:
-                _restore_inheritance(original)
-                return None
-        return tuple(descriptors)
+        info = os.fstat(descriptor)
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen:
+            return False
+        seen.add(identity)
+        return True
+
+    return _prepare_inheritance(leases, select_distinct)
 
 
-# Named callable strategies preserve the fixed policy of each public entry.
-prepare_strict_descriptors = InheritancePolicy.STRICT_DISTINCT
-prepare_inherited_descriptors = InheritancePolicy.LEGACY_ALL
+def prepare_inherited_descriptors(
+    leases: cabc.Sequence[Lease],
+) -> tuple[int, ...] | None:
+    """Preserve aliases, e.g. both descriptors for a shared inode survive exec.
+
+    Parameters
+    ----------
+    leases : Sequence[Lease]
+        Acquired leases whose entire descriptor batch is inherited.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        All lease descriptors, or no offer when flag preparation fails.
+    """
+    return _prepare_inheritance(leases, _select_every_descriptor)
+
+
 inherited_descriptors = prepare_inherited_descriptors
 
 
-def _prepare_descriptor(
-    descriptor: int,
-    original: dict[int, bool],
-    seen: set[tuple[int, int]],
-    *,
-    policy: InheritancePolicy,
-) -> bool:
-    """Record rollback state and prepare one inheritance decision.
+def _select_every_descriptor(_descriptor: int) -> bool:
+    """Select an alias unconditionally for legacy inheritance.
 
     Returns
     -------
     bool
-        Whether this descriptor belongs in the offer.
-
-    Descriptor query and flag errors propagate to the batch rollback boundary.
+        Always true, without querying file identity.
     """
-    if descriptor not in original:
-        original[descriptor] = os.get_inheritable(descriptor)
-    if policy is InheritancePolicy.STRICT_DISTINCT:
-        info = os.fstat(descriptor)
-        identity = (info.st_dev, info.st_ino)
-        if identity in seen:
-            os.set_inheritable(descriptor, _NOT_INHERITED)
-            return False
-        seen.add(identity)
-    os.set_inheritable(descriptor, _INHERITABLE)
     return True
+
+
+def _prepare_inheritance(
+    leases: cabc.Sequence[Lease], select: cabc.Callable[[int], bool]
+) -> tuple[int, ...] | None:
+    """Apply selection within one flag transaction, rolling back a failed batch.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        Selected descriptors, or no offer after restoring the original flags.
+    """
+    original: dict[int, bool] = {}
+    descriptors: list[int] = []
+    batches = (lease.descriptors for lease in leases)
+    for descriptor in itertools.chain.from_iterable(batches):
+        try:
+            if descriptor not in original:
+                original[descriptor] = os.get_inheritable(descriptor)
+            inherited = select(descriptor)
+            os.set_inheritable(descriptor, inherited)
+            if inherited:
+                descriptors.append(descriptor)
+        except OSError:
+            _restore_inheritance(original)
+            return None
+    return tuple(descriptors)
 
 
 def _restore_inheritance(original: cabc.Mapping[int, bool]) -> None:

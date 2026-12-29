@@ -57,3 +57,6 @@ engineering references.
 - [Scripting standards](scripting-standards.md) explains the preferred Python
   scripting stack, command execution patterns, and test expectations for helper
   scripts.
+
+- [Strict lease migration](users-guide.md#trial-supervised-leases) describes
+  cleaner-first rollout, matched adapters and rollback after custody drains.

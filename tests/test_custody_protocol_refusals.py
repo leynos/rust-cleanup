@@ -13,6 +13,7 @@ import pytest
 
 from rust_cleanup import custody_arm, lease_custody
 from rust_cleanup.custody_environment import KERNEL
+from rust_cleanup.custody_policy import OfferKind
 
 
 @pytest.mark.parametrize(
@@ -24,7 +25,9 @@ def test_offer_bounds_and_duplicates_are_rejected(
     lock_descriptors: tuple[int, ...],
 ) -> None:
     """Invalid lock sets are refused before sockets or children are created."""
-    result = lease_custody.start_custodian({}, Path("unused"), lock_descriptors)
+    result = lease_custody.start_custodian(
+        OfferKind.ABSENT, Path("unused"), lock_descriptors
+    )
     assert result.failure == "invalid-offer", (
         "offer bounds must be rejected before creating custody"
     )

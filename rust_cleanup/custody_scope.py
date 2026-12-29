@@ -81,12 +81,18 @@ def read_population(
     -------
     ScopePopulation
         The original handle's current population observation.
-    """
+
+    Raises
+    ------
+    OSError
+        A kernel read error other than ENODEV, which maps to EMPTY.
+    """  # ruff: ignore[extraneous-docstring-exception] - _populated propagates read errors.
+    population = _populated(events, kernel)
     return {
         None: ScopePopulation.UNKNOWN,
         True: ScopePopulation.POPULATED,
         False: ScopePopulation.EMPTY,
-    }[_populated(events, kernel)]
+    }[population]
 
 
 def _wait_for_empty(

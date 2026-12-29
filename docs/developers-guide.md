@@ -878,12 +878,15 @@ Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
 inheritability. The existing `inherited_descriptors` name remains available for
 legacy callers and also changes inheritance flags. The two named preparation
-strategies bind fixed `InheritancePolicy` values on the shared flag- changing
-transaction. `start_custodian` validates once and reports a `CustodianStart`
-endpoint or bounded failure. Protocol constants and envelope translation belong
-to `custody_protocol`. `lease_batch.acquire_all` returns an `Acquisition` with
-one stored `AcquisitionOutcome` for success and refusal. Its caller reads
-`outcome` and `leases` directly, without storing a second collision flag.
+functions supply selection callbacks to the shared rollback transaction. Strict
+preparation owns a fresh device/inode identity set for each offer. Its callback
+selects only the first descriptor per identity. Legacy preparation selects
+every descriptor without allocating that set or querying file identity.
+`start_custodian` validates once and reports a `CustodianStart` endpoint or
+bounded failure. Protocol constants and envelope translation belong to
+`custody_protocol`. `lease_batch.acquire_all` returns an `Acquisition` with one
+stored `AcquisitionOutcome` for success and refusal. Its caller reads `outcome`
+and `leases` directly, without storing a second collision flag.
 `lease_batch.release_all` releases held leases in reverse acquisition order,
 including partial batches unwound after refusal.
 
@@ -905,11 +908,16 @@ cleaner's `lease-custody-pending` protection reason.
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
 `lease_launcher.main` owns marker reporting. Embedded callers and tests can
 pass an explicit environment and a `CustodyProcess` through the `process`
-parameter. The launcher binds that process to `lease_custody.start_custodian`
-with `functools.partial`. The execution record carries the resulting callable
-into the strict path and uses `process.report` for diagnostics. `_run_strict`
-and `_run_legacy` own their separate startup responsibilities. Unknown scope
-state continues to retain custody until emptiness can be established.
+parameter. The launcher records the classified `OfferKind` in its execution
+record and binds the process into its starter. The starter consumes that kind,
+the directory and lock descriptors. `lease_custody.start_custodian` accepts
+only an `OfferKind`; callers decode environment fields at the protocol boundary.
+
+`lease_strict_start.start_strict` receives `StartPorts` and returns a
+`StartOutcome` containing either a channel or a refusal status. It completes
+refusal and lease release before attempting diagnostic delivery. `_run_strict`
+executes only with a channel. `_run_legacy` retains its inherited-descriptor
+startup. Unknown scope state retains custody until emptiness is established.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
