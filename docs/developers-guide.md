@@ -1127,12 +1127,11 @@ the existing lease acquisition path.
 
 Custody start-up classifies the inherited offer at the launcher boundary and
 passes that classification through preflight and custody creation. Direct
-callers of `start_custodian` pass an environment mapping for independent
-classification or supply an already parsed `OfferKind`. The adapter validates
-descriptor numbers before process creation. Pure custody policy decides
-provenance, cardinality and uniqueness. Descriptor inheritance uses explicit
-legacy-all and strict-distinct policies. The strict start helper releases
-leases and reports refusal before diagnostics.
+callers of `start_custodian` supply an already parsed `OfferKind`. The adapter
+validates descriptor numbers before process creation. Pure custody policy
+decides provenance, cardinality and uniqueness. Descriptor inheritance uses
+explicit legacy-all and strict-distinct policies. The strict start helper
+releases leases and reports refusal before diagnostics.
 
 The ratified contained, uncached v1 path separates offer compatibility in
 `custody_policy.py` from environment translation in `custody_protocol.py`. The
@@ -1227,8 +1226,10 @@ only an `OfferKind`; callers decode environment fields at the protocol boundary.
 
 `lease_strict_start.start_strict` receives `StartPorts` and returns a
 `StartOutcome` containing either a channel or a refusal status. It completes
-refusal and lease release before attempting diagnostic delivery. `_run_strict`
-executes only with a channel. `_run_legacy` retains its inherited-descriptor
+refusal and lease release before attempting diagnostic delivery. Its
+`run_strict` executes only with a channel. `bind_starter` binds process effects
+without importing the launcher at runtime. The launcher supplies its refusal
+callback at composition. `_run_legacy` retains its inherited-descriptor
 startup. Unknown scope state retains custody until emptiness is established.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`

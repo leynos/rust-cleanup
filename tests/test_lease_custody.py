@@ -184,7 +184,7 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         assert inherited == set(offered), "no unlisted lease may survive exec"
         return 17
 
-    monkeypatch.setattr("rust_cleanup.lease_launcher.start_workload", inspect)
+    monkeypatch.setattr("rust_cleanup.lease_strict_start.start_workload", inspect)
     status = main(
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
