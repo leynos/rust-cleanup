@@ -1254,3 +1254,23 @@ and its role is documented in the developers' guide. No new module, port or
 product abstraction is added. The existing reader and capability regressions,
 followed by all ordered local gates, validate this atomic refactor before the
 final source challenge and hosted milestone.
+
+### Source review disposition and next hosted milestone
+
+Source checkpoint `3f574e4a` passes all ordered local gates and staged
+analysis, with 4,356 tests, 810 explicit skips and thirteen snapshots. Its
+shared marker fault body is AST-identical to the predecessor. Source response
+[8182430586](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8182430586)
+finds no remaining blocker within the three required corrections, without
+executing tests, mutations or a hosted observation. The durable refinement
+receipt preserves these evidence boundaries and optional coverage suggestions.
+
+Complete the documentation gates and full local milestone gates for the
+candidate, then push the M1a.5 implementation milestone without a CI skip
+marker. This starts one fresh hosted capability observation under the existing
+capability-only selection. Preserve that exact remote head while the job is
+active. Do not infer successful creation, ownership or retirement from the
+source review. Download and independently verify its actual packet against the
+job checkout, source/runtime revisions, job identity and original observations.
+If it fails, retain the failed packet and make a bounded repair, continuing
+independent eligible work. No production host operation is authorized.

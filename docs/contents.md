@@ -108,3 +108,4 @@ records the source-only replay after the repaired producer carry.
 - [Compiler-free command repair controls](design/managed-capability-command-repair-2026-12-29.md)
 - [Capability command containment](design/capability-command-containment.md)
 - [Minimal capability source controls](design/managed-capability-home-controls-2026-12-29.json)
+- [Capability source refinements and review receipt](design/managed-capability-refinement-controls-2026-12-29.json)

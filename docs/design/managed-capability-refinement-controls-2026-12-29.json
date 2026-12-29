@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "boundary": "source checkpoint only; no hosted capability qualification",
+  "source": "3f574e4acf4d049df9db0c5140608747aff31433",
+  "tree": "55867278d336cb01535f8117e7499ce941fe1ba9",
+  "product_runtime_tree": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "pr": 142,
+  "base_pr": 144,
+  "additional_prerequisite": 137,
+  "python": "CPython 3.14.10",
+  "gates": [
+    {
+      "gate": "check-fmt",
+      "status": 0,
+      "seconds": 0.41
+    },
+    {
+      "gate": "typecheck",
+      "status": 0,
+      "seconds": 0.68
+    },
+    {
+      "gate": "lint",
+      "status": 0,
+      "seconds": 57.22
+    },
+    {
+      "gate": "test",
+      "status": 0,
+      "seconds": 129.81
+    },
+    {
+      "gate": "audit",
+      "status": 0,
+      "seconds": 2.61
+    },
+    {
+      "gate": "markdownlint",
+      "status": 0,
+      "seconds": 7.73
+    },
+    {
+      "gate": "nixie",
+      "status": 0,
+      "seconds": 0.2
+    },
+    {
+      "gate": "staged CodeScene",
+      "status": 0,
+      "new_findings": 0
+    }
+  ],
+  "tests": {
+    "passed": 4356,
+    "skipped": 810,
+    "snapshots": 13,
+    "xdist_workers": 2,
+    "optional_lanes_executed": false
+  },
+  "scope": {
+    "new_python_modules": 20,
+    "changed_python_files": 27,
+    "net_python_lines": 5507,
+    "maximum_changed_file_lines": 395
+  },
+  "source_review": {
+    "url": "https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8182430586",
+    "exact_head": "3f574e4acf4d049df9db0c5140608747aff31433",
+    "exact_tree": "55867278d336cb01535f8117e7499ce941fe1ba9",
+    "verdict": "no remaining source blocker within the three reviewed requirements",
+    "executed_tests": false,
+    "executed_mutations": false,
+    "inspected_hosted_vm": false,
+    "verified_hosted_packet": false
+  },
+  "changes": [
+    "Attempt all owned recovery actions after unexpected ordinary errors; retain the original in-flight interruption.",
+    "Validate each checkout-relative source directory through held descriptors.",
+    "Apply the same copied-home predicate before live UID authority and during packet verification.",
+    "Keep recovery failure priority pure and move the AST-identical owned-marker substitution into existing fault_support."
+  ],
+  "bounded_comparison": {
+    "reference": "6a3f22c5",
+    "histories": 1029,
+    "domain": "three fixed failure slots, seven standard exception choices, three original-interruption states",
+    "equivalent": true,
+    "universal_proof": false
+  },
+  "mutations": [
+    {
+      "name": "unexpected-recovery",
+      "before": "8 passed, 3 deselected in 0.18s",
+      "mutant": "5 failed, 3 passed, 3 deselected in 0.40s",
+      "after": "8 passed, 3 deselected in 0.18s"
+    },
+    {
+      "name": "original-interruption",
+      "before": "2 passed, 9 deselected in 0.14s",
+      "mutant": "2 failed, 9 deselected in 0.30s",
+      "after": "2 passed, 9 deselected in 0.15s"
+    },
+    {
+      "name": "source-components",
+      "before": "3 passed, 31 deselected in 0.22s",
+      "mutant": "3 failed, 31 deselected in 0.24s",
+      "after": "3 passed, 31 deselected in 0.19s"
+    },
+    {
+      "name": "live-home-policy",
+      "before": "2 passed, 9 deselected in 0.15s",
+      "mutant": "1 failed, 1 passed, 9 deselected in 0.18s",
+      "after": "2 passed, 9 deselected in 0.17s"
+    }
+  ],
+  "mutation_sources_restored": true,
+  "historical_mutations": {
+    "source": "283049df423c0ecb00366cca2fbc3d0dfd04cdd4",
+    "controls": 8,
+    "repeated_on_this_head": false
+  },
+  "hosted": {
+    "attempts": [
+      {
+        "run": 52454495812,
+        "outcome": "failed initial creation deadline"
+      },
+      {
+        "run": 52459804125,
+        "outcome": "failed initial creation deadline"
+      },
+      {
+        "run": 52478614458,
+        "outcome": "failed initial creation deadline; original direct child not exited before cancellation"
+      }
+    ],
+    "new_attempt_executed": false,
+    "m1a_complete": false,
+    "managed_cargo_complete": false,
+    "publication_or_rollout_authorized": false
+  },
+  "limitations": [
+    "Prefixes above the explicit source boundary belong to the admitted VM.",
+    "Intermediate component identities are not retained between calls; the checkout must stay stable during the external copy.",
+    "Foreign-UID and xattr controls on intermediate components are additional recommended coverage, not supplied by the writable-component test.",
+    "The copied-home test uses real owned permissions and synthetic fresh-account validation with a trapped command port.",
+    "Image package version and binary digest do not independently prove the binary belongs to that package.",
+    "Physical liveness, original-process and held-scope retirement and independent packet verification remain mandatory.",
+    "The local incident remains separately awaiting exact cleanup authorization; no adoption or further privileged local action is claimed."
+  ],
+  "python_sha256": {
+    "tests/capability_command_support.py": "c46c3925a3ce4d8261570b091a77620e3d3eb37270aa519b93db9d8a39dc98ac",
+    "tests/checked_run.py": "36f99cd2f8c399a6e41770b746dc8d4f6a498ecfb9e67b1f6d6e170f21da1f29",
+    "tests/fault_support.py": "5a6742f3af1de94c129357fb0166d51e0cc96a4d1afa56556be218585aceefed",
+    "tests/installed_capture.py": "188fe04b9891c1181cdfd34d0f1b0eaf275aeca90635fd4e97260f1d340b4ae4",
+    "tests/installed_qualification.py": "9da8de7a3661003551ccb35fcb2008b987feb1fe8b4f3872eee80151dde05944",
+    "tests/installed_stubs.py": "64f6091b5720f9bc3e36433e37dcb707b2cc4e1f0968e0b1eebb614c5b5d78a6",
+    "tests/isolation_support.py": "40f6eea9a325824a5712a96323361a997e34db02ab393a37a1ac2d99d71bce22",
+    "tests/managed_capability.py": "5bb2ec0c792c12986ddcc2a652743abbf76e83c44fe203b6f9bb3190552baede",
+    "tests/managed_capability_budget.py": "09ba494b347704b5e5f5e95c151a5efa4ac37075e222e1d443ea2a415ad138c3",
+    "tests/managed_capability_commands.py": "3e562d59a437490f56b83c2f69b92251ea30796796ad33bd725af2f974571f9a",
+    "tests/managed_capability_contract.py": "f33ff8b14cc804dd19836fd1241b1eff8dcf7b69c49f03cb2fe98e22cc925439",
+    "tests/managed_capability_fixture.py": "d7c21196fe16762dc3a62c9e5b4507a4c165aa8868472de10181f9bc3481dbc2",
+    "tests/managed_capability_identity.py": "60d59b8eaae641b7f0802dd1002658141dba9a70d7c6816340529f2ff4bb9ec8",
+    "tests/managed_capability_lifetime.py": "1d599bf587f9cd9afa906a3d1bbf182e3d8086eddfa0ccbc9cad922b96ece0a6",
+    "tests/managed_capability_packet.py": "b81daad393a4e241956adb386a7e9840a58a0085d055a8a12960b14e119db7be",
+    "tests/managed_capability_precreation.py": "1a7c9bc74ee078764daca0779bd9e61036809b452bb6ee7a1f861649636dd13d",
+    "tests/managed_creation_diagnostic.py": "688ff74e77de09a330e790d8b68f518a4701108af621b994c2396947752b1dc0",
+    "tests/test_capability_host_isolation.py": "dfd045b9d21d98aee289b60900516d1461b3b5e664369a61f706218aca4d13cb",
+    "tests/test_capability_precreation.py": "0b99ab5506c2bd19e4845202214374ae3dfd2db6cda067904e3f2ed3967c4daa",
+    "tests/test_capability_recovery.py": "f7e6b3734e5b0d53e098ea40c56a89be6f1a74012585cc192fb8d886c2e98083",
+    "tests/test_holding_readers.py": "0307567208cf343276e244050398c263fd5096abac971483435ce63544adbd0b",
+    "tests/test_installed_discard.py": "c91110bb3f024dc7f73be65fa69c1343125a98dc77643648b2e680e0c93a6a42",
+    "tests/test_managed_capability_budget.py": "a25a215c26deb0c71f4ca5fce32850bc328b2a792f27fdca1b51f17bf2b027e8",
+    "tests/test_managed_capability_fixture.py": "a398e3c21576315a696d026c6ccb31b1a8c6ed8d0ea51fe0b4a1f4ad0705aba5",
+    "tests/test_managed_capability_identity.py": "657bb9bc9f838cf2118e0686dd4dc2ec2813f10acb5f0678d2ae0d4b2650590c",
+    "tests/test_managed_capability_packet.py": "2cad36f498335e4d2f9a8c77fc389bd7056fd56f8ed154b456408c1ee6c6c159",
+    "tests/test_managed_creation_diagnostic.py": "9e1e8a2918a41611ddf6cb8abb46254d389b888e9d51f0443dc7ccf9b36ecce3"
+  }
+}

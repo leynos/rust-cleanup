@@ -256,3 +256,34 @@ source-component policy and live/packet copied-home mode alignment. The M1a.5
 receipt remains evidence for its recorded checkpoint. The next physical attempt
 stays on hold while these refinements are implemented and rechecked. The image
 audit does not independently bind the observed binary to its package version.
+
+## Refined source checkpoint before the fourth hosted observation
+
+The
+[source refinement receipt](managed-capability-refinement-controls-2026-12-29.json)
+binds source `3f574e4a` and its exact tree. Independent source response
+[8182430586](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8182430586)
+finds no remaining blocker within the three reviewed corrections. The reviewer
+inspected source and tests; it did not run tests or mutations, inspect a VM or
+verify a downloaded packet. The source gates report 4,356 passing tests, 810
+explicit skips and thirteen snapshots. Four actual before/red/after controls
+detect the missing protections, and every mutated source is restored. The older
+eight mutations remain historical evidence at `283049df`.
+
+Recovery now tries every owned action and preserves the original interruption;
+its pure failure-priority refactor matches 1,029 bounded histories. The source
+check validates UID, mode and xattrs on each held directory from checkout to
+skeleton. Intermediate identities are not retained between calls: stable
+checkout ownership remains an explicit assumption. Tests establish writable
+component refusal; foreign-UID and intermediate-xattr controls remain
+recommended additional coverage. The live account binding now applies the same
+copied-home predicate as the packet consumer before assigning UID authority.
+Its mode controls use real owned directories and explicitly synthetic account
+validation, with the command port trapped. The shared marker fault helper now
+belongs to existing fault_support and preserves its original body.
+
+All three previous hosted observations remain failed. The next milestone must
+run a fresh compiler-free hosted observation, independently pin its caller
+checkout and verify the closed downloaded packet. Actual liveness and original
+process/scope retirement remain necessary. Neither this receipt nor the source
+review completes M1a, managed Cargo, a release or a production rollout.
