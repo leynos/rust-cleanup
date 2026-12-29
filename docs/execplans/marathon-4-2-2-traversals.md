@@ -1,6 +1,6 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: nested restoration qualified locally; revision 7; 29 December 2026.
+Status: captured-signature verification repair; revision 8; 29 December 2026.
 
 ## Purpose and conformance basis
 
@@ -639,3 +639,27 @@ changes. Source/build/workflow bytes match this gated tree before receipt-only
 updates. Publish after renewed documentation gates and CodeScene, then renew
 the exact candidate's hosted checks, whole-plan/proof verdicts and ten saved
 rows.
+
+## Revision 8: validate original call shapes and delegated identity
+
+Response8171469105 correctly finds four invalid fixture call shapes accepted by
+the permissive sentinel: enrol_targets lacks self/targets, both per-target
+enrolment methods lack admission, and survey lacks keyword-only notices. The
+restoration assertions themselves pass, but those calls do not fulfil the
+planned source-boundary contract. Supply complete valid positional and keyword
+arguments, bind each against the original signature before patching, and assert
+object identity for every delegated positional and keyword value. Preserve the
+snapshot adapter's deliberate process-root/measured-reader construction.
+
+Use annotationlib.Format.STRING for inspect.signature on Python3.14, so
+TYPE_CHECKING-only annotations are not evaluated. Add nine explicit original
+signature-binding cases; they must expose the current missing arguments before
+repair. Exercise actual keyword forwarding and plant a dropped-keyword defect
+in the observed wrapper, require the named delegation check to fail, and
+restore exact bytes. Retain the intermediate-phase-reset control, original
+exception identity, parent phase/stack assertions and all callable/real guard
+restoration. Keep these helpers private to the existing test fixture; no
+production port or observer implementation change is intended. Record current
+source, focused and ordered gates separately from the earlier revision7
+receipt. No native scope, threshold or source-schedule oracle changes. Commit
+this response checkpoint before implementing the bounded verification repair.
