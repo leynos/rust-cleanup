@@ -57,9 +57,10 @@ Use absolute /usr/bin/podman, pinned by descriptor metadata and SHA-256, with
 CONTAINER_HOST, authentication, SSH agents, engine connection overrides or host
 credential mounts. Observe engine version, rootless mode, storage/config
 identities and content digests before admission and after phases. The selected
-local store is the existing rootless store; never change global configuration,
-prune it or touch other objects. One immutable base digest and recipe define
-image input; retain actual resulting image ID and inspect it independently.
+local store is private to one case. Never use or prune the default store,
+change global configuration or touch unrelated objects. One immutable base
+digest and recipe define image input; retain actual resulting image ID and
+inspect it independently.
 
 The journal intent must precede image preparation and any create dispatch. Its
 image hash binds the exact base-plus-recipe input, rather than a not-yet
@@ -235,13 +236,13 @@ independent challenge before implementation.
 All eight required revisions are accepted. Receipt admission uses closed,
 bounded append-only records in an owned finite evidence task outside the
 journal attempt directory. Each record binds attempt, exact serialized intent
-hash, previous record hash and phase. The ordered phases are input facts,
-derived image, created container and lifecycle outcome. Before each later
-dispatch, synchronize the actual writing descriptor and directory. Missing,
-reordered, substituted, partial or extra records refuse. The independent
-verifier must inspect that chain and actual observed identities, never a
-success label. The journal permits only its own bounded record names; it is not
-an arbitrary receipt directory.
+hash, previous record hash and phase. The ordered phases are input facts, base
+image, derived image, created container and lifecycle outcome. Before each
+later dispatch, synchronize the actual writing descriptor and directory.
+Missing, reordered, substituted, partial or extra records refuse. The
+independent verifier must inspect that chain and actual observed identities,
+never a success label. The journal permits only its own bounded record names;
+it is not an arbitrary receipt directory.
 
 Input image identity means base digest plus exact recipe/context bytes. Record
 selected architecture/platform and resulting full image ID, image
@@ -532,11 +533,12 @@ new inspection worker must also retire. Missing original handles, controller
 hard death, unknown object identity or changed evidence stays pending. A cold
 standalone invocation has no automatic recovery authority. Source tests cover
 sequential contexts with live retained facts, unavailable-fact refusal and all
-eight generations; the ninth confirmation refuses. Budget each attempt for at
-most three planned confirmations, including witness, ordinary reopening and
-recovery; injected extra failures consume remaining generations rather than
-resetting the counter. Generation exhaustion is an explicit refusal, not a
-reason to recreate history. No persistent new custodian service is proposed.
+eight generations; the ninth confirmation refuses. Budget every historical
+attempt across all openings as specified below. Each new context starts with
+every attempt pending. Injected extra failures consume remaining generations
+rather than resetting the counter. Generation exhaustion is an explicit
+refusal, not a reason to recreate history. No persistent new custodian service
+is proposed.
 
 The no-ID pre-create rule remains unchanged. Directed uncertain pre-create
 cases therefore cannot share a reusable authority/store with later native
@@ -573,12 +575,12 @@ private controller root contains only its finite scratch manifest, hold its
 identity and synchronize that manifest, root and required newly created
 ancestors from child to parent. Then append the complete anchor record binding
 original root device/inode and preparing-record digest, synchronize the same
-writing descriptor and parent again, and revalidate live identities. Only the
-complete two-record anchor can authorize ordinary journal opening. Partial,
-extra or mismatched state refuses; no writeback retry or bootstrap recovery.
-Test concurrent provisioners from two worktrees and interruption at every
-persistence boundary. Explicit first-use trust is still required; absence of
-both tasks cannot prove absence of earlier work.
+writing descriptor and parent again, and revalidate live identities. The
+complete two-record anchor is necessary but cannot authorize opening alone.
+Partial, extra or mismatched state refuses; no writeback retry or bootstrap
+recovery. Test concurrent provisioners from two worktrees and interruption at
+every persistence boundary. Explicit first-use trust is still required; absence
+of both tasks cannot prove absence of earlier work.
 
 The external receipt chain has complete phase prefixes: inputs; inputs/base;
 inputs/base/derived; inputs/base/derived/created; and that prefix plus
@@ -607,3 +609,84 @@ current packaged-source provenance. EP-R3 owns actual container and platform
 witnesses. The six-new-module and400-line limits apply across all EP-R2
 milestones together; if full controls do not fit, revise the split before
 removing any verification. No worker or engine has started.
+
+### Reconcile source challenge 8195729479
+
+One trusted administrative session owns the finite pilot. Only the original
+coordinating checkout launches it. Use a preallocated finite git scratch
+recovery task named podman-pilot-session at that common checkout. Record its
+canonical identity in a trusted administrative inventory shared by all cases.
+No selectable alternative coordinator, direct case launcher or standalone
+recovery dispatch. Require the original session descriptor and live session
+capability from this coordinator for every worker. The inventory lists all case
+checkouts, roots, private stores and retained pending cases before first
+dispatch. Limit it to 16 cases. Reject missing, duplicate, unregistered or
+extra entries. This assumes one trusted administrative inventory on this host.
+If exclusivity cannot be established, run no pilot.
+
+Take a non-blocking exclusive flock on the original session directory before
+any bootstrap or opening, then bootstrap directory exclusion, then journal
+lock. Retain session exclusion to final retirement. Reserve a single-use
+session marker exclusively and synchronize the writing descriptor and parent
+before any engine authority. A concurrent orchestrator loses exclusion. After
+death, even if the lock drops, the marker refuses another session. Never
+recreate the inventory or marker after loss. Missing or uncertain prior history
+requires administrative reconciliation. Before handover to another case verify
+retirement of every previous original worker and boundary from retained
+handles. An unresolved object can remain quarantined in its private store only
+after that proof. Unknown work stops all cases. Recheck every store, run,
+temporary and configuration root against all peers and default roots by
+canonical path, ancestor identity and device/inode. Refuse links, bind aliases,
+overlap, substitution or an unknown default. Test two launchers, death after
+reservation and after dispatch, missing entries, cross-case aliases and pending
+stores. No host service or engine participates in R2a.
+
+During bootstrap retain exclusive authority across both writing-descriptor
+syncs, close, parent and ancestor syncs and final identity checks. Only the
+successful return of all operations mints a private in-memory provision
+capability holding original descriptors. Every later opening needs that live
+capability and matching complete bytes under exclusion. Never reconstruct it
+from the disk. A failed final sync, interrupted close, interrupted return or
+process death leaves no capability. Even complete-looking bytes refuse cold
+admission. Test a paused writer immediately before final sync and each failure
+boundary. This cost deliberately limits automatic reopening to the same live
+outer session.
+
+Use one fresh attempt per independent case for physical qualification. For each
+of at most 64 journal attempts, count initial confirmation and every subsequent
+context confirming that historical attempt. In a two-attempt source history,
+opening again to confirm both costs one generation for each, including the
+older attempt. Reserve capacity for every historical attempt before reopening,
+counting failed writes and prior generations. No more than eight slots per
+attempt across the entire session. Exhaustion anywhere blocks further admission
+for that history. Exercise staggered histories where only the oldest has
+exhausted capacity. No recovery context may begin work.
+
+Bind every dispatch to an unconsumed live operation in addition to matching
+durable state. Consume it before dispatch. No retry from a readable prefix.
+Under the journal lock apply this closed transition table.
+
+| External prefix ends at | Journal for this attempt | Sole permitted next operation                                          |
+| ----------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| None                    | Durable intent only      | Publish inputs without engine work                                     |
+| Inputs                  | Intent only              | Prepare and inspect pinned base                                        |
+| Base                    | Intent only              | Prepare and inspect derived image                                      |
+| Derived                 | Intent only              | Create once by verified full image ID                                  |
+| Derived                 | Matching created ID      | Publish created receipt in the original uninterrupted return path only |
+| Created                 | Matching created ID      | One supervised live lifecycle                                          |
+| Lifecycle               | Matching created ID      | Inspect exact absence and original retirement for fresh confirmation   |
+
+For the harmless base witness, require a distinct fixed recipe recording the
+already inspected base as the derived image. It cannot skip a record. An
+existing retirement generation permits only fresh confirmation with a full
+lifecycle chain. Validate any ID file against the same original ID. A stray ID
+file, uncertain return, failed sync, missing prior phase or unknown combination
+grants no dispatch. Original-handle cancellation remains available. Exercise
+every operation against every shorter valid prefix and changed journal
+identity, including an interrupted create return. Test that no preparation
+receipt can authorize a lifecycle or a fresh attempt.
+
+Keep the b0955d4e4844cdeb9ebde76071866bb135a84095 baseline, six modules below
+400 lines each, 1400 code, 80 configuration and 150 prose net lines across R2.
+Integrate and requalify PR148 before implementation. R3 physical evidence is
+still mandatory. No platform result follows from this review.
