@@ -1,4 +1,9 @@
-"""Reject omitted, misleading or failed terminal evidence without running Cargo."""
+"""Judge installed acceptance reports against independent receipt fixtures.
+
+The synthetic terminal and observation fixtures feed installed_lane_results
+and related negative tests. They require exact identities and outcomes; the
+hosted workflow separately supplies actual Cargo observations and teardown.
+"""
 
 # Construct/serialize known test documents; all parsing uses defusedxml.
 import copy

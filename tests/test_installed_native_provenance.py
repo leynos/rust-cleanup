@@ -1,4 +1,9 @@
-"""Challenge retained native provenance without starting a toolchain."""
+"""Check retained native input and mount evidence at the qualification boundary.
+
+Owned file fixtures and controlled observations exercise the
+installed_native_provenance adapter and descriptor cleanup. Actual toolchain
+and filesystem observations remain in the separately verified hosted packet.
+"""
 
 import copy
 import os

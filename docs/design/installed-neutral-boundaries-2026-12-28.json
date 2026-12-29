@@ -232,6 +232,99 @@
     "No production runtime changes.",
     "Fresh hosted native repeat and current assessments remain separate requirements."
   ],
+  "module_documentation_repair": {
+    "gated_tree": "1f0a6a3494f7f14a58fcd2ac5a97059d1be97bf7",
+    "modules": {
+      "tests/test_installed_capture.py": {
+        "after_sha256": "10418d6cfa5f3f4ea87c49584fb80c3bf47d7c6601b2b13b900d6fff04f92559",
+        "before_sha256": "f7c170ff83082d8e1b563048294347a856076dfc56d004d48ed4b1e7f9dc8c2d",
+        "body_ast_sha256": "e83d550039d257c857bbd66d9aaf9b14029cfd48a23fc1d7a300b1bd80ff44b6",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_dependencies.py": {
+        "after_sha256": "0909836b2dc526167b0a32167352d5c2c3f8f887a9dfc3f8a415796c86210f65",
+        "before_sha256": "ea5d53649461dd599e7855e79d9b3044b6fba0127428a53166553a01d92c66df",
+        "body_ast_sha256": "b41a87181d8f77f6e51f7884e40c2b9fa0242cbee0758bb3c93f5057a25e6fa6",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_junit.py": {
+        "after_sha256": "8e93388ecec8e5c3fa977bb2fd17ade60ad7904f3568d4883a256b78caa7c20d",
+        "before_sha256": "06bbd15464985936f5c962f6221e55f43d26c91782b1c8df4ec6a1c5e648fe0f",
+        "body_ast_sha256": "c919f9af1390916799c57f00d3b377e784e471dc900c37d37bda0ba6c40becca",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_admission.py": {
+        "after_sha256": "d44fc9c33b965aa05960f8189ec2397fe98a384b1c2526f2433849badf7b507c",
+        "before_sha256": "42c522f595cb3803fcea0e3dcb3dddac847d1ffda8c5f663a79f874cc08fe723",
+        "body_ast_sha256": "2a307b6246944ac8e00aeb7b83c8cf886cb2a2bbdd7ed3cd1e8639d30a36663b",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_inputs.py": {
+        "after_sha256": "ec68b06e94bc84f3d380ff66d7056d33d78035fd934e930b4f46977395c0373e",
+        "before_sha256": "a78b17f1f0b19064e7aad005c6a7288a13ac08db52b077f60c3a3b2f7b13a85e",
+        "body_ast_sha256": "8648d4a07201cf81de016629865418e68b063e62aec6a05d6d157a9a04eca752",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_output.py": {
+        "after_sha256": "f54c87c39b008c1a5aa52207474fd8d16aaf9ba23bce06a17d539bcb93e9d5cd",
+        "before_sha256": "1003648c37f68afa78a3263382c4336db4e2b71ad59e4bd3f2df5c47944d6508",
+        "body_ast_sha256": "db10a3783eb4000620214b4fa3949c5031de361bbed3412671843c3feb371b40",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_results.py": {
+        "after_sha256": "fc96b2e3541e3e67380f96cf34c21424b78b93290212c3e961a17815c2551e85",
+        "before_sha256": "9db3bb8cef5967b0e823119ea4f6dbf55d13c09b11dd216bc04ca233c89c6ad7",
+        "body_ast_sha256": "78c8110b671aee99250a9c5cf7a3b011f5a79e55a273f04c496ee4ed6c28f377",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_run.py": {
+        "after_sha256": "8c0bce595afff5bed0ebf307a4bee3191e653c81693c6560efafa9674f8e5bf4",
+        "before_sha256": "8e2bd176634ef3a97c5dd74d2696b3b6e8fe85725351daad3da4e963e09ae36f",
+        "body_ast_sha256": "a5b5d2dc6a98e663e86a30dd5a674043e15de40eda399490081cd4539e260e50",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_subject.py": {
+        "after_sha256": "4891e0319b435afd91a2bcb5db31981d8656d1952a23d211634cbd60b3f14d86",
+        "before_sha256": "2091c1cd7f836c45f61d189be6f74dc75bf2f79c7ac5d94d7904798c7b9ebb80",
+        "body_ast_sha256": "08a14372a0701e1dbf0e9a077e076ed6350ec310fec4bfeb8efdbf7bb4c9ef92",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_trigger.py": {
+        "after_sha256": "16d176b588b08724697dd0b08be4e7d85e453781f72ea9d2a3c674f8477f1beb",
+        "before_sha256": "a95d5df16c1cb8488efe9920aaadcb6b2757ee22048e2e48f12cd0c451ca222d",
+        "body_ast_sha256": "5c11177fb53a139d607ed0d72310f917802eb401c77c66c82d1eb32af1de85ef",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_native_commands.py": {
+        "after_sha256": "da580f56d6117ab636a508ee635aad04cdb10eafd5eb36dd9444ef49b8c5f8c5",
+        "before_sha256": "2844722506fed15b285745a4fefddd8e0ee793981e282b769ff45f077eda709c",
+        "body_ast_sha256": "e153ff475785f67775e5c0152bbcb84107d0f60634167dfaaf344754733c464f",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_native_provenance.py": {
+        "after_sha256": "14793bccc704ef859edc3cdb0433705c4097cc538fd40a99a3ec17777abde998",
+        "before_sha256": "1b0128047cdbb4111c04112b3eab5ddb7e37b4fa781205dbf661d6da04cf33fa",
+        "body_ast_sha256": "72781fa399d0bddbc0728d62cc3e23c0b5ccdd6462849284419c0ef24aa441c3",
+        "only_module_docstring_changed": true
+      }
+    },
+    "ordered_gate_exit_codes": {
+      "audit": 0,
+      "check-fmt": 0,
+      "fmt": 0,
+      "lint": 0,
+      "markdownlint": 0,
+      "nixie": 0,
+      "test": 0,
+      "typecheck": 0
+    },
+    "passed": 4059,
+    "preceding_source": "b07f95fc05809736c2d3d828f8fb91dd336014dc",
+    "scope": "Only module docstrings differ; complete body ASTs after the first docstring match the preceding source. No test logic, proof, production or workflow changes.",
+    "seconds": 132.48,
+    "skipped": 810,
+    "snapshots": 12
+  },
   "mutation_controls": {
     "controls": [
       {

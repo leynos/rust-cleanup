@@ -1,4 +1,9 @@
-"""Exercise actual pytest XML writing in disposable child processes."""
+"""Qualify streamed JUnit publication using actual nested pytest processes.
+
+The installed_lane_junit adapter and installed_junit_budget must refuse excess
+fields or bytes before a complete marker exists. Small Python-only cases keep
+these writer controls separate from the native Cargo acceptance lane.
+"""
 
 import hashlib
 import io

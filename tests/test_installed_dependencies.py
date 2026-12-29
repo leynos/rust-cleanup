@@ -1,4 +1,9 @@
-"""Keep shared installed commands independent of lane-specific orchestration."""
+"""Keep neutral installed helpers independent of lane orchestration.
+
+Fresh interpreters exercise installed_wheel, installed_native_commands and
+installed_lane_subject so cached imports cannot hide reversed dependencies.
+The canonical revision-table identity is checked separately from execution.
+"""
 
 import sys
 import typing as typ

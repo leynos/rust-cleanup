@@ -1,4 +1,9 @@
-"""Keep output budgets truthful without replacing command/deadline behaviour."""
+"""Check bounded installed output and isolated command result contracts.
+
+The existing installed_lane_output exports reuse neutral installed_capture and
+installed_stream implementations. Real commands and finite generated streams
+cover status, environment and overflow without claiming native Cargo recovery.
+"""
 
 import io
 import json

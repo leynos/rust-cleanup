@@ -1,4 +1,9 @@
-"""Protect hosted installed qualification from incomplete path selection."""
+"""Keep the installed workflow trigger aligned with committed build inputs.
+
+The qualification lane exports the complete Git candidate, so its workflow
+must not omit a changed input from path selection. These configuration checks
+complement action validation and the actual hosted three-phase invocation.
+"""
 
 import fnmatch
 from pathlib import Path

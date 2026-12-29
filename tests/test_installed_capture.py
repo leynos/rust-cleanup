@@ -1,4 +1,9 @@
-"""Exercise real bounded children before accepting installed command output."""
+"""Exercise bounded installed-command streams with real child processes.
+
+These controls call installed_capture through the existing output re-exports.
+They cover byte limits, strict decoding, simultaneous streams and deadlines;
+they do not replace the separate installed Cargo recovery witness.
+"""
 
 import sys
 import typing as typ

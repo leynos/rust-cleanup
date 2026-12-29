@@ -1,4 +1,9 @@
-"""Check subject substitution and retained stages without installing a package."""
+"""Check installed subject identity across source export and wheel preparation.
+
+These cases exercise installed_lane_subject pins and retained archive facts,
+with controlled installation boundaries. installed_wheel owns the underlying
+archive contracts; actual installed rebuilds remain a separate hosted lane.
+"""
 
 import dataclasses
 import hashlib

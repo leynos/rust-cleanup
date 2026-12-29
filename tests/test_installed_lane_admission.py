@@ -1,4 +1,9 @@
-"""Reject inherited redirection and unsupported hosts before native lookup."""
+"""Check read-only hosted admission before installed qualification starts.
+
+Controlled host and clock observations exercise installed_lane_admission and
+its resource/refusal ordering. Actual command placement and failed retirement
+are exercised separately by test_installed_qualification_cli.
+"""
 
 import os
 import shutil

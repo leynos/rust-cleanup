@@ -1,4 +1,9 @@
-"""Reject native command and compiler substitutions in installed receipts."""
+"""Check exact native command and programme records before report acceptance.
+
+Independent observation fixtures exercise installed_native_commands ordering,
+version and identity refusals. Execution and validation share only the neutral
+revision table; these synthetic controls never invoke native compilers.
+"""
 
 import installed_lane_results as lane
 import pytest

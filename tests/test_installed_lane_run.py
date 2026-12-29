@@ -1,4 +1,9 @@
-"""Exercise controller failure histories without invoking native Cargo."""
+"""Check installed qualification stages, refusal ordering and failure custody.
+
+Directed ports exercise installed_lane_run while real private evidence files
+show which stages completed or remained unavailable. The source histories do
+not substitute for the independently verified hosted native success path.
+"""
 
 # Construct/serialize known test documents; all parsing uses defusedxml.
 import json

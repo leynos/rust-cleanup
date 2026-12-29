@@ -1,4 +1,9 @@
-"""Keep ignored inputs and unsafe archive members out of the candidate build."""
+"""Bind exported installed-candidate inputs to their exact archive bytes.
+
+These controls exercise installed_lane_inputs archive validation and retained
+file manifests, independently of subject installation. Changed or unsupported
+members must not become accepted build provenance.
+"""
 
 import io
 import tarfile
