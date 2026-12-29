@@ -138,7 +138,6 @@ def _refused(process: subprocess.Popen[bytes], receipt: dict) -> None:
         fixture.stop(process)
     except PermissionError:
         receipt["teardown_failed"] = True
-    receipt["helper_reaped"] = process.returncode is not None
     receipt["helper_pipes_closed"] = all(
         stream is None or stream.closed
         for stream in (process.stdin, process.stdout, process.stderr)

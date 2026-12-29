@@ -1019,3 +1019,43 @@ the master plan and stack are not complete from these source results.
 Revision 2026-12-29: record bounded signal-failure recovery, pre-fallback real
 acceptance, full source gates, structural refinement and four controls.
 Preserve native, group-retirement and whole-plan boundaries.
+
+### Alarm-independent real-child verification
+
+Source assessment 8185568979 accepts the repaired helper and finds a remaining
+oracle gap: the six-second safety alarm can supply a reaped child during the
+five-second communication interval after scheduling delay. Strengthen the
+pre-fallback assertion to require return status -SIGKILL and one observed group
+refusal. Remove the redundant reaped-boolean field; the original return status
+already precedes fallback. The total Python repair remains 150 net lines.
+
+A directed real-process counterexample removes held-child termination and
+inserts two seconds before group refusal. The safety alarm then retires the
+child before the communication deadline. The strengthened oracle rejects that
+actual alarm result; a deliberately weakened non-None-status oracle accepts the
+same defective execution. Original bytes restore exactly and the positive
+control passes again. This falsifies the old oracle's sufficiency rather than
+relying on an unobserved timing assumption. Four other recovery controls are
+repeated at the strengthened source and still fail 1/5/4/5 before restoration.
+All local Python 3.14.10 gates pass again: 2,777 tests, 682 optional skips and
+six snapshots, with no introduced CodeScene finding.
+
+Exact-source native run 52520990666 at f9c7907090e7d4d8a08f25f7ca4ad47e038add09
+completed successfully on hosted Python 3.14.11. Pinned 1.94.1 supplies one
+uncertified negative; 1.96.0, 1.97.1, 1.98.1 and 1.99.1 each pass 118 cases;
+1.100.1 passes 130 with the two documented row-own extra triple-command skips.
+Stable drift passes 130 with two skips, and its provisioning log reports rustc
+1.101.0. It is a drift observation, not certification of a new Cargo version;
+actual Cargo version text was not retained separately by this workflow. The
+full retrieved log is 551,860 bytes, SHA-256
+f84bb3c13fb16651b6e7dde4b1844e5b2da3d04b18dd1fa1dc04232d9cca4c7a.
+
+The helper and production guard bytes are unchanged from that native subject;
+only the real-control receipt/assertions and living documentation change here.
+Do not call the native run an exact-head run for this later checkpoint or an
+installed-wheel, managed-service or platform-matrix acceptance. New exact
+integrated qualification and ordinary required checks remain separate.
+
+Revision 2026-12-29: require original SIGKILL evidence before fallback,
+demonstrate the alarm false-positive with a real delayed execution, and record
+completed native results with exact subjects and limits.

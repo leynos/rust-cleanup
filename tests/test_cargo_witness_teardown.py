@@ -261,7 +261,8 @@ def test_real_group_refusal_recovers_the_child_before_fallback() -> None:
     assert isinstance(evidence, dict), "missing real refusal evidence"
     receipt = typ.cast("dict[str, object]", evidence)
     assert receipt["teardown_failed"] is True, "group refusal appeared successful"
-    assert receipt["helper_reaped"] is True, "only fallback reaped the child"
+    assert receipt["returncode"] == -signal.SIGKILL, "alarm supplied retirement"
+    assert receipt["group_signals"] == 1, "group refusal was not reached"
     assert receipt["helper_pipes_closed"] is True, "only fallback closed pipes"
 
 
