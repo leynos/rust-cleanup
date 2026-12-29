@@ -6,6 +6,7 @@ leaving each suite to name the call and error it needs.
 """
 
 import errno
+import os
 import typing as typ
 from pathlib import Path
 
@@ -79,3 +80,21 @@ def open_descriptors() -> set[str]:
 
 # The plain I/O failure the fail-closed suites inject.
 fail_io = fail_with_os_error("input/output error")
+
+
+def replace_owned_marker(marker: Path, kind: str, elsewhere: Path) -> None:
+    """Replace only a marker created by the caller's owned fault fixture.
+
+    For example, kind="fifo" replaces that marker with a writer-free FIFO;
+    kind="gone" leaves it absent. This is never a product cleanup helper.
+    """
+    marker.unlink()
+    match kind:
+        case "link":
+            marker.symlink_to(elsewhere)
+        case "fifo":
+            os.mkfifo(marker)  # No writer: a plain open of it would wait.
+        case "directory":
+            marker.mkdir()
+        case "another-file":
+            marker.write_bytes(b"not the marker")

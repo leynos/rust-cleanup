@@ -1243,3 +1243,14 @@ cases. Re-run all local gates and staged analysis before committing this
 refactor. Hosted qualification remains pending and is not inferred from source
 tests. Then complete the separately planned owned-marker helper extraction into
 existing fault_support before the final source challenge.
+
+### Owned-marker helper extraction
+
+After functional checkpoint `6a3f22c5` and the separately verified recovery
+refactor `1a5f6209`, move the unchanged marker-substitution cases from the
+holding-reader test into existing `fault_support`. Both suites call the shared
+helper directly. Its ownership rule is limited to newly created fault fixtures,
+and its role is documented in the developers' guide. No new module, port or
+product abstraction is added. The existing reader and capability regressions,
+followed by all ordered local gates, validate this atomic refactor before the
+final source challenge and hosted milestone.

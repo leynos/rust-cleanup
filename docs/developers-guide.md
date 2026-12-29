@@ -2033,3 +2033,10 @@ documents the read-only prefix opener, image audit, watcher precondition,
 interrupted recovery and original source/copy stability assumptions. These
 qualification helpers do not relax production filesystem isolation or any Cargo
 exclusion guarantee.
+
+The existing `fault_support` module owns `replace_owned_marker`, shared by the
+holding-reader and capability source/home fault cases. It substitutes only
+markers created by those test-owned fixtures, including links, FIFOs,
+directories, replacement bytes and absence. It supplies no runtime cleanup or
+arbitrary-path deletion interface. Moving the previously local helper removes
+the temporary test-to-test import without duplicating its fault behaviour.

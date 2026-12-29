@@ -12,9 +12,9 @@ import managed_capability_identity as identity
 import managed_capability_precreation as precreation
 import pytest
 from cuprum import ExecutionContext
+from fault_support import replace_owned_marker
 from installed_capture import captured, python_command
 from managed_capability_commands import Commands
-from test_holding_readers import _replace as replace_owned_marker
 
 
 def _home(path: Path) -> Path:
