@@ -169,3 +169,24 @@ journal/serializer helper bytes match the exact predecessor. The source
 milestone is implemented; published-candidate completeness, current-head CI and
 ordinary review remain pending. The actual pilot and root durability
 integration requirements remain with PR147.
+
+### Assessment repair: preserve baseline partitions
+
+Assessment 8190687605 accepts the new arrangements but identifies replaced
+baseline partitions. Restore retirement file/directory sync faults after
+reopening with recovery=True, alongside the same-controller cases. Restore
+empty-history held-clock expiry alongside valid-history before/history cases.
+Use the existing parameter tables and context handling; keep helper bytes
+unchanged, the 70-net-test-line ceiling and all file-size limits. Run the
+focused cases, verify their distinct arrangements and repeat all gates before
+requesting a candidate-bound reassessment. Existing seeded controls remain
+evidence for their prior exact test bytes; rerun against the repaired bytes.
+
+The hosted coverage failure in three existing capability CLI tests is a
+separate interpreter-arrangement defect inherited from the parent. Track it
+independently and retain the locked-interpreter guard; do not weaken product
+admission to obtain a passing test. Current hosted CI is failed, not green.
+
+Revision 2026-12-29: restore baseline partitions requested by the whole-plan
+assessment while preserving the added non-vacuous controls. Completion remains
+pending repaired qualification and the independent inherited CI correction.
