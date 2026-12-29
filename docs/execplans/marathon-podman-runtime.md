@@ -80,15 +80,17 @@ inspection. A command timeout alone is insufficient. If the reused command
 runner cannot establish this, retain pending state and refuse retry; do not
 claim retirement or launch another preparation.
 
-No host account, package, manager, PAM, logind or namespace modification is
-permitted. Fixed account/service commands are arguments of Podman exec only,
-after original container identity and isolation pass. No privileged/rootful
-fallback, host PID/cgroup/network namespace, systemd socket, writable host
-bind, checkout mount, blanket label disable, extra capabilities or arbitrary
-exec argument is allowed. Use private network/PID/IPC/UTS/cgroup namespaces,
-root in its rootless user namespace, explicit finite limits and systemd as
-`PID 1`. Reject image-declared volumes or ambiguous inspect evidence before
-start.
+No host account, package, PAM, logind or existing manager/unit modification is
+permitted. A task-owned transient supervisor for the Podman transport is a
+review-gated proposal below; all account and service fixtures remain inside the
+owned container. Fixed account/service commands are arguments of Podman exec
+only, after original container identity and isolation pass. No
+privileged/rootful fallback, host PID/cgroup/network namespace, systemd socket,
+writable host bind, checkout mount, blanket label disable, extra capabilities
+or arbitrary exec argument is allowed. Use private network/PID/IPC/UTS/cgroup
+namespaces, root in its rootless user namespace, explicit finite limits and
+systemd as `PID 1`. Reject image-declared volumes or ambiguous inspect evidence
+before start.
 
 Image/build temp files and build output stay in this worktree's build/ tree.
 Retained evidence is in finite leased scratch. Temporary engine-native storage
@@ -310,3 +312,56 @@ creator observations still supply the journal's current confirmations.
 
 Revision 2026-12-29: retain root provisioning and missing-history refusal as
 explicit pre-dispatch obligations from the journal's final source assessment.
+
+### Preparation supervision proposal for independent challenge
+
+A bounded local Podman client is not the complete work boundary. The proposed
+controller holds the journal outside one uniquely named transient user service
+that runs only the fixed rootless engine worker. This is transport/resource
+supervision, not a host account or service acceptance fixture. Existing host
+managers, units and configuration remain untouched. Starting this new owned
+supervisor remains blocked until this proposal and its actual containment
+obligations are reconciled in source review.
+
+Use one source/intent-bound worker, explicit clean environment, a bounded
+bootstrap handshake before any engine call, finite CPU/memory/swap/PID limits
+and delegation restricted to its own cgroup. Match the original unit
+InvocationID/MainPID/cgroup before accepting the handshake. Reuse the existing
+managed_capability_fixture original-pidfd/process/scope population readers,
+which execute no account commands. Their account-specific composition and
+bare-host driver remain disabled. They observe host PID identities; translate
+container-internal service PIDs only through verified namespace/NSpid and UID
+maps, never by treating an internal numeric PID as a host PID.
+
+For local engine work, investigate explicit cgroupfs management and an owned
+cgroup parent, without changing global engine configuration. The documented
+build cgroup-parent flag identifies the build container's parent, not proof of
+all helper containment. Require actual original client, builder/container and
+helper observations plus effective limits; unknown or escaping work refuses. A
+separate harmless base-image fixture may falsify this premise before the
+systemd image is prepared. Every such attempt still requires durable intent,
+exact object identity and complete observed retirement.
+
+The outside controller retains original worker pidfd and cgroup.events handles
+through worker exit and actual original-scope emptiness. Client status or unit
+name disappearance alone never supplies creator quiescence. Recheck exact owned
+container identity and absence independently before confirmation. Keep new
+lifecycle confirmation under the same journal lock. Failed boot, unknown
+response, timeout, observer death or substituted unit must retain the original
+failure and pending responsibility unless the original work is demonstrably
+retired. Runtime bounds are not proof of retirement. A hard-death recovery gap
+may remain explicitly blocked rather than be reported successful.
+
+Challenge the host supervision boundary, cgroup-parent/helper assumptions,
+handshake ordering, unit replacement, interruption and the existing-reader
+reuse before implementation. If actual rootless delegation or complete owned
+work observation is unavailable, record an unsupported prerequisite; there is
+no rootful or privileged fallback. The agreed code/configuration/prose budgets
+remain unchanged. No host supervisor, engine, image or container has started.
+
+Reference: the primary Podman build manual documents cgroup-parent/private
+cgroup namespaces, with rootless resource support depending on the platform:
+[Podman build reference](https://docs.podman.io/en/latest/markdown/podman-build.1.html).
+
+Revision 2026-12-29: propose a bounded outside supervisor while preserving the
+container-only fixture boundary and requiring actual owned-work quiescence.
