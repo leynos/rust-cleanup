@@ -913,3 +913,7 @@ multiprocessing child and IPC endpoints; fixed targets retain responsibility
 for their nested original handles and alarms. This removes the actual copied
 shutdown logic. Exact import/helper-call duplication exceptions retain their
 existing follow-up; no threshold or runtime exemption is broadened.
+
+Revision 2026-12-29: replace the remaining personal guard wording noted in
+review 5085259887. This changes prose only; native evidence remains bound to
+02a1d987 and no process or guard behaviour changes.
