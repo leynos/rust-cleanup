@@ -1429,3 +1429,17 @@ published implementation; the prior assessment covered only the plan.
 Revision 2026-12-29: record diagnostic implementation, full source gates and
 four non-vacuous controls, reconcile the measured 17-line estimate overrun, and
 retain the owner-directed Podman prerequisite and physical boundaries.
+
+Source assessment 8184670950 inspected 2e6e1680 and found no blocker in the
+diagnostic, without executing tests, mutations or packet downloads. Keep this
+parent draft until the old host route is disabled. The 5,750-line ceiling is
+explicitly measured from 9d2a2f22a49843510e6f6f2648e34a700f555ce5, after M1a.0
+bookkeeping: 5,717 net Python lines across 27 files. From joined checkpoint
+b4b877fe the complete delta is 5,756 across 29 files, including 39 bookkeeping
+lines; that larger delta is not below the 5,750 source-slice ceiling. No
+further source implementation is added by this clarification. The reviewer
+recommends independently pinning the seven diagnostic labels rather than
+deriving a future regression oracle from the implementation.
+
+Revision 2026-12-29: make the line-count comparison base and excluded earlier
+bookkeeping explicit, and retain the source assessment's physical limitations.
