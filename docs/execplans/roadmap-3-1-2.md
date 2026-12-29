@@ -197,9 +197,14 @@ the attempt is its only reader. When `remove_group` returns, every entry was
 removed. When an exception passes through, every entry but the last was
 removed, and the last may or may not have been (it may not even have been
 attempted, since an interrupt can land between the append and the call): the
-attempt looks for it by handle and records it as removed only if it is gone. So
-no record calls a member removed that is still there. The record is `failed` if
-a confirmed member remains in the list, and `preserved` otherwise.
+remover's parent handles have closed before the caller handles the exception. A
+fresh-path lookup cannot confirm the uncertain entry if its original parent
+moved. The later attempt must retain the confirmed prefix, discard the
+uncertain final name from confirmed members, and report a potentially changed
+failed attempt even when no member is confirmed. An error before any append
+still preserves. The existing disposition format permits a failed record with
+no confirmed members. Qualify this correction in the group-attempt layer; do
+not infer removal from a missing replacement pathname.
 
 ### Time under the guard
 
@@ -331,8 +336,9 @@ directory; built by its `EP-M2` to `EP-M4`:
   `PreservationReason` or `None`. It appends each file's and directory's path,
   relative to the target, before removing it, and takes it off again on
   `OSError`; so an empty list means nothing was removed. `None` means every
-  listed file is gone. It catches `OSError` (`removal-failed`); other
-  exceptions propagate.
+  listed file is gone. Removal-operation errors yield `removal-failed`; failed
+  reads can yield `inventory-unavailable`, while gone/replaced paths yield
+  `revalidation-changed`. Other exceptions propagate.
 - Neither takes a deadline or a cancellation argument.
 - `FileLockProbe` is never called under the guard.
 
@@ -353,7 +359,8 @@ def attempt_group(
 `planned` carries the group and its estimate; `identity` comes from the planned
 candidate, as `ArtefactGroup` holds none. `AttemptPorts` includes `record`,
 called once with each attempt's disposition. A `preserved` record has a reason
-and no members; a `failed` one has both (3.1.1's D6).
+and no members; a `failed` one may have no confirmed members after an uncertain
+attempt.
 
 ## Tolerances (exception triggers)
 
@@ -575,23 +582,23 @@ from the code under test. Every claim that something survives has a planted
 fault that removes it, and every claim that something is refused has a control
 in the same test where it is allowed.
 
-| Invariant       | Claim                                                                                                                                                   | Planted fault                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                              | Skip each step 1 to 4, 6 to 9, in turn.                       |
-| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                              | Compare the digest only.                                      |
-| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                  | Remove in plain path order; continue after an error.          |
-| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                      | Count the failed member; report `completed`.                  |
-| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                              | Remove empty parents up to the target.                        |
-| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                             | Remove a directory that emptied.                              |
-| `INV-locks`     | Lock files survive with their inodes.                                                                                                                   | Add a lock name to the listing.                               |
-| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                        | Remove the unit's directory recursively.                      |
-| `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.                                                     | Unlink by path; follow a link when listing.                   |
-| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                        | Take roots by name prefix instead of by hash.                 |
-| `INV-running`   | A profile with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, keeps nothing. | Do not look; look before the guard; compare by string prefix. |
-| `INV-unlocked`  | A Cargo alive with unlinked locks gives `active-build`, however it was started; the processes are read while the guard is held.                         | Look before the guard; skip step 6; skip step 7.              |
-| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                       | Use the invocation's classifier.                              |
-| `INV-nowait`    | A held lock preserves at once.                                                                                                                          | Take the lock without `LOCK_NB`.                              |
-| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                             | Import `group_attempt` inside a function of the sweep.        |
+| Invariant       | Claim                                                                                                                                                                                          | Planted fault                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                                                                     | Skip each step 1 to 4, 6 to 9, in turn.                       |
+| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                                                                     | Compare the digest only.                                      |
+| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                                                         | Remove in plain path order; continue after an error.          |
+| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                                                             | Count the failed member; report `completed`.                  |
+| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                                                                     | Remove empty parents up to the target.                        |
+| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                                                                    | Remove a directory that emptied.                              |
+| `INV-locks`     | Lock files survive with their inodes.                                                                                                                                                          | Add a lock name to the listing.                               |
+| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                                                               | Remove the unit's directory recursively.                      |
+| `INV-external`  | Unlisted objects survive the tested link/substitution schedules. A3 still permits following the group's original held directory if an uncooperating actor moves it outside the target.         | Unlink by path; follow a link when listing.                   |
+| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                                                               | Take roots by name prefix instead of by hash.                 |
+| `INV-running`   | A profile with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, keeps nothing.                                        | Do not look; look before the guard; compare by string prefix. |
+| `INV-unlocked`  | The listed visible Cargo/program schedules give `active-build` under the guard; late launches, hidden processes and the documented between-jobs gap remain outside this observation guarantee. | Look before the guard; skip step 6; skip step 7.              |
+| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                                                              | Use the invocation's classifier.                              |
+| `INV-nowait`    | A held lock preserves at once.                                                                                                                                                                 | Take the lock without `LOCK_NB`.                              |
+| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                                                                    | Import `group_attempt` inside a function of the sweep.        |
 
 *Table 6: Invariants and the faults that must be caught.*
 
@@ -678,3 +685,61 @@ continually restack every upper branch while this layer is being qualified.
 Revision 2026-12-29: adopt the source-qualified guard stack into the next
 process-witness layer without transferring its historical native/whole-plan
 claims or marking unfinished milestones complete.
+
+### Reconcile adoption findings before integration
+
+Assessment 8193284354 identifies one waiting-witness resource defect and three
+contract/qualification corrections. Add EP-M1R as a bounded witness-lifetime
+repair plateau; preserve all original milestone budgets as historical subjects
+rather than silently expanding them. Its comparison base is be24dd98. Allow 240
+net executable test/support lines across the existing waiting witness and at
+most two new focused modules, zero production/configuration changes and 80
+non-plan prose lines. ExecPlans are excluded. The original limits rose around
+deletion tests and EP-M2 was already split; this separate repair owns the
+previously missing failure/timeout verification, not a new product feature.
+
+Repair the waiting case's lifetime from immediately after process creation
+through both observation and communicate. Remove the leader-only kill in
+_while_waiting and use the existing support._stop interface in a guaranteed
+finally. Its currently qualified implementation is cargo_witness_process.stop
+at predecessor 4b50457d, which preserves original errors, bounds every recovery
+stage, refuses reaped/reused group authority and uses an original pidfd for
+recovery. Do not duplicate that lifecycle logic or signal a stored late PGID.
+
+Write the caller correction against that existing interface first; then
+forward-merge the qualified predecessor before running any fault/native
+witness. Do not execute a compiler while the known leaky composition remains.
+Use the predecessor's bounded_worker and harmless group-case driver for actual
+Python process/pipe-holder failure and timeout witnesses. Keep its exclusive
+waiter, default SIGCHLD, subreaper and original-handle fallback obligations.
+Observe leader reaping and descendant SIGKILL before independent fallback; a
+kernel-alarm SIGALRM is not cleanup evidence. Trap lost group authority and
+cleanup failures separately, preserving the original exception. Plant omitted
+teardown and leader-only cleanup faults; the intended controls must fail and
+all owned children must still be retired by the independent fixture.
+
+Require RUST_CLEANUP_CARGO_WITNESS=required on the final native candidate, not
+the permissive default 1. Record the four removal/retention cases plus the
+waiting-build case for every certified version, with other skips separately.
+Rerun the console-entry-point unreachability test and its existing controls.
+Fake process ports, real harmless processes and real Cargo remain separate
+evidence boundaries. All project gates precede the milestone push.
+
+The plan now states the primitive's actual error mapping and bounds
+INV-unlocked/INV-external by the documented visibility and A3 limits. The later
+interrupt-accounting assumption is independently falsified using the exact
+upper-layer anchored.py at 464b1a86 in a private synthetic tree: entry_gone
+returns True after the parent is moved, while the original output remains.
+Receipt: guard-review-dec29/pr123-interrupt-accounting-counterexample/
+receipt.json. No Cargo or real build tree was used. The upper group-attempt
+layer must get a bounded repair before qualification: retain confirmed prefix,
+discard uncertain tail and use failed/may-have-changed semantics under the
+existing record format. This avoids a new parent-handle API and does not claim
+unknown work as completed; pressure must reread after possible partial work.
+Retaining original parent handles in a new caller protocol is an alternative
+with wider interface/ownership cost and is not adopted here. Do not alter that
+upper implementation within this process-only layer.
+
+Revision 2026-12-29: record the reviewed witness-lifetime repair, mandatory
+native rows, corrected invariant bounds and independently evidenced future
+accounting obligation before implementation. No new deletion policy is made.
