@@ -1864,3 +1864,10 @@ tests: each independently launches a fresh interpreter through the same
 installed command boundary and retains a distinct script and diagnostic. The
 existing observer-veto exception moves with capture into its neutral module. No
 duplication threshold or unrelated exception changes.
+
+Host-free CLI refusal fixtures copy exact helpers into an owned source root and
+link its .venv to the active test interpreter. This lets ordinary and coverage
+environments exercise the intended host refusal while preserving the real
+locked-interpreter guard. The copied root supplies neither authenticated Git
+identity nor a native admission grant. The hosted success lane still runs the
+original command under its actual locked project environment.

@@ -781,3 +781,38 @@ Initial gate rounds caught a direct constant re-export and moved duplication
 exception locations; both are corrected without runtime or threshold changes.
 Publish this milestone after renewed documentation gates, then qualify its
 actual installed wheel on the isolated hosted runner.
+
+### M1u coverage-interpreter repair
+
+Published implementation `ea886861437ca43a6c0990bbb855999431fb2bb4` passed the
+actual installed lane 52411240939 and Act 52411240998. Independent readback
+verifies 23 packet members, 703 committed Git inputs, 17 native cases, 7
+semantic controls, 160 Cargo commands and 17 actual provenance/teardown
+records. Wheel SHA-256 is
+`d3508bbb9ae2b09bea1d8311e4a1bbf51982b8a23851feaa124ca223611e0b34`. The job
+lasted 142 seconds on actual ext4/relatime. This does not qualify managed
+concurrency or the wider host mount matrix.
+
+Regular CI 52411240982 correctly failed three new CLI refusal tests. Its
+coverage interpreter lives in .venv-coverage, so invoking the original source
+CLI reaches the locked-project-interpreter refusal before the intended host
+refusal. The native lane uses the correct locked interpreter and is unaffected.
+Do not weaken that guard. Generalize the existing exact-helper copy fixture for
+all four refusal scenarios: an owned private root links .venv to the active
+test interpreter, then runs the unchanged copied CLI bytes. It supplies no
+authenticated source or native grant; each phase must still reach the exact
+host refusal before any task is created. The real retirement-publication case
+uses the same helper without changing its actual permission refusal.
+
+The defective CI run is the red regression witness. All four repaired real CLI
+scenarios pass locally; repeat complete local gates and hosted CI/native
+acceptance before current assessments. No production runtime or interpreter
+policy changes.
+
+The coverage-interpreter repair passes all eight ordered local gates at tree
+`91e3f51fa650d63823f431d2a25d9b5d94b5f50b`:4,059 tests,810 explicit skips and
+twelve snapshots. Source/build/workflow inputs were frozen before this receipt
+update. The durable neutral-boundary JSON retains the exact earlier native
+receipt and the separate repair bindings. Renew four documentation gates and
+CodeScene, publish the last repair without a checkpoint marker, then verify
+fresh hosted CI and native evidence before current assessments.

@@ -15,12 +15,12 @@ from cuprum import ExecutionContext
 from installed_capture import logged, python_command
 from installed_retirement_fixture import (
     FailedStage,
-    copy_publish_command,
+    copy_command,
     prepare,
     require_failed_publication,
 )
 from installed_stream import BoundedLog
-from installed_wheel import REPO, SYSTEM
+from installed_wheel import SYSTEM
 from pytest_bdd import parsers
 
 pytest_bdd.scenarios("features/installed_qualification.feature")
@@ -30,6 +30,8 @@ pytest_bdd.scenarios("features/installed_qualification.feature")
 class Refusal:
     """One explicitly unsupported invocation and its actual process result."""
 
+    root: Path
+    script: Path
     environment: dict[str, str]
     task: Path
     status: int | None = None
@@ -40,7 +42,7 @@ class Refusal:
     "the actual installed qualification command and a private attempt identity",
     target_fixture="refusal",
 )
-def command() -> Refusal:
+def command(tmp_path: Path) -> Refusal:
     """Declare a unique evidence namespace without creating it.
 
     Returns
@@ -48,12 +50,17 @@ def command() -> Refusal:
     Refusal
         Reported identity never supplies a native admission grant.
     """
+    root = tmp_path / "source-fixture"
+    root.mkdir(mode=0o700)
+    script = copy_command(root)
     run = str(2**62 + secrets.randbits(60))
     task = (
-        REPO.with_name(REPO.name + ".scratch") / "evidence" / f"installed-cargo-{run}-1"
+        root.with_name(root.name + ".scratch") / "evidence" / f"installed-cargo-{run}-1"
     )
     assert not task.exists(), "CLI refusal fixture collided with an existing attempt"
     return Refusal(
+        root,
+        script,
         SYSTEM
         | {
             "GITHUB_ACTIONS": "true",
@@ -73,14 +80,17 @@ def unsupported(refusal: Refusal, phase: str) -> None:
     assert phase in {"survey", "run", "publish"}, "unknown external phase"
     command = python_command()(
         "-s",
-        str(REPO / "tests/installed_qualification.py"),
+        str(refusal.script),
         "a" * 40,
         "--phase",
         phase,
     )
     with io.StringIO() as stream, BoundedLog(stream, 1024 * 1024) as sink:
         refusal.status = logged(
-            command, ExecutionContext(cwd=REPO, env=refusal.environment), sink, 30
+            command,
+            ExecutionContext(cwd=refusal.root, env=refusal.environment),
+            sink,
+            30,
         )
         refusal.output = stream.getvalue()
 
@@ -124,7 +134,7 @@ def publish_failed(retirement: FailedStage) -> tuple[int, str]:
     tuple
         Actual status and bounded diagnostics from the failed publish phase.
     """
-    script = copy_publish_command(retirement)
+    script = copy_command(retirement.root)
     command = python_command()("-s", str(script), "a" * 40, "--phase", "publish")
     with io.StringIO() as stream, BoundedLog(stream, 1024 * 1024) as sink:
         status = logged(

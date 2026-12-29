@@ -1,5 +1,30 @@
 {
   "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+  "coverage_interpreter_repair": {
+    "changed_source_sha256": {
+      "tests/installed_retirement_fixture.py": "5e6f03608d0145b452847ba397c8465dc96bd0d5c02b769552b8b0948e3eede1",
+      "tests/test_installed_qualification_cli.py": "34c6da5fdc13796529e98e8084466fe449918a7796261cd93730cb755044a8b1"
+    },
+    "focused_cli_cases": 4,
+    "gated_tree": "91e3f51fa650d63823f431d2a25d9b5d94b5f50b",
+    "limits": "The fixture is not an authenticated Git candidate or native grant; repeat hosted CI/native checks on the published repair.",
+    "ordered_gate_exit_codes": {
+      "audit": 0,
+      "check-fmt": 0,
+      "fmt": 0,
+      "lint": 0,
+      "markdownlint": 0,
+      "nixie": 0,
+      "test": 0,
+      "typecheck": 0
+    },
+    "passed": 4059,
+    "regression_witness": "CI52411240982 failed three intended host-refusal cases because .venv-coverage correctly triggered the original source interpreter guard.",
+    "repair": "Copy exact helper bytes to an owned source fixture whose .venv links to the active test interpreter. Exercise the actual host refusal without weakening the original interpreter guard.",
+    "seconds": 144.96,
+    "skipped": 810,
+    "snapshots": 12
+  },
   "failure_cli_scope": "Real private filesystem retirement permission refusal, then actual publish CLI against the incomplete packet. Synthetic archive and source fixture are not an installed wheel, native Cargo or authenticated Git qualification. No mocked remover or successful completion substitution.",
   "focused": {
     "log_sha256": "3ee1a89536401075b669fac78830f87e19ac837be8e0b0ebb0c981c881966c53",
@@ -27,6 +52,93 @@
     "Direct MIB re-export repaired without value change.",
     "Observer-veto duplication exception moved with neutral capture; three independent fresh-interpreter invocation sites explicitly documented."
   ],
+  "installed_ea_repeat": {
+    "actions_job": 162123518581,
+    "actions_run": 52411240939,
+    "archive_sha256": "8abf25b21783fec25c507f7f1d070722274f06d98b755bdd665f36a2550595a2",
+    "artifact": {
+      "archive_download_url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098901096/zip",
+      "created_at": "2026-12-28T23:49:35Z",
+      "digest": "sha256:679db2230443a4366f3f4342a655822bf8a13d0181cf74142a85c86a0cbc09e8",
+      "expired": false,
+      "expires_at": "2027-01-11T23:49:35Z",
+      "id": 18098901096,
+      "name": "installed-cargo-52411240939-1",
+      "node_id": "MDg6QXJ0aWZhY3QxODA5ODkwMTA5Ng==",
+      "size_in_bytes": 413798,
+      "updated_at": "2026-12-28T23:49:35Z",
+      "url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098901096",
+      "workflow_run": {
+        "head_branch": "marathon-installed-cargo-ci",
+        "head_repository_id": 1455263970,
+        "head_sha": "ea886861437ca43a6c0990bbb855999431fb2bb4",
+        "id": 52411240939,
+        "repository_id": 1455263970
+      }
+    },
+    "bundle_verified": true,
+    "cargo_commands": 160,
+    "controller_sha256": "ddb43c57e1c5a9caa17d5b3ca79182464ea38a0908fc5a2dd42054c771e7fdc9",
+    "external_metadata_sha256": {
+      "artifacts.json": "a91455b54c83232b2ee37d2f0ba65b709ce95f3736b592aede2df53c86f519a4",
+      "jobs.json": "26ccb80489e01bd65b05d7bcc507b9708c9d3605c04839048711d62c9f900b49",
+      "pr.json": "f608875dfa891d25c0053be3d71e0454facf8e45d8d6ba247648a478ca4fb570",
+      "run.json": "e59aef7baf5288ccb89a01b3c64efdd7d3f0888a41bbebf4190dad737551709e",
+      "workflow-commit.json": "b635e789933277cb35f2305ed456b984c9d869434d0911c9d4a9f32ccc0e6600",
+      "workflow-content.json": "1a890aebde9c5858b032a32a3fcbcc10d05b371972bf1168ab94846d72a9d065"
+    },
+    "hosting": {
+      "attempt": "1",
+      "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+      "event": "pull_request",
+      "head": "ea886861437ca43a6c0990bbb855999431fb2bb4",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "52411240939",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/144/merge",
+      "workflow_sha": "d53ef5f87fa4d13e6630607967029a38d3e8dbc9"
+    },
+    "independent_build_inputs": 703,
+    "job_seconds": 142.0,
+    "job_start_matches_api": true,
+    "limits": [
+      "Ordinary serial installed recovery on one hosted Linux runner.",
+      "No managed SDK, strict owner-loss, resource-scale, systemd, release or deployed-host qualification.",
+      "Recorded native input hashes are observations, not independent upstream commit allowlists."
+    ],
+    "observed_cases": 17,
+    "packet_manifest_sha256": "0e583b8970cfce31b966ad73c82bf0b47712445aa4768763ff1e9d9f0f44b17c",
+    "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "semantic_controls": [
+      "test_an_incomplete_repeat_is_not_fresh",
+      "test_changed_executable_cannot_hide_behind_metadata",
+      "test_dep_info_is_tied_to_the_actual_profile_and_bytes",
+      "test_exact_deletion_includes_the_complement[excess]",
+      "test_exact_deletion_includes_the_complement[missed]",
+      "test_freshness_requires_the_actual_probe",
+      "test_recovery_needs_exact_effects_and_a_fresh_repeat"
+    ],
+    "source": "ea886861437ca43a6c0990bbb855999431fb2bb4",
+    "terminal_cases": [
+      "test_check_only_recovers_before_conditional_lock_creation[1.100.1]",
+      "test_check_only_recovers_before_conditional_lock_creation[1.99.1]",
+      "test_workspace_recovers[custom-1.100.1]",
+      "test_workspace_recovers[custom-1.96.0]",
+      "test_workspace_recovers[custom-1.97.1]",
+      "test_workspace_recovers[custom-1.98.1]",
+      "test_workspace_recovers[custom-1.99.1]",
+      "test_workspace_recovers[host-1.100.1]",
+      "test_workspace_recovers[host-1.96.0]",
+      "test_workspace_recovers[host-1.97.1]",
+      "test_workspace_recovers[host-1.98.1]",
+      "test_workspace_recovers[host-1.99.1]",
+      "test_workspace_recovers[triple-1.100.1]",
+      "test_workspace_recovers[triple-1.96.0]",
+      "test_workspace_recovers[triple-1.97.1]",
+      "test_workspace_recovers[triple-1.98.1]",
+      "test_workspace_recovers[triple-1.99.1]"
+    ],
+    "wheel_sha256": "d3508bbb9ae2b09bea1d8311e4a1bbf51982b8a23851feaa124ca223611e0b34"
+  },
   "kind": "host-free installed harness dependency and failure qualification",
   "limits": [
     "Finite generated budget, UTF-8 and JUnit contracts; no exhaustive proof or arbitrary plugin allocation guarantee.",

@@ -36,3 +36,21 @@ exception locations that needed to follow the extracted code. Both were
 reconciled before the complete ordered pass. No threshold or unrelated
 exception changed. A new hosted installed repeat and current assessments remain
 separate obligations before readiness.
+
+## Coverage interpreter regression and repair
+
+Source `ea886861437ca43a6c0990bbb855999431fb2bb4` passed the actual native
+run52411240939 and Act52411240998. Independent API/packet verification binds 23
+members,703 committed inputs and all17 native cases to wheel
+`d3508bbb9ae2b09bea1d8311e4a1bbf51982b8a23851feaa124ca223611e0b34`.
+Its142second ext4/relatime receipt is retained separately in the JSON.
+
+Regular CI52411240982 failed three source tests under its coverage interpreter.
+The CLI correctly rejected .venv-coverage before the intended host refusal. All
+four source CLI scenarios now use the existing exact-helper copy boundary under
+an owned root whose .venv links to the active interpreter. The original CLI
+interpreter guard and all host checks remain unchanged. Four focused scenarios
+and all eight ordered gates pass:4,059 tests,810 explicit skips and twelve
+snapshots. Source is bound to the repair's separate gated tree in JSON. The
+copy grants no native or authenticated source claim. Published repair CI and
+its hosted native repeat remain separate required evidence.

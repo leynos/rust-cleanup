@@ -111,15 +111,15 @@ def prepare(root: Path) -> FailedStage:
     return FailedStage(root, task, stage, environment)
 
 
-def copy_publish_command(case: FailedStage) -> Path:
-    """Copy exact current helpers for a real private-root publish CLI invocation.
+def copy_command(root: Path) -> Path:
+    """Copy exact current helpers for a real private-root CLI invocation.
 
     Returns
     -------
     Path
         The copied command. Its source is not a qualified Git candidate.
     """
-    destination = case.root / "tests"
+    destination = root / "tests"
     destination.mkdir()
     helpers = [
         *wheel.REPO.joinpath("tests").glob("installed*.py"),
@@ -128,7 +128,7 @@ def copy_publish_command(case: FailedStage) -> Path:
     ]
     for helper in helpers:
         shutil.copyfile(helper, destination / helper.name)
-    (case.root / ".venv").symlink_to(sys.prefix, target_is_directory=True)
+    (root / ".venv").symlink_to(sys.prefix, target_is_directory=True)
     return destination / "installed_qualification.py"
 
 

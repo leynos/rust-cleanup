@@ -32,6 +32,7 @@ locale = "en-gb"
 extend-ignore-re = [
     "(?m)^            \\(\"mold\", \"-run\", \"cargo\", \"build\", \"--target-dir\", \"/x\"\\),$",
     "(?m)^          \"unit\": \"probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)\"$",
+    "(?m)^      \"artifacts\\.json\": \"a91455b54c83232b2ee37d2f0ba65b709ce95f3736b592aede2df53c86f519a4\",$",
     "(?m)^    \"mold\",$",
     "(?m)^FORBIDDEN_SHORT = \"UPn\"$",
     "(?m)^\\ \\ \\ \\ \"artifact\":\\ \\{$",
