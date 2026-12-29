@@ -203,3 +203,35 @@ Receipts: guard-review-dec29/podman-journal-baseline-controls/receipt.json.
 The unchanged inherited hosted interpreter arrangement remains failed and is
 assigned to the independently reviewable PR149 at the earliest PR142 boundary.
 This repair checkpoint does not claim hosted green or whole-plan clearance.
+
+### Adopt the qualified journal/prefix predecessor
+
+The combined journal predecessor is PR146 at
+63de082781c85a09d4c17351848832ea6e8e3e7d, now based on qualified PR149
+ca1e6276cf44ef3755bacee2a3eaef26968b5b68. The journal, contract and serializer
+exactly match previously cleared e354; incoming capability tests and snapshots
+exactly match ca1e. All seven integrated local gates pass 4,408 tests, 810
+optional skips, 16 snapshots; CodeScene is clear. Exact CI 52572394706, Act
+52572394876 and installed-cargo 52572394820 pass. These results are not
+physical/native or branch-instrumentation qualification.
+
+The independent prefix defect that blocked this test-only successor is thus
+repaired at its earliest predecessor. The baseline scenario findings in
+assessment 8190687605 were restored at 69fcf4e5: recovery-mode sync failures
+and empty-history clock expiry coexist with the new same-controller, malformed-
+history and delayed-clock controls. Those test bytes and all journal helper
+bytes must remain identical during this adoption. Five existing actual seeded
+controls retain their qualified hashes; compare them, not just counts.
+
+After a focused plan challenge, forward-merge that exact PR146 head once and
+run all seven gates, using the authoritative marathon ledger's one full-pytest
+lock and two workers. Verify inherited capability CLI/snapshot bytes and own
+journal test/helper identities; inspect CodeScene. Publish the integration
+milestone, inspect its actual hosted checks, then renew the whole EP-J1/J2
+assessment with current base/head/plan. Keep the 70-net-test-line own limit,
+zero configuration and zero non-plan prose; no new module or abstraction. The
+physical runner will adopt the qualified control layer later.
+
+Revision 2026-12-29: reconcile the inherited CI repair and stronger predecessor
+before requalifying this whole test-only plan. No engine/account/service or
+container fixture is dispatched, and no physical pilot completion is claimed.
