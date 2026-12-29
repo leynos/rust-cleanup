@@ -950,6 +950,23 @@ refusal reporting and fallback. `lease_strict_start` and `lease_legacy_start`
 own their respective handoffs. `lease_launch_dependencies` composes their
 independent execution and supervision effects.
 
+`DescriptorQueries` is the accepted port for scope identity, population and arm
+validation. These queries neither publish fences nor schedule polling.
+`CustodyEnvironment` composes writes and waiting for the command lifetime,
+sharing the same original descriptor identities. `_watch` owns the received
+scope handle and pending links through arm, durable publication,
+acknowledgement and verified emptiness. Its helpers separate each step while
+the orchestrator keeps the acknowledgement and failure ordering in one place.
+
+The default installed console-registration test exercises a real custody fork,
+rights transfer and acknowledgement with a synthetic scope identity and an
+injected workload. The opt-in companion test exercises the installed launcher
+script, real Buildlimits scope and real cleaner against equally stale writer
+and control trees. It confirms writer exit before manual fence recovery and
+checks that the kernel lock is free before removing persistent protection. The
+companion checkout is supplied externally, so no reverse dependency pin is
+introduced.
+
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
 and `EMPTY`. Unknown records preserve custody and pending links until the

@@ -1,4 +1,10 @@
-"""Release held leases before reporting a refusal or starting fallback work."""
+"""Release held leases before reporting a refusal or starting fallback work.
+
+The launcher, acquisition command and legacy handoff call this refusal command.
+Strict startup receives a bound refusal callback and completes it before its
+custody diagnostic. Legacy startup uses the same release and reporting order
+when inherited handoff fails. Only the legacy policy can request fallback.
+"""
 
 import typing as typ
 

@@ -9,7 +9,11 @@ import errno
 import os
 import typing as typ
 
-from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_environment import (
+    KERNEL,
+    CustodyEnvironment,
+    DescriptorQueries,
+)
 from rust_cleanup.custody_policy import ScopePopulation
 
 if typ.TYPE_CHECKING:
@@ -18,7 +22,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.custody_diagnostics import CustodyCategory
 
 
-def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
+def _populated(events: int, kernel: DescriptorQueries = KERNEL) -> bool | None:
     """Read scope state through its original descriptor.
 
     For a validated cgroup v2 events handle, ``ENODEV`` establishes emptiness.
@@ -48,7 +52,7 @@ def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
     return False if b"populated 0" in lines else None
 
 
-def _scope(events: int, kernel: CustodyEnvironment = KERNEL) -> bool:
+def _scope(events: int, kernel: DescriptorQueries = KERNEL) -> bool:
     """Require a readable cgroup v2 events descriptor for a populated scope.
 
     Returns
@@ -67,9 +71,7 @@ def _scope(events: int, kernel: CustodyEnvironment = KERNEL) -> bool:
     )
 
 
-def read_population(
-    events: int, kernel: CustodyEnvironment = KERNEL
-) -> ScopePopulation:
+def read_population(events: int, kernel: DescriptorQueries = KERNEL) -> ScopePopulation:
     """Name unknown observations separately from known live work.
 
     Unrecognized records map to ``UNKNOWN``. A removed original cgroup maps
