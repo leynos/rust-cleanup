@@ -724,3 +724,44 @@ worker, bind rechecks at every dispatch, including the session and storage
 identities, current leases, capacity, creator boundaries and complete
 retirement of earlier work. Keep CLI refusal in force. No independent
 inspection, engine qualification or systemd acceptance is claimed here.
+
+### Review 8203639921 and delivery boundaries
+
+At 951c65dd the metadata implementation used 763 code lines and four new
+modules. Local gates passed with 4453 passes, 810 skips and 16 snapshots.
+Order, replay, anchor, directory and overlap faults each failed three times
+with passing controls. An earlier removal of a redundant lexical check did not
+break inode-based exclusion. No engine result follows.
+
+Keep the original six-module, 1400 code, 80 configuration and 150 prose
+allowance for PR147 relative to b0955d4e. Close the identical-anchor gap by
+pinning the original inode through writer close. Check nested and unreadable
+mount evidence with mount_probe. Permit a live case to list pending tokens
+under existing exclusion after expiry or exhaustion. Recovery must never create
+a missing lock, expose a writable journal to its caller or reconstruct
+authority from disk. Test substitution, unknown mounts, expired and incomplete
+histories and released handles. Keep ordinary admission closed on exhaustion.
+The low-level metadata doubles cannot confirm any physical result.
+
+The prior aggregate R2 ceiling cannot cover the remaining controls. Split
+delivery at these dependencies, with one reviewed plan per successor before
+implementation. Charge inherited changes once at their original layer. Retain
+400 lines per module and the following additional net ceilings, counting tests.
+
+- After PR147, trusted inventory and supervision may add six modules, 1400
+  code, 80 configuration and 150 prose lines. Require a single coordinator
+  across independent checkouts, dying launcher controls, original worker and
+  boundary handles, effective limits and cancellation before worker release.
+- After supervision, engine inspection may add six modules, 1400 code, 80
+  configuration and 150 prose lines. Require normalized bounded observations,
+  independent verification, a complete matching chain, fresh exact-ID absence
+  and every original boundary including inspection retired before confirmation.
+  Missing handles, interrupted creation and unknowns stay pending. No direct
+  boolean or callback digest may authorize handover.
+- After inspection, CLI and native qualification may add four modules, 1000
+  code, 80 configuration and 150 prose lines. Require packaged provenance,
+  refusal of host routes and all EP-R3 physical controls, including failed
+  start and interruption. Keep the CLI closed until source obligations pass.
+
+These supersede the shared R2 ceiling only for the named successor changes. No
+physical operation is admitted by PR147. Stop at each boundary for review.
