@@ -1997,3 +1997,23 @@ validation rejects contradictory policies. The packet envelope and fixed
 command vectors remain version one. See the
 [command repair receipt](design/managed-capability-command-repair-2026-12-29.md)
 for actual stream, deadline, interruption and restored-mutation controls.
+
+### Capability execution and local test isolation
+
+Commands starts with execution=None and refuses before command construction.
+Only the admitted standalone driver enables its real bounded port after the
+available pre-creation checks. It keeps that port through owned recovery and
+revokes it in finally. Local tests inject fake ports. The session fixture also
+selects a validated private missing launcher, while CmdMox uses its exact
+absolute intercepted shim. Default denial survives collection and subprocess
+imports without the pytest plug-in. The application, wheel, Cargo, mount and
+user-service ports retain their own bindings.
+
+The [containment decision](design/capability-command-containment.md) records
+the stale-mock incident, pending local cleanup, original-process diagnostic
+limits, fake-port verification and the narrow analysis exceptions. The two
+Vulture names are actual autouse entry points, verified by the binding and
+observer-restoration controls. The pinned detector's sole new file-local
+exception covers independent inactive callback guards reported as unnamed
+fragments. No threshold is relaxed. Diagnostic evidence never substitutes for
+account ownership or actual user-manager retirement.

@@ -1,0 +1,177 @@
+# Capability command containment and creation observations
+
+The compiler-free fixture remains a prerequisite to roadmap 3.2.3 and 4.2.2,
+not their completion. This decision refines the
+[managed qualification ExecPlan](../execplans/marathon-managed-native.md). The
+application runtime, Cargo guards, cleanup policy and unmanaged packet contract
+remain unchanged.
+
+## Local test incident and execution boundary
+
+During uncommitted creation-observer work, the implementation's execution call
+moved to a new module. An existing timeout test still patched the former
+module. That stale patch allowed the fixed account-creation command to run on
+the local host, creating one new nologin account and its home. The test invoked
+only creation, with no fixture manager or service startup. This breached the
+host-free test boundary. Tests were stopped and the effect checked read-only.
+The exact local receipt remains in leased evidence. Cleanup is a separate
+live-host action awaiting explicit owner approval; no cleanup is claimed. The
+account is never adopted or reused by qualification.
+
+Independent design response
+[8176831907](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8176831907)
+rejected a proposed guard conditional on the launcher's name. The accepted
+refinement uses a disabled-by-default execution port:
+
+- A new Commands instance has execution=None for every launcher. It refuses
+  before command construction, including during collection or in a fresh Python
+  process without pytest plug-ins.
+- The admitted standalone driver installs bounded_execution only after the
+  authentic job/source/workflow, fresh-head and resource checks available
+  before creation, and after reading the controller's UID and cgroup facts.
+- The fixture-specific controller-boundary check still follows fresh account
+  binding and precedes manager/service startup. It cannot precede discovery of
+  the new UID.
+- The execution port remains available through owned lifecycle recovery, then
+  is revoked in finally on return, error or interruption.
+- Tests inject explicit fake ports. An autouse session fixture additionally
+  binds only the capability launcher to an absolute, nonexistent programme in a
+  private test task. It validates directory kind, canonical path, ownership,
+  permissions and launcher absence, then restores its caller on teardown.
+  Wheel, Cargo, mount and user-service launchers retain their own bindings.
+
+Proof sketch: default construction grants no execution. The real port is
+installed at one admitted composition point and removed by its surrounding
+finally. Each pre-grant fault leaves it absent; lifecycle interruption still
+passes through revocation. A changed programme name does not supply a port. The
+private missing launcher is an independent test fallback, not admission. An
+individual stale mock therefore cannot authorize a host command.
+
+This port is confined to the existing fixture's fixed commands and three output
+strategies. It reuses installed_capture, run_without_output and the creation
+observer. It has no CLI callback option, extension registry or product cleaner
+role. A repository sweep found no existing equivalent of the required disabled
+fixture execution boundary. The separate CmdMox helper owns only explicit
+capability-test interception, with an absolute private shim, stable parent
+identity, the pinned shim target and an exact unconsumed mock with passthrough
+disabled. Missing, mismatched or replaced inputs fail before the subprocess
+dispatcher. Controls place execution traps behind those checks.
+
+## Observe only the verified no-output creation path
+
+The first two actual hosted attempts failed at the initial 20-second creation
+deadline. The second used actual discarded output, excluding inherited capture
+pipes for that attempt. Neither failure identifies the cause of the earlier one
+or proves which process remained pending. Both failed packets are retained in
+the [repair receipt](managed-capability-command-repair-2026-12-29.md).
+
+Independent response
+[8176100910](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8176100910)
+permits a strictly scoped internal event observer only on the pinned Cuprum
+0.1.0 no-output branch. The external-observer refusal and every captured
+inspection guard stay in force. Both capture and echo are false; the branch
+uses DEVNULL and constructs no stream consumers. A real large newline-free
+producer and a stream-consumer trap exercise this exact distinction.
+
+The observer retains at most three plan/start/exit scalar records and four
+bounded error categories. It stores no lines, inherited environment, arbitrary
+locals or process-tree inventory. The start hook cannot raise into Cuprum's
+post-spawn, pre-wait gap: its narrowly qualified exception boundary records a
+failure, which refuses ownership after the command returns or is cancelled. The
+exception is permanent for this pinned library contract, not a temporary
+suppression of an unexamined error.
+
+A start PID alone is insufficient. The observer opens its pidfd and performs a
+non-reaping own-child check using P_PIDFD, WEXITED, WNOHANG and WNOWAIT. The
+[waitid manual](https://man7.org/linux/man-pages/man2/waitpid.2.html) defines
+the child relationship, immediate-return option and preserved wait status. The
+[pidfd_open manual](https://man7.org/linux/man-pages/man2/pidfd_open.2.html)
+explains the PID-reuse and competing-reaper limits. This controller launches
+one command at a time, with no concurrent child launcher in the synchronous
+binding window. A reaped, foreign, substituted or unavailable identity stays
+unknown. This is a qualification-specific precondition, not a general PID-race
+proof.
+
+Immediately before deadline cancellation, the observer polls only that held
+original descriptor without waiting and updates bounded in-memory fields. There
+are no file reads or diagnostic subprocesses inside callbacks. As with the
+existing deadline, normal scheduling and the documented non-blocking callback
+operations are timing assumptions. Observer errors cannot replace the deadline
+or prevent command cancellation. The original descriptor is closed and the
+observer detached on every exit. Late callbacks cannot alter detached evidence.
+A close error is unknown, never reported as successful closure.
+
+A missing start event does not establish that no child was created. Direct
+process exit does not establish account creation or descendant retirement. The
+direct env/sudo process is not identified as a useradd descendant. These
+observations grant no account ownership, Cargo exclusion or deletion authority.
+They are retained only in failed evidence. Successful result version two
+retains its exact fields; rehashed positive packets with diagnostic extras are
+rejected. The envelope and fixed command-vector versions remain one.
+
+## Verification and qualified analysis exceptions
+
+Host-free controls cover default denial, fresh subprocess imports, stale mocks,
+pre-grant faults, recovery interruption and revocation. Actual disposable child
+processes cover output discard, original pidfd sampling, interruption,
+immediate exit, actual descriptor closure and a stalled asynchronous observer.
+Injected faults cover unavailable or substituted identity, callback failure,
+event bounds and late calls. These establish their stated local contracts, not
+physical user-manager acceptance or universal race freedom.
+
+The Vulture entry-point names are limited to the two actual autouse fixtures;
+their bodies and other helpers remain checked. The session binding is verified
+by the host-isolation controls. The module observer fixture checks restoration
+on every diagnostic case, including exceptions. No global dead-code threshold
+changes.
+
+The sole new duplication exception covers the two-line inactive return guard at
+the event and pre-timeout callback boundaries in managed_creation_diagnostic.
+They have different exception and evidence semantics and must independently
+refuse late calls. A shared guard wrapper would add callback machinery around a
+scalar state check. The pinned detector reports these as unnamed fragments;
+function-qualified selectors cannot match them. The exact file is therefore the
+narrow supported scope. Independent late-event and late-deadline controls
+detect omission of either guard. No duplication threshold is changed.
+
+All project gates and a fresh exact-source hosted attempt remain required.
+Independent downloaded packet verification must establish actual fixture
+liveness and original retirement before M1a can complete. Managed Cargo, owner
+loss, many-agent cost, installed cleaner-service acceptance, release and
+production deployment remain separate obligations.
+
+The pre-existing import-only duplication family now names the two capability
+interface-import blocks and the newly ranked manifest import block explicitly.
+Those locations contain type dependencies, with no duplicated runtime logic.
+The existing import-facade follow-up remains in force; no broad glob is added.
+
+## Source checkpoint evidence
+
+The [bounded receipt](managed-capability-containment-controls-2026-12-29.json)
+binds the gate tree and all changed Python/configuration bytes. Ordered local
+formatting, type checking, lint, tests, audit, Markdown/spelling, Nixie and
+staged CodeScene passed. The full suite reports 4,300 passing tests, 810
+explicit skips and 13 snapshots with two workers. No optional native lane is
+claimed from those skips. The source slice has seventeen new modules, 4,208 net
+added Python lines and no changed Python file above 380 lines.
+
+Five actual mutations detect omitted default denial, lifecycle revocation,
+late-event refusal, late-deadline refusal and pre-cancellation sampling. Each
+has passing before/after controls and the expected failing mutant; all four
+modified files were restored byte for byte. A full-suite failure also exposed a
+test reading a real existing home path. Its creation-fault history now injects
+exact absent account paths and asserts whether creation was reached; the host
+fixture remains protected and unchanged.
+
+Historical downloaded mount and sweep logs at merge revision
+`2c7a23d1e9445a10fb358d06b83e87aded2b5ee4` report sixteen and forty-six passing
+cases respectively. The mount cases cover ext4, XFS and btrfs under
+strictatime, relatime and noatime, plus bind mounts and subvolumes. No
+downloadable artefacts exist for those runs. Log digests and exact revisions
+are retained separately; these historical logs do not qualify the current
+managed candidate.
+
+The receipt was added after the source gates with every recorded source hash
+rechecked. Documentation gates must pass after staging this receipt. Physical
+M1a acceptance, M1b and M2 remain open, as does the local account cleanup
+decision.

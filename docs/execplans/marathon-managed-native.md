@@ -995,3 +995,32 @@ hosted attempt, then independent packet inspection. A missing start event is
 unknown, not evidence that no child was created. A pidfd exit does not prove
 successful account creation or descendant retirement. Keep the 20-second
 command deadline and all original physical gates. M1b and M2 remain open.
+
+### M1a.4 containment refinement after the local incident
+
+The [containment decision](../design/capability-command-containment.md) records
+the local stale-mock breach, read-only incident retention and pending owner
+cleanup decision. Immediate local containment preceded this amended checkpoint
+so tests could not repeat the privileged call. Independent response8176831907
+rejected launcher-name inference. The implemented refinement uses
+execution=None for all launchers, an admitted driver grant with finally
+revocation, explicit fake test ports and a private missing test launcher.
+Fixture-specific boundary validation still follows account binding; do not
+claim it occurs before creation.
+
+The bounded slice permits seventeen new modules plus changes to existing
+helpers, with a ceiling of 4,400 net Python lines and every code file below 400
+lines. The increase supplies the reviewed containment and diagnostic controls
+after two actual hosted failures and the local incident. It adds no product
+scope or native route. Existing helpers own bounded execution, stream capture,
+pidfd polling and test isolation; the new CmdMox helper is confined to exact
+private-shim interception. The developer guide records these reuse boundaries
+and qualified static-analysis exceptions.
+
+Before the next source milestone, detect omission of default denial, lifecycle
+revocation and each inactive callback guard using execution-trapped or harmless
+child controls. Preserve exact source restoration and the local account's
+pending disposition. Run the actual complete gates with new files staged, then
+push the changed-source milestone and inspect its hosted result independently.
+Do not retry the unchanged failed workflow. M1a physical acceptance, M1b and M2
+remain open.

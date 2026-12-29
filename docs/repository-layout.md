@@ -169,3 +169,11 @@ fixture and separate packet responsibilities described in the
 Its matching tests, behavioural feature and explicitly synthetic JSON inputs
 remain in the top-level test tree. No helper is a production account manager or
 a second compiler-admission convention.
+
+The compiler-free capability helpers also include managed_creation_diagnostic
+for the fixed initial no-output observation and capability_command_support for
+verified CmdMox interception. Their controls remain under tests. Existing
+isolation_support owns the private missing launcher; Commands execution is
+disabled by default outside the admitted composition. See the
+[containment decision](design/capability-command-containment.md) for scope and
+reuse rules. None of these test helpers is an application cleaner extension.
