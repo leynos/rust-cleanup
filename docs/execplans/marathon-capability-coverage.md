@@ -1,6 +1,7 @@
 # Qualify retired capability CLI under coverage Python
 
-Status: PROPOSED. Roadmap 3.2.3 qualification repair. Comparison base:
+Status: LOCALLY QUALIFIED; hosted coverage and assessment pending. Roadmap
+3.2.3 qualification repair. Comparison base:
 b1b0f7e8a72b52982159a0450d92219443812330 (PR142).
 
 ## Purpose and context
@@ -78,8 +79,9 @@ for child processes merely because the parent runs under a coverage Python.
 
 - [x] 2026-12-29: inspect the exact failed hosted test diagnostics and existing
   private-root command-copy fixture.
-- [ ] EP-C1 independent challenge.
-- [ ] EP-C2 repair and exact candidate qualification.
+- [x] EP-C1 independent challenge 8191372655 reconciled before implementation.
+- [x] EP-C2 local repair and bounded negative controls.
+- [ ] EP-C2 exact hosted coverage and candidate-bound assessment.
 
 ## Surprises & discoveries
 
@@ -124,3 +126,41 @@ source. No host account, service or engine fixture is authorized by this plan.
 
 Revision 2026-12-29: adopt the independent challenge before implementation;
 production source and interpreter admission remain unchanged.
+
+## Local execution receipt
+
+All seven local gates pass on Python 3.14.10: 4,375 tests, 810 optional skips,
+16 snapshots, formatting, types, lint and audit. The last Markdown failure was
+caused by the separately created alternate environment beneath build/, whose
+third-party README files were included by the broad glob. After checking that
+no process used that owned environment, preserve it intact under .tools as an
+archived prior location and create a fresh .tools/coverage-python environment.
+The existing .tools exclusion applies; no linter setting changes. Rerun the
+failed Markdown gate and Nixie successfully. Keep every earlier failed log.
+
+The actual pre-repair alternate-prefix run failed all three intended cases at
+the earlier interpreter guard. Repaired normal focused tests pass 26 cases, and
+both distinct alternate-prefix environments pass all four CLI partitions. Child
+and parent prefixes are explicitly compared; private .venv resolves to the
+active sys.prefix. Child imports are checked against the private copy.
+
+Four actual seeded faults each fail one intended assertion, with restored
+positive runs and exact byte restoration: missing interpreter guard in the
+disposable command copy, controlled _task bypass for execute and publish (each
+reaches the child-local command trap), and omitted attribute refusal. Receipts:
+guard-review-dec29/capability-coverage-controls/combined-cases/
+snapshots/receipt.json. The trap cases require the actual child's terminal
+AssertionError diagnostic, not the trap literal in test source. No host
+command, account, service or engine operation was reached.
+
+The gate requested stable output assertions; three focused Syrupy snapshots
+cover only the terminal refusal text, paired with exact JSON/public-name and
+redaction assertions, nonzero status, prefix identity and child-trap checks.
+All product/helper bytes match the comparison base. Own changes are 48 net
+Python test lines and 10 snapshot lines (58 total), zero configuration and zero
+non-plan prose. The existing module is 362 lines, below 400. No runtime or
+packaging dependency changes. Hosted coverage is still required.
+
+Revision 2026-12-29: record the implemented private-copy boundary, focused
+snapshots, actual negative controls and local gates without transferring them
+to hosted, installed or native qualification.
