@@ -90,3 +90,29 @@ declared source boundary. The current JSON binds14source hashes and the
 independently restored targeted mutation. Source/build/workflow bytes remain
 frozen through this receipt-only update. Current hosted verification,
 assessments and formal review remain required.
+
+## Original signature and identity repair
+
+Response8171469105 finds permissive sentinel calls missing required arguments.
+Nine new original-signature checks expose four bad shapes before repair. The
+corrected fixture binds complete positional and keyword calls before patching,
+using string-form annotations on Python3.14. Every delegated positional and
+keyword value keeps its original object identity. The snapshot's deliberate
+process-root/measured-reader construction stays explicit.
+
+The corrected focused selection passes125cases in57.62seconds and repeats the
+53actual source reports. Dropping real keywords and copying equal keyword
+values each fail the intended delegation assertion in the actual wrapper; exact
+source bytes are restored. The intermediate phase-reset control also repeats
+successfully. The separate signature-forwarding JSON receipt preserves earlier
+source boundaries and binds this repair's tests and control hashes. Ordered
+gates and current assessments remain required.
+
+The final signature-forwarding source passes all eight ordered gates at tree
+`b24fd00b5d312818d388d23923c5247583d27638`:4,053 tests,810 explicit
+optional/native skips and eleven snapshots in161.15seconds. The separate JSON
+retains all14current source hashes and current125-case focused,
+original-signature and fault-control results. Earlier revision7/M1e receipts
+remain historical under their own sources. Source/build/workflow bytes stay
+frozen through this receipt-only update; current hosted checks and assessments
+remain required.

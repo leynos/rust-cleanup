@@ -1833,9 +1833,10 @@ names both functions; the shared run_probe and actual contract already provide
 the meaningful common execution boundary. No assertion-only helper hides the
 negative evidence.
 
-The traversal nested-adapter controls keep their Boundary metadata, argument
-shapes and call oracle local to their test module. They describe captured
-source signatures and are not new production ports. The expected-phase model in
-the property module is independent of observer state. A considered single-line
-duplication exception retains the separate cardinality assertions for adapter
-delegation and the feasible-pair universe; no threshold changes.
+The traversal nested-adapter controls keep their Boundary/Call metadata,
+signature-bound argument shapes and identity oracle local to their test module.
+They describe captured source signatures and are not new production ports. The
+expected-phase model in the property module is independent of observer state. A
+considered single-line duplication exception retains the separate cardinality
+assertions for adapter delegation and the feasible-pair universe; no threshold
+changes.

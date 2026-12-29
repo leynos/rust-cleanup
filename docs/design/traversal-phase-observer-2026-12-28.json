@@ -8780,6 +8780,102 @@
     }
   ],
   "runtime": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+  "signature_forwarding_repair": {
+    "comparison_source": "fdf174201360a3ceb3910135c9de0e9421b9908f",
+    "finding": 8171469105,
+    "focused": {
+      "actual_report_count": 53,
+      "log_sha256": "beaaf434c372cd59553e58b179a5251d0f63ebe4549639ec0fb1692aaeeb31b7",
+      "passed": 125,
+      "seconds": 57.62
+    },
+    "full_gates": {
+      "explicit_optional_native_skips": 810,
+      "ordered": [
+        "fmt",
+        "check-fmt",
+        "typecheck",
+        "lint",
+        "test",
+        "audit",
+        "markdownlint",
+        "nixie"
+      ],
+      "passed": 4053,
+      "seconds": 161.15,
+      "snapshots": 11
+    },
+    "gated_tree": "b24fd00b5d312818d388d23923c5247583d27638",
+    "intermediate_restoration_control": {
+      "before_sha256": "504827a1cc18688ca6316d175e869a08340261d291a961febd76466182bb487e",
+      "controls": [
+        {
+          "control": "old-property",
+          "exit": 0,
+          "log_sha256": "d907fec0e0445cfe67a7272e864304e81194b234052d6bdfcb6ec87c0b123e62"
+        },
+        {
+          "control": "new-property",
+          "exit": 1,
+          "log_sha256": "4e6276b4abb91ca1805e081347d0feb141585cb48390c94cefed40e103b0479e"
+        },
+        {
+          "control": "captured-adapters",
+          "exit": 1,
+          "log_sha256": "8ebe22d0be96ff5a680c27dc66ae1ced25a58e115faf0a9a331f9f0765109363"
+        }
+      ],
+      "mutated_sha256": "9b9601bfb8fd15185e3bcaab6071b663d351cf60b6f29323ef0e5fb5adec76b4",
+      "mutation": "temporary nested phase reset to planning with final state still restored",
+      "restored": true,
+      "source": "tests/phase_observer.py"
+    },
+    "keyword_controls": {
+      "controls": [
+        {
+          "control": "drop-keywords",
+          "exit": 1,
+          "log_sha256": "b8746ac56a98e0b847f9ae8febe50df0f95b2e345503b95e42e81366dc75dc9e",
+          "mutated_sha256": "825496bb73cad80c96327cae5a61b696e6d4b787fcaa1b2b17fad457241eefaf",
+          "source_sha256": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
+          "specific_diagnostic": "captured adapter changed delegated keywords"
+        },
+        {
+          "control": "copy-keyword-values",
+          "exit": 1,
+          "log_sha256": "673ba5c004aafc21ebe4fafee9e685df6aa63f462a479e9be289748e7a6ade73",
+          "mutated_sha256": "af388023d5aefe617ceaa919665ef1e6143ddac8fcbcb458fb030efde49415c1",
+          "source_sha256": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
+          "specific_diagnostic": "captured adapter changed delegated keyword identity"
+        }
+      ],
+      "restored": true
+    },
+    "qualification_status": "all ordered local gates, original binding regressions and fault controls pass; hosted checks and current assessments pending",
+    "red_before_repair": {
+      "diagnostics": "missing self, admission and keyword-only notices at original signature binding",
+      "failed": 4,
+      "log_sha256": "447f329e5e0519f52e6ae284da1fee1da517a5bcb00a650c722bed01f310bc75",
+      "passed": 5
+    },
+    "scope": "All nine original call shapes bind before patching with string annotations; all positional and keyword values preserve object identity. Snapshot process-root and measured-reader construction remain an explicit adaptation.",
+    "source_sha256": {
+      "tests/test_traversal_child.py": "71763af4a395defab30fb2c67af2a923d03df263abf64fa5e5c9ab0fb9240851",
+      "tests/test_traversal_correspondence.py": "ec89dbfdbd5297e6fb6550ba8e2e6d013e1bdc51c32c52c84bc0d5f71f071e6a",
+      "tests/test_traversal_matrix.py": "6e915ae27edc3ee4a33684645b8569d0ff2c6918c6e66fd1b5c572de241f8e55",
+      "tests/test_traversal_nested_adapters.py": "793eba3f6a07180799d99a8d1b6c9b0eb1d6cc204d152767906af574533c64b5",
+      "tests/test_traversal_observer.py": "9cc8b478a93fd6067a5e0e674e842cf776a12d8c687c72f2fe88c072942b6aa1",
+      "tests/test_traversal_observer_properties.py": "717c31b4747916977089d804b8ce85d561f8f58b3747e7ba1df53ed8ccd92db2",
+      "tests/traversal_child.py": "74fbda83c16a7b8964964a10de64d1f3f7d95532a7ac3346b31a7c3764dadea0",
+      "tests/traversal_contract.py": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
+      "tests/traversal_fixtures.py": "4750035bc5cba04abf861b8d8a7c87db3a45c204496f3bb43e716b5c20901bb1",
+      "tests/traversal_inputs.py": "299341a67c4e4a028e02266fec8c205cc1cf747806246e658ab30ce4af7370c8",
+      "tests/traversal_observer.py": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
+      "tests/traversal_probe.py": "595903719d572d3b08eaf9d21f7e45932ef1d5155d31dff9090ae57b72f1a8ae",
+      "tests/traversal_schedule.py": "d868dbdf95a01a5264706f11d5eae3af1d150512ede08e9b012db1e8e49fc50a",
+      "tests/traversal_veto.py": "14fa06ee4367d8a5d9dab7a5b750cf2870701ab359b29dfa28baeeb782f74402"
+    }
+  },
   "source_sha256": {
     "tests/test_traversal_child.py": "71763af4a395defab30fb2c67af2a923d03df263abf64fa5e5c9ab0fb9240851",
     "tests/test_traversal_correspondence.py": "ec89dbfdbd5297e6fb6550ba8e2e6d013e1bdc51c32c52c84bc0d5f71f071e6a",

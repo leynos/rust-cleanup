@@ -2,9 +2,11 @@
 
 These injected failures exercise the actual watch bindings, not native Cargo or
 process lifetime. The context property independently checks every unwind;
-traversal_matrix retains real held-group interruption and guard-release checks.
+test_traversal_matrix retains real held-group interruption and guard-release checks.
 """
 
+import annotationlib
+import inspect
 import typing as typ
 from types import SimpleNamespace
 
@@ -12,6 +14,9 @@ import pytest
 import traversal_observer as observed
 from traversal_inputs import captured_sites
 from traversal_observer import TraversalObserver
+
+from rust_cleanup.bounded_reads import ReadNotices, unheeded
+from rust_cleanup.proc_reader import ProcReader
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -50,33 +55,75 @@ SITES = (
 )
 
 
-def _arguments(name: str, target: Path) -> tuple:
-    """Supply the existing captured signature without invoking the product method.
+class Call(typ.NamedTuple):
+    """Original positional and keyword objects for one captured source binding."""
+
+    args: tuple
+    kwargs: dict[str, object]
+
+
+def _arguments(name: str, target: Path) -> Call:
+    """Supply a complete call shape without invoking the product method.
 
     Returns
     -------
-    tuple
-        For example, protection receives its record in the third position.
-        The placeholders are only passed to the injected sentinel function.
+    Call
+        For example, survey receives its required notices by keyword, and
+        per-target enrolment receives its explicit admission callback.
     """
     entry = SimpleNamespace(path=target)
+    instance = object()
     return {
-        "_enrol_one": (None, entry),
-        "_still_verified": (None, entry),
-        "protection": (None, None, entry),
-        "snapshot": (),
-        "enrol_targets": (),
-    }.get(name, (target,))
+        "scan_roots": Call(
+            ([target],), {"fallback_check": unheeded, "mount_check": unheeded}
+        ),
+        "scan_target_dirs": Call(
+            (target,), {"fallback_check": unheeded, "mount_check": unheeded}
+        ),
+        "_enrol_one": Call((instance, entry), {"admission": unheeded}),
+        "_still_verified": Call((instance, entry), {"admission": unheeded}),
+        "enrol_targets": Call(
+            (instance, [entry]), {"base_accepted": frozenset({target})}
+        ),
+        "protection": Call((instance, object(), entry), {}),
+        "survey": Call(
+            (target,), {"notices": ReadNotices(unheeded, unheeded), "ownership": None}
+        ),
+        "snapshot": Call((), {}),
+    }.get(name, Call((target,), {}))
 
 
-def _assert_call(name: str, calls: list, processes: Path, args: tuple) -> None:
-    """Check the snapshot's reader adaptation separately from unchanged delegates."""
+def _bind(site: Boundary, call: Call) -> None:
+    """Refuse a fixture call that the original unpatched signature cannot bind."""
+    inspect.signature(
+        getattr(site.owner, site.name), annotation_format=annotationlib.Format.STRING
+    ).bind(*call.args, **call.kwargs)
+
+
+def _assert_call(name: str, calls: list, processes: Path, expected: Call) -> None:
+    """Check original object identity, retaining the explicit snapshot adaptation."""
     assert len(calls) == 1, "captured adapter did not delegate exactly once"
+    actual, keywords = calls[0]
     if name == "snapshot":
-        assert calls[0][0] == (processes,), "snapshot changed its process root"
-        assert set(calls[0][1]) == {"reader"}, "snapshot lost its measured reader"
+        assert len(actual) == 1, "snapshot changed its argument count"
+        assert actual[0] is processes, "snapshot changed its process root"
+        assert set(keywords) == {"reader"}, "snapshot lost its reader keyword"
+        assert isinstance(keywords["reader"], ProcReader), (
+            "snapshot lost its measured reader"
+        )
     else:
-        assert calls == [(args, {})], "captured adapter changed delegated arguments"
+        assert len(actual) == len(expected.args), (
+            "captured adapter changed delegated argument count"
+        )
+        assert all(
+            value is wanted for value, wanted in zip(actual, expected.args, strict=True)
+        ), "captured adapter changed delegated argument identity"
+        assert keywords.keys() == expected.kwargs.keys(), (
+            "captured adapter changed delegated keywords"
+        )
+        assert all(keywords[key] is value for key, value in expected.kwargs.items()), (
+            "captured adapter changed delegated keyword identity"
+        )
 
 
 @pytest.mark.parametrize("site", SITES)
@@ -88,7 +135,8 @@ def test_captured_adapter_restores_parent_before_its_exit(
     observer = TraversalObserver(tmp_path, tmp_path / "processes")
     target = tmp_path / "target"
     key = (str(target),)
-    args = _arguments(site.name, target)
+    call = _arguments(site.name, target)
+    _bind(site, call)
     result = SimpleNamespace(uncertain=False)
     failure = {
         "return": None,
@@ -125,10 +173,12 @@ def test_captured_adapter_restores_parent_before_its_exit(
                 operation = getattr(site.owner, site.name)
                 assert operation is not original, "captured watch site was omitted"
                 if failure is None:
-                    assert operation(*args) is result, "adapter changed return identity"
+                    assert operation(*call.args, **call.kwargs) is result, (
+                        "adapter changed return identity"
+                    )
                 else:
                     with pytest.raises(type(failure)) as caught:
-                        operation(*args)
+                        operation(*call.args, **call.kwargs)
                     assert caught.value is failure, "adapter changed exception identity"
                 assert observer.phase == (site.parent, key), (
                     "captured adapter failed intermediate parent phase restoration"
@@ -143,4 +193,10 @@ def test_captured_adapter_restores_parent_before_its_exit(
         assert observer.phase == ("planning", ()), "final parent phase leaked"
         assert not observer.stack, "final parent stack leaked"
     assert captured_sites() == before, "another captured callable leaked"
-    _assert_call(site.name, calls, observer.processes, args)
+    _assert_call(site.name, calls, observer.processes, call)
+
+
+@pytest.mark.parametrize("site", SITES)
+def test_captured_calls_bind_original_signature(tmp_path: Path, site: Boundary) -> None:
+    """Reject a fixture call that the real unpatched source could not accept."""
+    _bind(site, _arguments(site.name, tmp_path / "target"))

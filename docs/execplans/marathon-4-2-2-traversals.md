@@ -1,6 +1,7 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: captured-signature verification repair; revision 8; 29 December 2026.
+Status: captured-signature repair qualified locally; revision 8;
+29 December 2026.
 
 ## Purpose and conformance basis
 
@@ -182,6 +183,7 @@ Record unsupported evidence conservatively; do not alter product policy.
 - [x] Establish red tests, implement and qualify M1d source controls.
 - [x] Complete ordered local gates and the bounded source receipt.
 - [x] Repair intermediate parent restoration coverage and qualify revision7.
+- [x] Bind all original call shapes and verify positional/keyword identity.
 - [ ] Complete current assessments and formal review.
 
 ## Surprises and discoveries
@@ -198,6 +200,18 @@ Reuse real Git/fallback fixtures and independent audit placement. A mocked
 fallback decision would not establish the traversal being measured.
 
 ## Outcomes and retrospective
+
+Revision8 closes the valid-call and identity gap in the permissive sentinel.
+Four original signature bindings fail before repair; all nine now bind before
+patching, and all forwarded argument/keyword values retain their identities.
+The125focused cases pass in57.62seconds, with53actual source reports. Dropped
+keywords and equal-copy keyword values fail their specific checks and restore
+exact source. The final eight ordered gates pass at
+`b24fd00b5d312818d388d23923c5247583d27638`:4,053 tests,810 explicit
+optional/native skips and eleven snapshots in161.15seconds. The separate
+signature-forwarding JSON binds all14current source hashes and the actual
+red/green/fault/gate results. Current hosted checks, candidate assessments and
+formal review remain required.
 
 Revision7 completes the nested-restoration verification repair after M1e. All
 eight ordered local gates pass at `6bd214e1d40b6ee39bef291bbed8e550644fbe9b`:
@@ -663,3 +677,22 @@ production port or observer implementation change is intended. Record current
 source, focused and ordered gates separately from the earlier revision7
 receipt. No native scope, threshold or source-schedule oracle changes. Commit
 this response checkpoint before implementing the bounded verification repair.
+
+The nine original-signature controls fail four current call shapes before the
+repair and pass after complete argument binding. All125focused cases pass in
+57.62seconds, retaining53actual source reports. The wrapper's dropped-keyword
+and equal-copy keyword defects each fail the named identity/forwarding check;
+all mutated source bytes restore exactly. The intermediate-restoration mutation
+also repeats. Current original bindings and keyword identities are checked
+before and after the actual watch adapters. The new JSON section keeps this
+source boundary separate from revision7. Ordered gates remain pending.
+
+The final original-signature repair passes all eight ordered gates at tree
+`b24fd00b5d312818d388d23923c5247583d27638`, including4,053tests/810explicit
+optional/native skips and eleven snapshots. The initial composite-assertion
+style failure is retained separately; the corrected assertions preserve every
+count and object identity condition. Source/build/workflow bytes match this
+gated tree through the receipt-only update. Publish after renewed documentation
+gates and CodeScene, then reconcile current hosted checks and
+whole-plan/proof/ten-row assessments. No native, managed-admission or cost
+claim follows.
