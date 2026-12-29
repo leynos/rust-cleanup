@@ -3,7 +3,10 @@
 import asyncio
 import json
 import os
+import shutil
+import sys
 import types
+import typing as typ
 from pathlib import Path
 from unittest import mock
 
@@ -13,7 +16,11 @@ import managed_capability_precreation as precreation
 import pytest
 from cuprum import ExecutionContext
 from installed_capture import captured, python_command
+from installed_retirement_fixture import copy_command
 from managed_capability_commands import Commands
+
+if typ.TYPE_CHECKING:
+    from syrupy.assertion import SnapshotAssertion
 
 
 @pytest.mark.parametrize(
@@ -245,56 +252,99 @@ def test_attribute_diagnostic_failure_cannot_change_the_refusal(
     listing.assert_called_once_with(0)
 
 
-def test_actual_capability_cli_keeps_attribute_details_public_and_failed(
-    tmp_path: Path,
-) -> None:
-    """The real CLI emits safe refusal text through an explicitly trapped fixture.
+@pytest.fixture
+def copied_cli(tmp_path: Path) -> Path:
+    """Copy the actual CLI closure and a child-local trap wrapper.
 
-    Its admission/account composition is synthetic; the fresh Podman fixture
-    remains the physical witness. No local account command can run here.
+    Returns
+    -------
+    Path
+        A synthetic private-root runner, never an installed qualification.
     """
-    code = """
-import sys
-sys.path.insert(0, sys.argv[1])
-import installed_qualification as cli
+    root = tmp_path / "project"
+    root.mkdir()
+    command = copy_command(root)
+    for helper in Path(__file__).parent.glob("managed*.py"):
+        shutil.copyfile(helper, command.parent / helper.name)
+    runner = command.with_name("capability_cli_fixture.py")
+    runner.write_text(
+        """
+import runpy, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
 import managed_capability as capability
 import managed_capability_precreation as precreation
-precreation.os.listxattr = lambda _fd: ['system.posix_acl_access', 'user.MUST_NOT_LOG']
-def refuse(*_args, **_kwargs):
-    precreation._no_attributes(0, 'directory')
-capability.execute = refuse
-cli.app(['a' * 40, '--phase', 'capability'])
-"""
-    command = python_command()("-I", "-c", code, str(Path(__file__).parent))
-    result = captured(command, ExecutionContext(cwd=tmp_path), seconds=5)
-    output = (result.stdout or "") + (result.stderr or "")
-    assert result.exit_code != 0, "attribute refusal became CLI success"
-    assert "unknown fixture directory attributes:" in output, (
-        "the real refusal path was missed"
+import installed_capture as capture
+for name, module in tuple(sys.modules.items()):
+    if name.startswith(('installed', 'managed', 'checked_run', 'baseline_admission')):
+        assert Path(module.__file__).parent == Path(__file__).parent, name
+print('PREFIX=' + sys.prefix, flush=True)
+def trap(*_args, **_kwargs):
+    raise AssertionError('CHILD COMMAND TRAP')
+capability.Commands = capability.bounded_execution = trap
+capability._prepare_fixture = capability.wheel._revision = trap
+capability.packet.publish = capture.captured = capture.logged = trap
+phase = sys.argv[1]
+if phase == 'diagnostic':
+    precreation.os.listxattr = lambda _fd: [
+        'system.posix_acl_access', 'user.MUST_NOT_LOG']
+    def refuse(*_args, **_kwargs):
+        precreation._no_attributes(0, 'directory')
+    capability.execute = refuse
+    phase = 'capability'
+sys.argv = [str(Path(__file__).with_name('installed_qualification.py')),
+            '--source', 'a' * 40, '--phase', phase]
+runpy.run_path(sys.argv[0], run_name='__main__')
+""",
+        encoding="utf-8",
     )
-    assert "system.posix_acl_access" in output, "the public diagnostic label was lost"
-    assert "MUST_NOT_LOG" not in output, "the CLI exposed an untrusted name"
+    return runner
 
 
-@pytest.mark.parametrize("phase", ["capability", "publish-capability"])
-def test_actual_cli_refuses_the_retired_host_route(phase: str) -> None:
-    """Direct phase selection cannot restore the retired real-host fixture."""
-    root = Path(__file__).parents[1]
+@pytest.mark.parametrize("phase", ["diagnostic", "capability", "publish-capability"])
+def test_actual_capability_cli_keeps_refusals_public(
+    copied_cli: Path, phase: str, snapshot: SnapshotAssertion
+) -> None:
+    """The copied real entry point reaches each intended refusal before commands."""
     result = captured(
-        python_command()(
-            str(root / "tests/installed_qualification.py"),
-            "--source",
-            "a" * 40,
-            "--phase",
-            phase,
-        ),
-        ExecutionContext(cwd=root, env={"QUALIFICATION_MODE": "capability"}),
+        python_command()("-I", str(copied_cli), phase),
+        ExecutionContext(cwd=copied_cli.parent),
         seconds=5,
     )
-    assert result.exit_code != 0, "retired host qualification succeeded"
-    assert "bare-host capability disabled; use the Podman pilot" in (
-        result.stderr or ""
-    ), "the CLI did not reach the explicit host-route refusal"
+    output = (result.stdout or "") + (result.stderr or "")
+    assert result.exit_code != 0, "an intended CLI refusal became success"
+    assert not any(
+        marker in output for marker in ("CHILD COMMAND TRAP", "MUST_NOT_LOG")
+    ), output
+    assert [line for line in output.splitlines() if line.startswith("PREFIX=")] == [
+        "PREFIX=" + sys.prefix
+    ], "the child escaped the exact active prefix"
+    refusal = (result.stderr or "").rsplit("ValueError: ", 1)[-1].strip()
+    assert refusal == snapshot, "the stable refusal contract changed"
+    if phase == "diagnostic":
+        label, detail = refusal.split(": ", 1)
+        assert label == "unknown fixture directory attributes", "refusal path missed"
+        assert json.loads(detail) == {
+            "names": ["system.posix_acl_access"],
+            "omitted_known": 0,
+            "redacted": 1,
+        }, "public labels or private-name accounting changed"
+    else:
+        assert refusal == "bare-host capability disabled; use the Podman pilot", (
+            "the CLI did not reach the explicit host-route refusal"
+        )
+
+
+def test_copied_cli_rejects_a_mismatched_interpreter(copied_cli: Path) -> None:
+    """The private test arrangement must not weaken the real interpreter guard."""
+    (copied_cli.parents[1] / ".venv").unlink()
+    result = captured(
+        python_command()("-I", str(copied_cli), "capability"),
+        ExecutionContext(cwd=copied_cli.parent),
+        seconds=5,
+    )
+    assert result.exit_code != 0, "wrong-prefix command succeeded"
+    assert "use the locked project Python" in (result.stderr or ""), "guard bypassed"
 
 
 @pytest.mark.parametrize("phase", ["execute", "publish"])

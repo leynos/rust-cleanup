@@ -94,7 +94,9 @@ standing owner authorization.
 
 - [x] 2026-12-29: reconcile parent source verdict and create isolated worktree.
 - [x] 2026-12-29: EP-J1 checkpoints and challenge 8189567204 reconciled.
-- [ ] EP-J2: implement, seed defects, verify and publish qualified controls.
+- [x] 2026-12-29: EP-J2 controls implemented; five fault/restoration histories
+  match final bytes and all seven integrated local gates pass.
+- [ ] Inspect current integrated hosted checks and whole-plan assessment.
 
 ## Risks
 
@@ -235,3 +237,24 @@ physical runner will adopt the qualified control layer later.
 Revision 2026-12-29: reconcile the inherited CI repair and stronger predecessor
 before requalifying this whole test-only plan. No engine/account/service or
 container fixture is dispatched, and no physical pilot completion is claimed.
+
+### Integrated qualification checkpoint
+
+Plan challenge 8194552157 confirms the adoption is sound within its stated
+inspection limits. The forward merge of exact 63de0827 was clean. The two own
+test modules match 69fcf4e5 byte for byte; the journal/contract match e354 and
+the inherited private-CLI coverage test/snapshot match ca1e. Own executable
+change remains 59 net lines against the actual immediate predecessor. Compare
+the final hashes to all five retained fault receipts before assessment. New
+local and hosted evidence must name this integrated candidate; no passing
+predecessor check is transferred. Physical pilot and native crash durability
+remain open in PR147.
+
+The integrated local candidate passes all seven gates: 4,416 tests, 810
+optional skips and 16 snapshots. The five retained controls each pass before,
+fail with the intended defect and pass after restoration. All journal/test
+SHA-256 values match their final integrated files; no rerun is represented by
+that comparison. CodeScene and exact-head hosted results are checked separately
+at publication. The source and control records live in the leased
+marathon-qualified-dec29 evidence area, with original receipts preserved in
+guard-review-dec29.
