@@ -105,9 +105,10 @@ A missing start event does not establish that no child was created. Direct
 process exit does not establish account creation or descendant retirement. The
 direct env/sudo process is not identified as a useradd descendant. These
 observations grant no account ownership, Cargo exclusion or deletion authority.
-They are retained only in failed evidence. Successful result version two
-retains its exact fields; rehashed positive packets with diagnostic extras are
-rejected. The envelope and fixed command-vector versions remain one.
+They are retained only in failed evidence. The M1a.4 checkpoint used result
+version two and command-vector version one; diagnostic extras in a rehashed
+positive packet are rejected. M1a.5 deliberately versions the new source/home
+and precondition evidence as described below. The packet envelope remains one.
 
 ## Verification and qualified analysis exceptions
 
@@ -175,3 +176,60 @@ The receipt was added after the source gates with every recorded source hash
 rechecked. Documentation gates must pass after staging this receipt. Physical
 M1a acceptance, M1b and M2 remain open, as does the local account cleanup
 decision.
+
+## Minimal source home and complete failed-start recovery
+
+The third failed probe, run `52478614458` at `160db6d9`, has independently
+verified artefact digest
+`5816d84896fbbaad1e0fde7b611b1ede53996ec23ffa03dd008b81b3e527fa86`. Its
+nine-member packet reports a bound original direct child still live before
+cancellation, then descriptor closure, with no observer errors. Creation
+remains unknown. The
+[runner image report](https://github.com/actions/runner-images/issues/13048#issuecomment-3327155375)
+supports substantial default skeleton copying as a plausible cause generally;
+it does not diagnose this VM. The 20-second deadline stays unchanged.
+
+M1a.5 uses a committed inert marker as the entire initial skeleton. The
+argument is absolute and derived from the verified checkout. Source identity,
+selected Git bytes, exact members, no links and no ACL/xattrs are checked
+before the execution grant, at dispatch and after successful creation.
+Read-only prefix opening allows mounts above the explicit checkout/home
+boundary. The existing destructive opener is unchanged; source descendants and
+the marker retain device checks within their explicit boundaries. The admitted
+single-consumer VM and unchanged source during the external copy are explicit
+assumptions.
+
+The new home must be observable through the unprivileged controller and contain
+exactly the pinned marker. Inaccessible or unreadable evidence refuses before
+account ownership. No home permission is widened and no privileged reader is
+added. Actual initial mode is recorded; the positive inert fixture's required
+readability is a qualification condition, not a production home policy.
+Package/binary/configuration and known pre/post-hook observations audit the
+selected Ubuntu account tool. Unknown hooks or package revisions refuse.
+Account databases, subordinate IDs, logs and mail-spool effects remain within
+the admitted disposable VM; the skeleton does not bound every useradd effect.
+Upstream shadow 4.13 informs the audit without asserting patched-build identity.
+
+The standalone controller records one Python/native task, no existing direct
+child and default SIGCHLD handling after preflight commands and again directly
+before creation. An internal pre-spawn hook inspects the actual running CPython
+loop and its pidfd watcher; threaded or unknown watchers refuse before spawn.
+External hooks remain refused. The later start observer still cannot escape the
+post-spawn/pre-wait cleanup gap. Non-blocking synchronous operations and normal
+scheduling remain timing assumptions.
+
+After a service start was attempted, recovery tries service stop, owned slice
+stop, manager stop and linger disable independently. Errors and interruptions
+retain each outcome. Interruption propagates after the remaining bounded
+attempts; none of their returns proves retirement. The real execution port
+still revokes in the driver's outer finally.
+
+Result version three adds the closed fixture/source audit, copied marker and
+actual watcher preconditions. Command vectors become version two, with fixed
+absolute skeleton and home arguments. Independent verification requires the
+checkout path from the actual job checkout/log in addition to source/runtime
+pins; it must not learn that independent pin from the packet. Rehashed wrong
+skeletons, missing markers, diagnostic extras, threaded watchers and unexpected
+hooks are negative controls. Historical failed packets retain their original
+versions and failure status. These source changes still require the complete
+gates and fresh hosted physical acceptance.

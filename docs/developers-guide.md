@@ -1949,16 +1949,19 @@ exact candidate before privileged commands. Credentials stay in the metadata
 step; every fixture command applies an explicit clean environment.
 
 The test-only helpers have deliberately narrow ownership and reuse rules:
-`managed_capability_identity` joins the selected workflow and job;
-`managed_capability_budget` reads actual disk, effective CPU and all memory
-ancestors; `managed_capability_commands` constructs only fixed bounded Cuprum
-commands; `managed_capability_fixture` owns a new private account's harmless
-sleep service and retirement observations; `managed_capability` composes those
-phases. `managed_capability_packet` owns only the separate version-one closed
-capability packet. These are not generic account/service ports or optional
-production cleaner dependencies. They reuse the installed survey, leased task,
-bounded capture, no-follow reads, immutable records and manifest helpers, plus
-the existing held-cgroup population classifier.
+`managed_capability_identity` owns hosted provenance and pure closed fixture
+identity predicates; `managed_capability_precreation` gathers bounded source,
+controller and image observations before the execution grant and rechecks the
+source at dispatch and after creation; `managed_capability_budget` reads actual
+disk, effective CPU and all memory ancestors; `managed_capability_commands`
+constructs only fixed bounded Cuprum commands; `managed_capability_fixture`
+owns a new private account's harmless sleep service and retirement observations;
+`managed_capability` composes those phases. `managed_capability_packet` owns
+only the separate version-one closed capability packet. These are not generic
+account/service ports or optional production cleaner dependencies. They reuse
+the installed survey, leased task, bounded capture, no-follow reads, immutable
+records and manifest helpers, plus the existing held-cgroup population
+classifier.
 
 Exclusive successful account creation precedes ownership. Collision or lost
 creation response refuses adoption. The controller stays outside the new
@@ -2017,3 +2020,16 @@ observer-restoration controls. The pinned detector's sole new file-local
 exception covers independent inactive callback guards reported as unnamed
 fragments. No threshold is relaxed. Diagnostic evidence never substitutes for
 account ownership or actual user-manager retirement.
+
+The current capability result is version three and its command vectors are
+version two; the closed packet envelope remains one. The initial home uses an
+absolute checkout-bound minimal skeleton. Independent packet verification must
+receive the checkout path separately from the actual job checkout/log,
+alongside the selected source and runtime pins. Do not infer it from the
+downloaded packet. Inaccessible home evidence fails qualification before
+ownership; this lane does not widen permissions or supply a privileged file
+reader. The [containment decision](design/capability-command-containment.md)
+documents the read-only prefix opener, image audit, watcher precondition,
+interrupted recovery and original source/copy stability assumptions. These
+qualification helpers do not relax production filesystem isolation or any Cargo
+exclusion guarantee.

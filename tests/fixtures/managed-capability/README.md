@@ -2,14 +2,22 @@
 
 These inputs are invented host-free contract fixtures, not a qualification
 receipt. No account, service, process, cgroup, compiler or hosted attempt was
-created to generate them. Command vectors were collected from the actual fixed
-command adapter with its execution boundary replaced; property output and
-process/cgroup observations are explicitly synthetic. Tests independently
+created to generate them. Command vectors are fixed contract cases;
+command-port tests replace the execution boundary. Property output and
+process/cgroup observations remain explicitly synthetic. Tests independently
 mutate identities, raw observations, command ordering and retirement evidence.
 The actual hosted probe and downloaded API correspondence remain mandatory.
 
-The result schema is version2: each command explicitly records captured or
-discarded output. Only the four inspection commands retain bounded raw strings;
-exit-only commands record null streams. The packet envelope and fixed command
-vectors remain version1. Old result records cannot qualify under the new
-contract. The actual failed version1 hosted packet remains failure evidence.
+The result schema is version three. Each command records captured or discarded
+output; creation additionally records the actual loop/watcher precondition in
+the real lane. Only four inspection commands retain bounded raw strings;
+exit-only commands retain null streams. Source, image audit and copied-marker
+records are explicitly synthetic here. The readable inert home in this fixture
+is an invented positive case, not a chmod request or an account observation.
+
+The fixed command vectors are version two, including an absolute selected
+skeleton and home path. The packet envelope stays version one. The independent
+verifier receives its checkout pin separately. Historical result versions one
+and two cannot qualify under this new contract; their actual failed packets
+remain historical failure evidence. The committed home-skeleton marker is the
+small input used by the real hosted fixture, not a copied toolchain cache.

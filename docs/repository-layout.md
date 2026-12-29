@@ -177,3 +177,12 @@ isolation_support owns the private missing launcher; Commands execution is
 disabled by default outside the admitted composition. See the
 [containment decision](design/capability-command-containment.md) for scope and
 reuse rules. None of these test helpers is an application cleaner extension.
+
+`managed_capability_precreation` gathers the small source/home, image and
+standalone-controller observations. The existing managed_capability_identity
+module owns their pure record predicates alongside hosted provenance. Their
+matching owned-file and trapped-command controls live in
+`test_capability_precreation.py`; interrupted recovery controls live in
+`test_capability_recovery.py`. The minimal skeleton marker is committed below
+`tests/fixtures/managed-capability/home-skeleton/`. No helper supplies a
+generic privileged reader or a new application cleanup strategy.

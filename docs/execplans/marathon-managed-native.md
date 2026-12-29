@@ -1095,7 +1095,7 @@ fallback and does not constrain arbitrary same-UID test code.
 ### Milestone and acceptance
 
 The repaired slice permits twenty new coherent modules, existing-helper changes
-and at most 5,000 net Python lines; every code file remains below 400 lines.
+and at most 5,400 net Python lines; every code file remains below 400 lines.
 Any new helper is confined to these fixture pre-creation/home checks, after a
 sweep of existing bounded-read, deadline, identity and test helpers. Document
 reuse and keep unrelated product abstractions out of this repair.
@@ -1142,8 +1142,32 @@ code paths, not byte identity with Ubuntu's selected patched build. Actual
 copied-marker/member observations must establish deployed behaviour, not exit
 zero alone.
 
-The existing anchored directory and descriptor-close helpers provide no-link
-component opening; their same-device restriction remains conservative for this
-fixture. Existing bounded Git/capture helpers provide selected-source evidence.
-A qualification-only pre-creation helper may compose these checks and the
+The existing anchored and descriptor-close helpers provide no-link opening
+below the checkout and complete descriptor cleanup. A narrow read-only prefix
+opener traverses absolute components above the explicit checkout/home boundary;
+those prefixes may cross devices. The existing destructive opener retains its
+same-device restriction. Below the checkout, source components stay on its
+device; the copied marker must remain on the observed home's device. Existing
+bounded Git/capture helpers provide selected-source evidence. A
+qualification-only pre-creation helper may compose these checks and the
 controller conditions. It is not a new cleaner port or generic root supervisor.
+
+### M1a.5 source organization and non-vacuity checkpoint
+
+Actual formatting exposed 5,314 net Python lines across twenty new modules,
+with each changed code file below 400 lines after separating OS observations
+from pure identity predicates. The bounded ceiling is revised to 5,400 lines
+for these reviewed controls; no additional feature, root command or product
+policy is included. The existing identity module owns the pure closed records;
+the new pre-creation helper owns bounded OS/source observations. Keep them
+separate rather than enlarge a code file past the repository limit.
+
+A first local filesystem run revealed an unrelated EXDEV refusal above the
+fixture boundary: the local temporary directory is mounted separately. Those
+broad exception tests could otherwise pass vacuously. The read-only prefix
+opener now handles mounts above an explicitly owned source/home boundary,
+without changing any production destructive opener. Negative controls assert
+the intended member/kind/permission/attribute refusal, not any exception.
+Twenty-six such controls then passed; the added image-audit cases bring that
+module to thirty-one. Full focused integration reports 200 passing tests. Full
+source gates and physical acceptance remain pending.
