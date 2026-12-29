@@ -23,6 +23,17 @@ ENV = Program("/usr/bin/env")
 CATALOGUE = ProgramCatalogue(projects=[ProjectSettings("wheel", (ENV,), (), ())])
 
 
+def require_bounded_observers() -> None:
+    """Refuse unbounded line observers before any qualification child starts.
+
+    For example, both captured inspection and exit-only fixture commands call
+    this guard before selecting their different output policies.
+    """
+    require(
+        not current_context().observe_hooks, "unbounded qualification line observer"
+    )
+
+
 def python_command() -> SafeCmdBuilder:
     """Resolve the current interpreter only at the Python command boundary.
 
@@ -51,9 +62,7 @@ def logged(
     int
         Its actual exit code. For example, exit five is never converted to zero.
     """
-    require(
-        not current_context().observe_hooks, "unbounded qualification line observer"
-    )
+    require_bounded_observers()
     stdout, stderr = Echo(sink), Echo(sink)
     context = dataclasses.replace(
         context,
@@ -86,9 +95,7 @@ def captured(
     CommandResult
         At most one MiB per stream; excess output is drained and refused.
     """
-    require(
-        not current_context().observe_hooks, "unbounded qualification line observer"
-    )
+    require_bounded_observers()
     with (
         io.StringIO() as output,
         io.StringIO() as error,

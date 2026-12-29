@@ -910,10 +910,6 @@ members = ["tests/test_installed_capture.py", "tests/test_installed_capture.py"]
 reason = "The same installed command invocation is the observation point in separate decoding, byte-overflow, stream and PID controls. The reported family spans adjacent test boundaries, so file members cover those call sites. Each keeps its own child and assertions; another invocation wrapper would obscure the existing command boundary. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/installed_capture.py", "tests/installed_capture.py"]
-reason = "Both streamed and captured commands must independently refuse Cuprum line observers before starting. Only that three-line admission check matches; extracting a guard-only pass-through adds no meaningful abstraction. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
-
-[[tool.duplication_gate.allow]]
 members = ["tests/installed_lane_junit.py", "tests/installed_lane_run.py"]
 reason = "Only imports and the type-checking block match. The pinned pytest finalizer and qualification controller retain distinct dependencies; an import facade would conceal them. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
 
