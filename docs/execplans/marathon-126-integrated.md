@@ -1,0 +1,129 @@
+# Qualify conservative group-attempt interruption records
+
+Status: planning checkpoint for roadmap 3.1.2, PR126. This delivery plan covers
+its existing attempt primitive and one bounded accounting repair. The parent
+programme remains [roadmap-3-1-2.md](roadmap-3-1-2.md); its full
+failure-history, real-Cargo rebuild and command-integration obligations are not
+completed here. The standing owner authorization permits reviewed execution
+without another approval question.
+
+## Purpose and observable result
+
+An interrupted deletion must never count an original file as removed just
+because its old parent name disappeared. On an unexpected exception, record a
+confirmed prefix of member outcomes, discard the final uncertain name and
+retain the original exception. A failed record can have no confirmed members
+and still mean that files may have changed. Later pressure recovery must reread
+actual usage for this case.
+
+## Accepted basis and prerequisites
+
+Preserve ADR001 A1-A3 and A6, ADR002, fixed plans, participating-writer
+exclusion, whole-target veto and held-directory confinement. No command may
+call the attempt yet. This branch begins at stopped PR126 head
+464b1a86db5e6d64a2645106b24f4cd4a6ecb699. Preserve that original worktree/ref.
+Adopt the final qualified PR123 predecessor once it is stable; do not
+substitute its current planning head for future native acceptance. Do not
+continually restack the upper stack while PR123 is under qualification.
+
+The private-tree counterexample in guard-review-dec29/
+pr123-interrupt-accounting-counterexample/receipt.json copied the exact
+upper-layer anchored.py (SHA-256
+ed91bc12b33f37d5c28acaec42abe1fdb739feb61ba0b54bda357fd287410ad4). After moving
+the parent within that owned fixture, entry_gone returned True while the
+original output bytes survived. No Cargo or real agent tree was used. Source
+review8194559336 requires a confirmed-prefix contract and explicit
+empty-failed-record pressure semantics. It did not independently inspect that
+private receipt; regression tests must make the defect reviewable in source.
+
+## Invariants and proof sketch
+
+The certified remover appends a member before attempting its unlink. At an
+unexpected exception the final appended name can be either removed or intact;
+its closed parent handles are no longer available to the caller. Reopening a
+name cannot recover that original identity. Removing the final item from the
+record therefore preserves a lower bound on confirmed completion without
+inventing a new primitive protocol. Earlier entries remain the confirmed prefix
+under that remover contract. An exception before any append keeps an empty
+preserved record. An exception after any append produces FAILED, even when
+dropping its uncertain tail leaves no confirmed members.
+
+A3's original held directory can be moved by an uncooperating actor; no
+universal outside-target race-freedom is claimed. A6's process inspection
+remains an observation, never a lease. The original exception propagates after
+the record; recording failures and repeated interrupts retain the programme's
+explicit limits. Estimated bytes are never measured recovery.
+
+## Scope and reuse policy
+
+Reuse GroupDisposition, GroupState and existing attempt ports. No new public
+field, wire token, lease convention, remover, unlink or process API is added.
+The existing record permits FAILED with no completed members. Preserve
+GroupCounts compatibility: affected-retained-target counts are not an exact
+count of every possibly changed target after interruption. Later recovery must
+use FAILED state, rather than requiring that count or a nonempty member list,
+to decide whether to measure usage again. Verify this explicitly at its
+existing command/pressure integration layer; do not import that composition
+prematurely.
+
+Remove the PR126-only entry_gone call/helper and its misleading documentation
+after confirming its complete call graph. It is absent from the accepted
+predecessor's API. Reuse the existing World/attempt fixtures and actual guarded
+remover fixtures. Keep atomic integration, behavioural repair and any necessary
+refactor distinguishable in the same reviewable PR.
+
+## Milestones
+
+EP-A1: publish this planning checkpoint, challenge dependency,
+confirmed-prefix, failure/count semantics and non-vacuity, and adopt
+substantive findings. Record the exact qualified PR123 prerequisite when it
+exists. No deletion runs now.
+
+EP-A2: forward-merge that predecessor once and implement the bounded repair.
+First reproduce the defect with a regression in an owned synthetic tree. Cover
+interrupts before append, between append and unlink, after unlink, and after a
+confirmed prefix, for KeyboardInterrupt and unexpected ordinary exceptions.
+Include parent disappearance, parent replacement/link substitution and moved
+original output survival. Preserve lock/guard release and original exception.
+Use hand-written expected prefixes and independent actual filesystem checks;
+never derive expected completion from the disposition being tested.
+
+EP-A3: qualify the existing complete attempt layer, not only the repaired rows.
+Run original order/veto/unreachability tests, property and differential cases,
+held/missing/replaced lock controls and real guarded positive removal. Plant
+old-path absence-as-proof, retaining the uncertain tail and empty-failed-as-
+preserved faults. Require the new controls to reject them, preserve logs and
+restore exact source hashes. No mocked OS witness replaces actual Cargo. Run
+required pinned native witnesses on the integrated head; keep per-version
+execution/skips and running-module25 cases explicit. No local Cargo build.
+
+Then run make check-fmt, make typecheck, make lint, serialized make test
+PYTEST_XDIST_WORKERS=2, make audit, make markdownlint and make nixie in order.
+Use the single lease-area marathon-ledger-dec28/marathon-full-pytest.lock for
+full pytest. Inspect actual CodeScene content. Update guides and the programme
+plan, publish the milestone, inspect exact-head hosted checks and request the
+whole own-plan assessment. Keep the overall roadmap task unchecked until all
+remaining programme layers are qualified and integrated. Follow ordinary review
+policy; no review/CI bypass or deployment follows.
+
+## Tolerances and recovery
+
+Against the qualified incoming PR123, retain this layer's accepted original
+source budgets. The interruption repair itself permits at most60 net production
+lines,200 net test/support lines in at most one new test module, no
+configuration change and80 net non-plan prose lines; each Python module stays
+below400. Review any larger repair before execution under standing
+authorization. No original history is rewritten. All noncommitted
+receipts/patches use renewable scratch leases; expiry is review, not deletion.
+Test trees are separately owned; never operate on a real agent target or start
+host account/service fixtures.
+
+## Progress and outcome
+
+- [x] Preserve original stopped branch and create isolated auxiliary worktree.
+- [ ] EP-A1: reconcile source/plan challenge and qualified prerequisite.
+- [ ] EP-A2: integrate and implement the conservative repair.
+- [ ] EP-A3: qualify all own deliverables, publish and reconcile review.
+
+No implementation, native run, deletion, engine or host fixture is claimed by
+this planning checkpoint. Current PR123 qualification remains a prerequisite.
