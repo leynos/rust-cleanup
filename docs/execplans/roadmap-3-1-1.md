@@ -1086,3 +1086,10 @@ remaining removal milestones and whole-plan completeness stay open.
 Revision 2026-12-29: distinguish the cached base from the actual target tip and
 schedule one bottom-up adoption of the qualified PR116 predecessor before
 restacking guarded revalidation and removal.
+
+The forward integration is conflict-free and changes only PR116's atime
+precondition witness and living plan. All seven integrated local gates pass on
+Python 3.14.10: 2,781 tests, 682 optional skips and six snapshots. Staged
+CodeScene reports no introduced finding. The former native run remains bound to
+f9c79070; the integrated merge requires a fresh native run and current-head
+checks. Guard implementation and process cleanup bytes remain unchanged.
