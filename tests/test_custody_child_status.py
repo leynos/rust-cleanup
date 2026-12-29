@@ -1,4 +1,8 @@
-"""A forked custodian reports setup and arm failures to its owner."""
+"""A forked custodian reports setup and arm failures to its owner.
+
+The parent reaps its own child and reads its bounded diagnostic, so a
+failure in the child cannot be mistaken for successful preparation.
+"""
 
 import contextlib
 import dataclasses as dc
@@ -6,6 +10,7 @@ import os
 import typing as typ
 
 import pytest
+from custody_support import track_custody_process
 from fault_support import fail_with_os_error
 from lease_support import held_shared_lease
 
@@ -22,7 +27,6 @@ def test_child_failure_status_is_nonzero_and_owned(
 ) -> None:
     """The caller reaps only its custodian and observes its failure status."""
     registry, _, lease = held_shared_lease(tmp_path)
-    children: list[int] = []
     report_path = tmp_path / "custody.log"
 
     def record_category(category: str) -> None:
@@ -30,28 +34,15 @@ def test_child_failure_status_is_nonzero_and_owned(
         with report_path.open("a", encoding="utf-8") as report:
             report.write(category + "\n")
 
-    def fork_our_custodian() -> int:
-        """Record only the child created by this offer.
-
-        Returns
-        -------
-        int
-            Zero in the custodian and its PID in the parent.
-        """
-        pid = os.fork()
-        if pid > 0:
-            children.append(pid)
-        return pid
-
     process = dc.replace(
         PROCESS,
-        fork=fork_our_custodian,
         setsid=fail_with_os_error("session setup failed")
         if failure == "setup"
         else PROCESS.setsid,
         report=record_category,
     )
 
+    process, children = track_custody_process(process)
     try:
         peer = lease_custody.start_custodian(
             {}, registry.directory, lease.descriptors, process=process

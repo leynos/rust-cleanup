@@ -81,7 +81,10 @@ of an option.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. `tests/contracts/` holds the symbolic
+existing repository automation tests and the independent sweep model.
+`tests/history_rules.py` predicts expected outcomes; `tests/history_labels.py`
+classifies recorded coverage observations. Both are test-only, and production
+must not depend on either oracle. `tests/contracts/` holds the symbolic
 contracts that `scripts/verify_contracts.py` searches with CrossHair; pytest
 does not collect them. In `scripts/`, `contract_source.py` checks harness
 declarations, `crosshair_process.py` runs the external tool under a deadline and
@@ -129,6 +132,32 @@ production command imports none of these helpers.
 
 The supervised lease path uses `lease_custody.py` for process supervision,
 `custody_protocol.py` for offer translation, `custody_policy.py` for pure
-compatibility decisions, `custody_scope.py` for cgroup validation and
-`custody_fences.py` for durable registry interlocks. Kernel operations are
-provided by `custody_environment.py`.
+compatibility decisions, `custody_arm.py` for arm packet receipt and descriptor
+ownership, `custody_scope.py` for cgroup validation and `custody_fences.py` for
+durable registry interlocks. Kernel operations are provided by
+`custody_environment.py`. `custody_process.py` groups injectable fork, session,
+descriptor-discovery and report operations, while `custody_diagnostics.py`
+records bounded diagnostic categories. `lease_preflight.py` decides whether a
+launch can proceed before refusal markers are written.
+
+The `tests/installed_lane_*.py` helpers and `tests/installed_qualification.py`
+drive the isolated installed Cargo lane; see
+[its scope and reuse policy](developers-guide.md#isolated-installed-cargo-qualification).
+The workflow is `.github/workflows/installed-cargo.yml`. Its native run uses
+one hosted runner and the existing installed recovery tests. Curated evidence
+is uploaded from an expiring scratch task; build output stays in the worktree.
+The qualification-only `installed_native_commands`, `installed_utf8`,
+`installed_lane_junit` and `installed_junit_budget` helpers retain exact
+command protocols and bound intermediate capture and pinned pytest report
+production. They reuse the existing command deadline and outcome reporters,
+without adding a cleaner runtime dependency or a general process port.
+
+The neutral installed-test foundation is `installed_contract` (refusals and
+byte limits), `installed_stream` (bounded text) and `installed_capture`
+(catalogued isolated commands). Both the wheel verifier and lane use it; the
+wheel verifier imports no lane module. `installed_native_versions` owns the
+unchanged revision table shared by execution and validation.
+`test_installed_dependencies` checks these directions in fresh interpreters.
+`test_installed_qualification_cli` and its feature exercise actual CLI
+refusals, including real filesystem retirement failure followed by publication
+refusal. `test_installed_bound_properties` records finite generated contracts.

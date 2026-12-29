@@ -124,9 +124,9 @@ class LeaseRegistry:
         Returns
         -------
         LeaseStatus
-            ``ACQUIRED`` when no holder exists, ``BUSY`` when any shared or
-            exclusive holder holds the unit, and ``UNKNOWN`` when the question
-            cannot be answered without writing.
+            Missing registry or lock: ``ACQUIRED``. Unsafe or unreadable evidence,
+            including the lock table: ``UNKNOWN``. Otherwise an extra link yields
+            ``FENCED`` before ``BUSY`` for a holder or ``ACQUIRED`` when unheld.
         """
         located = self._locate(path)
         if located is None:

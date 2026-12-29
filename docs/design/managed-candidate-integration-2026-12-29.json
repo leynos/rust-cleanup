@@ -1,0 +1,72 @@
+{
+  "additional_predecessor": {
+    "pr": 137,
+    "reason": "Existing root/coverage and baseline qualification ancestry remains an explicit prerequisite; the base PR144 alone does not contain those commits.",
+    "source": "9104affb76cd22fb404829be2597377175b285da"
+  },
+  "conflicts": {
+    "docs/verification-inventory.md": {
+      "added_keys": [
+        [
+          "baseline_share_properties",
+          "the_share_is_that_of_the_run_units"
+        ],
+        [
+          "cargo_removal_properties",
+          "removing_a_unit_takes_it_whole_and_nothing_else"
+        ],
+        [
+          "root_accounting",
+          "default_containment"
+        ],
+        [
+          "root_accounting",
+          "root_partition"
+        ],
+        [
+          "root_accounting",
+          "walk_partition"
+        ]
+      ],
+      "basis": "Incoming qualified table plus existing root property rows, followed by exact source recount."
+    },
+    "pyproject.toml": "Retain both independently justified allow-list arrays; no thresholds or dependencies changed.",
+    "tests/test_scan_root_properties.py": "Retain incoming atomic partition/label helpers and the existing explicit skipped-accounting assertion."
+  },
+  "focused": {
+    "passed": 80,
+    "seconds": 18.63,
+    "snapshots": 1
+  },
+  "full_gates": {
+    "explicit_optional_native_skips": 810,
+    "ordered": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "passed": 4112,
+    "seconds": 130.42,
+    "snapshots": 13
+  },
+  "gated_tree": "fbad66a065068892d603515e143cfe933235b4b3",
+  "joined_runtime_before_gates": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "limits": [
+    "Source integration only. No installed wheel or native managed acceptance transfers from either parent.",
+    "M1 host-free/capability/observation implementation remains open; M2 managed native execution remains blocked by8171409621.",
+    "The inherited isolated unmanaged installed-Cargo lane is an independent reference, not the new managed route."
+  ],
+  "parents": [
+    "f78137936237801c8ea0a03efeccb2cafe65cdf5",
+    "ab4b1c6a390bf8a90544476252335eb63cc439a5"
+  ],
+  "property_inventory_count": 123,
+  "runtime": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "scope": "Existing root/coverage and baseline-property ancestry retained with incoming custody and installed qualification. Source integration unqualified until ordered gates; native acceptance blocked.",
+  "staged_tree_before_gates": "4749364e0ad0270d814e808956822830616020f9"
+}

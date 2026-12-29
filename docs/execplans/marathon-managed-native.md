@@ -20,7 +20,10 @@ not enable defaults, change guards or deploy a managed service.
 
 - [x] Inspect the current unmanaged port and pinned consumer harness/SDK.
 - [x] Commit planning checkpoint `109ef3b4` after documentation gates.
-- [ ] Challenge admission, teardown, command confinement and non-vacuity.
+- [x] Challenge admission, teardown, command confinement and non-vacuity;
+      response8171409621 permits M1 and keeps M2 blocked.
+- [x] Join the frozen installed-harness and existing root/coverage ancestry,
+      qualifying the exact source without transferring native receipts.
 - [ ] M1. Implement and qualify the host-free managed command boundary.
 - [ ] M2. Qualify the installed wheel using actual managed native Cargo.
 - [ ] Reconcile exact-head checks, assessments and formal review.
@@ -189,9 +192,10 @@ Use leased `evidence/managed-native-dec28` and renew before expiry. Keep source
 build output in its owning worktree. Preserve failed runs and exact command
 identities. Recover only owned fixture trees after scope retirement; expiry is
 not deletion permission. Push each planning/repair checkpoint with its marker;
-completed milestones run CI after the local gates. Target immediate predecessor
-PR #137 until it merges, then restack bottom-up. Do not rewrite original
-history.
+completed milestones run CI after the local gates. Historical target
+instruction, superseded by revision4: PR #137 was the predecessor. The reviewed
+one-time adoption targets PR #144, preserving both parent histories before
+bottom-up restacking. Do not rewrite original history.
 
 A successful M2 closes only this bounded command-route plan. Many-agent scale,
 queued native interleavings, detached cache work, later producer adoption,
@@ -653,3 +657,30 @@ native/companion receipt. Reconcile conflicts by responsibility, retain both
 parent histories and run the root/CLI, custody/guard and installed suites plus
 all ordered gates before committing the integration milestone. This is adoption
 of existing accepted work, not new root scope or cleaner policy.
+
+The no-commit adoption merges published planning head
+`f78137936237801c8ea0a03efeccb2cafe65cdf5` with frozen #144
+`ab4b1c6a390bf8a90544476252335eb63cc439a5`. Conflict resolution preserves both
+allow-list arrays, all five existing property rows absent from the incoming
+table, and the explicit root skipped-accounting assertion alongside the
+incoming atomic helpers. The exact automated property inventory now contains
+123functions. The staged runtime before gates is
+`05b0a4ef6abff49b833728ff6b93402a105cdc8f`; it is neither parent's runtime.
+Root/coverage, custody/guard and installed tests plus all gates must qualify
+it. The inherited isolated unmanaged installed-Cargo workflow remains a
+separate accepted reference lane; its results cannot qualify the new managed
+route or clear M2. No managed native command or capability probe has started.
+
+The one-time source adoption passes all eight ordered local gates at tree
+`fbad66a065068892d603515e143cfe933235b4b3`, runtime
+`05b0a4ef6abff49b833728ff6b93402a105cdc8f`. The 80focused
+root/CLI/custody/installed cases and one snapshot pass; the full suite
+passes4,112tests/810explicit optional/native skips/13snapshots in130.42seconds.
+The
+[durable source receipt](../design/managed-candidate-integration-2026-12-29.md)
+records conflicts, preserved property rows and both parents. PR137 remains an
+additional prerequisite alongside immediate basePR144; this is the same root
+history, not a competing implementation. M1 host-free/capability work remains
+open and M2 stays blocked. The synthetic profiling prototype supplies no native
+or real cgroup acceptance. Publish this validated integration milestone after
+renewed documentation gates; record the actual merge commit and new base/head.

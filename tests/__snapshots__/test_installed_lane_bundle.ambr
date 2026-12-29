@@ -1,0 +1,20 @@
+# serializer version: 1
+# name: test_curated_publication_status_is_stable[False]
+  dict({
+    'complete_local_packet': False,
+    'missing_or_excluded': list([
+      'native.xml',
+    ]),
+    'remote_readback': 'not established by publication',
+    'result_status': 'passed-local',
+  })
+# ---
+# name: test_curated_publication_status_is_stable[True]
+  dict({
+    'complete_local_packet': True,
+    'missing_or_excluded': list([
+    ]),
+    'remote_readback': 'not established by publication',
+    'result_status': 'passed-local',
+  })
+# ---

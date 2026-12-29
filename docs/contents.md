@@ -52,12 +52,31 @@ engineering references.
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
+- [Isolated installed Cargo qualification](developers-guide.md#isolated-installed-cargo-qualification)
+  explains the exact-candidate hosted lane and independent artefact
+  verification.
+- [Bounded current installed recovery](design/combined-bounded-installed-2026-12-28.md)
+  preserves the repaired command/report protocol and exact23-member native
+  readback.
+- [Earlier producer installed recovery](design/combined-current-producer-installed-2026-12-28.md)
+  binds the repaired hosted candidate, native provenance and downloaded
+  evidence.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
 - [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
   records the exact source/wheel pair, real scope loss and remaining gates.
 
+- [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
+- [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
+  records the repaired runtime, source observations and installed acceptance.
+
+- [Installed neutral boundaries](design/installed-neutral-boundaries-2026-12-28.md)
+  records dependency, actual failure-CLI and finite contract controls.
+
 ## Engineering practice
+
+- [Refreshed producer companion acceptance](design/current-producer-custody-2026-12-28.md)
+  records the checkout and installed-wheel custody witness and its limits.
 
 - [Complexity antipatterns and refactoring strategies](complexity-antipatterns-and-refactoring-strategies.md)
   explains cognitive complexity, the bumpy-road antipattern, and refactoring
@@ -68,3 +87,18 @@ engineering references.
 - [Scripting standards](scripting-standards.md) explains the preferred Python
   scripting stack, command execution patterns, and test expectations for helper
   scripts.
+
+The
+[current-producer combined matrix repeat](design/combined-current-producer-matrix-2026-12-28.md)
+records the source-only replay after the repaired producer carry.
+
+- [Installed qualification bounds controls](design/installed-qualification-bounds-2026-12-28.json)
+  and
+  [qualification phase controls](design/installed-qualification-phases-2026-12-28.json)
+  records the source-only protocol, capture and pinned pytest repair, with
+  actual child-process controls and eight restored faults. Native qualification
+  remains a separate exact-candidate receipt.
+
+- [Joined roots and custody source candidate](design/managed-candidate-integration-2026-12-29.md):
+  exact source-integration gates and the separate blocked managed-native
+  boundary.

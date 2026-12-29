@@ -1,0 +1,66 @@
+{
+  "bounded_confirmations": [
+    "default_table_contracts.entry_below_80 line 31 [required]",
+    "default_table_contracts.entry_from_80_below_95 line 44 [required]",
+    "default_table_contracts.entry_from_95 line 57 [required]",
+    "default_table_contracts.pressure_below_75 line 70 [required]",
+    "default_table_contracts.pressure_from_75_below_95 line 83 [required]",
+    "default_table_contracts.pressure_from_95 line 96 [required]",
+    "default_table_contracts.critical_from_90 line 109 [required]",
+    "default_table_contracts.critical_from_75_below_90 line 122 [required]",
+    "default_table_contracts.critical_below_75 line 135 [required]",
+    "pressure_contracts.initial_is_critical_at_watermark line 60 [required]",
+    "pressure_contracts.initial_is_not_critical_between line 73 [required]",
+    "pressure_contracts.initial_is_normal_below line 86 [required]",
+    "pressure_contracts.initial_is_not_normal_at_watermark line 99 [required]",
+    "pressure_contracts.entry_from_normal line 116 [required]",
+    "pressure_contracts.entry_from_pressure line 129 [required]",
+    "pressure_contracts.critical_is_held line 142 [required]",
+    "pressure_contracts.below_both_from_normal line 155 [required]",
+    "pressure_contracts.between_entries_from_normal line 168 [required]",
+    "pressure_contracts.below_entry_from_pressure line 181 [required]",
+    "pressure_contracts.critical_is_dropped line 194 [required]",
+    "pressure_contracts.normal_again_from_pressure line 207 [required]",
+    "pressure_contracts.below_exit_from_critical line 220 [required]",
+    "pressure_contracts.from_exit_up_from_critical line 233 [required]",
+    "pressure_contracts.cutoff_follows_mode line 245 [required]",
+    "pressure_contracts.watermark_follows_mode line 261 [required]",
+    "retention_contracts.eligibility_of_special_ages line 34 [required]",
+    "retention_contracts.eligibility_of_special_ages line 35 [required]",
+    "retention_contracts.eligibility_of_special_ages line 36 [required]",
+    "retention_contracts.recovery_needs_a_reading line 52 [required]",
+    "retention_contracts.older_than_the_cutoff line 70 [required]",
+    "retention_contracts.not_older_than_the_cutoff line 83 [required]",
+    "retention_contracts.endless_and_unordered_activity line 95 [required]",
+    "retention_contracts.endless_and_unordered_cutoffs line 111 [required]"
+  ],
+  "limits": [
+    "Source fixture qualification with injected activity, usage and mount evidence; not native Cargo or live SDK/group concurrency.",
+    "Publication controls use synthetic two-test child catalogues; they are not 29 extra product scenarios.",
+    "No worker RSS, contention, throughput, measured-byte recovery or scheduled-service qualification."
+  ],
+  "logs_sha256": {
+    "contracts.log": "fe55c721f1fac932f4b96fcbcd6f30f2185191e6106ff1e6a17685f84c39c452",
+    "matrix/controls.log": "abd6225c890833bbbc8c459255a2bbebb9df1816b9eb81bf5cf0be4ad559a58f",
+    "matrix/matrix.log": "7e52860df0d6eb207ecfc41befaa6fc37630d80b76c3a22d3eec1ff92a2910d2"
+  },
+  "matrix_cases": 158,
+  "matrix_receipt_sha256": "654ea0299b3f47e3ebddfc72491af1c44dc0d764fc8e90e8ae7a890375a7157f",
+  "publication_controls": 29,
+  "runtime_tree": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+  "schema": 1,
+  "source": "e119e85150c48274658e37f3e56693704ae64ac9",
+  "source_record": [
+    "e119e85150c48274658e37f3e56693704ae64ac9",
+    "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "aaf2b8e57559efa55908e443cd95ff8aa72d2ec8"
+  ],
+  "source_record_sha256": "1e4fbdcc64a12c1750e5f129554734c69f525b9897e22d7c6f51270a371bd7cf",
+  "teardown": {
+    "case_processes": "Both serial make commands returned after their bounded child sessions; no native or systemd worker was started.",
+    "owned_temp_root_removed": true,
+    "root_device": 74,
+    "root_inode": 8152560
+  },
+  "tests_tree": "aaf2b8e57559efa55908e443cd95ff8aa72d2ec8"
+}

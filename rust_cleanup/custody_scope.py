@@ -7,9 +7,14 @@ The injected environment isolates cgroup identity and population checks.
 import contextlib
 import errno
 import os
+import typing as typ
 
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 from rust_cleanup.custody_policy import ScopePopulation
+from rust_cleanup.custody_process import PROCESS
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 
 def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
@@ -82,7 +87,11 @@ def read_population(
     }[_populated(events, kernel)]
 
 
-def _wait_for_empty(events: int, kernel: CustodyEnvironment = KERNEL) -> None:
+def _wait_for_empty(
+    events: int,
+    kernel: CustodyEnvironment = KERNEL,
+    report: cabc.Callable[[str], None] = PROCESS.report,
+) -> None:
     """Retain custody on unknown observations and wait for verified emptiness.
 
     Unknown state is reported once per custody wait. Neither an unreadable
@@ -97,7 +106,7 @@ def _wait_for_empty(events: int, kernel: CustodyEnvironment = KERNEL) -> None:
                 if not has_reported_unknown:
                     # Diagnostic transport failure must not end custody.
                     with contextlib.suppress(OSError):
-                        kernel.report("scope-unknown")
+                        report("scope-unknown")
                     has_reported_unknown = True
             case ScopePopulation.POPULATED:
                 pass

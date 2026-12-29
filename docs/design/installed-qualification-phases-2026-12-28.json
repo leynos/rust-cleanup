@@ -1,0 +1,104 @@
+{
+  "scope": "Qualification-only clock injection and ordered stage extraction; no runtime change or new native receipt.",
+  "parent": "159d43f9",
+  "historical_qualified_head": "f0c52d820305b482003c877151e852f26fe02474",
+  "focused": {
+    "command": "pytest -q -n 0 tests/test_installed_lane_*.py tests/test_installed_capture.py tests/test_installed_native_commands.py tests/test_installed_native_provenance.py tests/test_installed_junit.py tests/test_installed_cargo_port.py",
+    "passed": 198,
+    "snapshots": 2
+  },
+  "controls": {
+    "controls": [
+      {
+        "control": "budget-clock",
+        "test": "tests/test_installed_lane_admission.py::test_native_budget_preserves_ten_minutes_for_finalization[0]",
+        "exit": 1,
+        "required_message": "setup exhausted the native qualification budget",
+        "source_sha256": "ef509bdc5182318f3de4157ad7f15e2df2d51ba65f862a1d662c41140eb41379",
+        "mutated_sha256": "38b9369cdc4b2169c89297e99bd3cce3394c55d106bce4c6b3a13bbcb1b1dcff",
+        "log_sha256": "58888de8a907aed638cd8e2ca0931e311c25f81609671e6d0e3fb24caae2a213"
+      },
+      {
+        "control": "lease-clock",
+        "test": "tests/test_installed_lane_run.py::test_evidence_lease_uses_the_injected_wall_clock",
+        "exit": 1,
+        "required_message": "lease ignored explicit time",
+        "source_sha256": "66a5fe290adaba78b5a1469e51de917cb1e7a478b05a159e8aba99aa941c5549",
+        "mutated_sha256": "9b832597b91e2d62b3b7df996219ecf35e79e4ac702219c6f4067afeac13d83f",
+        "log_sha256": "969b8642de421335fd4d7fa2d790d1177dd3e3b63a1f0c83725f73ebeac4b2a2"
+      },
+      {
+        "control": "retire-before-verify",
+        "test": "tests/test_installed_lane_run.py::test_changed_post_subject_cannot_reach_retirement_or_success",
+        "exit": 1,
+        "required_message": "changed subject was retired",
+        "source_sha256": "eb5baa066e5f07cf8604503920ee8fd4492f25b553b9eb056be26f6516fe9482",
+        "mutated_sha256": "f6f6d00488b92fec895c94b45ee21f24312d0f279294881610d155176af2dd15",
+        "log_sha256": "806e9497bc53cc04aaf33bd3df09682f626565c1e18be6a8e39b20a540b1ae39"
+      },
+      {
+        "control": "success-before-retire",
+        "test": "tests/test_installed_lane_run.py::test_failed_retirement_cannot_publish_success",
+        "exit": 1,
+        "required_message": "failed retirement published success",
+        "source_sha256": "eb5baa066e5f07cf8604503920ee8fd4492f25b553b9eb056be26f6516fe9482",
+        "mutated_sha256": "8fc82edc28c26af7a00cc945de805007fe36227bd8d08594c1a1fd2a6e20ecfe",
+        "log_sha256": "b42a17bf6f870b0e4c9ccf46130129b5f0f97b223a6b8f19d7ba7ee4a1cd8098"
+      },
+      {
+        "control": "dropped-result",
+        "test": "tests/test_installed_lane_run.py::test_dropped_actual_result_control_cannot_accept_its_input",
+        "exit": 1,
+        "required_message": "missing actual terminal was accepted",
+        "source_sha256": "bef0979f5ef8f16ae2f9cd6b0cab9dfe19456e9fbcb6fa8be5d27a5a4b7a0469",
+        "mutated_sha256": "1298d184d9a52e7b944bb072b46fe051473e2b4888cb4828acabfcf0b919e17e",
+        "log_sha256": "44b4d8749fe4dc0d5a5450c2210a35056f8fb7a557764bcb2a4beaa70dd6cef4"
+      }
+    ],
+    "native_commands": 0
+  },
+  "projection_equivalence": {
+    "comparisons": [
+      {
+        "run": 52392966493,
+        "result_sha256": "7decbf0966fde649633c89bad8a251cfedf03783e4d24b9bc3c38cb4a85a3c26",
+        "cases": 17,
+        "structurally_equal": true
+      },
+      {
+        "run": 52396483772,
+        "result_sha256": "31e85eaf23d3110bdfedcfee52b13353b00847e6297f56f5933d8d0ed40dca80",
+        "cases": 17,
+        "structurally_equal": true
+      }
+    ],
+    "native_commands": 0,
+    "scope": "Pure projection equality against two independently verified actual packets, not exhaustive diffbehavior."
+  },
+  "controller_sha256": "cf5595683b8da86a217022b59ada4990bd5d52309906e152512a58024b0cd045",
+  "evidence_sha256": {
+    "m1t-restored-focused2.log": "2c92a9509800c645251e7e69b4e07898e9f128ad9b171bb7df247c07cabae988",
+    "m1t-mutations.json": "298f6cd1cb0d56a33989d8126c22818ac133c82b91642e91ce1e0bd94ff04aaf",
+    "m1t-projection-equivalence.json": "251ed4cdc9fde9d1806ea54b16de935eac9b5ffe020f636949f9d9147b36b79a"
+  },
+  "limits": [
+    "No exhaustive diffbehavior result.",
+    "Five named source faults failed their intended regression, then exact bytes were restored.",
+    "First mutant round exposed an incomplete mock digest in the new retirement-order test; that round was excluded and retained.",
+    "Fresh hosted native readback and current assessments are still required for this refactor."
+  ],
+  "gates": {
+    "tree": "c05021e0df30b332e953a993a569ea814774dfe0",
+    "status": [
+      "fmt 0",
+      "check-fmt 0",
+      "typecheck 0",
+      "lint 0",
+      "test 0",
+      "audit 0",
+      "markdownlint 0",
+      "nixie 0"
+    ],
+    "test_log_sha256": "7f0d237a889305b88ef8529dc07305884e3c99b10c673a91fbe284b74a0a751c"
+  }
+}

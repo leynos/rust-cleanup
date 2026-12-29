@@ -1,4 +1,13 @@
-"""Opt-in serial unmanaged command boundary for installed recovery witnesses."""
+"""Provide the opt-in serial unmanaged Cargo boundary for installed witnesses.
+
+Admission rejects managed wrappers, inherited Cargo configuration and unsupported
+selection before resolving already provisioned toolchains. The bounded command
+adapter records real Cargo, rustc and rustdoc identity and invokes
+installed_native_provenance for the observed layout. installed_support supplies
+owned cases, installed_wheel supplies checked execution, and installed_native_versions
+pins the certified Cargo revisions. This adapter supplies no managed admission
+or concurrency qualification.
+"""
 
 import hashlib
 import os
@@ -9,20 +18,14 @@ import typing as typ
 from pathlib import Path
 
 import cargo_witness_support as witness
+import installed_native_provenance as provenance
 from cargo_witness_profile import waits_for_a_profile
+from installed_native_versions import REVISIONS
 from installed_wheel import checked, require
 from test_installed_files import note
 
 if typ.TYPE_CHECKING:
     from installed_support import Case
-
-REVISIONS = {
-    "1.96.0": "30a34c682",
-    "1.97.1": "c980f4866",
-    "1.98.1": "797e8a9bc",
-    "1.99.1": "5f94df478",
-    "1.100.1": "3acc79c0c",
-}
 
 
 def digest(path: Path) -> str:
@@ -122,7 +125,7 @@ def resolve(case: Case, version: str) -> witness.Toolchain:
     """
     admission(case)
     assert version in REVISIONS, version
-    tool = witness.require(version)
+    tool = _installed(case, version)
     for name in ("cargo", "rustc", "rustdoc"):
         path = tool.cargo.with_name(name)
         assert path.resolve(strict=True) == path, path
@@ -136,9 +139,63 @@ def resolve(case: Case, version: str) -> witness.Toolchain:
         if name == "cargo":
             assert fields["commit-hash"].startswith(REVISIONS[version]), fields
         note(program=name, version=text.strip(), digest=digest(path))
-    lib = tool.cargo.parent.parent / "lib/rustlib" / tool.host / "lib"
-    assert any(lib.glob("libstd-*.rlib")), lib
+    _provenance(case, tool)
     return tool
+
+
+def _installed(case: Case, version: str) -> witness.Toolchain:
+    """Resolve only provisioned tools through finite output captures.
+
+    Returns
+    -------
+    Toolchain
+        The existing witness value, without automatic installation.
+    """
+    rustup = shutil.which("rustup")
+    require(rustup is not None, "installed Rustup is unavailable")
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key in {"PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "LANG"}
+    } | {"RUSTUP_AUTO_INSTALL": "0"}
+    located = checked(
+        case.check(), environment, str(rustup), "which", "--toolchain", version, "cargo"
+    )
+    cargo_path = Path((located.stdout or "").strip())
+    require(cargo_path.is_absolute(), "toolchain path is not absolute")
+    rustc = cargo_path.with_name("rustc")
+    observed = checked(case.check(), environment, str(rustc), "-vV").stdout or ""
+    hosts = [
+        line.removeprefix("host: ")
+        for line in observed.splitlines()
+        if line.startswith("host: ")
+    ]
+    require(
+        len(hosts) == 1 and re.fullmatch(r"[a-zA-Z0-9_.-]+", hosts[0]),
+        "unknown toolchain host",
+    )
+    return witness.Toolchain(version, cargo_path, rustc, hosts[0])
+
+
+def _provenance(case: Case, tool: witness.Toolchain) -> None:
+    """Retain actual Rustup, standard-library and mount evidence after admission."""
+    rustup = Path(shutil.which("rustup") or "/unavailable/rustup").resolve(strict=True)
+    version = _run(
+        case,
+        (str(rustup), "--version"),
+        _environment(case, tool) | {"RUSTUP_AUTO_INSTALL": "0"},
+    )
+    note(
+        native_provenance={
+            "rustup": {
+                "path": str(rustup),
+                "version": version.strip(),
+                "sha256": digest(rustup),
+            },
+            "toolchain": provenance.toolchain_files(tool, digest),
+            "mount": provenance.mount(case.root, case.mount_id),
+        }
+    )
 
 
 def cargo(case: Case, tool: witness.Toolchain, arguments: tuple[str, ...]) -> str:
