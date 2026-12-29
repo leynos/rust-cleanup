@@ -1,7 +1,8 @@
 """Read-only preflight decisions before any marker reporting or lease acquisition.
 
-The launcher owns reporting. This query identifies marker aliases before any
-refusal could write into a lease, then applies custody compatibility policy.
+The launcher checks for marker aliases and owns reporting. This query maps
+the caller's collision result to a refusal before applying custody compatibility
+policy.
 """
 
 import enum
