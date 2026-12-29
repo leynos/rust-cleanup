@@ -33,11 +33,12 @@ def _no_creation_observer_leak() -> cabc.Generator[None]:
     None
         While the case owns its observer changes.
     """
-    baseline = current_context().observe_hooks
+    baseline = (current_context().observe_hooks, current_context().before_hooks)
     yield
-    assert current_context().observe_hooks == baseline, (
-        "creation observer context leaked"
-    )
+    assert (
+        current_context().observe_hooks,
+        current_context().before_hooks,
+    ) == baseline, "creation observer context leaked"
 
 
 @pytest.mark.parametrize("failed", [False, True], ids=["sample", "observer-error"])
@@ -141,8 +142,20 @@ def test_real_no_output_observer_never_constructs_a_stream_consumer(
     observation = {}
     result = diagnostic.creation(command, ExecutionContext(cwd=tmp_path), observation)
     assert result.exit_code == 0, "actual discarded command failed"
-    assert observation == {"status": 0}, (
-        "successful commands retained diagnostic extras"
+    assert observation["status"] == 0, "actual discarded command status was lost"
+    assert set(observation) == {"status", "preconditions"}, (
+        "successful evidence retained diagnostics"
+    )
+    conditions = observation["preconditions"]
+    assert set(conditions) == {"version", "loop", "watcher"}, (
+        "watcher evidence has unknown fields"
+    )
+    assert conditions["version"] == 1, "unknown watcher evidence version"
+    assert conditions["loop"] == "asyncio.unix_events._UnixSelectorEventLoop", (
+        "uncertified loop"
+    )
+    assert conditions["watcher"] == "asyncio.unix_events._PidfdChildWatcher", (
+        "uncertified watcher"
     )
     assert [event["phase"] for event in collector.events] == [
         "plan",
@@ -348,3 +361,35 @@ def test_immediate_exit_either_binds_original_child_or_refuses_unknown_identity(
         )
         assert not collector.failures, "failed diagnostics qualified"
     assert collector.descriptor is None, "fast exit leaked its observation handle"
+
+
+def test_uncertified_actual_loop_watcher_refuses_before_spawn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The selected running loop must not silently fall back to threaded waiting."""
+    import importlib
+
+    factory = checked_run.asyncio.new_event_loop
+
+    def unknown_loop() -> checked_run.asyncio.AbstractEventLoop:
+        """Return a real loop with a deliberately uncertified watcher.
+
+        Returns
+        -------
+        AbstractEventLoop
+            The real selector loop, without permission to spawn this command.
+        """
+        loop = factory()
+        monkeypatch.setattr(loop, "_watcher", types.SimpleNamespace(close=lambda: None))
+        return loop
+
+    spawn = mock.AsyncMock(side_effect=AssertionError("uncertified spawn reached"))
+    monkeypatch.setattr(checked_run.asyncio, "new_event_loop", unknown_loop)
+    monkeypatch.setattr(
+        importlib.import_module("cuprum.sh"), "_spawn_subprocess", spawn
+    )
+    with pytest.raises(ValueError, match="uncertified creation child watcher"):
+        diagnostic.creation(
+            python_command()("-I", "-c", "pass"), ExecutionContext(cwd=tmp_path), {}
+        )
+    spawn.assert_not_awaited()

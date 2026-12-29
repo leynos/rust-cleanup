@@ -16,6 +16,7 @@ import stat
 import typing as typ
 from pathlib import Path
 
+import managed_capability_precreation as precreation
 from installed_contract import require
 from installed_lane_results import small
 
@@ -81,6 +82,14 @@ def _account(commands: Commands) -> dict:
     _new_account(commands.name, account, existing)
     _new_group(commands.name, account, groups)
     home = _home(account)
+    copied = precreation.marker(Path(account.pw_dir), account.pw_uid, account.pw_gid)
+    require(
+        all(copied["directory"][key] == value for key, value in home.items()),
+        "changed copied home identity",
+    )
+    home["skeleton"] = copied
+    require(commands.source_binding is not None, "missing fixture source binding")
+    precreation.recheck(commands.root, typ.cast("dict", commands.source_binding))
     commands.uid = account.pw_uid
     return {
         "name": account.pw_name,
@@ -149,13 +158,8 @@ def _home(account: pwd.struct_passwd) -> dict:
         and not stat.S_IMODE(info.st_mode) & 0o022,
         "unexpected private home identity",
     )
-    return {
-        "device": info.st_dev,
-        "inode": info.st_ino,
-        "uid": info.st_uid,
-        "gid": info.st_gid,
-        "mode": stat.S_IMODE(info.st_mode),
-    }
+    observed = precreation.stat_record(info)
+    return {key: observed[key] for key in ("device", "inode", "uid", "gid", "mode")}
 
 
 def _poll(pidfd: int, milliseconds: int = 0, *, evidence: dict | None = None) -> bool:

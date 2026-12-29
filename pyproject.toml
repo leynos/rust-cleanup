@@ -931,3 +931,7 @@ reason = "Nose 0.20.0 matches only the scalar require guards in _mount_record an
 [[tool.duplication_gate.allow]]
 members = ["tests/managed_creation_diagnostic.py", "tests/managed_creation_diagnostic.py"]
 reason = "Only the two-line inactive return guard repeats at the event and pre-timeout callback boundaries. Their exception and evidence semantics differ; both must refuse late callbacks next to their own code. A shared guard wrapper would add callback machinery around a scalar state check. Nose reports unnamed fragments, so function-qualified keys cannot match; this exact file is the narrow supported scope. Independent late-event and late-deadline controls detect omission of either guard. Scope: docs/design/capability-command-containment.md."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/checked_run.py", "tests/managed_capability.py"]
+reason = "Only TYPE_CHECKING imports of the shared Cuprum command interfaces match. The general deadline helper and hosted fixture composition own separate execution boundaries; a forwarding import module would add coupling without sharing behaviour. These top-level unnamed fragments have no function selector, so this exact pair is the narrow supported scope. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

@@ -109,12 +109,18 @@ def test_recovery_attempts_every_action_after_command_errors() -> None:
     selected.linger = mock.Mock(side_effect=ValueError("linger unavailable"))
     receipt = {"service_start_attempted": True}
     lifetime._recover(selected, receipt)
-    selected.unit.assert_called_once_with("stop")
+    assert selected.unit.call_args_list == [
+        mock.call("stop"),
+        mock.call("stop-slice"),
+    ], "recovery omitted the owned service or slice"
     selected.manager.assert_called_once_with("stop")
     selected.linger.assert_called_once_with(enabled=False)
-    assert receipt["recovery"] == ["RuntimeError", "OSError", "ValueError"], (
-        "recovery omitted an action"
-    )
+    assert receipt["recovery"] == [
+        "RuntimeError",
+        "RuntimeError",
+        "OSError",
+        "ValueError",
+    ], "recovery omitted an action"
 
 
 def test_replaced_directory_is_preserved_as_unknown(tmp_path: Path) -> None:
@@ -310,7 +316,7 @@ def test_each_uncertain_lifecycle_stage_recovers_without_success(
     assert rig.events[-2:] == ["manager-stop", "disable"], (
         "recovery omitted owned actions"
     )
-    assert len(receipt["recovery"]) in {2, 3}, "recovery did not retain its outcomes"
+    assert len(receipt["recovery"]) in {2, 4}, "recovery did not retain its outcomes"
 
 
 def test_positive_lifecycle_reaches_verified_retirement(

@@ -5,6 +5,7 @@ never treats a command deadline as retirement and never adopts an account
 after uncertain creation. It owns no native admission or production service.
 """
 
+import asyncio
 import contextlib
 import dataclasses
 import typing as typ
@@ -105,7 +106,7 @@ def _retire(commands: Commands, receipt: dict, held: Held) -> None:
 def _recover(commands: Commands, receipt: dict) -> None:
     """Attempt every still-owned stop without converting failure to qualification."""
     actions = (
-        [lambda: commands.unit("stop")]
+        [lambda: commands.unit("stop"), lambda: commands.unit("stop-slice")]
         if receipt.get("service_start_attempted")
         else []
     )
@@ -114,12 +115,19 @@ def _recover(commands: Commands, receipt: dict) -> None:
         lambda: commands.linger(enabled=False),
     ]
     receipt["recovery"] = []
+    interrupted: BaseException | None = None
     for action in actions:
         try:
             action()
             receipt["recovery"].append("command-returned")
+        except (KeyboardInterrupt, asyncio.CancelledError) as error:
+            receipt["recovery"].append(type(error).__name__)
+            if interrupted is None:
+                interrupted = error
         except (OSError, ValueError, RuntimeError) as error:
             receipt["recovery"].append(type(error).__name__)
+    if interrupted is not None:
+        raise interrupted
 
 
 def execute(commands: Commands, receipt: dict) -> None:

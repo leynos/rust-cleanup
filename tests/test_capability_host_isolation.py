@@ -176,6 +176,15 @@ def _synthetic_driver(
         encoding="ascii",
     )
 
+    for name in ("source", "audit", "controller"):
+        monkeypatch.setattr(
+            capability.precreation,
+            name,
+            lambda *_args, _name=name, **_kwargs: (
+                _assert_pregrant(selected, fault, "fixture-" + _name)
+                or {"synthetic_precreation": _name}
+            ),
+        )
     monkeypatch.setattr(capability.packet, "result", mock.Mock())
     return context, selected, trapped
 
@@ -206,6 +215,9 @@ def _assert_pregrant(selected: Commands, fault: str | None, stage: str) -> None:
         "home-budget",
         "controller",
         "lifecycle",
+        "fixture-source",
+        "fixture-audit",
+        "fixture-controller",
     ],
 )
 def test_driver_grants_only_after_prechecks_and_revokes_after_every_outcome(
@@ -264,7 +276,7 @@ def test_driver_grants_only_after_prechecks_and_revokes_after_every_outcome(
         KeyboardInterrupt
             When this row simulates an interrupted owned recovery.
         """
-        assert commands.execution is trapped, "admitted lifecycle had no explicit port"
+        assert callable(commands.execution), "admitted lifecycle had no explicit port"
         if fault == "lifecycle":
             raise KeyboardInterrupt
 

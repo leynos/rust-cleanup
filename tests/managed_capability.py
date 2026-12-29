@@ -17,6 +17,7 @@ import installed_wheel as wheel
 import managed_capability_identity as hosting_identity
 import managed_capability_lifetime as lifetime
 import managed_capability_packet as packet
+import managed_capability_precreation as precreation
 from installed_contract import require
 from installed_lane_output import RECEIPT_LIMIT, record
 from installed_lane_results import small
@@ -25,6 +26,8 @@ from managed_capability_commands import Commands, bounded_execution
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+
+    from cuprum import CommandResult, ExecutionContext, SafeCmd
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -53,7 +56,7 @@ def execute(
         ROOT, context["hosting"]["run_id"], context["hosting"]["attempt"]
     )
     receipt = {
-        "version": 2,
+        "version": 3,
         "mode": "capability",
         "context": context,
         "status": "failed",
@@ -76,7 +79,9 @@ def execute(
         receipt["controller_cgroup"] = small(Path("/proc/self/cgroup"), 65536).decode(
             "ascii"
         )
-        commands.execution = bounded_execution
+        fixture = _prepare_fixture(receipt, source)
+        commands.source_binding = fixture["source"]
+        commands.execution = _admitted_execution(commands, fixture)
         try:
             lifetime.execute(commands, receipt)
         finally:
@@ -93,6 +98,67 @@ def execute(
     finally:
         record(task / "capability-result.json", receipt)
     return task
+
+
+def _prepare_fixture(receipt: dict, source: str) -> dict:
+    """Retain bounded source/image observations even when admission fails.
+
+    Returns
+    -------
+    dict
+        Only fully checked source, image and initial controller facts.
+    """
+    fixture = {
+        "source": precreation.source(ROOT, source),
+        "audit": {},
+        "controller_checks": [],
+    }
+    receipt["fixture"] = fixture
+    precreation.audit(ROOT, observation=fixture["audit"])
+    _controller_check(fixture)
+    return fixture
+
+
+def _controller_check(fixture: dict) -> None:
+    """Retain a bounded failed controller observation before refusing its grant."""
+    checks = fixture["controller_checks"]
+    require(
+        len(checks) < hosting_identity.CONTROLLER_CHECK_COUNT,
+        "fixture controller observation overflow",
+    )
+    observed: dict = {}
+    checks.append(observed)
+    precreation.controller(observation=observed)
+
+
+def _admitted_execution(
+    commands: Commands, fixture: dict
+) -> cabc.Callable[[SafeCmd, ExecutionContext, str, dict], CommandResult]:
+    """Recheck the bound source and controller immediately before creation.
+
+    Returns
+    -------
+    Callable
+        This admitted fixture's execution port; for example, source substitution
+        fails before the bounded privileged command dispatcher is reached.
+    """
+
+    def execute(
+        command: SafeCmd, context: ExecutionContext, mode: str, observation: dict
+    ) -> CommandResult:
+        """Dispatch only after the creation-specific fresh observations.
+
+        Returns
+        -------
+        CommandResult
+            The existing bounded command result, without changing its policy.
+        """
+        if mode == "creation":
+            precreation.recheck(commands.root, fixture["source"])
+            _controller_check(fixture)
+        return bounded_execution(command, context, mode, observation)
+
+    return execute
 
 
 def publish(

@@ -15,6 +15,7 @@ from cuprum import ExecutionContext, sh
 from installed_capture import CATALOGUE, ENV, captured, require_bounded_observers
 from installed_contract import require
 from installed_wheel import SYSTEM
+from managed_capability_precreation import SKELETON
 from managed_creation_diagnostic import creation
 
 if typ.TYPE_CHECKING:
@@ -41,6 +42,7 @@ class Commands:
     execution: (
         cabc.Callable[[SafeCmd, ExecutionContext, str, dict], CommandResult] | None
     ) = None
+    source_binding: dict | None = None
 
     def __post_init__(self) -> None:
         """Refuse malformed identities before deriving any account argument."""
@@ -125,6 +127,10 @@ class Commands:
             "--",
             "/usr/sbin/useradd",
             "--create-home",
+            "--skel",
+            str(self.root / SKELETON),
+            "--home-dir",
+            f"/home/{self.name}",
             "--user-group",
             "--shell",
             "/usr/sbin/nologin",

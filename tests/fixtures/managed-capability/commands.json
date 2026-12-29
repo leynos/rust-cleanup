@@ -1,10 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
   "commands": [
     [
       "--",
       "/usr/sbin/useradd",
       "--create-home",
+      "--skel",
+      "{skeleton}",
+      "--home-dir",
+      "/home/{name}",
       "--user-group",
       "--shell",
       "/usr/sbin/nologin",

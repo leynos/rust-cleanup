@@ -74,7 +74,8 @@ def published(
     assert packet.publish(task), "positive synthetic packet failed publication"
     return (
         task / "capability-publish",
-        context | {"runtime": "d" * 40},
+        context
+        | {"runtime": "d" * 40, "checkout": result["fixture"]["source"]["checkout"]},
         metadata,
         base64.b64decode(metadata["workflow"]["content"]),
     )
@@ -157,14 +158,26 @@ def test_actual_job_steps_enforce_capability_only(
         packet.verify(directory, expected, metadata, workflow)
 
 
-def test_rehashed_withheld_retirement_still_refuses(
-    published: tuple[Path, dict, dict, bytes],
+@pytest.mark.parametrize(
+    ("fault", "reason"),
+    [
+        ("retirement", "pidfd did not retire"),
+        ("diagnostic", "unknown capability command output fields"),
+        ("skeleton-command", "unexpected capability command"),
+        ("missing-marker", "missing copied fixture marker"),
+        ("checkout", "independently pinned capability checkout"),
+        ("watcher", "unknown creation child watcher"),
+        ("hooks", "unknown account-creation hooks"),
+    ],
+)
+def test_rehashed_defective_observation_still_refuses(
+    published: tuple[Path, dict, dict, bytes], fault: str, reason: str
 ) -> None:
-    """A valid checksum cannot make an absent original-process exit into proof."""
+    """A valid checksum cannot turn absent retirement or diagnostics into proof."""
     directory, context, metadata, workflow = published
     path = directory / "capability-result.json"
     value = json.loads(path.read_text(encoding="utf-8"))
-    value["service"]["pidfd_checks"][1]["events"] = []
+    _corrupt_capability_observation(value, fault)
     original_size = path.stat().st_size
     path.write_text(json.dumps(value))
     digest_path = directory / "manifest.json"
@@ -176,7 +189,7 @@ def test_rehashed_withheld_retirement_still_refuses(
     }
     digest["total_bytes"] += len(payload) - original_size
     digest_path.write_text(json.dumps(digest))
-    with pytest.raises(ValueError, match="pidfd did not retire"):
+    with pytest.raises(ValueError, match=reason):
         packet.verify(directory, context, metadata, workflow)
 
 
@@ -196,3 +209,48 @@ def test_missing_input_publishes_failure_without_inventing_result(
     assert not (task / "capability-result.json").exists(), (
         "publisher manufactured a result"
     )
+
+
+def _corrupt_capability_observation(value: dict, fault: str) -> None:
+    """Apply one named wire fault without changing the publisher or its hashes."""
+    changes = {
+        "retirement": (("service", "pidfd_checks", 1, "events"), []),
+        "diagnostic": (
+            ("commands", 0, "diagnostic"),
+            {"version": 1, "binding": "unknown"},
+        ),
+        "missing-marker": (("account", "home_identity", "skeleton"), None),
+        "watcher": (("commands", 0, "preconditions", "watcher"), "threaded"),
+        "hooks": (
+            ("fixture", "audit", "hooks", "/etc/shadow-maint/useradd-pre.d"),
+            "unexpected",
+        ),
+    }
+    if fault in changes:
+        fields, replacement = changes[fault]
+        change_field(value, fields, replacement)
+    else:
+        first = value["commands"][0]["argv"]
+        index = first.index("--skel") + 1
+        if fault == "checkout":
+            bound = value["fixture"]["source"]
+            bound["checkout"] += "/foreign"
+            bound["skeleton"] = (
+                bound["checkout"] + "/tests/fixtures/managed-capability/home-skeleton"
+            )
+            first[index] = bound["skeleton"]
+        else:
+            first[index] = "/foreign-skeleton"
+
+
+def test_independent_checkout_pin_is_required(
+    published: tuple[Path, dict, dict, bytes],
+) -> None:
+    """The verifier cannot learn its independent checkout pin from the packet."""
+    directory, expected, metadata, workflow = published
+    missing = expected.copy()
+    missing.pop("checkout")
+    with pytest.raises(
+        ValueError, match="missing independently pinned capability checkout"
+    ):
+        packet.verify(directory, missing, metadata, workflow)

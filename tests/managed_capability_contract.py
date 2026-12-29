@@ -1,4 +1,4 @@
-"""Recheck version-two capability observations against their closed contract.
+"""Recheck version-three capability observations against their closed contract.
 
 These qualification-only predicates join command, process and held-scope
 observations. They start no command and make no universal race-freedom claim.
@@ -11,6 +11,7 @@ import re
 import select
 from pathlib import Path
 
+import managed_capability_identity as identity
 from installed_contract import require
 from installed_lane_results import small
 from managed_capability_budget import require_budget
@@ -36,12 +37,16 @@ RESULT_FIELDS = {
     "scopes",
     "retirement",
     "service_start_attempted",
+    "fixture",
 }
 
 
 def result(value: dict, context: dict) -> None:
     """Reject summaries contradicted by raw evidence, such as a live final scope."""
     _header(value, context)
+    identity.fixture_record(
+        value["fixture"], value["controller_uid"], context["source"]
+    )
     name, prefix = _account_identity(value, context)
     _process(value["manager"], value["account"]["uid"], prefix)
     _process(
@@ -64,7 +69,7 @@ def _header(value: dict, context: dict) -> None:
     require(type(value["version"]) is int, "unsuccessful capability result")
     require(
         (value["version"], value["status"], value["mode"], value["context"])
-        == (2, "passed-local", "capability", context),
+        == (3, "passed-local", "capability", context),
         "unsuccessful capability result",
     )
     require(
@@ -127,6 +132,15 @@ def _home_identity(account: dict) -> None:
         home["inode"] > 0 and home["device"] >= 0, "different private home identity"
     )
     require(not home["mode"] & 0o022, "different private home identity")
+    require(isinstance(home.get("skeleton"), dict), "missing copied fixture marker")
+    identity.marker_record(home["skeleton"], account["uid"], account["gid"])
+    require(
+        all(
+            home["skeleton"]["directory"][key] == home[key]
+            for key in ("device", "inode", "uid", "gid", "mode")
+        ),
+        "different copied home identity",
+    )
 
 
 def _completed(value: dict) -> None:
@@ -168,7 +182,9 @@ def _command_observations(value: dict, name: str) -> None:
         all(item["argv"][:6] == prefix for item in commands),
         "unclean capability command",
     )
-    _commands(commands, name, value["account"]["uid"])
+    _commands(
+        commands, name, value["account"]["uid"], value["fixture"]["source"]["skeleton"]
+    )
     _output_policies(commands)
     actual = tuple(properties(commands[index]["stdout"]) for index in (3, 5, 6))
     require(
@@ -190,16 +206,22 @@ def _command_observations(value: dict, name: str) -> None:
 def _output_policies(commands: list[dict]) -> None:
     """Require raw inspection evidence and explicitly unavailable discarded output."""
     for index, command in enumerate(commands):
+        expected = {"argv", "status", "output", "stdout", "stderr"}
+        if index == 0:
+            expected.add("preconditions")
+            identity.watcher_record(command["preconditions"])
         require(
-            set(command) == {"argv", "status", "output", "stdout", "stderr"},
+            set(command) == expected,
             "unknown capability command output fields",
         )
         if index in {3, 5, 6, 11}:
             require(
-                command["output"] == "captured"
-                and isinstance(command["stdout"], str)
-                and isinstance(command["stderr"], str)
-                and len(command["stdout"].encode()) <= 16 * 1024
+                (command["output"], type(command["stdout"]), type(command["stderr"]))
+                == ("captured", str, str),
+                "missing bounded capability inspection output",
+            )
+            require(
+                len(command["stdout"].encode()) <= 16 * 1024
                 and len(command["stderr"].encode()) <= 4 * 1024,
                 "missing bounded capability inspection output",
             )
@@ -211,16 +233,19 @@ def _output_policies(commands: list[dict]) -> None:
             )
 
 
-def _commands(commands: list[dict], name: str, uid: int) -> None:
-    """Admit only the committed version-one harmless command vectors in order."""
+def _commands(commands: list[dict], name: str, uid: int, skeleton: str) -> None:
+    """Admit only the committed version-two harmless command vectors in order."""
     contract = json.loads(
         small(
             Path(__file__).parent / "fixtures/managed-capability/commands.json", 65536
         )
     )
-    require(contract["version"] == 1, "unknown capability command contract")
+    require(
+        contract["version"] == identity.COMMAND_VERSION,
+        "unknown capability command contract",
+    )
     expected = [
-        [word.format(name=name, uid=uid) for word in words]
+        [word.format(name=name, uid=uid, skeleton=skeleton) for word in words]
         for words in contract["commands"]
     ]
     require(

@@ -1171,3 +1171,19 @@ the intended member/kind/permission/attribute refusal, not any exception.
 Twenty-six such controls then passed; the added image-audit cases bring that
 module to thirty-one. Full focused integration reports 200 passing tests. Full
 source gates and physical acceptance remain pending.
+
+### M1a.5 qualified import and fixture reuse
+
+The full clone gate found one real repeated stat projection, one existing
+owned-marker fault helper and a type-only import block. Source/home observation
+now shares its qualification-only stat projection while preserving the existing
+five home fields. New tests reuse the existing owned-marker replacement helper;
+no second implementation or root fixture action is added. After the functional
+checkpoint, extract that helper from its current test module into the existing
+fault-support module in a separate atomic refactor, preserving all callers.
+
+Only the exact checked_run/managed_capability TYPE_CHECKING import pair
+receives an import-only exception. Its unnamed top-level fragments cannot use
+function selectors. No runtime clone, global threshold or new fixture execution
+route is waived. The existing import-facade follow-up remains in force. Re-run
+all source gates and final mutation controls after these clarity changes.

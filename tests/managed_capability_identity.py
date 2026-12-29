@@ -1,15 +1,22 @@
-"""Join the selected capability attempt to actual hosted workflow metadata.
+"""Join hosted provenance and closed fixture identities without starting work.
 
-The credentialed workflow step fetches public records before clean fixture
-commands. Independent acceptance fetches them again; environment flags alone
-never authenticate a VM. These helpers own only the fixed capability lane.
+The credentialed workflow fetches public metadata before fixture commands;
+independent acceptance fetches it again. Pure source, marker, controller and
+watcher checks share this lane's fixed contract. OS observations belong in the
+pre-creation helper; these predicates grant no execution or retirement.
 """
 
 import base64
 import hashlib
 import re
+import stat
+from pathlib import PurePosixPath
 
 from installed_contract import require
+
+CONTROLLER_CHECK_COUNT = 2
+COMMAND_VERSION = 2
+CONFIG_LIMIT = 65536
 
 REPOSITORY = "leynos/rust-cleanup"
 LABEL = "qualification:capability-only"
@@ -163,3 +170,220 @@ def _job(source: str, hosting: dict, jobs: dict) -> dict:
     )
     require(type(job["id"]) is int and job["id"] > 0, "unsupported capability runner")
     return {"job": job["id"], "runner": job["runner_name"], "mode": "capability"}
+
+
+SKELETON = PurePosixPath("tests/fixtures/managed-capability/home-skeleton")
+
+MARKER = ".rust-cleanup-capability"
+
+CONTENT = b"rust-cleanup capability skeleton 1\n"
+
+PACKAGE = r"1:4\.13\+dfsg1-4ubuntu3(?:\.[0-9]+)?"
+
+HOOKS = ("/etc/shadow-maint/useradd-pre.d", "/etc/shadow-maint/useradd-post.d")
+
+STAT_FIELDS = {
+    "device",
+    "inode",
+    "uid",
+    "gid",
+    "mode",
+    "kind",
+    "links",
+    "size",
+    "ctime_ns",
+    "mtime_ns",
+}
+
+
+def marker_identity(info: dict, uid: int, gid: int | None) -> None:
+    """Refuse links, foreign owners, unsafe modes and oversized marker files."""
+    require(
+        all(type(info[key]) is int for key in STAT_FIELDS),
+        "noninteger fixture marker identity",
+    )
+    require(
+        (
+            info["kind"],
+            info["uid"],
+            info["links"],
+            info["size"],
+            info["mode"] in {0o444, 0o644},
+        )
+        == (stat.S_IFREG, uid, 1, len(CONTENT), True),
+        "unsafe fixture marker identity",
+    )
+    require(
+        info["device"] >= 0 and info["inode"] > 0, "invalid fixture marker identity"
+    )
+    require(gid is None or info["gid"] == gid, "different fixture marker group")
+
+
+def controller_record(observed: dict) -> None:
+    """Refuse competing threads, children, reapers or unavailable observations."""
+    require(
+        set(observed) == {"pid", "python_threads", "tasks", "children", "sigchld"},
+        "unknown controller fields",
+    )
+    require(
+        tuple(type(observed[key]) for key in ("pid", "python_threads", "sigchld"))
+        == (int, int, int),
+        "noninteger fixture controller evidence",
+    )
+    require(observed["pid"] > 0, "invalid fixture controller PID")
+    require(
+        all(type(item) is int for item in observed["tasks"]),
+        "noninteger native task identity",
+    )
+    require(
+        (
+            observed["python_threads"],
+            observed["tasks"],
+            observed["children"],
+            observed["sigchld"],
+        )
+        == (1, [observed["pid"]], [], 0),
+        "uncertified standalone fixture controller",
+    )
+
+
+def marker_record(value: dict, uid: int, gid: int | None = None) -> None:
+    """Recheck recorded marker facts independently of a successful command exit."""
+    directory, item = value["directory"], value["marker"]
+    require(
+        (set(value), set(directory), set(item))
+        == (
+            {"directory", "members", "marker", "attributes"},
+            STAT_FIELDS,
+            STAT_FIELDS | {"name", "sha256"},
+        ),
+        "unknown fixture marker fields",
+    )
+    require(
+        all(type(directory[key]) is int for key in STAT_FIELDS),
+        "noninteger directory evidence",
+    )
+    marker_identity(item, uid, gid)
+    require(
+        directory["device"] >= 0 and directory["inode"] > 0,
+        "invalid fixture directory identity",
+    )
+    require(item["device"] == directory["device"], "foreign-device marker evidence")
+    require(
+        (
+            directory["kind"],
+            directory["uid"],
+            directory["mode"] & 0o022,
+            value["members"],
+            value["attributes"],
+            item["name"],
+            item["sha256"],
+        )
+        == (
+            stat.S_IFDIR,
+            uid,
+            0,
+            [MARKER],
+            "absent",
+            MARKER,
+            hashlib.sha256(CONTENT).hexdigest(),
+        ),
+        "different fixture marker evidence",
+    )
+    require(gid is None or directory["gid"] == gid, "different copied home group")
+    if gid is not None:
+        require(
+            (directory["mode"] & 0o005, item["mode"] & 0o004) == (0o005, 0o004),
+            "unavailable copied fixture evidence",
+        )
+
+
+def fixture_record(value: dict, uid: int, revision: str) -> None:
+    """Recheck fixture source, controller and image facts without granting a lease."""
+    require(
+        set(value) == {"source", "audit", "controller_checks"},
+        "unknown fixture source fields",
+    )
+    bound = value["source"]
+    require(
+        set(bound) == {"checkout", "skeleton", "source", "identity"},
+        "unknown skeleton fields",
+    )
+    root = PurePosixPath(bound["checkout"])
+    require(
+        root.is_absolute()
+        and ".." not in root.parts
+        and bound["skeleton"] == str(root / SKELETON)
+        and bound["source"] == revision,
+        "different absolute fixture skeleton",
+    )
+    marker_record(bound["identity"], uid)
+    checks = value["controller_checks"]
+    require(
+        len(checks) == CONTROLLER_CHECK_COUNT and checks[0] == checks[1],
+        "missing fixture controller recheck",
+    )
+    for check in checks:
+        controller_record(check)
+    audit_record(value["audit"])
+
+
+def audit_record(value: dict) -> None:
+    """Require the bounded selected-image audit and no executable creation hooks."""
+    require(
+        set(value)
+        == {"package", "binary_sha256", "configuration", "hooks", "boundary"},
+        "unknown image audit fields",
+    )
+    require(
+        re.fullmatch(PACKAGE, value["package"]), "unqualified account-creation package"
+    )
+    require(
+        re.fullmatch(r"[0-9a-f]{64}", value["binary_sha256"]),
+        "unknown account tool bytes",
+    )
+    configuration_record(value["configuration"])
+    require(set(value["hooks"]) == set(HOOKS), "missing account hook observation")
+    require(
+        all(state in {"absent", "empty"} for state in value["hooks"].values()),
+        "unknown account-creation hooks",
+    )
+    require(
+        value["boundary"] == "admitted disposable VM only", "unadmitted account effects"
+    )
+
+
+def watcher_record(value: dict) -> None:
+    """Require the actual pre-spawn check's closed pidfd-watcher observation."""
+    require(type(value["version"]) is int, "noninteger child-watcher version")
+    require(
+        value
+        == {
+            "version": 1,
+            "loop": "asyncio.unix_events._UnixSelectorEventLoop",
+            "watcher": "asyncio.unix_events._PidfdChildWatcher",
+        },
+        "unknown creation child watcher",
+    )
+
+
+def configuration_record(value: dict) -> None:
+    """Keep the public account-policy snapshot bounded and free of extra commands."""
+    require(
+        set(value) == {"/etc/default/useradd", "/etc/login.defs"},
+        "missing account-creation configuration",
+    )
+    require(
+        all(
+            isinstance(text, str) and len(text.encode()) <= CONFIG_LIMIT
+            for text in value.values()
+        ),
+        "unbounded account configuration",
+    )
+    require(
+        all(
+            not re.search(r"^\s*USERADD_CMD(?:\s|=)", text, re.MULTILINE)
+            for text in value.values()
+        ),
+        "unexpected account-creation command",
+    )

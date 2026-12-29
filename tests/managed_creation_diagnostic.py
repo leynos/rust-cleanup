@@ -5,14 +5,16 @@ existing deadline and the existing pidfd poll. It grants no account ownership.
 No callback reads files, walks processes, starts commands or retains output.
 """
 
+import asyncio
 import copy
 import dataclasses
+import functools
 import importlib.metadata
 import os
 import typing as typ
 
 from checked_run import run_without_output
-from cuprum import current_context, observe
+from cuprum import before, current_context, observe
 from installed_capture import require_bounded_observers
 from installed_contract import require
 from managed_capability_fixture import _poll
@@ -145,6 +147,24 @@ class CreationObservation:
         })
 
 
+def _pidfd_watcher(_: SafeCmd, *, observation: dict) -> None:
+    """Refuse an uncertified actual event loop before its command can spawn."""
+    loop = asyncio.get_running_loop()
+    kinds = [
+        f"{type(item).__module__}.{type(item).__qualname__}"
+        for item in (loop, vars(loop).get("_watcher"))
+    ]
+    require(
+        kinds
+        == [
+            "asyncio.unix_events._UnixSelectorEventLoop",
+            "asyncio.unix_events._PidfdChildWatcher",
+        ],
+        "uncertified creation child watcher",
+    )
+    observation["preconditions"] = {"version": 1, "loop": kinds[0], "watcher": kinds[1]}
+
+
 def _run_creation(
     collector: CreationObservation,
     command: SafeCmd,
@@ -160,7 +180,10 @@ def _run_creation(
     """
     failed = False
     try:
-        with observe(collector.event):
+        with (
+            before(functools.partial(_pidfd_watcher, observation=observation)),
+            observe(collector.event),
+        ):
             return run_without_output(
                 command, context=context, timeout=20, before_timeout=collector.sample
             )

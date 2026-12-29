@@ -233,3 +233,10 @@ skeletons, missing markers, diagnostic extras, threaded watchers and unexpected
 hooks are negative controls. Historical failed packets retain their original
 versions and failure status. These source changes still require the complete
 gates and fresh hosted physical acceptance.
+
+The M1a.5 clone pass reuses one stat projection for source and home identities,
+and reuses the existing owned-marker fault actions rather than duplicating
+them. A separate atomic follow-up moves that test helper into fault_support.
+The only new analysis exception is the exact checked_run/managed_capability
+TYPE_CHECKING import pair. It covers command-interface imports, with no runtime
+logic and no threshold change; the existing import-facade follow-up applies.

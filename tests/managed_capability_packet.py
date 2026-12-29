@@ -100,6 +100,10 @@ def verify(directory: Path, expected: dict, metadata: dict, workflow: bytes) -> 
         from Git and fetches metadata independently of the downloaded packet.
     """
     context = {key: expected[key] for key in ("source", "hosting")}
+    require(
+        isinstance(expected.get("checkout"), str),
+        "missing independently pinned capability checkout",
+    )
     records = _records(directory, context)
     _source_records(records, context)
     return _external(records, expected, metadata, workflow)
@@ -190,6 +194,11 @@ def _external(records: dict, expected: dict, metadata: dict, workflow: bytes) ->
     require(
         records["capability-result.json"]["runtime"] == expected["runtime"],
         "different independently pinned capability runtime",
+    )
+    require(
+        records["capability-result.json"]["fixture"]["source"]["checkout"]
+        == expected["checkout"],
+        "different independently pinned capability checkout",
     )
     return {
         "source": context["source"],
