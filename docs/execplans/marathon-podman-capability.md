@@ -315,3 +315,57 @@ an expiry-bounded recovery task; no account or container was created.
 Revision 2026-12-29: record the implemented host-route refusal and its source
 and mutation evidence. EP-P2/P3 remain incomplete; actual container feasibility
 and original-process retirement have not executed.
+
+### Active-head refusal and restart obligations
+
+Assessment 8185128233 verifies the retired entry points at 3bd70e96, without
+running local tests or a container. Hosted negative run 52518041034 reaches
+that exact refusal and exits 3; both native steps skip. Publication refuses and
+upload finds no packet directory. Only the independently retrieved log is
+retained as hosted refusal evidence. No closed packet or qualification result
+is claimed. The parent still has an active old route, so its minimal backport
+is required before any pilot. Historical refs are not disabled by a new commit;
+use only explicitly guarded current heads.
+
+The same review requires durable recovery state and exclusion across controller
+invocations. Use one stable, private controller task under the main checkout's
+scratch sidecar, with a finite manifest lease and a non-blocking flock reused
+from the existing locking primitive. Acquire it before admitting pull, build,
+create, run or recovery. Reject unknown, malformed, expired or unresolved task
+state. Expiry is review, never deletion authority. Never create another fixture
+because a previous controller stopped holding its lock.
+
+Before dispatching create, exclusively write and fsync an intent record and its
+parent directory. Bind source/context, engine/storage/configuration, attempt
+token, exact name, image ID and phase. Use a fixed per-attempt cidfile and
+retain creation responsibility before dispatch. Keep phase evidence append-only
+and bounded, reusing installed_lane_output.record plus explicit file and
+directory synchronization; no mutable pointer is needed. A future invocation
+inventories the bounded attempt set and refuses new work while an intent lacks
+verified retirement. A missing/malformed cidfile, absent name or controller
+death is insufficient proof of quiescence or object absence.
+
+Recovery may act only on an independently matched full ID after creator
+quiescence and ownership are established. If they remain unknown, report
+incomplete recovery and retain evidence without pruning or admitting another
+fixture. Test controller death after intent, delayed create, missing ID,
+substitution, contention and repeated recovery. A hard-death gap may remain an
+explicit unsupported recovery case; it cannot become a successful receipt. Real
+interrupt controls must still prove cleanup of the known original object.
+
+Keep legacy packet predicates historical-only in the separately reviewed hosted
+successor. The pilot will have its own evidence kind and verifier and must not
+call the legacy qualified-result path. The current CLI refusal is an
+entry-point boundary, not a universal sandbox against code that explicitly
+injects a real port. No container or outer Actions flags grant pilot authority.
+
+Read-only observations pin the local Podman executable and identify a Docker
+connection override in the inherited environment, without recording its value.
+The pilot uses a clean environment and --remote=false; it does not modify the
+parent environment. Measured CPU/memory/PID and relevant filesystem floors pass
+at observation time; re-read before every admitted phase. Existing engine
+containers remain outside this task's ownership and must never be pruned.
+
+Revision 2026-12-29: record the exact hosted negative boundary and require a
+durable, exclusive restart journal that preserves unknown creation instead of
+trusting lock release or a missing name. No container has started yet.
