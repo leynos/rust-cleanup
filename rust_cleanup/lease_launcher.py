@@ -10,12 +10,14 @@ Refusals exit 2 and name their class on ``--refusal-fd``. The fallback belongs t
 import contextlib
 import dataclasses
 import datetime as dt
+import functools as ft
 import os
 import sys
 import typing as typ
 from pathlib import Path
 
 from rust_cleanup import custody_protocol, lease_batch, lease_custody
+from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_arguments import build_parser, command_words
 from rust_cleanup.lease_handoff import (
@@ -35,6 +37,7 @@ from rust_cleanup.lease_refusal import (
 )
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
+from rust_cleanup.lease_strict_start import StartPorts, start_strict
 from rust_cleanup.lease_streams import fill_standard_descriptors, write_units
 from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
 from rust_cleanup.lease_workload import start_workload
@@ -42,13 +45,12 @@ from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    import socket
 
     from rust_cleanup.custody_diagnostics import CustodyCategory
     from rust_cleanup.lease_registry import Lease
 
 type CustodianStarter = cabc.Callable[
-    [cabc.Mapping[str, str], Path, tuple[int, ...]], lease_custody.CustodianStart
+    [OfferKind, Path, tuple[int, ...]], lease_custody.CustodianStart
 ]
 
 EXIT_REFUSED = 2
@@ -109,44 +111,21 @@ def _run_strict(
     int
         Refusal or workload status.
     """
-    peer = _start_strict_custody(execution, own, leases, lock_directory)
-    if isinstance(peer, int):
-        return peer
+    _withhold(execution.channel.descriptor)
+    ports = StartPorts(
+        ft.partial(execution.custodian_start, execution.offer_kind),
+        ft.partial(_refuse, execution, RefusalClass.DESCRIPTOR_HANDOFF, held=leases),
+        execution.report,
+    )
+    outcome = start_strict(ports, lock_directory, own)
+    peer = outcome.channel
+    if peer is None:
+        return outcome.status
     with peer:
         child = custody_protocol.child_environment(
             execution.environment, own, peer.fileno()
         )
         return start_workload(execution.command, child)
-
-
-def _start_strict_custody(
-    execution: _Execution,
-    own: tuple[int, ...],
-    leases: cabc.Sequence[Lease],
-    lock_directory: Path,
-) -> socket.socket | int:
-    """Return custody or release and report refusal before diagnostics.
-
-    Returns
-    -------
-    socket.socket | int
-        Channel or refusal status.
-    """
-    _withhold(execution.channel.descriptor)
-    started = execution.custodian_start(execution.environment, lock_directory, own)
-    peer = started.channel
-    if peer is None:
-        status = _refuse(
-            execution,
-            RefusalClass.DESCRIPTOR_HANDOFF,
-            f"cannot establish lease custody: {started.failure or 'unavailable'}",
-            held=leases,
-        )
-        # Release leases and write the refusal marker before syslog can stall.
-        with contextlib.suppress(OSError):
-            execution.report(started.failure or "unavailable")
-        return status
-    return peer
 
 
 def _run_legacy(
@@ -309,6 +288,7 @@ def main(
         )
     execution = _Execution(
         report=process.report,
+        offer_kind=kind,
         strict=strict,
         command=command,
         units=(),
@@ -316,8 +296,8 @@ def main(
         environment=environment,
         registry=lease_registry,
         custodian_start=(
-            lambda _environment, directory, locks: lease_custody.start_custodian(
-                kind, directory, locks, process=process
+            lambda selected, directory, locks: lease_custody.start_custodian(
+                selected, directory, locks, process=process
             )
         ),
         channel=channel,
@@ -344,6 +324,7 @@ class _Execution:
     channel: RefusalChannel
     custodian_start: CustodianStarter = lease_custody.start_custodian
     report: cabc.Callable[[CustodyCategory], None] = PROCESS.report
+    offer_kind: OfferKind = OfferKind.ABSENT
     strict: bool = False
     wait: bool = True
     unleased_journal: Path | None = None

@@ -22,7 +22,7 @@ from test_lease_workflow_support import launcher_environment, wait_for
 
 from rust_cleanup import custody_protocol, lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
-from rust_cleanup.custody_policy import refuses_offer
+from rust_cleanup.custody_policy import OfferKind, refuses_offer
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
@@ -64,7 +64,7 @@ def _offer_peer(
     assert held is not None, "producer needs a lease"
     with held:
         peer = lease_custody.start_custodian(
-            {}, registry.directory, held.descriptors, process=process
+            OfferKind.ABSENT, registry.directory, held.descriptors, process=process
         ).channel
         assert peer is not None, "control socket required"
         peer.settimeout(10)
@@ -309,7 +309,6 @@ def test_failed_fork_preserves_marker_and_releases_leases(
 
     classify = mock.Mock(wraps=custody_protocol.offer_kind)
     monkeypatch.setattr(custody_protocol, "offer_kind", classify)
-    monkeypatch.setattr(lease_custody, "offer_kind", classify)
     workspace = make_workspace(tmp_path / "ws")
     monkeypatch.chdir(workspace)
     registry = LeaseRegistry(tmp_path / "registry")

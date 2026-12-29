@@ -14,6 +14,7 @@ from unittest import mock
 import pytest
 from removal_support import leftover_request, make_target, stop_after_two_moves
 
+from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import CustodyProcess
 from rust_cleanup.custody_protocol import offer_kind
 from rust_cleanup.lease_custody import start_custodian
@@ -88,7 +89,7 @@ def _start_without_stdin(directory: Path) -> None:
     fork = mock.Mock(side_effect=AssertionError("unexpected fork"))
     process = CustodyProcess(fork=fork)
     os.close(0)
-    result = start_custodian({}, directory, (5,), process=process)
+    result = start_custodian(OfferKind.ABSENT, directory, (5,), process=process)
     assert result == (None, "descriptor-collision"), "refuse the stdin alias"
     fork.assert_not_called()
 
