@@ -380,10 +380,10 @@ directory; built by its `EP-M2` to `EP-M4`:
 - `group_removal.remove_group(checked, completed)`, giving a
   `PreservationReason` or `None`. It appends each file's and directory's path,
   relative to the target, before removing it, and takes it off again on
-  `OSError`; so an empty list means nothing was removed. `None` means every
-  listed file is gone. Removal-operation errors yield `removal-failed`; failed
-  reads can yield `inventory-unavailable`, while gone/replaced paths yield
-  `revalidation-changed`. Other exceptions propagate.
+  `OSError`; only on normal return does an empty list rule out removal. `None`
+  means every listed file is gone. Removal-operation errors yield
+  `removal-failed`; failed reads can yield `inventory-unavailable`, while
+  gone/replaced paths yield `revalidation-changed`. Other exceptions propagate.
 - Neither takes a deadline or a cancellation argument.
 - `FileLockProbe` is never called under the guard.
 

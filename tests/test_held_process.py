@@ -146,7 +146,8 @@ def test_a_child_reaped_during_the_stat_read(monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.mark.parametrize(
-    "case", ["success", "body", "release", "observe", "lost", "nonzero", "combined"]
+    "case",
+    ["ok", "body", "release", "observe", "lost", "nonzero", "killed", "combined"],
 )
 def test_gate_owns_one_stop(process: mock.Mock, tmp_path: Path, case: str) -> None:
     """An inert leader cannot authorize a late signal or conceal exit failure."""
@@ -171,8 +172,9 @@ def test_gate_owns_one_stop(process: mock.Mock, tmp_path: Path, case: str) -> No
                         RuntimeError if case == "lost" else PermissionError,
                     )
                 )
-            case "nonzero":
-                stack.enter_context(pytest.raises(RuntimeError, match="exited 3"))
+            case "nonzero" | "killed":
+                code = {"nonzero": 3, "killed": -9}[case]
+                stack.enter_context(pytest.raises(RuntimeError, match=f"exited {code}"))
             case "body" | "observe" | "release":
                 caught = stack.enter_context(
                     pytest.raises(ValueError, match="gate fault")
@@ -251,6 +253,8 @@ def _outcome(process: mock.Mock, case: str) -> mock.Mock:
         An inert waitid result.
     """
     status = mock.Mock(si_code=os.CLD_EXITED, si_status=0)
+    if case == "killed":
+        status.si_code, status.si_status = os.CLD_KILLED, signal.SIGKILL
     if case in {"nonzero", "combined"}:
         status.si_status = 3
     if case == "combined":
