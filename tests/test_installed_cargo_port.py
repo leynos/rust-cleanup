@@ -1,4 +1,13 @@
-"""Opt-in serial unmanaged command boundary for installed recovery witnesses."""
+"""Provide the opt-in serial unmanaged Cargo boundary for installed witnesses.
+
+Admission rejects managed wrappers, inherited Cargo configuration and unsupported
+selection before resolving already provisioned toolchains. The bounded command
+adapter records real Cargo, rustc and rustdoc identity and invokes
+installed_native_provenance for the observed layout. installed_support supplies
+owned cases, installed_wheel supplies checked execution, and installed_native_versions
+pins the certified Cargo revisions. This adapter supplies no managed admission
+or concurrency qualification.
+"""
 
 import hashlib
 import os

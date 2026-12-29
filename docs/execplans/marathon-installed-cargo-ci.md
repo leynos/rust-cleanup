@@ -880,3 +880,22 @@ CodeScene is clear. Source/build/workflow bytes match the gated tree before
 this receipt update. Publish after renewed documentation gates, then renew
 current hosted checks and saved Module-Level Documentation before readiness. No
 earlier native receipt is relabelled as a later header commit.
+
+The next actual saved row at01:34UTC accepts those twelve headers and names
+only two further changed modules: installed_wheel and
+test_installed_cargo_port. Expand their headers to describe exact
+revision/wheel admission, bounded capture, the shared refusal contract, serial
+unmanaged Cargo admission, provisioned version resolution and provenance.
+Preserve every function body, verified by complete post-docstring AST
+comparison in the neutral-boundary JSON. Current whole-plan
+assessment8170588395 and bounded-proof8170622646 are affirmative at 09ff; this
+documentation repair requires renewed gates and candidate binding, not a new
+native scope or changed acceptance policy. Lifecycle remains open.
+
+Both additional headers pass all eight ordered gates at tree
+`26f263f63805a2d02cec9c219071856d633abb36`:4,059 tests,810 explicit
+optional/native skips and twelve snapshots in125.05seconds. Post-docstring
+function bodies, production, build and workflow bytes match the gated tree. The
+separate JSON records the exact two-module comparison to09ff. Publish after
+renewed documentation gates; current hosted qualification and assessments
+remain required.

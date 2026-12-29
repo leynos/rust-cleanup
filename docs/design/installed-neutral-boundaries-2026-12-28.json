@@ -1,4 +1,30 @@
 {
+  "additional_module_documentation_repair": {
+    "comparison_source": "09ffab88b7e1fd9d27200f1ba63370c4142b856a",
+    "finding_comment": 8170670633,
+    "gated_tree": "26f263f63805a2d02cec9c219071856d633abb36",
+    "modules": {
+      "tests/installed_wheel.py": {
+        "after_sha256": "3143ace4f51a6736b4c82d8e4d4b4606236ed16dc92b0ac0679878e635c79c29",
+        "before_sha256": "c4ee60d1f75b14d739e721de6f046d97097be6a8914101ed578be5f328a74c97",
+        "body_ast_sha256": "fd14c47f56b58a4ce4940441e8f8ca90c902287479ddec5cf879361eca6a6199",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_cargo_port.py": {
+        "after_sha256": "b54d430b20a075b8bebb1199a023139743b66058135cead1685a9ac40678d8a0",
+        "before_sha256": "3d943abedd8fa105883a38997de00f46f71a054ad928a8e29056c7176cff2fd3",
+        "body_ast_sha256": "5f5c01f687ce0b6e97705dccd226dfa107edc53542fa45ec9b99f7ce940dd4cb",
+        "only_module_docstring_changed": true
+      }
+    },
+    "scope": "module documentation only; complete function bodies match comparison source; all eight ordered gates pass",
+    "test": {
+      "explicit_optional_native_skips": 810,
+      "passed": 4059,
+      "seconds": 125.05,
+      "snapshots": 12
+    }
+  },
   "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
   "coverage_interpreter_repair": {
     "changed_source_sha256": {

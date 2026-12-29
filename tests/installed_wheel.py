@@ -1,4 +1,11 @@
-"""Admit a clean revision and its wheel before using an installed command."""
+"""Admit an exact source revision and its installed wheel before qualification.
+
+Revision, wheel RECORD and runtime-file checks bind the private installed
+command to a clean checkout. The command helpers delegate bounded capture to
+installed_capture; installed_contract supplies the shared refusal boundary.
+Installation and interpreter checks serve installed_support and lane subject
+construction without importing the lane execution runner.
+"""
 
 import base64
 import configparser
