@@ -29,9 +29,10 @@
         "/usr/sbin/nologin",
         "rccap63b2f3a939d48b68"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -46,9 +47,10 @@
         "enable-linger",
         "rccap63b2f3a939d48b68"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -63,9 +65,10 @@
         "start",
         "user@50001.service"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -81,6 +84,7 @@
         "--property=MainPID,InvocationID,ControlGroup,ActiveState",
         "user@50001.service"
       ],
+      "output": "captured",
       "status": 0,
       "stderr": "",
       "stdout": "MainPID=101\nInvocationID=11111111111111111111111111111111\nControlGroup=/user.slice/user-50001.slice/user@50001.service\nActiveState=active\n"
@@ -113,9 +117,10 @@
         "/usr/bin/sleep",
         "45"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -141,6 +146,7 @@
         "--property=MainPID,InvocationID,ControlGroup,ActiveState",
         "rccap63b2f3a939d48b68.service"
       ],
+      "output": "captured",
       "status": 0,
       "stderr": "",
       "stdout": "MainPID=102\nInvocationID=22222222222222222222222222222222\nControlGroup=/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service\nActiveState=active\n"
@@ -169,6 +175,7 @@
         "--property=MainPID,InvocationID,ControlGroup,ActiveState",
         "rccap63b2f3a939d48b68.service"
       ],
+      "output": "captured",
       "status": 0,
       "stderr": "",
       "stdout": "MainPID=102\nInvocationID=22222222222222222222222222222222\nControlGroup=/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service\nActiveState=active\n"
@@ -196,9 +203,10 @@
         "stop",
         "rccap63b2f3a939d48b68.service"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -223,9 +231,10 @@
         "stop",
         "rccap63b2f3a939d48b68.slice"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -240,9 +249,10 @@
         "stop",
         "user@50001.service"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -257,9 +267,10 @@
         "disable-linger",
         "rccap63b2f3a939d48b68"
       ],
+      "output": "discarded",
       "status": 0,
-      "stderr": "",
-      "stdout": ""
+      "stderr": null,
+      "stdout": null
     },
     {
       "argv": [
@@ -275,6 +286,7 @@
         "--property=MainPID,InvocationID,ControlGroup,ActiveState",
         "user@50001.service"
       ],
+      "output": "captured",
       "status": 0,
       "stderr": "",
       "stdout": "MainPID=0\nInvocationID=\nControlGroup=\nActiveState=inactive\n"
@@ -482,5 +494,5 @@
   },
   "service_start_attempted": true,
   "status": "passed-local",
-  "version": 1
+  "version": 2
 }

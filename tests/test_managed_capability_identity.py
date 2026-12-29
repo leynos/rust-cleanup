@@ -251,8 +251,14 @@ def test_actual_command_port_is_clean_and_fixed(
     assert selected.observations[0]["status"] == status, (
         "actual command failure was hidden"
     )
-    assert selected.observations[0]["stdout"] == "actual output\n", (
-        "actual output was lost"
+    assert selected.observations[0]["stdout"] is None, (
+        "discarded output was represented as captured evidence"
+    )
+    assert selected.observations[0]["stderr"] is None, (
+        "discarded stderr was claimed as observed"
+    )
+    assert selected.observations[0]["output"] == "discarded", (
+        "discard policy was omitted"
     )
 
 
@@ -268,6 +274,7 @@ def test_capability_cli_never_dispatches_native_after_any_outcome(
     native = mock.Mock(side_effect=AssertionError("native continuation"))
     monkeypatch.setattr(capability, "execute", selected)
     monkeypatch.setattr(lane, "execute", native)
+    monkeypatch.setattr(entry.sys, "prefix", str(entry.ROOT / ".venv"))
     previous = os.umask(0o077)
     try:
         if outcome:
@@ -279,3 +286,82 @@ def test_capability_cli_never_dispatches_native_after_any_outcome(
         os.umask(previous)
     selected.assert_called_once()
     native.assert_not_called()
+
+
+def test_capability_dispatch_retains_real_interpreter_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Synthetic dispatch setup must not weaken the production locked-Python guard."""
+    import managed_capability as capability
+
+    selected = mock.Mock(side_effect=AssertionError("unlocked capability execution"))
+    monkeypatch.setattr(capability, "execute", selected)
+    monkeypatch.setattr(entry.sys, "prefix", "/synthetic/system-python")
+    with pytest.raises(ValueError, match="locked project Python"):
+        entry.main("a" * 40, phase="capability")
+    selected.assert_not_called()
+
+
+@pytest.mark.parametrize("unit", [False, True], ids=["manager", "service"])
+def test_inspection_commands_retain_bounded_raw_streams(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, unit: bool
+) -> None:
+    """Both actual show dispatches select bounded capture rather than discard."""
+    captured = mock.Mock(
+        return_value=mock.Mock(
+            exit_code=0, stdout="raw unit evidence", stderr="warning"
+        )
+    )
+    discarded = mock.Mock(side_effect=AssertionError("inspection output discarded"))
+    monkeypatch.setattr(commands_module, "captured", captured)
+    monkeypatch.setattr(commands_module, "run_without_output", discarded)
+    selected = Commands(tmp_path, "123", "1", uid=50001)
+    output = selected.unit("show") if unit else selected.manager("show")
+    assert output == "raw unit evidence", "show lost actual raw output"
+    assert selected.observations[0]["output"] == "captured", "show selected discard"
+    assert selected.observations[0]["stderr"] == "warning", (
+        "show lost actual diagnostics"
+    )
+    captured.assert_called_once()
+    discarded.assert_not_called()
+
+
+def test_exit_only_timeout_keeps_creation_unknown(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Discarded streams cannot turn a timed-out creation into owned success."""
+    discarded = mock.Mock(side_effect=TimeoutError)
+    monkeypatch.setattr(commands_module, "run_without_output", discarded)
+    selected = Commands(tmp_path, "123", "1")
+    with pytest.raises(TimeoutError):
+        selected.create()
+    assert selected.uid is None, "uncertain creation granted ownership"
+    assert selected.observations[0]["status"] == "unknown", (
+        "timeout became a known exit"
+    )
+    assert selected.observations[0]["output"] == "discarded", (
+        "discard policy was omitted"
+    )
+    assert selected.observations[0]["stdout"] is None, (
+        "timeout invented output evidence"
+    )
+    assert discarded.call_args.kwargs["timeout"] == 20, "discard changed the deadline"
+
+
+def test_exit_only_refuses_line_observers_before_creation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Discard must share capture's pre-spawn refusal of unbounded line observers."""
+    from cuprum import observe
+
+    discarded = mock.Mock(side_effect=AssertionError("observed creation launched"))
+    monkeypatch.setattr(commands_module, "run_without_output", discarded)
+    selected = Commands(tmp_path, "123", "1")
+    with (
+        observe(lambda _event: None),
+        pytest.raises(ValueError, match="unbounded qualification line observer"),
+    ):
+        selected.create()
+    discarded.assert_not_called()

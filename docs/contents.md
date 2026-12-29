@@ -105,3 +105,4 @@ records the source-only replay after the repaired producer carry.
 
 - [Shared qualification packet bookkeeping](design/qualification-packet-bookkeeping.md)
 - [Compiler-free capability source controls](design/managed-capability-source-controls-2026-12-29.md)
+- [Compiler-free command repair controls](design/managed-capability-command-repair-2026-12-29.md)

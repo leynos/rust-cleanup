@@ -1989,3 +1989,11 @@ allocation/finalization extraction is an atomic refactor ahead of the
 capability implementation. `installed_stubs.change_field` changes only a fixed
 nested field in explicitly synthetic negative-control data. Its callers retain
 independent validators and positive controls.
+
+Capability result schema two distinguishes captured inspection output from
+discarded exit-only output. Discarded streams are null, never observed empty
+strings. All four inspection commands retain bounded raw streams; independent
+validation rejects contradictory policies. The packet envelope and fixed
+command vectors remain version one. See the
+[command repair receipt](design/managed-capability-command-repair-2026-12-29.md)
+for actual stream, deadline, interruption and restored-mutation controls.

@@ -10,8 +10,9 @@ import hashlib
 import re
 import typing as typ
 
+from checked_run import run_without_output
 from cuprum import ExecutionContext, sh
-from installed_capture import CATALOGUE, ENV, captured
+from installed_capture import CATALOGUE, ENV, captured, require_bounded_observers
 from installed_contract import require
 from installed_wheel import SYSTEM
 
@@ -57,13 +58,14 @@ class Commands:
         digest = hashlib.sha256((self.run + "/" + self.attempt).encode()).hexdigest()
         return "rccap" + digest[:16]
 
-    def _call(self, *words: str, allowed: tuple[int, ...] = (0,)) -> str:
-        """Capture a fixed command under a clean environment and deadline.
+    def _call(self, *words: str, capture_output: bool = False) -> str:
+        """Run a fixed command under a clean environment and deadline.
 
         Returns
         -------
         str
-            Its bounded actual output. A failure is recorded before refusal.
+            Bounded actual inspection output, otherwise empty with discarded
+            streams explicitly recorded as unavailable, even on failure.
         """
         require(
             len(self.observations) < COMMAND_LIMIT,
@@ -76,18 +78,30 @@ class Commands:
             "-n",
             *words,
         )
-        observation = {"argv": list(command.argv_with_program), "status": "unknown"}
+        require_bounded_observers()
+        observation = {
+            "argv": list(command.argv_with_program),
+            "status": "unknown",
+            "output": "captured" if capture_output else "discarded",
+            "stdout": None,
+            "stderr": None,
+        }
         self.observations.append(observation)
-        result = captured(
-            command, ExecutionContext(cwd=self.root, errors="strict"), seconds=20
-        )
-        out, error = result.stdout or "", result.stderr or ""
-        require(
-            len(out.encode()) <= STDOUT_LIMIT and len(error.encode()) <= STDERR_LIMIT,
-            "capability command evidence overflow",
-        )
-        observation.update(status=result.exit_code, stdout=out, stderr=error)
-        require(result.exit_code in allowed, "capability command failed")
+        context = ExecutionContext(cwd=self.root, errors="strict")
+        if capture_output:
+            result = captured(command, context, seconds=20)
+            out, error = result.stdout or "", result.stderr or ""
+            require(
+                len(out.encode()) <= STDOUT_LIMIT
+                and len(error.encode()) <= STDERR_LIMIT,
+                "capability command evidence overflow",
+            )
+            observation.update(stdout=out, stderr=error)
+        else:
+            result = run_without_output(command, context=context, timeout=20)
+            out = ""
+        observation["status"] = result.exit_code
+        require(result.exit_code == 0, "capability command failed")
         return out
 
     def create(self) -> None:
@@ -127,7 +141,12 @@ class Commands:
             else ()
         )
         return self._call(
-            "--", "/usr/bin/systemctl", action, *args, f"user@{self.uid}.service"
+            "--",
+            "/usr/bin/systemctl",
+            action,
+            *args,
+            f"user@{self.uid}.service",
+            capture_output=action == "show",
         )
 
     def unit(self, action: str) -> str:
@@ -180,4 +199,4 @@ class Commands:
                 else f"{self.name}.service"
             )
             args = ("/usr/bin/systemctl", "--user", verb, *extra, unit)
-        return self._call(*prefix, *args)
+        return self._call(*prefix, *args, capture_output=action == "show")

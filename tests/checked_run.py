@@ -149,6 +149,27 @@ def run_within(
     return _run_loop(_within(running, timeout))
 
 
+def run_without_output(
+    command: SafeCmd,
+    *,
+    timeout: float | None = None,
+    context: ExecutionContext | None = None,
+) -> CommandResult:
+    """Discard both streams and wait under the existing command deadline.
+
+    Use only when output supplies no evidence. For example, an exit-only
+    operation can finish while a descendant still owns its inherited output.
+    Completion establishes the direct command's exit, not descendant retirement.
+
+    Returns
+    -------
+    CommandResult
+        The actual status and PID; output was deliberately not captured.
+    """
+    running = command.run(capture=False, echo=False, context=context)
+    return _run_loop(_within(running, timeout))
+
+
 def run_checked(
     command: SafeCmd,
     *,

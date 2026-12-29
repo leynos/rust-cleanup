@@ -95,7 +95,7 @@ def test_closed_positive_packet_verifies(
     ("path", "value"),
     [
         (("status",), "failed"),
-        (("version",), 2),
+        (("version",), 1),
         (("mode",), "unmanaged"),
         (("context", "source"), "f" * 40),
         (("account", "uid"), 1001),
@@ -113,6 +113,11 @@ def test_closed_positive_packet_verifies(
         ),
         (("retirement", "linger_absent"), False),
         (("commands", 0, "status"), "unknown"),
+        (("commands", 0, "stdout"), ""),
+        (("commands", 0, "output"), "captured"),
+        (("commands", 3, "output"), "discarded"),
+        (("commands", 3, "stdout"), None),
+        (("commands", 3, "stderr"), "x" * (4096 + 1)),
         (("commands", 4, "argv"), ["/usr/bin/cargo", "build"]),
         (
             ("commands", 11, "stdout"),

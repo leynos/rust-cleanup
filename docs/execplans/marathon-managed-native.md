@@ -1,32 +1,48 @@
-# Qualify installed Cargo through managed admission (3.2.3, 4.2.2)
+# Qualify compiler-free hosted capability (3.2.3, 4.2.2)
 
 ## Purpose and bounded scope
 
-Add a test-only managed command route to the existing installed Cargo recovery
-witness. Preserve the unmanaged route and every existing rebuild assertion.
-This independent layer starts at #137 `9104affb`, whose runtime is
-`c3e80c3deea72f5a286e995a85b523b28b5657ba`. It requires the combined remover,
-packaged identity and certified Cargo fixtures. It does not require the later
-resource-cost observers. The lease producer refresh in #125 must be adopted and
-requalified separately; this receipt cannot transfer qualification to it.
+This PR delivers the compiler-free hosted capability slice needed before the
+managed installed-Cargo boundary for roadmap 3.2.3 and 4.2.2. An explicitly
+selected ordinary hosted VM must create a fresh private account, observe a
+harmless private user service, and prove original process and held-scope
+retirement. Independent downloaded packet verification is mandatory. The
+product runtime and every unmanaged installed-Cargo assertion stay unchanged.
 
-Roadmap 3.2.3 requires installed build/check/test and no-change rebuild after
-permitted removal. Roadmap 4.2.2 additionally requires directed concurrency,
-queues, cancellation and scale. This PR supplies the managed native command
-boundary and serial rebuild witness, not the whole concurrency task. It does
-not enable defaults, change guards or deploy a managed service.
+The immediate predecessor is #144 at
+`ab4b1c6a390bf8a90544476252335eb63cc439a5`; #137 at
+`9104affb76cd22fb404829be2597377175b285da` is an additional prerequisite. Both
+histories were joined without rewriting them. Joined product runtime is
+`05b0a4ef6abff49b833728ff6b93402a105cdc8f`. The original proposal and
+subsequent review revisions below are retained as the decision history. Current
+commands, controls and physical obligations are in the M1a sections at the end.
+
+M1b's SDK observation, peer/request binding and complete-boundary design, then
+M2's managed native Cargo witness, belong to successor PRs. They remain
+required, incomplete work. This scope split makes the completed capability
+slice independently reviewable; it neither completes roadmap 3.2.3/4.2.2 nor
+waives any native, concurrency, scale, default-on or systemd gate. No managed
+compiler runs in this PR. It does not enable defaults or deploy a service.
 
 ## Progress
 
-- [x] Inspect the current unmanaged port and pinned consumer harness/SDK.
-- [x] Commit planning checkpoint `109ef3b4` after documentation gates.
-- [x] Challenge admission, teardown, command confinement and non-vacuity;
-      response8171409621 permits M1 and keeps M2 blocked.
-- [x] Join the frozen installed-harness and existing root/coverage ancestry,
-      qualifying the exact source without transferring native receipts.
-- [ ] M1. Implement and qualify the host-free managed command boundary.
-- [ ] M2. Qualify the installed wheel using actual managed native Cargo.
-- [ ] Reconcile exact-head checks, assessments and formal review.
+- [x] Inspect the unmanaged port and pinned consumer harness/SDK.
+- [x] Commit the original planning checkpoint `109ef3b4` and reviewed revisions.
+- [x] Join the installed harness and existing root/coverage ancestry.
+- [x] M1a.0: isolate shared packet bookkeeping in `9d2a2f22`.
+- [x] M1a.1: source controls in `0a08a1d9`, with a durable bounded receipt.
+- [x] Retain the failed first physical attempt `52454495812`; creation unknown,
+      neither native step executed, no physical success claimed.
+- [ ] M1a.3: qualify reviewed exit-only repair and CI interpreter controls.
+- [ ] M1a.2: pass a fresh actual compiler-free probe and independent packet
+      verification at the exact final source and declared base.
+- [ ] Reconcile exact-head assessments, required checks and formal review.
+
+Successor obligations remain open: M1b's managed command boundary and M2's
+installed managed native Cargo witness. Keep their reviewed requirements below
+and carry them into the successor's self-contained ExecPlan. The pinned lease
+producer refresh #125 must still be adopted and requalified separately; no
+receipt here transfers qualification to it.
 
 ## Evidence and design constraints
 
@@ -899,3 +915,24 @@ The user requires avoiding the warning associated with agent launches. No
 Daybreak or delegated process is used. Lead-owned bounded controls and the
 independent GitHub challenge replace unavailable delegated falsification; this
 does not claim the hypothesis-debugging skill's delegated workflow ran.
+
+M1a.3 adds one dedicated real-process test module (under140lines) and the
+existing shared helper's exit-only function. The repaired capability slice is
+bounded to13modules and3,100net Python lines; the earlier12-module ceiling
+records M1a.1's source boundary. This increase supplies the review's
+independent actual stream, deadline and interruption controls without forcing
+unrelated lifecycle tests together or weakening the400-line per-file rule.
+
+M1a.3.0 isolates the shared observer-admission guard extraction and removal of
+its superseded two-location duplication exception as a checkpoint before the
+functional repair. Existing actual observer-refusal tests and the added
+discard-route refusal control cover the reused rule. Full gates still run on
+the final combined candidate before the milestone push.
+
+### M1a.3 source qualification
+
+The [repair receipt](../design/managed-capability-command-repair-2026-12-29.md)
+records all eight gates, 4,257 passes, 810 explicit skips and 13 snapshots. The
+actual helper mutation detects re-enabled capture, then restores the original
+bytes exactly. The current receipt covers source controls only; the fresh
+exact-source hosted physical gate remains pending.

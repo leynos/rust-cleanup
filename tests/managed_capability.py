@@ -53,7 +53,7 @@ def execute(
         ROOT, context["hosting"]["run_id"], context["hosting"]["attempt"]
     )
     receipt = {
-        "version": 1,
+        "version": 2,
         "mode": "capability",
         "context": context,
         "status": "failed",

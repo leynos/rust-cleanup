@@ -1,4 +1,4 @@
-"""Recheck version-one capability observations against their closed contract.
+"""Recheck version-two capability observations against their closed contract.
 
 These qualification-only predicates join command, process and held-scope
 observations. They start no command and make no universal race-freedom claim.
@@ -64,7 +64,7 @@ def _header(value: dict, context: dict) -> None:
     require(type(value["version"]) is int, "unsuccessful capability result")
     require(
         (value["version"], value["status"], value["mode"], value["context"])
-        == (1, "passed-local", "capability", context),
+        == (2, "passed-local", "capability", context),
         "unsuccessful capability result",
     )
     require(
@@ -169,6 +169,7 @@ def _command_observations(value: dict, name: str) -> None:
         "unclean capability command",
     )
     _commands(commands, name, value["account"]["uid"])
+    _output_policies(commands)
     actual = tuple(properties(commands[index]["stdout"]) for index in (3, 5, 6))
     require(
         actual
@@ -184,6 +185,30 @@ def _command_observations(value: dict, name: str) -> None:
         (stopped["ActiveState"], stopped["MainPID"]) == ("inactive", "0"),
         "raw manager did not stop",
     )
+
+
+def _output_policies(commands: list[dict]) -> None:
+    """Require raw inspection evidence and explicitly unavailable discarded output."""
+    for index, command in enumerate(commands):
+        require(
+            set(command) == {"argv", "status", "output", "stdout", "stderr"},
+            "unknown capability command output fields",
+        )
+        if index in {3, 5, 6, 11}:
+            require(
+                command["output"] == "captured"
+                and isinstance(command["stdout"], str)
+                and isinstance(command["stderr"], str)
+                and len(command["stdout"].encode()) <= 16 * 1024
+                and len(command["stderr"].encode()) <= 4 * 1024,
+                "missing bounded capability inspection output",
+            )
+        else:
+            require(
+                (command["output"], command["stdout"], command["stderr"])
+                == ("discarded", None, None),
+                "discarded capability output claimed as evidence",
+            )
 
 
 def _commands(commands: list[dict], name: str, uid: int) -> None:
