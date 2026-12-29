@@ -36,7 +36,6 @@ class ScopePopulation(enum.Enum):
     EMPTY = enum.auto()
 
 
-FIRST_DESCRIPTOR = 3
 MAX_LOCKS = 16
 
 
@@ -45,7 +44,7 @@ def offer_is_locally_valid(
 ) -> bool:
     """Accept bounded, distinct lease numbers with compatible provenance.
 
-    For example, an absent offer with one non-standard descriptor is accepted.
+    For example, an absent offer with one distinct lease is accepted.
 
     Returns
     -------
@@ -54,7 +53,6 @@ def offer_is_locally_valid(
     """
     return (
         0 < len(locks) <= MAX_LOCKS
-        and min(locks) >= FIRST_DESCRIPTOR
         and len(set(locks)) == len(locks)
         and not refuses_offer(kind, strict=strict)
     )

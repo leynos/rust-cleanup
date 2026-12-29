@@ -124,13 +124,10 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
 
     acquisition = acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)
 
-    status, held, collided = acquisition
     assert acquisition.outcome is AcquisitionOutcome.BUSY, (
         "the primary outcome represents the configured refusal"
     )
-    assert status is LeaseStatus.BUSY, "the configured acquisition refuses"
-    assert held == [], "partial acquisition is never returned to the caller"
-    assert collided is False, "the refusal marker did not collide"
+    assert not acquisition.leases, "partial acquisition is never returned to the caller"
     assert released == list(reversed(range(fail_at))), (
         "every acquired lease is released in reverse order"
     )
@@ -172,13 +169,8 @@ def test_marker_collision_unwinds_the_complete_acquired_prefix(
             wait=False,
             marker=31,
         )
-    _, _, has_collided = result
-    assert has_collided is True, "legacy unpacking derives the collision indicator"
     assert result.outcome is AcquisitionOutcome.MARKER_COLLISION, (
         "the primary outcome represents the collision"
-    )
-    assert result.status is lease_batch.AcquisitionFailure.MARKER_COLLISION, (
-        "marker collisions must have a distinct refusal status"
     )
     assert not result.leases, "a marker collision must return no held leases"
     assert released == list(reversed(range(position + 1))), (

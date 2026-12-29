@@ -90,7 +90,9 @@ def test_start_refusal_closes_both_endpoints(
         process = CustodyProcess(
             socketpair=lambda: (guard, peer), fork=fork, report=reports.append
         )
-        result = lease_custody.start_custodian({}, tmp_path, (5,), process=process)
+        result = lease_custody.start_custodian(
+            {}, tmp_path, (peer.fileno() + 2,), process=process
+        )
         assert guard.fileno() == peer.fileno() == -1, "close both before returning"
         assert fork.call_count == int(failure == "fork-failed"), "fork only after setup"
         assert result == (None, failure), "propagate the refusal category"

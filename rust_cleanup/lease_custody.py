@@ -12,8 +12,7 @@ import typing as typ
 
 from rust_cleanup.custody_arm import receive_scope_or_close_rights
 from rust_cleanup.custody_fences import _fence, _remove_fences
-from rust_cleanup.custody_policy import FIRST_DESCRIPTOR as _FIRST_FD
-from rust_cleanup.custody_policy import offer_is_locally_valid
+from rust_cleanup.custody_policy import OfferKind, offer_is_locally_valid
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
 from rust_cleanup.custody_protocol import offer_kind
 from rust_cleanup.custody_scope import _wait_for_empty
@@ -22,6 +21,9 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     import socket
     from pathlib import Path
+
+
+_FIRST_FD = 3
 
 
 def _watch(
@@ -157,7 +159,7 @@ def _open_custodian(
 
 
 def start_custodian(
-    environment: cabc.Mapping[str, str],
+    environment: cabc.Mapping[str, str] | OfferKind,
     directory: Path,
     locks: tuple[int, ...],
     *,
@@ -173,6 +175,12 @@ def start_custodian(
     CustodianStart
         The control endpoint or a bounded refusal category.
     """
-    if not offer_is_locally_valid(offer_kind(environment), locks, strict=True):
+    selected = (
+        environment if isinstance(environment, OfferKind) else offer_kind(environment)
+    )
+    if (
+        not offer_is_locally_valid(selected, locks, strict=True)
+        or min(locks) < _FIRST_FD
+    ):
         return CustodianStart(None, "invalid-offer")
     return _open_custodian(directory, locks, process=process)

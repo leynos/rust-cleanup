@@ -12,6 +12,7 @@ aborting the launcher.
 """
 
 import contextlib
+import enum
 import itertools
 import os
 import stat
@@ -35,86 +36,50 @@ _NOT_INHERITED = False
 _FIRST_LEASE_DESCRIPTOR = 3
 
 
-def _inherit_selected(
-    leases: cabc.Sequence[Lease], *, seen: set[tuple[int, int]] | None
-) -> tuple[int, ...] | None:
-    """Select descriptors for workload inheritance.
+class InheritancePolicy(enum.Enum):
+    """Choose whether aliases are inherited or withheld at exec."""
 
-    Strict offers pass one open description per file identity. Leave aliases
-    owned by their original leases but close them at exec. Legacy workloads
-    continue to inherit the entire batch.
+    LEGACY_ALL = enum.auto()
+    STRICT_DISTINCT = enum.auto()
 
-    Returns
-    -------
-    tuple[int, ...] | None
-        The descriptor numbers, or ``None`` when the hand-off failed.
-    """
-    original: dict[int, bool] = {}
-    descriptors: list[int] = []
-    batches = (lease.descriptors for lease in leases)
-    for descriptor in itertools.chain.from_iterable(batches):
-        try:
-            if _prepare_descriptor(descriptor, original, seen):
-                descriptors.append(descriptor)
-        except OSError:
-            _restore_inheritance(original)
-            return None
-    return tuple(descriptors)
+    def __call__(self, leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
+        """Change descriptor inheritance flags under the selected explicit policy.
 
+        Strict offers pass one open description per file identity. Leave aliases
+        owned by their original leases but close them at exec. Legacy workloads
+        continue to inherit the entire batch.
 
-def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-    """Prepare one inheritable descriptor per strict lock identity.
-
-    Parameters
-    ----------
-    leases : Sequence[Lease]
-        Acquired leases, including any aliases of the same lock.
-
-    Returns
-    -------
-    tuple[int, ...] | None
-        Selected rights in encounter order, or ``None`` after rollback.
-
-    Examples
-    --------
-    >>> prepare_strict_descriptors([])
-    ()
-    """
-    identities: set[tuple[int, int]] = set()
-    return _inherit_selected(leases, seen=identities)
+        Returns
+        -------
+        tuple[int, ...] | None
+            The descriptor numbers, or ``None`` when the hand-off failed.
+        """
+        seen: set[tuple[int, int]] = set()
+        original: dict[int, bool] = {}
+        descriptors: list[int] = []
+        batches = (lease.descriptors for lease in leases)
+        for descriptor in itertools.chain.from_iterable(batches):
+            try:
+                if _prepare_descriptor(descriptor, original, seen, policy=self):
+                    descriptors.append(descriptor)
+            except OSError:
+                _restore_inheritance(original)
+                return None
+        return tuple(descriptors)
 
 
-def prepare_inherited_descriptors(
-    leases: cabc.Sequence[Lease],
-) -> tuple[int, ...] | None:
-    """Change descriptor inheritance flags to make every legacy lease inheritable.
-
-    Parameters
-    ----------
-    leases : Sequence[Lease]
-        Acquired leases to pass to the legacy workload.
-
-    Returns
-    -------
-    tuple[int, ...] | None
-        All descriptor numbers in order, or ``None`` after rollback.
-
-    Examples
-    --------
-    >>> prepare_inherited_descriptors([])
-    ()
-    """
-    return _inherit_selected(leases, seen=None)
-
-
-# Preserve the legacy spelling used before strict custody was introduced.
+# Named callable strategies preserve the fixed policy of each public entry.
+prepare_strict_descriptors = InheritancePolicy.STRICT_DISTINCT
+prepare_inherited_descriptors = InheritancePolicy.LEGACY_ALL
 inherited_descriptors = prepare_inherited_descriptors
 
 
 def _prepare_descriptor(
     descriptor: int,
     original: dict[int, bool],
-    seen: set[tuple[int, int]] | None,
+    seen: set[tuple[int, int]],
+    *,
+    policy: InheritancePolicy,
 ) -> bool:
     """Record rollback state and prepare one inheritance decision.
 
@@ -127,7 +92,7 @@ def _prepare_descriptor(
     """
     if descriptor not in original:
         original[descriptor] = os.get_inheritable(descriptor)
-    if seen is not None:
+    if policy is InheritancePolicy.STRICT_DISTINCT:
         info = os.fstat(descriptor)
         identity = (info.st_dev, info.st_ino)
         if identity in seen:

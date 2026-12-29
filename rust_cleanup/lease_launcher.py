@@ -10,7 +10,6 @@ Refusals exit 2 and name their class on ``--refusal-fd``. The fallback belongs t
 import contextlib
 import dataclasses
 import datetime as dt
-import functools
 import os
 import typing as typ
 from pathlib import Path
@@ -41,6 +40,7 @@ from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    import socket
 
     from rust_cleanup.custody_diagnostics import CustodyCategory
     from rust_cleanup.lease_registry import Lease
@@ -71,12 +71,12 @@ def _run(
     leases: cabc.Sequence[Lease],
     lock_directory: Path,
 ) -> int:
-    """Become the execution's workload with the lease descriptors inherited.
+    """Become the workload or return its refusal status.
 
     Returns
     -------
     int
-        A refusal or start-failure status. A started workload does not return.
+        Refusal or workload status.
     """
     own = (
         prepare_strict_descriptors(leases)
@@ -100,12 +100,35 @@ def _run_strict(
     leases: cabc.Sequence[Lease],
     lock_directory: Path,
 ) -> int:
-    """Start custody and execute the admitted workload.
+    """Return the custody refusal or workload execution status.
 
     Returns
     -------
     int
-        The refusal or workload-start status.
+        Refusal or workload status.
+    """
+    peer = _start_strict_custody(execution, own, leases, lock_directory)
+    if isinstance(peer, int):
+        return peer
+    with peer:
+        child = custody_protocol.child_environment(
+            execution.environment, own, peer.fileno()
+        )
+        return start_workload(execution.command, child)
+
+
+def _start_strict_custody(
+    execution: _Execution,
+    own: tuple[int, ...],
+    leases: cabc.Sequence[Lease],
+    lock_directory: Path,
+) -> socket.socket | int:
+    """Return custody or release and report refusal before diagnostics.
+
+    Returns
+    -------
+    socket.socket | int
+        Channel or refusal status.
     """
     _withhold(execution.channel.descriptor)
     started = execution.custodian_start(execution.environment, lock_directory, own)
@@ -121,11 +144,7 @@ def _run_strict(
         with contextlib.suppress(OSError):
             execution.report(started.failure or "unavailable")
         return status
-    with peer:
-        child = custody_protocol.child_environment(
-            execution.environment, own, peer.fileno()
-        )
-        return start_workload(execution.command, child)
+    return peer
 
 
 def _run_legacy(
@@ -134,12 +153,12 @@ def _run_legacy(
     leases: cabc.Sequence[Lease],
     lock_directory: Path,
 ) -> int:
-    """Prepare legacy inheritance and execute the workload.
+    """Return the legacy handoff refusal or workload execution status.
 
     Returns
     -------
     int
-        The refusal or workload-start status.
+        Refusal or workload status.
     """
     environment = handoff_environment(execution.environment, lock_directory, own)
     if environment is None:
@@ -257,17 +276,6 @@ def main(
 ) -> int:
     """Run one workload under shared leases and return its status.
 
-    Parameters
-    ----------
-    argv : collections.abc.Sequence[str] | None, default=None
-        Command-line arguments; ``None`` reads :data:`sys.argv`.
-    lease_registry : LeaseRegistry | None, default=None
-        Registry to acquire from. ``None`` selects the default user registry.
-    environment : collections.abc.Mapping[str, str] | None
-        Explicit invocation environment, or a snapshot of ``os.environ``.
-    process : CustodyProcess
-        Custodian operations and the shared bounded diagnostic reporter.
-
     Returns
     -------
     int
@@ -279,9 +287,10 @@ def main(
     channel = RefusalChannel(args.refusal_fd)
     cwd = Path.cwd()
     environment = dict(os.environ if environment is None else environment)
+    kind = custody_protocol.offer_kind(environment)
     strict = args.lease_handoff is not None
     refusal = inspect_preflight(
-        custody_protocol.offer_kind(environment),
+        kind,
         marker_collision=names_a_lease(
             channel.descriptor, custody_protocol.marker_conflicts(environment)
         ),
@@ -302,8 +311,10 @@ def main(
         cwd=cwd,
         environment=environment,
         registry=lease_registry,
-        custodian_start=functools.partial(
-            lease_custody.start_custodian, process=process
+        custodian_start=(
+            lambda _environment, directory, locks: lease_custody.start_custodian(
+                kind, directory, locks, process=process
+            )
         ),
         channel=channel,
         wait=not args.no_wait,
@@ -317,30 +328,8 @@ def main(
 class _Execution:
     """The resolved invocation one launcher execution runs.
 
-    Attributes
-    ----------
-    command : collections.abc.Sequence[str]
-        Workload command words.
-    units : collections.abc.Sequence[pathlib.Path]
-        Managed units to lease in order.
-    cwd : pathlib.Path
-        Working directory the workload starts in.
-    environment : collections.abc.Mapping[str, str]
-        Environment snapshot Cargo's output directories were resolved from.
-    registry : LeaseRegistry | None
-        Injected registry, or ``None`` for the default user registry.
-    channel : RefusalChannel
-        Descriptor the caller asked a refusal to be named on.
-    custodian_start : CustodianStarter
-        Command that starts strict custody after preparation.
-    report : Callable[[str], None]
-        Reporter for custody refusal after releasing all leases.
-    wait : bool
-        Whether to wait for an exclusive holder instead of refusing.
-    unleased_journal : pathlib.Path | None
-        Journal for a refusal the workload runs past, or ``None`` to refuse.
-    now : collections.abc.Callable[[], datetime.datetime]
-        Clock the journal is stamped with.
+    The custody command receives the preclassified offer. Its failure path
+    releases held leases and reports the refusal before the diagnostic sink.
     """
 
     command: cabc.Sequence[str]
