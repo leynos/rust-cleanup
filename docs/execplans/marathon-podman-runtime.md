@@ -1,0 +1,227 @@
+# Run the private systemd pilot through rootless Podman
+
+Status: DRAFT FOR SOURCE CHALLENGE. Roadmap 3.2.3 / 4.2.1 prerequisite;
+immediate successor to PR146 at 20f270c3615431adb86959c26323f5cf2c1c8b7f.
+Standing owner authorization covers revision and execution without a new prompt.
+
+## Purpose and observable outcome
+
+Create one owned rootless container, demonstrate a private account's actual
+user manager and live holding service inside it, and verify their retirement
+before removing the exact original container. Development-host account files
+and manager identity are observed before and after. Failed startup and
+interruption must produce failures with retained cleanup evidence. An actual
+unsupported platform refuses; mocked success cannot qualify it.
+
+This is EP-P2c and EP-P3 of marathon-podman-capability.md. PR146 delivers the
+restart journal only. Hosted provenance migration remains EP-P4 in a later PR;
+this pilot grants no Cargo, Buildlimits, installed-wheel, production-systemd,
+release or deployment acceptance.
+
+## Conformance basis
+
+Preserve ADR 001 A1-A3, ADR 002 and design sections 9.1 / 11. The owner's
+Podman direction and named repository patterns govern fixtures. The pilot
+master plan at parent 20f270 records independent challenges 8184584087 /
+8185128233 and the journal/successor split. A focused source challenge must
+reconcile this plan before implementation. Daybreak tools and agent launches
+remain unused; source review uses the existing PR discussion under the
+PR-babysitting skill.
+
+Reuse guildmaster-rpm 14d4219b's fixed digest Rocky base and minimal
+systemd/dbus recipe, private namespaces and exact cleanup, without running its
+TMT suite. Khufu 4286a13b informs immutable engine/configuration observations.
+Ansible's fixture manager bootstrap informs bounded readiness; no silent PAM
+workaround. Buildlimits 357acc3f supplies no substitute for real shared
+admission. Product Python remains3.14 standard-library only; test tools use
+existing dependencies.
+
+## Context and implementation survey
+
+No existing Podman executor is present. Reuse installed_capture.captured and
+logged for bounded streams/deadlines, the existing Cuprum catalogue mechanism,
+installed_contract.require, installed_lane_output.record, private filesystem
+identity and managed_capability_budget.observe. Reuse the new journal's one
+non-blocking controller lock; do not introduce another lease convention.
+
+Add narrowly scoped test helpers for fixed engine commands, inspection and
+pilot composition, plus a Cyclopts entry point and focused tests. Keep every
+helper under 400 lines. New abstractions are qualification-only, with no
+generic engine backend, product port or command injection from the CLI.
+Document this reuse boundary in the developers' guide.
+
+## Constraints
+
+Use absolute /usr/bin/podman, pinned by descriptor metadata and SHA-256, with
+--remote=false and an explicit clean environment. Do not inherit DOCKER_HOST,
+CONTAINER_HOST, authentication, SSH agents, engine connection overrides or host
+credential mounts. Observe engine version, rootless mode, storage/config
+identities and content digests before admission and after phases. The selected
+local store is the existing rootless store; never change global configuration,
+prune it or touch other objects. One immutable base digest and recipe define
+image input; retain actual resulting image ID and inspect it independently.
+
+The journal intent must precede image preparation and any create dispatch. Its
+image hash binds the exact base-plus-recipe input, rather than a not-yet
+available derived image ID. The separate append-only pilot receipt binds that
+input to the actual derived full image ID before create, then the full original
+container ID. This refines the master's earlier image-ID wording; it does not
+permit an unbound runtime image. Challenge this ordering and evidence contract
+before adopting it. Engine identity includes executable and canonical observed
+configuration/storage facts, not a binary hash alone. Persist the bounded
+normalized facts in the separate receipt with hashes, never credentials.
+
+Acquire the existing journal lock before pull/build/create/recovery. A pending
+preparation or creation prevents another invocation from starting. Unknown
+builder/creator quiescence cannot be cleared by absence of a name or exit of a
+controller. Hard-death recovery may remain explicitly unresolved. Record known
+quiescence only after actual bounded process completion and fresh owned object
+inspection. A command timeout alone is insufficient. If the reused command
+runner cannot establish this, retain pending state and refuse retry; do not
+claim retirement or launch another preparation.
+
+No host account, package, manager, PAM, logind or namespace modification is
+permitted. Fixed account/service commands are arguments of Podman exec only,
+after original container identity and isolation pass. No privileged/rootful
+fallback, host PID/cgroup/network namespace, systemd socket, writable host
+bind, checkout mount, blanket label disable, extra capabilities or arbitrary
+exec argument is allowed. Use private network/PID/IPC/UTS/cgroup namespaces,
+root in its rootless user namespace, explicit finite limits and systemd as
+`PID 1`. Reject image-declared volumes or ambiguous inspect evidence before
+start.
+
+Image/build temp files and build output stay in this worktree's build/ tree.
+Retained evidence is in finite leased scratch. Temporary engine-native storage
+remains an engine cache; never delete images or volumes. Creation uses a fixed
+per-attempt cidfile and exact random name/labels. Stop/remove only a full ID
+matched independently to that intent. Unknown ID remains unresolved; no
+label-wide deletion, prune, forceful owner adoption or guessed name cleanup.
+
+## Verification plan
+
+I1 confines account commands: all sensitive fixed vectors are Podman exec for
+the admitted original full ID. CmdMox must trap host commands and prove default
+refusal before admission, identity change and unsafe namespaces. A real
+container is mandatory for physical confinement; equality of host snapshots
+only describes observation times, not all transient states.
+
+I2 preserves ownership: durable preparation intent exists before dispatch;
+returned IDs must be complete, exact and independently matched to source,
+image, name and labels. The journal property and real flock tests are
+inherited. Add substituted ID/image/config, pending create, malformed
+inspection and cleanup-failure histories. A test that merely reads its own
+expected booleans is insufficient. Mutate important guards and demonstrate
+rejection.
+
+I3 proves lifetime within the actual witness: record PID 1's host PID/start
+time, namespace identities, UID/GID maps, cgroup and effective CPU/memory/PID
+limits. Require private namespaces relative to the controller, non-root host
+mapping, actual systemd PID 1, bounded readiness and a private user manager.
+Observe the holding service's original PID/start/cgroup before stopping; verify
+the original process and scope retire. Then stop/remove the original container
+and verify its absence independently. Unreadable facts mean unknown, never
+pass. Complete recovery records include creator quiescence; absence alone is
+insufficient.
+
+I4 retains truthful failures: failed command, startup refusal, interruption,
+diagnostic failure and cleanup failure remain distinct and may be aggregated.
+No failed step becomes a passing fixture. Test real positive, failed-start and
+interrupt controls in separately owned attempts, each with exact teardown or an
+explicit retained unresolved identity. An unresolved first attempt blocks later
+controls rather than being silently bypassed.
+
+Axioms are trusted local Podman/kernel/systemd behaviour, cooperative same-user
+fixture code, a private stable journal root and immutable observed inputs. This
+is not a malicious engine sandbox or proof of universal filesystem races.
+Source examples/mutations validate predicates, not native delegation or process
+retirement. No Verus extension or duplicate proof implementation is justified.
+
+## Milestones and recovery
+
+EP-R1 commits this plan and reconciles an independent challenge, including the
+preparation/input-image distinction. Existing master obligations stay linked.
+
+EP-R2 writes failing command/inspection tests, then implements the fixed
+executor, recipe, original identity/isolation checks and composition. Default
+CLI execution requires explicit finite scratch and clean source identity; no
+flag reactivates the old host route. Preserve evidence on every exception. All
+local gates pass before the milestone push. Stop implementing at budgets.
+
+EP-R3 runs one real positive and the directed failed/interrupted controls, one
+at a time. Re-read capacity immediately before each admitted phase. Retain
+candidate and recipe hashes, actual Podman/base/derived image identity,
+normalized inspect/process/namespace/limit observations, command statuses,
+original failures and teardown. No public claim of native success until actual
+receipts and a verifier reject changed evidence. Unsupported prerequisites are
+blocked and independently evidenced; continue other eligible roadmap work.
+
+## Tolerances (exception triggers)
+
+Count against 20f270c3 using git diff --numstat, excluding ExecPlans. Based on
+four small qualification responsibilities and their callers/tests, allow 1400
+net code lines including recipe/executable workflow hunks, 80 configuration
+lines and 150 non-plan prose lines. At most six new Python modules, none over
+400 lines. Do not increase limits or remove verification to fit. Record
+alternatives and obtain the standing-authorized independent revision if a split
+is necessary.
+
+One fixture at a time, one image build, CPU 2, memory 1 GiB, swap disabled and
+PID 256. Build deadline 15 minutes; fixture deadline 10 minutes; each
+inspection and manager readiness bounded. Capacity floors are 2 available CPUs,
+2 GiB remaining memory, 384 available PIDs and 12 GiB free with usage strictly
+below 99 percent on every relevant device (store, runroot, image temp, worktree
+and evidence). Compare ancestor limits; deduplicate by device. Missing
+controllers refuse. No compiler build is admitted; no managed-admission bypass
+is introduced.
+
+## Commands and gates
+
+Use Python 3.14, pytest / pytest-bdd where behaviour warrants, CmdMox at
+command boundaries and the journal's independent property. Run make check-fmt,
+make typecheck, make lint, flock on the marathon-full-pytest.lock around make
+test PYTEST_XDIST_WORKERS=2, make audit, make markdownlint and make nixie in
+order. Inspect CodeScene content. Stage new files before spelling. Actual
+engine controls use only the fixed CLI after reviewed source and capacity
+checks; never run host account commands as a test. Do not duplicate slow
+schedulers.
+
+## Progress
+
+- [x] 2026-12-29: create isolated worktree with git donkey at journal parent.
+- [ ] EP-R1: publish/reconcile plan challenge.
+- [ ] EP-R2: implement and verify fixed isolated runner.
+- [ ] EP-R3: execute and verify real positive/failed/interrupted controls.
+
+## Risks
+
+Rootless build limits or systemd delegation may be unsupported despite engine
+preflight. Record the failing platform command and stop that witness without
+privileged fallback. Process visibility may be incomplete; retain unknown.
+Podman cancellation may leave a builder or creator: pending journal blocks new
+admission until original quiescence is established. Package installation can
+fail; no host repair follows. Missing Python 3.14 in the image does not lower
+the product baseline; this compiler-free pilot runs only distro systemd tools.
+
+## Surprises & discoveries
+
+The parent journal consumes 671 own Python lines and therefore cannot
+reasonably absorb the full runner and verification within its 900-line ceiling.
+This successor preserves all obligations. The inherited environment contains a
+Docker connection override; its value is never recorded or propagated.
+
+## Decision log
+
+Use a separate fixed pilot evidence kind; do not call the old qualified packet
+verifier. Bind image inputs before preparation and actual output before create.
+Request explicit source challenge of this refinement before implementation.
+Publication, live rollout and new reclamation policy remain outside authority.
+
+## Outcomes & retrospective
+
+Pending implementation and actual qualification. No container, account or
+service has yet started for this pilot. Source review and gates cannot
+substitute for the real observations.
+
+Revision 2026-12-29: split the bounded actual pilot from the restart journal,
+retain all physical obligations and identify image-preparation ordering for
+independent challenge before implementation.
