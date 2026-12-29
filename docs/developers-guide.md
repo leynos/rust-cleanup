@@ -1818,3 +1818,17 @@ exceptions name import-only or single observation/control statements, including
 irreversible child-only audit-hook installation. No production algorithm or
 duplication threshold is exempted. Inputs parses its two mode fields once
 rather than duplicating that operation.
+
+The correspondence comparator reads raw events, preserving each directory's
+chronological listdir/scandir history. Only the owned case root and complete
+certified holding-name components normalize. Cross-directory enumeration may
+interleave; observed scope intervals independently impose the planned phase
+order. Signed raw deltas retain removals and additions, and the extra inventory
+control requires every change within its one selected target. A whole activity
+inventory must keep the same target as every enclosing whole scope.
+
+The two independent real-row placement and ancestor controls retain explicit
+raw/physical invariance assertions. Their considered duplication exception
+names both functions; the shared run_probe and actual contract already provide
+the meaningful common execution boundary. No assertion-only helper hides the
+negative evidence.

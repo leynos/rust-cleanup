@@ -520,3 +520,25 @@ Restore exact source after each mutation, retain raw evidence and qualified
 source pins, run all eight ordered gates and hosted CI, then renew affected
 whole-plan/proof assessments and saved pre-merge rows. Formal review remains
 blocked until those gates clear. The wider4.2.2 task remains open.
+
+M1e red controls fail four cases against the published3839 oracle, with the
+permitted interleaving positive passing. The repaired final source passes89
+focused cases in62.26seconds. Eight planted source defects fail intended
+regressions, including actual uncounted fallback walking, lost event kinds,
+reordered same-path events, lost negative deltas and changed whole ancestry;
+exact bytes restore after every control. A new finite signed-delta property
+uses independent list counts, two lists of at most twelve events, two kinds and
+three paths, with explicit addition/removal examples. Its inventory row is
+added. The current receipt preserves the original3839 boundary by immutable Git
+blob and distinguishes the repaired source; no earlier result is relabelled.
+Run the full ordered gates next, then complete receipt and hosted
+reconciliation.
+
+M1e all eight ordered gates pass at tree
+`d7bfec49e1df05bc9b4d573d35edc1b55a129aa5`:4,017 tests,810 explicit
+optional/native skips and eleven snapshots. Final89focused cases and all eight
+restored source mutations pass their respective controls; staged CodeScene is
+clear. Source/build/workflow bytes match the gated tree before this receipt
+update. Renew documentation gates and CodeScene, publish the M1e milestone,
+then renew hosted CI, affected assessments and saved pre-merge rows. The wider
+native, cost and many-agent programme remains open.

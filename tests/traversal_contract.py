@@ -127,6 +127,7 @@ def attributed(report: dict) -> None:
 def _placed_paths(scope: dict, events: list, targets: dict) -> None:
     """Check distinctive directories within declared operation intervals."""
     kind, key = _leaf(scope)
+    _whole_ancestor(scope)
     paths = [Path(path) for _, path in events]
     _target_paths(kind, key, paths)
     if kind == "survey":
@@ -141,6 +142,20 @@ def _placed_paths(scope: dict, events: list, targets: dict) -> None:
             len(paths) == 1 and paths[0].name == "processes",
             "process scope lost actual enumeration",
         )
+
+
+def _whole_ancestor(scope: dict) -> None:
+    """Bind each whole activity inventory to its original whole target."""
+    kind, key = _leaf(scope)
+    if kind != "whole-inventory":
+        return
+    ancestors = [
+        parent_key for phase, parent_key in scope["lineage"][:-1] if phase == "whole"
+    ]
+    require(
+        ancestors and all(ancestor == key for ancestor in ancestors),
+        "nested whole target identity changed",
+    )
 
 
 def _target_paths(kind: str, key: list[str], paths: list[Path]) -> None:
@@ -185,28 +200,76 @@ def _planning_before_whole(inventories: list[dict], wholes: list[dict]) -> None:
     )
 
 
-def same_listings(first: dict, second: dict) -> None:
-    """Compare independent quiet listing totals and physical outcomes.
+def _event_histories(report: dict) -> dict[str, list[str]]:
+    """Keep chronological event kinds at each normalized owned directory.
 
-    Random owned whole-removal holding names are the only path normalization.
+    Returns
+    -------
+    dict
+        Separate directories may interleave; a directory's own history cannot.
     """
+    root = Path(report["targets"]["cold"]).parents[2]
+    found: dict[str, list[str]] = {}
+    for kind, name in report["raw"]:
+        require(
+            kind in {"os.scandir", "os.listdir"} and isinstance(name, str),
+            "unknown raw listing event",
+        )
+        path = Path(name)
+        require(path.is_relative_to(root), "foreign raw listing root")
+        parts = (
+            "$holding"
+            if re.fullmatch(r"\.rust-cleanup-removing-[0-9a-f]{16}", part)
+            else part
+            for part in path.relative_to(root).parts
+        )
+        found.setdefault("/".join(parts), []).append(kind)
+    return found
 
-    def counts(report: dict) -> collections.Counter:
-        """Normalize declared holding names, keeping every relative path count.
 
-        Returns
-        -------
-        collections.Counter
-            The independent audit totals, never wrapper-derived counts.
-        """
-        found = collections.Counter()
-        for kind, path, n in report["listings"]:
-            found[
-                kind, re.sub(r"\.rust-cleanup-removing-[0-9a-f]{16}", "$holding", path)
-            ] += n
-        return found
+def _event_counts(histories: dict[str, list[str]]) -> collections.Counter:
+    """Count raw event/path pairs without merging distinct event kinds.
 
-    require(counts(first) == counts(second), "observation added or removed a traversal")
+    Returns
+    -------
+    collections.Counter
+        For example, listdir and scandir at one path remain separate keys.
+    """
+    return collections.Counter(
+        (kind, path) for path, kinds in histories.items() for kind in kinds
+    )
+
+
+def listing_delta(first: dict, second: dict) -> dict[tuple[str, str], int]:
+    """Retain signed raw deltas, including removed observations.
+
+    Returns
+    -------
+    dict
+        One removed event has value minus one; zero entries are omitted.
+    """
+    before = _event_counts(_event_histories(first))
+    after = _event_counts(_event_histories(second))
+    return {
+        key: delta
+        for key in before.keys() | after.keys()
+        if (delta := after[key] - before[key]) != 0
+    }
+
+
+def same_listings(first: dict, second: dict) -> None:
+    """Compare raw per-directory histories and independent physical outcomes.
+
+    Only owned case roots and certified random holding components normalize.
+    Cross-directory enumeration interleaving is deliberately unspecified.
+    """
+    before = _event_histories(first)
+    after = _event_histories(second)
+    require(
+        _event_counts(before) == _event_counts(after),
+        "observation added or removed a traversal",
+    )
+    require(before == after, "observation reordered event kinds for a path")
     require(
         first["physical"] == second["physical"], "observation changed physical outcomes"
     )

@@ -1,10 +1,11 @@
 {
+  "comparison_contract": "Compare chronological raw event-kind histories per normalized owned directory. Cross-directory enumeration interleaving is unspecified; the observed scope oracle separately imposes discovery/planning/whole/group partial order. Signed raw deltas retain negative and positive values and the actual extra walk must change only its chosen retained target.",
   "excluded": "Initial interval mutant had an incorrectly predicted diagnostic. It failed with process scope lost actual enumeration; the revised controller requires that independent first failing assertion. Earlier fixture-development failures are retained in leased scratch and excluded.",
   "focused": {
     "exit": 0,
-    "log_sha256": "1bdfb1a380429add9a2b4b8db4a65ee2dcf1ee452545e8231b202e05ca05eb02",
-    "seconds": 58.13,
-    "tests": 83
+    "log_sha256": "32d2498b6df0fad37663f6d970a10f14d0f93417e345e8f0b7fb8d20446d87e9",
+    "seconds": 62.26,
+    "tests": 89
   },
   "full_gates": {
     "exit_codes": {
@@ -17,12 +18,12 @@
       "test": 0,
       "typecheck": 0
     },
-    "passed": 4011,
-    "seconds": 163.16,
+    "passed": 4017,
+    "seconds": 169.69,
     "skipped": 810,
     "snapshots": 11
   },
-  "gated_tree": "9f1ead6ba1c540e3e87bd3614fdae6d90da05d3e",
+  "gated_tree": "d7bfec49e1df05bc9b4d573d35edc1b55a129aa5",
   "kind": "source-only traversal qualification",
   "limits": [
     "Synthetic process, mount and generation inputs; actual private filesystem guards and removals.",
@@ -35,7 +36,7 @@
       {
         "control": "whole-phase",
         "exit": 1,
-        "log_sha256": "131fd52275b35dded5054a7c4536440182a1d5e39575c038c761a4b482ba2ed4",
+        "log_sha256": "d20d2126d5f95cbaa148679a55be3cf93658214c81e5ae0f4afad868eb93fff9",
         "mutated_sha256": "81267102b1bba262c8db01c6b7d6907bf7f24fb704940214839d8a8fc5a4913d",
         "required_message": "whole recheck became an extra ordinary inventory",
         "source_sha256": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
@@ -44,7 +45,7 @@
       {
         "control": "fallback-phase",
         "exit": 1,
-        "log_sha256": "f03037cdc513f47f65b387f7da1b7bdc4368af286585ea20136a51b185c39530",
+        "log_sha256": "d660e21dd8949cba548b5b84d9742d7933eed86b71617ac7a9bd2d9935f70664",
         "mutated_sha256": "209564bec89ad8459db29286077699bd5bc27de94c481a6f7567f9129b1f6193",
         "required_message": "declared phase count correspondence",
         "source_sha256": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
@@ -53,32 +54,105 @@
       {
         "control": "scope-interval",
         "exit": 1,
-        "log_sha256": "97386b85d7882831362a0fca7732cf86d4f5e5c2502862b838799fea38ec6e40",
+        "log_sha256": "391a70f62039d20232f2bed44a049908ee8254e3aff84f8bae29aee7db7678f2",
         "mutated_sha256": "b4cf08dda2329efc7468d0f376363c64c6594b8f7342c10014b6b8772d926729",
         "required_message": "process scope lost actual enumeration",
         "source_sha256": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",
         "test": "tests/test_traversal_matrix.py::test_declared_modes_reach_actual_whole_and_group_work"
+      },
+      {
+        "control": "whole-ancestor",
+        "exit": 1,
+        "log_sha256": "2d9b6579c22d0d36b063113209737f18b43505e78f90595a8f7413d0d6f52e39",
+        "mutated_sha256": "2f2efc7240c907819119df6752352f05fae1757a15612046844d6b701e86048f",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
+        "test": "tests/test_traversal_correspondence.py::test_changed_whole_ancestor_cannot_relabel_a_cold_inventory"
+      },
+      {
+        "control": "event-kind",
+        "exit": 1,
+        "log_sha256": "fa19f528093865457b6460b03a37cd1fbc04f2482264e0fdbd8c966edfeadfa8",
+        "mutated_sha256": "e9fe29375c0d313dee5fe70ad43f58ef1ffe8e620e9ad0bc8819442076bee241",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
+        "test": "tests/test_traversal_correspondence.py::test_changed_raw_cannot_hide_behind_unchanged_summary[kind]"
+      },
+      {
+        "control": "event-order",
+        "exit": 1,
+        "log_sha256": "39b24df0ac4fdc02d9e2fb283da258564e42d5a988a7384732fcbeba02ea789c",
+        "mutated_sha256": "0cf2b6855a47dde61c3176e42dbc25a65b90959b8eb57add9ba47bbbfca9c84d",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
+        "test": "tests/test_traversal_correspondence.py::test_same_path_event_order_cannot_hide_behind_equal_counts"
+      },
+      {
+        "control": "signed-delta",
+        "exit": 1,
+        "log_sha256": "5a39b0800459b09b2c7e2f1ef0a8210c9277a81d1a373ae4041eddfcdacbcf40",
+        "mutated_sha256": "cd055a16e3a27086caa318c17db3224dbb47cdddd1b4ac7db4b29f7abfe2be01",
+        "required_message": "signed raw delta changed",
+        "source_sha256": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
+        "test": "tests/test_traversal_correspondence.py::test_signed_raw_delta_matches_independent_list_counts"
+      },
+      {
+        "control": "foreign-extra-walk",
+        "exit": 1,
+        "log_sha256": "32ba47e10e74699e842a4560df04aee24c33f77baf7703bf2666cd12e45a88a5",
+        "mutated_sha256": "bb0bb802a2f8c72ad50b08bb51f3d801552163a85b24f1bea26837fb7957f953",
+        "required_message": "extra inventory audit delta escaped its chosen target",
+        "source_sha256": "299341a67c4e4a028e02266fec8c205cc1cf747806246e658ab30ce4af7370c8",
+        "test": "tests/test_traversal_matrix.py::test_extra_inventory_crosses_the_counted_boundary_for_only_one_target"
       }
     ],
     "native_commands": 0
   },
   "normalization": "Each report replaces its own case directory with $CASE. Original byte count and SHA-256 bind the retained raw report. Random owned holding names are retained.",
   "predecessor": "1331ac201c239bbeedcfb08705df060f300d0131",
+  "previous_qualification": {
+    "full_gates": {
+      "exit_codes": {
+        "audit": 0,
+        "check-fmt": 0,
+        "fmt": 0,
+        "lint": 0,
+        "markdownlint": 0,
+        "nixie": 0,
+        "test": 0,
+        "typecheck": 0
+      },
+      "passed": 4011,
+      "seconds": 163.16,
+      "skipped": 810,
+      "snapshots": 11
+    },
+    "gated_tree": "9f1ead6ba1c540e3e87bd3614fdae6d90da05d3e",
+    "receipt_git_blob": "163a30ae6cc641f10446bffbce97e347cad1a4cf",
+    "source": "3839a26cc003ea0d90d7cc3d049fb60bc6088c3f"
+  },
+  "qualification_status": "M1e source controls and all eight ordered local gates pass",
+  "red_before_repair": {
+    "log_sha256": "83e8861ed3dd6c9afc54899fb20577102bb81d67e74740b89a085cb905d94abe",
+    "positive_passed": 1,
+    "source": "3839a26cc003ea0d90d7cc3d049fb60bc6088c3f",
+    "tests_failed": 4
+  },
   "rows": [
     {
       "case": "test_a_zero_exit_cannot_overri0",
       "layout": "legacy",
       "mode": "driver-flood",
-      "original_report_bytes": 87,
-      "original_report_sha256": "c6c7acecb6b6b83fe9f7a71a26b1ad97956818de944cb11d3c5db75377fb28bc",
+      "original_report_bytes": 85,
+      "original_report_sha256": "f986a1ecdb7e321936b5aaeeb63e8169898187d128cdd376fbc7c2071849313d",
       "summary": {}
     },
     {
       "case": "test_actual_incomplete_discove0",
       "layout": "legacy",
       "mode": "incomplete:mutate",
-      "original_report_bytes": 13644,
-      "original_report_sha256": "faa0e769badbee3d5f1a826ddacba57a159b5b1e14a4276cdaf43a4f20d7fde3",
+      "original_report_bytes": 12896,
+      "original_report_sha256": "40de2d89e354cb7b3152472a6f447891ed433bd0046cceecdf0486ebe09b45a3",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -100,8 +174,8 @@
       "case": "test_actual_incomplete_discove1",
       "layout": "per-unit",
       "mode": "incomplete:mutate",
-      "original_report_bytes": 13852,
-      "original_report_sha256": "026897d16805ef51ed280f6d3037b07cce5aa0b058d2c485e45eefcebbdd4d07",
+      "original_report_bytes": 13093,
+      "original_report_sha256": "0db312485b0709419e46f1dc3668b7c3191ea3f3077b9997f9596f0f14da940a",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -120,11 +194,36 @@
       }
     },
     {
+      "case": "test_changed_whole_ancestor_ca0",
+      "layout": "legacy",
+      "mode": "observe:mutate",
+      "original_report_bytes": 51470,
+      "original_report_sha256": "d3c0f4306c0cd3a44a105854829886f6a36bfab9454460f1a6b9adf9b8706d89",
+      "summary": {
+        "exception": null,
+        "exception_identity": false,
+        "groups": [
+          "completed"
+        ],
+        "noatime_refusals": [],
+        "normal_reads": [],
+        "physical": {
+          "all_unchanged": false,
+          "cold_removed": true,
+          "fallback_removed": true,
+          "group_removed": true,
+          "retained_exists": true,
+          "retained_unchanged": false,
+          "survivor_atimes_unchanged": true
+        }
+      }
+    },
+    {
       "case": "test_constant_reader_baseline_0",
       "layout": "legacy",
       "mode": "constant:off",
-      "original_report_bytes": 43847,
-      "original_report_sha256": "1b5d4be8582c82244026755e5947d99f119e2af9f1fa29a939fda6470a770c10",
+      "original_report_bytes": 41614,
+      "original_report_sha256": "bd643dd06db590958cd0eb474ae6f95c881f99140480790e7b7a6cac39a53fa7",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -146,8 +245,8 @@
       "case": "test_constant_reader_baseline_0",
       "layout": "legacy",
       "mode": "observe:off",
-      "original_report_bytes": 44417,
-      "original_report_sha256": "ecb623c199d5aabac5ed330a4f0f80457257e8bf06b66141b8287f942914e631",
+      "original_report_bytes": 42096,
+      "original_report_sha256": "234c40e4ded72a5ab2a59ada0bcc9bcb190d3b10c0f59d31420513646e332d61",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -169,8 +268,8 @@
       "case": "test_constant_reader_baseline_1",
       "layout": "per-unit",
       "mode": "constant:off",
-      "original_report_bytes": 43782,
-      "original_report_sha256": "01a04b3c4ec4cd9a4dd1446c5a4b0cae1336f06a53f1b67fff22ad951de5ef7a",
+      "original_report_bytes": 41549,
+      "original_report_sha256": "2cd6950941ecf2d2cd5dc854fe41141dc391db5ffd24dd0326ebbc8cd5beb40a",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -192,8 +291,8 @@
       "case": "test_constant_reader_baseline_1",
       "layout": "per-unit",
       "mode": "observe:off",
-      "original_report_bytes": 44432,
-      "original_report_sha256": "0d3ea0be41eb91eac50a34c592e33f49893773c4e728fe31173f158fcd1135d0",
+      "original_report_bytes": 42111,
+      "original_report_sha256": "fbf1d922ff3d1b3f07df829aa3cbd90e8d798ddc562e6e4c6414e1eb0b7fca4d",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -547,8 +646,8 @@
           "$CASE/roots/fallback/.git/logs/refs/heads",
           "$CASE/roots/fallback/.git/objects",
           "$CASE/roots/fallback/.git/objects/2f",
-          "$CASE/roots/fallback/.git/objects/7a",
           "$CASE/roots/fallback/.git/objects/81",
+          "$CASE/roots/fallback/.git/objects/de",
           "$CASE/roots/fallback/.git/objects/info",
           "$CASE/roots/fallback/.git/objects/pack",
           "$CASE/roots/fallback/.git/refs",
@@ -692,32 +791,32 @@
           ],
           [
             "target",
-            "cold/target/.rust-cleanup-removing-f381c1f7631db07b",
+            "cold/target/.rust-cleanup-removing-93b553295565ae42",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-563ea327b4f53571",
+            "fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug",
+            "fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug/deps",
+            "fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug/deps",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug/.fingerprint",
+            "fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug/.fingerprint",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug/.fingerprint/demo-0123456789abcdef",
+            "fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug/.fingerprint/demo-0123456789abcdef",
             1
           ]
         ],
@@ -1005,7 +1104,7 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/cold/target/.rust-cleanup-removing-f381c1f7631db07b"
+            "$CASE/roots/cold/target/.rust-cleanup-removing-93b553295565ae42"
           ],
           [
             "os.scandir",
@@ -1093,23 +1192,23 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-563ea327b4f53571"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug/deps"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug/deps"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug/.fingerprint"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug/.fingerprint"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-563ea327b4f53571/debug/.fingerprint/demo-0123456789abcdef"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-1c06c9a2ef2d5127/debug/.fingerprint/demo-0123456789abcdef"
           ],
           [
             "os.scandir",
@@ -1631,8 +1730,8 @@
           "retained": "$CASE/roots/retained/target"
         }
       },
-      "original_report_bytes": 43995,
-      "original_report_sha256": "f2f8f571ae8a114d20225626f5f6084167f030e685f71fafa610fd3fa5441436"
+      "original_report_bytes": 41674,
+      "original_report_sha256": "e9ad5cd18c79c978f21e2339a5045cc8f3ba183825d8ea9783bc872468b055b7"
     },
     {
       "case": "test_declared_modes_reach_actu1",
@@ -1970,7 +2069,7 @@
           "$CASE/roots/fallback/.git/logs/refs/heads",
           "$CASE/roots/fallback/.git/objects",
           "$CASE/roots/fallback/.git/objects/2f",
-          "$CASE/roots/fallback/.git/objects/50",
+          "$CASE/roots/fallback/.git/objects/7a",
           "$CASE/roots/fallback/.git/objects/81",
           "$CASE/roots/fallback/.git/objects/info",
           "$CASE/roots/fallback/.git/objects/pack",
@@ -2111,32 +2210,32 @@
           ],
           [
             "target",
-            "cold/target/.rust-cleanup-removing-12d60790b28a6f30",
+            "cold/target/.rust-cleanup-removing-f9541fd9badbc8ec",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b",
+            "fallback/target/.rust-cleanup-removing-d8e3413ea75bd288",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug",
+            "fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug/deps",
+            "fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug/deps",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug/.fingerprint",
+            "fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug/.fingerprint",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug/.fingerprint/demo-0123456789abcdef",
+            "fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug/.fingerprint/demo-0123456789abcdef",
             1
           ]
         ],
@@ -2420,7 +2519,7 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/cold/target/.rust-cleanup-removing-12d60790b28a6f30"
+            "$CASE/roots/cold/target/.rust-cleanup-removing-f9541fd9badbc8ec"
           ],
           [
             "os.scandir",
@@ -2508,23 +2607,23 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-d8e3413ea75bd288"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug/deps"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug/deps"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug/.fingerprint"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug/.fingerprint"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8c8ec854f9ad673b/debug/.fingerprint/demo-0123456789abcdef"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-d8e3413ea75bd288/debug/.fingerprint/demo-0123456789abcdef"
           ],
           [
             "os.scandir",
@@ -3046,8 +3145,8 @@
           "retained": "$CASE/roots/retained/target"
         }
       },
-      "original_report_bytes": 44010,
-      "original_report_sha256": "2165870707352be47ca52abdf42ed0379108b9fedcb4a2181b6a84d04a7e2c7f"
+      "original_report_bytes": 41689,
+      "original_report_sha256": "fd7ae99f1481cedf4e016f6f1962ebb0dcca603dd0a0b2b971c2e8a4c3368c9f"
     },
     {
       "case": "test_declared_modes_reach_actu2",
@@ -3176,9 +3275,9 @@
           "$CASE/roots/fallback/.git/logs/refs",
           "$CASE/roots/fallback/.git/logs/refs/heads",
           "$CASE/roots/fallback/.git/objects",
+          "$CASE/roots/fallback/.git/objects/24",
           "$CASE/roots/fallback/.git/objects/2f",
           "$CASE/roots/fallback/.git/objects/81",
-          "$CASE/roots/fallback/.git/objects/f6",
           "$CASE/roots/fallback/.git/objects/info",
           "$CASE/roots/fallback/.git/objects/pack",
           "$CASE/roots/fallback/.git/refs",
@@ -3617,8 +3716,8 @@
           "retained": "$CASE/roots/retained/target"
         }
       },
-      "original_report_bytes": 19742,
-      "original_report_sha256": "3abe1059d5dc26de83864aa23f4795d5feb4067a26a80f4339dc6dc80bec1cac"
+      "original_report_bytes": 18697,
+      "original_report_sha256": "81236209f06a4bd6d8a35dfc05f88b3a3aee26b0ff9246f0c0342d90ebf5cd47"
     },
     {
       "case": "test_declared_modes_reach_actu3",
@@ -3747,8 +3846,8 @@
           "$CASE/roots/fallback/.git/logs/refs",
           "$CASE/roots/fallback/.git/logs/refs/heads",
           "$CASE/roots/fallback/.git/objects",
+          "$CASE/roots/fallback/.git/objects/0c",
           "$CASE/roots/fallback/.git/objects/2f",
-          "$CASE/roots/fallback/.git/objects/5e",
           "$CASE/roots/fallback/.git/objects/81",
           "$CASE/roots/fallback/.git/objects/info",
           "$CASE/roots/fallback/.git/objects/pack",
@@ -4180,8 +4279,8 @@
           "retained": "$CASE/roots/retained/target"
         }
       },
-      "original_report_bytes": 19757,
-      "original_report_sha256": "c212a2ac891715518a9b0a7cb818e05644eaa491265d04346da8f9c1012e7a28"
+      "original_report_bytes": 18712,
+      "original_report_sha256": "e3858e20745767bef1a92e80363e5c3b6547c0b3d8f7b62cdd81d3f4bcad610a"
     },
     {
       "case": "test_declared_modes_reach_actu4",
@@ -4644,7 +4743,7 @@
           "$CASE/roots/fallback/.git/logs/refs/heads",
           "$CASE/roots/fallback/.git/objects",
           "$CASE/roots/fallback/.git/objects/2f",
-          "$CASE/roots/fallback/.git/objects/3d",
+          "$CASE/roots/fallback/.git/objects/70",
           "$CASE/roots/fallback/.git/objects/81",
           "$CASE/roots/fallback/.git/objects/info",
           "$CASE/roots/fallback/.git/objects/pack",
@@ -4791,32 +4890,32 @@
           ],
           [
             "target",
-            "cold/target/.rust-cleanup-removing-3b99906a358440c7",
+            "cold/target/.rust-cleanup-removing-e3fb065b774dd6b6",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-ef371e229bef184d",
+            "fallback/target/.rust-cleanup-removing-09944b60400f22e4",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug",
+            "fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug/deps",
+            "fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug/deps",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug/.fingerprint",
+            "fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug/.fingerprint",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug/.fingerprint/demo-0123456789abcdef",
+            "fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug/.fingerprint/demo-0123456789abcdef",
             1
           ]
         ],
@@ -5104,7 +5203,7 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/cold/target/.rust-cleanup-removing-3b99906a358440c7"
+            "$CASE/roots/cold/target/.rust-cleanup-removing-e3fb065b774dd6b6"
           ],
           [
             "os.scandir",
@@ -5192,23 +5291,23 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-ef371e229bef184d"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-09944b60400f22e4"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug/deps"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug/deps"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug/.fingerprint"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug/.fingerprint"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-ef371e229bef184d/debug/.fingerprint/demo-0123456789abcdef"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-09944b60400f22e4/debug/.fingerprint/demo-0123456789abcdef"
           ],
           [
             "os.scandir",
@@ -5264,14 +5363,6 @@
           ],
           [
             "os.listdir",
-            "$CASE/roots/retained/target/debug/.fingerprint"
-          ],
-          [
-            "os.listdir",
-            "$CASE/roots/retained/target/debug/native"
-          ],
-          [
-            "os.listdir",
             "$CASE/roots/retained/target/debug/deps"
           ],
           [
@@ -5280,7 +5371,11 @@
           ],
           [
             "os.listdir",
-            "$CASE/roots/retained/target/debug/.fingerprint/p-0123456789abcdef"
+            "$CASE/roots/retained/target/debug/native"
+          ],
+          [
+            "os.listdir",
+            "$CASE/roots/retained/target/debug/.fingerprint"
           ],
           [
             "os.listdir",
@@ -5293,6 +5388,10 @@
           [
             "os.listdir",
             "$CASE/roots/retained/target/debug/build/p-0123456789abcdef/out/deep"
+          ],
+          [
+            "os.listdir",
+            "$CASE/roots/retained/target/debug/.fingerprint/p-0123456789abcdef"
           ],
           [
             "os.listdir",
@@ -5953,8 +6052,8 @@
           "retained": "$CASE/roots/retained/target"
         }
       },
-      "original_report_bytes": 54330,
-      "original_report_sha256": "4453815c8923b5e2e17fc47edd247d8442a361bedd2c20546fac1873a63479ac"
+      "original_report_bytes": 51470,
+      "original_report_sha256": "9fbf16327b9bb88466ba94c67e00444df57ecd3ab6f4eff46b30bb9f846759d8"
     },
     {
       "case": "test_declared_modes_reach_actu5",
@@ -6416,8 +6515,8 @@
           "$CASE/roots/fallback/.git/logs/refs",
           "$CASE/roots/fallback/.git/logs/refs/heads",
           "$CASE/roots/fallback/.git/objects",
-          "$CASE/roots/fallback/.git/objects/24",
           "$CASE/roots/fallback/.git/objects/2f",
+          "$CASE/roots/fallback/.git/objects/37",
           "$CASE/roots/fallback/.git/objects/81",
           "$CASE/roots/fallback/.git/objects/info",
           "$CASE/roots/fallback/.git/objects/pack",
@@ -6560,32 +6659,32 @@
           ],
           [
             "target",
-            "cold/target/.rust-cleanup-removing-41e57035fe48dc7c",
+            "cold/target/.rust-cleanup-removing-74e2166cbeb35ebd",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb",
+            "fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug",
+            "fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug/deps",
+            "fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug/deps",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug/.fingerprint",
+            "fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug/.fingerprint",
             1
           ],
           [
             "target",
-            "fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug/.fingerprint/demo-0123456789abcdef",
+            "fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug/.fingerprint/demo-0123456789abcdef",
             1
           ]
         ],
@@ -6869,7 +6968,7 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/cold/target/.rust-cleanup-removing-41e57035fe48dc7c"
+            "$CASE/roots/cold/target/.rust-cleanup-removing-74e2166cbeb35ebd"
           ],
           [
             "os.scandir",
@@ -6957,23 +7056,23 @@
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug/deps"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug/deps"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug/.fingerprint"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug/.fingerprint"
           ],
           [
             "os.scandir",
-            "$CASE/roots/fallback/target/.rust-cleanup-removing-8d0b919adab1a6cb/debug/.fingerprint/demo-0123456789abcdef"
+            "$CASE/roots/fallback/target/.rust-cleanup-removing-46d3fbc7144b3d0b/debug/.fingerprint/demo-0123456789abcdef"
           ],
           [
             "os.scandir",
@@ -7021,15 +7120,15 @@
           ],
           [
             "os.listdir",
-            "$CASE/roots/retained/target/debug/build/p/0123456789abcdef/run"
-          ],
-          [
-            "os.listdir",
             "$CASE/roots/retained/target/debug/build/p/0123456789abcdef/out"
           ],
           [
             "os.listdir",
             "$CASE/roots/retained/target/debug/build/p/0123456789abcdef/out/deep"
+          ],
+          [
+            "os.listdir",
+            "$CASE/roots/retained/target/debug/build/p/0123456789abcdef/run"
           ],
           [
             "os.listdir",
@@ -7682,15 +7781,15 @@
           "retained": "$CASE/roots/retained/target"
         }
       },
-      "original_report_bytes": 52656,
-      "original_report_sha256": "a8ef5ee125377b4d2819fa71db85192d2452f11e9bba7c3d5503ddba5600618a"
+      "original_report_bytes": 49895,
+      "original_report_sha256": "dee112c7bc5c9d9ed707a18cf769179070bca491ac4ba9a983abdf8ca82e71e5"
     },
     {
       "case": "test_disabled_access_time_evid0",
       "layout": "legacy",
       "mode": "disabled:mutate",
-      "original_report_bytes": 43999,
-      "original_report_sha256": "5fcc642b08dd8862512d65b138f8f952827fe1f5415d217b6c3a9e79e2f369ac",
+      "original_report_bytes": 41678,
+      "original_report_sha256": "2d206057665d1ca7741b2d584be5b8be927e93f50d987921ff09709132ef8d60",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7712,8 +7811,8 @@
       "case": "test_disabled_access_time_evid1",
       "layout": "per-unit",
       "mode": "disabled:mutate",
-      "original_report_bytes": 44014,
-      "original_report_sha256": "23ac0ee355db5e5117a678f14255a66f2dd1ebee2c263a58927cab4f98530a72",
+      "original_report_bytes": 41530,
+      "original_report_sha256": "de4c6d3e77c0ab34c5325989a2202bfb6f50ef3201621d35374b37f3789d8003",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7735,8 +7834,8 @@
       "case": "test_extra_inventory_crosses_t0",
       "layout": "legacy",
       "mode": "extra:mutate",
-      "original_report_bytes": 56872,
-      "original_report_sha256": "be934854743219e08c654d5c98fbbc3225be2834ff052dba8acbc68a42bd1ece",
+      "original_report_bytes": 53891,
+      "original_report_sha256": "a3855a1e0acadad2c95611149235be7ccba2d68edd4d0e0d2c585c63aeaaaa0f",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7760,8 +7859,8 @@
       "case": "test_extra_inventory_crosses_t0",
       "layout": "legacy",
       "mode": "observe:mutate",
-      "original_report_bytes": 54850,
-      "original_report_sha256": "1fe1e5c74c3ca5aab2f4fb9c26401e274358099607a2bc8bd1e56af09c662fa2",
+      "original_report_bytes": 51990,
+      "original_report_sha256": "bceedbc0fede60cc0e634a04a0d0b07885c5eba12ae880df3b33bf30de8249fd",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7785,8 +7884,8 @@
       "case": "test_extra_inventory_crosses_t1",
       "layout": "per-unit",
       "mode": "extra:mutate",
-      "original_report_bytes": 55020,
-      "original_report_sha256": "7ddbac4ba164396af37e2563cc9cfc3efb85717eef7449211ab3de2815a6f4fd",
+      "original_report_bytes": 52149,
+      "original_report_sha256": "b5fbaf688d0f7a21e514873451e5103ca78eb169d4aeba23621d44a52cb3ce8b",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7810,8 +7909,8 @@
       "case": "test_extra_inventory_crosses_t1",
       "layout": "per-unit",
       "mode": "observe:mutate",
-      "original_report_bytes": 53158,
-      "original_report_sha256": "33b5308a456ba99f2c11c657a7890e6c9adf25d630ca86cd51048a9260e889dd",
+      "original_report_bytes": 50397,
+      "original_report_sha256": "8f0fd7fbbd981c35f1dff79860ae8c89b169f93bccefa68b6be8c6bf10b72c54",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7835,8 +7934,8 @@
       "case": "test_group_evidence_reaches_fu0",
       "layout": "legacy",
       "mode": "fallback:mutate",
-      "original_report_bytes": 72257,
-      "original_report_sha256": "6ea463f6302e80e41659a80e331f954bc4edb1457f8472a642627776496d050a",
+      "original_report_bytes": 68418,
+      "original_report_sha256": "87a5a1b9ffea11419a1125b9553edd86ec024d247899df875a37b3ae5a2ddac1",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7860,8 +7959,8 @@
       "case": "test_group_evidence_reaches_fu1",
       "layout": "per-unit",
       "mode": "fallback:mutate",
-      "original_report_bytes": 71965,
-      "original_report_sha256": "93c402781c9cfa138e0e4c9e2ad6f1a66c19016ce5498461ef51378cafeef3ed",
+      "original_report_bytes": 68159,
+      "original_report_sha256": "5bb7a21218f4eb2fe4a1a5f8a9806e9cd437ae03ffd1c033fa4b04262c4c75a8",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7885,8 +7984,8 @@
       "case": "test_group_evidence_reaches_fu2",
       "layout": "legacy",
       "mode": "marker:mutate",
-      "original_report_bytes": 72634,
-      "original_report_sha256": "45aa2d346df2f3849b9d9e54b6990a45fb754a0e68e7ab15b4f7865bd3e01694",
+      "original_report_bytes": 68773,
+      "original_report_sha256": "b829f87a7a06f9653425afa2828d4c708ea2d234e9f7268040d7142204f1adb2",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7910,8 +8009,8 @@
       "case": "test_group_evidence_reaches_fu3",
       "layout": "per-unit",
       "mode": "marker:mutate",
-      "original_report_bytes": 72342,
-      "original_report_sha256": "6f34e7332243275322044db75271702df0f9aef2503c3303e9e830990979176a",
+      "original_report_bytes": 68514,
+      "original_report_sha256": "325d04d4644db2bb033d61c3bd28e38780f81ae1d4f64ed9c8f8e714d34f04fe",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7935,8 +8034,8 @@
       "case": "test_group_evidence_reaches_fu4",
       "layout": "legacy",
       "mode": "normal-read:mutate",
-      "original_report_bytes": 59553,
-      "original_report_sha256": "a4dfd37acea8a17b5a1dc1d81a47acd9b2cbfa72c30e02c098b4d40edf3ed5dd",
+      "original_report_bytes": 56374,
+      "original_report_sha256": "d7361f45e57fcb9c93ef54140d2f6a6655bc63adf70d15ab7348a06dae1be6cf",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7966,8 +8065,8 @@
       "case": "test_group_evidence_reaches_fu5",
       "layout": "per-unit",
       "mode": "normal-read:mutate",
-      "original_report_bytes": 60725,
-      "original_report_sha256": "30e0df1afe6a9c66957b8ea88ff360cdf864a92bb7a38f54f10b3d3677de025c",
+      "original_report_bytes": 57491,
+      "original_report_sha256": "6e895927680f985bca563996726c650328b2e0b61010921dc9b7bbc4f1bfbd61",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -7997,8 +8096,8 @@
       "case": "test_held_group_interruption_p0",
       "layout": "legacy",
       "mode": "cancel:mutate",
-      "original_report_bytes": 50429,
-      "original_report_sha256": "7b826fd4629888d89da5788ea1612d5777f2df7a8fa0da92775d00a66aebf2cd",
+      "original_report_bytes": 47789,
+      "original_report_sha256": "21c12ac47accb4948c3f02d9cdec4b5a20fe78e800b5b0b0123b197168414245",
       "summary": {
         "exception": "KeyboardInterrupt",
         "exception_identity": true,
@@ -8020,8 +8119,8 @@
       "case": "test_held_group_interruption_p1",
       "layout": "per-unit",
       "mode": "cancel:mutate",
-      "original_report_bytes": 50470,
-      "original_report_sha256": "e9b4ae7af4777437a783d466d2101f60e5e9a2d4ee6bcfe846323371a2f903a4",
+      "original_report_bytes": 47830,
+      "original_report_sha256": "d171ff389dec920c1a5e1d1c50cdd9e804edbee2a2d0bb9f8a68cc2bf1e1125b",
       "summary": {
         "exception": "KeyboardInterrupt",
         "exception_identity": true,
@@ -8043,8 +8142,8 @@
       "case": "test_held_group_interruption_p2",
       "layout": "legacy",
       "mode": "error:mutate",
-      "original_report_bytes": 50407,
-      "original_report_sha256": "1d091750f40b8ce36a88f01c4d95c756acc9deaeae42cfc714efd890e46824e9",
+      "original_report_bytes": 47767,
+      "original_report_sha256": "e5361a1f5b5af04cc9b7d1f3e0d6edf74b413c93e2ae675c69c8fb97ec35ca10",
       "summary": {
         "exception": "ValueError",
         "exception_identity": true,
@@ -8066,8 +8165,8 @@
       "case": "test_held_group_interruption_p3",
       "layout": "per-unit",
       "mode": "error:mutate",
-      "original_report_bytes": 50448,
-      "original_report_sha256": "9a9dbde8e814240722c7d5ef57c800c87834405bba52643f1c183bccc86a1e86",
+      "original_report_bytes": 47808,
+      "original_report_sha256": "cbe43590d49c3bdc0f7daacdbd82539dcbe76603b1a313ea0d6e40876725754d",
       "summary": {
         "exception": "ValueError",
         "exception_identity": true,
@@ -8089,8 +8188,8 @@
       "case": "test_late_busy_whole_cannot_re0",
       "layout": "legacy",
       "mode": "veto:mutate",
-      "original_report_bytes": 6913,
-      "original_report_sha256": "dbad3e7928b3605c49a42ad375946f384daa1400a45c9062db54adc5fdfa340a",
+      "original_report_bytes": 6605,
+      "original_report_sha256": "cae1ae212138e281881b3f4906f7c6422dcf169dc89df9671c58945b9ba2ba76",
       "summary": {
         "groups": [],
         "physical": {
@@ -8104,8 +8203,8 @@
       "case": "test_late_busy_whole_cannot_re1",
       "layout": "per-unit",
       "mode": "veto:mutate",
-      "original_report_bytes": 6919,
-      "original_report_sha256": "275baef42316f2641f848589ff34397475c5e09e15e3ff0bc1bcaf621addb2f7",
+      "original_report_bytes": 6611,
+      "original_report_sha256": "0dde9e11de1064e919fb8a71fe68c4313b1034934dd350bfd47cd4ce08aef70c",
       "summary": {
         "groups": [],
         "physical": {
@@ -8119,8 +8218,8 @@
       "case": "test_live_shared_lease_refuses0",
       "layout": "legacy",
       "mode": "refuse:mutate",
-      "original_report_bytes": 43997,
-      "original_report_sha256": "5bff912d7a125db32e35b528cd1158cb27ac7f5b6caa829725077cf30803e1d2",
+      "original_report_bytes": 41676,
+      "original_report_sha256": "ad9eca9e1c62e6261951db4201972833995f49a6267979d935768c358beedff5",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8142,8 +8241,8 @@
       "case": "test_live_shared_lease_refuses1",
       "layout": "per-unit",
       "mode": "refuse:mutate",
-      "original_report_bytes": 44012,
-      "original_report_sha256": "215d4cb95fea48b02f6c650d704fd469c772349773b1ce4861425d36452c7e34",
+      "original_report_bytes": 41691,
+      "original_report_sha256": "eaf177fe9dad85f7be6f499af1894d8e5f29575e8c33a4c301ff947b5c822492",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8165,8 +8264,8 @@
       "case": "test_placement_controls_reject0",
       "layout": "legacy",
       "mode": "observe:mutate",
-      "original_report_bytes": 54330,
-      "original_report_sha256": "2fc35ba3d34dc2c93271d5307b7a85d98199b3ca5c64ca7b39e1deacbf457a56",
+      "original_report_bytes": 51470,
+      "original_report_sha256": "d5cff76a4610317bc99ce88d43ae727156a802ac599155220213887a595e9466",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8190,8 +8289,8 @@
       "case": "test_placement_controls_reject1",
       "layout": "legacy",
       "mode": "observe:mutate",
-      "original_report_bytes": 54330,
-      "original_report_sha256": "ede6de80048e555011fe4d9716e423e2d81cf4dafc49fa238c055770dd970611",
+      "original_report_bytes": 51470,
+      "original_report_sha256": "12bf0388da1ed7181472f30040e432b9f552d6fb18a7e3a84de2b991c4945c09",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8215,8 +8314,8 @@
       "case": "test_placement_controls_reject2",
       "layout": "legacy",
       "mode": "observe:mutate",
-      "original_report_bytes": 54330,
-      "original_report_sha256": "a86a9d4e62c99dd1a9e648e588ee4da61a8eef1c31f577dbbbe69482be60d618",
+      "original_report_bytes": 51470,
+      "original_report_sha256": "f7bb5d77b4449b7faefa2aff850e226f35bedd870768c9efc509551e10804964",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8240,8 +8339,8 @@
       "case": "test_placement_controls_reject3",
       "layout": "legacy",
       "mode": "observe:mutate",
-      "original_report_bytes": 54330,
-      "original_report_sha256": "5d61abb5ca5ed0ea71165ef5d035710233b93757742518716b46f4c76255d295",
+      "original_report_bytes": 51470,
+      "original_report_sha256": "e8b7be3f4dd3a22f1bf6126d8202e89fcf8c51a5a39e9bedf4f28636cf1e79b6",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8265,8 +8364,8 @@
       "case": "test_quiet_fresh_fixture_has_e0",
       "layout": "legacy",
       "mode": "observe:off",
-      "original_report_bytes": 44839,
-      "original_report_sha256": "a5eb77d4b4a99540ab294967f7dc6a64965f286007ceb0948f743d36d19818a5",
+      "original_report_bytes": 42518,
+      "original_report_sha256": "e0ae4c24d535cf5c0302d1f99d4fef147aa55f7caa9fd70b3ceec9f023e159e1",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8288,8 +8387,8 @@
       "case": "test_quiet_fresh_fixture_has_e0",
       "layout": "legacy",
       "mode": "quiet:off",
-      "original_report_bytes": 28283,
-      "original_report_sha256": "64cc9b441faeef016f2434f3d70027c48302a98ba024faa91c523e8793597e8a",
+      "original_report_bytes": 26754,
+      "original_report_sha256": "b87a9c1a582ee3a5621f50c16af377fa69538d7842c1e95a93ff4a352e9d8b21",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8311,8 +8410,8 @@
       "case": "test_quiet_fresh_fixture_has_e1",
       "layout": "per-unit",
       "mode": "observe:off",
-      "original_report_bytes": 44854,
-      "original_report_sha256": "92fb35b2d35009095ac73abae8c530dec6b5cec58339a5764f407ee28621a28a",
+      "original_report_bytes": 42366,
+      "original_report_sha256": "7c59836c8777559c7488196603742fd7db84c93d7a33712ddb6093ad0bca5f2f",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8334,8 +8433,8 @@
       "case": "test_quiet_fresh_fixture_has_e1",
       "layout": "per-unit",
       "mode": "quiet:off",
-      "original_report_bytes": 28298,
-      "original_report_sha256": "2355cd474b9115d4669cd3d9c4325f106cb4865567413e239a534e39efdb580f",
+      "original_report_bytes": 26769,
+      "original_report_sha256": "43009357eb41b493f493a7f76bc75f6d377639d1303a3749edf616148759bfc8",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8357,8 +8456,8 @@
       "case": "test_quiet_fresh_fixture_has_e2",
       "layout": "legacy",
       "mode": "observe:preview",
-      "original_report_bytes": 20122,
-      "original_report_sha256": "cafe0b66dd41711b13a67bcffd1a35e7020caa3cceb01364c0cba545a7db767f",
+      "original_report_bytes": 19077,
+      "original_report_sha256": "b1f6f89f74abd0a91a042db2445d8d8822dd96980968c5f931c999d79fba28da",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8380,8 +8479,8 @@
       "case": "test_quiet_fresh_fixture_has_e2",
       "layout": "legacy",
       "mode": "quiet:preview",
-      "original_report_bytes": 16541,
-      "original_report_sha256": "8c0331a9c5966ce1e15e30151f3d67a7d4ea80db99e2de5a57f6f16fc2628c63",
+      "original_report_bytes": 15639,
+      "original_report_sha256": "b3046c9019128943ce54e148f72c6d80d5a7065996bfb60167412f9501107aeb",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8403,8 +8502,8 @@
       "case": "test_quiet_fresh_fixture_has_e3",
       "layout": "per-unit",
       "mode": "observe:preview",
-      "original_report_bytes": 20137,
-      "original_report_sha256": "94bcb77fde258f53fae6dc48f64d5732286bc4160f161bdec051af1179a5cdd5",
+      "original_report_bytes": 19092,
+      "original_report_sha256": "4f6a0a332fb864bab0887bec2ac8eb3d4594cc1c88ea12c8aca00c89539f422d",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8426,8 +8525,8 @@
       "case": "test_quiet_fresh_fixture_has_e3",
       "layout": "per-unit",
       "mode": "quiet:preview",
-      "original_report_bytes": 16556,
-      "original_report_sha256": "d1bb0240a423f2af86e331c3625165bbb0eb1a4eae4da86f8facc813d098d453",
+      "original_report_bytes": 15654,
+      "original_report_sha256": "48c7eceb7ea0b984eade10277fab4b7cd27e9065217ae4896a5e64ae2398dac7",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8449,8 +8548,8 @@
       "case": "test_quiet_fresh_fixture_has_e4",
       "layout": "legacy",
       "mode": "observe:mutate",
-      "original_report_bytes": 55370,
-      "original_report_sha256": "17f5b85b1869a72999f4b18fa1c10488075537dfc1b50d5e5199d6d6b1ab8eda",
+      "original_report_bytes": 52510,
+      "original_report_sha256": "a52da02f1d0dc8bca85f93c8299d3fe5ec99ddcd546f68b6d028d0af96028ad0",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8474,8 +8573,8 @@
       "case": "test_quiet_fresh_fixture_has_e4",
       "layout": "legacy",
       "mode": "quiet:mutate",
-      "original_report_bytes": 33545,
-      "original_report_sha256": "ad43b29f9edb0aabc8c440a7e81b17335de70ec17e6d7d671ec2e8081b50b5b0",
+      "original_report_bytes": 31719,
+      "original_report_sha256": "4646f973e67c6f853c3505f6d3a555a9cbda11dc53d1b327f7b0fcad0fde9ec3",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8499,8 +8598,8 @@
       "case": "test_quiet_fresh_fixture_has_e5",
       "layout": "per-unit",
       "mode": "observe:mutate",
-      "original_report_bytes": 53660,
-      "original_report_sha256": "3cc2f65dcd2224e2a22d99d1a1973e7d12819db5a21a9d2706df739b4d39a0a7",
+      "original_report_bytes": 50899,
+      "original_report_sha256": "620bad97892d3d00951c7067e383e12b9259136b31f0507611794a17968935ac",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8524,8 +8623,8 @@
       "case": "test_quiet_fresh_fixture_has_e5",
       "layout": "per-unit",
       "mode": "quiet:mutate",
-      "original_report_bytes": 31836,
-      "original_report_sha256": "ba8216fc57cf6bf89fb0687d447cc5fb73c30988398ab243f2fa332cd867dab7",
+      "original_report_bytes": 30109,
+      "original_report_sha256": "9e8e6d902b0cc3b296a7417759f528fbebb11391d6e58de39169c32be6159e69",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8549,16 +8648,16 @@
       "case": "test_terminal_flood_does_not_a0",
       "layout": "legacy",
       "mode": "driver-flood",
-      "original_report_bytes": 87,
-      "original_report_sha256": "22c834e0abbb065601a98586b8b611b8330b5599d0c6df76a5baa0cd2d152075",
+      "original_report_bytes": 85,
+      "original_report_sha256": "34bb54ef73b86317fb31555d3128bd9682cda321f2bcf0de526af8649b98d5a9",
       "summary": {}
     },
     {
       "case": "test_unavailable_generation_ev0",
       "layout": "legacy",
       "mode": "observe:mutate:unavailable",
-      "original_report_bytes": 49981,
-      "original_report_sha256": "89ac128351dc532e0990a31fe1ca925ffe0b074564cedafa30baaf6d0b57bea9",
+      "original_report_bytes": 47352,
+      "original_report_sha256": "3787d44fbedfdbc9799cce125fdbf7c2b4ee3ff489624a83db7743d31731a002",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8582,8 +8681,8 @@
       "case": "test_unavailable_generation_ev1",
       "layout": "per-unit",
       "mode": "observe:mutate:unavailable",
-      "original_report_bytes": 48308,
-      "original_report_sha256": "b8088e9fed1e6d6c71e52f54418357b35e23d1d3be04037720f108197bc8eb10",
+      "original_report_bytes": 45778,
+      "original_report_sha256": "c1850da8decdbcdc434c072804bdb14aff821416e42a05cb31ed340376ac0e29",
       "summary": {
         "exception": null,
         "exception_identity": false,
@@ -8607,11 +8706,12 @@
   "runtime": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
   "source_sha256": {
     "tests/test_traversal_child.py": "71763af4a395defab30fb2c67af2a923d03df263abf64fa5e5c9ab0fb9240851",
-    "tests/test_traversal_matrix.py": "8a8b049cfd17d022efa0671cd3befe333828f75a4b05d5d8ced58dedd7a28510",
+    "tests/test_traversal_correspondence.py": "ec89dbfdbd5297e6fb6550ba8e2e6d013e1bdc51c32c52c84bc0d5f71f071e6a",
+    "tests/test_traversal_matrix.py": "6e915ae27edc3ee4a33684645b8569d0ff2c6918c6e66fd1b5c572de241f8e55",
     "tests/test_traversal_observer.py": "9cc8b478a93fd6067a5e0e674e842cf776a12d8c687c72f2fe88c072942b6aa1",
     "tests/test_traversal_observer_properties.py": "1f917e0a87128cd7ea17f2d69377ebf20b6e5d7740f79fce27786ee89737533c",
     "tests/traversal_child.py": "74fbda83c16a7b8964964a10de64d1f3f7d95532a7ac3346b31a7c3764dadea0",
-    "tests/traversal_contract.py": "7afeced30561881bdddcfb40310b885337924d174c9035ca1f313f8d4c384081",
+    "tests/traversal_contract.py": "a592cce6db070580716ca3881596294eaccf8eb2be7f0831894807122d60ae58",
     "tests/traversal_fixtures.py": "4750035bc5cba04abf861b8d8a7c87db3a45c204496f3bb43e716b5c20901bb1",
     "tests/traversal_inputs.py": "299341a67c4e4a028e02266fec8c205cc1cf747806246e658ab30ce4af7370c8",
     "tests/traversal_observer.py": "501d136d450ca6b0bdbf5f2abf510b9574d1ab3be154964107601961a1e4f33d",

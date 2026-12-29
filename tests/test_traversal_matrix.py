@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from traversal_child import run_probe
-from traversal_contract import attributed, same_listings
+from traversal_contract import attributed, listing_delta, same_listings
 
 from rust_cleanup.artefact_vocabulary import GroupLayout
 
@@ -127,6 +127,14 @@ def test_extra_inventory_crosses_the_counted_boundary_for_only_one_target(
     assert all(
         inventories.count(extra["targets"][role]) == 1 for role in ("cold", "fallback")
     ), "extra traversal escaped its selected target"
+    delta = listing_delta(normal, extra)
+    assert delta, "extra counted inventory did not add raw work"
+    assert all(amount > 0 for amount in delta.values()), (
+        "extra inventory lost existing raw work"
+    )
+    assert all(
+        Path(path).is_relative_to("roots/retained/target") for _, path in delta
+    ), "extra inventory audit delta escaped its chosen target"
     assert extra["physical"] == normal["physical"], (
         "control changed reclamation outcomes"
     )
