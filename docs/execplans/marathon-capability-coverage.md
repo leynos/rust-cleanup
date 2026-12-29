@@ -97,3 +97,30 @@ Pending execution and hosted qualification.
 
 Revision 2026-12-29: record the actual hosted failure and bounded repair before
 implementation.
+
+### Independent challenge reconciliation
+
+Assessment 8191372655 requires complete private imports, child-local traps and
+explicit alternate-prefix evidence. Copy managed_creation_diagnostic.py as well
+as managed_capability helpers. Verify imported helper __file__ paths resolve
+inside the private tests directory; do not use inherited PYTHONPATH. Keep the
+parent fixture import separate. The private .venv links to sys.prefix, never
+the resolved executable or base prefix. Record both child and parent prefixes
+and require a distinct alternate environment.
+
+Before app dispatch, child-local traps replace command construction/execution,
+fixture preparation, revision lookup and publication. All normal cases must
+reach the intended refusal without any trap. For seeded retired-route defects,
+replace _task only in the disposable copy with a controlled task and surveyed
+context so execute reaches Commands and publish reaches revision lookup; the
+expected trap must fire and the ordinary refusal assertion must fail. Seed the
+attribute refusal/redaction independently. Do not delete a raise and credit an
+unrelated unpacking failure. Preserve nonzero exit, public label, exact refusal
+and hidden untrusted label oracles.
+
+The existing 70-line budget remains the target. If copying, traps and prefix
+observations cannot fit clearly, revise this concrete boundary before expanding
+source. No host account, service or engine fixture is authorized by this plan.
+
+Revision 2026-12-29: adopt the independent challenge before implementation;
+production source and interpreter admission remain unchanged.
