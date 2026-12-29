@@ -316,7 +316,9 @@ def test_actual_capability_cli_keeps_refusals_public(
     assert not any(
         marker in output for marker in ("CHILD COMMAND TRAP", "MUST_NOT_LOG")
     ), output
-    assert "PREFIX=" + sys.prefix in output, "the child escaped the active prefix"
+    assert [line for line in output.splitlines() if line.startswith("PREFIX=")] == [
+        "PREFIX=" + sys.prefix
+    ], "the child escaped the exact active prefix"
     refusal = (result.stderr or "").rsplit("ValueError: ", 1)[-1].strip()
     assert refusal == snapshot, "the stable refusal contract changed"
     if phase == "diagnostic":

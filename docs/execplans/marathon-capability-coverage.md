@@ -81,7 +81,8 @@ for child processes merely because the parent runs under a coverage Python.
   private-root command-copy fixture.
 - [x] EP-C1 independent challenge 8191372655 reconciled before implementation.
 - [x] EP-C2 local repair and bounded negative controls.
-- [ ] EP-C2 exact hosted coverage and candidate-bound assessment.
+- [x] EP-C2 prior candidate 249 hosted checks pass, with the limitations below.
+- [ ] EP-C2 final candidate-bound assessment and review reconciliation.
 
 ## Surprises & discoveries
 
@@ -194,3 +195,22 @@ credited as the post-repair head.
 
 Revision 2026-12-29: reconcile the three assessment findings before changing
 the prefix oracle. Whole-plan clearance remains pending the repaired candidate.
+
+The exact-prefix repair passes all seven local gates on Python 3.14.10: 4,375
+tests, 810 optional skips and 16 snapshots. The distinct alternate prefix
+passes all four CLI partitions and the same three focused snapshots. Five
+actual seeded faults each fail one intended assertion, with restored positive
+runs and exact bytes: the original four plus an extended child prefix, which
+the complete-line equality rejects. Final receipt:
+guard-review-dec29/capability-coverage-controls/combined-cases/snapshots/
+exact-prefix/receipt.json. CodeScene reports no introduced finding.
+
+Own test code is 50 net Python lines plus 10 snapshot lines (60 total), below
+70; the existing module is 364 lines. Configuration, product and helper bytes
+are unchanged. Publish this implementation milestone, inspect its actual hosted
+results in the PR/ledger and request a renewed candidate-bound assessment. The
+prior 249 hosted record remains separate, including its unavailable branch
+instrumentation warning. No physical/native/installed qualification follows.
+
+Revision 2026-12-29: record exact-prefix implementation and repeated controls;
+final whole-plan assessment and review reconciliation remain open.
