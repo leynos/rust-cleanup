@@ -27,6 +27,8 @@ if typ.TYPE_CHECKING:
         ("intent", "directory", CleanupError),
         ("retired", "file", OSError),
         ("retired", "directory", CleanupError),
+        ("retired-recovery", "file", OSError),
+        ("retired-recovery", "directory", CleanupError),
         ("retired-again", "file", OSError),
         ("retired-again", "directory", CleanupError),
     ],
@@ -39,9 +41,14 @@ def test_failed_record_sync_never_returns_admission_authority(
 ) -> None:
     """Actual owned metadata writes cannot skip file or containing-directory sync."""
     kind, phase, failure = case
-    record_kind = kind.removesuffix("-again")
-    with journal.controller(task, _now) as owned:
-        if record_kind == "retired":
+    record_kind = kind.split("-")[0]
+    is_recovery = kind.endswith("-recovery")
+    if is_recovery:
+        with journal.controller(task, _now) as owned:
+            owned.begin(intent)
+            owned.created(TOKEN, OBJECT)
+    with journal.controller(task, _now, recovery=is_recovery) as owned:
+        if record_kind == "retired" and not is_recovery:
             owned.begin(intent)
             owned.created(TOKEN, OBJECT)
         if kind.endswith("-again"):
@@ -101,16 +108,17 @@ def test_failed_record_sync_never_returns_admission_authority(
             assert not owned.pending(), "fresh confirmation did not retire the attempt"
 
 
-@pytest.mark.parametrize("when", ["before", "history"])
+@pytest.mark.parametrize("when", ["empty", "before", "history"])
 def test_clock_expiry_while_held_refuses_new_work(
     task: Path, intent: dict, monkeypatch: pytest.MonkeyPatch, when: str
 ) -> None:
     """Lease expiry after valid history cannot reuse an earlier admission clock."""
     instant = [NOW]
     with journal.controller(task, lambda: instant[0]) as owned:
-        owned.begin(intent)
-        owned.created(TOKEN, OBJECT)
-        owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+        if when != "empty":
+            owned.begin(intent)
+            owned.created(TOKEN, OBJECT)
+            owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
         assert not owned.pending(), "the history was not valid and resolved"
         if when == "history":
             history = owned.pending

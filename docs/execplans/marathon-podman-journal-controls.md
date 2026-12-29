@@ -190,3 +190,16 @@ admission to obtain a passing test. Current hosted CI is failed, not green.
 Revision 2026-12-29: restore baseline partitions requested by the whole-plan
 assessment while preserving the added non-vacuous controls. Completion remains
 pending repaired qualification and the independent inherited CI correction.
+
+Baseline repair results: 41 focused cases pass, including both original
+recovery-mode retirement-sync partitions and empty-history clock expiry. All
+seven local gates pass on Python 3.14.10: 4,415 tests, 810 optional skips and
+13 snapshots. CodeScene reports no introduced finding. The final tests add 59
+net lines against the parent, below the 70-line ceiling. All five seeded
+controls were repeated against these test bytes, each failing one intended
+assertion with positive runs before/after and exact helper restoration.
+Receipts: guard-review-dec29/podman-journal-baseline-controls/receipt.json.
+
+The unchanged inherited hosted interpreter arrangement remains failed and is
+assigned to the independently reviewable PR149 at the earliest PR142 boundary.
+This repair checkpoint does not claim hosted green or whole-plan clearance.
