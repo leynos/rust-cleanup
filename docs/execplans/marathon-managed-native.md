@@ -1024,3 +1024,93 @@ pending disposition. Run the actual complete gates with new files staged, then
 push the changed-source milestone and inspect its hosted result independently.
 Do not retry the unchanged failed workflow. M1a physical acceptance, M1b and M2
 remain open.
+
+## M1a.5: bounded initial home and complete failed-start recovery
+
+Current source milestone `160db6d9` passes ordinary CI, Act, mount and sweep
+lanes. Capability run `52478614458`, job `162347343668`, failed at the
+unchanged 20-second initial creation deadline. Independently downloaded artefact
+`18126857618` has 10,210 bytes and SHA256
+`5816d84896fbbaad1e0fde7b611b1ede53996ec23ffa03dd008b81b3e527fa86`. Its
+nine-member manifest, per-file hashes and sizes match. The diagnostic binds an
+unreaped direct child, reports it not exited at the zero-time deadline poll,
+then closes the pidfd. Only plan/start events exist, with no observer failures.
+Creation remains unknown; both native steps skipped. This neither identifies a
+descendant nor diagnoses either preceding attempt.
+
+Source challenge response
+[8179037505](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8179037505)
+inspected the exact source and pinned Cuprum wheel but ran no tests and
+inspected no hosted packet. It accepts the primary port and observer controls,
+subject to four repairs: complete slice recovery including interruption inside
+recovery; a trapped substitution control and explicit fallback limit; evidence
+for the standalone controller precondition; and rehashed diagnostic extras
+through the independent packet verifier. Implement all four before another
+hosted attempt.
+
+A targeted Firecrawl search and fresh primary issue read found
+[runner-images 13048](https://github.com/actions/runner-images/issues/13048#issuecomment-3327155375).
+The runner maintainer attributes long useradd calls to substantial tool caches
+in the default skeleton. The
+[useradd manual](https://man7.org/linux/man-pages/man8/useradd.8.html) defines
+an explicit skeleton with home creation. This is a plausible cause, not a
+diagnosis of our failed VM. Design challenge
+[8179130834](https://github.com/leynos/rust-cleanup/pull/142#issuecomment-8179130834)
+requests an independent challenge of the following bounded repair.
+
+### Scope, invariants and proof sketch
+
+Use a committed minimal skeleton containing one bounded inert marker. Pass a
+literal relative skeleton argument under the already explicit candidate-root
+working directory. Before granting the real execution port, validate the
+canonical source root, directory identity, exact members, ownership, kinds,
+links and pinned marker bytes. After exclusive successful creation, verify the
+copied home marker and original home identity before granting account ownership
+or starting its manager. Unknown, substituted or unexpected input preserves
+failure. The marker is evidence of the selected small fixture, never evidence
+of process or scope retirement. Intentionally version the closed fixture
+command/result contracts if required; keep product and unmanaged contracts.
+
+Validate the admitted standalone controller's single Python/native task,
+absence of existing direct children and default child-signal handling. Audit
+the sequential driver and pinned subprocess path for a second child launcher
+during the synchronous binding window. Refuse missing or conflicting facts.
+Keep the non-blocking callback and normal-scheduling assumptions explicit; no
+arbitrary synchronous callback timing guarantee is claimed.
+
+After a service start was attempted, recovery independently attempts service
+stop, owned slice stop, manager stop and linger disable. A failed or
+interrupted action cannot suppress the remaining bounded attempts. Retain each
+outcome, propagate interruption after those attempts, and never convert
+recovery command returns into successful retirement. Default-denied ports
+remain primary; the session missing-launcher fixture is only a setup-time
+fallback and does not constrain arbitrary same-UID test code.
+
+### Milestone and acceptance
+
+The repaired slice permits twenty new coherent modules, existing-helper changes
+and at most 5,000 net Python lines; every code file remains below 400 lines.
+Any new helper is confined to these fixture pre-creation/home checks, after a
+sweep of existing bounded-read, deadline, identity and test helpers. Document
+reuse and keep unrelated product abstractions out of this repair.
+
+1. Commit this challenged planning checkpoint before source implementation.
+2. Add host-free failing controls for slice-stop omission, interrupted recovery,
+   substituted missing launcher, controller conflicts, skeleton
+   identity/content faults, copied-marker faults and rehashed diagnostic
+   extras. Use actual owned disposable files/processes and command traps; never
+   execute local useradd.
+3. Implement the bounded repair. Preserve exact vectors, the 20-second deadline,
+   unknown-creation refusal, original held handles and all retirement checks.
+4. Establish actual targeted negative controls and source restoration. Run full
+   ordered local gates with new files staged and frozen; retain exact source
+   hashes, failures, commands and limits. Publish one source milestone.
+5. Inspect the fresh changed-source compiler-free hosted attempt and downloaded
+   closed packet independently. A fast command alone is insufficient: require
+   the copied fixture and original process/scope retirement. M1a stays open on
+   any failed observation; M1b and M2 are separate successor work.
+
+Do not increase the deadline, alter global skeleton contents, adopt a timed-out
+account, remove the pending local incident account, start a native experiment,
+or claim any production release/deployment action. The owner cleanup question
+remains pending independently of this work.
