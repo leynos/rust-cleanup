@@ -1,0 +1,65 @@
+# Requalify the planning observer on the combined candidate
+
+Roadmap 4.2.2 M1a, PR138. Adopt the [existing plan](marathon-4-2-2.md) and
+[concurrency programme](../design/concurrent-cargo-qualification-programme.md)
+within ADR 001 as amended and design sections 9.1 and 11. Retain
+c74a5fd01cfab766f8f13b889666cee5b7d1a34f and its original PR137 parent
+9104affb76cd22fb404829be2597377175b285da. Join the qualified PR137 successor
+once by forward merge. The owner authorized this reconciliation. No runtime
+changes, new observer modules or new policy belong here.
+
+## Proof sketch and checks
+
+An ordinary accepted target contributes exactly one inventory call, whether
+partial planning is enabled or disabled. A count alone cannot rule out reuse of
+a broken observer. Hold the private forest fixed, force one duplicate traversal
+through the same wrapper and compare the additional Python audit directory
+calls with the independently enumerated tree. The extra call must be attributed
+to the same target. A constant activity comparator must see no inventory. Treat
+an unattributed listing or missing planning boundary as a failure. Keep
+selection, observation and actual mutation claims separate.
+
+- [ ] EP-O1. Challenge the carry against new custody, roots and normal
+  observation behaviour. Check both observer blobs against the original
+  receipt. Rehearse a frozen counter with the integrated forest. The
+  provisional rehearsal passed four cases and failed both layout controls when
+  the counter was stuck at one. Four passed after restoration. Repeat after
+  integration. Do not attribute this rehearsal to a committed source.
+- [ ] EP-O2. Verify both published heads and the full predecessor receipts.
+  Carry PR137 once. Recheck both production import sites and the subprocess
+  origin. Run the planning listing tests including the generated selection
+  property on the committed candidate, then replay a frozen counter and a
+  missing physical walk independently in private leased copies. Require each
+  defect to fail its intended oracle between passing controls. Reject any
+  unexpected pass, skip, timeout, source mismatch or second normal traversal.
+- [ ] EP-O3. Use make fmt, staged CodeScene, make check-fmt, typecheck, lint,
+  test with two workers under the shared lock, audit, markdownlint and nixie.
+  Record revisions, test identities, counts, failures, teardown and hosted
+  checks. Retain all originals and stop the affected lane on a changed pin. Use
+  only private temporary dry-run trees. Retire only identified fixtures after
+  owned children exit. Keep false greens and failed controls visible.
+
+Keep the original budget. Review any new abstraction or production change
+separately. The observer establishes neither host costs nor a native writer
+guarantee. Subsequent PRs cover effects, process freshness and remaining
+traversals. Keep 4.2.2 open until actual managed concurrency, interruption,
+resource comparisons and recoverable positive removal are all witnessed.
+
+## Challenge 8210859665
+
+A walk common to all four modes can disappear from both subtractions and avoid
+both patched call sites. Add an absolute bound to EP-O2 using the existing
+probe and independently constructed fixture paths. With two marked targets the
+constant reader lists the scan root and each project once, each target twice
+and each debug profile once. Derive those admission counts from the call paths.
+The normal reader adds one listing per admitted target directory. Compare
+complete maps, including the scope outside each target. Keep the separate
+extra-walk and counter checks. Plant an unwrapped walk in the shared path and
+require the new oracle to fail in each layout while the call count stays
+correct. Record the precise diagnostic in each control.
+
+These are Python scandir and listdir audit events within the root through the
+first filesystem decision start. The call counter spans the sweep. They do not
+count arbitrary system calls. Confirm the child interpreter and imported
+source, including each mutation. Keep implementation within the two existing
+test modules and 65 additional lines. Review any broader need separately.
