@@ -86,11 +86,33 @@ can pass its controls while a Query constructor silently omits the shared
 check. An invalid expected value must be rejected before any channel read. Keep
 the existing packet tests and the known short container example.
 
-- [ ] Generate a wrong width and a non-hexadecimal character independently
+- [x] Generate a wrong width and a non-hexadecimal character independently
   for each ticket identity and pin. Keep other fields valid. Include a foreign
   phase. Check the specific refusal. Update the inventory. Limit the change to
   37 test lines in the existing module.
-- [ ] Remove only the Query ticket check, then omit one pin and the phase
+- [x] Remove only the Query ticket check, then omit one pin and the phase
   check separately in private copies. Each must fail its own control between
   passes. Repeat packet tests, inventory, CodeScene, seven gates and review.
   Restore the previous tests on a protocol change. No new runtime or pilot.
+
+### EP-P5. Discriminate each refusal from a packet mismatch
+
+Review 8220298087 confirmed the scope at b51016f6. The 104 focused checks
+passed, as did all seven local gates with 4,700 passes, 781 skips and 16
+snapshots. Omitting Query's ticket, engine or phase check independently failed
+the corresponding test between passes. Keep EP-P2 open until the remaining
+Testing findings in 8217889388 and hosted checks are reconciled.
+
+- [ ] Test each Inputs and Outputs pin with a short, long, upper-case and
+  non-hexadecimal value. Exercise an unknown phase, malformed attempt and
+  malformed previous receipt. Use a valid creation phase. Check both sides of
+  the release width. Compare identical canonical bytes at the packet limit and
+  one byte over. Require the exact refusal rather than a generic mismatch.
+  Rename the earlier mismatch case. Retain the real socket fixture in the
+  original test module and import it in a sibling test file. Budget 100 test
+  lines. No runtime or command change.
+- [ ] Omit each of these seven checks and repeat both Query omissions in
+  private copies. Require nine distinct failures between passes. Repeat focused
+  tests, inventory, CodeScene, seven gates and review. Discard a control if it
+  relies on a different malformed field or changed transport. No native Podman
+  or service qualification follows.
