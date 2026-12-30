@@ -69,3 +69,13 @@ over during imports.
   private source copy. Require a failing assertion between passing runs. No
   change to the protocol, worker policy or consumer follows. Repeat ordered
   gates and review the resulting integrated source.
+
+### EP-L4 control results
+
+The installed strict descriptor refusal returned status two with the exact
+marker in each case. Standard output stayed empty and no workload sentinel
+appeared. The positive control produced a diagnostic. In a private source copy,
+skipping marker publication when standard error was absent failed only the
+closed case between two runs of three passing cases. The broken pipe had no
+reader. This tests the failure path independently of the successful handover
+correction in #153. EP-L3 remains open for that integration.
