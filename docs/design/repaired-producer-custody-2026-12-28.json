@@ -1,0 +1,811 @@
+{
+  "accepted_case_trees_removed": true,
+  "checkout_acquisition_observation": "checkout-recovered.exclusive_calls records the original witness preflight acquisition, released before the sweep. It does not directly observe the separate sweep registry acquisition; production reclamation.py requires a held exclusive lease before actual target deletion.",
+  "collection_attempts": {
+    "excluded": "Default system Python failed importing the Python 3.14 reference helper before verification or teardown; no qualification claimed.",
+    "excluded_log_sha256": "2fc656f16be9f14d8d53a1c117096de549d3f98ad67f2795797275d883954ff4",
+    "qualified": "Producer Python 3.14.7 with -I ran Wheel.verify, owned-unit query, archive preservation and stage removal.",
+    "qualified_log_sha256": "f62a5c5897f31482922b218e9924284db0910f74337ee9863c5cd545af8f7619"
+  },
+  "controls": [
+    {
+      "control": "wrong-source",
+      "specific_refusal": "wrong source pin",
+      "status": 1,
+      "workers_started": 0
+    },
+    {
+      "control": "wrong-wheel",
+      "specific_refusal": "wheel digest mismatch",
+      "status": 1,
+      "workers_started": 0
+    }
+  ],
+  "helper_adaptation": {
+    "additional_observation": "Checkout-only scoped wrappers retain original assertions, scope/writer descriptor identities, real fence refusal and actual deletion/recovery. No lifecycle, private pool or wire change.",
+    "changes": {
+      "custody_checks.py": "Bind candidate path to the refreshed whole-target producer.",
+      "legacy_cases.py": "Omit unsupported --no-artefacts from the whole-target-only CLI; argv otherwise unchanged.",
+      "scope_worker.py": "Add scoped checkout observation wrappers and their validator around the unchanged paired witness; worker bytes differ, lifecycle and wire semantics do not."
+    },
+    "checkout_observations_sha256": "fdcda98b73482bf8edd166cb46608181ea5c5bcfedf41d4c0bb9b8dc767ce52b",
+    "metadata_framework_source": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+    "original_qualified_helper_sha256": {
+      "custody_checks.py": "75f121e7b2da49e83003da211bd8470acafe6a994f6d940051797ad18751a6f7",
+      "legacy_cases.py": "5bb8da3004630fa07a391f1661092d6006d72f7afbc5fe9cfa0e756318e4c446",
+      "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+      "scope_worker.py": "96103bfbac0819c016284edf9ce1108ed73974beb670e79bf0dee62d1922a0ec"
+    },
+    "predecessor_subject_runtime": "2902974c8c78791fe15a81145c67066e04c8d0be",
+    "predecessor_subject_source": "16ffbd08da8bf72f1031cb5cab9dd8b8a6e8080a",
+    "repair_revision": "528e9fb28a06454f7b640ad4487c8d3480101899",
+    "subject_runtime": "e81018ff703fa04884d14110536e587306897b3d",
+    "subject_source": "528e9fb28a06454f7b640ad4487c8d3480101899",
+    "unchanged_lifecycle_helpers": [
+      "qualify.py"
+    ]
+  },
+  "helper_sha256": {
+    "bootstrap.py": "a5704312452b8d69e4a367479d5f0b1b3f37ac501e26d5b3decd1595fa51a48b",
+    "checkout_observations.py": "fdcda98b73482bf8edd166cb46608181ea5c5bcfedf41d4c0bb9b8dc767ce52b",
+    "checkout_validation.py": "4047b69546c67d1106bdede9528b0b44d9577ba148bb960c8125e31226b03cf6",
+    "custody_checks.py": "1d02aa6df2d6423b45a6726888291812ffd8a4392ea49a6c289854dd12c25a8f",
+    "legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+    "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+    "scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6"
+  },
+  "host": "withheld",
+  "installed_probe": {
+    "cyclopts": "5.9.0",
+    "dependencies": [
+      [
+        "Pygments",
+        "2.21.0"
+      ],
+      [
+        "attrs",
+        "26.1.0"
+      ],
+      [
+        "cyclopts",
+        "5.9.0"
+      ],
+      [
+        "docstring_parser",
+        "0.18.0"
+      ],
+      [
+        "markdown-it-py",
+        "4.3.0"
+      ],
+      [
+        "mdurl",
+        "0.1.2"
+      ],
+      [
+        "rich",
+        "15.0.0"
+      ],
+      [
+        "rich-rst",
+        "2.2.0"
+      ],
+      [
+        "rust-cleanup",
+        "0.1.0"
+      ]
+    ],
+    "isolated": 1,
+    "module": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/installed-acceptance.60bgvscx/.venv/lib/python3.14/site-packages/rust_cleanup/__init__.py",
+    "prefix": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/installed-acceptance.60bgvscx/.venv",
+    "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+    "version": "0.1.0"
+  },
+  "lanes": {
+    "checkout": {
+      "cases": [
+        {
+          "elapsed": 2.8180496050044894,
+          "label": "normal",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.9090110138058662,
+          "label": "loss",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "observations": [
+        {
+          "cache": "direct",
+          "compilers": "blt20d6f533-compilers.slice",
+          "parent": "blt20d6f533.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.dbvfluam/blt-2nzmgl6t",
+          "slots": 1,
+          "unit": "blt20d6f533-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/installed-acceptance.60bgvscx/case-mm8d397l/TMPDIR/blt-work-z3grvjv8"
+        },
+        {
+          "edge": "normal",
+          "identity": {
+            "device": 28,
+            "inode": 1195980171
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope",
+          "population": "POPULATED",
+          "scope": "buildlimits-3202839-g1.scope"
+        },
+        {
+          "edge": "normal",
+          "kernel_locks": "held",
+          "lane": "checkout",
+          "links": [
+            {
+              "device": 2306,
+              "inode": 71466661
+            },
+            {
+              "device": 2306,
+              "inode": 71466655
+            },
+            {
+              "device": 2306,
+              "inode": 71466636
+            },
+            {
+              "device": 2306,
+              "inode": 71466648
+            },
+            {
+              "device": 2306,
+              "inode": 71466638
+            },
+            {
+              "device": 2306,
+              "inode": 71466640
+            },
+            {
+              "device": 2306,
+              "inode": 71466663
+            },
+            {
+              "device": 2306,
+              "inode": 71466651
+            },
+            {
+              "device": 2306,
+              "inode": 71466659
+            },
+            {
+              "device": 2306,
+              "inode": 71466657
+            },
+            {
+              "device": 2306,
+              "inode": 71466646
+            },
+            {
+              "device": 2306,
+              "inode": 71466653
+            },
+            {
+              "device": 2306,
+              "inode": 71466642
+            },
+            {
+              "device": 2306,
+              "inode": 71466644
+            }
+          ],
+          "phase": "checkout-fence",
+          "registry_status": "FENCED"
+        },
+        {
+          "cold_control_absent": true,
+          "current_identity": {
+            "device": 2306,
+            "inode": 71466624
+          },
+          "decisions": [
+            [
+              "cold-control",
+              "deleted"
+            ],
+            [
+              "protected",
+              "lease-custody-pending"
+            ]
+          ],
+          "edge": "normal",
+          "lane": "checkout",
+          "original_identity": {
+            "device": 2306,
+            "inode": 71466624
+          },
+          "payload_unchanged": true,
+          "phase": "checkout-protected"
+        },
+        {
+          "edge": "normal",
+          "lane": "checkout",
+          "phase": "checkout-writer-exit",
+          "pidfd_ready": true
+        },
+        {
+          "edge": "normal",
+          "identity": {
+            "device": 28,
+            "inode": 1195980171
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope-empty",
+          "population": "EMPTY"
+        },
+        {
+          "decision": "deleted",
+          "edge": "normal",
+          "exclusive_calls": [
+            {
+              "held": true,
+              "status": "ACQUIRED"
+            }
+          ],
+          "lane": "checkout",
+          "phase": "checkout-recovered",
+          "target_absent": true
+        },
+        {
+          "edge": "normal",
+          "lane": "checkout",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "checkout/normal",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        },
+        {
+          "cache": "direct",
+          "compilers": "blt340790a2-compilers.slice",
+          "parent": "blt340790a2.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.9a56t_a7/blt-v4m6bv07",
+          "slots": 1,
+          "unit": "blt340790a2-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/installed-acceptance.60bgvscx/case-wi5ajwgq/TMPDIR/blt-work-ztx5jxla"
+        },
+        {
+          "edge": "loss",
+          "identity": {
+            "device": 28,
+            "inode": 1195980412
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope",
+          "population": "POPULATED",
+          "scope": "buildlimits-3204134-g1.scope"
+        },
+        {
+          "edge": "loss",
+          "kernel_locks": "held",
+          "lane": "checkout",
+          "links": [
+            {
+              "device": 2306,
+              "inode": 71466659
+            },
+            {
+              "device": 2306,
+              "inode": 71466657
+            },
+            {
+              "device": 2306,
+              "inode": 71466644
+            },
+            {
+              "device": 2306,
+              "inode": 71466653
+            },
+            {
+              "device": 2306,
+              "inode": 71466640
+            },
+            {
+              "device": 2306,
+              "inode": 71466663
+            },
+            {
+              "device": 2306,
+              "inode": 71466648
+            },
+            {
+              "device": 2306,
+              "inode": 71466661
+            },
+            {
+              "device": 2306,
+              "inode": 71466636
+            },
+            {
+              "device": 2306,
+              "inode": 71466646
+            },
+            {
+              "device": 2306,
+              "inode": 71466638
+            },
+            {
+              "device": 2306,
+              "inode": 71466642
+            },
+            {
+              "device": 2306,
+              "inode": 71466655
+            },
+            {
+              "device": 2306,
+              "inode": 71466651
+            }
+          ],
+          "phase": "checkout-fence",
+          "registry_status": "FENCED"
+        },
+        {
+          "edge": "loss",
+          "kernel_locks": "available",
+          "lane": "checkout",
+          "links": [
+            {
+              "device": 2306,
+              "inode": 71466659
+            },
+            {
+              "device": 2306,
+              "inode": 71466657
+            },
+            {
+              "device": 2306,
+              "inode": 71466644
+            },
+            {
+              "device": 2306,
+              "inode": 71466653
+            },
+            {
+              "device": 2306,
+              "inode": 71466640
+            },
+            {
+              "device": 2306,
+              "inode": 71466663
+            },
+            {
+              "device": 2306,
+              "inode": 71466648
+            },
+            {
+              "device": 2306,
+              "inode": 71466661
+            },
+            {
+              "device": 2306,
+              "inode": 71466636
+            },
+            {
+              "device": 2306,
+              "inode": 71466646
+            },
+            {
+              "device": 2306,
+              "inode": 71466638
+            },
+            {
+              "device": 2306,
+              "inode": 71466642
+            },
+            {
+              "device": 2306,
+              "inode": 71466655
+            },
+            {
+              "device": 2306,
+              "inode": 71466651
+            }
+          ],
+          "phase": "checkout-fence",
+          "registry_status": "FENCED"
+        },
+        {
+          "cold_control_absent": true,
+          "current_identity": {
+            "device": 2306,
+            "inode": 71466624
+          },
+          "decisions": [
+            [
+              "cold-control",
+              "deleted"
+            ],
+            [
+              "protected",
+              "lease-custody-pending"
+            ]
+          ],
+          "edge": "loss",
+          "lane": "checkout",
+          "original_identity": {
+            "device": 2306,
+            "inode": 71466624
+          },
+          "payload_unchanged": true,
+          "phase": "checkout-protected"
+        },
+        {
+          "edge": "loss",
+          "lane": "checkout",
+          "phase": "checkout-writer-exit",
+          "pidfd_ready": true
+        },
+        {
+          "edge": "loss",
+          "identities": [
+            {
+              "device": 2306,
+              "inode": 71466659
+            },
+            {
+              "device": 2306,
+              "inode": 71466657
+            },
+            {
+              "device": 2306,
+              "inode": 71466644
+            },
+            {
+              "device": 2306,
+              "inode": 71466653
+            },
+            {
+              "device": 2306,
+              "inode": 71466640
+            },
+            {
+              "device": 2306,
+              "inode": 71466663
+            },
+            {
+              "device": 2306,
+              "inode": 71466648
+            },
+            {
+              "device": 2306,
+              "inode": 71466661
+            },
+            {
+              "device": 2306,
+              "inode": 71466636
+            },
+            {
+              "device": 2306,
+              "inode": 71466646
+            },
+            {
+              "device": 2306,
+              "inode": 71466638
+            },
+            {
+              "device": 2306,
+              "inode": 71466642
+            },
+            {
+              "device": 2306,
+              "inode": 71466655
+            },
+            {
+              "device": 2306,
+              "inode": 71466651
+            }
+          ],
+          "lane": "checkout",
+          "phase": "checkout-recovered-links",
+          "removed": 14,
+          "scope_empty": true
+        },
+        {
+          "edge": "loss",
+          "identity": {
+            "device": 28,
+            "inode": 1195980412
+          },
+          "lane": "checkout",
+          "phase": "checkout-scope-empty",
+          "population": "EMPTY"
+        },
+        {
+          "decision": "deleted",
+          "edge": "loss",
+          "exclusive_calls": [
+            {
+              "held": true,
+              "status": "ACQUIRED"
+            }
+          ],
+          "lane": "checkout",
+          "phase": "checkout-recovered",
+          "target_absent": true
+        },
+        {
+          "edge": "loss",
+          "lane": "checkout",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "checkout/loss",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "1d02aa6df2d6423b45a6726888291812ffd8a4392ea49a6c289854dd12c25a8f",
+          "legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "528e9fb28a06454f7b640ad4487c8d3480101899",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "9eed6b24ebd2326146d8328564e9f33b127197b197cef6387badd3d45730bd42",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "result": {
+        "elapsed": 5.981014103628695,
+        "resources": "Timing only; no claim of systemd worker peak RSS.",
+        "status": 0
+      },
+      "rows": [
+        "normal",
+        "loss"
+      ]
+    },
+    "wheel": {
+      "cases": [
+        {
+          "elapsed": 2.9130245838314295,
+          "label": "normal",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 2.581790581345558,
+          "label": "loss",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "observations": [
+        {
+          "cache": "direct",
+          "compilers": "bltd43c129a-compilers.slice",
+          "parent": "bltd43c129a.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.u7m5r4d1/blt-hzwyt16y",
+          "slots": 1,
+          "unit": "bltd43c129a-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/installed-acceptance.60bgvscx/case-9l2xob4c/TMPDIR/blt-work-k2eh_1fm"
+        },
+        {
+          "events_inode": 1195981954,
+          "links": 14,
+          "lock_inode": 71466698,
+          "loss": false,
+          "phase": "armed-observation",
+          "scope": "buildlimits-3205960-g1.scope"
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 1,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "empty": true,
+          "exclusive": true,
+          "loss": false,
+          "phase": "recovered",
+          "writer_exited": true
+        },
+        {
+          "edge": "normal",
+          "lane": "wheel",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "wheel/normal",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        },
+        {
+          "cache": "direct",
+          "compilers": "blt2e148ff3-compilers.slice",
+          "parent": "blt2e148ff3.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.sktmmgo0/blt-1me6hoks",
+          "slots": 1,
+          "unit": "blt2e148ff3-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/installed-acceptance.60bgvscx/case-shpb2lqf/TMPDIR/blt-work-hkc3sv9g"
+        },
+        {
+          "events_inode": 1195983170,
+          "links": 14,
+          "lock_inode": 71466699,
+          "loss": true,
+          "phase": "armed-observation",
+          "scope": "buildlimits-3207659-g1.scope"
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 1,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "empty": true,
+          "exclusive": true,
+          "loss": true,
+          "phase": "recovered",
+          "writer_exited": true
+        },
+        {
+          "edge": "loss",
+          "lane": "wheel",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "wheel/loss",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "1d02aa6df2d6423b45a6726888291812ffd8a4392ea49a6c289854dd12c25a8f",
+          "legacy_cases.py": "fde25b793f19cf3dd2ec10f2d16d016545ba4a11c33238300d268de143e9ac6c",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "6ddf2ea1f56c524208d0ccf9efeba7dac93ff4f5c3a3ef36d4236eb3e7b080e6"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "528e9fb28a06454f7b640ad4487c8d3480101899",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "9eed6b24ebd2326146d8328564e9f33b127197b197cef6387badd3d45730bd42",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "result": {
+        "elapsed": 6.578991757705808,
+        "resources": "Timing only; no claim of systemd worker peak RSS.",
+        "status": 0
+      },
+      "rows": [
+        "normal",
+        "loss"
+      ]
+    }
+  },
+  "limits": [
+    "Four contained uncached Python-writer cases through the actual pinned SDK and private one-token FIFO; no native Cargo or real host compiler-token claim.",
+    "The separately pinned reference framework supplies metadata/mount/case validation only; source and installed CLI subjects use the current producer.",
+    "Elapsed timing excludes any claim about peak memory of systemd-owned workers.",
+    "Native Cargo, detached cache work, full many-agent qualification, scheduled cleaner services and production rollout remain separate.",
+    "The consumer historical producer pin and old five-case consumer receipt are unchanged."
+  ],
+  "mount_observation": {
+    "fstype": "ext4",
+    "id": 68,
+    "options": "rw,relatime,seclabel"
+  },
+  "observation_artefact": "https://github.com/leynos/rust-cleanup/pull/125#issuecomment-8156010730",
+  "observation_control": {
+    "control": "missing-checkout-scope-observation",
+    "rejected": true,
+    "workers_started": 0
+  },
+  "owned_units_absent": "all twelve owned unit names absent",
+  "owned_worker_runtimes_removed": true,
+  "platform": {
+    "kernel": "6.12.0-211.62.1.el10_2.x86_64",
+    "machine": "x86_64"
+  },
+  "predecessor_receipt": {
+    "path": "current-producer-custody-2026-12-28.json",
+    "runtime": "2902974c8c78791fe15a81145c67066e04c8d0be",
+    "source": "16ffbd08da8bf72f1031cb5cab9dd8b8a6e8080a"
+  },
+  "raw_log_sha256": {
+    "checkout.log": "513961e2cfc6f1a2b8b8dce1a1fc4f111aa2ddaee107722e9a982cde485caf07",
+    "wheel.log": "ff573bfb8390a764377dd9a6bd42d007029732bde33821def8a8a42edc80366c"
+  },
+  "raw_receipt_sha256": "f2b2423d82aed77df92468bdd14068df494cea67b09cd6ae92abb8464b49922b",
+  "receipt_corrections": [
+    "Relabel inherited helper subject fields as predecessor metadata and name the repaired subject explicitly.",
+    "Distinguish the unchanged qualification lifecycle helper from the observation-adapted worker.",
+    "Label checkout exclusive_calls as preflight probes; retain raw observations and raw-receipt/log digests unchanged."
+  ],
+  "retained_wheel": "<qualification>/rust-cleanup.worktrees/marathon-114-repair/build/qualified-wheels/a381a17c23bac34ec8cc7a87fe8bcb5b48fa286a008bcac5308abaea2963bb23/rust_cleanup-0.1.0-py3-none-any.whl",
+  "runtime": "e81018ff703fa04884d14110536e587306897b3d",
+  "schema": 1,
+  "source": "528e9fb28a06454f7b640ad4487c8d3480101899",
+  "stage_removed": true,
+  "wheel_pins": [
+    "e81018ff703fa04884d14110536e587306897b3d",
+    "1747426f232ecbe022fc83eef7e56ccedcb9841c3acea82c43f1f6a013c05027",
+    "e2cf7a104397454496a11f3c8906c469677ac906f5358d2269215561387ef851",
+    "17a2225ab3524ccd0bbcc6f0647eebea898e9a89c0d48e060fd399ae90db85c2"
+  ],
+  "wheel_sha256": "a381a17c23bac34ec8cc7a87fe8bcb5b48fa286a008bcac5308abaea2963bb23"
+}

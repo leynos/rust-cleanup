@@ -57,6 +57,10 @@ engineering references.
   have no effect yet.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
+- [Producer custody acceptance](design/current-producer-custody-2026-12-28.md)
+  records the checkout and installed-wheel custody witness and its limits.
+- [Repaired producer custody](design/repaired-producer-custody-2026-12-28.md)
+  records the repaired runtime, source observations and installed acceptance.
 
 ## Engineering practice
 
