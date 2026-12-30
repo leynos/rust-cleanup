@@ -989,3 +989,28 @@ reading fails. Unexpected non-OS errors still propagate.
   process and inventory suites, CodeScene, seven gates and review. Rejoin PR126
   only after this repair settles. Restore the prior pair if a literal match or
   uncertainty stops vetoing the attempt.
+
+### EP-M3. Preserve a primary reader failure during close
+
+At 42c87bf2 the EP-M2 follow-up passed 200 focused tests and all seven gates
+with 3,094 passes, 693 skips and six snapshots. Both injected bypasses failed
+their two controls between passes. Review 8221440194 identified an untested
+combination. An OS error from closing the process directory can hide an earlier
+programming error or cancellation and turn it into UNKNOWN.
+
+- [ ] Use the existing reader and real directory close. Inject a programming
+  error or interruption on read, followed by a close error. Assert primary
+  identity, one close and one bounded secondary note. Contrast a successful
+  close and a close interruption during an OS read failure. Require the
+  deficient implementation to fail before repair.
+- [ ] Reuse the independent preserve_primary helper from the PR131 reporting
+  prerequisite, in errors.py. Keep its bytes identical. Carry the same import
+  into PR126 on the next join and drop the later local definition. Only a
+  propagating non-OS failure takes priority over the close. Do not hide a close
+  interruption behind an OS error that would become UNKNOWN. Do not consult an
+  ambient exception from the caller. Retain the permission fallback and the
+  disappearance rules.
+- [ ] Limit the change to 90 Python lines. Repeat the reader, observation
+  and entry-point tests, bypass protection in a private export and repeat
+  CodeScene, seven gates and review. If either cancellation is lost, retain the
+  stopped integration and revise before adoption.
