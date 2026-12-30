@@ -285,7 +285,7 @@ Recheck refusal before starting a worker and preserve the consumed dispatch
 after an initial validation failure. Repeat the connected controls, gate
 sequence and proof assessment. No physical engine was invoked.
 
-- [ ] EP-I6 before the final EP-I4 assessment. Review 8213510672 on PR150
+- [x] EP-I6 before the final EP-I4 assessment. Review 8213510672 on PR150
   identified a callback retaining a refused admission. The private regression
   reproduced it. Adopt the explicit begin command for both ordinary and
   inspection dispatch and in the connected exchange control. In the real series
@@ -307,3 +307,23 @@ sequence and proof assessment. No physical engine was invoked.
   detected each of the seven EP-I5 faults between passing runs with exact
   restoration. The net test change against fa5f9eba is 1431 lines. EP-I4 still
   requires ordered gates, hosted evidence and review. No engine ran.
+
+### EP-I7. Confirm signalled exit and durable refusal
+
+Review 8214770792 accepts the inspected admission paths and requests a
+connected signal case and direct receipt and retry assertions. At 9d6c842e all
+seven gates passed with 4708 tests, 781 skips and sixteen snapshots. Keep the
+original EP-I4 limitations.
+
+- [ ] Extend the existing sender in the private connected test. After sending
+  a valid bound report, terminate only that sender by its own signal. Require
+  the exact failed-child diagnostic and confirm the signal from its joined exit
+  status. The normal non-zero exit remains a separate case.
+- [ ] Every refused exchange must preserve the pending attempt, leave its
+  receipt absent and reject a second dispatch before its callback. A history
+  check alone cannot establish these facts. Use a callback trap and the
+  existing owned receipt directory. Keep the positive completed exchange. In
+  private exports plant acceptance of a signalled child and unexpected receipt
+  creation. Require the named failures between passing runs. Preserve the real
+  socket, process, deadline and teardown paths. Run the same gates and renew
+  review. No manager, service or engine is involved.
