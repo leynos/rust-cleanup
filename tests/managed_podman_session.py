@@ -209,15 +209,7 @@ class _Case:
             self.root.path, self.owner.clock, original=self.lock
         ) as held:
             require(held.directory == self.verify_anchor(), "different controller root")
-            for attempt in held.pending():
-                directory = held.root / attempt
-                require(
-                    any(
-                        not os.path.lexists(directory / key)
-                        for key in journal._RETIREMENTS
-                    ),
-                    "pilot history exhausted",
-                )
+            held.require_capacity(held.pending())
             yield held
 
 
@@ -310,7 +302,13 @@ class Session:
         clock: Clock,
         registry: tuple[dict[Path, Stores], Stores],
     ) -> None:
-        """Create the marker exclusively before any case can be provisioned."""
+        """Consume the administrative grant before writing a session marker.
+
+        Raises
+        ------
+        FileExistsError
+            If the directory already holds a session marker.
+        """
         self.directory = directory
         self.clock = clock
         self.cases, self.defaults = registry
@@ -320,6 +318,15 @@ class Session:
         directory.exclude()
         journal._lease(directory.path, clock(), recovery=False)
         self.inventory = inventory(*registry)
+        if os.path.lexists(self.marker):
+            raise FileExistsError(self.marker)
+        # A missing marker is ambiguous. Only a trusted provisioner supplies
+        # the separate single-use file, and it is consumed before publication.
+        initial = directory.path / "first-use"
+        journal._regular(initial)
+        require(small(initial, 32) == b"initial\n", "unknown first use")
+        initial.unlink()
+        durability.sync_directory(directory.path)
         record(
             self.marker,
             {"directory": list(directory.key), "inventory": self.inventory},

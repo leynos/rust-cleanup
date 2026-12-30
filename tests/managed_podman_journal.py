@@ -114,15 +114,24 @@ class _Journal:
         with os.scandir(self.root) as entries:
             names = [entry.name for entry in itertools.islice(entries, _ATTEMPTS + 3)]
         require(len(names) <= _ATTEMPTS + 2, "pilot journal inventory overflow")
+        require(self.confirmed.issubset(names), "missing confirmed attempt")
         pending = []
         for name in sorted(set(names) - {"scratch.toml", "controller.lock"}):
             require(re.fullmatch(r"[0-9a-f]{32}", name), "unknown pilot journal entry")
             directory = self.root / name
             _value, digest = self._read_intent(name)
-            if (directory / "created.json").exists():
+            if os.path.lexists(directory / "created.json"):
                 original, _ = _read(directory / "created.json")
                 contract.created(original, name, digest)
                 self._retirements(directory, original)
+            else:
+                require(
+                    name not in self.confirmed
+                    and not any(
+                        os.path.lexists(directory / item) for item in _RETIREMENTS
+                    ),
+                    "retirement without creation",
+                )
             if name not in self.confirmed:
                 pending.append(name)
         return tuple(pending)
@@ -162,6 +171,16 @@ class _Journal:
                 retired, _ = _read(directory / name)
                 contract.retirement(retired, original)
 
+    def require_capacity(self, attempts: cabc.Iterable[str]) -> None:
+        """Reserve no credit across calls. Recheck every historical attempt."""
+        self._require_held()
+        for attempt in attempts:
+            directory = self.root / attempt
+            require(
+                any(not os.path.lexists(directory / key) for key in _RETIREMENTS),
+                "pilot history exhausted: retirement generations exhausted",
+            )
+
     def begin(self, value: dict) -> str:
         """Publish durable intent before an operation can create an object.
 
@@ -173,6 +192,7 @@ class _Journal:
         self._require_held()
         require(not self.pending(), "unresolved pilot creation")
         require(not self.is_recovery, "pilot recovery cannot admit work")
+        self.require_capacity(self.confirmed)
         _lease(self.root, self.clock(), recovery=False)
         # Leave no new intent beyond the bounded history a restart can inspect.
         with os.scandir(self.root) as entries:

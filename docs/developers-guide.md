@@ -2090,3 +2090,12 @@ malformed history fails inspection. Inventory uses the coordinator's current
 mount table and checks disjoint roots across the complete store list. This
 observation cannot guarantee that a worker sees the same mounts. Worker
 isolation and independent physical verification remain prerequisites.
+
+The pilot's administrative provisioner must separately supply a private session
+directory with a single-use file named `first-use` containing `initial` and a
+newline. A coordinator consumes this grant under exclusion and synchronizes the
+directory before publishing its session marker. Never replace the grant on
+restart. Losing a marker cannot establish first use. Check every historical
+retirement budget again immediately before recording an intent, even when the
+controller is still held. An orphan retirement is invalid evidence and cannot
+turn into a confirmation.

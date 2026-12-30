@@ -32,6 +32,7 @@ def checkout(task: Path) -> Path:
         folder = task.parent / f"podman-pilot-{name}"
         folder.mkdir(mode=0o700)
         (folder / "scratch.toml").write_bytes((task / "scratch.toml").read_bytes())
+    (task.parent / "podman-pilot-session" / "first-use").write_bytes(b"initial\n")
     return init_repository(task.parents[2] / "example")
 
 
@@ -315,3 +316,29 @@ def test_inspection_rejects_malformed_history(checkout: Path, intent: dict) -> N
         path.write_bytes(b"{")
         with pytest.raises(ValueError, match="property name"):
             case.pending()
+
+
+@pytest.mark.parametrize("failure", ["lost", "interrupted", "unprovisioned"])
+def test_missing_session_marker_is_never_first_use(
+    checkout: Path, failure: str
+) -> None:
+    """Missing state cannot mint a second session from the old directory."""
+    directory = pilot.recovery(checkout) / "podman-pilot-session"
+    marker = directory / "session.json"
+    match failure:
+        case "lost":
+            with _session(checkout) as live:
+                live.verify_session()
+            marker.unlink()
+        case "interrupted":
+            with (
+                mock.patch.object(pilot, "record", side_effect=OSError("lost write")),
+                pytest.raises(OSError, match="lost write"),
+                _session(checkout),
+            ):
+                pass
+        case "unprovisioned":
+            (directory / "first-use").unlink()
+    with pytest.raises(FileNotFoundError), _session(checkout):
+        pass
+    assert not marker.exists(), "recreated a session"

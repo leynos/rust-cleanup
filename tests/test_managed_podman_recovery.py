@@ -218,9 +218,39 @@ def test_exhausted_generations_revoke_prior_confirmation(
         for _ in range(8):
             owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
         with pytest.raises(ValueError, match="generations exhausted"):
+            owned.begin(_another(intent))
+        with pytest.raises(ValueError, match="generations exhausted"):
             owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
         with pytest.raises(ValueError, match="unresolved"):
             owned.begin(_another(intent))
     assert len(list((task / TOKEN).glob("retired*.json"))) == 8, (
         "history was overwritten"
     )
+
+
+@pytest.mark.parametrize("created", [False, True])
+def test_retirement_requires_live_creation_record(
+    task: Path, intent: dict, *, created: bool
+) -> None:
+    """Never interpret a stray retirement or lost creation as usable history."""
+    with journal.controller(task, _now) as owned:
+        directory = task / owned.begin(intent)
+        if created:
+            owned.created(TOKEN, OBJECT)
+            owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+            (directory / "created.json").unlink()
+        else:
+            (directory / "retired-4.json").write_bytes(b"{}")
+        with pytest.raises(ValueError, match="without creation"):
+            owned.pending()
+
+
+def test_missing_confirmed_attempt_refuses_admission(task: Path, intent: dict) -> None:
+    """Losing the directory must not free another generation in a live journal."""
+    with journal.controller(task, _now) as owned:
+        owned.begin(intent)
+        owned.created(TOKEN, OBJECT)
+        owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+        (task / TOKEN).rename(task.parent / "moved")
+        with pytest.raises(ValueError, match="missing confirmed"):
+            owned.begin(_another(intent))

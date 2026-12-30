@@ -828,3 +828,21 @@ contents parse. Fail closed if a previously confirmed creation disappears. Add
 directed controls for marker loss, interrupted consumption, same-context slot
 exhaustion and orphan receipts. Preserve the original journal's eight slots,
 pending inspection and existing authority limits.
+
+## EP-R2a admission repair receipt
+
+The original metadata source at 318b96ac passed CI 52659988645, Act 52659988622
+and installed Cargo 52659988617. The installed lane does not exercise Podman.
+Review 8206953396 identified three missing controls. Six failing cases
+reproduced the gaps. The coordinator now consumes the trusted initial grant
+before marker publication. Beginning another attempt checks historical capacity
+again. Inspection rejects orphan retirement and loss of a confirmed creation or
+attempt directory.
+
+Four private mutations in admit147-o1d3a2xo removed grant consumption,
+same-context capacity enforcement, orphan validation and confirmed-directory
+validation. Each failed three times with passing controls before and after. All
+seven local gates passed with 4475 tests, 810 skips and 16 snapshots. CodeScene
+reported no new staged issues. Total code delta against PR148 is 1094 net
+lines. The trusted issuer is still a fixture in these tests. The supervision
+successor must bind the real administrative source before use.
