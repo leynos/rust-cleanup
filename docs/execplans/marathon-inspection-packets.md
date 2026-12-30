@@ -36,3 +36,19 @@ and interruption controls remain in PR151.
   and reconcile its dependencies before adoption. Preserve the old branch and
   leave PR151 on PR150 until the prerequisite is available. No physical or
   installed qualification follows from this packet test.
+
+## EP-P1 and review 8217190296
+
+At extraction both packet files matched 922762ac. All 63 direct and inventory
+tests passed. The inventory lists 129 generated functions, since the earlier
+heading missed one entry. Omitting only payload equality after recvmsg left the
+packet consumed and made the changed-bit test fail by accepting the altered
+data. Restoration returned the case to green.
+
+Keep the comparison module identical. Extend its direct suite with an
+independent creation packet spelling out all seven binding elements. Alter each
+one, the previous digest and the release in separate cases. All ten passed.
+Omitting the invocation from Ticket.message broke the valid packet alone.
+Restoration passed all ten. Existing empty and conflicting reply cases remain
+here. Retained-peer deadlines and the live series including ancillary-data
+rejection remain in PR151. No native authority follows.

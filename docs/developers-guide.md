@@ -2158,3 +2158,11 @@ This requires exclusive ownership throughout each check and use. It cannot
 detect a substitution restored between checks. An unsupported poll operation
 blocks the trial. Synthetic event descriptors do not qualify native service
 boundaries.
+
+### Bounded inspection packets
+
+Use the test-only `managed_podman_inspection` module to compare a single reply
+against an independent query or phase expectation. Keep the release width
+alongside the worker packet limit. Callers must supply their own observations.
+A matching packet digest cannot establish that an engine, worker or container
+is gone.
