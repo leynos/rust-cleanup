@@ -41,6 +41,9 @@ tests without the wrapper as separate witnesses.
   the tested interpreter and distinguish the reported 3.14.7 case from
   deterministic occupation. Stop if ownership is uncertain. Restore private
   controls and leave #114 separate until this fix is qualified.
+- [x] EP-D4. Distinguish the original error stream from its current Python
+  replacement. Revisions 386acf5d, 3a68b472 and f89bf000 cover the initial
+  control, reviewed follow-up and missing-current-stream case.
 
 ## Review 8215049406 and boundary evidence
 
@@ -111,9 +114,14 @@ All seven local gates passed with 2,088 tests, 513 skips and five snapshots.
 Hosted CI 52722704533 and Act 52722704541 passed. CodeScene found no issues in
 the two eligible files against 089e7954.
 
-Review 8216728996 observes that a replacement StringIO is still present. Keep
-that case and also set sys.stderr to None with the original stream still
-present. A private copy consulting the current object instead of the original
-must fail only the new case. Check the workload error bytes, lease and output
-destination in both cases. Repeat the seven gates and hosted checks before
-joining PR114. No behaviour change or wrapper claim follows.
+Review 8216728996 identified the missing current stream case. Both a
+replacement StringIO and a missing sys.stderr with the original still present
+passed. A private copy consulting the current object failed only the missing
+case. Restoration passed both cases, including workload error bytes, lease and
+output destination.
+
+At f89bf00068b51217ac4c0a6936efb34f1469ee97 all seven local gates passed with
+2,089 passes, 513 skips and five snapshots. Hosted CI 52727801526 and Act
+52727801404 passed. PR114 incorporates this source for its own tests. The
+decision about streams occupied before interpreter initialization remains open.
+These results cannot qualify that wrapper.
