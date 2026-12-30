@@ -1543,3 +1543,34 @@ These milestones add no new runtime abstraction. The existing path and lease
 checks are both necessary. The same leftover path may change between discovery
 and use, and an unchanged path does not imply custody. The runtime tree
 comparison rules out a merge resolution that silently discards either check.
+
+### Review 8213738276 and corrected join rules
+
+The two inputs are PR137 at the full revision above and PR144 at
+`6381decda2742dc64485461e97c78e93dd499979`. Check the remote heads immediately
+before joining. Record all parents and ancestry. The rehearsal resolved three
+content conflicts and discovery passed with 125 generated functions. It was
+unwound before the reviewed join. After both integrations require runtime tree
+`07094e501be1c5ca837c765c8a7590ccde274c22`. The installed receipt for 77d860b8
+covers the different runtime tree `1366df2d914ccc867d1533427921a9fac0f8e7ab`
+only.
+
+The comparison with PR144 is semantic for the shared workflow and four existing
+helper changes. Preserve the guarded workflow at b1b0f7e8, including manual and
+label selection, visible refusal and unmanaged job routing. Retain the observer
+requirement in installed_capture, packet boundaries in installed_lane_evidence,
+separate capability dispatch in installed_qualification and the test helper in
+installed_stubs. Check all other installed harness sources against PR144. The
+owner's assignment authorizes the ordinary isolated hosted Cargo workflow on
+milestone pushes. It does not authorize the retired host route or any
+equivalent on this host. No local compiler or manager will run for this join.
+
+Require direct execute and publish refusal before survey or construction, both
+CLI phases, default-denied commands and fresh-process coverage. Injected ports
+in test code are trusted. Check an unchanged guarded workflow against both
+selection routes. For leftovers require correct reasons and no deletion on
+changed or redirected paths, busy, fenced and unknown status or acquired status
+without a holder. Exercise the original busy lock replacement controls and
+actual positive cleanup in a private fixture. Add missing test cases without
+changing the runtime. Keep the original deactivation scope limit and allow up
+to 100 new test lines for this integration.
