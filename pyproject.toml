@@ -871,6 +871,10 @@ reason = "The shared lines import guard and event fixtures, type Path and reques
 members = ["tests/test_group_pressure_faults.py", "tests/test_normal_group_usage.py"]
 reason = "Both matches contain only imports and the Path type guard. Keep the pressure and normal usage oracles independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_recovery.py", "tests/test_mixed_ttl.py"]
+reason = "Only Path, pytest and Hypothesis imports match. Keep the two different property oracles independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
 
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/group_batch.py", "tests/test_normal_group_interrupt.py", "tests/test_batch_boundaries.py"]

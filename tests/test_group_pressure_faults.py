@@ -63,15 +63,13 @@ class History:
             raise OSError(msg)
         return reading
 
-    def run(
-        self, monkeypatch: pytest.MonkeyPatch, expected: str, **overrides: object
-    ) -> CleanupOutcome:
-        """Verify exact eligibility in preview before allowing any mutation.
+    def trace_leases(self, monkeypatch: pytest.MonkeyPatch) -> LeaseRegistry:
+        """Observe the lease requests of one private invocation.
 
         Returns
         -------
-        CleanupOutcome
-            The public sweep outcome, with the real private registry released.
+        LeaseRegistry
+            The registry that still grants or refuses every request.
         """
         registry = LeaseRegistry(self.root / "leases")
         acquire = registry.try_exclusive
@@ -88,6 +86,19 @@ class History:
             return acquire(path)
 
         monkeypatch.setattr(registry, "try_exclusive", lease)
+        return registry
+
+    def run(
+        self, monkeypatch: pytest.MonkeyPatch, expected: str, **overrides: object
+    ) -> CleanupOutcome:
+        """Verify exact eligibility in preview before allowing any mutation.
+
+        Returns
+        -------
+        CleanupOutcome
+            The public sweep outcome, with the real private registry released.
+        """
+        registry = self.trace_leases(monkeypatch)
         options: dict[str, typ.Any] = {
             "lease_guard": registry,
             "monotonic": lambda: 0.0,
@@ -101,9 +112,8 @@ class History:
             self.root, usage_getter=lambda p: self.streams[p][0], **options
         )
         assert preview.artefacts is not None, preview
-        assert (
-            "".join(r.group.hash[0] for r in preview.artefacts.planned) == expected
-        ), preview
+        planned = preview.artefacts.planned
+        assert "".join(r.group.hash[0] for r in planned) == expected, preview
         assert not self.leased, self
         result = _sweep(
             self.root,
@@ -113,9 +123,8 @@ class History:
             warn=self.warnings.append,
             **options,
         )
-        assert "".join(r.group.hash[0] for r in result.group_records) == expected, (
-            result
-        )
+        records = result.group_records
+        assert "".join(r.group.hash[0] for r in records) == expected, result
         assert all(not pending for pending in self.streams.values()), self.reads
         for target in set(self.leased):
             status, held = registry.acquire_shared(target, wait=False)
@@ -343,29 +352,21 @@ def test_a_stop_is_local_and_only_measured_plans_persist(
     initial.save()
     history = History(tmp_path, {a.parent: (82, reading), b.parent: (97, 89)})
     outcome = history.run(monkeypatch, "abc")
-    expected_reads = [
-        (a.parent, 82),
-        (b.parent, 97),
-        (a.parent, reading),
-        (b.parent, 89),
-    ]
-    assert history.reads == expected_reads, history.reads
+    mounts = [a.parent, b.parent]
+    assert [path for path, _ in history.reads] == mounts * 2, history
+    readings = [value for _, value in history.reads]
+    assert readings == [82, 97, reading, 89], history
     assert history.leased == [a, b], history
-    assert [r.state for r in outcome.group_records] == [
-        "completed",
-        "preserved",
-        "completed",
-    ], outcome
-    assert outcome.group_records[1].reason == (
-        UNAVAILABLE if reading is None else RECOVERED
-    ), outcome
+    results = [r.state for r in outcome.group_records]
+    assert results == ["completed", "preserved", "completed"], outcome
+    reason = UNAVAILABLE if reading is None else RECOVERED
+    assert outcome.group_records[1].reason == reason, outcome
     assert not _output(a, "a").exists(), "not _output(a, 'a').exists()"
     _intact(a, "b")
     assert not _output(b, "c").exists(), "not _output(b, 'c').exists()"
     assert outcome.unresolved_pressure == (reading is None), outcome
-    assert history.saved(a.parent) == (
-        Mode.NORMAL if reading is None else Mode.PRESSURE
-    ), history
+    expected = Mode.NORMAL if reading is None else Mode.PRESSURE
+    assert history.saved(a.parent) == expected, history
     assert history.saved(b.parent) is Mode.CRITICAL, history
 
 

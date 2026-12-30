@@ -589,19 +589,19 @@ and add trace-context propagation the one-shot timer model does not use.
 
 ## 8. Failure modes and limits
 
-| Failure                   | Implemented response                                        | Limit                                                          |
-| ------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| Invalid explicit root     | Exit 1 before the sweep.                                    | No other root is cleaned.                                      |
-| Invalid configuration     | Exit 2 before deletion.                                     | A missing config file is permitted.                            |
-| Incomplete discovery      | Abandon the sweep without deletion or state saving.         | Metadata reads and lock acquisition may already have occurred. |
-| Mount inside a target     | Keep the target; report `mount-point`.                      | A mount made after the last read is not seen.                  |
-| Unreadable mount table    | Keep every target it concerns; report `mount-unknown`.      | Without `/proc/self/mountinfo` nothing is deleted.             |
-| Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                          |
-| Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.   |
-| Usage reread unavailable  | Stop that plan and report unresolved recovery.              | Earlier deletions remain completed.                            |
-| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.        |
-| State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                     |
-| Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                        |
+| Failure                   | Implemented response                                        | Limit                                                                                            |
+| ------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Invalid explicit root     | Exit 1 before the sweep.                                    | No other root is cleaned.                                                                        |
+| Invalid configuration     | Exit 2 before deletion.                                     | A missing config file is permitted.                                                              |
+| Incomplete discovery      | Abandon the sweep without deletion or state saving.         | Metadata reads and lock acquisition may already have occurred.                                   |
+| Mount inside a target     | Keep the target; report `mount-point`.                      | A mount made after the last read is not seen.                                                    |
+| Unreadable mount table    | Keep every target it concerns; report `mount-unknown`.      | Without `/proc/self/mountinfo` nothing is deleted.                                               |
+| Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                                                            |
+| Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.                                     |
+| Usage reread unavailable  | Stop that plan and retain its previous mode.                | Only pressure and critical modes report unresolved recovery. Earlier deletions remain completed. |
+| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.                                          |
+| State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                                                       |
+| Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                                                          |
 
 There is a time-of-check/time-of-use interval between the last guard and the
 end of `shutil.rmtree`. A build can start, a path can change, or a mount can
@@ -1068,12 +1068,13 @@ each operation. A whole-target deletion can satisfy recovery and suppress the
 entire artefact stage; a group deletion can stop later groups. Re-read usage
 after each attempted group mutation, including partial failure, because a
 failed recursive removal may already have freed space. Unknown usage stops
-further mutation on that filesystem and leaves recovery unresolved. Other
-filesystem plans continue independently. A reclaim unit recorded `lease-held` or
-`lease-unknown`, or withheld by the whole-target veto in section 11.6,
-contributes nothing to that filesystem's recovery in the invocation, so
-recovery can remain unresolved while eligible groups remain; it is reported as
-unresolved under the existing semantics.
+further mutation on that filesystem and withholds its mode update. Only a
+measured pressure or critical plan has a recovery watermark and can report
+unresolved recovery. Other filesystem plans continue independently. A reclaim
+unit recorded `lease-held` or `lease-unknown`, or withheld by the whole-target
+veto in section 11.6, contributes nothing to that filesystem's recovery in the
+invocation, so recovery can remain unresolved while eligible groups remain; it
+is reported as unresolved under the existing semantics.
 
 Keep the selected pressure mode and existing state-save policy. Do not derive
 free space from apparent file sizes or subtract an estimated byte count from a
