@@ -23,7 +23,7 @@ and interruption controls remain in PR151.
 
 ## Work and verification
 
-- [ ] EP-P1. Compare tests/managed_podman_inspection.py and
+- [x] EP-P1. Compare tests/managed_podman_inspection.py and
   tests/test_managed_podman_inspection.py byte for byte to 922762ac. Reuse the
   worker packet size and peer checks. Verify the inventory against the
   collected properties. Exercise the direct cases with pytest. In a private
@@ -52,3 +52,22 @@ Omitting the invocation from Ticket.message broke the valid packet alone.
 Restoration passed all ten. Existing empty and conflicting reply cases remain
 here. Retained-peer deadlines and the live series including ancillary-data
 rejection remain in PR151. No native authority follows.
+
+### EP-P3. Check the expected identity and returned digest
+
+EP-P1 passed at ede09cd7466696f68c4ae7624cc94bf8ee5529fc. The seven local gates
+passed with 4,685 tests, 781 skips and 16 snapshots. CI 52730741840, Act
+52730741691 and installed recovery 52730741655 passed. Independent assessment
+8217943626 found two remaining checks. Keep EP-P2 open pending their resolution
+and the separate architecture review.
+
+- [ ] Supply a self-consistent packet and expected ticket with an incomplete
+  source, attempt, intent, invocation or foreign phase. Establish acceptance
+  before repair. Reuse Query's three identity checks and intent check in one
+  module-local function for both comparisons. Keep the phase sets distinct. No
+  live authority or fallback is added.
+- [ ] With two accepted releases, independently hash the exact bytes sent.
+  Compare each digest and require them to differ. Hashing just the JSON in a
+  private copy must fail between passes. Repeat direct and inventory checks,
+  CodeScene, seven gates and hosted review before adoption into PR151. Retain
+  the earlier candidate if valid worker tickets cease to match.
