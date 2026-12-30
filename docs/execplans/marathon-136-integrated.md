@@ -65,3 +65,19 @@ the new explicit kernel and reporting arguments in the matrix fixture. An
 injected enum cannot establish physical protection. Keep the combined companion
 barrier and identity checks. Defer execution of that opt-in service fixture to
 Podman.
+
+## Review 8209372661
+
+The first integration retained the original writer and scope barriers but
+omitted PR114's second sweep after both owners and the writer exit. Before
+manually recovering a known fixture link, require the same pending identities,
+no lock holder, one remaining target, zero removals, the exact pending reason
+and unchanged output inode and bytes. The standalone test uses real locks,
+links and a second receipt directory. It failed without the second sweep and
+passed with it. Its detector and Cargo probe are deterministic. The installed
+writer, empty scope and actual Podman companion still require separate proof.
+
+The producer checkpoint bfc7b28f passed all seven local gates with 3893 tests,
+810 skips and ten snapshots. Its 239 deprecation warnings concern fork in
+multithreaded test processes. The two companion scenarios were skipped. Do not
+infer transport safety from this source test.
