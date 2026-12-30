@@ -116,6 +116,11 @@ since its last use. Groups that would be kept are counted, not named. One run
 plans at most 512 groups for each build tree and 100,000 in all, so the verbose
 output is at most that many group lines and one line for each target.
 
+cargo-sweep 0.8.0 does not reclaim Cargo's per-unit layout. A dry run of that
+tool can therefore report no candidates even when this preview finds old
+per-unit groups. The cleaner also checks for recent use beyond the fingerprint
+access time and keeps a group when required evidence is unavailable.
+
 The preview reads each kept target once, in the same pass as the age check. It
 uses more processor time and memory than a dry run with `--no-artefacts`: on
 300 targets holding 12,000 old groups, 11.2 s of processor time against 6.4 s,

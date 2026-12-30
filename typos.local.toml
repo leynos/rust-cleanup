@@ -12,6 +12,8 @@ accepted = []
 
 [patterns]
 ignore = [
+  # Three exact Cargo unit identifiers in the installed recovery receipt.
+  '(?m)^          "unit": "probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)"$',
   # The vendored uv_gate.py lists uv's short flags (-U, -P, -n) as the string
   # "UPn"; the file is byte-for-byte canonical, so exempt that one line.
   '(?m)^FORBIDDEN_SHORT = "UPn"$',
@@ -26,6 +28,8 @@ ignore = [
   '\bCARGO_TERM_COLOR\b',
   # `statsd_exporter` mapping key, spelled as its published API requires.
   '\bhonor_labels\b',
+  # Exact reason emitted by Cargo in JSON build messages.
+  '\bcompiler-artifact\b',
   # Cargo's own lock file name, quoted in the JSON contract cases.
   '\.cargo-artifact-lock\b',
 ]

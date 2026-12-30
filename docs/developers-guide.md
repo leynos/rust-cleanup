@@ -1485,3 +1485,62 @@ inside the disposable fixture root. Intentional intruders touch listed members
 only; directory-move and mount schedules remain directed tests with A3's stated
 limits. This observation helper is scoped to that property and its positive
 regressions; it is not a new product port or a second remover.
+
+## Qualifying the installed command
+
+The [installed recovery record](design/installed-cargo-2026-12-28.md) pins a
+normal-mode run on XFS with relatime. Recheck the runtime and test trees before
+carrying evidence across a merge. A changed guard, dispatcher or command
+harness requires another installed run. The
+[joined recovery record](design/installed-cargo-2026-12-30.md) covers the
+subsequent mixed-mode candidate on both supported layouts.
+
+The installed acceptance tests use a private directory named
+`build/installed-acceptance.*` inside a clean worktree. Build from a verified
+Git export of the pinned commit. Put one wheel in the stage’s `wheels/`
+directory and install that wheel in a fresh Python 3.14 `.venv` there. Keep the
+project's test runner separate. See the
+[installed acceptance plan](execplans/marathon-3-2-3.md) for provisioning,
+resource limits and teardown.
+
+Set `RUST_CLEANUP_INSTALLED_STAGE` to the absolute private directory,
+`RUST_CLEANUP_INSTALLED_SOURCE` to the full HEAD,
+`RUST_CLEANUP_INSTALLED_RUNTIME` to the expected forty-character lower-case Git
+tree ID for `rust_cleanup` and `RUST_CLEANUP_INSTALLED_SHA256` to the wheel
+digest. Run `tests/test_installed_contracts.py::test_installed_wheel_identity`
+serially. An unconfigured skip supplies no installation evidence. The identity
+check compares the wheel's RECORD, package bytes, console scripts and isolated
+imports with the pinned revision. Use the same admission check for each
+installed qualification lane. Recheck the stage before each operation. Never
+pass a live build tree to these helpers.
+
+Use the criteria and environment in that plan for three independent checks.
+
+- Run the pinned upstream witness against its twelve pristine fixtures.
+- In `tests/test_installed_corpus.py` run twelve distinct installed copies and
+  six fault cases. A selected fingerprint without a known output is preserved.
+  Compare both the removed paths and the complete retained set.
+- In `tests/test_installed_recovery.py` run the seventeen scenarios in
+  `tests/features/installed_recovery.feature` one at a time. Check each
+  workspace against its own fresh builds before and after cleanup. Two
+  check-only cases witness the later appearance of the conditional lock.
+
+The command port accepts only the documented, surveyed unmanaged environment.
+The explicit admission flag records the survey. It cannot authorize bypassing a
+supervisor. Keep the source and installed environments separate. Validate the
+collected matrix and successful teardown, and keep bounded receipts outside the
+fixture. A failure inside an owned case keeps it for inspection. A later
+assertion can fail after the case was retired. Record the actual teardown
+outcome.
+
+Installed-wheel verification recognizes UV's direct private-interpreter header
+and its unquoted or single-quoted shell trampoline. The private predicate in
+tests/installed_wheel.py constructs exact expected tokens with standard-library
+shell quoting. It never evaluates a shell program. The verifier compares every
+remaining byte with the UV 0.13.7 template for that module and function,
+including the final LF. A new format requires separate review. The expected
+runtime tree stays with the candidate for revalidation. RECORD, source and
+import checks remain required. Tests execute harmless probes and separately
+reject foreign interpreters, added flags, variable expansion and trailing shell
+commands. A generated property checks bounded filename fragments against a
+token oracle.

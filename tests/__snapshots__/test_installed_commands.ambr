@@ -1,0 +1,13 @@
+# serializer version: 1
+# name: test_private_cargo_boundary
+  tuple(
+    '<timeout>',
+    '--kill-after=1',
+    '115',
+    '<cargo>',
+    'check',
+    '--offline',
+    '-j1',
+    '--message-format=json',
+  )
+# ---

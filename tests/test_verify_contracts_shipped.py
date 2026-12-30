@@ -113,6 +113,7 @@ def test_the_inventory_lists_every_generated_property() -> None:
     ]
 
     assert sorted(listed) == sorted(found), set(listed) ^ set(found)
+    assert f"There are {len(found)} `@given` functions" in text, "stale property count"
 
 
 @pytest.mark.parametrize(
