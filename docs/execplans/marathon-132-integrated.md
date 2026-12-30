@@ -93,3 +93,26 @@ budget, stop before leasing, reason, completion, persistence, time limit, stop
 precedence, warning delivery, finish and recording. Recheck the seven gates and
 hosted review before promotion. The rehearsal establishes no installed or
 native stress result.
+
+### EP-P4. A mode write can fail after measured recovery
+
+Review 8219952248 distinguished losing the reread from failing to save a valid
+selection. The former suppresses the write. The latter must preserve the prior
+document and report the failure without erasing the measured work. At dc20d606
+the seven gates passed with 3,552 passes, 748 skips and nine snapshots. The 82,
+84, 75, 74 sequence contains no whole operation. Generated histories have at
+most one whole operation. Keep EP-P3 open for formal review.
+
+- [ ] Reuse History, RecordingSink and the real registry with two independent
+  targets and a prior normal mode. Enter pressure, reclaim one group, observe
+  recovery and leave the next unit unleased. Fail the state replacement only.
+  Require the original error, unchanged document, no temporary sibling,
+  distinct successful group and failed state events, bounded diagnostics and
+  released lease. Contrast a successful save. Limit this addition to 60 test
+  lines. Keep the command status contract under its existing separate tests.
+- [ ] Label the failed save as successful in an isolated copy. Only the
+  failure case should fail between passes. Repeat the pressure and persistence
+  suites, CodeScene, gates and assessment. Do not change the shared callback in
+  this test repair. The pre-dispatch stop distinguishes a skipped stage from
+  recovery achieved during work. Preserve both labels in any subsequent
+  refactor and keep every reread after guard release but inside the unit lease.
