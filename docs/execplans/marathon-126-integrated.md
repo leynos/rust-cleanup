@@ -411,3 +411,15 @@ now also pins zero earlier with two later files and one earlier with no later
 file. The inventory excludes counts above eight. PR123's CI-only successor
 6b03f6f0 has the same tree as 7931debe. Its join changed no bytes. Repeat both
 private controls and the ordered gates.
+
+### EP-A5. Interrupt lookup before the remover call
+
+Review 8216665085 distinguished the entry mock, which runs inside the remover,
+from the preceding attribute lookup. After creating the ports, use a raising
+property for the remove slot. Its lookup follows the progress flag and precedes
+the call. With both exception classes and both fixture sizes require one failed
+attempt, an empty confirmed prefix, unchanged outputs, the same exception and
+free locks. Keep the existing entry cases. In a private copy move the lookup
+before the flag. The four new cases must fail while the four entry cases still
+pass. Restore, run the interruption suite and repeat the seven gates. No
+runtime hook or deletion change.
