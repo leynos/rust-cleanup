@@ -96,6 +96,7 @@ def _disturb(
 @pytest.mark.parametrize(
     "stage",
     [
+        "lookup",
         "entry",
         "append",
         "before",
@@ -150,7 +151,9 @@ def test_guarded_interruption(
         else group_removal.remove_group,
     )
     with pytest.MonkeyPatch.context() as patch:
-        if stage in {"append", "directory-append"}:
+        if stage == "lookup":
+            patch.setattr(type(ports), "remove", mock.PropertyMock(side_effect=error))
+        elif stage in {"append", "directory-append"}:
             hook = "_take" if stage == "append" else "_remove_directories"
             before_call(patch, (group_removal, hook), mock.Mock(side_effect=error))
         elif stage != "release":
@@ -169,7 +172,7 @@ def _check_record(
     """Assert the handwritten lower bound and both compatible counts."""
     prefix = (EARLY,) if earlier else ()
     match stage:
-        case "entry" | "append" | "pop":
+        case "lookup" | "entry" | "append" | "pop":
             expected = ()
         case "directory-before" | "directory-after" | "release":
             expected = (*prefix, OUTPUT)
@@ -199,7 +202,7 @@ def _check_disk(profile: Path, stage: str, *, earlier: bool) -> None:
     unit = profile / "unit"
     original = profile / "original" if stage in {"move", "replace", "link"} else unit
     assert (original / "first").exists() == (
-        earlier and stage in {"entry", "append"}
+        earlier and stage in {"lookup", "entry", "append"}
     ), "prefix"
     if stage.startswith("directory") or stage in {"after", "release"}:
         assert not (original / "output").exists(), "unlink never ran"
