@@ -1,4 +1,9 @@
-"""Aggregate and de-duplicate multiple walks before sweep planning."""
+"""Discover and identify targets for a multi-root sweep.
+
+Several roots can reach the same output. Aggregate and de-duplicate the
+walks here so :mod:`rust_cleanup.sweep` can sequence decisions and reclamation
+without walking directories or identifying mounts.
+"""
 
 import dataclasses
 import typing as typ
@@ -174,10 +179,8 @@ def veto_exempt_targets(scan: discovery.DiscoveryScan) -> frozenset[Path]:
 def within_roots(path: Path, roots: cabc.Sequence[Path]) -> bool:
     """Return whether a canonical path still lies inside a canonical root.
 
-    Discovery never follows a symbolic link, but a directory can be replaced
-    between the walk and the deletion, including a scan root or its parent.
-    Re-checking containment against the canonical roots keeps the outermost
-    selection authoritative.
+    A selected root or parent can change between discovery and removal.
+    Recheck containment against the canonical names fixed at selection.
 
     Parameters
     ----------
@@ -252,12 +255,9 @@ def confine_targets(
 ) -> tuple[list[Path], list[discovery.Omission]]:
     """Split discovered paths into canonical in-root targets and omissions.
 
-    Discovery never follows a symbolic link, but a directory can be replaced
-    between the walk and the deletion, including a scan root or its parent.
-    Re-checking containment against the canonical roots keeps the outermost
-    selection authoritative. A path that escapes is reported with a fixed
-    reason rather than dropped, because a silently narrowed sweep looks
-    exactly like one that found nothing.
+    Discovery skips directory links, but a concurrent parent replacement
+    can redirect a pending lookup. Report each escape explicitly so the
+    caller can distinguish an omission from an empty scan.
 
     Parameters
     ----------
