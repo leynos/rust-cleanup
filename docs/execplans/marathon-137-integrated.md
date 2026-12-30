@@ -89,3 +89,18 @@ eligible files. It found only a fixed complexity warning.
 The local EP-J3 gates, serial controls, root trials and Cargo recovery passed.
 Keep hosted results and final review distinct. Neither serial evidence nor the
 earlier companion trial qualifies the changed managed consumer.
+
+## Review 8212160004
+
+- [ ] EP-J4. Extend the existing live-name test after a real shared holder
+  makes the exclusive claim busy. Change the name only after observing that
+  result. Require unknown status, no lease, closed claimant, unchanged original
+  and replacement bytes, and independent acquisition on the original inode
+  after release. Include a symlink to that inode. Skip the busy-path name check
+  in a private export and require both cases to fail between passing controls.
+  Run the EP-J3 gates. Keep the serial and installed receipts on their tested
+  revision. This changes one test module only.
+
+The approved predicate depends on the live name on both outcomes. Testing only
+successful acquisition would allow a shortcut on contention to go unnoticed. Do
+not change the production predicate or count these as managed trials.
