@@ -408,3 +408,9 @@ exceptions from this branch and the corrected count of 129 generated tests. The
 standalone live control passed for both genuine and altered replies. In a
 private copy removing only the admission equality caused the altered reply to
 be accepted. Restoring equality restored the refusal. Repeat on the join.
+
+At ea572eb3 the seven gates passed with 4,729 tests, 781 skips and 16
+snapshots. The next join takes the packet comparison and its direct tests
+unchanged from PR156 at 96608e8a97c3f6add47bc2f584dd5319347d359c. All 132
+focused cases passed. Removing admission equality still failed the altered
+reply case between passes. The net Python change remains 1,124 lines.

@@ -2,6 +2,7 @@
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import os
 import socket
@@ -56,7 +57,7 @@ def _response(**changed: object) -> bytes:
 
 
 @contextlib.contextmanager
-def _delivered(data: bytes) -> cabc.Generator[socket.socket]:
+def _delivered(data: bytes, turn: bytes = _TURN) -> cabc.Generator[socket.socket]:
     """Use real local packet boundaries, including EOF without a reply.
 
     Yields
@@ -67,7 +68,7 @@ def _delivered(data: bytes) -> cabc.Generator[socket.socket]:
     reader, writer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     with reader, writer:
         if data:
-            writer.sendall(data + _TURN)
+            writer.sendall(data + turn)
         writer.shutdown(socket.SHUT_WR)
         yield reader
 
@@ -314,8 +315,7 @@ def test_independent_creation_binding(changed: str | int) -> None:
         "d" * 32,
     ]
     if isinstance(changed, int):
-        original = binding[changed]
-        binding[changed] = pid + 1 if changed == 1 else "9" * len(str(original))
+        binding[changed] = pid + 1 if changed == 1 else "9" * len(str(binding[changed]))
     previous = ("f" if changed == "previous" else "e") * 64
     data = json.dumps(
         [binding, previous, _REPORTS["created"]], sort_keys=True, separators=(",", ":")
@@ -324,9 +324,39 @@ def test_independent_creation_binding(changed: str | int) -> None:
     check = inspection.Phase(ticket, "e" * 64)
     facts = _INPUTS.facts("created", _TICKET.attempt, _OUTPUTS)
     turn = b"x" * 16 if changed == "release" else _TURN
-    with _delivered(data) as channel:
-        if changed == "valid":
+    if changed != "valid":
+        with (
+            _delivered(data) as channel,
+            pytest.raises(ValueError, match="wrong pilot packet"),
+        ):
             check.compare(channel, pid, facts, turn)
-        else:
-            with pytest.raises(ValueError, match="wrong pilot packet"):
-                check.compare(channel, pid, facts, turn)
+        return
+    digests = []
+    for release in (_TURN, b"x" * 16):
+        with _delivered(data, release) as channel:
+            digest = check.compare(channel, pid, facts, release)
+        assert digest == hashlib.sha256(data + release).hexdigest(), release
+        digests.append(digest)
+    assert digests[0] != digests[1], "release missing from digest"
+
+
+@pytest.mark.parametrize(
+    "field", ["source", "attempt", "intent", "invocation", "phase"]
+)
+def test_matching_incomplete_ticket_is_refused(field: str) -> None:
+    """Agreement alone cannot make an incomplete expectation valid."""
+    ticket = dataclasses.replace(_TICKET, phase="created")
+    ticket = dataclasses.replace(
+        ticket, **{field: "inspection" if field == "phase" else ""}
+    )
+    pid = os.getpid()
+    facts = _REPORTS["created"]
+    binding = json.loads(ticket.message("facts", pid))
+    data = json.dumps(
+        [binding, "e" * 64, facts], sort_keys=True, separators=(",", ":")
+    ).encode()
+    with (
+        _delivered(data) as channel,
+        pytest.raises(ValueError, match=r"incomplete inspection|wrong pilot phase"),
+    ):
+        inspection.Phase(ticket, "e" * 64).compare(channel, pid, facts, _TURN)

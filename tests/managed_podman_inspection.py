@@ -37,6 +37,14 @@ def _reply(channel: socket.socket, pid: int, value: object, turn: bytes) -> str:
     return hashlib.sha256(expected).hexdigest()
 
 
+def _check_ticket(ticket: worker.Ticket) -> None:
+    """Check the common identity before either comparison reads the channel."""
+    require(contract._hex(ticket.source, 40), "incomplete inspection source")
+    require(contract._hex(ticket.attempt, 32), "incomplete inspection attempt")
+    require(contract._hex(ticket.invocation, 32), "incomplete inspection worker")
+    require(contract._hex(ticket.intent, 64), "incomplete inspection pin")
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Query:
     """Independent input pins for one inspection of an original container."""
@@ -53,11 +61,8 @@ class Query:
         """Refuse incomplete identities and generations outside the journal."""
         ticket = self.ticket
         require(ticket.phase == "inspection", "wrong inspection phase")
-        require(contract._hex(ticket.source, 40), "incomplete inspection source")
-        require(contract._hex(ticket.attempt, 32), "incomplete inspection attempt")
-        require(contract._hex(ticket.invocation, 32), "incomplete inspection worker")
+        _check_ticket(ticket)
         pins = (
-            ticket.intent,
             self.previous,
             self.engine,
             self.store,
@@ -215,6 +220,8 @@ class Phase:
         str
             Digest of the complete matching report.
         """
+        _check_ticket(self.ticket)
+        require(self.ticket.phase in phases._PHASES, "wrong pilot phase")
         require(contract._hex(self.previous, 64), "invalid previous receipt")
         binding = json.loads(self.ticket.message("facts", pid))
         return _reply(channel, pid, [binding, self.previous, facts], turn)

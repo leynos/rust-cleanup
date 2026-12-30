@@ -2162,14 +2162,21 @@ boundaries.
 
 ### Bounded inspection packets
 
-The pilot inspection test compares a bounded packet with the exact bytes
-derived from independent inputs. The synthetic 5.8.9 phase reports and absence
-response have fixed shapes. Compare bytes without parsing untrusted fields or
-accepting alternate JSON representations. Require end of stream after the
-report. Linux credential delivery distinguishes a trailing empty packet from
-end of stream. Use this comparison only on the dedicated local test channel. It
-returns no authority and cannot establish either an actual engine observation
-or worker retirement.
+Use the test-only `managed_podman_inspection` module to compare a single reply
+against an independent query or phase expectation. Keep the release width
+alongside the worker packet limit. Callers must supply their own observations.
+A matching packet digest cannot establish that an engine, worker or container
+is gone.
+
+Both packet comparisons use the same local ticket check before reading the
+reply. It checks source, attempt, invocation and intent. Each caller checks its
+own phase. Matching bytes cannot validate a missing expected identity. The
+returned phase digest includes the release bytes sent after the JSON.
+
+Compare the synthetic 5.8.9 reports against exact bytes on the dedicated test
+channel. Reject alternate JSON representations and require end of stream after
+the report. Linux credential delivery distinguishes a trailing empty packet
+from end of stream.
 
 Use the synthetic exchange helper only for directly owned test children. It
 keeps the controller end of the original release connection open for exactly
