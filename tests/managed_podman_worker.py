@@ -168,7 +168,11 @@ class Worker:
     """Hold an observed main process and its original service boundary."""
 
     def __init__(
-        self, stack: contextlib.ExitStack, snapshot: cabc.Callable[[], str]
+        self,
+        stack: contextlib.ExitStack,
+        snapshot: cabc.Callable[[], str],
+        *,
+        companions: tuple[str, ...] = (),
     ) -> None:
         """Bind the already started worker without inferring engine authority."""
         self.cancelled = False
@@ -177,7 +181,11 @@ class Worker:
         values = fixture.properties(snapshot())
         self.pidfd, self.process = fixture._process(stack, values, os.geteuid())
         events, original = fixture._scope(stack, values["ControlGroup"])
-        self.boundaries: tuple[tuple[int, dict], ...] = ((events, original),)
+        self.boundaries: tuple[tuple[int, dict], ...] = (
+            (events, original),
+            *(fixture._scope(stack, name) for name in companions),
+        )
+        self._original = self.boundaries
         self.applied = limits.effective(Path(original["path"]))
 
     def verify(self) -> None:
@@ -188,7 +196,11 @@ class Worker:
             _, live = fixture._process(temporary, values, os.geteuid())
             for key in ("pid", "start_ticks", "uid", "cgroup"):
                 require(live[key] == self.process[key], "different pilot worker")
-        require(self.boundaries, "missing pilot boundary")
+        require(self.boundaries is self._original, "missing pilot boundary")
+        require(
+            self.process["cgroup"] == values["ControlGroup"], "nested pilot membership"
+        )
+        limits.worker_capacity(Path(self.boundaries[0][1]["path"]), self.process["pid"])
         for events, scope in self.boundaries:
             fixture._same_scope(scope)
             require(
@@ -236,6 +248,7 @@ class Worker:
     def retired(self) -> None:
         """Require positive exit and every original boundary empty, even on error."""
         require(
-            self.boundaries and fixture._poll(self.pidfd), "worker retirement unknown"
+            self.boundaries is self._original and fixture._poll(self.pidfd),
+            "worker retirement unknown",
         )
         fixture._empty(list(self.boundaries))

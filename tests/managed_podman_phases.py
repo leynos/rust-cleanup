@@ -38,8 +38,16 @@ def require_next(prefix: tuple[str, ...], requested: str) -> None:
 class Chain:
     """One in-memory attempt, bound to a single controller for creation."""
 
-    def __init__(self, held: journal._Journal, root: Path, intent: dict) -> None:
+    def __init__(
+        self,
+        held: journal._Journal,
+        root: Path,
+        intent: dict,
+        *,
+        supervised: bool = False,
+    ) -> None:
         """Reserve an empty private receipt directory before publishing intent."""
+        self._supervised = supervised
         self.root = root
         self.directory = identity(root, private=True)
         self.held = held
@@ -116,6 +124,10 @@ class Chain:
         self.dispatching = name
         try:
             result = operation()
+            require(
+                not self._supervised or self.current_worker is not None,
+                "missing pilot admission",
+            )
             if self.current_worker is not None:
                 self.current_worker.finish()
         finally:

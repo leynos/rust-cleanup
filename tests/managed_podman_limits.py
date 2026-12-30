@@ -1,5 +1,6 @@
 """Observe pilot headroom separately from the supervised worker's hard limits."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -94,3 +95,29 @@ def effective(group: Path) -> dict[str, str]:
     require(budget._decimal(values["memory.swap.max"]) == 0, "wrong pilot swap limit")
     require(budget._decimal(values["pids.max"]) == _TASKS, "wrong pilot process limit")
     return values
+
+
+def worker_capacity(
+    group: Path, pid: int, *, root: Path = Path("/sys/fs/cgroup")
+) -> None:
+    """Apply admission floors above the capped worker, including a sibling slice.
+
+    For example, a two-CPU unit under a one-CPU parent cannot be admitted.
+    The service itself has a separate, deliberately smaller hard memory cap.
+    """
+    require(
+        root in group.parents and group.resolve(strict=True) == group,
+        "unknown worker hierarchy",
+    )
+    ancestors = [
+        budget._read_limits(parent, root)
+        for parent in group.parents
+        if parent.is_relative_to(root)
+    ]
+    _processes(root, ancestors)
+    memory = 2 * budget.GIB
+    cpus = len(os.sched_getaffinity(pid))
+    for item in ancestors:
+        memory, cpus = budget._apply_limits(memory, cpus, item)
+    require(cpus >= _CPUS, "insufficient worker CPU capacity")
+    require(memory >= 2 * budget.GIB, "insufficient worker memory capacity")

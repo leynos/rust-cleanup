@@ -2102,6 +2102,15 @@ cannot produce a successful result. Process tests use actual children with
 synthetic service and resource observations. They do not establish supervised
 Podman execution, engine retirement or a working installed service.
 
+A supervised chain requires an admission and positive retirement for every
+phase. Only metadata tests may advance a plain chain with a digest alone.
+Worker affinity and ancestor capacity are separate from controller headroom.
+The pilot requires exact membership in the service group and keeps the entire
+original set of boundary handles. Endpoints belong only to cooperating peers. A
+retained duplicate may delay EOF until timeout. Close-on-exec alone does not
+prevent inheritance across a fork. Loss of the controller after delivery may
+prevent the reply even though the probe observed the release.
+
 The companion `managed_podman_phases` module consumes each in-memory step
 before the operation. It binds the resulting observation digest or full ID to
 the previous receipt and journal intent. A failed step remains spent.

@@ -96,3 +96,37 @@ def test_applied_controls(tmp_path: Path, key: str, wrong: str) -> None:
     (tmp_path / key).unlink()
     with pytest.raises(ValueError, match="unavailable"):
         limits.effective(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("counter", "bad", "reason"),
+    [
+        ("memory.max", str(3 * GIB - 1), "memory"),
+        ("cpu.max", "199999 100000", "CPU"),
+        ("pids.max", "399", "PID"),
+    ],
+)
+def test_stricter_sibling(
+    admitted: tuple[Path, Path], counter: str, bad: str, reason: str
+) -> None:
+    """The controller keeps its headroom while a worker parent loses its own."""
+    proc, root = admitted
+    sibling = root / "sibling"
+    group = sibling / "unit"
+    group.mkdir(parents=True)
+    for name, value in {
+        "memory.max": str(3 * GIB),
+        "memory.current": str(GIB),
+        "cpu.max": "200000 100000",
+        "pids.current": "16",
+        "pids.max": "400",
+    }.items():
+        (sibling / name).write_text(value)
+    limits.worker_capacity(group, 123, root=root)
+    (sibling / counter).write_text(bad)
+    limits.capacity(root, (proc,), proc=proc, root=root)
+    with pytest.raises(ValueError, match=reason):
+        limits.worker_capacity(group, 123, root=root)
+    (sibling / counter).unlink()
+    with pytest.raises(ValueError, match="unavailable"):
+        limits.worker_capacity(group, 123, root=root)

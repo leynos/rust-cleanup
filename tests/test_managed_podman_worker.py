@@ -20,6 +20,7 @@ from managed_podman_phases import Chain
 from test_managed_podman import _now
 from test_managed_podman import intent as intent
 from test_managed_podman import task as task
+from test_managed_podman_channel import _client, _reap
 from test_managed_podman_inventory import _digest
 from test_managed_podman_inventory import roster as roster
 from test_managed_podman_phases import ORDER
@@ -41,109 +42,15 @@ _SNAPSHOT = (
     f"MainPID=123\nInvocationID={_INVOCATION}"
     "\nControlGroup=/fixture\nActiveState=active"
 )
-_TICKET = worker.Ticket("a" * 40, "b" * 32, "c" * 64, "inputs", _INVOCATION)
-
-
-def _client(
-    address: bytes,
-    controller: int,
-    ticket: worker.Ticket = _TICKET,
-    *,
-    linger: bool = False,
-) -> None:
-    """Acknowledge only the agreed packet.
-
-    Raises
-    ------
-    SystemExit
-        Exit with a distinct status when the channel refuses the release.
-    """
-    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as channel:
-        channel.connect(address)
-        try:
-            worker.probe(channel, controller, ticket)
-        except (OSError, ValueError) as exc:
-            raise SystemExit(11) from exc
-    if linger:
-        signal.pause()
-
-
-def _reap(child: BaseProcess) -> None:
-    """Reap only the test child, even when an observation fails."""
-    if child.is_alive():
-        child.kill()
-        child.join(5)
-    child.close()
-
-
-def _exchange(connection: socket.socket, pid: int, change: str) -> None:
-    """Send a single correct or deliberately mismatched probe frame."""
-    worker._peer(connection, pid)
-    if change != "peer":
-        worker._expect(connection, _TICKET.message("ready", pid))
-        payload = _TICKET.message("release", pid)
-        match change:
-            case "closed":
-                connection.shutdown(socket.SHUT_WR)
-            case "truncated":
-                connection.sendall(payload[:-1])
-            case "extra":
-                connection.sendall(payload + b"x" * 1024)
-            case "replay":
-                connection.sendall(_TICKET.message("ready", pid))
-            case "intent":
-                connection.sendall(payload.replace(b"c" * 64, b"e" * 64))
-            case _:
-                worker._send(connection, payload)
-                worker._expect(connection, _TICKET.message("observed", pid))
-    assert not connection.recv(1), "unexpected response"
-
-
-def _depart(address: bytes, pid: int) -> None:
-    """Exit the controller process with a ready peer but no release packet."""
-    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as channel:
-        channel.connect(address)
-        worker._peer(channel, pid)
-        worker._expect(channel, _TICKET.message("ready", pid))
-        os._exit(11)
-
-
-@pytest.mark.parametrize(
-    "change",
-    ["none", "peer", "closed", "truncated", "extra", "replay", "intent", "death"],
-)
-def test_channel(change: str) -> None:
-    """A fresh connection identifies the actual child, unlike a pre-fork pair."""
-    address = b"\0pilot-" + uuid.uuid4().hex.encode()
-    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as server:
-        server.bind(address)
-        server.listen(1)
-        server.settimeout(15)
-        controller = os.getpid() if change != "peer" else 1
-        child = multiprocessing.get_context("spawn").Process(
-            target=_depart if change == "death" else _client, args=(address, controller)
-        )
-        child.start()
-        try:
-            connection, _ = server.accept()
-            with connection:
-                pid = child.pid
-                assert pid is not None, "no worker"
-                if change == "death":
-                    with pytest.raises(ValueError, match="wrong pilot packet"):
-                        worker.probe(connection, pid, _TICKET)
-                else:
-                    _exchange(connection, pid, change)
-            child.join(10)
-            expected = 0 if change == "none" else 11
-            assert child.exitcode == expected, "wrong worker outcome"
-        finally:
-            _reap(child)
 
 
 @contextlib.contextmanager
 def _attempt(
-    checkout: Path, roster: tuple[Path, Path, dict], intent: dict
+    checkout: Path,
+    roster: tuple[Path, Path, dict],
+    intent: dict,
+    *,
+    supervised: bool = True,
 ) -> cabc.Generator[tuple[_Case, Chain]]:
     """Keep the actual coordinating grant open for one synthetic phase.
 
@@ -162,7 +69,7 @@ def _attempt(
         owner.provision(checkout) as case,
         case.open() as held,
     ):
-        yield case, Chain(held, root, intent)
+        yield case, Chain(held, root, intent, supervised=supervised)
 
 
 @pytest.mark.parametrize("phase", ORDER)
@@ -171,7 +78,7 @@ def test_admission_spent(
 ) -> None:
     """A failed creation cannot be retried or borrow a later operation."""
     with (
-        _attempt(checkout, roster, intent) as (case, chain),
+        _attempt(checkout, roster, intent, supervised=False) as (case, chain),
         mock.patch.object(limits, "capacity") as capacity,
     ):
         for name in ORDER[: ORDER.index(phase)]:
@@ -219,6 +126,7 @@ def test_recheck(tmp_path: Path, change: str) -> None:
         mock.patch.object(fixture, "_process", return_value=(12, process)) as inspect,
         mock.patch.object(fixture, "_scope", return_value=(13, scope)),
         mock.patch.object(fixture, "_poll", return_value=False) as poll,
+        mock.patch.object(limits, "worker_capacity"),
         mock.patch.object(
             fixture, "_population", return_value=ScopePopulation.POPULATED
         ) as population,
@@ -251,7 +159,7 @@ def test_recheck(tmp_path: Path, change: str) -> None:
 
 
 def _bind(
-    stack: contextlib.ExitStack, root: Path, pid: int | None
+    stack: contextlib.ExitStack, root: Path, pid: int | None, condition: str
 ) -> tuple[worker.Worker, mock.Mock]:
     """Use the actual child process with a synthetic service boundary.
 
@@ -267,15 +175,35 @@ def _bind(
     )
     info = root.stat()
     scope = {"path": str(root), "device": info.st_dev, "inode": info.st_ino}
-    stack.enter_context(mock.patch.object(fixture, "_scope", return_value=(17, scope)))
+    stack.enter_context(
+        mock.patch.object(
+            fixture, "_scope", side_effect=[(17, scope), (18, scope.copy())]
+        )
+    )
     population = stack.enter_context(
         mock.patch.object(
             fixture, "_population", return_value=ScopePopulation.POPULATED
         )
     )
     stack.enter_context(mock.patch.object(limits, "effective", return_value={}))
-    pilot = worker.Worker(stack, lambda: snapshot)
-    pilot.boundaries = (*pilot.boundaries, (18, scope))
+    if condition == "nested":
+        inspect = fixture._process
+
+        def nested(
+            handles: contextlib.ExitStack, unit: dict, uid: int
+        ) -> tuple[int, dict]:
+            """Observe a real child in a synthetic nested service group.
+
+            Returns
+            -------
+            tuple
+                Actual pidfd and worker facts with a nested membership.
+            """
+            fd, observed = inspect(handles, unit, uid)
+            return fd, observed | {"cgroup": membership + "/nested"}
+
+        stack.enter_context(mock.patch.object(fixture, "_process", side_effect=nested))
+    pilot = worker.Worker(stack, lambda: snapshot, companions=("/helper",))
     return pilot, population
 
 
@@ -320,7 +248,9 @@ def _release(
         child.join(10)
         assert child.exitcode == 11, "released despite stale evidence"
         raise
-    assert condition not in {"stale", "source", "journal"}, "released a stale probe"
+    assert condition not in {"stale", "source", "journal", "nested"}, (
+        "released a stale probe"
+    )
     with pytest.raises(ValueError, match="spent worker"):
         pilot.release(channel, operation)
     if condition == "cancel":
@@ -332,7 +262,19 @@ def _release(
 
 @pytest.mark.parametrize(
     "condition",
-    ["ok", "lost", "occupied", "missing", "cancel", "stale", "source", "journal"],
+    [
+        "ok",
+        "lost",
+        "occupied",
+        "missing",
+        "subset",
+        "cancel",
+        "stale",
+        "source",
+        "journal",
+        "nested",
+        "digest",
+    ],
 )
 def test_handover(
     checkout: Path, roster: tuple[Path, Path, dict], intent: dict, condition: str
@@ -341,6 +283,7 @@ def test_handover(
     with (
         _attempt(checkout, roster, intent) as (case, chain),
         mock.patch.object(limits, "capacity"),
+        mock.patch.object(limits, "worker_capacity"),
         contextlib.ExitStack() as stack,
     ):
         root = chain.root
@@ -353,6 +296,8 @@ def test_handover(
             str
                 A synthetic digest, accepted only after retirement.
             """
+            if condition == "digest":
+                return "e" * 64
             operation = worker.Admission(case, chain, intent["source"], "inputs")
             if condition == "lost":
                 return "e" * 64
@@ -372,12 +317,14 @@ def test_handover(
             child.start()
             try:
                 channel = stack.enter_context(server.accept()[0])
-                pilot, population = _bind(stack, root, child.pid)
+                pilot, population = _bind(stack, root, child.pid, condition)
                 with pytest.raises(ValueError, match="retirement unknown"):
                     pilot.retired()
                 if condition == "stale":
                     roster[0].write_bytes(b"{}")
                 _release(pilot, operation, (channel, child), condition)
+                if condition == "subset":
+                    pilot.boundaries = pilot.boundaries[:1]
                 if condition == "missing":
                     pilot.boundaries = ()
                 empty = ScopePopulation.EMPTY
@@ -397,3 +344,27 @@ def test_handover(
             assert chain.spent, "reusable operation"
             assert not chain.history, "unexpected history"
             assert not list(root.iterdir()), "published uncertain observation"
+
+
+def test_swallowed_admission(
+    checkout: Path, roster: tuple[Path, Path, dict], intent: dict
+) -> None:
+    """A callback cannot convert a refused source into a valid observation."""
+    with _attempt(checkout, roster, intent) as (case, chain):
+
+        def swallow() -> str:
+            """Return a well-formed digest even after refusing the source.
+
+            Returns
+            -------
+            str
+                An unearned synthetic result.
+            """
+            with pytest.raises(ValueError, match="different pilot source"):
+                worker.Admission(case, chain, "0" * 40, "inputs")
+            return "e" * 64
+
+        with pytest.raises(ValueError, match="unobserved pilot worker"):
+            chain.advance("inputs", swallow)
+        assert not list(chain.root.iterdir()), "published after refusal"
+        assert chain.held.pending() == (chain.attempt,), "lost pending responsibility"

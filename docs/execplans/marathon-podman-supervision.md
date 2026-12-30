@@ -124,20 +124,20 @@ existing delivery split. The preceding six modules consume almost all of the
 for this review response. Keep each module within 400 lines. No engine,
 service, account or product behaviour change. Retain the closed command.
 
-- [ ] EP-S4. Verify resource floors through the worker's actual parent chain
+- [x] EP-S4. Verify resource floors through the worker's actual parent chain
   using the existing budget readers. Check effective affinity on the held live
   process, require the reviewed hard limits separately, and refuse a sibling
   hierarchy with insufficient ancestor capacity. Do not demand the outer
   admission margin inside the deliberately smaller worker limit. Test absent
   counters and exact floors on the worker side with an unconstrained controller.
-- [ ] EP-S5. Capture the complete original boundary set during binding. A
+- [x] EP-S5. Capture the complete original boundary set during binding. A
   nonempty subset cannot establish retirement. Retain each initially populated
   events descriptor and compare its original directory before checking
   emptiness. Require a supervised phase to consume a fresh admission and retire
   the observed worker. A plain digest can advance only a metadata test chain.
   Never authorize physical inspection from that chain. Exercise swallowed
   admission failures, a missing boundary among two, and callback-only success.
-- [ ] EP-S6. Distinguish EOF, duplicate endpoint timeout and loss of the
+- [x] EP-S6. Distinguish EOF, duplicate endpoint timeout and loss of the
   controller after a complete release. The ready packet never authorizes work.
   Once release is delivered a lost response cannot establish that the worker
   did nothing. Treat it as pending. Endpoints are private to cooperating peers.
@@ -155,3 +155,23 @@ worker below that boundary even if its parent looks sufficient. Exercise the
 rejection with a real ready peer and a synthetic changed membership. A test
 must observe non-delivery before receipt rejection. Keep nested helper and
 engine qualification in the next layer.
+
+## Worker evidence on 30 December
+
+The supplement on 13a8ff73 failed three controls before repair. An incomplete
+original boundary set, nested membership and a digest without admission all
+advanced too far. The repaired tests check that a refused worker never receives
+release, and that swallowing an admission failure cannot authorize success. A
+real connected peer observed the distinction between controller loss before
+release, a retained endpoint delaying EOF and a lost response after release.
+These trials used a harmless probe. Membership, service and resource histories
+were injected. No engine, account or manager started.
+
+Each of six fresh faults failed between passing controls. They allowed a
+boundary subset, nested membership, metadata-only progress or insufficient
+ancestor capacity, or omitted the final response or wait for release. These
+supplement the earlier seven release and retirement controls. In the joined
+source run 4564 tests passed with 810 skips, 16 snapshots and 319 warnings from
+fork in multithreaded processes. Seven gates passed. Keep EP-S3 open for hosted
+review and handover. The command remains closed. No observation here can
+establish actual engine retirement.
