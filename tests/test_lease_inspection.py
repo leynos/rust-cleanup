@@ -265,11 +265,21 @@ def _change_lock_name(name: Path, fault: str) -> None:
         name.write_bytes(b"replacement")
 
 
-@pytest.mark.parametrize("fault", ["unreadable", "unlinked", "replaced", "symlink"])
+@pytest.mark.parametrize(
+    ("fault", "expected"),
+    [
+        ("unreadable", LeaseStatus.ACQUIRED),
+        ("unlinked", LeaseStatus.ACQUIRED),
+        ("replaced", LeaseStatus.ACQUIRED),
+        ("symlink", LeaseStatus.ACQUIRED),
+        ("replaced", LeaseStatus.BUSY),
+        ("symlink", LeaseStatus.BUSY),
+    ],
+)
 def test_exclusive_claim_requires_the_live_lock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, expected: LeaseStatus
 ) -> None:
-    """Change the name only after the real exclusive lock succeeds."""
+    """Change the name only after observing the actual exclusive attempt."""
     registry = LeaseRegistry(tmp_path / "leases")
     unit = make_unit(tmp_path)
     name = registry.directory / f"{digest(unit)}.lock"
@@ -281,15 +291,15 @@ def test_exclusive_claim_requires_the_live_lock(
     first.release()
 
     def disturb(descriptor: int, operation: int, *, wait: bool) -> LeaseStatus:
-        """Interpose between acquisition and the custody link check.
+        """Interpose between flock and the custody link check.
 
         Returns
         -------
         LeaseStatus
-            The original successful result despite the changed evidence.
+            The original flock result despite the changed evidence.
         """
         status = claim(descriptor, operation, wait=wait)
-        assert status is LeaseStatus.ACQUIRED, status
+        assert status is expected, status
         opened.append(descriptor)
         if fault == "unreadable":
             patch.setattr(os, "fstat", mock.Mock(side_effect=OSError(errno.EIO, fault)))
@@ -297,12 +307,17 @@ def test_exclusive_claim_requires_the_live_lock(
             _change_lock_name(name, fault)
         return status
 
-    with name.open("rb") as original:
+    with name.open("rb") as original, name.open("rb") as holder:
+        assert not name.read_bytes(), "expected empty registry lock"
+        if expected is LeaseStatus.BUSY:
+            fcntl.flock(holder, fcntl.LOCK_SH | fcntl.LOCK_NB)
         with monkeypatch.context() as patch:
             patch.setattr(lease_registry, "_flock", disturb)
             status, lease = registry.try_exclusive(unit)
         if lease is not None:
             lease.release()
+        assert not holder.read(), "original contents changed"
+        holder.close()
         fcntl.flock(original, fcntl.LOCK_EX | fcntl.LOCK_NB)
     assert (status, lease) == (LeaseStatus.UNKNOWN, None), fault
     (descriptor,) = opened
