@@ -102,3 +102,18 @@ actual supplied error descriptor. Require the shell workload to see the null
 device on stdout, preserve stderr traffic and retain its lease. Plant omission
 of the close-on-exec check between passing runs. No new entry point or runtime
 API is involved.
+
+### EP-D4. Distinguish the current Python stream from its original
+
+At 386acf5dbf3a9bb945533c357b79ef8aac6e6889 the focused stdout case passed,
+failed with the non-inheritable repair omitted, then passed after restoration.
+All seven local gates passed with 2,088 tests, 513 skips and five snapshots.
+Hosted CI 52722704533 and Act 52722704541 passed. CodeScene found no issues in
+the two eligible files against 089e7954.
+
+Review 8216728996 observes that a replacement StringIO is still present. Keep
+that case and also set sys.stderr to None with the original stream still
+present. A private copy consulting the current object instead of the original
+must fail only the new case. Check the workload error bytes, lease and output
+destination in both cases. Repeat the seven gates and hosted checks before
+joining PR114. No behaviour change or wrapper claim follows.
