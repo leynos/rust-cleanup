@@ -280,3 +280,38 @@ def test_mount_change_under_exclusion(checkout: Path) -> None:
             case.open(),
         ):
             pass
+
+
+def test_other_launcher_cannot_enter_during_final_sync(checkout: Path) -> None:
+    """Compete with the original writer before complete bytes are durable."""
+    other = linked_worktree(checkout, checkout.parent / "contender")
+    anchor = pilot.recovery(checkout) / "podman-pilot-bootstrap" / "anchor"
+    sync = os.fsync
+    competed = []
+
+    def compete(descriptor: int) -> None:
+        """Pause the writer only while the second launcher tries exclusion."""
+        if anchor.exists() and anchor.read_bytes().count(b"\n") == 2:
+            with pytest.raises(ValueError, match="busy"), _session(other):
+                pass
+            competed.append(descriptor)
+        sync(descriptor)
+
+    with (
+        _session(checkout) as live,
+        mock.patch.object(os, "fsync", compete),
+        live.provision(checkout) as case,
+    ):
+        assert not case.pending(), "new case has history"
+    assert len(competed) == 2, "missed final writer or parent sync"
+
+
+def test_inspection_rejects_malformed_history(checkout: Path, intent: dict) -> None:
+    """A lost intent cannot turn a pending case into an empty result."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        with case.open() as held:
+            attempt = held.begin(intent)
+            path = held.root / attempt / "intent.json"
+        path.write_bytes(b"{")
+        with pytest.raises(ValueError, match="property name"):
+            case.pending()

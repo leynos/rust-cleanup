@@ -122,3 +122,23 @@ def _chain(
     with journal.controller(task, _now) as held:
         chain = phases.Chain(held, root, intent)
         yield held, chain, root
+
+
+@pytest.mark.parametrize("name", ORDER[1:])
+def test_rewritten_previous_hash_prevents_verification(
+    task: Path, intent: dict, name: str
+) -> None:
+    """Even an otherwise valid full history loses its binding on a changed edge."""
+    with _chain(task, intent) as (held, chain, root):
+        for phase in ORDER:
+            chain.advance(phase, lambda: OBJECT)
+        chain.verify(held)
+        path = root / f"{name}.json"
+        value, _ = journal._read(path)
+        assert value["previous"] != OBJECT, "replacement is a no-op"
+        value["previous"] = OBJECT
+        path.unlink()
+        phases.record(path, value, should_sync=True)
+        with pytest.raises(ValueError, match="changed pilot receipt"):
+            chain.verify(held)
+        assert held.pending() == (TOKEN,), "incorrect retirement"

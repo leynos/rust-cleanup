@@ -1,7 +1,9 @@
 # Run the private systemd pilot through rootless Podman
 
-Status: DRAFT FOR SOURCE CHALLENGE. Roadmap 3.2.3 / 4.2.1 prerequisite;
-immediate successor to PR146 at 20f270c3615431adb86959c26323f5cf2c1c8b7f.
+PR147 delivers EP-R2a metadata for roadmaps 3.2.3 and 4.2.1 on PR148
+b0955d4e4844cdeb9ebde76071866bb135a84095. The following pilot programme
+includes successor obligations. The final split and review responses below
+define the current source boundary. No engine operation is enabled here.
 Standing owner authorization covers revision and execution without a new prompt.
 
 ## Purpose and observable outcome
@@ -782,3 +784,28 @@ snapshot cannot reserve that namespace. Reject changed observations. Before any
 later dispatch, require verified namespace isolation and inspect the actual
 worker view. Unknown or changed evidence blocks release and leaves existing
 responsibility pending. No metadata check substitutes for physical confirmation.
+
+## EP-R2a local receipt
+
+At 55258721 the pinned anchor and original lock close the replacement cases.
+Inspection lists bounded pending tokens under the original live exclusion.
+During final writer and parent sync a second worktree now competes for the
+session. Additional controls cover malformed pending state and changed previous
+hashes on each receipt edge. All 94 focused cases passed. Seven local gates
+passed with 4469 tests, 810 skips and 16 snapshots. The audit cannot check the
+unpublished project. Staged CodeScene reported no new issues.
+
+Correction to the earlier metadata report on PR147. The first receipt
+metadata147-ec6rnrmr contained one cycle per fault. Its replacement
+metadata147-o06qsmwt covers three cycles each for nine faults, 81 runs.
+Dropping the original lock, anchor pin or writer comparison failed one case
+each. Bypassing the nested mount check failed three. Order, replay, anchor
+content, session exclusion and overlap failed six, five, one, one and two
+respectively. Each mutation had passing controls before and after. The local
+mount controls inject observations. They cannot qualify worker namespaces.
+
+The metadata layer uses 996 net code lines and four new modules. The journal
+still supports synthetic confirmation for its own tests. No physical caller can
+rely on those test booleans or observation digests. Session handover, trusted
+orchestration across independent checkouts, worker retirement, actual engine
+observations and every EP-R3 demonstration remain outstanding.
