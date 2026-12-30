@@ -1,0 +1,59 @@
+# Bind pilot supervision to one administrative inventory
+
+Roadmap 3.2.3 and 4.2.1, first successor to PR147
+227f6715b162e663e902a96b273087462f761a80. Apply the reviewed EP-R2b split in
+[the runtime plan](marathon-podman-runtime.md), ADR 001 as amended and design
+section 11. The owner authorized the plan and requires Podman for account and
+service fixtures. No host account, service or engine action here. Preserve the
+closed command. Do not treat a synthetic witness as platform acceptance.
+
+## Proof sketch
+
+One trusted administrator preallocates one coordinating main checkout and
+session task and supplies a separate digest of its inventory. Completeness of
+that administrative list is a premise. A missing or untrusted grant refuses
+coordination. Each registered main checkout maps to exactly one recovery
+directory and five private roots. Include pending stores even when the case
+cannot run. No alias, unknown default, extra field, duplicate entry or
+ambiguous path is admissible. A linked checkout cannot choose an alternative
+coordinator. Only the coordinator holds the live session. No reconstruction
+from the marker, alternate session discovery or ambient fallback.
+
+A worker born without dispatch authority must exit on a closed channel. Neither
+the worker's self-report nor its numeric PID establishes a matching boundary.
+Opening the gate requires a live original session and case, the current
+attempt, fresh capacity, matched original process and cgroup handles, effective
+limits and the exact capability held by the controller. Pending intent precedes
+creation. Cancellation stays available without admission. Never transfer to
+another worker until every original participant is known retired. Treat lost
+provenance or observation as pending.
+
+## Milestones
+
+- [ ] EP-S1. Challenge the design. Use the existing session directory flock,
+  recovery lookup, store checks, private file checks and bounded reader. Load a
+  closed, independently pinned inventory under exclusion before consuming first
+  use. Retain its descriptor and recheck its identity and bytes on live
+  verification. Exercise real independent repositories, concurrent admission,
+  substituted same-content files, altered defaults, stale leases, malformed
+  input and a refused second session. Confirm refusal leaves initial authority
+  unspent before admission. Commit this checkpoint before wiring the worker.
+- [ ] EP-S2. Reconcile the prior command, capacity, scope and lifetime helpers.
+  Bind the supervised release protocol, cancellation and original handles.
+  Require a fixed harmless worker for process tests. Exercise controller death
+  before release, cancellation after release, wrong intent, absent or changed
+  handles, ineffective limits and missing retirement. Document unavailable
+  transport evidence. No engine arguments or account operations.
+- [ ] EP-S3. Repeat the invariant tests and negative controls in private
+  fixtures. Run make fmt, staged CodeScene, make check-fmt, typecheck, lint,
+  test with two workers under the shared lock, audit, markdownlint and nixie.
+  Record exact source, controls, teardown, hosted results and review before
+  handover. Leave engine inspection and packaged CLI acceptance to separate
+  successors. Keep the session spent until physical retirement is verified.
+
+Keep these test-only changes below six new modules, 1400 net code lines
+including tests, 80 configuration and 150 non-plan prose lines. No runtime
+dependency or launch policy change. Retain failed evidence under the leased
+ledger. Never remove unresolved state or use a later run to infer a prior
+worker's exit. If the boundary cannot be established, refuse release and
+continue independent qualification.
