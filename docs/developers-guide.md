@@ -2153,3 +2153,13 @@ one report. An acknowledgement is insufficient. The checked phase digest is
 available only after the report matches and the original child exits normally
 with zero status. This exit is distinct from the reported command status. The
 admission still has to check every worker boundary before publication.
+
+The synthetic series controller joins those reports under one live case. Use it
+only with the private test journal and directly owned reporting children. Check
+independent fixture facts, the original administrative inventory and all
+earlier worker boundaries at each transition. Only an unused supervised chain
+can start. An interrupted publication consumes the opportunity. Inspection
+requires a fresh child and full original identity. It leaves the attempt
+pending even on success. The synthetic reader has prearranged output
+identities. A native reader would have to observe them at the relevant phases
+and rule out work outside the retained boundaries.

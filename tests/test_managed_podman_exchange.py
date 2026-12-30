@@ -46,7 +46,10 @@ class Sender:
             worker.probe(channel.dup(), controller, ticket)
             binding = json.loads(ticket.message("facts", os.getpid()))
             data = json.dumps(
-                [binding, self.previous, self.facts],
+                self.facts
+                | {"ticket": dataclasses.asdict(ticket), "worker": os.getpid()}
+                if ticket.phase == "inspection"
+                else [binding, self.previous, self.facts],
                 sort_keys=True,
                 separators=(",", ":"),
             ).encode()

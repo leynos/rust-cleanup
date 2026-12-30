@@ -147,7 +147,12 @@ class Admission:
             self.chain.spent and held.directory == self.case.verify_anchor(),
             "unbound pilot attempt",
         )
-        phases.require_next(tuple(self.chain.history), self.phase)
+        if self.phase == "inspection":
+            require(
+                tuple(self.chain.history) == phases._PHASES, "incomplete pilot history"
+            )
+        else:
+            phases.require_next(tuple(self.chain.history), self.phase)
         self.chain._check(held)
         value, digest = held._read_intent(self.chain.attempt)
         require(
@@ -155,7 +160,8 @@ class Admission:
             "different pilot source",
         )
         journal._lease(held.root, owner.clock(), recovery=False)
-        held.require_capacity(held.pending())
+        held.pending()
+        held.require_capacity(held.expected)
         roots = owner.cases[self.case.folder.path.parent]
         limits.capacity(
             owner.grant.pin[0],

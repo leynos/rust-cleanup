@@ -191,3 +191,23 @@ exchange, channel and comparison cases now pass, including a retained endpoint
 timeout, extra and empty packets, ancillary data, failed child exit, a wrong
 predecessor and changed engine facts. Full composition and an independent
 disappearance check are still required.
+
+## Live series and failure controls
+
+The exchange checkpoint at 23d8928a passed all seven gates with 4638 tests, 810
+skips and sixteen snapshots. The joined reader owns the callback that derives
+the result. The child factory supplies only the worker and socket. Require the
+child exit PID to match the bound process. Retain independent pins, original
+workers and exact receipt hashes across all five phases. Allow inspection only
+on the full prefix with no existing retirement. This is the first generation of
+a new supervised attempt. Never adopt a previous one. A failed phase or any
+inspection consumes the opportunity.
+
+In the rehearsal, all 16 series cases passed, including six interrupted
+publications and delayed companion activity after the apparent absence. A
+further control exhausted an earlier confirmed generation. Checking only the
+pending set incorrectly admitted the new worker. Check all known attempts in
+the live reader and at worker admission. The added control now refuses before
+startup. All 28 connected exchange and series cases passed together on the
+working tree. Retain the original host and native qualification limits. No
+physical journal retirement is exposed by the series controller.

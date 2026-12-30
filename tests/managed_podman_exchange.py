@@ -16,7 +16,7 @@ def receive(
     pilot: worker.Worker,
     channel: socket.socket,
     operation: worker.Admission,
-    facts: dict,
+    facts: dict | inspection.Query,
 ) -> str:
     """Read the report from the same connection as the one-shot release.
 
@@ -40,13 +40,22 @@ def receive(
         pilot.release(channel, operation)
         # The handshake alone cannot survive a swallowed report failure.
         operation.observed = None
-        result = phase.compare(report, pilot.process["pid"], facts)
+        if isinstance(facts, inspection.Query):
+            require(
+                facts.ticket == ticket and facts.previous == previous,
+                "stale pilot inspection",
+            )
+            facts.compare(report, pilot.process["pid"])
+            result = facts.container
+        else:
+            result = phase.compare(report, pilot.process["pid"], facts)
     require(fixture._poll(pilot.pidfd, 5000), "pilot child still running")
     # This synthetic lane owns the direct child. An unrelated manager's
     # process cannot satisfy this wait, even if its numeric PID is reused.
     status = os.waitid(os.P_PIDFD, pilot.pidfd, os.WEXITED | os.WNOWAIT)
     require(
         status is not None
+        and status.si_pid == pilot.process["pid"]
         and status.si_code == os.CLD_EXITED
         and status.si_status == 0,
         "failed pilot child",
