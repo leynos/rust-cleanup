@@ -155,7 +155,7 @@ def test_the_locks_are_taken_in_cargos_order(
     with profile_guard(tmp_path / "target", DEBUG):
         pass
 
-    assert [name.rpartition("/")[2] for name in taken] == list(EVERY_LOCK), taken
+    assert [Path(name).name for name in taken] == list(EVERY_LOCK), taken
     assert set(REQUIRED) == CERTIFIED_LOCKS.required, "the certified set moved"
     assert {CONDITIONAL} == CERTIFIED_LOCKS.conditional, "the certified set moved"
 

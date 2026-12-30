@@ -15,6 +15,7 @@ from fault_support import fail_with_os_error
 from lease_support import held_shared_lease
 
 from rust_cleanup import lease_custody
+from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import PROCESS
 
 if typ.TYPE_CHECKING:
@@ -45,7 +46,7 @@ def test_child_failure_status_is_nonzero_and_owned(
     process, children = track_custody_process(process)
     try:
         peer = lease_custody.start_custodian(
-            {}, registry.directory, lease.descriptors, process=process
+            OfferKind.ABSENT, registry.directory, lease.descriptors, process=process
         ).channel
         assert peer is not None, "valid held lease starts the custodian"
         with peer:

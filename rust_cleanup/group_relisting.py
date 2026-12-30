@@ -3,8 +3,10 @@
 The mount check reads the kernel's mount table and the held directory's own
 path from ``/proc/self``; the rest is read through handles, by name and without
 following a link. No artefact file is opened, so no access time of a file moves; no
-directory's is evidence for a unit that is planned. Nothing here
-removes anything; the command does not call it yet.
+directory's is evidence for a unit that is planned. A directory appearing as a
+fingerprint child afterwards is recorded without descent, preserving its atime
+and vetoing the group. Its descendants remain unknown. Nothing here removes
+anything; the command does not call it yet.
 
 It is compared with what planning kept: the roots, the digest of every member,
 and the last use. An equal digest speaks for the members only, so planning's
@@ -47,7 +49,7 @@ class CheckedGroup:
 
     It does not see a mark or a mount that appears after the listing, and
     processes are the caller's to ask again. A remover takes it only while its
-    guard is open, and confirms the guard and the marks itself.
+    guard is open, and confirms the guard and marks above the roots itself.
 
     Attributes
     ----------
@@ -164,11 +166,14 @@ def _legacy_roots(
     return tuple(found)
 
 
-def _members_below(held: HeldProfile, root: str) -> list[Member]:
+def _members_below(
+    held: HeldProfile, root: str, fingerprints: cabc.Container[str]
+) -> list[Member]:
     """Record an entry and everything beneath it.
 
-    A link is recorded and not followed; a directory on another device is
-    recorded and not entered.
+    Links, foreign-device directories and unsupported direct fingerprint
+    child directories are recorded without descent. The latter veto the group;
+    their descendants remain unknown and their judged atimes stay unchanged.
 
     Returns
     -------
@@ -181,13 +186,19 @@ def _members_below(held: HeldProfile, root: str) -> list[Member]:
     while pending:
         path = pending.pop()
         status = _status_below(held, path)
-        found.append(record_of(f"{prefix}/{path}", status))
-        if stat.S_ISDIR(status.st_mode) and status.st_dev == device:
-            pending.extend(f"{path}/{name}" for name in _names_below(held, path))
+        relative = f"{prefix}/{path}"
+        found.append(record_of(relative, status))
+        if not stat.S_ISDIR(status.st_mode) or status.st_dev != device:
+            continue
+        if relative.rpartition("/")[0] in fingerprints:
+            continue
+        pending.extend(f"{path}/{name}" for name in _names_below(held, path))
     return found
 
 
-def _listed_members(held: HeldProfile, names: tuple[str, ...]) -> tuple[Member, ...]:
+def _listed_members(
+    held: HeldProfile, names: tuple[str, ...], fingerprints: cabc.Container[str]
+) -> tuple[Member, ...]:
     """Read each root through the held directory in observation order.
 
     Returns
@@ -195,7 +206,9 @@ def _listed_members(held: HeldProfile, names: tuple[str, ...]) -> tuple[Member, 
     tuple[Member, ...]
         The roots and descendants, including any link without following it.
     """
-    return tuple(member for name in names for member in _members_below(held, name))
+    return tuple(
+        member for name in names for member in _members_below(held, name, fingerprints)
+    )
 
 
 def relist(
@@ -228,7 +241,8 @@ def relist(
     profile = group.profile.as_posix()
     names = _root_names(held, group, directories)
     roots = tuple(sorted((f"{profile}/{name}" for name in names), key=path_order))
-    members = _listed_members(held, names)
+    preliminary = group_shape(profile, group.layout, roots, ())
+    members = _listed_members(held, names, preliminary.fingerprints)
     paths = (member.relative_path for member in members)
     shape = group_shape(profile, group.layout, roots, paths)
     return Listing(

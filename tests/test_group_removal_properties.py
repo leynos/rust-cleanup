@@ -6,6 +6,7 @@ production remover. The fixed schedules are in
 ``test_removal_interleavings.py``.
 """
 
+import dataclasses
 import os
 import tempfile
 import typing as typ
@@ -15,7 +16,7 @@ import group_removal_support as removal
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from profile_guard_support import before_call, held_guard
+from profile_guard_support import held_guard
 
 from rust_cleanup.group_removal import remove_group
 
@@ -88,6 +89,55 @@ def _shuffled(checked: CheckedGroup, listed: list[int]) -> CheckedGroup:
     return checked.__replace__(listing=listing)
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Confinement:
+    """Observe actual unlink parents and independent, deliberately unlisted files."""
+
+    allowed: set[tuple[int, int, str]]
+    protected: dict[Path, tuple[int, int, bytes]]
+    observed: list[tuple[int, int, str]] = dataclasses.field(default_factory=list)
+
+    @classmethod
+    def capture(cls, unit: Path, names: list[str]) -> typ.Self:
+        """Create private same-basename sentinels after the checked listing.
+
+        Returns
+        -------
+        Self
+            An oracle independent of the remover's reported completion list.
+        """
+        allowed = set()
+        for name in names:
+            status = (unit / name).parent.stat()
+            allowed.add((status.st_dev, status.st_ino, Path(name).name))
+        protected = {}
+        for parent in (unit, unit / "fingerprint", unit.parent, unit.parents[2]):
+            directory = parent / "unlisted"
+            directory.mkdir(mode=0o700)
+            for name in names:
+                path = directory / Path(name).name
+                path.write_bytes(b"unlisted sentinel")
+                status = path.stat()
+                protected[path] = (status.st_dev, status.st_ino, path.read_bytes())
+        return cls(allowed, protected)
+
+    def observe(self, directory: int, name: str) -> None:
+        """Record the actual parent descriptor used by the unlink adapter."""
+        status = os.fstat(directory)
+        self.observed.append((status.st_dev, status.st_ino, name))
+
+    def check(self) -> None:
+        """Check original parent identities and all independently retained files."""
+        assert set(self.observed) <= self.allowed, "unlink used an unlisted parent"
+        for path, (device, inode, content) in self.protected.items():
+            assert path.exists(), "an unlisted sentinel was removed"
+            status = path.stat()
+            assert (status.st_dev, status.st_ino) == (device, inode), (
+                "an unlisted sentinel was replaced"
+            )
+            assert path.read_bytes() == content, "an unlisted sentinel was rewritten"
+
+
 def _run(
     target: Path,
     members: list[tuple[int, bool]],
@@ -102,9 +152,8 @@ def _run(
         The names, the files removed, the names unlinked at each step, and the
         step and member at which the intruder acted, if it did.
     """
-    profile = removal.make_unit(target)
-    (profile / "unit/output").unlink()
-    unit = profile / "unit"
+    unit = removal.make_unit(target) / "unit"
+    (unit / "output").unlink()
     names = _build(unit, members)
     steps: list[str] = []
     acted: list[tuple[int, str]] = []
@@ -119,12 +168,25 @@ def _run(
         final = str(args[0])
         steps.append(next(n for n in names if n.rpartition("/")[2] == final))
 
+    actual_unlink = os.unlink
+
+    def watched(name: str, *, dir_fd: int) -> None:
+        """Observe the actual syscall parameters and preserve the intruder schedule."""
+        oracle.observe(dir_fd, name)
+        step((name,))
+        actual_unlink(name, dir_fd=dir_fd)
+
     completed: list[PurePosixPath] = []
     with held_guard(target) as held, pytest.MonkeyPatch.context() as patch:
         checked = removal.listed(held)
-        before_call(patch, (os, "unlink"), step)
+        oracle = _Confinement.capture(unit, names)
+        patch.setattr(os, "unlink", watched)
         remove_group(_shuffled(checked, listed), completed)
-    removed = [n for n in removal.gone(completed) if n in names]
+    oracle.check()
+    removed = [name for name in steps if not (unit / name).exists()]
+    assert set(removed) == set(removal.gone(completed)) & set(names), (
+        "reported removals disagree with the independent filesystem observation"
+    )
     return names, removed, steps, acted
 
 
@@ -137,7 +199,9 @@ def test_removal_keeps_its_invariants(
 ) -> None:
     """Changed files survive; outputs go first; shared fingerprints are refused."""
     with tempfile.TemporaryDirectory() as directory:
-        names, removed, steps, acted = _run(Path(directory), members, intruder, listed)
+        names, removed, steps, acted = _run(
+            Path(directory) / "target", members, intruder, listed
+        )
 
     groups: dict[int, set[str]] = {}
     for name, (content, _) in zip(names, members, strict=True):
@@ -157,3 +221,33 @@ def test_removal_keeps_its_invariants(
     checked = [i for i, name in enumerate(steps) if name in group]
     if not checked or at < checked[0]:
         assert not group & set(removed), f"removed {group} changed before check"
+
+
+@pytest.mark.parametrize(
+    "members",
+    [[(0, False), (1, True)], [(0, True), (1, False)]],
+    ids=["output-first-input", "fingerprint-first-input"],
+)
+def test_confinement_oracle_observes_actual_positive_removal(
+    members: list[tuple[int, bool]],
+) -> None:
+    """Independent sentinels cannot make universal refusal a successful test."""
+    with tempfile.TemporaryDirectory() as directory:
+        names, removed, steps, acted = _run(
+            Path(directory) / "target", members, None, [0, 1]
+        )
+    assert sorted(names) == sorted(removed) == sorted(steps), (
+        "the positive control reclaimed no known files"
+    )
+    assert not acted, "the positive control unexpectedly used an intruder"
+
+
+@pytest.mark.parametrize("action", ["rewrite", "replace", "link"])
+def test_confinement_oracle_reaches_each_intruder(action: str) -> None:
+    """Each intentional listed-member change actually reaches the unlink window."""
+    with tempfile.TemporaryDirectory() as directory:
+        _, _, steps, acted = _run(
+            Path(directory) / "target", [(0, False), (1, True)], (0, 0, action), [0, 1]
+        )
+    assert acted == [(0, "m0")], "the intended intruder never acted"
+    assert steps, "the schedule never reached an actual unlink"

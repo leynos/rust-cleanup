@@ -83,13 +83,24 @@ def marked(directory: Path) -> None:
     (directory / ".rustc_info.json").touch()
 
 
+type Call = tuple[str, int, int, str]
+
+
 def failing(
     monkeypatch: pytest.MonkeyPatch, step: int, error: BaseException, *, after: bool
-) -> None:
-    """Make the ``step``-th unlink or ``rmdir`` raise, before or after it acts."""
-    calls: list[str] = []
+) -> list[Call]:
+    """Make the zero-based removal raise before or after it acts.
 
-    def patched(real: cabc.Callable[..., None]) -> cabc.Callable[..., None]:
+    Returns
+    -------
+    list
+        A live trace including the operation that raised.
+    """
+    calls: list[Call] = []
+
+    def patched(
+        real: cabc.Callable[..., None], operation: str
+    ) -> cabc.Callable[..., None]:
         """Count one kind of removal among both.
 
         Returns
@@ -100,7 +111,8 @@ def failing(
 
         def call(name: str, *, dir_fd: int) -> None:
             """Remove, or raise at the chosen turn."""
-            calls.append(name)
+            parent = os.fstat(dir_fd)
+            calls.append((operation, parent.st_dev, parent.st_ino, name))
             if len(calls) - 1 != step:
                 real(name, dir_fd=dir_fd)
                 return
@@ -110,8 +122,9 @@ def failing(
 
         return call
 
-    monkeypatch.setattr(os, "unlink", patched(os.unlink))
-    monkeypatch.setattr(os, "rmdir", patched(os.rmdir))
+    monkeypatch.setattr(os, "unlink", patched(os.unlink, "unlink"))
+    monkeypatch.setattr(os, "rmdir", patched(os.rmdir, "rmdir"))
+    return calls
 
 
 def stub(**answers: object) -> typ.Any:  # ruff: ignore[any-type] - stands in for any port's object.

@@ -5,7 +5,13 @@ engineering references.
 
 ## Project guides
 
-- [Combined policy evidence](design/combined-matrix-2026-12-28.md) records
+- [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
+  records the joined root controls, serial matrix and installed trials.
+
+- [Pending custody evidence](design/combined-custody-2026-12-30.md) records
+  the joined matrix and the new installed recovery trials.
+
+- [Combined policy evidence](design/combined-matrix-2026-12-30.md) records
   reachable pairs and the limits of the serial qualification.
 
 - [Unreleased changes](release-notes.md) describe the opt-in candidate.
@@ -65,6 +71,8 @@ engineering references.
   the tested wheel, exact effects and rebuilds on both certified layouts.
 - [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
   records the exact source/wheel pair, real scope loss and remaining gates.
+- [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
+  repeated installed trials after the mixed-mode integration.
 
 - [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
@@ -110,3 +118,5 @@ records the source-only replay after the repaired producer carry.
 - [Minimal capability source controls](design/managed-capability-home-controls-2026-12-29.json)
 - [Capability source refinements and review receipt](design/managed-capability-refinement-controls-2026-12-29.json)
 - [Hosted copied-home attribute refusal](design/managed-capability-attribute-refusal-2026-12-29.json)
+- [Strict lease migration](users-guide.md#trial-supervised-leases) describes
+  cleaner-first rollout, matched adapters and rollback after custody drains.

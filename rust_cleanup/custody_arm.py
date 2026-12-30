@@ -7,7 +7,7 @@ custodian. This adapter keeps receipt and cleanup outside scope validation.
 import os
 import socket
 
-from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_environment import KERNEL, DescriptorQueries
 from rust_cleanup.custody_scope import _scope
 
 
@@ -30,7 +30,7 @@ def _receive_arm(control: socket.socket) -> tuple[bytes, list[int], int]:
 
 
 def _accept_arm(
-    packet: bytes, rights: list[int], flags: int, kernel: CustodyEnvironment
+    packet: bytes, rights: list[int], flags: int, kernel: DescriptorQueries
 ) -> int | None:
     """Validate borrowed rights without closing or acquiring descriptors.
 
@@ -61,7 +61,7 @@ def _accept_arm(
 
 
 def receive_scope_or_close_rights(
-    control: socket.socket, kernel: CustodyEnvironment = KERNEL
+    control: socket.socket, kernel: DescriptorQueries = KERNEL
 ) -> int | None:
     """Consume one arm message and close all rights on rejection or error.
 

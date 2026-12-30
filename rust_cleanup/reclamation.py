@@ -42,9 +42,6 @@ from rust_cleanup.diagnostics import (
     DECISION_DELETED,
     DECISION_DELETION_FAILED,
     DECISION_RECOVERY_WATERMARK,
-    PROTECT_LEASE_CUSTODY_PENDING,
-    PROTECT_LEASE_HELD,
-    PROTECT_LEASE_UNKNOWN,
     PROTECT_USAGE_UNAVAILABLE,
     DeletionFailure,
     UnprocessedTarget,
@@ -52,7 +49,7 @@ from rust_cleanup.diagnostics import (
 )
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.plans import FilesystemPlan, is_recovered
-from rust_cleanup.reclaim import LeaseStatus, TargetCandidate
+from rust_cleanup.reclaim import LeaseStatus, TargetCandidate, lease_protection_reason
 from rust_cleanup.timing import Monotonic, Span
 from rust_cleanup.usage import refresh_usage
 
@@ -242,17 +239,10 @@ class Reclaimer:
         the decision to attempt one.
         """
         status, lease = self.lease_guard.try_exclusive(candidate.path)
-        if status is LeaseStatus.BUSY:
-            record_protected(plan.diagnostics, candidate, PROTECT_LEASE_HELD)
-            self._record(plan, candidate.path, PROTECT_LEASE_HELD)
-            return
-        if status is LeaseStatus.FENCED:
-            record_protected(plan.diagnostics, candidate, PROTECT_LEASE_CUSTODY_PENDING)
-            self._record(plan, candidate.path, PROTECT_LEASE_CUSTODY_PENDING)
-            return
         if status is not LeaseStatus.ACQUIRED or lease is None:
-            record_protected(plan.diagnostics, candidate, PROTECT_LEASE_UNKNOWN)
-            self._record(plan, candidate.path, PROTECT_LEASE_UNKNOWN)
+            reason = lease_protection_reason(status)
+            record_protected(plan.diagnostics, candidate, reason)
+            self._record(plan, candidate.path, reason)
             return
         try:
             self._delete_leased(plan, candidate)

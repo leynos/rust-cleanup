@@ -6,9 +6,9 @@ import typing as typ
 from rust_cleanup.artefact_contracts import BATCH_MAX_GROUPS, BATCH_MAX_HOLD_SECONDS
 from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.group_attempt import Stops, attempt_group
+from rust_cleanup.group_attempt import Stops, attempt_group, preserve_primary
 from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
-from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.reclaim import LeaseStatus, lease_protection_reason
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -112,12 +112,8 @@ def _refusal(status: LeaseStatus, lease: TreeLease | None, unit: Path) -> Reason
     PreservationReason | None
         An unbound handle cannot authorize a partial removal.
     """
-    if status is LeaseStatus.FENCED:
-        return Reason.LEASE_CUSTODY_PENDING
-    if status is LeaseStatus.BUSY:
-        return Reason.LEASE_HELD
     if status is not LeaseStatus.ACQUIRED or getattr(lease, "unit", None) != unit:
-        return Reason.LEASE_UNKNOWN
+        return Reason(lease_protection_reason(status))
     return None
 
 
@@ -160,14 +156,19 @@ def _claim(
     """
     if reason := options.get("stop_reason", lambda: None)():
         return 0, reason
+    primary = None
     status, lease = guard.try_exclusive(batch.unit)
     try:
         started = ports.clock()
         reason = _refusal(status, lease, batch.unit)
         return (0, reason) if reason else _held(batch, ports, options, started)
+    except BaseException as error:
+        primary = error
+        raise
     finally:
         if lease is not None:
-            lease.release()
+            with preserve_primary(primary, "Group lease release"):
+                lease.release()
 
 
 def run_batch(

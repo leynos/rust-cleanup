@@ -211,6 +211,7 @@ def _identity_plan(tmp_path: Path) -> tuple[Path, FilesystemPlan]:
             id="custody-fence",
         ),
         pytest.param(LeaseStatus.UNKNOWN, PROTECT_LEASE_UNKNOWN, id="unknown"),
+        pytest.param(LeaseStatus.ACQUIRED, PROTECT_LEASE_UNKNOWN, id="missing-holder"),
     ],
 )
 def test_a_refused_lease_preserves_the_candidate(
