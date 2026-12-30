@@ -1,6 +1,7 @@
 """Witness late lock files, removers that take no lock, and build directories.
 
-The handle harness shows ADR 001 amendment A3; it is not the guard of 3.1.1.
+The production guard and remover meet a ``clean`` that takes no lock, as ADR
+001 amendment A3 describes.
 """
 
 import contextlib
@@ -10,16 +11,19 @@ import typing as typ
 
 import cargo_removal_support as removal
 import cargo_witness_support as support
+import group_removal_support as by_hand
 import pytest
-import removal_harness as harness
 from cargo_witness_profile import lock_names, snapshot
 
 from rust_cleanup import artefact_vocabulary as vocabulary
 from rust_cleanup.artefact_vocabulary import CERTIFIED_LOCKS as LOCKS
+from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
+    from pathlib import Path, PurePosixPath
+
+    from rust_cleanup.group_relisting import CheckedGroup
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(300)]
 ALL = LOCKS.required | LOCKS.conditional
@@ -132,73 +136,88 @@ def test_a_kept_build_lock_passes_the_name_check(row: dict) -> None:
         assert not _uplifted_from_here(profile), "the signal did not change"
 
 
-def _library(profile: Path) -> list[str]:
-    """Name the files of the crate's library unit: an edit rewrites its output.
+def _library(profile: Path) -> removal.Unit:
+    """Find the crate's library unit: an edit rewrites its output.
+
+    Returns
+    -------
+    cargo_removal_support.Unit
+        The unit, whose files are those there now.
+    """
+    return next(u for u in removal.units(profile) if u.kind == "lib")
+
+
+def _names(profile: Path, unit: removal.Unit) -> list[str]:
+    """Name a unit's files.
 
     Returns
     -------
     list[str]
         Paths relative to the profile.
     """
-    unit = next(u for u in removal.units(profile) if u.kind == "lib")
     return [str(path.relative_to(profile)) for path in unit.members]
 
 
 @contextlib.contextmanager
 def _held_probe_unit(
     row: dict,
-) -> cabc.Generator[tuple[support.Crate, Path, harness.HeldUnit, dict]]:
-    """Build a crate and hold its library unit, with the unit's manifest.
+) -> cabc.Generator[tuple[support.Crate, Path, CheckedGroup]]:
+    """Build a crate and hold the guard over its listed library unit.
 
     Yields
     ------
-    tuple[support.Crate, Path, harness.HeldUnit, dict]
-        The crate, its profile, the held unit, and the unit's manifest.
+    tuple[support.Crate, Path, CheckedGroup]
+        The crate, its profile, and the unit as listed.
     """
     with support.probe_crate(support.require(row["cargo"])) as crate:
         crate.cargo("build")
         profile = crate.profile()
-        with harness.held_unit(profile, profile, ALL) as unit:
-            names = _library(profile)
-            members = {n: harness.identity(n, unit.directory) for n in names}
-            yield crate, profile, unit, members
+        with by_hand.guarded(profile.parent) as held:
+            yield crate, profile, removal.checked(held, profile, _library(profile))
 
 
 def _assert_nothing_removed(
-    unit: harness.HeldUnit, members: dict, profile: Path, built: dict
+    checked: CheckedGroup, profile: Path, built: dict
 ) -> None:
     """Check that stale locks are seen and the new build keeps every file."""
-    assert not unit.locks_current(), "stale locks passed the check"
-    assert not harness.remove_members(unit, members), "it removed"
+    assert not checked.held.current(), "stale locks passed the check"
+    completed: list[PurePosixPath] = []
+    reason = remove_group(checked, completed)
+    assert (reason, completed) == (vocabulary.PreservationReason.REVALIDATION_CHANGED, []), "it removed"
     assert snapshot(profile) == built, "the new build lost files"
 
 
 @support.ROWS
 def test_undisturbed_removal_by_handle(row: dict) -> None:
     """The control: with nothing interfering, the checks pass and it removes."""
-    with _held_probe_unit(row) as (_, _, unit, members):
-        removed = harness.remove_members(unit, members)
+    with _held_probe_unit(row) as (_, profile, checked):
+        names = _names(profile, _library(profile))
+        completed: list[PurePosixPath] = []
 
-        assert members, "the unit has no files"
-        assert sorted(removed) == sorted(members), "the unit was not removed"
+        reason = remove_group(checked, completed)
+
+        assert names, "the unit has no files"
+        assert reason is None, reason
+        assert not any((profile / n).exists() for n in names), "the unit stayed"
 
 
 @support.ROWS
 def test_full_clean_leaves_the_new_build_alone(row: dict) -> None:
     """A recreated profile is another directory, and the check fails."""
-    with _held_probe_unit(row) as (crate, profile, unit, members):
+    with _held_probe_unit(row) as (crate, profile, checked):
         crate.cargo("clean")
         crate.cargo("build")
         built = snapshot(profile)
 
-        _assert_nothing_removed(unit, members, profile, built)
+        _assert_nothing_removed(checked, profile, built)
 
 
 @support.ROWS
 def test_interrupted_clean_is_caught_by_the_lock_check(row: dict) -> None:
     """The directory survives, so the handle still reaches the new build."""
-    with _held_probe_unit(row) as (crate, profile, unit, members):
-        before = harness.contents(unit.directory, members)
+    with _held_probe_unit(row) as (crate, profile, checked):
+        directory = checked.held.directory
+        before = by_hand.contents(directory, _names(profile, _library(profile)))
         for name in ALL:
             (profile / name).unlink()
         shutil.rmtree(profile / "incremental", ignore_errors=True)
@@ -206,11 +225,11 @@ def test_interrupted_clean_is_caught_by_the_lock_check(row: dict) -> None:
         crate.cargo("build")
         built = snapshot(profile)
 
-        _assert_nothing_removed(unit, members, profile, built)
-        after = harness.contents(unit.directory, _library(profile))
-        rewritten = harness.written(before, after)
+        _assert_nothing_removed(checked, profile, built)
+        after = by_hand.contents(directory, _names(profile, _library(profile)))
+        rewritten = by_hand.written(before, after)
         assert rewritten, "the new build wrote nothing the handle reaches"
         # Without any check the handle deletes the new build's files.
         for name in rewritten:
-            os.unlink(name, dir_fd=unit.directory)
+            os.unlink(name, dir_fd=directory)
         assert not any((profile / n).exists() for n in rewritten), "no hazard"

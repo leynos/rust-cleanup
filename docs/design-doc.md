@@ -1399,7 +1399,7 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
 - `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
   `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
-  `revalidation-changed`, and `inventory-unavailable`;
+  `revalidation-changed`, `removal-failed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,
   `unrecognized-unit-entry`, `unsupported-layout`, `nested-target-root`,
   `member-link`, and `member-other-device`;

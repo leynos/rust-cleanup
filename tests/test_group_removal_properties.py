@@ -1,19 +1,23 @@
 """ADR 001 A3's removal invariants over generated link groups and intruders.
 
 Each case is up to six files in one unit, linked into groups, some in the
-fingerprint directory, with at most one intruder acting at one step of the
-removal. The fixed schedules are in ``test_removal_interleavings.py``.
+fingerprint directory, with at most one intruder acting before one unlink of the
+production remover. The fixed schedules are in
+``test_removal_interleavings.py``.
 """
 
 import os
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-import removal_harness as harness
+import group_removal_support as removal
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
+from profile_guard_support import before_call
 
-LOCK = ".cargo-lock"
+from rust_cleanup.group_removal import remove_group
+
 # (which file holds its content, whether it is a fingerprint file), per member.
 MEMBERS = st.lists(st.tuples(st.integers(0, 5), st.booleans()), min_size=1, max_size=6)
 INTRUDERS = st.none() | st.tuples(
@@ -31,11 +35,11 @@ def _build(unit: Path, members: list[tuple[int, bool]]) -> list[str]:
     list[str]
         Their names, relative to the unit.
     """
-    (unit / "fp").mkdir(parents=True)
+    (unit / "fingerprint").mkdir(parents=True)
     first: dict[int, Path] = {}
     names = []
     for index, (content, fingerprint) in enumerate(members):
-        name = f"fp/m{index}" if fingerprint else f"m{index}"
+        name = f"fingerprint/m{index}" if fingerprint else f"m{index}"
         if content in first:
             (unit / name).hardlink_to(first[content])
         else:
@@ -66,7 +70,7 @@ def _intrude(unit: Path, name: str, action: str) -> None:
 
 
 def _run(
-    profile: Path,
+    target: Path,
     members: list[tuple[int, bool]],
     intruder: tuple[int, int, str] | None,
     listed: list[int],
@@ -76,29 +80,37 @@ def _run(
     Returns
     -------
     tuple[list[str], list[str], list[str], list[tuple[int, str]]]
-        The names, those removed, the step callbacks' names, and the step and
-        member at which the intruder acted, if it did.
+        The names, the files removed, the names unlinked at each step, and the
+        step and member at which the intruder acted, if it did.
     """
-    (profile / LOCK).touch()
+    profile = removal.make_unit(target)
+    (profile / "unit/output").unlink()
     unit = profile / "unit"
     names = _build(unit, members)
     steps: list[str] = []
     acted: list[tuple[int, str]] = []
 
-    def step(_: str, name: str) -> None:
-        """Act once, at the chosen step, on a member that is still there."""
+    def step(args: tuple[object, ...]) -> None:
+        """Act once, before the chosen unlink, on a member that is there."""
         if intruder and len(steps) == intruder[0]:
-            target = names[intruder[1] % len(names)]
-            if (unit / target).exists():
-                _intrude(unit, target, intruder[2])
-                acted.append((len(steps), target))
-        steps.append(name)
+            victim = names[intruder[1] % len(names)]
+            if (unit / victim).exists():
+                _intrude(unit, victim, intruder[2])
+                acted.append((len(steps), victim))
+        final = str(args[0])
+        steps.append(next(n for n in names if n.rpartition("/")[2] == final))
 
-    with harness.held_unit(profile, unit, [LOCK]) as held:
-        found = harness.manifest(held.directory)
-        # A manifest may list its members in any order.
-        manifest = {names[i]: found[names[i]] for i in listed if i < len(names)}
-        removed = harness.remove_members(held, manifest, step, fingerprint="fp")
+    completed: list[PurePosixPath] = []
+    with removal.guarded(target) as held, pytest.MonkeyPatch.context() as patch:
+        checked = removal.listed(held)
+        # A listing may give its members in any order.
+        found = checked.listing.members
+        shuffled = [found[i] for i in listed if i < len(found)]
+        shuffled += [m for m in found if m not in shuffled]
+        listing = checked.listing.__replace__(members=tuple(shuffled))
+        before_call(patch, (os, "unlink"), step)
+        remove_group(checked.__replace__(listing=listing), completed)
+    removed = [n for n in removal.gone(completed) if n in names]
     return names, removed, steps, acted
 
 
@@ -116,10 +128,10 @@ def test_removal_keeps_its_invariants(
     groups: dict[int, set[str]] = {}
     for name, (content, _) in zip(names, members, strict=True):
         groups.setdefault(content, set()).add(name)
-    if any(len(g) > 1 and any("fp/" in n for n in g) for g in groups.values()):
+    if any(len(g) > 1 and any("fingerprint/" in n for n in g) for g in groups.values()):
         assert not removed, "a unit with a shared fingerprint file was touched"
         return
-    in_fingerprint = [name.startswith("fp/") for name in removed]
+    in_fingerprint = [name.startswith("fingerprint/") for name in removed]
     assert in_fingerprint == sorted(in_fingerprint), f"order: {removed}"
     if not acted:
         # Only here: inside a group's window a change is not seen (A3).
