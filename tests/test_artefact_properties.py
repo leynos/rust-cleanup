@@ -233,19 +233,6 @@ def _written(target: Path, unit: tuple[str, GroupLayout], inner: list[str]) -> s
     return {member.format(p=profile, h=number) for member in MEMBERS[layout]}
 
 
-def _independent(target: Path, roots: tuple[str, ...]) -> set[str]:
-    """List the roots and everything below them without the collector.
-
-    Returns
-    -------
-    set[str]
-        Paths relative to the target.
-    """
-    found = [target / root for root in roots]
-    found += [path for root in found for path in root.rglob("*")]
-    return {path.relative_to(target).as_posix() for path in found}
-
-
 def _assert_walk(
     target: Path,
     made: dict[tuple[str, GroupLayout], set[str]],
@@ -257,7 +244,7 @@ def _assert_walk(
     assert set[str]().union(*made.values()) <= listed, "in no group"
     for listing in listings:
         listed = {member.relative_path for member in listing.members}
-        assert listed == _independent(target, listing.roots), "lost"
+        assert listed == trees.independent(target, listing.roots), "lost"
 
 
 def test_every_member_of_a_walked_group_is_listed() -> None:

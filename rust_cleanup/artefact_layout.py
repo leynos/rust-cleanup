@@ -9,19 +9,26 @@ import itertools
 import re
 import typing as typ
 
-from rust_cleanup.artefact_manifest import GroupRoots, Layout, Listing, layout_of
+from rust_cleanup.artefact_manifest import (
+    GroupRoots,
+    Layout,
+    Listing,
+    barred,
+    layout_of,
+)
 from rust_cleanup.artefact_members import (
-    ROOT_MARKER,
+    ABOVE_MARKS,
     marks_a_target,
     member_reason,
     name_of,
 )
 from rust_cleanup.artefact_vocabulary import (
     CONTAINERS,
-    HASHED,
+    PROFILE_ENTRIES,
     FileType,
     GroupLayout,
     PreservationReason,
+    hash_of,
 )
 
 if typ.TYPE_CHECKING:
@@ -107,13 +114,9 @@ class _Target:
         PreservationReason | None
             A link, another device, or a target root of its own.
         """
-        if member.file_type is FileType.LINK:
-            return PreservationReason.MEMBER_LINK
-        if member.device != self.device:
-            return PreservationReason.MEMBER_OTHER_DEVICE
-        if self.child(member.relative_path, ROOT_MARKER) is not None:
-            return PreservationReason.NESTED_TARGET_ROOT
-        return None
+        path = member.relative_path
+        marked = any(self.child(path, name) is not None for name in ABOVE_MARKS)
+        return barred(member, self.device, marked=marked)
 
     def has_fingerprint(self, directory: Member | None) -> bool:
         """Say whether a fingerprint directory holds at least one regular file.
@@ -151,10 +154,10 @@ class _Target:
             Whether it holds a real ``.fingerprint``, or a real ``build`` with
             at least one per-unit group.
         """
-        path = directory.relative_path
-        if self.is_here(self.child(path, ".fingerprint")):
+        path, (records, units) = directory.relative_path, PROFILE_ENTRIES
+        if self.is_here(self.child(path, records)):
             return True
-        build = self.child(path, "build")
+        build = self.child(path, units)
         return self.is_here(build) and any(
             self.has_fingerprint(self.child(unit.relative_path, "fingerprint"))
             for _, package in self.entries(build.relative_path)
@@ -244,14 +247,14 @@ class _Target:
         A hashed child stays with its hash even when it must be kept, so that
         the rest of that legacy group is kept with it.
         """
-        legacy = HASHED.fullmatch(name_of(entry))
+        unit_hash = hash_of(name_of(entry))
         units, reason = self.holds_units(entry), self.barred(entry)
-        if legacy:
+        if unit_hash:
             if units:
                 reason = PreservationReason.AMBIGUOUS_BUILD_ENTRY
             if reason:
                 self.keep(entry, reason)
-            hashed.setdefault(legacy[1], []).append(entry)
+            hashed.setdefault(unit_hash, []).append(entry)
         elif reason:
             self.keep(entry, reason)
         elif any(map(_UNIT.fullmatch, self.children.get(entry.relative_path, {}))):
@@ -265,8 +268,8 @@ class _Target:
     ) -> None:
         """Index a legacy directory, preserving unknown shared entries."""
         for name, entry in self.entries(directory):
-            if match := HASHED.fullmatch(name):
-                hashed.setdefault(match[1], []).append(entry)
+            if unit_hash := hash_of(name):
+                hashed.setdefault(unit_hash, []).append(entry)
             elif shared:
                 self.keep(entry, PreservationReason.UNRECOGNIZED_NAME)
 

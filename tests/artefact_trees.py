@@ -299,6 +299,19 @@ def walked(target: Path) -> Layout:
     return find_groups(collector.device, collector.members, partial=collector.partial)
 
 
+def independent(target: Path, roots: tuple[str, ...]) -> set[str]:
+    """List the roots and everything below them without the collector.
+
+    Returns
+    -------
+    set[str]
+        Paths relative to the target.
+    """
+    found = [target / root for root in roots]
+    found += [path for root in found for path in root.rglob("*")]
+    return {path.relative_to(target).as_posix() for path in found}
+
+
 def mounts(
     found: MountClass,
     point: Path | None = POINT,

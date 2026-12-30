@@ -232,7 +232,8 @@ an unsupported lock as free; nothing here changes it.
    per-unit layout the root is the unit directory.
 2. Walk each root by handle, following no link, into `Member` records relative
    to the target, as the planning collector makes them. No file is opened, so
-   no access time moves.
+   no access time of a file moves. Listing can move a directory's, and no
+   directory's access time is evidence for a unit that is planned.
 3. Derive the fingerprint and own directories from the layout with the same
    function planning uses, and call `manifest_of`.
 4. Keep the group unless all hold: the digest equals `group.digest`; the last
@@ -333,7 +334,7 @@ the new code; a gate fails three times.
   §11.6, and the roadmap entry.
 - [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88. Replayed
   above 2.2.2 and 1.2.3, onto 062ebfa, on 2026-12-26, before `EP-M3`.
-- [ ] `EP-M3` second listing and revalidation.
+- [x] (2026-12-26) `EP-M3` second listing and revalidation, above 062ebfa.
 - [ ] `EP-M4` confined remover.
 
 ## Surprises & discoveries
@@ -355,18 +356,75 @@ the new code; a gate fails three times.
   The first `EP-M2` fault run passed every fault for this reason; the run now
   includes a case that fails unless the copy is what is imported.
 
-- (2026-12-26) Review found that `current()` stayed true for a profile moved
-  away, so it now walks target and profile again. It also found limits of the
-  guard that no lock can close; design §11.6 lists them.
+- (2026-12-26) Review of `EP-M2` and `EP-M3` found two gaps, fixed before
+  `EP-M4`. `current()` stayed true for a profile moved away, so it now walks
+  target and profile again. A target root marker above the members changed no
+  member, so `revalidate` now asks planning's `barred` of every directory from
+  below the target down to the roots. Planning records a marked `deps` or
+  `build` as preserved and still groups what is in it; `revalidate` refuses
+  such a group.
+- (2026-12-26) Two planted changes to the guard are equivalent, and no test can
+  catch them: without `O_NONBLOCK`, opening a FIFO for reading and writing does
+  not block; and `listing.roots != group.roots` is implied by the digest, which
+  covers every root.
+
+### Where each of planning's refusals is asked again
+
+The list the review showed to be missing. "Target checks" are the ones 3.1.2
+repeats on the whole target before and between groups.
+
+| Planning refuses                            | Asked again                                                   |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| lease held or unknown, whole target in unit | 3.1.2's target checks                                         |
+| active build, Cargo lock                    | the guard (locks); 3.1.2's process inspection                 |
+| inventory unavailable                       | `revalidate`: a listing that fails                            |
+| atime evidence read refused                 | nowhere: it gives no group, and the listing reads no file     |
+| atime class of the mount                    | 3.1.2's target checks                                         |
+| link, other device, nested target root      | `revalidate`: members by the listing, above them by `barred`  |
+| unrecognized or ambiguous entry, orphan     | `revalidate`: it changes the members, roots, or digest        |
+| unsupported layout                          | `revalidate`: losing what makes a profile changes the listing |
+| nothing below a directory that is a profile | `barred_above`: the directory above a nested profile          |
+| fingerprint unknown                         | `revalidate`: the digest covers the fingerprint directories   |
+| unwitnessed kind, no output, shared         | `revalidate`: `unit_reason`                                   |
+| non-file in a fingerprint directory         | `revalidate`: `unit_reason`                                   |
+| not stale                                   | `revalidate`: last use and eligibility                        |
+| group caps for a batch or a run             | nowhere: a group over a cap is never offered for removal      |
+
+Planning now asks the same of the containers: a link, another device, or a mark
+in one keeps the legacy groups of the profile, so the two agree.
+
+- (2026-12-26) With `deps` a link, planning selects a legacy group by its
+  visible outputs, and removing them with the fingerprint would orphan the rest
+  for ever. `revalidate` now refuses a legacy group unless every container it
+  could lie in may be looked into; an absent one is allowed.
+- (2026-12-26) Lines of the review's fix, granted by the desk: 113 net
+  production lines against 70, about half of them the docstrings lint requires,
+  and `barred` moved to `artefact_manifest` so that planning and `revalidate`
+  ask one rule; then 20 production and 40 test lines for the containers.
+
 - (2026-12-27) Delivered as three stacked pull requests: the lock witnesses and
   guard, the second listing, and the remover. This branch's layers were
   replayed onto 1.2.3 at `2ca5e1c`, where ADR 001 already had an A4, so this
   task's amendment is A5.
+- (2026-12-27) On replay, planning records a group's fingerprint and own
+  directories as it groups (2.1.2's `_Found`), so only the relisting asks
+  `group_shape`; `INV-same` holds the two together.
 - (2026-12-27) `os.closerange(-1, 0)` closes every descriptor on a Python built
   with `close_range(2)`: it clamps the first number to 0 and passes -1 as the
   last, which the kernel reads as the largest. The Pythons `uv` installs here
   are built without it, so only CI showed it. `close_all` skips negative
   numbers; `/usr/bin/python3` (3.14.8), built with it, confirms both behaviours.
+- (2026-12-27) A second look at a record made from a listing may answer
+  `revalidation-changed` or the unit's own reason for the same tree, in old
+  code as in new. It happens where the newest thing in the group is a directory
+  that no listing has read yet. The listing records its access time and then
+  reads it, which under `relatime` moves that time only once the file system's
+  clock has ticked (about 4 ms here) since the directory was made. If the time
+  moves past every other time in the group, the last use differs and is
+  compared first. Setting the access time after the modification time, as the
+  differential test does, makes the answer the same every time.
+- (2026-12-27) `rust_cleanup/artefact_layout.py` is at 395 of the 400 lines
+  allowed. Whatever adds to it next should plan a split first.
 
 ## Decision log
 
@@ -457,6 +515,30 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   tests 747, 13 files. The cause: the estimates were about 1.6 times low in
   both columns, mostly docstrings that lint requires, on the tests' nested
   functions too.
+- (2026-12-26) `EP-M2` accepted at 692493b. The desk granted new limits for
+  Table 3: `EP-M3` production 480, tests 850, documentation 80, 13 files;
+  `EP-M4` production 450, tests 700 net and at most 950 added, documentation
+  90, 14 files. For `EP-M3` and `EP-M4`: `tests/test_unreached_modules.py`
+  arrives with 3.1.2 and will name these modules, and 3.1.2's `runs_within`
+  looks for running programs, so this task does not.
+- (2026-12-26) `EP-M3`: a listing that finds an entry gone answers
+  `revalidation-changed`; any other read error, `inventory-unavailable`.
+- (2026-12-26) `EP-M3`: `cargo doc` alone on a crate writes no unit that
+  partial removal may take (its groups have no output), so the real-Cargo case
+  for documentation builds first.
+- (2026-12-26) `EP-M3` faults, each planted alone in a copy, each failing after
+  an unfaulted copy passed: a subdirectory left out of the listing (4 failed);
+  `run` left out of a unit's own directories (1); no digest comparison (19); no
+  last-use comparison (2); eligibility not asked (1); only `group.roots` read
+  (7); `unit_reason` not asked (3); no mount check (4); `current()` not asked
+  (2); a fingerprint file read (24); `FileLockProbe` called (2); a linked
+  container listed (1); a gone entry reported as unavailable (2). Planning and
+  relisting share `group_shape`, so the table's "own directories miss `run`"
+  can no longer make them differ; planning's own tests catch it.
+- (2026-12-26) D4 measured, one revalidation with 20,000 names in `deps`, load
+  average about 14: legacy 24.4 ms (worst 32.3), about 200 groups in a 5 s
+  batch before inspection and removal; per-unit 1.0 ms, about 5,000, as a
+  unit's listing does not read `deps`. Nothing was optimized.
 - (2026-12-27) Assessment of `EP-M1`: the compiler witnesses stopped before
   `rustc` ran. The library now includes a FIFO in one more witness, so that the
   real `rustc` and `rustdoc` wait on it while the locks are read, on every row
@@ -464,6 +546,29 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) Assessment of `EP-M2`: one interrupt during the release left
   locks open. `lease_lock.close_all` now closes the rest and then raises it,
   for every caller. A second interrupt can still leave some open.
+- (2026-12-27) Assessment of `EP-M3`, three repairs. Planning looks no deeper
+  than a profile, so the second look keeps a nested profile whose parent holds a
+  `.fingerprint` or a `build`: more than planning keeps, as Cargo puts neither
+  there otherwise. A container that was a directory at the look above the
+  members, and is not one at the listing, keeps the group. A differential test
+  changes a target after planning, row by row of the table above, and holds
+  that whatever the second look accepts a fresh walk lists with the same roots
+  and digest. `barred_above` moved to `group_surroundings`, as the relisting
+  module was full.
+- (2026-12-27) File count: `EP-M3` had 15 files besides this plan against a
+  limit of 13, within the 20% rule. The repairs on assessment add five, to 20:
+  `group_surroundings` and its differential test, the repository layout, and,
+  for the ruling on fingerprint directories, `artefact_kinds` and the design.
+- (2026-12-27) Ruling on assessment: a unit with anything but files in a
+  fingerprint directory is kept as `unwitnessed-kind`, at planning and at the
+  second look. The last use takes every member there, a directory too, and
+  listing a directory moves its access time, so the two looks did not agree
+  about one. No witness covers such a unit, and Cargo writes none. With it, no
+  directory's access time is evidence for a unit that is planned. ADR 001 A2
+  stands.
+- (2026-12-27) The look above the members records the device and inode of the
+  directory it opened, the one whose marks it asked. No test: a swap between
+  the status and the open can only be made by interposing on `open`.
 - (2026-12-27) Second assessment of `EP-M2`. An interrupt raised after a close
   had returned made the retry close that number again, which another file may
   have taken. `close_all` now notes each file before closing it, and leaves a
@@ -477,6 +582,11 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
 - (2026-12-27) `HeldProfile.current` lets an `OSError` out instead of answering
   `False`. A directory gone from the path is still `False`: that is an answer,
   not a failed read.
+- (2026-12-27) Second assessment of `EP-M3`. `member_reason` moved down from
+  `EP-M4` with its test: the second look applies it here, as the developers'
+  guide says any second listing must. A profile that cannot be read makes the
+  second look `inventory-unavailable`. A test reads a fingerprint file on disk
+  and shows an equal digest, a moved last use, and a kept group.
 - (2026-12-27) Sizes, accepted on assessment. Before the second repairs: `EP-M1`
   tests 572 of 560, `EP-M2` tests 885 of 750 and production 521 of 520. Those
   repairs, granted 25 production and 120 test lines, add a net 19 production
@@ -490,15 +600,49 @@ The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
   interrupt during it closes everything, and only one before it starts can
   leave a lock held until the process ends. A test sends real `SIGINT`s to a
   child.
+- (2026-12-27) Third assessment of `EP-M3`. `barred_above` returns what it
+  found rather than filling its caller's dictionary, `relist` requires the
+  directories, and the marks are read by two named functions. The second look
+  still reads its own `/proc/self/fd` link: the bytes of the kernel's path are
+  what the mount table is matched against, and the row is answered, not changed.
 - (2026-12-27) The desk extends the test tolerance of `EP-M2` to the lines added
   by the third and fourth rounds of review. The signal test now counts the
   interrupts raised by the release itself and fails when there is none, and the
   walk by handle has a generated property.
+- (2026-12-27) Fourth assessment of `EP-M3`. `barred_above` returns a
+  `Surroundings` of named fields, and `CheckedGroup` and `revalidate` say that
+  their answer is a snapshot and not a permission.
 - (2026-12-27) Sixth assessment of `EP-M2`. `close_all` has a generated property
   over its list, with `closerange` recorded. The order test already held
   `.cargo-build-lock` before `.cargo-lock`; the conditional lock is now made as
   the second required one is taken, so that a look between the two would miss
   it.
+- (2026-12-27) Sixth assessment of `EP-M3`. The verdict on a fresh listing is a
+  pure function, `revalidation_verdict`; it answers the manifest where nothing
+  keeps the group, so that the listing is reduced once. The second look takes
+  planning's rules from the domain and keeps no copy. The read of the profile's
+  device moved inside the handler, where a failure is `inventory-unavailable`;
+  nothing else behaves differently. Declined: injecting the mount table and the
+  `/proc/self/fd` read.
+- (2026-12-27) The desk granted part 2, for the sixth round, 85 net production
+  lines and 135 net test lines, in place of 45 and 90. Keeping one exported
+  copy of each rule the second look asks is the point of the change, and most
+  of the excess is docstrings that lint requires.
+- (2026-12-27) Review of part 2: the differential case that builds a second unit
+  put it outside the nested profile, so it tested nothing there. It now builds
+  it beside the first, and asserts that planning finds both.
+- (2026-12-28) In `EP-M3`, follow the package marker repair in #111. A
+  per-unit package contains the unit yet falls outside its digest. Plant each
+  known mark there after planning, under a nested profile. The second look must
+  refuse all three, even with unchanged members. A cache tag above the profile
+  and a plain file with the holding prefix must still pass. Reuse the container
+  check through held handles on the path from the profile to the unit. Keep the
+  profile and its parent on their existing rule. Run
+  `pytest tests/test_group_nested.py` and the adjacent group tests. If the
+  controls fail, hold the dependent removal work for repair. Before the change,
+  the new cache tag and holding directory both passed revalidation. After the
+  change, all 130 tests in `tests/test_group_*.py` passed, including both
+  refusals and the positive control.
 
 ## Outcomes & retrospective
 
@@ -646,7 +790,7 @@ Remaining after it: the second listing and removal.
 ### `EP-M3` The second listing
 
 `group_relisting`: `_root_names`, `_members_below`, `_shape`, `relist`,
-`revalidate`, `CheckedGroup`. `artefact_layout` shares the shape function.
+`revalidate`, `CheckedGroup`.
 
 | Test                                                                 | Stated fault                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------- |
@@ -658,7 +802,7 @@ Remaining after it: the second listing and removal.
 | a new same-hash root keeps                                           | only `group.roots` are read                     |
 | run build script, shared fingerprint, no output keep under the guard | `unit_reason` is not called                     |
 | a mount below the profile keeps                                      | the mount check is removed                      |
-| revalidation moves no access time                                    | a fingerprint file is read                      |
+| revalidation moves no file's access time; a directory's may move     | a fingerprint file is read                      |
 | `FileLockProbe` is never called under the guard                      | the whole-target check list is reused unchanged |
 
 Remaining after it: removal. Recovery: revert; nothing calls it.
@@ -1093,3 +1237,168 @@ Python 3.14.10: 2,781 tests, 682 optional skips and six snapshots. Staged
 CodeScene reports no introduced finding. The former native run remains bound to
 f9c79070; the integrated merge requires a fresh native run and current-head
 checks. Guard implementation and process cleanup bytes remain unchanged.
+
+### Adopt the current guard predecessor for EP-M3
+
+PR119 is now source-stable at 9ce85503ab507fabb331b79209dcf6d77ab540f3, whose
+tree equals integrated checkpoint d8241efe. It contains the actual PR116
+predecessor 92d29258 and the reviewed guard/process-cleanup repairs. Assessment
+8188062245 finds this slice consistent with EP-M1/EP-M2 source requirements and
+no current Unit Architecture source blocker. The stored old assessment still
+requires refresh, and formal review remains a separate merge obligation.
+
+Its seven local gates pass: 2,781 tests, 682 optional skips and six snapshots.
+Exact-head CI 52536817686, Act 52536817733, mount 52536817719 and native
+52536817685 pass. The native rows retain one 1.94.1 negative, 118 positive
+cases each for 1.96.0, 1.97.1, 1.98.1 and 1.99.1, and 130 with two documented
+skips for 1.100.1. Stable drift was skipped on this PR event and is not claimed
+as a pass.
+
+Forward-merge that exact predecessor into this EP-M3 branch, preserving both
+histories and resolving any shared-plan append conflicts by retaining their
+separate evidence subjects. Do not copy old unit/revalidation code over newer
+inventory, atime or guard fixes. Inspect the integrated diff against the exact
+predecessor, run all gates, and refresh source and actual native evidence
+before moving PR121. No roadmap task is completed by this restack. Guard
+acquisition, second listing and confined removal remain separate review slices.
+
+Revision 2026-12-29: adopt the qualified current guard tip bottom-up and retain
+exact-subject evidence boundaries before fresh EP-M3 verification.
+
+### Investigate judged directory access-time mutation in EP-M3
+
+The integrated restack passed formatting, types and lint. Its first full test
+process was interrupted with status 143 and no result; that is not a pass. The
+unchanged retry completed with 2,915 passes, 697 optional skips,six snapshots
+and one failure: per-unit-directory-gone in the differential fingerprint test.
+Preserve both logs. The merge resolution is retained in leased recovery before
+aborting the uncommitted merge so this repair plan can be committed first.
+
+The concrete hypothesis is that _members_below records a fingerprint child that
+is a directory, then enumerates it. That enumeration can advance the very
+access time used by amendment A2. The next listing can therefore give
+revalidation-changed before the unwitnessed-kind veto. The test currently
+expects only the latter veto. Do not simply widen its accepted reasons or
+suppress the test. First establish a directed enumeration trap and an actual
+metadata witness; source inspection alone does not certify native atime modes.
+
+Fingerprint child directories are always unsupported partial candidates. If the
+hypothesis holds, record the child but do not descend into it: the existing
+unit-kind veto must preserve the complete group. Derive fingerprint roots from
+the existing layout/group-shape helper, preserving both grammars; never infer
+identity by joining hashes across them. All other group members must retain the
+existing held-handle traversal, device/link checks and complete manifest
+behaviour. Do not open unsupported children merely to determine that they are
+unsupported.
+
+Constrain a justified fix to the existing relisting module and differential
+test: at most 30 net production lines and 50 net test lines, no new module or
+abstraction. Challenge the hypothesis, precedence, traversal completeness and
+non-vacuity before implementation. If falsified, retain the evidence and
+reassess rather than implementing the predicted fix. Restore the exact current
+guard predecessor once the bounded repair is qualified. The production safety
+invariants and whole-target semantics do not change.
+
+Revision 2026-12-29: record the actual failed integrated gate and a falsifiable
+atime hypothesis before any repair; no CI or acceptance is claimed from an
+interrupted test run.
+
+The actual owned-filesystem hypothesis witness confirms that as_listed advances
+the fingerprint child's directory atime in both layouts. The legacy verdict is
+unwitnessed-kind; per-unit gives revalidation-changed in the recorded run.
+Unowned contents remain intact. This demonstrates a real observation mutation,
+not a universal mount qualification. Preserve the exact before/after
+nanoseconds and teardown receipt in
+guard-review-dec29/pr120-atime-hypothesis.json.
+
+### Reconcile the EP-M3 atime challenge 8188880593
+
+The challenge confirms the mechanism and requires explicit incomplete-listing
+safety, precedence and non-vacuity. Keep revalidation_verdict's root/digest/
+last-use/eligibility comparisons before its member and unit vetoes. A real
+planned group changed afterwards must remain revalidation-changed. A synthetic
+matching baseline may reach unwitnessed-kind; these are distinct controls.
+
+Every pruned node must remain recorded as a direct directory child of a
+fingerprint root derived by group_shape. That structural fact makes unit_reason
+reject the complete group; a pruned listing must never produce CheckedGroup.
+Document the exception to all-descendant traversal in Listing's existing
+contract and the relisting module. Do not introduce another data model or
+represent unvisited links/markers as detected. No eligible supported group is
+pruned. The existing supported positive must retain a complete member manifest.
+
+Extend the enumeration trap to both layouts and debug and tri/debug profiles;
+assert the unsupported child is recorded, its descendants unvisited, its actual
+atime unchanged, and a supported positive produces CheckedGroup with all paths.
+A separate disposable probe on the same filesystem must establish that ordinary
+enumeration can advance directory atime in the native witness. If not, retain
+that observation as inconclusive while the directed trap still runs.
+
+The additional contract and control obligations justify revising this bounded
+repair to 30 net production lines, 90 net test lines and 20 non-plan prose
+lines, counted against 9ed8ec53. Source behaviour remains in group_relisting.py
+and the existing differential test; the existing Listing docstring and
+developer guide receive the truthful traversal exception. No new module, model
+or weakened reason precedence is authorized. This is a test-completeness scope
+revision, not permission to increase production work. Preserve the initial two
+failing traps and actual moving-atime witness. Full gates and planted controls
+precede source acceptance and re-integration of the actual guard tip.
+
+Revision 2026-12-29: adopt all challenge obligations, distinguish changed plans
+from synthetic baselines and bound the additional nested-profile/positive
+controls and truthful Listing documentation.
+
+### Fingerprint-child observation repair evidence
+
+The old walk fails both initial enumeration traps and all four refined
+layout/profile cases. The repair passes 104 focused differential/revalidation/
+rule cases. It derives target-relative fingerprint roots before descent,
+records each unsupported direct directory child without enumerating it and
+retains the existing unit veto. Listing's contract now states the refused
+subtree exception. Supported positives retain all 10 legacy or 8 per-unit
+members. Actual changed plans report revalidation-changed before a matching
+synthetic refused listing reports unwitnessed-kind. No unvisited marker/link is
+claimed.
+
+The actual disposable witness observes XFS device 2113, mount ID 678, flags
+4096, rw/relatime, with the classifier's coalesced class and no unavailable
+reason. A separate directory probe on that same filesystem advances from
+1798468926599798849 to 1798555326597646336 nanoseconds on ordinary enumeration.
+The four repaired layout/profile rows retain their exact respective initial
+atimes: 1798468926604872823, 1798468926614898804, 1798468926624513735 and
+1798468926633839234. Unknown contents remain intact and the owned tree is
+confirmed absent afterwards. This is one actual filesystem observation, not
+strictatime/noatime/platform-matrix or Cargo qualification.
+
+Five actual before/red/after controls remove pruning, omit the veto node, prune
+supported output too, bypass comparison precedence and substitute the wrong
+layout grammar. They fail 4/4/4/4/2 cases respectively, all positives pass
+again and exact source bytes restore. The native witness and control receipts
+are retained in leased guard-review-dec29/pr120-atime-repair-witness.json and
+pr120-atime-controls/receipt.json. CodeScene reports no introduced finding. The
+own change is 16 net production/docstring lines, 60 net test lines and 12 guide
+lines, within 30/90/20. Full gates and source assessment remain to be completed
+before the guarded predecessor is integrated again.
+
+All revised-source baseline gates now pass on Python 3.14.10: 2,877 tests, 697
+optional skips, six snapshots, formatting, types, lint and dependency audit.
+The final guide's extra blank line was corrected and documentation gates pass.
+Repeat planted controls on the final typed nanosecond fixture; they retain
+4/4/4/4/2 failures with exact helper restoration. This remains the standalone
+repair source, before re-integration of the qualified guard predecessor.
+
+The source assessment 8189581459 finds no implementation failure in the bounded
+repair. Its remaining module-description improvement is adopted here: accepted
+manifests are complete, while refused pruned listings have provisional
+manifests. The Listing contract and recorded-child veto retain that
+distinction. Re-integrate exact guard tip
+9ce85503ab507fabb331b79209dcf6d77ab540f3, freshly verified against the remote
+ref. Preserve both documentation histories and the new atime repair; fresh
+integrated gates and native evidence follow.
+
+The integrated source passes the complete local Python 3.14.10 suite: 2,920
+tests, 697 optional skips and six snapshots, plus formatting, typechecking,
+lint and dependency audit. Merge-concatenation whitespace was corrected and
+final Markdown/spelling/Nixie gates pass. CodeScene has no introduced finding.
+The Python source remains frozen for this qualification. New exact-head native
+Cargo and ordinary required checks are still required before stack acceptance.

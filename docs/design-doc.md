@@ -962,9 +962,12 @@ the digest must be equal, last use is computed again, and each member of that
 listing is checked immediately before its unlink. A group whose last use has
 moved, or that no longer passes the age limit, is kept, even with an equal
 digest: the digest holds no access time, so a build that only reads a group
-would otherwise go unseen. Unknown files contribute to whole-target activity
-but need not become artefact records. Memory should scale with groups and
-necessary member metadata rather than retaining a second copy of every
+would otherwise go unseen. The second look also asks about every directory
+above the members and every container: a container that was a directory then,
+and is not one when it is listed, keeps the group, and so does a nested profile
+whose parent has become a profile. Unknown files contribute to whole-target
+activity but need not become artefact records. Memory should scale with groups
+and necessary member metadata rather than retaining a second copy of every
 directory tree.
 
 Only a candidate is recorded: a group that age selects and that nothing
@@ -1278,18 +1281,20 @@ with
 [A4](adr-001-combined-target-and-artefact-cleanup.md#a4-a-fingerprint-file-with-another-name)).
 Every other unit is preserved, with its own reason. Build script run units are
 preserved whole in both layouts: a lost `OUT_DIR` file is never written again.
-Units holding split debug information are preserved too, being unwitnessed. A
-member's identity includes its change time. Members of one unit that share an
-inode form a link group, checked in full before its first unlink; its later
-names are then checked without the change time, which leaves a window from the
-group check to the last unlink. Groups form among outputs only: a unit in which
-any fingerprint file has another name, in the unit or anywhere else, is
-preserved whole. The link count of its status is judged, since a read through
-that name would renew the access time that dates the unit. Held locks are
-compared by the device and inode of the descriptor held, before each group and
-again before the first of its fingerprint files. A member's parent directories
-are opened one component at a time without following links, and the member is
-checked and unlinked by its final name there.
+Units holding split debug information are preserved too, being unwitnessed, and
+so is a unit with anything but files in a fingerprint directory: Cargo writes
+none, and listing a directory there would move an access time that dates the
+unit. A member's identity includes its change time. Members of one unit that
+share an inode form a link group, checked in full before its first unlink; its
+later names are then checked without the change time, which leaves a window
+from the group check to the last unlink. Groups form among outputs only: a unit
+in which any fingerprint file has another name, in the unit or anywhere else,
+is preserved whole. The link count of its status is judged, since a read
+through that name would renew the access time that dates the unit. Held locks
+are compared by the device and inode of the descriptor held, before each group
+and again before the first of its fingerprint files. A member's parent
+directories are opened one component at a time without following links, and the
+member is checked and unlinked by its final name there.
 
 Remove selected output members before their fingerprint metadata. If an output
 removal fails, preserve remaining fingerprint evidence and record a partial

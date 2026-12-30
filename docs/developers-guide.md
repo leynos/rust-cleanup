@@ -268,13 +268,12 @@ contention, or why importing `CompletedProcess` is harmless.
 
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `current`, which is
-`HeldProfile.current` in `rust_cleanup.profile_guard`, and `_still_reached`,
-which only it calls, until the second listing of roadmap task 3.1.1 asks them;
-remove both entries then. It also records `_fields_`, which `ctypes` reads from
-a structure's class body to define its layout. `df12-skylos prune` lists
-entries that no longer hide anything, and `df12-skylos prune --write` removes
-them.
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `revalidate` in
+`rust_cleanup.group_relisting`, which only tests call until the remover of
+roadmap task 3.1.1 and the composition of 3.1.2 do; remove that entry then. It
+also records `_fields_`, which `ctypes` reads from a structure's class body to
+define its layout. `df12-skylos prune` lists entries that no longer hide
+anything, and `df12-skylos prune --write` removes them.
 
 ### Import duplication follow-up
 
@@ -441,15 +440,16 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
-- `profile_guard` is an adapter, not a port: it is written against the system
-  calls. Roadmap 3.1.2 puts the port above it, in `AttemptPorts`, and scripts
-  it there. Its own tests inject faults at the system calls and their thin
-  wrappers, by patching `os` and `fcntl`. An optional `mount_source` callable
-  supplies fresh mountinfo bytes per acquisition; the default reads the live
-  kernel table. This adapter evidence seam is not a user option. The pure
-  `profile_guard_mounts` decision reuses the shared parser and unchanged
-  accepted-type policy, including duplicate accepted matching entries. It
-  belongs only to profile locking; the stricter atime policy remains separate.
+- `profile_guard` and `revalidate` are adapters, not ports: each is written
+  against the system calls. Roadmap 3.1.2 puts the port above them, in
+  `AttemptPorts`, and scripts it there. An adapter's own tests inject faults at
+  the system calls and their thin wrappers, by patching `os` and `fcntl`. An
+  optional `mount_source` callable supplies fresh mountinfo bytes per guard
+  acquisition; the default reads the live kernel table. This adapter evidence
+  seam is not a user option. The pure `profile_guard_mounts` decision reuses
+  the shared parser and unchanged accepted-type policy, including duplicate
+  accepted matching entries. It belongs only to profile locking; the stricter
+  atime policy remains separate.
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
@@ -758,6 +758,42 @@ took its locks before `cargo clean` removed them.
 `cargo_locks.HELD_ERRNOS` and `UNAVAILABLE_ERRNOS` say which `flock` errors
 mean a lock is held and which that locking is unavailable. The lock probe and
 the guard share them.
+
+`rust_cleanup.group_relisting.revalidate` lists a planned group again through
+the held profile and answers `CheckedGroup`, or why to keep it. It opens no
+artefact file, so it renews no file's access time; its mount check does read
+`/proc/self/mountinfo`. It takes the directories that date a group from
+`artefact_manifest.group_shape`; planning records them as it groups, and
+`tests/test_group_relisting.py` holds that an unchanged group is listed as
+planning listed it. What it then decides is
+`artefact_manifest.revalidation_verdict`, which takes the group, the listing,
+the profile's device, and the invocation, reads nothing, and answers why to
+keep the group, or the listing's manifest.
+
+The second look keeps no copy of a rule planning has. Both take the container
+names and `hash_of` from `artefact_vocabulary`, the names that make a profile
+from `PROFILE_ENTRIES` there, and `ABOVE_MARKS` and `may_mark_a_target` from
+`artefact_members`. The second look asks less on purpose in one place: any
+entry of a profile's name keeps a group below it, where planning also asks what
+is under it. `tests/test_group_rules.py` holds that the two agree.
+
+Two rules are asked about what is not a member.
+`artefact_manifest.barred(entry, device, marked=...)` is the one rule for a
+directory above members, for planning and the second look alike. It takes the
+entry's record, the target's device, and whether the directory holds a mark,
+and answers `member-link`, `member-other-device`, `nested-target-root`, or
+`None`. `group_surroundings.barred_above(held, group)` asks it of every
+directory above the group's roots and, for a legacy group, of every container.
+Below the profile, `_marked_container` checks every container, including a
+per-unit package. A cache tag, root marker or holding directory bars it. For
+the profile and its parent, `_marked_above` checks only the root marker. The
+returned `Surroundings` records the first refusal from the top down in
+`reason`, or `None` if all checks pass. A nested profile whose parent now holds
+a `.fingerprint` or a `build` gives `revalidation-changed`. The `directories`
+field records the device and inode of each directory that passed. An unreadable
+directory raises `OSError`. A recorded container must still be a directory when
+listed, or the group is kept as `revalidation-changed`. One that was absent or
+a file may stay so.
 
 ### Selection and pressure properties
 
@@ -1190,6 +1226,17 @@ member. It freezes paths and records without deciding ownership. The same
 module's `layout_of` orders the preserved paths. Neither helper reads a file or
 confers eligibility on any record.
 
+## Comparing held listings
+
+Use the same legacy name index as the inventory in #111, with `hash_of` shared
+by both walks. Keep the fingerprint and output maps separate. `group_shape`
+selects only immediate children in listing order. The revalidation entry point
+rejects a closed or mismatched guard before reading the mount or any directory.
+Only the legacy path searches shared containers. Both paths read members
+through the same held directory and return the original refusal when a
+previously observed container vanishes. These private helpers never open a lock
+or authorize deletion.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
@@ -1262,3 +1309,14 @@ The exact `bounded_worker`/`cargo_witness_group_cases` duplication exception is
 one syntactically identical close call on different owned types: a process
 handle and an IPC connection. Their lifetimes remain explicit. A shared close
 wrapper would not share a lifecycle contract or improve either guarantee.
+
+### Unsupported fingerprint children during revalidation
+
+A directory can appear directly inside a fingerprint after planning. Relisting
+records that unsupported child without enumerating it, preserving its judged
+access time. Its unknown descendants are omitted from this refused listing; the
+recorded direct child guarantees a unit-kind veto and cannot produce a
+CheckedGroup. Root, digest, last-use and eligibility comparisons retain their
+precedence, so an actual changed plan can report revalidation-changed first.
+Supported groups retain complete manifests. No unseen nested link or marker is
+reported as detected.

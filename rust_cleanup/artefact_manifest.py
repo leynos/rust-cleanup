@@ -1,9 +1,9 @@
 """Reduce one group's listing to what revalidation compares (design §11.4).
 
-A group's manifest is every member and descendant with its identity. Planning
-holds the results for every target at once, so it keeps only a digest of them,
-with counts, a logical size, and the link groups. Removal lists the group again,
-and requires an equal digest and a last use that has not moved.
+An accepted manifest covers every member and descendant; a refused, pruned
+listing has a provisional manifest. Planning keeps a digest with counts,
+logical size and link groups. Removal requires an equal digest and unchanged
+last use; the unsupported child keeps a pruned listing ineligible.
 
 The digest is over a version tag, the number of entries, and then each entry in
 path order: a type byte, the path's bytes, a NUL, and five fixed-width
@@ -20,14 +20,28 @@ import struct
 import typing as typ
 from pathlib import PurePosixPath
 
-from rust_cleanup.artefact_contracts import PreservedEntry, UseEvidence, path_order
-from rust_cleanup.artefact_vocabulary import FileType
+from rust_cleanup.artefact_contracts import (
+    PreservedEntry,
+    UseEvidence,
+    is_artefact_eligible,
+    path_order,
+)
+from rust_cleanup.artefact_kinds import unit_reason
+from rust_cleanup.artefact_members import member_reason
+from rust_cleanup.artefact_vocabulary import (
+    FileType,
+    GroupLayout,
+    PreservationReason,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup.artefact_contracts import Member
-    from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
+    from rust_cleanup.artefact_contracts import (
+        ArtefactGroup,
+        Member,
+    )
+    from rust_cleanup.artefact_inventory import Invocation
 
 _TAG = b"rust-cleanup-manifest-v1\x00"
 _COUNT = struct.Struct(">Q")
@@ -96,7 +110,9 @@ class Listing:
     roots : tuple[str, ...]
         The top-level members, relative to the target, in path order.
     members : tuple[Member, ...]
-        Those and everything below them.
+        Roots and descendants, except beneath unsupported direct fingerprint
+        child directories during revalidation. Such a recorded child vetoes
+        the group; the unvisited descendants remain unknown.
     fingerprints : tuple[str, ...]
         The fingerprint directories, whose immediate children date the group.
     own : tuple[str, ...]
@@ -136,6 +152,68 @@ class Manifest:
     logical_bytes: int
     links: tuple[tuple[str, ...], ...]
     use: UseEvidence
+
+
+class Shape(typ.NamedTuple):
+    """Which directories of a group date it, as a listing names them."""
+
+    fingerprints: tuple[str, ...]
+    own: tuple[str, ...]
+
+
+def _direct_children(paths: cabc.Iterable[str], parent: str) -> tuple[str, ...]:
+    """Select immediate children without changing manifest order.
+
+    Returns
+    -------
+    tuple[str, ...]
+        For example, a grandchild inside an output directory is excluded.
+    """
+    return tuple(path for path in paths if path.rpartition("/")[0] == parent)
+
+
+def group_shape(
+    profile: str,
+    layout: GroupLayout,
+    roots: tuple[str, ...],
+    paths: cabc.Iterable[str],
+) -> Shape:
+    """Name a group's fingerprint directories and the directories it owns.
+
+    The listing made again before a removal asks this. Planning records the same
+    as it groups, and a test holds that the two date a group alike.
+
+    Parameters
+    ----------
+    profile : str
+        The profile, relative to the target.
+    layout : GroupLayout
+        The Cargo layout.
+    roots : tuple[str, ...]
+        The group's top-level members.
+    paths : collections.abc.Iterable[str]
+        Every member of the group.
+
+    Returns
+    -------
+    Shape
+        For the legacy layout, the roots under ``.fingerprint``, twice. For the
+        per-unit layout, the unit's ``fingerprint``, and the unit with its
+        immediate entries.
+
+    Examples
+    --------
+    >>> unit = "debug/build/p/0123456789abcdef"
+    >>> group_shape("debug", GroupLayout.PER_UNIT, (unit,), []).own
+    ('debug/build/p/0123456789abcdef',)
+    """
+    if layout is GroupLayout.LEGACY:
+        kept = f"{profile}/.fingerprint"
+        found = _direct_children(roots, kept)
+        return Shape(found, found)
+    (unit,) = roots
+    inside = _direct_children(paths, unit)
+    return Shape((f"{unit}/fingerprint",), (unit, *inside))
 
 
 def _ordered(members: cabc.Iterable[Member]) -> list[Member]:
@@ -244,6 +322,66 @@ def manifest_of(listing: Listing) -> Manifest:
         ),
         use=_use(listing),
     )
+
+
+def barred(member: Member, device: int, *, marked: bool) -> PreservationReason | None:
+    """Say why an entry may hold no group, whatever its type.
+
+    Planning asks this, and so does the check made again before a removal.
+
+    Parameters
+    ----------
+    member : Member
+        The entry.
+    device : int
+        The target's device.
+    marked : bool
+        Whether the entry holds a target root's marker of its own.
+
+    Returns
+    -------
+    PreservationReason | None
+        A link, another device, or a target root of its own.
+    """
+    if member.file_type is FileType.LINK:
+        return PreservationReason.MEMBER_LINK
+    if member.device != device:
+        return PreservationReason.MEMBER_OTHER_DEVICE
+    return PreservationReason.NESTED_TARGET_ROOT if marked else None
+
+
+def revalidation_verdict(
+    group: ArtefactGroup, listing: Listing, device: int, invocation: Invocation
+) -> Manifest | PreservationReason:
+    """Say whether a fresh listing still is what planning kept.
+
+    Parameters
+    ----------
+    group : ArtefactGroup
+        What planning kept.
+    listing : Listing
+        The group as it is now.
+    device : int
+        The device of its profile.
+    invocation : Invocation
+        The time and age limit the group was selected by.
+
+    Returns
+    -------
+    Manifest | PreservationReason
+        Why to keep the group, or the listing's manifest if nothing does.
+    """
+    if listing.roots != group.roots:
+        return PreservationReason.REVALIDATION_CHANGED
+    manifest = manifest_of(listing)
+    seen = (manifest.digest, manifest.use.last_used)
+    if seen != (group.digest, group.last_used) or not is_artefact_eligible(
+        manifest.use, invocation.now, invocation.policy
+    ):
+        return PreservationReason.REVALIDATION_CHANGED
+    tops = [m for m in listing.members if m.relative_path in listing.roots]
+    reason = member_reason(device, tops, listing.members) or unit_reason(listing)
+    return reason or manifest
 
 
 def layout_of(listings: list[Listing], kept: dict[str, PreservationReason]) -> Layout:

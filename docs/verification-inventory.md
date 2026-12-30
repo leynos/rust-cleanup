@@ -106,6 +106,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `profile_guard_properties`: `a_guard_is_had_only_whole_and_leaves_nothing`                            | Had only with every lock free or rightly absent; a change ends `current`; nothing stays                             | Nested profiles; other file systems; holders that change; interrupts                |
 | `anchored_properties`: `a_walk_refuses_every_link_and_device_change`                                  | A link or another device at any depth refuses the walk; only directories below open                                 | A path swapped mid-walk; real mounts; `..` and absolute paths                       |
 | `close_all`: `every_number_from_zero_up_is_given_once_in_order`                                       | One `closerange(n, n + 1)` per `n >= 0`, in order; the list empty afterwards                                        | The kernel's closing; interrupts; a list changed meanwhile                          |
+| `group_relisting`: `check`                                                                            | An unchanged group is listed as planning listed it; a linked container leaves no legacy group                       | Changes between plan and listing; over three units; other links                     |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

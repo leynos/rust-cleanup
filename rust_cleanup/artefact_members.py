@@ -22,6 +22,19 @@ if typ.TYPE_CHECKING:
 # What Cargo writes into a target directory of its own.
 ROOT_MARKER = ".rustc_info.json"
 _TARGET_MARKS = frozenset({ROOT_MARKER, CACHEDIR_TAG})
+# Above a profile Cargo writes its cache marker, so only these mark a directory.
+ABOVE_MARKS = frozenset({ROOT_MARKER})
+
+
+def may_mark_a_target(name: str) -> bool:
+    """Say whether an entry of this name could mark a target.
+
+    Returns
+    -------
+    bool
+        For Cargo's two files and the name of a holding directory.
+    """
+    return name in _TARGET_MARKS or name.startswith(HOLDING_PREFIX)
 
 
 def name_of(member: Member) -> str:
@@ -63,9 +76,10 @@ def marks_a_target(member: Member) -> bool:
     True
     """
     name = name_of(member)
-    if name in _TARGET_MARKS:
-        return True
-    return member.file_type is FileType.DIRECTORY and name.startswith(HOLDING_PREFIX)
+    # A holding directory marks only as a directory.
+    return may_mark_a_target(name) and (
+        name in _TARGET_MARKS or member.file_type is FileType.DIRECTORY
+    )
 
 
 def member_reason(

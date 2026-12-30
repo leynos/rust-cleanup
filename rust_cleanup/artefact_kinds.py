@@ -116,8 +116,8 @@ def unit_reason(listing: Listing) -> PreservationReason | None:
     """Say why a group's own files keep it, whatever its age or mount.
 
     Where several apply, the first of these is given: a fingerprint file with
-    another name, a kind without a witness or split debug information, then no
-    output.
+    another name; a kind without a witness, split debug information, or anything
+    but files in a fingerprint directory; then no output.
 
     Parameters
     ----------
@@ -140,8 +140,13 @@ def unit_reason(listing: Listing) -> PreservationReason | None:
         return PreservationReason.SHARED_FINGERPRINT
     directories = set(listing.fingerprints)
     names, outputs = _file_names(listing, directories)
-    if any(kind_of(found) not in ELIGIBLE_KINDS for found in names.values()) or any(
-        name.endswith(_SPLIT_DEBUG) for name in outputs
-    ):
+    unwitnessed = any(kind_of(found) not in ELIGIBLE_KINDS for found in names.values())
+    unwitnessed |= any(name.endswith(_SPLIT_DEBUG) for name in outputs)
+    unwitnessed |= any(
+        member.relative_path.rpartition("/")[0] in directories
+        for member in listing.members
+        if member.file_type is not FileType.FILE
+    )
+    if unwitnessed:
         return PreservationReason.UNWITNESSED_KIND
     return None if outputs else PreservationReason.NO_OUTPUT
