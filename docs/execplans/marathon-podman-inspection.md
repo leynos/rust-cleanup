@@ -315,11 +315,11 @@ connected signal case and direct receipt and retry assertions. At 9d6c842e all
 seven gates passed with 4708 tests, 781 skips and sixteen snapshots. Keep the
 original EP-I4 limitations.
 
-- [ ] Extend the existing sender in the private connected test. After sending
+- [x] Extend the existing sender in the private connected test. After sending
   a valid bound report, terminate only that sender by its own signal. Require
   the exact failed-child diagnostic and confirm the signal from its joined exit
   status. The normal non-zero exit remains a separate case.
-- [ ] Every refused exchange must preserve the pending attempt, leave its
+- [x] Every refused exchange must preserve the pending attempt, leave its
   receipt absent and reject a second dispatch before its callback. A history
   check alone cannot establish these facts. Use a callback trap and the
   existing owned receipt directory. Keep the positive completed exchange. In
@@ -348,14 +348,14 @@ compared packet, including its release identifier, so a different echo changes
 the next phase's predecessor. An ID alone cannot represent both facts. No other
 phase needs two values.
 
-- [ ] Join PR150 at ab748fc4 without rewriting its history. Reuse the live
+- [x] Join PR150 at ab748fc4 without rewriting its history. Reuse the live
   exchange and keep its result alongside the container ID in a private typed
   creation result local to the phase and series modules. The existing
   single-string callback cannot distinguish two 64-digit values. Refuse
   incomplete supervised creation and creation results at any other phase. Keep
   unsupervised journal fixtures separate. Do not change the permanent journal
   format, relax retirement or infer physical authority.
-- [ ] Exercise an actual connected child. Independently observe the compared
+- [x] Exercise an actual connected child. Independently observe the compared
   creation digest and verify the phase bytes and subsequent chain. Change only
   the release identifier in a controlled comparison and require the digest to
   change. Check missing evidence and failed publication with the attempt still
@@ -372,3 +372,29 @@ otherwise identical receipt inputs with different release identifiers to check
 the lifecycle predecessor. Inject altered results and a failure before the
 receipt write alongside the existing two publication failures. Each invalid
 result or interruption must leave the series spent and pending.
+
+## EP-I9. Carry an altered result through the live series
+
+EP-I7 and EP-I8 at 922762ac on ab748fc4 passed all seven gates with 4,718
+tests, 781 skips and 16 snapshots. Hosted CI, Act and installed recovery
+passed. The connected creation test originally failed for the missing report.
+After repair the test independently reconstructed the compared packet and
+changed the release bytes. Neither result establishes physical retirement.
+
+Review 8216957387 found 1,596 net Python lines, including blanks and comments,
+exceeding the revised 1,500-line limit. Extract the two independent packet
+modules and release width onto PR150 as marathon-inspection-packets. Review
+8217190296 supports this separation with additional packet controls. Keep the
+independent packet oracle when merging that branch into this one. Recount both
+scopes against their actual parents. This costs another gate cycle but
+preserves the live release and interruption controls within budget.
+
+- [ ] Use the existing series fixture and exchange module. After the real
+  creation exchange returns, change one digit of its digest. The original
+  admission must disagree. Require the spent chain and series, pending intent,
+  neither creation record, no next phase and no further dispatch. Remove the
+  admission equality check in a private copy and require only the altered case
+  to fail between passes. Preserve the unmodified control.
+- [ ] Repeat the ordered gates and omission checks on the joined candidate,
+  assess the final base and inspect hosted results before closing EP-I4. No
+  engine or service operation follows from a packet test.
