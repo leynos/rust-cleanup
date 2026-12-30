@@ -444,3 +444,24 @@ observe changes reversed between checks.
 - [ ] Check the inventory, snapshots, CodeScene and all gates. Keep the prior
   receipts and stop if a positive control cannot reclaim or an omission is
   missed. This cannot establish native or installed service acceptance.
+
+### M3 controls
+
+At 1c1ed92c the two focused modules passed 26 tests including the new
+properties in the working tree. Omitting the final root check admitted stale
+observations. Omitting only the held name comparison recorded removal of the
+redirected holding. Both faults failed between passing runs. The diff adds 104
+test lines and removes two. This base has no verification-inventory file. The
+developers' guide records both properties. When joining into the combined
+branch add both rows to its existing inventory and check collection.
+
+Review 8218438988 requests actual visits. Compare the ordered root calls with
+the selected names and exclude the pre-walk failure. The initial lint gate
+reported a repeated type import block. Use the session temporary-path factory
+for a fresh directory per lease example. This preserves the original imports
+and avoids expanding the duplication exceptions.
+
+The second duplication check matched unchanged type imports with a production
+module. Keep both properties in test_root_substitution and reuse the existing
+late-scope fixtures. This leaves the other module unchanged and excludes no
+matches from future checks.

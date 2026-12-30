@@ -1570,3 +1570,13 @@ Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
 once before the sweep. The CLI sets CleanupRun.roots_selected so the names
 accepted before invocation locking remain authoritative. This flag only
 transfers selection context and grants no removal permission.
+
+### Generated redirection checks
+
+Run both generated histories in `tests/test_root_substitution.py` with the
+named examples in `tests/test_late_scope.py`. The first changes a selected
+parent before, at the end of, or after its walk. Only unchanged roots
+contribute candidates. The latter reuses the real exclusive lease and the
+stopped-removal fixture. Every move must preserve the contents and every
+restoration must allow another attempt. The final stable sweep must reclaim the
+original. These histories do not model a change reversed between checks.

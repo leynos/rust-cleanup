@@ -2,16 +2,22 @@
 
 import dataclasses
 import itertools
+import tempfile
 import typing as typ
 from pathlib import Path
 from unittest import mock
 
 import pytest
 from conftest import InactiveBuilds, make_target, synthetic_identity
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
+from removal_support import contents
+from test_late_scope import _arrange, _assert_removed, _during_lease
 from test_root_coverage import _record
 
 from rust_cleanup import cli, discovery, sweep, sweep_discovery
 from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
 
 if typ.TYPE_CHECKING:
@@ -201,3 +207,103 @@ def test_later_walk_cannot_redirect_a_completed_root(
     assert target not in result.targets, result
     assert target not in result.base_accepted, result
     assert not result.complete, result
+
+
+@settings(max_examples=16, deadline=None)
+@example(count=3, position=0, moment="later")
+@given(
+    count=st.integers(2, 5),
+    position=st.integers(0, 4),
+    moment=st.sampled_from(("before", "end", "later")),
+)
+def test_changed_root_loses_its_observations(
+    count: int, position: int, moment: str
+) -> None:
+    """A change at a generated walk boundary cannot widen the selected scope."""
+    with tempfile.TemporaryDirectory() as directory:
+        home = Path(directory)
+        roots = [home / f"p{i}" / "projects" for i in range(count)]
+        targets = {root: make_target(root, "old", 1) for root in roots}
+        outside = make_target(home / "projects", "outside", 1)
+        changed = roots[position % (count - int(moment == "later"))]
+        expected = roots.copy()
+
+        def replace_parent() -> None:
+            """Redirect the selected name to another directory in this fixture."""
+            changed.parent.rename(home / "saved")
+            changed.parent.symlink_to(home, target_is_directory=True)
+
+        scan = discovery.scan_target_dirs
+        visits = []
+
+        def observe(
+            root: Path, *_args: object, **_kwargs: object
+        ) -> discovery.DiscoveryScan:
+            """Change the name only at the chosen boundary.
+
+            Returns
+            -------
+            DiscoveryScan
+                The actual private traversal.
+            """
+            visits.append(root)
+            assert root.resolve(strict=True) == root, "widened traversal"
+            if moment == "later" and root == roots[-1]:
+                replace_parent()
+            observed = scan(root)
+            if moment == "end" and root == changed:
+                replace_parent()
+            return observed
+
+        if moment == "before":
+            replace_parent()
+            expected.remove(changed)
+        with mock.patch.object(discovery, "scan_target_dirs", observe):
+            result = sweep_discovery.scan_roots(roots)
+        assert visits == expected, visits
+        assert changed.parent.readlink() == home, "no redirection"
+        assert not result.complete, result
+        assert result.failed_roots == 1, result
+        assert set(result.targets) == set(targets.values()) - {targets[changed]}, result
+        assert (outside / "build.o").exists(), outside
+        changed.parent.unlink()
+        (home / "saved").rename(changed.parent)
+        restored = sweep_discovery.scan_roots(roots)
+        assert restored.complete, restored
+        assert set(restored.targets) == set(targets.values()), restored
+
+
+@settings(max_examples=12, deadline=None)
+@example(kind="holding", changes=["parent", "root"])
+@given(
+    kind=st.sampled_from(("target", "holding")),
+    changes=st.lists(
+        st.sampled_from(("root", "parent", "outside")), min_size=1, max_size=3
+    ),
+)
+def test_each_lease_rechecks_the_restored_name(
+    tmp_path_factory: pytest.TempPathFactory, kind: str, changes: list[str]
+) -> None:
+    """Preserve the original contents through every move until a stable sweep."""
+    with pytest.MonkeyPatch.context() as setup:
+        root = tmp_path_factory.mktemp("lease-history")
+        initial = _arrange(root, setup, kind, "parent")
+        registry = LeaseRegistry(root / "registry")
+        original = contents(initial.observed)
+        assert original, "empty fixture"
+        for change in changes:
+            source = initial.roots[0] if change == "root" else initial.target.parent
+            parent = root if change == "outside" else initial.roots[1]
+            move = dataclasses.replace(
+                initial, source=source, destination=parent / "moved"
+            )
+            with pytest.MonkeyPatch.context() as patch:
+                _during_lease(patch, registry, move)
+                result = move.sweep(registry)
+            assert move.moved, change
+            assert result.deleted == 0, result
+            assert not result.leftovers.removed, result
+            actual = move.destination / move.observed.relative_to(source)
+            assert contents(actual) == original, change
+            move.restore()
+        _assert_removed(initial, initial.sweep(registry))
