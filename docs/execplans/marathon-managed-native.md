@@ -7,7 +7,8 @@ and publication disabled. Physical account and service acceptance requires an
 independently verified private Podman container and retirement of the original
 process and scope. That successor work remains open.
 
-The current predecessor is #144 at `6381decda2742dc64485461e97c78e93dd499979`.
+The EP-J4 predecessor is #144 at `a0a26c1537b8e2773f51f790f94a21f56c9c6fe5`. It
+supersedes the earlier parent `6381decda2742dc64485461e97c78e93dd499979`.
 Prerequisite #137 at `23fc046352721a39e98ea5eeb6ae0cff50ee29cf` supplies
 runtime tree `07094e501be1c5ca837c765c8a7590ccde274c22`. The earlier pair
 `ab4b1c6a390bf8a90544476252335eb63cc439a5` and
@@ -1638,7 +1639,7 @@ implementation, adapter, account, manager, service or engine invocation.
   allocation once. Preserve the original deactivation ceiling. Rehearse the
   four command cases under the project and alternate interpreter. Reject a
   change to the interpreter guard or absence of a refusal.
-- [ ] Repeat the installed lane tests, CodeScene, seven ordered gates, hosted
+- [x] Repeat the installed lane tests, CodeScene, seven ordered gates, hosted
   coverage and independent packet verification. Check the exact workflow,
   parents, stage, pins, native commands and teardown. Retain both earlier
   failures and refuse promotion if any check is incomplete. PR149 must
@@ -1653,3 +1654,20 @@ failed all four imports. The focused suite passed 167 tests and two snapshots.
 Changing the active prefix expectation failed one of four cases and changing
 the retired diagnostic failed two. Restoring each literal returned all four to
 green. Command traps remained active throughout.
+
+### EP-J4 verified subjects
+
+At f0c99d95ed2409cf867c7559ce579b0aa71fc1ff over a0a26c15, CodeScene reported
+no issue. The seven gates passed with 4,675 tests, 786 skips and 13 snapshots.
+CI 52738419189, Act 52738419219, both witnesses 52738419195 and 52738419220 and
+installed recovery 52738419345 passed. Independent packet verification covered
+808 committed inputs, 17 native cases, seven controls and 160 Cargo commands.
+The installed job took 107 seconds on ext4 with coalesced access times. The
+wheel SHA-256 was
+`d93da6dd4de986d85402074529723dcae18b62b89caf54b608e18427be1b74ad`.
+
+Review 8219261420 reported an outstanding PR149 conflict. The published
+successor 153e4c017bf6d0889f1ec125f6abc07cbb78feb2 now contains f0c99d95. Its
+seven gates passed with 16 snapshots, and its hosted CI, Act and installed run
+52741832840 passed separately. The latter covered 810 inputs. Neither packet
+exercises managed admission. Physical M1a, M1b and M2 remain open.
