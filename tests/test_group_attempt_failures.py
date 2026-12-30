@@ -185,11 +185,9 @@ def _run(
     return Ran(target, before, records, answer)
 
 
-def _says_what_went(ran: Ran, layout: GroupLayout, gone: int) -> None:
-    """Check that one record names the first ``gone`` names, and the disk agrees."""
+def _says_what_went(ran: Ran, layout: GroupLayout, confirmed: int, gone: int) -> None:
+    """Check the confirmed prefix independently of the actual disk prefix."""
     (record,) = ran.records
-    state = GroupState.FAILED if gone else GroupState.PRESERVED
-    assert record.state is state, "state"
     group = record.group
     assert (group.target, group.profile, group.layout, group.hash) == (
         ran.target,
@@ -197,10 +195,10 @@ def _says_what_went(ran: Ran, layout: GroupLayout, gone: int) -> None:
         layout,
         planning.HASH,
     ), group
-    removed = [PurePosixPath(name) for name in ORDER[layout][:gone]]
+    removed = [PurePosixPath(name) for name in ORDER[layout][:confirmed]]
     assert list(record.completed_members) == removed, "members"
     missing = set(ORDER[layout][:gone])
-    assert missing <= ran.before.keys(), missing
+    assert set(ORDER[layout]) <= ran.before.keys(), "incomplete fixture"
     expected = {k: v for k, v in ran.before.items() if k not in missing}
     assert _everything(ran.target) == expected, "changed surviving tree"
 
@@ -223,7 +221,10 @@ def test_an_error_at_any_step_stops_there(
     # A refusal that took nothing is the group's own; after that, the profile's.
     stops = Stops.PROFILE if step else Stops.NOTHING
     assert ran.answer == (Reason.REMOVAL_FAILED, stops), "not stopped"
-    _says_what_went(ran, layout, step)
+    state = GroupState.FAILED if step else GroupState.PRESERVED
+    _says_what_went(ran, layout, step, step)
+    assert ran.records[0].state is state, "refusal state"
+    assert ran.records[0].reason is Reason.REMOVAL_FAILED, "recorded reason"
     later = _expected_later(layout, step, beside=beside)
     assert _later(ran.target) == later, "later sweep"
 
@@ -237,16 +238,17 @@ def test_an_error_at_any_step_stops_there(
         for layout, step in EVERY_STEP
     ],
 )
-def test_an_interrupt_at_any_step_is_recorded_as_the_disk_is(
+def test_an_interrupt_confirms_only_calls_before_the_interrupted_one(
     operation: tuple[GroupLayout, int], *, after: bool, beside: bool, tmp_path: Path
 ) -> None:
-    """A name counts only when it is gone, whichever side of the call it lands."""
+    """The last syscall may have acted even though its result was never confirmed."""
     layout, step = operation
     ran = _run(tmp_path, layout, (step, KeyboardInterrupt(), after), beside=beside)
 
     gone = step + after
     assert ran.answer is None, "the interrupt was swallowed"
-    _says_what_went(ran, layout, gone)
+    _says_what_went(ran, layout, step, gone)
+    assert ran.records[0].state is GroupState.FAILED, "interrupted state"
     assert ran.records[0].reason is Reason.CANCELLED, "reason"
     assert _later(ran.target) == _expected_later(layout, gone, beside=beside), (
         "later sweep"

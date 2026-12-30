@@ -830,8 +830,9 @@ the new `close_all` property and now lists 90 generated functions. A returned
 refusal cannot count the provisional name. On an operating system error,
 `_take` pops that name before the remover returns a reason. Removing the pop
 made all 36 error cases in `test_an_error_at_any_step_stops_there` fail, either
-on the stop scope or on the recorded names. Interrupts instead use the anchored
-absence check.
+on the stop scope or on the recorded names. The later PR126 repair drops the
+uncertain tail after interruption. Count confirmed names separately from the
+exact disk changes at the injected syscall boundary.
 
 2026-12-27: the third layer replayed: the verification inventory lists the
 survival property.

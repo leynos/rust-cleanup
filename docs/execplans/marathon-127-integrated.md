@@ -22,9 +22,9 @@ append/pop and release histories belong to PR126.
 
 ## Milestones and acceptance
 
-- [ ] EP-F1. Challenge this plan and reconcile the existing histories,
+- [x] EP-F1. Challenge this plan and reconcile the existing histories,
   generated cases and original tolerances. Record the exact qualified base.
-- [ ] EP-F2. Integrate once and demonstrate the old exact-record assertions
+- [x] EP-F2. Integrate once and demonstrate the old exact-record assertions
   fail for the first pre-call interruption and post-call cases. In the existing
   failure suite separate expected state, confirmed prefix and actual disk
   prefix. Retain the exact surviving tree and independent later scan, original
@@ -85,3 +85,26 @@ local gates plus CI 52639094417, Act 52639094373, mount 52639094453 and Cargo
 52639095195. The combined source before repair failed 40 of 117 failure and
 survival tests in an isolated copy. Formal review and fresh required checks
 remain separate.
+
+## EP-F2 source and EP-F3 local evidence
+
+Forward merge 70af48a3 reproduced 40 failures and 77 passes. With separate
+prefixes the focused failure, survival, differential, interruption and
+inventory checks passed 235 tests. The inventory gate confirms 90 generated
+functions. The positive survival case checks the full owned set before removal,
+completed state, exact recorded membership and the surviving tree. This layer
+now has 590 net test lines, within 624.
+
+Private histories127-8u7j8b7s and histories127-_n5cigu4 receipts cover three
+cycles each with passing controls before and after. Counting a refused name and
+reporting completion on refusal each failed 36 rows. Fingerprint-first order
+failed 32. Directed rows caught an overcount, preserved first interrupt, wrong
+disk prefix, wrong later scan, changed neighbour, lost alias, lost target
+marker, missing completed members, lost lock, shared directory and unknown
+member. The survival faults perturb owned synthetic fixtures only. These
+controls supplement the earlier guard and process controls. They do not rerun
+every predecessor fault or prove arbitrary interleavings.
+
+The seven local gates passed with 3345 tests passing, 757 skips and six
+snapshots. Audit excluded the unpublished project. CodeScene found no new
+staged issues. Hosted runs and source review remain pending at this checkpoint.
