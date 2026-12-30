@@ -296,3 +296,31 @@ def test_spent_history(running: tuple[str, Crew]) -> None:
     with pytest.raises(ValueError, match="generations exhausted"):
         trial.advance("inputs", crew.start)
     assert not crew.started, "started despite exhausted history"
+
+
+@pytest.mark.parametrize("condition", ["inputs", "inspection"])
+def test_refused_start_stays_pending(running: tuple[str, Crew]) -> None:
+    """Neither a phase nor final inspection starts after admission refusal."""
+    name, crew = running
+    trial = crew.trial
+    chain = trial.chain
+    if name == "inspection":
+        for step in phases._PHASES:
+            trial.advance(step, crew.start)
+    before = list(crew.started)
+    files = {path: path.read_bytes() for path in chain.root.iterdir()}
+    with (
+        mock.patch.object(limits, "capacity", side_effect=ValueError("shortfall")),
+        pytest.raises(ValueError, match="shortfall"),
+    ):
+        trial.advance(name, crew.start)
+    with pytest.raises(ValueError, match="spent pilot series"):
+        trial.advance(name, crew.start)
+    assert crew.started == before, "started after admission refusal"
+    assert chain.spent, "revived a refused dispatch"
+    assert trial.spent, "revived a refused series"
+    assert chain.current_worker is None, "retained an invalid admission"
+    assert chain.held.pending() == (chain.attempt,), "lost pending intent"
+    assert {path: path.read_bytes() for path in chain.root.iterdir()} == files, (
+        "refusal changed durable receipts"
+    )

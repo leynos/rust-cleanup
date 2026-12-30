@@ -155,6 +155,7 @@ class Series:
             """
             evidence = self.expected
             operation = worker.Admission(self.case, chain, evidence.source, name)
+            operation.begin()
             pilot, channel = start(name)
             with channel:
                 original = self._retain(name, pilot)
@@ -189,6 +190,7 @@ class Series:
             operation = worker.Admission(
                 self.case, chain, self.expected.source, "inspection"
             )
+            operation.begin()
             pilot, channel = start("inspection")
             with channel:
                 original = self._retain("inspection", pilot)

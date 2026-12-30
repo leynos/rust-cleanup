@@ -294,3 +294,16 @@ sequence and proof assessment. No physical engine was invoked.
   retry. Check the positive connected exchange with the revised registration
   command. Use the same bounded inspection protocol and the existing series
   fixture. Do not expose a native route.
+
+### EP-I6 integration receipt
+
+- [x] Join fa5f9eba. Keep the independent release echo and the persistent
+  registration refusal. The inventory now contains 128 generated functions.
+  Refusal before either worker start failed both controls before the change.
+  Updating only ordinary dispatch left inspection failing. Both pass after
+  moving explicit admission ahead of both starts. Pending state survives
+  capacity restoration and neither refused worker starts.
+- [x] All 305 focused cases passed, including inventory discovery. Replay
+  detected each of the seven EP-I5 faults between passing runs with exact
+  restoration. The net test change against fa5f9eba is 1431 lines. EP-I4 still
+  requires ordered gates, hosted evidence and review. No engine ran.

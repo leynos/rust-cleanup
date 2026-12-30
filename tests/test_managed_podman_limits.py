@@ -1,21 +1,25 @@
 """Discriminate controller headroom from a worker's effective resource caps."""
 
+import contextlib
 import functools
 import os
 import shutil
+import tempfile
 import typing as typ
+from pathlib import Path
 from unittest import mock
 
 import managed_podman_limits as limits
 import managed_podman_worker as worker
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 from managed_capability_budget import GIB
 from test_managed_capability_budget import hierarchy as hierarchy
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     import socket
-    from pathlib import Path
 
 
 @pytest.fixture
@@ -189,3 +193,112 @@ def _pollable(facts: dict) -> cabc.Callable[..., tuple[int, dict]]:
         return descriptor, facts.copy()
 
     return acquire
+
+
+type Ancestor = tuple[int, int | None, int, int, int]
+_FLOOR: Ancestor = (10, 0, 0, 0, 0)
+_OFFSET = st.integers(-1, 2)
+_ANCESTOR = st.tuples(
+    st.integers(0, 65535),
+    st.none() | _OFFSET,
+    st.integers(0, 4 * GIB),
+    _OFFSET,
+    _OFFSET,
+)
+
+
+def _populate(group: Path, entry: Ancestor) -> None:
+    """Place independent offsets around the three inclusive ancestor floors."""
+    tasks, spare, used, memory, cpu = entry
+    group.mkdir(mode=0o700)
+    for name, value in {
+        "pids.current": tasks,
+        "pids.max": "max" if spare is None else tasks + 384 + spare,
+        "memory.current": used,
+        "memory.max": used + 2 * GIB + memory,
+        "cpu.max": f"{200000 + cpu} 100000",
+    }.items():
+        (group / name).write_text(str(value))
+
+
+def _expect_capacity(reason: str) -> contextlib.AbstractContextManager:
+    """Select the specific required refusal, or permit only successful return.
+
+    Returns
+    -------
+    AbstractContextManager
+        An empty reason requires successful admission.
+    """
+    return (
+        pytest.raises(ValueError, match=reason) if reason else contextlib.nullcontext()
+    )
+
+
+@given(st.lists(_ANCESTOR, min_size=1, max_size=4))
+@example([(0, -1, 1, 0, 0), (1, None, 0, 0, 0)])
+@example([(10, 0, 0, 0, 0)])
+@example([_FLOOR] * 4)
+@example([(10, -1, 0, 0, 0)] + [_FLOOR] * 3)
+@example([_FLOOR, (10, -1, 0, 0, 0), _FLOOR, _FLOOR])
+@example([(10, 0, 0, -1, 0)] + [_FLOOR] * 3)
+@example([_FLOOR, (10, 0, 0, -1, 0), _FLOOR, _FLOOR])
+@example([(10, 0, 0, 0, -1)] + [_FLOOR] * 3)
+@example([_FLOOR, (10, 0, 0, 0, -1), _FLOOR, _FLOOR])
+def test_ancestor_floors(entries: list[Ancestor]) -> None:
+    """Admission depends on every ancestor, independent of hierarchy order."""
+    pid = any(e[1] == -1 for e in entries)
+    memory = any(e[3] < 0 for e in entries)
+    cpu = any(e[4] < 0 for e in entries)
+    # Controller resource checks precede PID checks. Worker checks run in reverse.
+    controller = (
+        "two GiB" if memory else "two available" if cpu else "PID" if pid else ""
+    )
+    worker_error = (
+        "PID" if pid else "worker CPU" if cpu else "worker memory" if memory else ""
+    )
+    for order in (entries, entries[::-1]):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(os, "sched_getaffinity", return_value={0, 1}),
+            mock.patch.object(
+                shutil,
+                "disk_usage",
+                return_value=shutil._ntuple_diskusage(20 * GIB, 0, 20 * GIB),
+            ),
+        ):
+            root = Path(directory).resolve()
+            (root / "cgroup.controllers").write_text("cpu memory pids")
+            (root / "self").mkdir()
+            (root / "self/mountinfo").write_text(
+                f"1 0 0:1 / {root} rw - cgroup2 none rw\n"
+            )
+            (root / "meminfo").write_text("MemAvailable: 4194304 kB\n")
+            group = root
+            for entry in order:
+                group /= "next"
+                _populate(group, entry)
+            (root / "self/cgroup").write_text(f"0::/{group.relative_to(root)}\n")
+            (group / "unit").mkdir()
+            with _expect_capacity(controller):
+                limits.capacity(root, (), proc=root, root=root)
+            with _expect_capacity(worker_error):
+                limits.worker_capacity(group / "unit", 1, root=root)
+
+
+@given(st.integers(1, 1000000), st.tuples(_OFFSET, _OFFSET, st.integers(0, 1), _OFFSET))
+@example(100000, (0, 0, 0, 0))
+def test_exact_caps(period: int, offsets: tuple[int, int, int, int]) -> None:
+    """Neither stricter nor looser limits match the intended worker."""
+    cpu, memory, swap, tasks = offsets
+    with tempfile.TemporaryDirectory() as directory:
+        group = Path(directory)
+        expected = {
+            "cpu.max": f"{2 * period + cpu} {period}",
+            "memory.max": str(GIB + memory),
+            "memory.swap.max": str(swap),
+            "pids.max": str(256 + tasks),
+        }
+        for name, value in expected.items():
+            (group / name).write_text(value)
+        with _expect_capacity("wrong pilot" if any(offsets) else ""):
+            assert limits.effective(group) == expected, expected

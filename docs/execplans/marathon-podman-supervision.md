@@ -295,3 +295,88 @@ closes the directory before returning, including when opening the events file
 fails. Both controls then passed. They exercise the real descriptor operations
 with a fixture-local directory and synthetic population. Native service
 acceptance remains open.
+
+## Hosted handover and review 8213182636
+
+EP-S9 at `09f170646aed967fb862ccbdb1ac75b59133d7ea` passed all seven checks
+with 4577 passes, 810 skips and sixteen snapshots. CodeScene checked both
+eligible files without findings. CI 52699751849, Act 52699752370 and installed
+recovery 52699751854 passed. The latter exercises the cleaner. It cannot
+qualify a supervised engine. The descendant inspection plan checks report
+correspondence separately. The saved architecture and property checks require
+further work before closing EP-S3.
+
+- [x] EP-S10. Generate finite ancestor chains with independent current and
+  maximum PID counts including unlimited entries. Admission requires room for
+  384 additional tasks at every finite ancestor. Thus permuting ancestors
+  preserves admission and an unlimited child cannot hide a constrained parent.
+  For effective limits vary the positive period and require precisely twice
+  that quota, one GiB, no swap and 256 tasks. Compare against independent
+  generated offsets. Reuse the limit tests and update the verification
+  inventory. Plant strict equality and missing ancestor faults in private
+  copies. Restore each and require the original examples to pass.
+- [ ] EP-S11. Separate registration and polling commands from observations.
+  Preserve repeated original-handle checks, sticky loss, per-slot cleanup and
+  polling order. Removing the registration test from a decision permits a
+  substituted slot. Require the existing real replacement controls to pass.
+  Keep this refactor separate from EP-S10. Repeat EP-S3 gates and assessment
+  and carry the tested worker to PR151.
+
+Allow 120 further net lines in existing test modules for these review repairs.
+The unchanged system boundary excludes live managers, accounts and engines.
+
+## Refused admission and recovery review 8213510672
+
+The first capacity check can raise after the chain has retained its dispatch
+object. A callback that recovered capacity and verified that object succeeded
+in the private negative control. The expected refusal did not occur. A check
+that merely rejects an unobserved digest after the callback cannot exclude this
+path.
+
+- [x] EP-S12 before EP-S11. Make construction inert and spend the phase
+  explicitly before validation. Verify the original inputs before binding the
+  current worker. A failed check leaves no way to create or verify an admission
+  for that dispatch. A callback catching the refusal and returning a valid
+  digest must still leave the operation spent, the intent pending and the
+  receipt directory empty. Try the same object and another new one after
+  restoring capacity. Retain the positive connected-worker controls. Move
+  descendant call sites to the explicit command when carrying this change.
+- [ ] Exercise a first registration loss during verification, then restore
+  the slot before attempting release over the still-connected channel. Observe
+  permanent refusal before delivery. Preserve release, cancellation, retirement
+  and cleanup controls for all three slots. A query that polled first could
+  touch a replacement. Make the registration command explicit before each poll.
+  Keep real kernel and socket observations.
+- [x] Supplement EP-S10 with a single shortfall at each ancestor position
+  and otherwise exact floors. Exercise each resource independently. Keep
+  unknown capacity and actual native admission outside this generated domain.
+
+Allow a further 100 net lines in existing modules for the new refusal and
+restoration controls. Keep the 400-line limit. Review the resulting diff, run
+the focused managed Podman tests and repeat the EP-S3 gates. The architectural
+change stays within the private harness. No new transport, live service or
+engine access follows from it.
+
+### Capacity and recovery results
+
+At 974890f6 the 204 managed Podman tests passed. All seven checks passed with
+4579 passes, 810 skips and sixteen snapshots. Requiring more than 384 spare
+tasks rejected the exact threshold. Checking only the first ancestor missed the
+constrained parent. Both controls passed before and after each fault.
+
+The refused-admission regression accepted the retained worker after capacity
+returned on that revision. At af4e2b9c, explicit admission first spends the
+dispatch, then validates and only then records the current operation. Both the
+retained and new request fail after the refusal. This revision adds exact
+control and single-shortfall examples for every position through reversal. All
+seven checks passed with 4580 passes, 810 skips and sixteen snapshots.
+
+The verification controls first passed all fifteen handle cases on the prior
+polling path. Separate registration refresh from the poll and retain the first
+lost registration through cleanup. All fifteen passed again. In a private
+export restoring premature admission binding allowed the refused request to
+verify. Removing the loss latch let each of three workers receive a release
+after the controller had observed loss and restored the original slot. The four
+selected tests passed before and after both changes with exact source
+restoration. This observation uses synthetic service facts and real connected
+children. It establishes no native retirement.

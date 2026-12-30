@@ -135,6 +135,7 @@ def test_live_report(
                 A report failed verification outside the swallowed-error control.
             """
             operation = worker.Admission(case, chain, intent["source"], "inputs")
+            operation.begin()
             ticket = _ticket(operation, condition)
             facts = _REPORTS["inputs"]
             previous = "0" * 64 if condition == "previous" else chain.digest

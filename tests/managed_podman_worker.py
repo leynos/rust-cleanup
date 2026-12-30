@@ -159,14 +159,23 @@ class Admission:
         require(not self.observed.cancelled, "cancelled pilot worker")
         self.verify()
 
-    def __post_init__(self) -> None:
-        """Spend the only creation opportunity before requesting a worker."""
+    def begin(self) -> None:
+        """Consume the dispatch before checking capacity or starting a worker.
+
+        An initial refusal leaves the phase spent and no current admission.
+        Restoring a resource later cannot revive that dispatch.
+        """
         require(self.chain.dispatching == self.phase, "outside worker dispatch")
         self.chain.dispatching = None
+        self._validate()
         self.chain.current_worker = self
-        self.verify()
 
     def verify(self) -> None:
+        """Recheck only a successfully admitted operation before release."""
+        require(self.chain.current_worker is self, "expired worker dispatch")
+        self._validate()
+
+    def _validate(self) -> None:
         """Recheck journal, source, capacity and the current case authority.
 
         Raises
@@ -174,7 +183,6 @@ class Admission:
         TypeError
             The case lacks a live coordinating grant.
         """
-        require(self.chain.current_worker is self, "expired worker dispatch")
         owner = self.case.owner
         if not isinstance(owner, inventory._Coordinator):
             message = "unbound pilot coordinator"
@@ -248,49 +256,53 @@ class Worker:
         self._original = self.boundaries
         self.applied = limits.effective(Path(original["path"]))
 
-    def _matches(self, descriptor: int) -> bool:
-        """Check a registration without adopting any replacement.
+    def _refresh_registration(self, descriptor: int) -> None:
+        """Refresh only a retained slot, permanently recording any loss.
 
-        Returns
-        -------
-        bool
-            Whether this slot still denotes its original open description.
+        Raises
+        ------
+        ValueError
+            The descriptor no longer names the registered open description.
         """
         try:
             self._poller.modify(descriptor, select.EPOLLIN)
-        except OSError, ValueError:
+        except (OSError, ValueError) as error:
             self._lost = True
-            return False
-        return True
+            message = "lost pilot handle"
+            raise ValueError(message) from error
 
     def _close(self, descriptor: int) -> None:
-        """Leave an uncertain slot untouched, even during error unwinding."""
-        if self._matches(descriptor):
-            os.close(descriptor)
+        """Release each surviving original even if a different slot was lost."""
+        try:
+            self._refresh_registration(descriptor)
+        except ValueError:
+            return
+        os.close(descriptor)
 
     def _check_handles(self) -> None:
         """Latch any observed loss, including reordered or omitted slots."""
         current = [self.pidfd, *(fd for fd, _ in self.boundaries)]
         if current != self._handles or self.boundaries is not self._original:
             self._lost = True
-        require(
-            not self._lost and all(map(self._matches, current)), "lost pilot handle"
-        )
+        require(not self._lost, "lost pilot handle")
+        for descriptor in current:
+            self._refresh_registration(descriptor)
 
-    def _exited(self) -> bool:
-        """Poll only the retained process after confirming all registrations.
+    def _refresh_and_poll(self) -> bool:
+        """Latch registration loss before polling the original worker.
 
         Returns
         -------
         bool
-            Whether the original process has exited.
+            Whether the worker has exited. A lost registration raises before
+            the poll and permanently disqualifies this worker.
         """
         self._check_handles()
         return fixture._poll(self.pidfd)
 
     def verify(self) -> None:
         """Check current unit, live process and actual controls against originals."""
-        require(not self._exited(), "pilot worker already exited")
+        require(not self._refresh_and_poll(), "pilot worker already exited")
         values = fixture.properties(self.snapshot())
         require(values == self.process["unit"], "different pilot invocation")
         with contextlib.ExitStack() as temporary:
@@ -312,7 +324,7 @@ class Worker:
                 limits.effective(Path(scope["path"])) == self.applied,
                 "changed worker limits",
             )
-        require(not self._exited(), "pilot worker already exited")
+        require(not self._refresh_and_poll(), "pilot worker already exited")
         require(not self.cancelled, "cancelled pilot worker")
 
     def release(self, channel: socket.socket, operation: Admission) -> bytes:
@@ -352,15 +364,12 @@ class Worker:
     def cancel(self) -> None:
         """Request cancellation only through this worker's retained pidfd."""
         self.cancelled = True
-        if not self._exited():
+        if not self._refresh_and_poll():
             self._check_handles()
             signal.pidfd_send_signal(self.pidfd, signal.SIGTERM)
 
     def retired(self) -> None:
         """Require positive exit and every original boundary empty, even on error."""
-        require(
-            self._exited(),
-            "worker retirement unknown",
-        )
+        require(self._refresh_and_poll(), "worker retirement unknown")
         fixture._empty(list(self.boundaries))
         self._check_handles()

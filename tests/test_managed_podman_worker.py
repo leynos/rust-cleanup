@@ -97,8 +97,9 @@ def test_admission_spent(
                 The simulated start reply was lost.
             """
             admissions.append(worker.Admission(case, chain, intent["source"], phase))
+            admissions[-1].begin()
             with pytest.raises(ValueError, match="outside worker dispatch"):
-                worker.Admission(case, chain, intent["source"], phase)
+                worker.Admission(case, chain, intent["source"], phase).begin()
             raise TimeoutError
 
         with pytest.raises(TimeoutError):
@@ -321,6 +322,7 @@ def test_handover(
             if condition == "digest":
                 return _OBSERVATION
             operation = worker.Admission(case, chain, intent["source"], "inputs")
+            operation.begin()
             if condition == "lost":
                 return _OBSERVATION
             ticket = _ticket(operation, condition)
@@ -373,10 +375,10 @@ def test_swallowed_admission(
                 An unearned synthetic result.
             """
             with pytest.raises(ValueError, match="different pilot source"):
-                worker.Admission(case, chain, "0" * 40, "inputs")
+                worker.Admission(case, chain, "0" * 40, "inputs").begin()
             return _OBSERVATION
 
-        with pytest.raises(ValueError, match="unobserved pilot worker"):
+        with pytest.raises(ValueError, match="missing pilot admission"):
             chain.advance("inputs", swallow)
         assert not list(chain.root.iterdir()), "published after refusal"
         assert chain.held.pending() == (chain.attempt,), "lost pending responsibility"
