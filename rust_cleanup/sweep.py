@@ -228,9 +228,9 @@ class _CleanupSweep:
     def execute(self) -> CleanupOutcome:
         """Discover all candidates and process each backing filesystem.
 
-        An incomplete scan ends the sweep before anything is deleted or
-        persisted: a target list the sweep cannot trust must not drive
-        destructive or durable steps.
+        An incomplete scan prevents reclamation and mode saving. Mount
+        omission receipts can already have been recorded. They describe
+        excluded paths and grant no authority to reclaim them.
 
         Returns
         -------

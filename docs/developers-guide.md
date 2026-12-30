@@ -601,7 +601,9 @@ The destructive path already follows this rule. `sweep_discovery.scan_roots`
 aggregates per-root scans, `sweep_telemetry.scan_every_root` reports the
 outcome and failure count on the discovery telemetry event, and
 `sweep_telemetry.abandon_sweep` returns an unresolved outcome for an incomplete
-scan before anything is deleted or persisted. Keep the abandonment test in
+scan before reclamation or a mode save. Mount omission receipts can already
+have been written under the retention policy in design section 12.4. These
+receipts grant no deletion authority. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
 
