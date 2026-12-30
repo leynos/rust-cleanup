@@ -106,3 +106,14 @@ installation remains the independent positive control.
   fresh installed qualification on the changed harness, with the existing
   resource and teardown checks. Stop that lane on insufficient capacity. No
   runtime change, service operation or publication is involved.
+
+Review 8215931560 requires literal UTF-8 and LF bytes, one line for a direct
+header or three for the supported shell header, and exactly one final LF. Check
+both entry points with harmless insertions before the import and after the
+exit. Preserve all foreign header controls. Retain a real UV comparison
+independent of the synthetic fixture. The four required pins include
+RUST_CLEANUP_INSTALLED_RUNTIME, exactly forty lower-case hexadecimal digits
+equal to the committed package tree. Check absence individually and alone,
+malformed values and wrong trees before probing. Retain the expectation on the
+candidate for later verification. PR144 must replace inherited values and check
+the child. Retire only confirmed owned trees.
