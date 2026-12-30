@@ -1,4 +1,15 @@
-"""Bind the debug effect fixtures to the original locks through release."""
+"""Keep debug removal observations tied to the original fixture locks.
+
+The audit_effect_probe and test_reclamation_effects fixtures use guarded_effect
+so that neither a successful unlink nor a cancellation can hide a changed
+lock. A new lock with the same name could otherwise appear correctly released.
+
+_claim requires an acquired lease from rust_cleanup.lease_registry with the
+status defined by rust_cleanup.reclaim. _identities pairs descriptor identities
+with the profile names from profile_guard_support. Its state probes check
+exclusive custody immediately before group_removal takes each member and free
+profile locks after unwinding, while a fresh outer claim checks reacquisition.
+"""
 
 import contextlib
 import os
