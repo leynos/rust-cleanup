@@ -443,7 +443,12 @@ Tests script the ports instead of patching module attributes.
   supplies the port above them. The tests in `tests/attempt_world.py` script
   that port. Adapter tests inject faults at the system calls and their thin
   wrappers by patching `os` and `fcntl`, and supply a mount table by path.
-
+  `fcntl`. An optional `mount_source` callable supplies fresh mountinfo bytes
+  per guard acquisition; the default reads the live kernel table. This adapter
+  evidence seam is not a user option. The pure `profile_guard_mounts` decision
+  reuses the shared parser and unchanged accepted-type policy, including
+  duplicate accepted matching entries. It belongs only to profile locking; the
+  stricter atime policy remains separate.
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
@@ -719,7 +724,10 @@ together (`unit_batched`), and records what the run's budget keeps (`planned`).
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
 `unknown` with the reason to keep. No command calls it yet. It is not proof of
 safety: design §11.6 says when Cargo holds no lock, and what else the guard
-cannot see.
+cannot see. Its `current()` maps `FileNotFoundError` and `NotADirectoryError`
+from either the path walk or the post-listing lock stat to false; permission
+failures and other read errors remain errors. A missing original path cannot
+establish a current identity.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for
@@ -737,9 +745,13 @@ checks no owner or permission: a private per-user directory stays with
 `private_directory.open_private_directory`. The single-level `dir_fd` opens of
 the lease and provenance modules need none of this.
 
-Use `anchored.entry_gone` only to reconcile a removal interrupted after the
-last name was recorded. It owns its descriptor list and closes it before
-returning. Uncertain absence never establishes a completed removal.
+Only `attempt_group` uses the private `_Progress` record. It keeps the member
+list and remembers entry into removal through guard release. On unexpected
+exit, discard the last remaining name. The original parent handles have closed
+and a lookup by name could see a replacement. If a failed operation already
+popped its name, this rule can omit an earlier successful removal. Use the
+failed disposition to trigger a usage reread even when both the confirmed
+member count and affected retained-target count are zero.
 
 `lease_lock.close_all(descriptors)` closes each number once with
 `os.closerange`, ignoring errors, and empties the caller's list, all in one
@@ -1300,3 +1312,80 @@ Keep the comparison of a parsed access-time policy with the live descriptor
 flags private to `atime_mounts._corroborate`. The caller still rejects
 malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
 `classify_sources` for classification so a caller cannot omit those checks.
+
+The guard mount-policy and race suites retain explicit calls to the existing
+`profile_guard_support.make_profile` helper. The exact two-file duplication
+exception covers their import block and that shared helper call, reported
+without unit names. It does not exempt duplicated policy or a new fixture
+implementation; the import-facade follow-up remains applicable.
+
+Cargo witness fixtures use one compiler job and one owned process group per
+Cargo invocation. The fixture-only `cargo_witness_process` helper resets
+SIGCHLD only under the controlled default disposition, observes the exclusive
+child without reaping during lock snapshots, and signals a group only while
+that original child's ID is reserved. An interrupt-reaped child or unavailable
+own-child evidence refuses a late signal. Bounded communication and reaping
+failures, including unexpected errors and interruptions, remain visible with
+the original failure; failing crate trees are retained. No arbitrary descendant
+containment is claimed. Real process controls run in isolated subreaper
+workers, reap their fixed orphan explicitly, and use original pidfds for final
+fixture recovery. They are separate from real Cargo and from
+Buildlimits-managed concurrent acceptance.
+
+The unlocked-build gate in `held_process` retains each session leader until the
+single group stop. Its private reader drains the merged stream while the gate
+is held and retains at most 4096 bytes. Nested clean and build commands reuse
+the crate launch environment, check the existing signal disposition, and refuse
+truncated output. Each owns a separate group. A successful exit and a closed
+pipe cannot establish descendant retirement. The isolated driver checks a
+nested descendant that closes its pipe before teardown.
+
+The waiting-build caller owns teardown from process creation through lock
+release and communication. Its private `cargo_witness_waiting_cases` adapter
+reuses the existing group driver while substituting only launch/observation
+ports. The same driver also exercises the nested command. Its real harmless
+pipe holders must be killed and the leader reaped before the driver's separate
+original-pidfd fallback runs. A missing retirement receipt fails the witness;
+outer worker reaping alone proves no nested retirement. Real Cargo remains a
+separate hosted witness.
+
+The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
+the outer multiprocessing deadline, pipe ownership and direct-child reaping. A
+repository sweep found no equivalent existing helper. This test-only helper
+accepts only the two trusted in-repository worker functions; those targets own
+nested children and their original-handle recovery. It is not a product
+supervisor or an arbitrary-descendant containment claim. Exact duplication
+exceptions cover the process suites' import block and repeated calls to the
+already shared stop helper, not repeated lifecycle implementations.
+
+The exact `bounded_worker`/`cargo_witness_group_cases` duplication exception is
+one syntactically identical close call on different owned types: a process
+handle and an IPC connection. Their lifetimes remain explicit. A shared close
+wrapper would not share a lifecycle contract or improve either guarantee.
+
+### Unsupported fingerprint children during revalidation
+
+A directory can appear directly inside a fingerprint after planning. Relisting
+records that unsupported child without enumerating it, preserving its judged
+access time. Its unknown descendants are omitted from this refused listing; the
+recorded direct child guarantees a unit-kind veto and cannot produce a
+CheckedGroup. Root, digest, last-use and eligibility comparisons retain their
+precedence, so an actual changed plan can report revalidation-changed first.
+Supported groups retain complete manifests. No unseen nested link or marker is
+reported as detected.
+
+The private `relisting_support.fingerprint_child` fixture writes exactly one
+unsupported direct fingerprint-child directory and returns its old atime.
+Relisting and normal removal hand-off tests share this arrangement; their
+independent assertions remain local. No existing fixture provided this exact
+shape. Keep this helper scoped to those refusal tests rather than introducing a
+general filesystem fixture or a product adapter.
+
+The private `_Confinement` fixture in the generated removal property observes
+actual unlink parent descriptor identities and names. It creates same-basename
+unlisted sentinels after the checked listing and compares their identities and
+bytes independently of reported completion. Its outside-target files stay
+inside the disposable fixture root. Intentional intruders touch listed members
+only; directory-move and mount schedules remain directed tests with A3's stated
+limits. This observation helper is scoped to that property and its positive
+regressions; it is not a new product port or a second remover.

@@ -94,6 +94,11 @@ although removing the group frees nothing of it. A later run under disk
 pressure may stop as soon as there is enough space, so the preview is the most
 it could take.
 
+The planned removal feature counts only confirmed paths after an interruption.
+A group can fail with zero confirmed paths and zero affected targets in the
+report even if files disappeared. Check actual disk usage to assess recovery.
+The preview itself does not attempt those removals.
+
 `Targets not examined` appears when some targets' groups could not be assessed,
 with the reason; the other figures leave those targets out. A target on a file
 system whose usage cannot be read is one of them.

@@ -324,8 +324,6 @@ exclude = [".venv", ".uv-cache", ".uv-tools", ".tools", ".git"]
 [tool.skylos.gate]
 strict = true
 
-
-
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
 from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
@@ -386,7 +384,6 @@ markers = [
 
 [tool.uv]
 package = true
-
 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_baseline_record.py", "tests/test_preview_baseline.py"]
@@ -814,3 +811,17 @@ reason = "One call to Path.touch, in unrelated helpers."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_group_removal.py", "tests/test_proc_exit_retry.py"]
 reason = "One call of a parametrized arrangement, in unrelated tests."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_profile_guard_mount_policy.py", "tests/test_profile_guard_races.py"]
+reason = "The new mount-policy suite shares only an import block and calls to the existing make_profile fixture helper with the race suite. Nose reports the one-line calls without unit names, requiring exact file selectors. Runtime decisions and assertions remain distinct; no threshold changes. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/cargo_witness_process.py", "tests/test_proc_exit_processes.py"]
+reason = "These exact files share a standard-library import block for owned-process OS witnesses, with no duplicated lifecycle logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+unit = "tests/test_cargo_witness_teardown.py"
+reason = "Nose reports three unnamed one-line calls to the existing shared stop helper in separate failure-contract tests. The implementation is already shared; assertions and histories differ. This exact file selector reflects the detector's unnamed locations, not a threshold change. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/bounded_worker.py", "tests/cargo_witness_group_cases.py"]
+reason = "Nose matches one unnamed close() call across unrelated owned objects: a multiprocessing process handle and an IPC connection. No lifecycle logic is duplicated, and a generic close wrapper would obscure their distinct owners. Exact file selectors are required for these unnamed locations; no threshold changes."

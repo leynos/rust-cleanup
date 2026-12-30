@@ -40,7 +40,10 @@ batches.
 After this task, a test can show: a group that was rebuilt, used, or moved
 since planning is left whole; a removal that fails part way leaves the
 fingerprint that was not yet reached; and targets, shared directories, lock
-files, unrecognized files, and anything outside the target survive.
+files and unrecognized files survive the tested schedules. Under A3, an
+uncooperating actor may move the original held group directory outside the
+target; operations can still follow that original held directory. This is no
+universal guarantee for arbitrary concurrent moves.
 
 ## Constraints
 
@@ -186,10 +189,11 @@ the whole target. The batch (3.2.1) obeys it.
 | it gives a reason after a removal, `removal-failed` too                            | `failed`    | the profile           |
 | an interrupt, `cancelled`; any other exception, the latter                         | either      | the exception goes on |
 
-*Table 2: An exception out of the remover with nothing removed therefore gives
-`preserved` with `removal-failed`. A busy guard preserves at once; nothing
-waits or retries. A guard's answer is the profile's: a running build is about
-to use these groups, and A3 ends work there.*
+*Table 2: An exception before entering removal preserves the group. From
+remover entry through guard release it yields a failed group, even with no
+confirmed removals. A busy guard preserves at once; nothing waits or retries. A
+guard's answer is the profile's: a running build is about to use these groups,
+and A3 ends work there.*
 
 A remover's `inventory-unavailable` has no row of its own (decided 2026-12-27,
 at the replay). It is judged as any refusal: a group with more directories than
@@ -231,9 +235,15 @@ the attempt is its only reader. When `remove_group` returns, every entry was
 removed. When an exception passes through, every entry but the last was
 removed, and the last may or may not have been (it may not even have been
 attempted, since an interrupt can land between the append and the call): the
-attempt looks for it by handle and records it as removed only if it is gone. So
-no record calls a member removed that is still there. The record is `failed` if
-a confirmed member remains in the list, and `preserved` otherwise.
+remover's parent handles have closed before the caller handles the exception. A
+fresh-path lookup cannot confirm the uncertain entry if its original parent
+moved. The later attempt must retain the confirmed prefix, discard the
+uncertain final name from confirmed members, and report a potentially changed
+failed attempt even when no member is confirmed. Entry into removal marks the
+boundary, including before the first append. After a failed syscall pops a
+name, dropping the remaining tail can undercount an earlier successful removal.
+A zero affected-target count therefore cannot rule out a change. Reread usage
+on failure regardless of that count.
 
 ### Time under the guard
 
@@ -381,9 +391,10 @@ directory; built by its `EP-M2` to `EP-M4`:
 - `group_removal.remove_group(checked, completed)`, giving a
   `PreservationReason` or `None`. It appends each file's and directory's path,
   relative to the target, before removing it, and takes it off again on
-  `OSError`; so an empty list means nothing was removed. `None` means every
-  listed file is gone. It catches `OSError` (`removal-failed`); other
-  exceptions propagate.
+  `OSError`; only on normal return does an empty list rule out removal. `None`
+  means every listed file is gone. Removal-operation errors yield
+  `removal-failed`; failed reads can yield `inventory-unavailable`, while
+  gone/replaced paths yield `revalidation-changed`. Other exceptions propagate.
 - Neither takes a deadline or a cancellation argument.
 - `FileLockProbe` is never called under the guard.
 
@@ -407,7 +418,8 @@ candidate, as `ArtefactGroup` holds none. `AttemptPorts` holds `checks`,
 remover, clock, guard, second listing, running-program check, and classifier
 default to the production ones. The caller must hold the unit's lease and have
 applied the whole-target veto. A `preserved` record has a reason and no
-members; a `failed` one has both (3.1.1's D6).
+members; a `failed` one may have no confirmed members after an uncertain
+attempt.
 
 ## Tolerances (exception triggers)
 
@@ -772,23 +784,23 @@ from the code under test. Every claim that something survives has a planted
 fault that removes it, and every claim that something is refused has a control
 in the same test where it is allowed.
 
-| Invariant       | Claim                                                                                                                                                                                      | Planted fault                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                                                                 | Skip each step 1 to 4, 6 to 9, in turn.                                     |
-| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                                                                 | Compare the digest only.                                                    |
-| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                                                     | Remove in plain path order; continue after an error.                        |
-| `INV-honest`    | The record's state and members match the disk after every failure.                                                                                                                         | Count the failed member; report `completed`.                                |
-| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                                                                 | Remove empty parents up to the target.                                      |
-| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                                                                | Remove a directory that emptied.                                            |
-| `INV-locks`     | Lock files survive with their inodes.                                                                                                                                                      | Add a lock name to the listing.                                             |
-| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                                                           | Remove the unit's directory recursively.                                    |
-| `INV-external`  | Nothing outside the target changes: link targets, uplifted copies, and a parent swapped for a link.                                                                                        | Unlink by path; follow a link when listing.                                 |
-| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                                                           | Take roots by name prefix instead of by hash.                               |
-| `INV-running`   | A directory with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, does not count. The attempt asks of the target. | Do not look; look before the guard; compare by string prefix.               |
-| `INV-unlocked`  | A Cargo alive with unlinked locks, for the host or a triple, gives `active-build` while the detector can place it or it runs a program of the target; both are asked under the guard.      | Look before the guard; skip step 6; skip step 7; ask step 7 of the profile. |
-| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                                                          | Use the invocation's classifier.                                            |
-| `INV-nowait`    | A held lock preserves at once.                                                                                                                                                             | Take the lock without `LOCK_NB`.                                            |
-| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                                                                | Import `group_attempt` inside a function of the sweep.                      |
+| Invariant       | Claim                                                                                                                                                                                          | Planted fault                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `INV-closed`    | Any change of identity, scope, evidence, mount, member, or path before the first unlink leaves every file.                                                                                     | Skip each step 1 to 4, 6 to 9, in turn.                       |
+| `INV-used`      | A moved last use keeps the group, though still old enough.                                                                                                                                     | Compare the digest only.                                      |
+| `INV-last`      | While any output of the group remains, every fingerprint file remains.                                                                                                                         | Remove in plain path order; continue after an error.          |
+| `INV-honest`    | Confirmed members form a completed prefix. An interrupted uncertain tail is discarded and FAILED means may have changed, even with zero confirmed members.                                     | Count the failed member; report `completed`.                  |
+| `INV-target`    | The target and its `CACHEDIR.TAG` survive.                                                                                                                                                     | Remove empty parents up to the target.                        |
+| `INV-shared`    | The profile and `deps`, `build`, `.fingerprint`, and per-unit package directories survive, even when empty.                                                                                    | Remove a directory that emptied.                              |
+| `INV-locks`     | Lock files survive with their inodes.                                                                                                                                                          | Add a lock name to the listing.                               |
+| `INV-unknown`   | A file the plan and listing do not name survives, inside a unit's directory too.                                                                                                               | Remove the unit's directory recursively.                      |
+| `INV-external`  | Unlisted objects survive the tested link/substitution schedules. A3 still permits following the group's original held directory if an uncooperating actor moves it outside the target.         | Unlink by path; follow a link when listing.                   |
+| `INV-others`    | Other groups, recent ones and same-named ones included, survive.                                                                                                                               | Take roots by name prefix instead of by hash.                 |
+| `INV-running`   | A profile with a running executable is kept, after an unlink too; the same program run from outside, or from `debug-old` beside `debug`, keeps nothing.                                        | Do not look; look before the guard; compare by string prefix. |
+| `INV-unlocked`  | The listed visible Cargo/program schedules give `active-build` under the guard; late launches, hidden processes and the documented between-jobs gap remain outside this observation guarantee. | Look before the guard; skip step 6; skip step 7.              |
+| `INV-atime`     | A mount that records no access times when the attempt asks preserves, whatever planning was told.                                                                                              | Use the invocation's classifier.                              |
+| `INV-nowait`    | A held lock preserves at once.                                                                                                                                                                 | Take the lock without `LOCK_NB`.                              |
+| `INV-unreached` | No console entry point reaches the new modules, or 3.1.1's.                                                                                                                                    | Import `group_attempt` inside a function of the sweep.        |
 
 *Table 6: Invariants and the faults that must be caught.*
 
@@ -850,7 +862,7 @@ and recheck both the refusal and interruption paths.
 Revision note, 28 December 2026. Carried the attempt onto the published process
 check and kept the guard tests' system-call fault injection. The remover drops
 the provisional last entry on an operating system error. An interruption can
-leave that entry pending, so the exception path checks it before recording.
+leave that entry pending. The old lookup is superseded by the prefix rule.
 Failure histories and recovery still follow separately.
 
 Revision note, 28 December 2026. A real child disappeared between opening and
@@ -880,3 +892,222 @@ For a negative control, put a private `sleep` alias to `/bin/false` first on
 the test search path. Both old tests failed on the early exit. Both passed with
 the new fixture, including a separate run using Dash in place of the host's
 Bash. The focused attempt modules passed all 88 cases.
+
+### Adopt the currently qualified guard/removal predecessor
+
+The current PR121 head is 4b50457d964533efc51fd50fd9fdce1088d2ca4d, based on
+ad6eda45b24f4dbc266e0c6666dba9d1b0b3dec8. Whole-master assessment 8193014553
+supports its EP-M1–M4 implementation with no remaining confirmed in-scope
+production defect or verification failure. Its independent unlink
+parent/sentinel oracle resolves the earlier confinement evidence gap. All five
+exact hosted workflows pass, including native 52566684810; local seven gates
+pass 2,989 tests, 697 optional skips and six snapshots, with CodeScene clear.
+Native legacy rows pass 121 each; modern 1.100.1 passes 133 with two documented
+skips; 1.94.1 supplies a negative; stable drift was skipped. These are guard
+primitive witnesses, not installed combined-cleaner or concurrent acceptance.
+Formal review and saved pre-merge reconciliation remain separately open.
+
+This stopped source layer at 3cde759baffe80ea402d84d2218546af6d001adf
+implements EP-M1 and only the running-program part of EP-M2. Preserve that
+actual scope and original branches. The master plan's remaining attempt,
+failure-history and rebuild milestones are delivered by its existing upper
+layers; they are not complete merely because the process probe exists here.
+Keep the accepted A6 limitations: a process observation is no acquired lease,
+can miss later launches and invisible programs, and cannot replace the wider
+reclaim-unit protection or fresh participating-writer checks. No cleanup
+command may gain a call to this probe in this adoption.
+
+After a focused dependency/design challenge, forward-merge that exact PR121
+head once into the isolated marathon-123-integrated worktree. Preserve newer
+mount policy, original-process ownership, atime-preserving fingerprint-child
+listing and removal-oracle fixes. Reconcile both documentation/configuration
+histories rather than overwriting either. Run the seven gates with serialized
+two-worker pytest, the current exact-head pinned native witnesses and
+CodeScene. Retain the real running-program positive/negative witness and its
+existing controls; mocked process readers do not replace Cargo evidence. Record
+the merged source and precise executed rows before assessment or readiness. No
+whole 3.1.2 completion is claimed at this partial layer.
+
+Own pre-integration allowance is this ExecPlan and 80 net non-plan prose lines,
+zero new executable/configuration lines. Incoming predecessor changes are
+separately identified. Any actual integration defect requires a bounded repair
+checkpoint before implementation. The original per-milestone source budgets and
+no-command-call/no-new-dependency constraints remain unchanged. Do not
+continually restack every upper branch while this layer is being qualified.
+
+Revision 2026-12-29: adopt the source-qualified guard stack into the next
+process-witness layer without transferring its historical native/whole-plan
+claims or marking unfinished milestones complete.
+
+### Reconcile adoption findings before integration
+
+Assessment 8193284354 identifies one waiting-witness resource defect and three
+contract/qualification corrections. Add EP-M1R as a bounded witness-lifetime
+repair plateau; preserve all original milestone budgets as historical subjects
+rather than silently expanding them. Its comparison base is be24dd98. Allow 240
+net executable test/support lines across the existing waiting witness and at
+most two new focused modules, zero production/configuration changes and 80
+non-plan prose lines. ExecPlans are excluded. The original limits rose around
+deletion tests and EP-M2 was already split; this separate repair owns the
+previously missing failure/timeout verification, not a new product feature.
+
+Repair the waiting case's lifetime from immediately after process creation
+through both observation and communicate. Remove the leader-only kill in
+_while_waiting and use the existing support._stop interface in a guaranteed
+finally. Its currently qualified implementation is cargo_witness_process.stop
+at predecessor 4b50457d, which preserves original errors, bounds every recovery
+stage, refuses reaped/reused group authority and uses an original pidfd for
+recovery. Do not duplicate that lifecycle logic or signal a stored late PGID.
+
+Write the caller correction against that existing interface first; then
+forward-merge the qualified predecessor before running any fault/native
+witness. Do not execute a compiler while the known leaky composition remains.
+Use the predecessor's bounded_worker and harmless group-case driver for actual
+Python process/pipe-holder failure and timeout witnesses. Keep its exclusive
+waiter, default SIGCHLD, subreaper and original-handle fallback obligations.
+Observe leader reaping and descendant SIGKILL before independent fallback; a
+kernel-alarm SIGALRM is not cleanup evidence. Trap lost group authority and
+cleanup failures separately, preserving the original exception. Plant omitted
+teardown and leader-only cleanup faults; the intended controls must fail and
+all owned children must still be retired by the independent fixture.
+
+Require RUST_CLEANUP_CARGO_WITNESS=required on the final native candidate, not
+the permissive default 1. Record the four removal/retention cases plus the
+waiting-build case for every certified version, with other skips separately.
+Rerun the console-entry-point unreachability test and its existing controls.
+Fake process ports, real harmless processes and real Cargo remain separate
+evidence boundaries. All project gates precede the milestone push.
+
+The plan now states the primitive's actual error mapping and bounds
+INV-unlocked/INV-external by the documented visibility and A3 limits. The later
+interrupt-accounting assumption is independently falsified using the exact
+upper-layer anchored.py at 464b1a86 in a private synthetic tree: entry_gone
+returns True after the parent is moved, while the original output remains.
+Receipt: guard-review-dec29/pr123-interrupt-accounting-counterexample/
+receipt.json. No Cargo or real build tree was used. The upper group-attempt
+layer must get a bounded repair before qualification: retain confirmed prefix,
+discard uncertain tail and use failed/may-have-changed semantics under the
+existing record format. This avoids a new parent-handle API and does not claim
+unknown work as completed; pressure must reread after possible partial work.
+Retaining original parent handles in a new caller protocol is an alternative
+with wider interface/ownership cost and is not adopted here. Do not alter that
+upper implementation within this process-only layer.
+
+Revision 2026-12-29: record the reviewed witness-lifetime repair, mandatory
+native rows, corrected invariant bounds and independently evidenced future
+accounting obligation before implementation. No new deletion policy is made.
+
+### Adopt final acceptance corrections from 8194559336
+
+The accounting invariant is a confirmed prefix rather than exact knowledge of
+every removed path after an interrupt. The later PR126 layer must exercise
+interrupts before append, between append and unlink, after unlink and after a
+confirmed prefix. FAILED with no confirmed members is potentially changed for
+pressure rereads. Current affected-retained-target counts do not include that
+case; they must not be described as exact changed-target counts. Resolve that
+downstream distinction in the bounded accounting layer without altering this
+process-only layer's production code. No new issue is needed: the existing
+PR126 acceptance obligation owns it.
+
+Both the real harmless observation-failure and communication-timeout controls
+must invoke the revised waiting-case caller itself. Their omitted-finally and
+leader-only teardown faults replace only that caller's cleanup interface. The
+normal communication occurs after releasing held locks. Observe the original
+leader reaped and original descendant killed by SIGKILL before the driver's
+independent fallback. Testing stop directly does not satisfy this obligation.
+
+The driver owns its descendants through original pidfds and finite kernel
+alarms. bounded_worker owns only its direct worker. A worker crash or deadline
+that prevents its retirement receipt is a failed witness, never evidence of
+nested retirement. Do not continue native qualification on missing teardown
+evidence; retain the exact original process evidence for recovery. Alarm exit
+is a protective failure bound, not successful cleanup. The successful-path
+claim is confined to schedules where the driver returns its observed receipt;
+there is no claim to contain arbitrary detached descendants.
+
+The opening confinement summary now carries A3's moved-held-directory limit; A6
+process visibility remains an observation rather than a lease. These five
+concrete review corrections are adopted before implementation.
+
+### Waiting-case repair execution evidence
+
+The caller correction was written first, then exact qualified predecessor
+4b50457d was forward-merged cleanly before any process faults ran. Only the
+waiting caller changed; its observation function no longer kills a leader.
+Normal communication follows lock release and guaranteed existing-helper
+teardown covers observation errors, timeouts and lock-release failures.
+
+The focused suite passes 19 cases, including existing console-unreachability
+checks and their planted controls. Two harmless real-process histories each
+observe original leader reaping, closed pipes and descendant SIGKILL before
+independent fallback; both original descendants are then reaped. The initial
+instantaneous waitid observation raced exit reporting, so the oracle now waits
+for at most one second without reaping before evaluating the original status.
+Alarm exit cannot satisfy that oracle.
+
+Three actual caller defects were exercised and exact bytes restored: the
+original caller fails six focused cases; omitted teardown and leader-only
+teardown each fail both real observation/timeout cases. Each history passes
+before the defect and after restoration. Receipt
+pr123-waiting-final2-controls.json binds final helper/test/caller hashes in
+leased marathon-qualified-dec29. The two new test/support modules plus caller
+total 237 net Python lines against be24dd98, within the separately reviewed240
+allowance. This is no product, configuration or primitive-interface change. All
+seven gates and mandatory exact-head native25 running cases are still pending;
+no Cargo ran locally.
+
+The third lint failure reached the original stop/report threshold. Work paused
+for inspection: the successive findings were assertion diagnostics, mock
+attribute spelling for the dead-code tool, and repeated test scaffolding. No
+product defect or required protection was waived. Continue under the same
+reviewed allowance by sharing the single fixed waiting-case invocation and
+checking the driver-owned merged pipe directly. Do not add a duplication
+exception or configuration change. Repeat final-hash fault controls after this
+small consolidation and keep the earlier failed gate receipts.
+
+The final scaffolding consolidation uses a finite five-exit caller test:
+normal, observation failure, communication timeout, lost authority and refused
+group stop. A single fixed invocation and a private exception-identity
+assertion serve only these normative cases. The normal case still proves
+communication follows lock release; both real descendant cases remain separate.
+The focused suite passes19, typecheck and duplication now pass without
+configuration or exception changes. Repeat actual faults on these exact bytes,
+then rerun the full gates. Earlier failed scaffolding attempts remain evidence,
+not passes.
+
+The final integrated local milestone passes all seven gates: 3,054 tests, 722
+optional skips and six snapshots. Final-byte controls repeat the original
+caller six failures and both omitted/leader-only faults two failures each, with
+successful before/restored runs and matching caller/helper/test hashes. Final
+fault receipt: pr123-waiting-final2-controls.json. The entire gate history
+remains retained; no intermediate failed run is called green. At this local
+checkpoint, hosted native cases and source assessment were pending. The
+subsequent qualification below records their results; formal review and
+whole-programme completion remain open. No Cargo ran locally and no
+installed/default/pressure completion is claimed.
+
+### Pinned native and scoped source qualification at 3aad561f
+
+Exact source3aad561f6485ccfcbaa6655cededabea704824e2 passes all four hosted
+workflows: CI52583787990, Act52583788095, mount52583788256 and
+native52583788398. Required mode executes all25 running-module cases, five each
+on1.96.0/1.97.1/ 1.98.1/1.99.1/1.100.1. Legacy rows pass126 each; modern
+passes138 with two documented skips. The1.94.1 negative passes; stable drift
+was skipped. The retained503955-byte native log has SHA-256
+dab42acb507702647bac68b659cd8b7ada68112ad8e61cc6b879b6cf943e0f30.
+
+Scoped source response8195777610 binds base4b, head3aad and planblob
+8e0fb13faf74fd5166001376f6fd62b52d479b79. It finds no confirmed production/test
+defect, API incompatibility or native-witness non-vacuity failure in EP-M1,
+running-program EP-M2 part1 and EP-M1R. The synthetic checkout tree was
+verified equal to that head. The reviewer did not rerun tests or inspect full
+private fault/gate/CodeScene logs; those remain lead-reported. Static
+unreachability is not proof against arbitrary dynamic imports. The requested
+pending-status correction is recorded by this documentation checkpoint; no
+executable byte changes or new native execution is represented by it.
+
+This is not whole-plan clearance, formal approval or readiness. PR123 remains
+draft while the parent programme is unfinished. A saved Unit Architecture
+pre-merge blocker has unavailable details/freshness and must be refreshed or
+reconciled before merging; do not waive it from the scoped verdict. The next
+layer owns conservative interruption accounting and its full own acceptance.

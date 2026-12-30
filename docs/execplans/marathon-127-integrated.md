@@ -75,3 +75,13 @@ interruption for every generated arrangement. Verify the inventory count and
 uncovered column against the integrated property set. Preserve the parent's
 corrected Table 2 and INV-honest on merge. No change to production or
 broadening of the qualification claim.
+
+## EP-F1 integrated prerequisite
+
+Merge e33dc3b6f70f7ef12b1ea6777adcad44889f33f9 once. Its sole change after
+qualified source 244d83e9181dc45cac7e4992a718829892af1ea3 is the PR126 receipt.
+Source review 8203724047 confirmed the three repairs. The source passed seven
+local gates plus CI 52639094417, Act 52639094373, mount 52639094453 and Cargo
+52639095195. The combined source before repair failed 40 of 117 failure and
+survival tests in an isolated copy. Formal review and fresh required checks
+remain separate.
