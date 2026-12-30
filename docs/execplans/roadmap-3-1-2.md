@@ -55,7 +55,9 @@ universal guarantee for arbitrary concurrent moves.
 - The edits to 3.1.1's modules are none. A missing capability is asked of their
   owner.
 - No build-tree lease, batch, event, counter, or setting (3.2.1 and 3.2.2).
-- Every doubt preserves: an error before the first unlink gives `preserved`.
+- An exception before remover entry gives `preserved`. From remover entry
+  through guard release an exception gives `failed`, even before the first
+  confirmed unlink. A normal refusal follows Table 2.
 - At most 400 lines in a module and four parameters in a function. No new
   dependency. British English, Oxford spelling; no host, user, or private
   repository names.

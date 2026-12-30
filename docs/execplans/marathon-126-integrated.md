@@ -356,3 +356,13 @@ unlocked and five running cases. The first four passed 133 each, 1.100.1 passed
 acde901385655ef18674f0ada9ce92ce08d49b77bba0ee7a46bd7eb6b2e53ac7. This receipt
 changes documentation only. Formal review, fresh required checks and the
 remaining programme layers are separate obligations.
+
+## Review 8215234856
+
+The early constraint in the programme contradicted Table 2. Use entry into the
+remover as the boundary for exceptional exits, even with an empty confirmed
+prefix. A normal refusal still follows the table. This correction changes no
+runtime behaviour. At f47d116e the seven gates passed with 3228 tests, 757
+skips and six snapshots. Recheck the documentation and hosted candidate after
+the outstanding architecture discussion. Retain the original receipts against
+their own revisions.

@@ -1,4 +1,10 @@
-"""Attempt a really planned group with the production guard and listing."""
+"""Exercise a planned group through the production guard and relisting.
+
+ORDER defines the expected operation sequence independently of the remover.
+Disturbed injects changes at attempt boundaries. With a stand-in remover,
+reached collects the checked input. With real removal it collects the final
+disposition so a test can compare that record with the surviving files.
+"""
 
 import dataclasses
 import types
