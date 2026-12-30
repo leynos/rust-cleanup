@@ -36,7 +36,7 @@ tests without the wrapper as separate witnesses.
   a positive control for supplied streams. Repeat the matrix without forced
   occupation and run the existing closed and broken diagnostic tests. A missing
   workload, wrong descriptor, lost lease or altered status fails.
-- [ ] EP-D3. Update the design and guides. Run make fmt, CodeScene,
+- [x] EP-D3. Update the design and guides. Run make fmt, CodeScene,
   make check-fmt, typecheck, lint, test, audit, markdownlint and nixie. Record
   the tested interpreter and distinguish the reported 3.14.7 case from
   deterministic occupation. Stop if ownership is uncertain. Restore private
@@ -87,3 +87,18 @@ The two closed standard error cases failed before the Python boundary. Keep
 wrapper qualification open. Do not discard supplied read-only streams based on
 mode or path. Repeat local gates and hosted Act for the witness correction
 before closing EP-D3.
+
+### EP-D3 receipt and branch coverage
+
+At 1c02f42bcf7c678f3aac61c628fbf985fb37e1e7 all seven gates passed with 2087
+passes, 513 skips and five snapshots. Hosted CI 52719481074 and Act 52719480975
+passed. CodeScene checked both eligible files against 089e7954 with no
+findings. Review 8216300589 found no confirmed defect within the
+post-initialization scope. The external shell-wrapper limit remains open.
+
+For the coverage follow-up run an isolated launcher with a present stdout
+marked close-on-exec. Redirect the Python stderr object without changing the
+actual supplied error descriptor. Require the shell workload to see the null
+device on stdout, preserve stderr traffic and retain its lease. Plant omission
+of the close-on-exec check between passing runs. No new entry point or runtime
+API is involved.
