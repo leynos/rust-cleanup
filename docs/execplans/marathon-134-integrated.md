@@ -47,3 +47,27 @@ acceptance. Use Podman exclusively for separate systemd fixtures.
   updates to the existing harness and receipts. Review any additional
   production change separately. Preserve failed cases inside their owned stage
   and logs in leased evidence. Do not infer default-on readiness.
+
+## Review 8208621760
+
+Build the exact joined commit from a verified export inside the worktree's
+build directory. Bind committed inputs, runtime, archive, RECORD, installation,
+interpreter and launchers before and after the trials. Verify the comparator
+binary and source stamp. Require the twelve pristine upstream comparisons and
+their examined targets separately from the installed eighteen cases. Reject
+missing, duplicate or skipped terminals and wrong source, runtime or wheel
+pins. Check the command sequences independently of the observed effects. The
+two host clean controls follow successful ordinary recovery and paired fresh
+repeats. Neither can repair a missing recovery assertion.
+
+Check both required locks throughout. In each check-first case require the
+conditional lock to remain absent through the recovery check and appear on the
+first build. Retain the separate missing, busy and late-created lock controls.
+Run the full original wrapper, import, archive, correlation, receipt, effect
+and recovery controls, including spaced paths. The later continuous lane's
+seven semantic controls cover only a subset.
+
+Record physical retirement for each successful case and verify ownership again
+before stage removal. Retain only failed trees that still exist and remain
+owned. A later behavioural assertion can fail after fixture teardown. Record
+the observed lifetime and bounded failure evidence even then.
