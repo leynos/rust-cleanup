@@ -2,8 +2,8 @@
 
 A build lock stops Cargo, not what Cargo started. A running test binary or
 binary built here can lose files it has yet to open, so whoever is about to
-remove a directory's contents asks first. A match and an unexpected failure
-both preserve the directory.
+remove a directory's contents asks first. A match or an unexpected OS error
+preserves the directory. Other exceptions propagate.
 
 The kernel names an executable by its path, and after an unlink adds
 ``" (deleted)"`` to the last component. Paths are compared by whole components,
@@ -31,7 +31,7 @@ class Observation(enum.Enum):
     NO_MATCH
         No permitted comparison matched. Invisible processes may still exist.
     UNKNOWN
-        An unexpected failure prevented a decision.
+        An unexpected OS error prevented a decision.
     """
 
     MATCH = enum.auto()
@@ -56,7 +56,7 @@ def runs_within(
     Returns
     -------
     Observation
-        Stop at the first match or unexpected failure. For example, a missing
+        Stop at the first match or unexpected OS error. For example, a missing
         table yields UNKNOWN even when the directory is empty.
     """
     try:
@@ -80,17 +80,21 @@ def _runs_below(
     bool
         Whether it counts as running below the directory.
     """
+    descriptor = None
     try:
         descriptor = reader.open_directory(process, None)
-        try:
-            executable = Path(reader.read_link(descriptor, "exe"))
-        finally:
-            os.close(descriptor)
+        executable = Path(reader.read_link(descriptor, "exe"))
     except _GONE:
         return False
     except PermissionError:
-        return _named_below(process, directories, reader)
-    return executable.is_relative_to(directories[0])
+        pass
+    else:
+        return executable.is_relative_to(directories[0])
+    finally:
+        # Failure to release the descriptor says nothing about process exit.
+        if descriptor is not None:
+            reader.close_directory(descriptor)
+    return _named_below(process, directories, reader)
 
 
 def _named_below(
@@ -122,5 +126,5 @@ def _named_below(
         return True
     # Deleted executables can still be named. Other resolution errors must
     # reach the query boundary instead of silently returning a partial path.
-    resolved = Path(os.path.realpath(first, strict=os.path.ALLOW_MISSING))
+    resolved = reader.resolve_program(first)
     return any(resolved.is_relative_to(directory) for directory in directories)

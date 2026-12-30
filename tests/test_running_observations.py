@@ -88,3 +88,48 @@ def test_refused_link_resolution(
     assert set(tmp_path.rglob("*")) == names, location
     assert program.read_bytes() == b"retained", program
     assert (entry / "cmdline").read_bytes() == arguments, entry
+
+
+@pytest.mark.parametrize("error", [FileNotFoundError, PermissionError])
+def test_failed_close_vetoes(tmp_path: Path, error: type[OSError]) -> None:
+    """A failure after the real close must never yield a negative result."""
+    entry = tmp_path / "1"
+    entry.mkdir()
+    (entry / "exe").symlink_to(entry / "program")
+    (entry / "cmdline").write_bytes(b"other\0")
+
+    def fail(descriptor: int) -> None:
+        """Report the close failure after returning the descriptor to the OS."""
+        KERNEL.close_directory(descriptor)
+        raise error
+
+    close = mock.Mock(side_effect=fail)
+    reader = KERNEL._replace(close_directory=close)
+    assert runs_within(entry, tmp_path, reader) is Observation.UNKNOWN, error
+    close.assert_called_once()
+
+
+@pytest.mark.parametrize("error", [OSError, RuntimeError])
+def test_argument_resolution_failure(tmp_path: Path, error: type[Exception]) -> None:
+    """The directory closes before the refused-link fallback can fail."""
+    entry = tmp_path / "1"
+    entry.mkdir()
+    argument = tmp_path / "other"
+    calls = mock.Mock()
+    calls.attach_mock(mock.Mock(wraps=KERNEL.close_directory), "close")
+    calls.attach_mock(mock.Mock(side_effect=error("lookup")), "resolve")
+    reader = KERNEL._replace(
+        read_link=mock.Mock(side_effect=PermissionError),
+        read_path=mock.Mock(return_value=bytes(argument)),
+        resolve_program=calls.resolve,
+        close_directory=calls.close,
+    )
+    if error is RuntimeError:
+        with pytest.raises(RuntimeError, match="lookup"):
+            runs_within(entry, tmp_path, reader)
+    else:
+        assert runs_within(entry, tmp_path, reader) is Observation.UNKNOWN, error
+    assert calls.mock_calls == [
+        mock.call.close(mock.ANY),
+        mock.call.resolve(argument),
+    ], error

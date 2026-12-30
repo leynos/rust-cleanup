@@ -1372,3 +1372,10 @@ inside the disposable fixture root. Intentional intruders touch listed members
 only; directory-move and mount schedules remain directed tests with A3's stated
 limits. This observation helper is scoped to that property and its positive
 regressions; it is not a new product port or a second remover.
+
+The running-program query uses `ProcReader.resolve_program` for absolute
+arguments. Unlike `resolve_path`, it accepts a missing component. The build
+detector's cached resolver permits partial answers on other errors and cannot
+supply this contract. Keep `close_directory` local to this query's process
+directory. A close error yields `UNKNOWN` even when the same error during a
+link read would mean departure. Non-OS exceptions propagate to the caller.
