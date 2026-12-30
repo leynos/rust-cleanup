@@ -1289,9 +1289,11 @@ command calls it yet. It asks the target's identity, scope, evidence and mount,
 and the access-time class, before the guard; under it a fresh process
 inspection, the running programs of the target, the second listing and the time
 spent; then it removes. A removal stopped part way is reported `failed` with
-what went. Stopped before any removal of any unit that planning selects,
-ordinary commands succeed on every certified row
-(`tests/test_cargo_witness_attempt.py`).
+the confirmed prefix. An interrupted call can leave one more name missing. The
+recovery witness in `tests/test_cargo_witness_attempt.py` requires an ordinary
+command to succeed after each refusal or completed removal in its fixed build,
+check and documentation corpus. An incomplete matrix does not qualify the
+integrated candidate.
 
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's

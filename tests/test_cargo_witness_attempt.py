@@ -1,11 +1,7 @@
-"""Witness that Cargo recovers from a production attempt stopped at any step.
-
-Every unit that planning selects is attempted with the production guard, build
-inspection, listing and remover, and the attempt's n-th removal is refused, for
-every n. An ordinary command must then succeed.
-"""
+"""Witness ordinary Cargo recovery at each guarded removal boundary."""
 
 import errno
+import sys
 import typing as typ
 from pathlib import PurePosixPath
 
@@ -13,24 +9,35 @@ import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 import relisting_support as planning
+import test_cargo_witness_removal as corpus
 from attempt_support import Disturbed, failing
 from attempt_support import attempt as _attempt
+from test_group_survival_properties import _everything
 
 from rust_cleanup.active_build import ProcActiveBuildDetector
+from rust_cleanup.artefact_vocabulary import GroupLayout, GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.group_attempt import Stops
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-    from rust_cleanup.artefact_contracts import ArtefactGroup, GroupDisposition
-    from rust_cleanup.reclaim import BuildStatus
+    from rust_cleanup import artefact_contracts, reclaim
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
-# A step no unit reaches, for an attempt that is let finish.
-NEVER = 10**6
+# Documentation lives outside the profile. Legacy examples use a shared
+# container, whereas per-unit output is owned below its hash directory.
+_DOCS = [(package, "doc-lib") for package in ("fixed", "macros", "probe", "shared")]
+_NO_OUTPUT = {
+    ("legacy", "build"): [("probe", "example")],
+    ("legacy", "check"): [("probe", "example")],
+    ("legacy", "doc"): _DOCS,
+    ("per-unit", "doc"): _DOCS,
+}
+type Key = tuple[PurePosixPath, GroupLayout, str]
 
 
-def _inspected(target: Path) -> BuildStatus:
+def _inspected(target: Path) -> reclaim.BuildStatus:
     """Ask a fresh inspection of the host's processes.
 
     Returns
@@ -41,82 +48,183 @@ def _inspected(target: Path) -> BuildStatus:
     return ProcActiveBuildDetector.snapshot().detect(target)
 
 
-def _planned(crate: support.Crate, unit: removal.Unit) -> ArtefactGroup:
-    """Plan the target as it is now and take one unit's group.
+def _key(unit: removal.Unit) -> Key:
+    """Read the identity from the fixture's directory grammar.
 
     Returns
     -------
-    ArtefactGroup
-        The group of the unit's hash.
+    tuple
+        The fixed debug profile, layout and unit hash.
     """
-    target = crate.path / "target"
-    unit_hash = unit.fingerprint.parent.name
-    if unit.fingerprint.name != "fingerprint":
-        unit_hash = unit.name.rsplit("-", 1)[1]
-    (group,) = (
-        found
-        for found in planning.planned(target, planning.invocation())
-        if found.hash == unit_hash and found.profile == PurePosixPath("debug")
+    if unit.fingerprint.name == "fingerprint":
+        return (
+            PurePosixPath("debug"),
+            GroupLayout.PER_UNIT,
+            unit.fingerprint.parent.name,
+        )
+    return PurePosixPath("debug"), GroupLayout.LEGACY, unit.name.rsplit("-", 1)[1]
+
+
+def _domain(row: dict, found: list[removal.Unit], command: str) -> list[removal.Unit]:
+    """Check the complete package population before excluding preserved kinds.
+
+    Returns
+    -------
+    list
+        Only classified units with owned outputs.
+    """
+    corpus._assert_recorded_kinds(found, command)
+    eligible = corpus._eligible(row, found)
+    skipped = sorted(
+        (unit.name.rsplit("-", 1)[0], unit.kind)
+        for unit in eligible
+        if all(unit.fingerprint in path.parents for path in unit.members)
     )
-    return group
+    expected = _NO_OUTPUT.get((row["layout"], command), [])
+    assert skipped == expected, f"{row['cargo']} {command} no output: {skipped}"
+    assert all(_key(unit)[1].value == row["layout"] for unit in found), "mixed layout"
+    return [
+        unit
+        for unit in eligible
+        if (unit.name.rsplit("-", 1)[0], unit.kind) not in skipped
+    ]
 
 
-def _stopped_at(group: ArtefactGroup, step: int) -> GroupDisposition:
-    """Attempt a group, refusing its ``step``-th removal.
+def _order(profile: Path, unit: removal.Unit) -> tuple[PurePosixPath, ...]:
+    """Enumerate the independent output, fingerprint and directory sequence.
 
     Returns
     -------
-    GroupDisposition
-        The attempt's record.
+    tuple
+        Target-relative paths with same-inode output names adjacent.
     """
-    records: list[GroupDisposition] = []
+    links: dict[tuple[int, int], list[Path]] = {}
+    metadata = []
+    for path in sorted(unit.members):
+        if unit.fingerprint in path.parents:
+            metadata.append(path)
+        else:
+            info = path.stat()
+            links.setdefault((info.st_dev, info.st_ino), []).append(path)
+    outputs = [path for group in links.values() for path in group]
+    directories = removal.own_directories(profile, unit)
+    assert outputs, unit.name
+    assert metadata, unit.name
+    assert directories, unit.name
+    names = (*outputs, *metadata, *directories)
+    assert len(set(names)) == len(names), "duplicate fixture member"
+    return tuple(PurePosixPath(path.relative_to(profile.parent)) for path in names)
+
+
+def _stopped_at(
+    group: artefact_contracts.ArtefactGroup, step: int
+) -> tuple[artefact_contracts.GroupDisposition, Stops, list[str]]:
+    """Attempt one group and observe the injected operation independently.
+
+    Returns
+    -------
+    tuple
+        The one disposition, stop scope and intercepted operation names.
+    """
+    records: list[artefact_contracts.GroupDisposition] = []
     disturbed = Disturbed(detect=_inspected, remove_for_real=True, kept=records.append)
     with pytest.MonkeyPatch.context() as patch:
-        failing(patch, step, OSError(errno.EACCES, "refused"), after=False)
-        _attempt(group, [], disturbed)
+        calls = failing(patch, step, OSError(errno.EACCES, "refused"), after=False)
+        _, stop = _attempt(group, [], disturbed)
     (record,) = records
-    return record
+    assert record.group == group, "wrong recorded unit"
+    return record, stop, calls
 
 
-@pytest.mark.parametrize(
-    "command", removal.COMMANDS, ids=[words[0] for words in removal.COMMANDS]
-)
+class Trial(typ.NamedTuple):
+    """One unit's independent expectation across all restored attempts."""
+
+    unit: removal.Unit
+    names: tuple[PurePosixPath, ...]
+    operations: list[str]
+
+    def check(self, target: Path, step: int) -> Key:
+        """Compare both the record and the entire target with the fixture.
+
+        Returns
+        -------
+        tuple
+            The actual attempted profile, layout and hash.
+        """
+        (group,) = (
+            found
+            for found in planning.planned(target, planning.invocation())
+            if (found.profile, found.layout, found.hash) == _key(self.unit)
+        )
+        before = _everything(target)
+        assert all(str(path) in before for path in self.names), "incomplete restore"
+        record, stop, calls = _stopped_at(group, step)
+        if step == len(self.names):
+            assert calls == self.operations, "incorrect whole sequence"
+            assert (record.state, record.reason, stop) == (
+                GroupState.COMPLETED,
+                None,
+                Stops.NOTHING,
+            ), "incomplete successful attempt"
+        else:
+            assert calls == self.operations[: step + 1], "missed refusal"
+            state = GroupState.FAILED if step else GroupState.PRESERVED
+            assert (record.state, record.reason) == (state, Reason.REMOVAL_FAILED), (
+                "wrong refusal disposition"
+            )
+            assert stop is (Stops.PROFILE if step else Stops.NOTHING), "wrong stop"
+        assert record.completed_members == self.names[:step], "wrong confirmed prefix"
+        for path in self.names[:step]:
+            del before[str(path)]
+        assert _everything(target) == before, "wrong surviving tree"
+        return group.profile, group.layout, group.hash
+
+
+def _exercise(
+    crate: support.Crate, saved: Path, command: tuple[str, ...], unit: removal.Unit
+) -> Key:
+    """Restore before the whole operation and each zero-based refusal.
+
+    Returns
+    -------
+    tuple
+        Identity reached by the complete and all partial attempts.
+    """
+    removal.restore(crate, saved)
+    names = _order(crate.profile(), unit)
+    files = len(unit.members)
+    trial = Trial(unit, names, ["unlink"] * files + ["rmdir"] * (len(names) - files))
+    target = crate.path / "target"
+    key = trial.check(target, len(names))
+    removal.assert_recovered(crate, command, unit, "a whole removal")
+    for step in range(len(names)):
+        removal.restore(crate, saved)
+        assert trial.check(target, step) == key, "changed unit"
+        removal.assert_recovered(crate, command, unit, f"{step} of {len(names)}")
+    return key
+
+
+@corpus.COMMANDS
 @support.ROWS
 def test_an_attempt_stopped_at_any_step_is_recovered(
-    row: dict, command: tuple[str, ...]
+    row: dict, command: tuple[str, ...], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Stopped before each removal in turn, and let finish."""
-    recorded = support.EVERY_ROW["partial_removal"]
+    """Every output-bearing unit recovers from the full set of prefixes."""
     with support.probe_crate(support.require(row["cargo"])) as crate:
-        removal.write_workspace(crate.path)
-        crate.cargo(*command)
-        target = crate.path / "target"
-        found = removal.units(crate.profile())
-        eligible = [
-            unit
-            for unit in found
-            if unit.kind in recorded["eligible_kinds"]
-            and any(unit.fingerprint not in path.parents for path in unit.members)
+        found = corpus._workspace(row, crate, command)
+        eligible = _domain(row, found, command[0])
+        expected = [_key(unit) for unit in eligible]
+        assert expected, "empty domain"
+        assert len(expected) == len(set(expected)), "ambiguous domain"
+        counts = [
+            (u.name, len(u.members), len(removal.own_directories(crate.profile(), u)))
+            for u in eligible
         ]
-        assert eligible, "no unit to attempt: every loop would pass empty"
         saved = removal.save(crate)
-
-        for unit in eligible:
-            removal.restore(crate, saved)
-            whole = _stopped_at(_planned(crate, unit), NEVER)
-            names = list(whole.completed_members)
-            assert whole.reason is None, f"{unit.kind}: {whole.reason}"
-            assert not any(path.is_file() for path in unit.members), unit.kind
-            removal.assert_recovered(crate, command, unit, "a whole removal")
-
-            for step in range(len(names)):
-                removal.restore(crate, saved)
-                record = _stopped_at(_planned(crate, unit), step)
-
-                assert record.reason is Reason.REMOVAL_FAILED, record.reason
-                assert list(record.completed_members) == names[:step], unit.kind
-                left = [name for name in names if (target / name).exists()]
-                assert left == names[step:], "not that prefix"
-                removal.assert_recovered(
-                    crate, command, unit, f"{step} of {len(names)}"
-                )
+        reached = [_exercise(crate, saved, command, unit) for unit in eligible]
+        assert sorted(reached) == sorted(expected), "lost attempt"
+        with capsys.disabled():
+            sys.stdout.write(
+                f"\nRecovered {row['cargo']} {command[0]} (unit, unlink, rmdir)"
+                f" {counts}\n"
+            )

@@ -894,7 +894,14 @@ active while a build waits for held locks.
 `tests/test_cargo_witness_attempt.py` attempts every unit that planning selects
 with the production group attempt, refuses its n-th removal for every n, and
 runs the command again. `tests/test_group_attempt_failures.py` fails the same
-steps over built units in the default suite.
+steps over built units in the default suite. The shared injection hook records
+operation kinds, including the refusal. The witness independently enumerates
+fixture files and owned directories before the attempt, groups hard links, and
+compares the entire surviving target with the expected prefix removed. A
+successful command must restore every required name except the explicit matrix
+omissions. The synthetic controls in `tests/test_attempt_recovery_contract.py`
+exercise the oracle independently of the hosted Cargo run. They do not
+establish native recovery.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same

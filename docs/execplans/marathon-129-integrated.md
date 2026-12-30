@@ -23,7 +23,7 @@ isolated primitive.
 
 - [x] EP-B1. Review the inherited witnesses, recovery and fault schedules,
   actual matrix and dependency status. Reconcile findings and pin PR127.
-- [ ] EP-B2. Merge once, preserving PR127's separate interrupt and disk
+- [x] EP-B2. Merge once, preserving PR127's separate interrupt and disk
   prefixes when sharing its syscall hook. Prove the iteration domain cannot
   silently shrink. Compare successful path membership to the independent
   fixture enumeration of files and owned directories before deletion. Require
@@ -59,8 +59,8 @@ acceptance, pressure recovery and issue 80 in their later layers.
 
 ## Progress
 
-Planning only. No source or native verdict has transferred from any older
-candidate. PR127 integration and qualification are still prerequisites.
+Initial checkpoint. No source or native verdict transfers from an older
+candidate. The integrated revision is recorded below.
 
 ## Review 8203525296 and the EP-B2 oracle
 
@@ -98,3 +98,25 @@ and 8206888707 challenged the source. The four hosted runs 52659001901,
 duplication entries and reconcile the programme heading. The shared hook keeps
 PR127's separate confirmation and disk expectations. Only the explicit fixed
 invocation fixture is authorized. No production or CLI changes.
+
+## EP-B2 and EP-B3 source receipt
+
+At d94dacd6 the shared hook retained PR127's independent prefixes. Four
+synthetic controls failed before the change. Two exposed a missing fingerprint
+directory masking the recovery assertion when formatting its message. Two
+required the new independent ordering oracle. All 121 focused cases then
+passed. The final suite passed 3349 with 772 skips and six snapshots.
+Formatting, types, lint, audit, Markdown, spelling and Nixie passed. The
+published-index audit excludes the project itself. Staged CodeScene found no
+new issues. Total test delta is 295 net lines against b9862927.
+
+In rebuild129-7oqom4bh each of seven faults failed both layouts three times,
+with green controls before and after. Omitted, duplicated or reversed members,
+a missed call, incorrect stop scope, changed surviving tree and accepting a
+missing required file were all detected. The first private run was discarded
+after an import edit changed its comparison hash.
+
+The no-output table is an expectation to challenge against the real matrix. The
+synthetic cases do not establish these exclusions. Any mismatch requires
+reconciliation with the actual fixture before qualification. Hosted builds,
+ordinary recovery and review remain open.
