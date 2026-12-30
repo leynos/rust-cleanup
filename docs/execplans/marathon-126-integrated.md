@@ -366,3 +366,26 @@ runtime behaviour. At f47d116e the seven gates passed with 3228 tests, 757
 skips and six snapshots. Recheck the documentation and hosted candidate after
 the outstanding architecture discussion. Retain the original receipts against
 their own revisions.
+
+## EP-A4. Generated interruption positions
+
+Assessment 8215311781 identified an untested range in the existing real guard
+grid. A provisional member can be one ahead of completed unlinks. If the
+remover rolls it back on an OS error and cleanup then raises, dropping the last
+remaining item also loses one confirmed name. For a chosen output at zero-based
+position k, expect exactly k confirmed names on either side of unlink and
+max(0, k - 1) after rollback. Earlier files must be absent and later files
+intact. Only the after case loses the chosen file.
+
+- [ ] Reuse the private unit, real guard, syscall disturbance and attempt
+  world in test_attempt_interruption. Generate zero to eight earlier and later
+  outputs, both exception classes and before, after and rollback positions.
+  Derive order from the fixture names independently of the remover. Check
+  exception identity, released locks, the entire surviving set, recorded prefix
+  and counts. Keep all 52 named examples. Record the new property in the
+  inventory. No runtime, consumer or policy change.
+- [ ] In a private export, cap the confirmed prefix at one and require a
+  generated failure between passing runs. Preserve a named longer example. Run
+  the focused grid and inventory discovery, then repeat CodeScene and the seven
+  ordered gates. Keep the EP-M3 histories in PR127 and avoid claiming arbitrary
+  race coverage. Restore only owned fixtures on failure.
