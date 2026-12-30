@@ -92,7 +92,12 @@ class LeaseStatus(enum.Enum):
 
 
 class TreeLease(typ.Protocol):
-    """An acquired process-lifetime lease on one managed tree."""
+    """An acquired process-lifetime lease on one managed tree.
+
+    Whole-target callers need only release. For partial removal the handle
+    must also expose its acquired unit as a Path in ``unit``. For example,
+    a release-only adapter cannot authorize a batch even with ACQUIRED.
+    """
 
     def release(self) -> None:
         """Release this holder's descriptor without disturbing other holders."""

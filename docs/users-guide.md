@@ -6,11 +6,10 @@ configuration, diagnostics, and scheduled use. Maintainers should also read the
 [developer guide](developers-guide.md)
 and [technical design](design-doc.md).
 
-The current command removes whole target directories. Artefact-level pruning
-inside retained targets is
-[proposed](design-doc.md#11-proposed-combined-target-and-artefact-cleanup) and
-tracked in the [draft implementation roadmap](roadmap.md). A dry run already
-[previews](#the-artefact-preview) what it could remove.
+The command removes stale whole targets first. In normal mode, use
+`--artefacts` to remove eligible groups inside retained targets too.
+[Preview the selection](#the-artefact-preview) with a dry run. Pressure and
+critical modes still remove whole targets only.
 
 ## Install from a checkout
 

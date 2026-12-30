@@ -32,10 +32,10 @@ original exception. No new port or persistence format.
 
 ## Milestones
 
-- [ ] EP-P1. Challenge the dependency changes and inherited tests. Compare
+- [x] EP-P1. Challenge the dependency changes and inherited tests. Compare
   test scripts with the strict hysteresis and state contracts. Verify actual
   candidate ancestry, original review status and line budgets.
-- [ ] EP-P2. Integrate the qualified PR131, preserving the earlier shared
+- [x] EP-P2. Integrate the qualified PR131, preserving the earlier shared
   callback. Run the five reference histories and generated sweeps with
   deterministic getters and separately owned real temporary files. Include
   explicit equality, a rise, a first-call interruption, partial loss with
@@ -75,3 +75,21 @@ after recovery. Exercise an actual save error separately. Check the return
 code, warnings and recovery events independently of failed group counts.
 Earlier receipts qualify only their own revisions. Repeat these controls after
 the single forward integration. Leave the pressure policy unchanged.
+
+## EP-P3 forward integration
+
+Review 8209074013 assessed 71f8146c. The original seven gates passed with 3,486
+tests, 777 skips and nine snapshots. The forward join takes PR131 at e25acd75
+and preserves its exact member and competing error controls. Both the pressure
+tests and implementation merged without manual resolution. Retain both sets of
+import exceptions and count 96 generated properties.
+
+The rehearsal passed 78 checks and one snapshot. The tracked runtime, tests,
+documentation and project configuration matched the resolved rehearsal byte for
+byte before this receipt. All thirteen isolated faults failed three times each
+with passing controls before and after, for 39 failures and 78 passing
+controls. These cover the strict comparison, entry and refusal cost, shared
+budget, stop before leasing, reason, completion, persistence, time limit, stop
+precedence, warning delivery, finish and recording. Recheck the seven gates and
+hosted review before promotion. The rehearsal establishes no installed or
+native stress result.

@@ -68,7 +68,7 @@ def _two_units(tmp_path: Path) -> tuple[Path, Path, str, str]:
     return first, second, make_group(first, "a"), make_group(second, "b", OLD + 1)
 
 
-@pytest.mark.parametrize("sink", ["working", "broken"])
+@pytest.mark.parametrize("sink", ["working", "broken", "finish"])
 @pytest.mark.parametrize(
     "trial",
     [
@@ -81,7 +81,12 @@ def test_only_the_interrupted_filesystem_reports_progress(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sink: str, trial: Interrupted
 ) -> None:
     """A partial unlink on the second logical mount excludes earlier successes."""
-    telemetry = RecordingSink()
+    delivery = RuntimeError("interrupted finish")
+    telemetry = (
+        BrokenFinish("artefact_deletion", delivery, failed_only=True)
+        if sink == "finish"
+        else RecordingSink()
+    )
     first, last, done, current = _two_units(tmp_path)
     make_group(last, "c", OLD + 10)
     probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), last)
@@ -114,6 +119,7 @@ def test_only_the_interrupted_filesystem_reports_progress(
                 monotonic=lambda: 0.0,
             )
     assert raised.value is cancelled, "secondary error replaced cancellation"
+    assert (delivery.__traceback__ is not None) == (sink == "finish"), sink
     assert not (first / f"debug/.fingerprint/p-{done}").exists(), first
     assert (last / f"debug/deps/libp-{current}.rlib").exists() == (trial.absent == 0), (
         last

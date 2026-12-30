@@ -77,3 +77,50 @@ disk results. Interrupt the next call after the first returned for a one-member
 prefix. These three composed controls, the actual guards, usage loss and
 membership receipts await the integrated predecessor. Independent source
 controls may use deterministic dispatch and synthetic records only.
+
+## EP-R4. Dispatch at the batch limit
+
+Review 8215851068 on the parent and reporting assessment 8215838975 distinguish
+a single outer refusal from 512 real attempts. Review 8216298287 distinguishes
+one inventory per invocation and one deletion pair per reached filesystem,
+independent of position count. The current outer-refusal control establishes no
+successful deletion.
+
+- [ ] Add one parameterized command test in test_group_events for one and
+  512 eligible profiles. Use the existing fresh fixture, real registry, stopped
+  clock, recording sink and normal sweep. Require one inventory and one
+  deletion pair, exactly the independently expected completed identities,
+  aggregate member totals and actual absence of every output and fingerprint.
+  Keep existing detector events out of the pair count. No slow-path timing
+  claim follows from the stopped clock.
+- [ ] Require a private premature batch cut to fail only the large case.
+  Keep before and restored runs. Repeat focused event tests, CodeScene and the
+  ordered seven gates. Carry the PR130 receipt correction once published and
+  check unchanged exceptional accounting. Keep the additional test under 60
+  lines. No change to runtime limits or event vocabulary is authorized.
+
+## EP-R5. Check exact terminal members and competing delivery failures
+
+At a31fcad1 the direct 511 cut failed only the 512-profile case between passes.
+Eight event cases and the seven gates passed with 3,482 passes, 748 skips and
+nine snapshots. The direct predecessor is still 34861c37.
+
+Review 8217053372 asks how membership and interruption interact with the
+delivery boundary. Preserve the existing bounded event sequence. Compare each
+completed member path to the fixture's own output, two metadata files and
+fingerprint directory. A record with four copies of one name must fail even if
+all four real entries disappeared. Exercise a deletion finish that raises only
+on the interrupted filesystem. Require the same original exception and the same
+terminal prefix. Make a private fault that lets the finish error escape and
+require those combined cases to fail between passes. Repeat both suites,
+CodeScene and the seven gates after joining the qualified PR130. No new events
+or historical byte-equivalence claim.
+
+The join with PR130 at cbe729a4511159185e46379be6b452aa76cf3137 passed 81
+focused checks including one snapshot. The four-copy fault failed the member
+comparison. Letting the finish error escape failed the three combined cases out
+of nine. All controls passed after restoration. The joined lint gate found a
+changed family of nine type-only import blocks. Replace the eight-member
+exception with this exact set. No executable logic is shared. Compare CodeScene
+against PR130 because the staged merge also includes the parent's existing
+changes to the interruption tests.
