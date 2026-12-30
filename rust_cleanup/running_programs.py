@@ -15,6 +15,7 @@ import enum
 import os
 from pathlib import Path
 
+from rust_cleanup.errors import preserve_primary
 from rust_cleanup.proc_reader import KERNEL, ProcReader
 
 # A process that has exited, or a kernel thread, has nothing to show.
@@ -81,6 +82,7 @@ def _runs_below(
         Whether it counts as running below the directory.
     """
     descriptor = None
+    primary = None
     try:
         descriptor = reader.open_directory(process, None)
         executable = Path(reader.read_link(descriptor, "exe"))
@@ -88,12 +90,18 @@ def _runs_below(
         return False
     except PermissionError:
         pass
+    except BaseException as error:
+        # OS errors become observations. They must not mask a close interrupt.
+        if not isinstance(error, OSError):
+            primary = error
+        raise
     else:
         return executable.is_relative_to(directories[0])
     finally:
         # Failure to release the descriptor says nothing about process exit.
         if descriptor is not None:
-            reader.close_directory(descriptor)
+            with preserve_primary(primary, "Process directory close"):
+                reader.close_directory(descriptor)
     return _named_below(process, directories, reader)
 
 

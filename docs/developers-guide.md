@@ -1379,3 +1379,9 @@ detector's cached resolver permits partial answers on other errors and cannot
 supply this contract. Keep `close_directory` local to this query's process
 directory. A close error yields `UNKNOWN` even when the same error during a
 link read would mean departure. Non-OS exceptions propagate to the caller.
+
+When a propagating programming error or interruption competes with a close
+error, retain the primary object. Use `errors.preserve_primary` for this
+cleanup boundary. Its note contains only the operation and exception type. Do
+not pass an OS observation as primary. An interruption during close must still
+reach the caller when the lookup alone would yield `UNKNOWN`.

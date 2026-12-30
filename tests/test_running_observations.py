@@ -98,12 +98,7 @@ def test_failed_close_vetoes(tmp_path: Path, error: type[OSError]) -> None:
     (entry / "exe").symlink_to(entry / "program")
     (entry / "cmdline").write_bytes(b"other\0")
 
-    def fail(descriptor: int) -> None:
-        """Report the close failure after returning the descriptor to the OS."""
-        KERNEL.close_directory(descriptor)
-        raise error
-
-    close = mock.Mock(side_effect=fail)
+    close = _closing(error())
     reader = KERNEL._replace(close_directory=close)
     assert runs_within(entry, tmp_path, reader) is Observation.UNKNOWN, error
     close.assert_called_once()
@@ -133,3 +128,57 @@ def test_argument_resolution_failure(tmp_path: Path, error: type[Exception]) -> 
         mock.call.close(mock.ANY),
         mock.call.resolve(argument),
     ], error
+
+
+@pytest.mark.parametrize(
+    ("read_error", "close_error"),
+    [
+        (RuntimeError, None),
+        (KeyboardInterrupt, None),
+        (RuntimeError, PermissionError),
+        (KeyboardInterrupt, FileNotFoundError),
+        (OSError, KeyboardInterrupt),
+    ],
+)
+def test_read_and_close_failures(
+    tmp_path: Path,
+    read_error: type[BaseException],
+    close_error: type[BaseException] | None,
+) -> None:
+    """A close error cannot disguise a propagating failure as an OS verdict."""
+    (tmp_path / "1").mkdir()
+    primary = read_error("private read detail")
+    secondary = close_error("private close detail") if close_error else None
+
+    close = _closing(secondary)
+    reader = KERNEL._replace(
+        read_link=mock.Mock(side_effect=primary), close_directory=close
+    )
+    expected = secondary if isinstance(primary, OSError) else primary
+    assert expected is not None, "the scripted case must propagate"
+    with pytest.raises(type(expected)) as raised:
+        runs_within(tmp_path, tmp_path, reader)
+    close.assert_called_once()
+    assert raised.value is expected, raised
+    notes = []
+    if close_error and expected is primary:
+        notes.append(f"Process directory close also failed ({close_error.__name__})")
+    assert getattr(expected, "__notes__", []) == notes, expected
+
+
+def _closing(secondary: BaseException | None) -> mock.Mock:
+    """Observe the real close and optionally report failure afterwards.
+
+    Returns
+    -------
+    mock.Mock
+        A counted process directory release.
+    """
+
+    def release(descriptor: int) -> None:
+        """Return the real descriptor before simulating a close failure."""
+        KERNEL.close_directory(descriptor)
+        if secondary is not None:
+            raise secondary
+
+    return mock.Mock(side_effect=release)
