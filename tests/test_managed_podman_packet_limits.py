@@ -1,5 +1,6 @@
 """Check packet limits independently of transport mismatches."""
 
+import contextlib
 import dataclasses
 import hashlib
 import json
@@ -8,12 +9,14 @@ import os
 import managed_podman_inspection as inspection
 import pytest
 from test_managed_podman_inspection import (
+    _EXPECTED,
     _INPUTS,
     _OUTPUTS,
     _REPORTS,
     _TICKET,
     _TURN,
     _delivered,
+    _response,
 )
 
 _CREATED = dataclasses.replace(_TICKET, phase="created")
@@ -97,3 +100,31 @@ def test_expected_size_includes_release(size: int) -> None:
         else:
             digest = phase.compare(channel, pid, facts, _TURN)
             assert digest == hashlib.sha256(data + _TURN).hexdigest(), digest
+
+
+@pytest.mark.parametrize("comparison", ["query", "phase"])
+@pytest.mark.parametrize("identity", ["actual", "zero", "adjacent"])
+def test_connected_peer(comparison: str, identity: str) -> None:
+    """Matching packet fields cannot replace the observed socket endpoint."""
+    pid = {"actual": os.getpid(), "zero": 0, "adjacent": os.getpid() + 1}[identity]
+    previous = "e" * 64
+    facts = _REPORTS["created"]
+    if comparison == "phase":
+        binding = json.loads(_CREATED.message("facts", pid))
+        data = json.dumps(
+            [binding, previous, facts], sort_keys=True, separators=(",", ":")
+        ).encode()
+    else:
+        data = _response(worker=pid)
+    refusal = pytest.raises(ValueError, match="different pilot peer")
+    with (
+        _delivered(data) as channel,
+        contextlib.nullcontext() if identity == "actual" else refusal,
+    ):
+        if comparison == "phase":
+            digest = inspection.Phase(_CREATED, previous).compare(
+                channel, pid, facts, _TURN
+            )
+            assert digest == hashlib.sha256(data + _TURN).hexdigest(), digest
+        else:
+            assert _EXPECTED.compare(channel, pid, _TURN) is None, identity
