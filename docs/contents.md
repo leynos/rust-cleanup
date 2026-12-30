@@ -75,6 +75,9 @@ engineering references.
 - [Confirmed-effect observer](design/confirmed-effect-observer-2026-12-28.json)
   records bounded physical, audit, delivery and budget controls.
 
+- [Process-phase observer](design/process-phase-observer-2026-12-28.json)
+  records bounded freshness, attribution and child-isolation controls.
+
 - [Concurrent Cargo qualification programme](design/concurrent-cargo-qualification-programme.md)
   records the remaining 4.2.2 work and the boundaries of its stack slices.
 

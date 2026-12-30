@@ -2038,3 +2038,58 @@ independent reacquisition. The standalone audit child cannot load pytest-bdd
 scenarios. Keep these checks independent of pytest collection and active under
 optimized Python. An interrupted operation or a failed final check invalidates
 publication even if a timing exists.
+
+### Source phase-observer qualification
+
+The test-only `phase_observer.py` adapts existing inventory and batch import
+sites before the sweep captures their callables. Its snapshot adapter supplies
+owned synthetic process files to the real detector; the default factory
+selector remains unchanged. Permanent audit hooks run only in the short-lived
+`phase_probe.py` child. Audit enumeration intent, successful detector reads,
+per-entry reads and full group keys remain separate observations. Quiet,
+dropped-observation and stale-result controls have different purposes.
+
+The child reuses the CLI laboratory's physical guards and survivor oracle, but
+has its own target-construction port. Its explicit three-line age setup matches
+`test_combined_sequence_support.plant`; a narrow duplication exception keeps
+those distinct fixture boundaries visible. This is no runtime port or public
+telemetry surface. Whole-check phases, native Cargo, actual process lifetime
+and host compiler admission remain separately qualified obligations.
+
+The quiet phase control keeps only a direct fresh synthetic-process adapter and
+independent audit hook; it bypasses measurement wrappers. An observer-only
+extra traversal must fail the independent comparison. The directed report binds
+normalized target/profile/layout/hash keys to outcomes and separate factory,
+scan, audit and entry counts. Both groups have equal planned last-use evidence.
+Child reports expose their effective private basetemp and inherited pytest
+options; removed-isolation controls stay inside owned fallback roots.
+
+The private reader factory and keyed-count assertion split existing observer
+construction from its expected fixture table. Their reuse is confined to these
+source qualification tests. Generated nested, event-bound and path-bound
+histories qualify bookkeeping only; real removal remains in the child witness.
+
+### Process observation under both claims
+
+The phase comparison uses `check_listing_budget` only on the private surviving
+targets after each child exits. Each root has five ordinary listings. A
+generation-bearing identity permits enrolment to recheck admission, adding
+exactly one root listing. Predict each increment from the separate identity
+lookup. A filesystem label alone cannot establish identity availability.
+
+For the private two-target debug schedule, use `phase_claims.Claims` to bind
+the registry name and three profile locks at group entry. The effect fixture
+owns a separate lease and checks at member removal. Reusing that arrangement
+would change the sweep's own acquisition and miss a veto before removal. Use
+the existing independent flock probe on each named file during the process
+check and after unwinding. Avoid a profile glob during observation since it
+would add a directory listing to the measurement. These checks cover the
+declared fixture only. They cannot establish exclusion of unrelated removers.
+
+The opening snapshot and each group distinguish factory calls, snapshot
+attempts, returned detectors, uncertainty and entry attempts and returns. A
+missing process root and unavailable entries can both produce a detector with
+uncertain evidence. Neither permits progress on the second group. The ordinary
+legacy fixture lists 60 directories counting repeats and the per-unit fixture
+lists 49. Review changes against the separate inventory and admission controls
+before updating those totals.

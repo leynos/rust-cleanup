@@ -917,3 +917,11 @@ reason = "The two assertions independently require the original exception object
 [[tool.duplication_gate.allow]]
 members = ["tests/lease_support.py", "tests/effect_custody.py"]
 reason = "Only lease and typing imports match. The shared-lease fixtures and the audit child's exclusive guard observation have no common algorithm in these ranges. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/phase_probe.py", "tests/test_combined_sequence_support.py"]
+reason = "Only _plant and plant share explicit three-line age stamping. The child-probe and CLI-laboratory target ports differ; constructing a partial Lab or adding a port only for this fixture would obscure the schedules. Scope and reuse decision: docs/execplans/marathon-4-2-2-phases.md."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/lease_streams.py", "tests/test_phase_observer_properties.py"]
+reason = "Only the two-line empty-input early return matches. A test-history recursion guard and absent diagnostic stream have different domains; sharing a helper would couple source bookkeeping to production output. Scope: docs/execplans/marathon-4-2-2-phases.md."

@@ -158,3 +158,10 @@ substitution fixtures share `test_reclamation_effects.held_first_output`, which
 holds the real outer/profile guards and independently verifies release in
 finally. These helpers remain test-only; whole-target interruption controls
 likewise reacquire their independent outer lease before fixture retirement.
+
+`tests/phase_observer.py` attributes source calls and independent audit intent.
+`tests/phase_probe.py` runs a private pytest child with synthetic process input
+and real guarded removal. `tests/test_phase_observer.py` checks its full-key
+reports and independent controls; `tests/test_phase_observer_properties.py`
+generates bounded bookkeeping histories. These modules are test-only and do not
+supply production eligibility, telemetry or native-host evidence.
