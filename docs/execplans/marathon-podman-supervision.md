@@ -409,3 +409,13 @@ saved architecture gate remains separate.
 - [ ] Repeat ordered gates and request renewed assessment with the exact
   source revision. Keep EP-S3 open pending the results. No native authority or
   shared store access is required.
+
+### EP-S13 observations
+
+The new control covers the original inventory and live session marker in the
+real private session directory. It compares all immediate file names, contents,
+device and inode numbers and modification times after each call. The pending
+checkout must still be present. In separate private copies, appending to an
+extra file from registry and from session verification failed the respective
+equality checks. Both passed before each planted fault and after exact
+restoration. No access-time invariant is implied.

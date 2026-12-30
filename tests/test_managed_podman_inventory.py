@@ -11,7 +11,7 @@ import pytest
 from git_repo_support import init_repository, linked_worktree
 from installed_lane_output import RECEIPT_LIMIT, record
 from installed_wheel import identity
-from managed_podman_inventory import coordinate
+from managed_podman_inventory import _Coordinator, coordinate
 from test_managed_podman import _now
 from test_managed_podman import task as task
 from test_managed_podman_session import _stores
@@ -317,3 +317,42 @@ def test_replaced_pending_repository(
             child.rename(folder / child.name)
         with pytest.raises(ValueError, match="different pilot inventory"):
             owner.verify_session()
+
+
+def test_observations_preserve_session_files(
+    checkout: Path, roster: tuple[Path, Path, dict]
+) -> None:
+    """Registry and session reads must not publish or replace durable state."""
+    path, other, value = roster
+    record(path, value)
+    pin = _digest(path)
+
+    def contents() -> dict:
+        """Capture the fixture's immediate files, excluding access times.
+
+        Returns
+        -------
+        dict
+            Each name bound to its original object, modification time and bytes.
+        """
+        entries = {}
+        for entry in path.parent.iterdir():
+            info = entry.lstat()
+            entries[entry.name] = (
+                info.st_dev,
+                info.st_ino,
+                info.st_mtime_ns,
+                entry.read_bytes(),
+            )
+        return entries
+
+    with coordinate(checkout, lambda: (checkout, pin), _now) as owner:
+        assert isinstance(owner, _Coordinator), "missing administrative grant"
+        original = contents()
+        assert owner.marker.name in original, "unpublished session"
+        for inspecting in (False, True):
+            _, pending = owner.grant.registry()
+            assert pilot.recovery(other) in pending, "missing pending checkout"
+            assert contents() == original, "registry changed session files"
+            owner.verify_session(inspecting=inspecting)
+            assert contents() == original, "verification changed session files"
