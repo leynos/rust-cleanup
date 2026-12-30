@@ -1,11 +1,15 @@
 """The combined pass freezes all group choices before the first operation."""
 
 import functools
+import tempfile
 import typing as typ
+from pathlib import Path
 from unittest import mock
 
 import pytest
 from conftest import synthetic_identity
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
 from test_artefact_preview import DAY, OLD, _sweep, _target, make_group
 
 from rust_cleanup import artefact_preview, group_batch, group_execution
@@ -15,8 +19,6 @@ from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclamation import Reclaimer
 
 if typ.TYPE_CHECKING:
-    from pathlib import Path
-
     from rust_cleanup import artefact_contracts, group_attempt, reclaim
 
 
@@ -129,10 +131,12 @@ def _check_dispatch(
     assert remove.call_count == int(not refuse), "unexpected removal"
 
 
-def _check_files(target: Path, digit: str, *, retained: bool) -> None:
+def _check_files(
+    target: Path, digit: str, *, retained: bool, name: str = "debug"
+) -> None:
     """Check both output and fingerprint against the fixture's original bytes."""
     unit = digit * 16
-    profile = target / "debug"
+    profile = target / name
     output = profile / "deps" / f"libp-{unit}.rlib"
     metadata = profile / ".fingerprint" / f"p-{unit}"
     if retained:
@@ -142,3 +146,86 @@ def _check_files(target: Path, digit: str, *, retained: bool) -> None:
     else:
         assert not output.exists(), "winning output survived"
         assert not metadata.exists(), "winning fingerprint survived"
+
+
+@settings(max_examples=16, deadline=None)
+@example(mounts=[["debug"], ["release"]], ages=[0, 1], limit=1)
+@given(
+    mounts=st.lists(
+        st.lists(st.sampled_from(("debug", "release")), min_size=1, max_size=3),
+        min_size=1,
+        max_size=4,
+    ),
+    ages=st.permutations(range(12)),
+    limit=st.integers(1, 12),
+)
+def test_global_winners_ignore_offer_order(
+    mounts: list[list[str]], ages: list[int], limit: int
+) -> None:
+    """Reverse mount order without changing the groups or their unique ages."""
+    count = sum(map(len, mounts))
+    winners = set(sorted(ages[:count], reverse=True)[:limit])
+    for reverse in (False, True):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = _populate(root, mounts, ages, reverse=reverse)
+            _check_winners(root, files, limit, winners)
+
+
+def _populate(
+    root: Path, mounts: list[list[str]], ages: list[int], *, reverse: bool
+) -> dict[int, tuple[Path, str, str]]:
+    """Write each group with an age unique across all synthetic mounts.
+
+    Returns
+    -------
+    dict[int, tuple[Path, str, str]]
+        The fixture identity for each age, independent of the chosen order.
+    """
+    files = {}
+    positions = range(len(mounts))
+    for index, profiles in zip(
+        positions[::-1] if reverse else positions, mounts, strict=True
+    ):
+        target = _target(root, f"m{index}")
+        for profile in profiles:
+            age = ages[len(files)]
+            digit = format(age, "x")
+            make_group(target, digit, OLD - age * DAY, profile)
+            files[age] = (target, profile, digit)
+    return files
+
+
+def _check_winners(
+    root: Path,
+    files: dict[int, tuple[Path, str, str]],
+    limit: int,
+    winners: set[int],
+) -> None:
+    """Compare both plans, actual remover calls and surviving bytes by identity."""
+    options: dict[str, object] = {
+        "identity_getter": lambda path: synthetic_identity(path.parent),
+        "lease_guard": LeaseRegistry(root / "leases"),
+        "monotonic": lambda: 0.0,
+    }
+    all_groups = _sweep(root, **options).artefacts
+    assert all_groups is not None, "no uncapped plan"
+    assert {int(r.group.hash[0], 16) for r in all_groups.planned} == set(files), files
+    with (
+        mock.patch.object(
+            artefact_preview,
+            "GroupBudget",
+            functools.partial(GroupBudget, max_groups=limit),
+        ),
+        mock.patch.object(
+            group_execution, "remove_group", wraps=group_execution.remove_group
+        ) as remove,
+    ):
+        preview = _sweep(root, **options).artefacts
+        assert preview is not None, "no capped plan"
+        assert {int(r.group.hash[0], 16) for r in preview.planned} == winners, preview
+        _sweep(root, dry_run=False, prune_groups=True, **options)
+    attempts = [int(call.args[0].group.hash[0], 16) for call in remove.call_args_list]
+    assert sorted(attempts) == sorted(winners), attempts
+    for age, (target, profile, digit) in files.items():
+        _check_files(target, digit, retained=age not in winners, name=profile)

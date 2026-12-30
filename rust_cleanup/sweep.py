@@ -78,31 +78,32 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    Scan all selected roots together under one invocation lock. Selection
+    handles missing roots. For example, an empty sequence scans nothing.
 
     Parameters
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
         Effective scan roots, already validated and free of nesting.
-
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
 
     Returns
     -------
     CleanupOutcome
-        Aggregate counts, mode decisions, per-target records, and
-        unresolved-pressure status.
+        Counts, modes, target records and unresolved pressure.
     """
     unread = UnreadEvidence()
     sweep = _CleanupSweep(roots, run or CleanupRun(), unread)
+    primary = None
     try:
         return sweep.execute()
+    except BaseException as error:
+        primary = error
+        raise
     finally:
-        unread.warn_of_unread(sweep.warn)
+        with preserve_primary(primary, "Unread warning"):
+            unread.warn_of_unread(sweep.warn)
 
 
 class _CleanupSweep:

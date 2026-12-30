@@ -277,3 +277,44 @@ historical. EP-N3 stays open pending capacity and an installed repeat. EP-N4
 also awaits the joined gates and onward integration into PR131. Neither these
 synthetic identities nor generated timings certify native mounts. Leave 3.2.1
 unchecked.
+
+### EP-N5 integration evidence
+
+Against PR155 e58161ed065b65a01b15556ef9513bbcd7ae0850 the dispatcher, attempt
+and both batch test files match exactly. The joined diff now has 1,518
+additions and 186 deletions of code (1,704 total), 92 configuration and 141
+documentation lines outside plans. Count the 92 generated functions from the
+table. Preserve both the predecessor's busy-profile property and the caller's
+whole-veto property.
+
+All six warning combinations reproduced a replaced interruption before repair.
+All 44 reporting and interruption cases then passed, including the eight
+no-primary combinations, the exact secondary notes and the interrupted 10 to 9
+usage transition. Reuse the existing preservation context at the last callback.
+The warning still propagates when there is no local error.
+
+### EP-N5 target-stop join
+
+The counts and equality at e58161ed describe the first rehearsal only. Adopt
+PR155 at 2b8d18a18350125e3d399bece870fb95c4fd404a. Keep the repair for a
+changed target behind an existing profile stop. The dispatcher, lease protocol
+and direct controls match the new predecessor. The joined diff outside plans
+has 1,878 code lines, 94 configuration lines and 166 prose lines. The inventory
+now lists 94 generated properties. All 97 focused cases passed after
+integration, including the generated sweeps, interruption, behavioural cases
+and inventory comparison.
+
+Refusing all later offers once the cap was reached failed the reversed-order
+check. Continuing after a failed usage sample failed the prefix check. Each
+passed before and after the isolated change. Preserve the observation in the
+record callback. It runs after the inner guard releases but before the outer
+lease releases or another attempt starts. Moving it to the end of dispatch
+would permit a second mutation before knowing whether usage was measurable.
+
+The first joined lint pass detected a duplicate lease assertion. Share that
+check only between the two refresh tests. Separate fixture creation from
+permutation and use explicit unit positions for the expected prefix. These
+local test helpers replace nested logic flagged by CodeScene. The updated code
+count is 1,895 lines. The duplication gate passed. CodeScene retains the sweep
+and interruption module mean complexity warnings. The earlier 97-case receipt
+predates the test refactor.
