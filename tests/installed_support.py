@@ -40,7 +40,9 @@ PRIVATE = (
     "XDG_RUNTIME_DIR",
     "XDG_CACHE_HOME",
 )
-PINS = tuple("RUST_CLEANUP_INSTALLED_" + k for k in ("STAGE", "SOURCE", "SHA256"))
+PINS = tuple(
+    "RUST_CLEANUP_INSTALLED_" + k for k in ("STAGE", "SOURCE", "SHA256", "RUNTIME")
+)
 EVENT = "rust-cleanup-event "
 
 
@@ -310,7 +312,7 @@ class Case:
 
 
 def require_candidate() -> Candidate:
-    """Opt in with all three pins and require an isolated wheel import.
+    """Opt in with all four pins and require an isolated wheel import.
 
     Returns
     -------
@@ -320,12 +322,12 @@ def require_candidate() -> Candidate:
     if not any(
         name in os.environ for name in (*PINS, "RUST_CLEANUP_INSTALLED_ADMISSION")
     ):
-        pytest.skip("set installed acceptance stage, source and wheel pins")
+        pytest.skip("set installed acceptance stage, source, wheel and runtime pins")
     require(__debug__, "installed acceptance requires assertions enabled")
     require(all(os.getenv(key) for key in PINS), "incomplete installed candidate")
     require("PYTEST_XDIST_WORKER" not in os.environ, "installed tests must be serial")
-    path, source, digest = (os.environ[key] for key in PINS)
-    artefact = wheel.Wheel(Path(path), source, digest)
+    path, source, digest, runtime = (os.environ[key] for key in PINS)
+    artefact = wheel.Wheel(Path(path), source, digest, runtime)
     location = _stage(artefact.stage)
     _space(artefact.stage)
     pins = artefact.verify()
@@ -346,4 +348,4 @@ def require_candidate() -> Candidate:
         ),
         flush=True,
     )
-    return Candidate(artefact.stage, source, digest, location, pins)
+    return Candidate(artefact.stage, source, digest, runtime, location, pins)

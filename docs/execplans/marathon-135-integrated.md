@@ -99,3 +99,49 @@ predicted additional pair. All seven local gates passed. CodeScene checked all
 exceptional timing repair passed its staged delta. All 22 separate tests
 passed. The serial and distributed results are distinct. Keep EP-X3 open for
 hosted results and review. Continue the pending-custody expansion in PR136.
+
+## EP-X4. Observe the actual recorded prefix at reread
+
+Review 8215831067 found that entering the observer could precede storage by the
+real sink. The second measurement must see exactly one failed disposition
+already stored. Zero records means that delivery was premature even if an
+identical record arrives before cancellation finishes.
+
+- [ ] Use the existing matrix_attempts.adapt constructor observer to retain
+  the real GroupExecution object. Freeze its records inside the usage callback,
+  never after unwinding. Remove the proxy record list. Preserve exception
+  identity, both lock checks, the exact confirmed prefix, physical survivors
+  and the two ordered readings. Keep assertions outside cancellation handling.
+  Correct the superseded normal-mode constraint in the original plan.
+- [ ] In a private source copy defer the production append until after the
+  measurement. Require the original six cases to miss the fault and the
+  repaired six cases to reject it between passing runs. Repeat focused timeline
+  and matrix tests, CodeScene and the seven gates. The earlier serial receipt
+  remains historical. No change to runtime or custody follows.
+
+Review 8215949148 requires an independent oracle because cancellation returns
+no command outcome. Use the existing adapter in the directed test support
+module to capture each original execution unchanged. Only interruption tests
+need this view. Freeze the records of every captured instance during the second
+reading. After unwinding require exactly one instance, one sample and one
+record for the intended target and layout. Compare with the handwritten prefix
+and physical survivors. Repeat both timing controls.
+
+### EP-X4 qualification and installed verifier dependency
+
+Before 16240843 the original tests missed a delayed append. Observing the
+execution at measurement time rejected all six delayed appends and all six
+early reads in private copies. The unmodified cases passed before and after.
+The seven local gates passed after Markdown corrections with 3,851 passes, 784
+skips and ten snapshots. Hosted CI, Act and the Cargo witnesses passed,
+including the final 1.100.1 job 163165355389.
+
+Join PR134 at 46b13a2e. Its installed verifier and fixtures now require a
+runtime pin. The directed matrix uses the checkout and cannot establish an
+installed result. Recheck both suites and the runtime tree identity before
+forwarding this dependency through PR136 to PR144 for serial qualification.
+
+The join passed the seven gates with 3,864 passes, 784 skips and ten snapshots.
+Include the later manual repeat instructions at 4a70011f. Compare every
+non-plan byte with the gated tree and repeat documentation gates before
+publication.
