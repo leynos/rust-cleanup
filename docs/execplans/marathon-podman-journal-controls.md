@@ -267,12 +267,12 @@ Assessment 8195135155 identified no further EP-J1 or EP-J2 gap. It did not
 independently repeat the mutations. The requested pre-merge checks were
 unavailable in 8195305781. Preserve the previous authority boundary.
 
-- [ ] Join the published PR146 successor containing PR149 at 7f5f9088.
+- [x] Join the published PR146 successor containing PR149 at 7f5f9088.
   Compare both owned test modules byte for byte with b0955d4e. Compare journal,
   contract and serializer with the parent and with 63de0827. Reconsider the
   failure schedule if any executable input differs. Preserve the predecessor's
   generated inventory and interpreter repair.
-- [ ] Run the journal and recovery cases, refusal CLI and inventory check.
+- [x] Run the journal and recovery cases, refusal CLI and inventory check.
   Retain the five private controls as historical observations only. Require the
   original refusal on simulated failed synchronization, including the cached
   restart, plus the successful confirmation control. Repeat CodeScene, the
@@ -321,12 +321,11 @@ At 8a996ab9 all three hosted jobs passed including CI 52723423989. Assessment
 8216888072 found no further functional gap. The Unit Architecture row in
 8189493298 requests explicit scenarios and an independent clock seam.
 
-- [ ] Replace suffix decoding with explicit record, recovery, prior
-      confirmation,
-  synchronization phase and exception fields. Preserve all eight histories and
-  their order. Keep the first confirmation and refusal on the same controller,
-  and retain the restart check.
-- [ ] Remove the pending-method patch. Advance the injected clock after real
+- [x] Replace suffix decoding with explicit record, recovery, prior
+  confirmation, synchronization phase and exception fields. Preserve all eight
+  histories and their order. Keep the first confirmation and refusal on the
+  same controller, and retain the restart check.
+- [x] Remove the pending-method patch. Advance the injected clock after real
   directory enumeration. A clock call counter alone cannot distinguish a single
   read before inventory from one after it. In a private copy move the read
   earlier and require only the delayed case to fail. Repeat file and directory
@@ -342,10 +341,24 @@ seven gates passed with 4,700 tests and 786 skips. Omitting each sync broke
 four histories. Moving the clock before enumeration broke the delayed case.
 Review 8217725789 identifies an interval that control leaves open.
 
-- [ ] Retain the scan control. In a fourth case advance time only after the
+- [x] Retain the scan control. In a fourth case advance time only after the
   real retirement validator accepts the last record. Use the same resolved
   history. No new intent may exist. Stay within 70 net test lines.
-- [ ] In a private copy retain enumeration but sample the clock before record
+- [x] In a private copy retain enumeration but sample the clock before record
   validation. Only the fourth case must fail between passing runs. Repeat the
   focused journal tests, CodeScene and seven gates. Keep the original test and
   stop if the scenario needs a production change. No pilot is authorized.
+
+### EP-J5 results
+
+At 74798ba8f11e1d69e7adebd2bf3aec3c8614d7eb the 42 focused cases passed.
+Omitting file or directory synchronization failed four of eight cases each.
+Sampling before enumeration failed the two delayed histories. Sampling after
+enumeration but before validation failed only the new history. All controls
+passed before and after each private change. CodeScene and all seven local
+gates passed with 4,701 passes, 786 skips and 16 snapshots. Hosted CI
+52735089762, Act 52735089713 and installed recovery 52735089772 succeeded.
+Assessment 8218600470 identified the outstanding progress marks. EP-J3a
+supersedes the original byte comparison in EP-J3 as recorded above. These
+results establish journal behaviour only. Managed pilot admission remains
+separate.
