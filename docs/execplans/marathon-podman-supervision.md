@@ -295,3 +295,32 @@ closes the directory before returning, including when opening the events file
 fails. Both controls then passed. They exercise the real descriptor operations
 with a fixture-local directory and synthetic population. Native service
 acceptance remains open.
+
+## Hosted handover and review 8213182636
+
+EP-S9 at `09f170646aed967fb862ccbdb1ac75b59133d7ea` passed all seven checks
+with 4577 passes, 810 skips and sixteen snapshots. CodeScene checked both
+eligible files without findings. CI 52699751849, Act 52699752370 and installed
+recovery 52699751854 passed. The latter exercises the cleaner. It cannot
+qualify a supervised engine. The descendant inspection plan checks report
+correspondence separately. The saved architecture and property checks require
+further work before closing EP-S3.
+
+- [ ] EP-S10. Generate finite ancestor chains with independent current and
+  maximum PID counts including unlimited entries. Admission requires room for
+  384 additional tasks at every finite ancestor. Thus permuting ancestors
+  preserves admission and an unlimited child cannot hide a constrained parent.
+  For effective limits vary the positive period and require precisely twice
+  that quota, one GiB, no swap and 256 tasks. Compare against independent
+  generated offsets. Reuse the limit tests and update the verification
+  inventory. Plant strict equality and missing ancestor faults in private
+  copies. Restore each and require the original examples to pass.
+- [ ] EP-S11. Separate registration and polling commands from observations.
+  Preserve repeated original-handle checks, sticky loss, per-slot cleanup and
+  polling order. Removing the registration test from a decision permits a
+  substituted slot. Require the existing real replacement controls to pass.
+  Keep this refactor separate from EP-S10. Repeat EP-S3 gates and assessment
+  and carry the tested worker to PR151.
+
+Allow 120 further net lines in existing test modules for these review repairs.
+The unchanged system boundary excludes live managers, accounts and engines.
