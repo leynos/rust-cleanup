@@ -1574,3 +1574,30 @@ without a holder. Exercise the original busy lock replacement controls and
 actual positive cleanup in a private fixture. Add missing test cases without
 changing the runtime. Keep the original deactivation scope limit and allow up
 to 100 new test lines for this integration.
+
+### Joined control results
+
+Both remote inputs matched the pins before each merge. The first join
+`522a148ac8dbc0a8235e577218c15b49bf8d3a75` has parents
+`7608a173a8e455db3444d0a6abd8e6d11028e649` and the named PR137 commit.
+Formatting and seven checks passed with 4629 passes, 815 skips and thirteen
+snapshots. Two staged findings matched the exact group attempt and mixed
+history files from PR137. Against that parent CodeScene checked 64 files and
+reported no findings.
+
+The next join takes the first join and the named PR144 receipt as parents. The
+runtime matches PR137 again. After preserving existing entries the only index
+addition is the installed receipt link. Discovery confirms 125 generated
+functions. The workflow and installed helpers match the guarded parent. Neither
+join enables host execution. The six new leftover refusal cases check both
+status and absence of deletion calls. The real acquisition tests change the
+inode or redirect the parent to the original inode under the lease.
+
+The 46 focused tests include direct and CLI refusals, default denial, a fresh
+interpreter, the workflow selection contract and the leftover suites. The six
+live lock cases and property discovery passed in a separate export. Changing
+the manual selector or the label in an inert workflow copy failed the
+corresponding assertion between passing original and restored controls. The
+workflow bytes matched after restoration. No changed workflow was run. Keep the
+hosted workload, source comparison and actual managed qualification as separate
+outcomes.
