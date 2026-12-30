@@ -537,3 +537,29 @@ target reclamation or a mode write.
 - [ ] Reconcile final hosted checks and review. Repeat the corrected wheel
   and isolated Podman service witness before claiming service acceptance.
   Preserve the limitation on changes restored inside a walk.
+
+### M6. Distinguish traversal from accepted observations
+
+At 7beb4687 all seven gates passed with 2,085 tests, 513 skips and six
+snapshots after correcting an extra blank line. Review 8221072693 identified a
+gap between boundary schedules. A pathname walk may look up a child through a
+replaced parent before returning. A persistent redirection at the post-walk
+check must invalidate every observation, including valid earlier candidates.
+There is no claim that pathname discovery prevents every read outside the root
+during concurrent renames. Stronger read confinement would require a separate
+traversal design. No deletion rule changes here.
+
+- [ ] In a private fixture redirect the selected name after the first real
+  directory yield. Keep it changed until aggregation. Verify the schedule,
+  failed root and empty accepted result, including base provenance. Contrast
+  the stable walk. Omit the post-walk check in a private copy and verify the
+  observation is rejected at the intended boundary independently of the final
+  set check. Document both the read limit and the abandonment boundary in the
+  design, guide and telemetry docstring.
+- [ ] Require complete human selection lines for aliases, invalid config
+  and both explicit failures alongside the structured assertions. Substitute an
+  incorrect final field and require the new tests to fail between passes. Reuse
+  the existing walk and CLI fixtures. Limit additions to 75 Python lines.
+  Repeat focused coverage and substitution checks, CodeScene, all seven gates
+  and review. Discard any fixture that needs a live home or permits a changed
+  name to supply accepted output.
