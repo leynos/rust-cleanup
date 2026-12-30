@@ -53,8 +53,20 @@ def _peer(channel: socket.socket, pid: int) -> None:
 
 def _expect(channel: socket.socket, payload: bytes) -> None:
     """Reject truncation, ancillary data, stale phases and controller EOF."""
+    require(_packet(channel) == payload, "wrong pilot packet")
+
+
+def _packet(channel: socket.socket) -> bytes:
+    """Receive one complete frame without accepting ancillary information.
+
+    Returns
+    -------
+    bytes
+        The frame, including any release identifier.
+    """
     packet, ancillary, flags, _ = channel.recvmsg(_MAX_PACKET)
-    require(not flags and not ancillary and packet == payload, "wrong pilot packet")
+    require(not flags and not ancillary, "wrong pilot packet")
+    return packet
 
 
 def _send(channel: socket.socket, payload: bytes) -> None:
@@ -86,14 +98,37 @@ class Ticket:
         ).encode("ascii")
 
 
-def probe(channel: socket.socket, controller: int, ticket: Ticket) -> None:
-    """Acknowledge a matching release exactly once and close the connection."""
+def read_release(channel: socket.socket, ticket: Ticket) -> bytes:
+    """Read a release addressed to this process only.
+
+    Returns
+    -------
+    bytes
+        The controller's fixed-width identifier for this one release.
+    """
+    data = _packet(channel)
+    require(
+        data[:-_TURN_SIZE] == ticket.message("release", os.getpid()),
+        "wrong pilot packet",
+    )
+    return data[-_TURN_SIZE:]
+
+
+def probe(channel: socket.socket, controller: int, ticket: Ticket) -> bytes:
+    """Acknowledge a matching release exactly once and close the connection.
+
+    Returns
+    -------
+    bytes
+        The same release identifier required for the subsequent report.
+    """
     with channel:
         _peer(channel, controller)
         worker = os.getpid()
         _send(channel, ticket.message("ready", worker))
-        _expect(channel, ticket.message("release", worker))
-        _send(channel, ticket.message("observed", worker))
+        turn = read_release(channel, ticket)
+        _send(channel, ticket.message("observed", worker) + turn)
+        return turn
 
 
 @dataclasses.dataclass(slots=True)
@@ -108,6 +143,7 @@ class Admission:
     claimed: bool = dataclasses.field(default=False, init=False)
 
     observed: Worker | None = dataclasses.field(default=None, init=False)
+    creation: phases.Creation | None = dataclasses.field(default=None, init=False)
 
     def finish(self) -> None:
         """Prevent receipt publication before positive original retirement.
@@ -161,7 +197,12 @@ class Admission:
             self.chain.spent and held.directory == self.case.verify_anchor(),
             "unbound pilot attempt",
         )
-        phases.require_next(tuple(self.chain.history), self.phase)
+        if self.phase == "inspection":
+            require(
+                tuple(self.chain.history) == phases._PHASES, "incomplete pilot history"
+            )
+        else:
+            phases.require_next(tuple(self.chain.history), self.phase)
         self.chain._check(held)
         value, digest = held._read_intent(self.chain.attempt)
         require(
@@ -169,7 +210,8 @@ class Admission:
             "different pilot source",
         )
         journal._lease(held.root, owner.clock(), recovery=False)
-        held.require_capacity(held.pending())
+        held.pending()
+        held.require_capacity(held.expected)
         roots = owner.cases[self.case.folder.path.parent]
         limits.capacity(
             owner.grant.pin[0],
@@ -294,8 +336,14 @@ class Worker:
         require(not self._refresh_and_poll(), "pilot worker already exited")
         require(not self.cancelled, "cancelled pilot worker")
 
-    def release(self, channel: socket.socket, operation: Admission) -> None:
-        """Consume this attempt even if observation is lost after packet delivery."""
+    def release(self, channel: socket.socket, operation: Admission) -> bytes:
+        """Consume this attempt even if observation is lost after packet delivery.
+
+        Returns
+        -------
+        bytes
+            Fresh identifier for matching the report on this connection.
+        """
         require(
             not self.cancelled and not self.spent and not operation.claimed,
             "spent worker",
@@ -316,9 +364,11 @@ class Worker:
             operation.verify()
             self.verify()
             self._check_handles()
-            _send(channel, ticket.message("release", pid))
-            _expect(channel, ticket.message("observed", pid))
+            turn = os.urandom(_TURN_SIZE)
+            _send(channel, ticket.message("release", pid) + turn)
+            _expect(channel, ticket.message("observed", pid) + turn)
             operation.observed = self
+            return turn
 
     def cancel(self) -> None:
         """Request cancellation only through this worker's retained pidfd."""

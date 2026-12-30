@@ -35,6 +35,13 @@ def require_next(prefix: tuple[str, ...], requested: str) -> None:
     )
 
 
+class Creation(typ.NamedTuple):
+    """Keep the full container ID distinct from the compared packet digest."""
+
+    container: str
+    report: str
+
+
 class Chain:
     """One in-memory attempt, bound to a single controller for creation."""
 
@@ -114,7 +121,35 @@ class Chain:
             _, digest = journal._read(self.root / f"{name}.json")
             require(digest == expected, "changed pilot receipt")
 
-    def advance(self, name: str, operation: cabc.Callable[[], str]) -> None:
+    def _result(self, name: str, result: str | Creation) -> dict[str, str]:
+        """Check the callback against the admission before publishing any ID.
+
+        Returns
+        -------
+        dict[str, str]
+            The phase fields, including the report for supervised creation.
+
+        Raises
+        ------
+        ValueError
+            The supervised callback returned an ID without its report.
+        """
+        if name == "created" and self._supervised:
+            if not isinstance(result, Creation):
+                message = "missing creation report"
+                raise ValueError(message)
+            require(
+                self.current_worker is not None
+                and self.current_worker.creation == result
+                and contract._hex(result.container, 64)
+                and contract._hex(result.report, 64),
+                "wrong creation report",
+            )
+            return {"result": result.container, "report": result.report}
+        require(contract._hex(result, 64), "incomplete observation digest or ID")
+        return {"result": typ.cast("str", result)}
+
+    def advance(self, name: str, operation: cabc.Callable[[], str | Creation]) -> None:
         """Consume once before dispatch. A failed callback or sync stays spent."""
         require(not self.spent, "spent pilot operation")
         require_next(tuple(self.history), name)
@@ -130,13 +165,13 @@ class Chain:
             )
             if self.current_worker is not None:
                 self.current_worker.finish()
+            fields = self._result(name, result)
         finally:
             self.dispatching = None
             self.current_worker = None
-        require(contract._hex(result, 64), "incomplete observation digest or ID")
         if name == "created":
-            self.held.created(self.attempt, result)
-            self.object_id = result
+            self.held.created(self.attempt, fields["result"])
+            self.object_id = fields["result"]
         self._check(self.held)
         previous = next(reversed(self.history.values()), self.digest)
         value = {
@@ -144,7 +179,7 @@ class Chain:
             "intent": self.digest,
             "previous": previous,
             "phase": name,
-            "result": result,
+            **fields,
         }
         path = self.root / f"{name}.json"
         record(path, value, should_sync=True)

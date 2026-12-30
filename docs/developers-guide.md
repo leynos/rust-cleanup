@@ -2117,12 +2117,13 @@ prevent inheritance across a fork. Loss of the controller after delivery may
 prevent the reply even though the probe observed the release.
 
 The companion `managed_podman_phases` module consumes each in-memory step
-before the operation. It binds the resulting observation digest or full ID to
-the previous receipt and journal intent. A failed step remains spent.
-Rechecking a complete prefix cannot prove engine absence or retire a worker.
-Only the eventual fixed pilot composition may supply those observations. These
-helpers are for disposable fixture qualification only. The current CLI still
-refuses to dispatch an engine.
+before the operation. Supervised creation binds both the full container ID and
+the compared packet digest to the current worker admission. Other steps bind
+their result to the chain. Each receipt includes the previous digest and
+journal intent. A failed step remains spent. Rechecking a complete prefix
+cannot prove engine absence or retire a worker. Only the eventual fixed pilot
+composition may supply those observations. These helpers are for disposable
+fixture qualification only. The current CLI still refuses to dispatch an engine.
 
 The pilot metadata tests keep the bootstrap anchor and preallocated controller
 lock pinned through the live case. Only the bootstrap creates that lock for a
@@ -2171,3 +2172,35 @@ Both packet comparisons use the same local ticket check before reading the
 reply. It checks source, attempt, invocation and intent. Each caller checks its
 own phase. Matching bytes cannot validate a missing expected identity. The
 returned phase digest includes the release bytes sent after the JSON.
+
+Compare the synthetic 5.8.9 reports against exact bytes on the dedicated test
+channel. Reject alternate JSON representations and require end of stream after
+the report. Linux credential delivery distinguishes a trailing empty packet
+from end of stream.
+
+Use the synthetic exchange helper only for directly owned test children. It
+keeps the controller end of the original release connection open for exactly
+one report. An acknowledgement is insufficient. The checked phase digest is
+available only after the report matches and the original child exits normally
+with zero status. This exit is distinct from the reported command status. The
+admission still has to check every worker boundary before publication.
+
+The synthetic series controller joins those reports under one live case. Use it
+only with the private test journal and directly owned reporting children. Check
+independent fixture facts, the original administrative inventory and all
+earlier worker boundaries at each transition. Only an unused supervised chain
+can start. An interrupted publication consumes the opportunity. Inspection
+requires a fresh child and full original identity. It leaves the attempt
+pending even on success. The synthetic reader has prearranged output
+identities. A native reader would have to observe them at the relevant phases
+and rule out work outside the retained boundaries.
+
+### Ordering the supervised pilot replies
+
+After the ready packet and the last admission checks, the controller appends a
+fresh 16-byte identifier to the release. The peer must echo those exact bytes
+on both the acknowledgement and the single report. Keep the identifier inside
+the packet limit and the compared phase digest. The supervised exchange passes
+it explicitly to the report reader. A prearranged ticket alone cannot establish
+that the peer has read this release. This checks ordering between cooperating
+endpoints. It cannot date the underlying observations.
