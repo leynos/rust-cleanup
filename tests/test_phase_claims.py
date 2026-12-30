@@ -7,6 +7,7 @@ cannot hide loss of the original name.
 
 import typing as typ
 
+import phase_claims
 import phase_observer
 import pytest
 import test_phase_observer as phases
@@ -15,6 +16,7 @@ from profile_guard_support import make_profile
 
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.provenance_identity import DirectoryIdentity
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -63,11 +65,47 @@ def test_fresh_lock_is_not_release(tmp_path: Path, index: int) -> None:
         claims.check("free")
 
 
-def test_equal_totals_cannot_hide_a_misplaced_listing(tmp_path: Path) -> None:
+def test_equal_totals_cannot_hide_a_misplaced_listing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Missing identities require five listings at each root independently."""
+    monkeypatch.setattr(phase_claims, "directory_identity", lambda _: None)
+    for name in ("first", "last"):
+        (tmp_path / name / "target").mkdir(parents=True)
+    with phase_claims.stable_targets(tmp_path) as samples:
+        pass
     counts = {"first/target": 5, "last/target": 5, "first/target/debug": 50}
-    phase_observer.check_listing_budget(tmp_path, counts, 60)
+    phase_observer.check_listing_budget(tmp_path, counts, 60, samples)
     counts["first/target"] += 1
     counts["last/target"] -= 1
     with pytest.raises(AssertionError, match="root listing count"):
-        phase_observer.check_listing_budget(tmp_path, counts, 60)
+        phase_observer.check_listing_budget(tmp_path, counts, 60, samples)
+
+
+@pytest.mark.parametrize("change", ["replace", "availability", "generation"])
+def test_changed_prediction_is_inconclusive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """A matching listing total cannot repair drift across the sweep."""
+    target = tmp_path / "first/target"
+    target.mkdir(parents=True)
+    (tmp_path / "last/target").mkdir(parents=True)
+    original = DirectoryIdentity(1, 2, 3, 1)
+    monkeypatch.setattr(phase_claims, "directory_identity", lambda _: original)
+
+    def sweep() -> None:
+        """Change the named directory or its reported generation."""
+        with phase_claims.stable_targets(tmp_path):
+            if change == "replace":
+                target.rename(target.with_name("old"))
+                target.mkdir()
+            else:
+                changed = (
+                    None if change == "availability" else DirectoryIdentity(1, 2, 4, 1)
+                )
+                monkeypatch.setattr(
+                    phase_claims, "directory_identity", lambda _: changed
+                )
+
+    with pytest.raises(AssertionError, match="phase identity changed"):
+        sweep()

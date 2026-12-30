@@ -185,7 +185,10 @@ def test_observation_adds_no_target_listing(
     baseline = 60 if layout is GroupLayout.LEGACY else 49
     for name, report in (("observed", observed), ("quiet", quiet)):
         check_listing_budget(
-            tmp_path / name / "roots", report["target_listings"], baseline
+            tmp_path / name / "roots",
+            report["target_listings"],
+            baseline,
+            report["samples"],
         )
 
 

@@ -20,6 +20,7 @@ from attempt_support import ORDER
 from conftest import make_target
 from matrix_attempts import adapt
 from matrix_contract import require
+from phase_claims import stable_targets
 from phase_observer import Observer, group_key, origins
 from proc_support import ProcessSpec, write_proc_process
 from relisting_support import write_unit
@@ -379,9 +380,11 @@ def test_owned_schedule(tmp_path_factory: pytest.TempPathFactory) -> None:
         GroupLayout(os.environ["RUST_CLEANUP_PHASE_LAYOUT"]),
         os.environ["RUST_CLEANUP_PHASE_MODE"],
     )
-    case.run()
+    with stable_targets(case.root) as samples:
+        case.run()
     report = case.report() | {
         "origins": origins(),
+        "samples": samples,
         "harness": {
             "basetemp": str(tmp_path_factory.getbasetemp()),
             "inherited_addopts": os.environ.get("PYTEST_ADDOPTS"),

@@ -13,13 +13,12 @@ import typing as typ
 from pathlib import Path
 
 from matrix_contract import require
-from phase_claims import Claims
+from phase_claims import Claims, sample_target
 from reclamation_effects import key_of
 from sweep_events import place
 
 from rust_cleanup import active_build, activity, artefact_preview, group_batch
 from rust_cleanup.proc_reader import KERNEL, ProcReader
-from rust_cleanup.provenance_identity import directory_identity
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -336,16 +335,21 @@ def check_origins(child: Path, files: list[str]) -> None:
         require(Path(origin).resolve() == parent / (name + ".py"), name)
 
 
-def check_listing_budget(root: Path, counts: dict[str, int], baseline: int) -> None:
+def check_listing_budget(
+    root: Path, counts: dict[str, int], baseline: int, samples: dict[str, list[int]]
+) -> None:
     """Predict the exact listing count independently of the observer.
 
     The private targets survive the sweep. Where a generation-bearing
     identity is available, enrolment must recheck admission after reading
     it. For example, two recordable legacy targets need 62 listings.
     """
+    bare_fields = 2
     expected = baseline
     for name in ("first/target", "last/target"):
-        recordable = directory_identity(root / name) is not None
+        sample = sample_target(root / name)
+        require(samples[name] == sample, ("phase identity changed", name))
+        recordable = len(sample) > bare_fields
         require(
             counts.get(name) == 5 + recordable, ("root listing count", name, counts)
         )
