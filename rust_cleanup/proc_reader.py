@@ -52,6 +52,17 @@ def _read_link(directory: int, name: str) -> str:
     return os.readlink(name, dir_fd=directory)
 
 
+def _resolve_program(path: Path) -> Path:
+    """Follow program aliases even when the executable has been unlinked.
+
+    Returns
+    -------
+    Path
+        The canonical name, including a missing final component.
+    """
+    return Path(os.path.realpath(path, strict=os.path.ALLOW_MISSING))
+
+
 class ProcReader(typ.NamedTuple):
     """The reads of a process's entry under ``/proc``.
 
@@ -72,6 +83,10 @@ class ProcReader(typ.NamedTuple):
     resolve_path : collections.abc.Callable
         Follows a link by path to the canonical place it names, which must be
         there.
+    resolve_program : collections.abc.Callable
+        Resolve an absolute program argument, permitting missing components.
+    close_directory : collections.abc.Callable
+        Release the process directory used by the running-program query.
     """
 
     open_directory: cabc.Callable[[str | Path, int | None], int] = _open_directory
@@ -83,6 +98,8 @@ class ProcReader(typ.NamedTuple):
     resolve_path: cabc.Callable[[Path], Path] = functools.partial(
         Path.resolve, strict=True
     )
+    resolve_program: cabc.Callable[[Path], Path] = _resolve_program
+    close_directory: cabc.Callable[[int], None] = os.close
 
 
 KERNEL = ProcReader()

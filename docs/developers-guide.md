@@ -495,6 +495,16 @@ Tests script the ports instead of patching module attributes.
   directories one planning sweep lists. The probe uses one synthetic filesystem
   and stops at the first `filesystem_decision` start event. A missing event
   fails the measurement.
+- `runs_within` (`running_programs.py`) says whether a process's executable
+  lies below a directory, under ADR 001 A6. Compare the returned `Observation`
+  as a named value. Check absolute argument text before resolving aliases. A
+  missing executable can still be named. Other resolution errors produce
+  `UNKNOWN`. Always compare observations explicitly. Both `MATCH` and `UNKNOWN`
+  preserve the target. Only `NO_MATCH` permits further checks. All three enum
+  members are truthy. This query supplies no lock. Nothing calls it yet.
+  `tests/test_unreached_modules.py` follows the imports of every console entry
+  point and fails if one reaches it. Name there each module built ahead of its
+  first caller.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
@@ -865,6 +875,12 @@ builds moved to a separate build directory. It stops Cargo at gates: files that
 the crate's programs, and wrappers around `rustc` and `rustdoc`, write and wait
 on. `tests/test_cargo_witness_guard.py` shows a build waiting while the
 production guard is held.
+
+`tests/test_cargo_witness_running.py` records what a program that `run` or
+`test` started loses when the files below `deps` and `build` are unlinked: a
+guard stops Cargo, not what Cargo started. The same program with nothing
+removed is the control. It also shows that the build detector reports a target
+active while a build waits for held locks.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
@@ -1307,6 +1323,15 @@ workers, reap their fixed orphan explicitly, and use original pidfds for final
 fixture recovery. They are separate from real Cargo and from
 Buildlimits-managed concurrent acceptance.
 
+The waiting-build caller owns teardown from process creation through lock
+release and communication. Its private `cargo_witness_waiting_cases` adapter
+reuses the existing group driver while substituting only launch/observation
+ports. This is confined to the waiting-case failure histories, rather than a
+new process supervisor. Its real harmless pipe holders must be killed and the
+leader reaped before the driver's separate original-pidfd fallback runs. A
+missing retirement receipt fails the witness; outer worker reaping alone proves
+no nested retirement. Real Cargo remains a separate hosted witness.
+
 The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
 the outer multiprocessing deadline, pipe ownership and direct-child reaping. A
 repository sweep found no equivalent existing helper. This test-only helper
@@ -1347,3 +1372,10 @@ inside the disposable fixture root. Intentional intruders touch listed members
 only; directory-move and mount schedules remain directed tests with A3's stated
 limits. This observation helper is scoped to that property and its positive
 regressions; it is not a new product port or a second remover.
+
+The running-program query uses `ProcReader.resolve_program` for absolute
+arguments. Unlike `resolve_path`, it accepts a missing component. The build
+detector's cached resolver permits partial answers on other errors and cannot
+supply this contract. Keep `close_directory` local to this query's process
+directory. A close error yields `UNKNOWN` even when the same error during a
+link read would mean departure. Non-OS exceptions propagate to the caller.
