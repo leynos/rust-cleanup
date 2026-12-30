@@ -27,11 +27,11 @@ unbounded process runs.
 
 ## Milestones
 
-- [ ] EP-X1. Challenge this supplement and verify the old projection excludes
+- [x] EP-X1. Challenge this supplement and verify the old projection excludes
   the new legal pair. Reuse the matrix subject, timeline, independent pair
   rules and bounded receipt. Keep constants unchanged until the reduced
   product, observed universe and deterministic assignment agree.
-- [ ] EP-X2. Integrate the qualified predecessor and check the actual normal
+- [x] EP-X2. Integrate the qualified predecessor and check the actual normal
   loss trace with a real group. Generate and verify the new membership and
   witness digests. Re-run directed cases, generated forests and all process
   controls. Drop a sole witness, move a read before removal and suppress the
@@ -90,3 +90,12 @@ order passed all six. The first receipt gate run stopped while queued for the
 test lock. Repeat on the corrected source, including separate timeline and
 contract tests outside the 142 serial terminals. Retain the same assignment
 only if the independent reduced pairs and all observed digests agree.
+
+## Source qualification
+
+The [joined receipt](../design/combined-matrix-2026-12-30.md) agrees with the
+predicted additional pair. All seven local gates passed. CodeScene checked all
+18 eligible files on the original join against PR134 with no findings. The
+exceptional timing repair passed its staged delta. All 22 separate tests
+passed. The serial and distributed results are distinct. Keep EP-X3 open for
+hosted results and review. Continue the pending-custody expansion in PR136.
