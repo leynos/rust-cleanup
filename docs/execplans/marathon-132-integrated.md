@@ -56,3 +56,22 @@ the starting comparison. Limit integration additions to 60 production, 120 test
 and 60 prose lines, retaining 400 lines per module. Review any further
 expansion first. Roll back only this branch's changes, preserve original
 worktrees and log exact receipts in the leased ledger.
+
+## Review 8207838414
+
+PR130 now owns the normal remover-entry observations and preservation of a
+primary interruption. Retain its controls and PR131's ordered correspondence.
+Test true pressure with configured thresholds and observable prior state. The
+existing partial-failure continuation at 82, 78, 74 exercises a second profile
+but never needs the later unit. Add a rising reading after partial failure and
+an equality reading after the next profile, then require the next unit's lease,
+output removal and final observation below the watermark. Compare that trace
+with recovery and unreadable usage at the first reread. Check a premature stop
+on the private copy. Reuse the existing pressure history and failed unlink
+fixture. A scripted mount distinguishes policy histories only.
+
+Check the previous mode after a failed reread and the originally selected mode
+after recovery. Exercise an actual save error separately. Check the return
+code, warnings and recovery events independently of failed group counts.
+Earlier receipts qualify only their own revisions. Repeat these controls after
+the single forward integration. Leave the pressure policy unchanged.
