@@ -14,11 +14,10 @@ three conventional locations outside the sweep. After this change, running
 all five directories reports five selected and five successfully scanned roots.
 An explicit empty list still scans none.
 
-Issue [122](https://github.com/leynos/rust-cleanup/issues/122), design sections
-4, 7.3 and 11.8 and architectural decision records 001–005 at
-`8710b3cbe01fd5a80e1670035f5e49f7d6d63e45` govern milestone M1 below. There is
-no separate terms of reference. No change depends on the proposed plugin,
-partial removal, or shared lease handoff.
+Issue 122[^1], design sections 4, 7.3 and 11.8 and architectural decision
+records 001–005 at `8710b3cbe01fd5a80e1670035f5e49f7d6d63e45` govern milestone
+M1 below. There is no separate terms of reference. No change depends on the
+proposed plugin, partial removal, or shared lease handoff.
 
 ## Context and orientation
 
@@ -401,3 +400,16 @@ unchanged. The owned installation stage was removed. Earlier service evidence
 remains historical. The restarted host has no active user manager or user bus,
 so the new service receipt is blocked until an isolated manager can run without
 activating managed timers.
+
+## Review follow-up on M2
+
+Retain M2 and the wheel receipt at e946f305. Resolve comments 5072381525 and
+5072381535 by moving the issue reference to a footnote and documenting both
+rendering parameters and examples. Keep every output byte, configuration
+precedence and root boundary intact. Recheck formatting, types, lint, tests,
+audit, Markdown, spelling and Nixie. Compare both root snapshots and the
+production syntax tree excluding docstrings. No service invocation is part of
+this documentation correction. A fresh isolated service witness must use
+disposable Podman after the pilot is qualified.
+
+[^1]: [Issue 122, default roots and coverage](https://github.com/leynos/rust-cleanup/issues/122).
