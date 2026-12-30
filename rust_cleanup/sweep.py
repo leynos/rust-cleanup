@@ -1,6 +1,7 @@
 """Pressure-aware orchestration of one cleanup sweep.
 
-Discover candidates once, plan per filesystem and reclaim in order.
+Discover once. The planner applies pressure policy. Sequence whole operations
+before retained groups and leave their mutation to the respective executors.
 This entry point supplies adapters for the pure pressure policy, planning
 and reclamation. Callers render the returned `CleanupOutcome`.
 """
@@ -30,7 +31,7 @@ from rust_cleanup.filesystem import (
     usage_percent,
 )
 from rust_cleanup.group_attempt import preserve_primary
-from rust_cleanup.group_execution import GroupExecution
+from rust_cleanup.group_execution import GroupExecution, GroupPorts, ProcessedTargets
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
@@ -70,7 +71,6 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.filesystem import ResolvedTarget
     from rust_cleanup.observability import EventPort
     from rust_cleanup.plans import FilesystemPlan
-    from rust_cleanup.reclaim import ActivityGetter
 
 
 def cleanup_scan_roots(
@@ -126,9 +126,7 @@ class _CleanupSweep:
         """Adopt the filesystem adapters ``run`` injects, defaulting the rest."""
         self.usage_getter = run.usage_getter or usage_percent
         self.identity_getter = run.identity_getter or filesystem_identity
-        self.activity_getter: ActivityGetter = (
-            run.activity_getter or discovery.newest_mtime
-        )
+        self.activity_getter = run.activity_getter or discovery.newest_mtime
         self._adopt_removal(run)
 
     def _adopt_removal(self, run: CleanupRun) -> None:
@@ -203,10 +201,6 @@ class _CleanupSweep:
             now=self.now,
             warn=self.warn,
         )
-        self.combined = run.config.artefacts.enabled and (
-            run.dry_run or run.prune_groups
-        )
-        self.groups: GroupExecution | None = None
         self.preview = PreviewPlanner(self.planner, run, self.normal_reads)
         self._build_reclaimer(run, base_accepted)
 
@@ -239,9 +233,7 @@ class _CleanupSweep:
         )
 
     def execute(self) -> CleanupOutcome:
-        """Discover all candidates and process each backing filesystem.
-
-        An incomplete scan ends the sweep before deletion or persistence.
+        """Reclaim only after complete discovery and save modes only on mutation.
 
         Returns
         -------
@@ -256,10 +248,7 @@ class _CleanupSweep:
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
         scan = scan_every_root(
-            self.roots,
-            self.trace,
-            self.fallback_checker,
-            mount_check=self.mount_check,
+            self.roots, self.trace, self.fallback_checker, mount_check=self.mount_check
         )
         record_mount_receipts(self.receipts, scan.omissions, sweep_id=self.correlation)
         if not scan.complete:
@@ -283,7 +272,8 @@ class _CleanupSweep:
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
-            diagnostics = self._process_targets(targets, unresolved)
+            processed = self._process_targets(targets, unresolved)
+            diagnostics = processed.diagnostics
             if not self.run.dry_run:
                 save_state(self.store, self.trace)
             outcome = CleanupOutcome(
@@ -294,45 +284,62 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
-                artefacts=self.projection,
-                group_records=tuple(self.groups.records) if self.groups else (),
+                artefacts=processed.preview,
+                group_records=processed.records,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
         self.trace.finish(outcome, span, unidentified)
         return outcome
 
+    @property
+    def _combined(self) -> bool:
+        """Include enabled groups for previews or explicit mutation."""
+        return self.run.config.artefacts.enabled and (
+            self.run.dry_run or self.run.prune_groups
+        )
+
     def _process_targets(
         self, targets: list[ResolvedTarget], unresolved: cabc.Sized
-    ) -> list[FilesystemDiagnostics]:
-        """Keep the whole-only path sequential and freeze combined planning.
+    ) -> ProcessedTargets:
+        """Keep whole planning sequential and freeze combined decisions once.
 
         Returns
         -------
-        list[FilesystemDiagnostics]
-            One result per identified filesystem, in deterministic order.
+        ProcessedTargets
+            Ordered filesystem results and only the applicable group evidence.
         """
-        self.projection = None
-        if self.combined:
-            fixed = self.preview.freeze(self.preview.snapshot(targets), unresolved)
-            if self.run.dry_run:
-                self.projection = fixed.preview
-            else:
-                self.groups = GroupExecution(fixed, self.reclaimer)
-            return [self._process_filesystem(plan) for plan in fixed.filesystems]
-        grouped = self.planner.snapshot(targets).grouped
-        return [
-            self._process_filesystem(self.planner.plan(key, grouped[key]))
-            for key in sorted(grouped, key=filesystem_sort_key)
-        ]
+        process = self._process_filesystem
+        if not self._combined:
+            grouped = self.planner.snapshot(targets).grouped
+            return ProcessedTargets([
+                process(self.planner.plan(key, grouped[key]))
+                for key in sorted(grouped, key=filesystem_sort_key)
+            ])
+        fixed = self.preview.freeze(self.preview.snapshot(targets), unresolved)
+        if self.run.dry_run:
+            preview = [process(plan) for plan in fixed.filesystems]
+            return ProcessedTargets(preview, fixed.preview)
+        ports = GroupPorts(
+            self.usage_getter,
+            self.lease_guard,
+            self.reclaimer.deletion_checks,
+            self.monotonic,
+            self.warn,
+        )
+        groups = GroupExecution(fixed, ports)
+        diagnostics = [process(plan, groups) for plan in fixed.filesystems]
+        return ProcessedTargets(diagnostics, records=tuple(groups.records))
 
-    def _reclaim_with_receipts(self, plan: FilesystemPlan) -> None:
+    def _reclaim_with_receipts(
+        self, plan: FilesystemPlan, groups: GroupExecution | None
+    ) -> None:
         """Record the stopped prefix even when reclamation is interrupted."""
         primary = None
         try:
             self.reclaimer.reclaim(plan)
-            if self.groups is not None:
-                self.groups.reclaim(plan)
+            if groups is not None:
+                groups.reclaim(plan)
         except BaseException as error:
             primary = error
             raise
@@ -345,7 +352,9 @@ class _CleanupSweep:
                     dry_run=self.run.dry_run,
                 )
 
-    def _process_filesystem(self, plan: FilesystemPlan) -> FilesystemDiagnostics:
+    def _process_filesystem(
+        self, plan: FilesystemPlan, groups: GroupExecution | None = None
+    ) -> FilesystemDiagnostics:
         """Apply the selected policy, reclaim candidates, then persist the chosen mode.
 
         Returns
@@ -362,11 +371,12 @@ class _CleanupSweep:
             dry_run=self.run.dry_run,
             correlation=self.correlation,
         )
-        self._reclaim_with_receipts(plan)
+        self._reclaim_with_receipts(plan, groups)
         self.reclaimer.record_outcome(plan)
         self.reclaimer.persist_mode(plan)
         emit_diagnostics(plan.diagnostics, dry_run=self.run.dry_run)
         diagnostics = plan.diagnostics
+        reasons = diagnostics.protection_reasons
         self.events.emit(
             "filesystem_decision",
             "finish",
@@ -378,21 +388,11 @@ class _CleanupSweep:
             deleted=diagnostics.deleted,
             failed=diagnostics.failed,
             unknown_activity=diagnostics.unknown_activity,
-            protected_active_build=diagnostics.protection_reasons.get(
-                PROTECT_ACTIVE_BUILD, 0
-            ),
-            protected_changed=diagnostics.protection_reasons.get(
-                PROTECT_REVALIDATION_CHANGED, 0
-            ),
-            protected_lease_held=diagnostics.protection_reasons.get(
-                PROTECT_LEASE_HELD, 0
-            ),
-            protected_lease_unknown=diagnostics.protection_reasons.get(
-                PROTECT_LEASE_UNKNOWN, 0
-            ),
-            protected_path_replaced=diagnostics.protection_reasons.get(
-                PROTECT_PATH_REPLACED, 0
-            ),
+            protected_active_build=reasons.get(PROTECT_ACTIVE_BUILD, 0),
+            protected_changed=reasons.get(PROTECT_REVALIDATION_CHANGED, 0),
+            protected_lease_held=reasons.get(PROTECT_LEASE_HELD, 0),
+            protected_lease_unknown=reasons.get(PROTECT_LEASE_UNKNOWN, 0),
+            protected_path_replaced=reasons.get(PROTECT_PATH_REPLACED, 0),
             duration_ms=span.close(),
             correlation=self.correlation,
         )

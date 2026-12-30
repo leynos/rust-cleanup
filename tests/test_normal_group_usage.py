@@ -11,9 +11,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from profile_guard_support import REQUIRED, states
 from test_artefact_preview import OLD, _sweep, _target, make_group
-from test_fixed_selection import _check_files
+from test_fixed_selection import _check_files, observed_removals
 
-from rust_cleanup import group_execution
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.pressure import Mode
 from rust_cleanup.reclaim import LeaseStatus
@@ -190,9 +189,7 @@ def _lose_reading(root: Path, targets: list[tuple[Path, Path]], stop: int) -> No
             raise OSError
         return 10.0
 
-    with mock.patch.object(
-        group_execution, "remove_group", wraps=group_execution.remove_group
-    ) as remove:
+    with observed_removals() as remove:
         _sweep(
             root,
             dry_run=False,
@@ -245,3 +242,44 @@ def _check_refresh_leases(registry: LeaseRegistry, target: Path) -> None:
     if held is not None:
         held.release()
     assert status is LeaseStatus.BUSY, "outer lease released before refresh"
+
+
+@pytest.mark.parametrize(("elapsed", "expired"), [(4.999, False), (5.0, True)])
+def test_usage_time_counts_against_hold(
+    tmp_path: Path, elapsed: float, *, expired: bool
+) -> None:
+    """The first reread alone can consume the remaining unit hold."""
+    target = _target(tmp_path, "kept")
+    make_group(target)
+    make_group(target, "b", OLD + 1, "release")
+    registry = LeaseRegistry(tmp_path / "leases")
+    readings = []
+
+    def usage(mount: Path) -> float:
+        """Advance the clock only during the first reread.
+
+        Returns
+        -------
+        float
+            Normal usage throughout the batch.
+        """
+        if len(readings) == 1:
+            _check_refresh_leases(registry, target)
+        readings.append(mount)
+        return 10.0
+
+    result = _sweep(
+        tmp_path,
+        dry_run=False,
+        prune_groups=True,
+        usage_getter=usage,
+        lease_guard=registry,
+        monotonic=lambda: elapsed if len(readings) >= 2 else 0.0,
+    )
+    first, second = result.group_records
+    assert first.state == "completed", first
+    assert second.state == ("preserved" if expired else "completed"), second
+    assert second.reason == ("batch-hold-time" if expired else None), second
+    assert readings == [tmp_path] * (2 if expired else 3), readings
+    _check_files(target, "a", retained=False)
+    _check_files(target, "b", retained=expired, name="release")

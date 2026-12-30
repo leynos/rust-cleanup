@@ -11,8 +11,8 @@ from conftest import synthetic_identity
 from profile_guard_support import REQUIRED, states
 from test_artefact_preview import _sweep, _target, make_group
 
-from rust_cleanup import group_execution, sweep
-from rust_cleanup.group_attempt import AttemptPorts
+from rust_cleanup import sweep
+from rust_cleanup.group_execution import GroupPorts
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
 
@@ -21,6 +21,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path, PurePosixPath
 
     from rust_cleanup.artefact_contracts import GroupDisposition
+    from rust_cleanup.group_attempt import AttemptPorts
     from rust_cleanup.lease_handle import Lease
     from rust_cleanup.profile_guard import GuardOutcome
 
@@ -79,6 +80,8 @@ def _observe(
         if trial.point == "release":
             raise stop
 
+    if trial.point == "entry":
+        ports = dataclasses.replace(ports, remove=mock.Mock(side_effect=stop))
     return dataclasses.replace(ports, record=record, guard=guard)
 
 
@@ -87,7 +90,6 @@ def _inject(
 ) -> None:
     """Stop at the remover boundary or one named real operation."""
     if trial.point == "entry":
-        patch.setattr(group_execution, "remove_group", mock.Mock(side_effect=stop))
         return
     operation = "rmdir" if trial.point == "directory" else "unlink"
     real = getattr(os, operation)
@@ -138,11 +140,12 @@ def test_interrupted_measurement(
     )
 
     with monkeypatch.context() as patch:
+        bind = GroupPorts.bind
         patch.setattr(
-            group_execution,
-            "AttemptPorts",
-            lambda *args, **kwargs: _observe(
-                AttemptPorts(*args, **kwargs),
+            GroupPorts,
+            "bind",
+            lambda *args: _observe(
+                bind(*args),
                 records,
                 trial._replace(fail_release=secondary == "inner"),
                 stop,
@@ -170,12 +173,24 @@ def test_interrupted_measurement(
     assert raised.value is stop, "lost primary"
     if secondary == "receipt":
         _check_receipt(tmp_path, receipt, stop)
-    if secondary == "warning":
-        assert stop.__notes__ == ["Unread warning also failed (RuntimeError)"], stop
     assert readings.call_count == 2, "lost or repeated refresh"
-    expected = secondary != "none" and (secondary, trial.point) != ("inner", "release")
-    assert bool(getattr(stop, "__notes__", [])) == expected, secondary
+    _check_notes(stop, trial, secondary)
     _check(target, registry, records, trial)
+
+
+def _check_notes(stop: KeyboardInterrupt, trial: Interrupted, secondary: str) -> None:
+    """Only failures following the interruption contribute bounded notes."""
+    operations = {
+        "refresh": "Group recording",
+        "outer": "Group lease release",
+        "inner": "Profile guard release",
+        "receipt": "Receipt recording",
+        "warning": "Unread warning",
+    }
+    expected = []
+    if secondary != "none" and (secondary, trial.point) != ("inner", "release"):
+        expected.append(f"{operations[secondary]} also failed (RuntimeError)")
+    assert getattr(stop, "__notes__", []) == expected, secondary
 
 
 def _fail_outer(patch: pytest.MonkeyPatch, registry: LeaseRegistry) -> None:
@@ -226,6 +241,11 @@ def _check(
     assert status is LeaseStatus.ACQUIRED, "outer"
     (record,) = records
     assert (record.state, record.reason) == ("failed", "cancelled"), record
+    _check_effects(target, record, trial)
+
+
+def _check_effects(target: Path, record: GroupDisposition, trial: Interrupted) -> None:
+    """Compare the independently expected physical and confirmed prefixes."""
     fingerprint = target / "debug/.fingerprint" / ("p-" + "a" * 16)
     output = target / "debug/deps" / ("libp-" + "a" * 16 + ".rlib")
     paths = (output, fingerprint / "lib-p", fingerprint / "lib-p.json", fingerprint)

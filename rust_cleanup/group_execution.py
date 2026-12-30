@@ -13,7 +13,6 @@ import typing as typ
 from rust_cleanup import group_batch
 from rust_cleanup.group_attempt import AttemptPorts, preserve_primary
 from rust_cleanup.group_batch import UnitBatch, run_batch
-from rust_cleanup.group_removal import remove_group
 from rust_cleanup.pressure import Mode
 from rust_cleanup.usage import refresh_usage
 
@@ -22,15 +21,18 @@ if typ.TYPE_CHECKING:
     from pathlib import PurePosixPath
 
     from rust_cleanup.artefact_contracts import GroupDisposition
-    from rust_cleanup.artefact_preview import FixedSelection
+    from rust_cleanup.artefact_inventory import Invocation
+    from rust_cleanup.artefact_preview import ArtefactPreview, FixedSelection
     from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+    from rust_cleanup.deletion_checks import DeletionChecks
+    from rust_cleanup.diagnostics import FilesystemDiagnostics
     from rust_cleanup.filesystem import UsageGetter
     from rust_cleanup.group_attempt import Attempt
     from rust_cleanup.group_relisting import CheckedGroup
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import FileIdentity
-    from rust_cleanup.reclamation import Reclaimer
+    from rust_cleanup.reclaim import FileIdentity, LeaseGuard
+    from rust_cleanup.timing import Monotonic
 
 
 @dataclasses.dataclass(slots=True)
@@ -95,13 +97,47 @@ class _MeasuredAttempts:
                     )
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class ProcessedTargets:
+    """Return whole diagnostics with a preview or actual terminal records."""
+
+    diagnostics: list[FilesystemDiagnostics]
+    preview: ArtefactPreview | None = None
+    records: tuple[GroupDisposition, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GroupPorts:
+    """Narrow sweep dependencies shared by all retained positions."""
+
+    usage_getter: UsageGetter
+    lease_guard: LeaseGuard
+    deletion_checks: cabc.Callable[[], DeletionChecks]
+    monotonic: Monotonic
+    warn: cabc.Callable[[str], None]
+
+    def bind(
+        self, invocation: Invocation, record: cabc.Callable[[GroupDisposition], object]
+    ) -> AttemptPorts:
+        """Bind live deletion checks to the frozen invocation.
+
+        Returns
+        -------
+        AttemptPorts
+            Guarded operations using the sweep clock and the supplied sink.
+        """
+        return AttemptPorts(
+            self.deletion_checks(), invocation, record, clock=self.monotonic
+        )
+
+
 class GroupExecution:
     """Execute the fixed positions, retaining one terminal record per group."""
 
-    def __init__(self, fixed: FixedSelection, reclaimer: Reclaimer) -> None:
+    def __init__(self, fixed: FixedSelection, ports: GroupPorts) -> None:
         """Index the selected positions by their original filesystem."""
         self._fixed = fixed
-        self._reclaimer = reclaimer
+        self._ports = ports
         self.records: list[GroupDisposition] = []
         self._groups: collections.defaultdict[
             FilesystemIdentity, list[GroupDisposition]
@@ -125,19 +161,13 @@ class GroupExecution:
         self, plan: FilesystemPlan, positions: cabc.Sequence[GroupDisposition]
     ) -> None:
         """Attempt the selected positions, recording each delivered result once."""
-        owner = self._reclaimer
+        owner = self._ports
 
         warnings: list[str] = []
         measured = _MeasuredAttempts(
             plan, owner.usage_getter, warnings.append, available=not plan.usage_failed
         )
-        ports = AttemptPorts(
-            owner.deletion_checks(),
-            self._fixed.invocation,
-            self.records.append,
-            remove=remove_group,
-            clock=owner.monotonic,
-        )
+        ports = owner.bind(self._fixed.invocation, self.records.append)
         try:
             for unit, group in itertools.groupby(
                 positions, key=lambda item: self._fixed.units[item.group.target]

@@ -1,5 +1,7 @@
 """The combined pass freezes all group choices before the first operation."""
 
+import contextlib
+import dataclasses
 import functools
 import tempfile
 import typing as typ
@@ -12,14 +14,19 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from test_artefact_preview import DAY, OLD, _sweep, _target, make_group
 
-from rust_cleanup import artefact_preview, group_batch, group_execution
+from rust_cleanup import artefact_preview
 from rust_cleanup.artefact_inventory import GroupBudget
 from rust_cleanup.artefact_vocabulary import GroupState, PreservationReason
+from rust_cleanup.group_execution import GroupPorts
+from rust_cleanup.group_removal import remove_group
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclamation import Reclaimer
 
 if typ.TYPE_CHECKING:
-    from rust_cleanup import artefact_contracts, group_attempt, reclaim
+    import collections.abc as cabc
+
+    from rust_cleanup import artefact_contracts, group_attempt
+    from rust_cleanup.artefact_inventory import Invocation
 
 
 def test_a_later_filesystem_can_displace_the_first_group(tmp_path: Path) -> None:
@@ -95,35 +102,9 @@ def _check_dispatch(
     refuse: bool,
 ) -> None:
     """Observe real attempts, optionally withdrawing the winner's required lock."""
-    attempt = group_batch.attempt_group
-    records = []
-
-    def observe(
-        planned: artefact_contracts.GroupDisposition,
-        identity: reclaim.FileIdentity,
-        ports: group_attempt.AttemptPorts,
-    ) -> group_attempt.Attempt:
-        """Withdraw the lock after freezing and retain the real result.
-
-        Returns
-        -------
-        Attempt
-            The unchanged production response.
-        """
-        if refuse and planned.group.target == winner.group.target:
-            (winner.group.target / "debug/.cargo-lock").unlink()
-        result = attempt(planned, identity, ports)
-        records.append(result.record)
-        return result
-
-    with (
-        mock.patch.object(group_batch, "attempt_group", observe),
-        mock.patch.object(
-            group_execution, "remove_group", wraps=group_execution.remove_group
-        ) as remove,
-    ):
-        _sweep(root, dry_run=False, prune_groups=True, **options)
-    (record,) = records
+    with observed_removals(withdraw=winner.group.target if refuse else None) as remove:
+        result = _sweep(root, dry_run=False, prune_groups=True, **options)
+    (record,) = result.group_records
     assert record.group == winner.group, record
     assert record.state == (GroupState.PRESERVED if refuse else GroupState.COMPLETED), (
         record
@@ -217,9 +198,7 @@ def _check_winners(
             "GroupBudget",
             functools.partial(GroupBudget, max_groups=limit),
         ),
-        mock.patch.object(
-            group_execution, "remove_group", wraps=group_execution.remove_group
-        ) as remove,
+        observed_removals() as remove,
     ):
         preview = _sweep(root, **options).artefacts
         assert preview is not None, "no capped plan"
@@ -229,3 +208,36 @@ def _check_winners(
     assert sorted(attempts) == sorted(winners), attempts
     for age, (target, profile, digit) in files.items():
         _check_files(target, digit, retained=age not in winners, name=profile)
+
+
+@contextlib.contextmanager
+def observed_removals(*, withdraw: Path | None = None) -> cabc.Generator[mock.Mock]:
+    """Inject a counting remover only at the real sweep's binding boundary.
+
+    Yields
+    ------
+    mock.Mock
+        Actual calls made under the production guards.
+    """
+    bind = GroupPorts.bind
+    remove = mock.Mock(wraps=remove_group)
+
+    def observe(
+        owner: GroupPorts,
+        invocation: Invocation,
+        record: cabc.Callable[[artefact_contracts.GroupDisposition], object],
+    ) -> group_attempt.AttemptPorts:
+        """Keep the real ports except for the remover observer.
+
+        Returns
+        -------
+        AttemptPorts
+            A bound attempt with the optional lock withdrawn after selection.
+        """
+        ports = bind(owner, invocation, record)
+        if withdraw is not None:
+            (withdraw / "debug/.cargo-lock").unlink(missing_ok=True)
+        return dataclasses.replace(ports, remove=remove)
+
+    with mock.patch.object(GroupPorts, "bind", observe):
+        yield remove
