@@ -1,14 +1,6 @@
-"""Recorded steps of one cleanup sweep.
+"""Record paired state and scan events while rust_cleanup.sweep directs cleanup.
 
-Each step of a sweep that an operator can observe - loading and saving
-persisted modes, scanning the roots, and abandoning an incomplete scan - emits
-one start and one finish event and nothing else. Keeping those recordings
-together, over one :class:`SweepTrace`, leaves :mod:`rust_cleanup.sweep` to
-sequence discovery, planning, and reclamation without also carrying the shape
-of every telemetry span.
-
-Nothing here deletes, plans, or decides: an abandoned sweep is a value this
-module returns, and the caller stops.
+The caller stops on abandonment. This module never plans or deletes.
 """
 
 import dataclasses
@@ -87,7 +79,17 @@ class SweepTrace:
         return Span(self.monotonic)
 
     def finish(self, outcome: CleanupOutcome, span: Span, unidentified: int) -> None:
-        """Close a completed sweep, including one with unresolved pressure."""
+        """Close a completed sweep, including one with unresolved pressure.
+
+        Parameters
+        ----------
+        outcome : CleanupOutcome
+            Final sweep totals and pressure state.
+        span : Span
+            Timer to close when emitting the finish event.
+        unidentified : int
+            Number of targets without a filesystem identity.
+        """
         self.events.emit(
             "sweep",
             "finish",

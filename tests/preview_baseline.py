@@ -135,6 +135,30 @@ def _run_case(case: str) -> dict:
     return baseline.in_child(__file__, build)
 
 
+def _counts(result: dict) -> dict[str, int]:
+    """Extract counts only for successful previews.
+
+    Returns
+    -------
+    dict[str, int]
+        The structural work represented by one timing sample.
+
+    Raises
+    ------
+    ValueError
+        If the sweep did not succeed.
+    """
+    status = result.get("status")
+    if status == cli.UNRESOLVED_PRESSURE_EXIT_STATUS:
+        msg = "unresolved pressure during preview measurement"
+        raise ValueError(msg)
+    if type(status) is not int or status != 0:
+        msg = f"invalid preview status {status!r}"
+        raise ValueError(msg)
+    names = ("groups_planned", "groups_preserved", "planning_scans")
+    return {name: result[name] for name in names}
+
+
 def summarize(runs: list[dict[str, dict]]) -> dict[str, dict]:
     """Give each case's counts, and each figure as smallest, median, largest.
 
@@ -142,12 +166,20 @@ def summarize(runs: list[dict[str, dict]]) -> dict[str, dict]:
     -------
     dict[str, dict]
         By case.
+
+    Raises
+    ------
+    ValueError
+        If a sweep failed or repeats measured different work.
     """
-    cases = {}
+    cases: dict[str, dict] = {}
     for case in CASES:
         seen = [run[case] for run in runs]
-        counted = ("groups_planned", "groups_preserved", "planning_scans")
-        cases[case] = {name: seen[0][name] for name in counted}
+        counts = _counts(seen[0])
+        if any(_counts(result) != counts for result in seen[1:]):
+            msg = f"preview counts changed between repeats of {case}"
+            raise ValueError(msg)
+        cases[case] = counts
         for name in FIGURES:
             values = [result[name] for result in seen]
             cases[case][name] = [min(values), statistics.median(values), max(values)]

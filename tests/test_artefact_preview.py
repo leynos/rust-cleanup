@@ -96,7 +96,9 @@ def _sweep(tmp_path: Path, **overrides: object) -> CleanupOutcome:
     rust_cleanup.CleanupOutcome
         What it found.
     """
+    enabled = atime_mounts.MountClass(atime_mounts.AtimeClass.STRICT)
     options: dict[str, typ.Any] = {
+        "mounts": mock.Mock(locate=lambda _directory: (enabled, tmp_path)),
         "state_store": StateStore(tmp_path / f"state-{next(_SERIAL)}.json"),
         "active_build_detector": InactiveBuilds(),
         "usage_getter": lambda _path: 1.0,

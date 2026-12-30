@@ -29,7 +29,7 @@ def _case(_: str) -> dict[str, float]:
         Counts and figures as a measured child gives them.
     """
     counted = ("groups_planned", "groups_preserved", "planning_scans")
-    return dict.fromkeys((*counted, *preview_baseline.FIGURES), 1)
+    return dict.fromkeys((*counted, *preview_baseline.FIGURES), 1) | {"status": 0}
 
 
 @pytest.fixture
@@ -134,3 +134,44 @@ def test_the_preview_workload_plans_and_drops_as_it_says(
     said = capsys.readouterr().out
     assert line in said, said
     assert ("Artefact preview" in said) is (case != "off"), said
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ("status", 1, "status"),
+        ("status", 2, "status"),
+        ("status", 3, "unresolved pressure"),
+        ("status", False, "status"),
+        ("groups_planned", 2, "counts"),
+        ("groups_preserved", 2, "counts"),
+        ("planning_scans", 2, "counts"),
+    ],
+)
+def test_inconsistent_repeat_leaves_record_intact(
+    change: tuple[str, int, str],
+    record: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cmd_mox: CmdMox,
+) -> None:
+    """Only the middle repeat of a single case differs."""
+    field, value, reason = change
+    repeats = iter([{}, {field: value}, {}])
+
+    def case(name: str) -> dict[str, float]:
+        """Return the measured figures with one injected change.
+
+        Returns
+        -------
+        dict[str, float]
+            Counts, status and timing figures.
+        """
+        return _case(name) | (next(repeats) if name == "preview" else {})
+
+    cmd_mox.stub("git").runs(
+        lambda call: ("" if "status" in call.args else f"{_HEAD}\n", "", 0)
+    )
+    monkeypatch.setattr(preview_baseline, "_run_case", case)
+    with pytest.raises(ValueError, match=reason):
+        preview_baseline.record()
+    assert record.read_text("utf-8") == _OLD, "the previous receipt changed"

@@ -185,6 +185,7 @@ def test_cli_keeps_stdout_for_the_summary_and_telemetry_on_stderr(
     summary = "Would delete 1 of 1 target directories"
     assert lines.count(summary) == 1, "stdout summary changed"
     heading = next(n for n, x in enumerate(lines) if x.startswith("Artefact preview:"))
+    assert heading > 0, "the preview came first"
     assert lines[heading - 1] == summary, "the preview does not follow the summary"
     assert "Would delete (mode=" in captured.out, "dry-run detail missing from stdout"
     assert EVENT_PREFIX not in captured.out, "telemetry leaked into stdout"
