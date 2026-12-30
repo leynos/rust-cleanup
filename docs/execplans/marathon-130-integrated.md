@@ -219,3 +219,30 @@ helpers in test_fixed_selection compare actual dispatch with the preview and
 check the fixture's exact contents. Existing preview helpers create those
 groups without observing mutation. The new assertions stay local to this budget
 test.
+
+## Decision log for EP-N5. Reconcile size and the final warning
+
+Review 8216579753 identified another exception boundary outside receipt
+recording. It also prompted a full recount at 64f6a9c6 against f446057a. The
+totals excluding ExecPlans are 2,126 additions and 189 deletions of code, 92
+configuration lines including the lock and workflow, and 140 lines of
+documentation. Directed interruption, lost lock and full-capacity tests took
+code 115 lines beyond the 2,200 ceiling. Removing them loses distinct controls.
+Expanding the ceiling is excluded. Extract the existing unit batch, guard
+handling and tests in marathon-321-unit-dispatch on PR129. Review 8216742927
+supports this separation with independent release and direct cap controls. It
+costs one more review but moves 674 lines intact. Keep the command-side
+contracts and all caller tests here. Verify common ancestry and recount against
+that predecessor before publishing the repair. Do not rewrite either branch.
+
+- [ ] Preserve the primary across unread warnings using the same explicit
+  local exception as receipt handling. A callback failure alone must propagate,
+  even inside an unrelated caller exception. Exercise cancellation and warning
+  failure together with a populated unread collector and the existing real
+  sweep. Check the exact note and original exception object.
+- [ ] Assert the receipt sees the observed before and after usage, filesystem,
+  unchanged whole counts and exact secondary note. Check both modes with and
+  without an ambient caller exception. Require omission of the warning
+  protection to fail the combined case. Check the joined code blobs, full
+  gates, CodeScene and hosted checks before promotion. The earlier installed
+  receipt remains historical pending a new admitted run.
