@@ -46,7 +46,7 @@ conservative outcome.
   failed-state, lost veto, skipped guard, extra batch and ignored stop faults
   on private copies with passing controls on each side. Keep partial pressure
   and richer reporting in PR132 and PR131.
-- [ ] EP-N3. Verify installed wheel provenance, command behavior, real Cargo
+- [ ] EP-N3. Verify installed wheel provenance, command behaviour, real Cargo
   and rebuild against this exact source with existing admitted disposable
   fixtures. Keep prior M3 evidence revision-specific. No live account, service,
   managed root or existing target tree is a fixture. Use only isolated Podman
@@ -63,3 +63,43 @@ nixie. Check staged CodeScene findings and exact hosted CI, Act and applicable
 native results. Reconcile independent review and preserve required checks
 before requesting a merge. A source pass cannot establish deployment, pressure,
 progress for an overlong listing or default-on readiness.
+
+## Review 8207161467
+
+EP-N1 remains open until a qualified PR129 source includes PR127 b9862927 and
+PR126 e33dc3b6. Do not run pre-integration process witnesses against the
+stopped source. Verify guards, relisting, witness lifetime, shared hooks,
+branch-only changes and dependency diffs after the single merge. Require fresh
+native and installed receipts. Earlier M3 covered only its old source.
+
+Design section 11.5 requires a usage observation after an attempted group
+mutation. The current usage port skips plans without a recovery watermark. For
+the opt-in group path invoke the same measured refresh for COMPLETED and FAILED
+even in normal mode, without changing whole-only reads or adding a normal
+recovery threshold. No byte estimate is credited. An unavailable reading stops
+later positions on that filesystem, withholds mode persistence and remains
+visible. Compare a pressure-mode control separately in PR132. Verify the
+normal-only semantics against sections 6 and 11 before execution. Check an
+empty confirmed prefix after an interrupted first unlink and a failure before
+mutation. Test an unreadable refresh and outer release failure while unwinding.
+Preserve primary failure identity where possible and report concurrent cleanup
+errors without losing the primary. Do not promise a terminal record for the
+unvisited suffix when an exception escapes.
+
+Check real inner and outer release at remover entry, after unlink and rmdir and
+during inner release. Combine active, queued and post-planning writers with the
+original lost-lock Cargo witness in admitted disposable fixtures. Only
+cooperating writers are covered by the exclusion guarantee. Compare ordering,
+state, usage timing and result unpacking with the whole-only path. Use
+independent parent and unit membership expectations for an eligible descendant,
+invalidated whole target, retained sibling, independent unit and second
+filesystem. Check the global budget before execution and forbid refilling a
+failed position. Preserve the original generated obligations.
+
+Bring the two-sweep directed timing experiment forward into EP-N2. This does
+not depend on completing 4.2.2 or change priority. The repeated six-second case
+demonstrates a genuine progress limit even if representative scale measurements
+find no such case. Under ADR001 and design section 11.6 an observed shortfall
+needs an amendment for a policy change. Recommend a bounded one-invocation
+preservation hint only after ratification. Keep the existing order, one-batch
+limit and roadmap status until then.
