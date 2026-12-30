@@ -5,7 +5,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from mount_support import mount_line
 
-from rust_cleanup.mount_table import has_mount_at_or_below, parse_mount_points
+from rust_cleanup.mount_table import (
+    has_mount_at_or_below,
+    parse_mount_entries,
+    parse_mount_points,
+)
 
 # Any byte a file name may hold, including space, newline, backslash and bytes
 # that are not UTF-8.
@@ -131,6 +135,18 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
             b" overlay rw,lowerdir=/l/a:/l/b,upperdir=/u,workdir=/w"
         ),
         b"61 25 0:53 / /mnt rw,a_later_word later-tag later_tag:x:y - tmpfs tmpfs rw",
+        rb"36 35 8:1 / /mnt rw - fuse.a\040b src rw",
+        # Linux escapes "#" from about 6.1; before that it is written raw.
+        rb"36 35 8:1 / /mnt rw - fuse.a\043b src\043 rw",
+        b"36 35 8:1 / /mnt rw - fuse.a#b src rw",
+        # Whoever mounts chooses these names, control bytes and all.
+        b"36 35 8:1 / /mnt rw - fuse.a\rb src rw,user_id=0,allow_other",
+        b'36 35 8:1 / /mnt rw - ext4 src rw,context="u:r:t:s0:c1,c2",seclabel',
+        rb"36 35 8:1 / /mnt rw - 9p C:\134 rw,aname=drvfs;path=C:\;uid=0,trans=fd",
+        b"36 35 8:1 / /mnt rw - nfs4 host:/x rw,vers=4.2,sec=sys,addr=10.0.0.1",
+        b"36 35 8:1 / /mnt rw - btrfs /dev/sda1 rw,subvolid=5,subvol=/a,b\r",
+        b"36 35 8:1 / /mnt\r rw - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /mnt rw - overlay overlay rw,lowerdir=/a\r:/b",
     ],
     ids=[
         "empty-source",
@@ -145,11 +161,25 @@ def test_a_mount_point_field_is_decoded(field: bytes, point: bytes | None) -> No
         "btrfs-subvolume",
         "overlay",
         "later-words-and-tags",
+        "escaped-subtype",
+        "hash-escaped",
+        "hash-raw",
+        "control-byte-in-subtype",
+        "selinux-quoted-commas",
+        "9p",
+        "nfs",
+        "btrfs-comma-in-subvolume",
+        "control-byte-in-path",
+        "control-byte-in-value",
     ],
 )
 def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
     """A false refusal would keep every target, so real shapes must parse."""
     assert parse_mount_points(line + b"\n") is not None, f"refused {line!r}"
+    entries = parse_mount_entries(line + b"\n")
+    expected = line.partition(b" - ")[2].split(b" ", 2)[2]
+    assert entries is not None, line
+    assert entries[0].super_options == expected, line
 
 
 @pytest.mark.parametrize(
@@ -181,6 +211,15 @@ def test_unusual_but_genuine_lines_are_understood(line: bytes) -> None:
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 invalid",
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 ",
         b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rwx,errors=continue",
+        # An empty file system type: the source would be read as the next field.
+        b"36 35 8:1 / /mnt rw -  overlay rw",
+        # The kernel writes no field holding a NUL.
+        b"36 35 8:1 / /mnt rw - over\x00lay overlay rw",
+        b"36 35 8:1 / /mnt rw,relatime\x00 - ext4 /dev/sda1 rw",
+        b"36 35 8:1 / /mnt rw - ext4 /dev/sda1 rw,no\x00atime",
+        # In a type the kernel escapes a few bytes only, and never writes a tab.
+        rb"36 35 8:1 / /mnt rw - over\154ay overlay rw",
+        b"36 35 8:1 / /mnt rw - over\tlay overlay rw",
     ],
 )
 def test_one_bad_line_refuses_the_whole_table(line: bytes) -> None:
@@ -195,3 +234,10 @@ def test_stacked_mounts_are_one_point() -> None:
     table = mount_line("/a/target") * 3
 
     assert parse_mount_points(table) == {b"/a/target"}, "stacking changed the set"
+
+
+def test_a_mount_id_too_long_to_be_one_is_a_malformed_table() -> None:
+    """It is refused, not raised: ``int`` itself refuses enough digits."""
+    table = b"9" * 5000 + b" 1 8:1 / /srv rw - ext4 /dev/sda1 rw\n"
+
+    assert parse_mount_points(table) is None, "the table was read"
