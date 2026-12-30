@@ -161,9 +161,11 @@ def _readings(mode: str, attempts: int) -> tuple[int, ...]:
     Returns
     -------
     tuple
-        No normal reread and a strict recovery only at the end.
+        One reading per measured operation, with pressure recovery at the end.
     """
-    if mode == "normal" or not attempts:
+    if mode == "normal":
+        return (_MODES[mode],) + (90,) * attempts
+    if not attempts:
         return (_MODES[mode],)
     threshold = 75 if mode == "pressure" else 90
     return (_MODES[mode],) + (threshold,) * (attempts - 1) + (threshold - 1,)

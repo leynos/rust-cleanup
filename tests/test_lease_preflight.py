@@ -1,9 +1,14 @@
-"""Preflight decisions leave refusal channels untouched until reporting."""
+"""Preflight decisions leave refusal channels untouched until reporting.
+
+These read-only decisions precede lease acquisition and custody startup.
+The wider launcher suite verifies how their refusals reach the caller.
+"""
 
 import typing as typ
 
 import pytest
 
+from rust_cleanup.custody_protocol import offer_kind
 from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE
 from rust_cleanup.lease_preflight import PreflightFailure, inspect_preflight
 
@@ -21,7 +26,10 @@ def test_preflight_returns_a_decision_without_writing(
     with marker.open("r+b") as stream:
         environment = {LEASE_FDS_VARIABLE: str(stream.fileno()) if collision else ""}
         result = inspect_preflight(
-            environment, stream.fileno(), strict=True, fallback=False
+            offer_kind(environment),
+            marker_collision=collision,
+            strict=True,
+            fallback=False,
         )
     expected = (
         PreflightFailure.MARKER_COLLISION

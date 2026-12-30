@@ -85,3 +85,13 @@ and missing duplicate listing each failed both layouts at its expected
 assertion between passing originals and restorations. This checks actual
 behaviour in the child. Compare the restored probe, sweep, activity and preview
 sources with the candidate as well. Repeat after joining PR137.
+
+## Joined source
+
+The provisional PR137 source b27f4b62 and receipt 4cafdb4a have identical
+runtime and test trees. All four planning cases passed the rehearsal. Keep the
+incoming module inventory for the launcher and append the planning observer
+description. This was the sole conflict. Verify no runtime difference against
+the actual second parent. Keep the two observer modules unchanged from
+`1dbe78d38465a0a882e795f056e625afc0d3c9c1`. Run the full gates before
+publishing the joined source for the independent replay.

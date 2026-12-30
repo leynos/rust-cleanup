@@ -144,19 +144,15 @@ def test_a_running_program_when_its_units_are_removed(
 def _while_waiting(
     process: subprocess.Popen[bytes], target: Path
 ) -> tuple[bool, bytes, BuildStatus]:
-    """Ask the detector once a build waits, and leave none behind on a failure.
+    """Ask the detector once a build waits; the caller owns process retirement.
 
     Returns
     -------
     tuple[bool, bytes, BuildStatus]
         Whether it waited, what it printed, and the verdict.
     """
-    try:
-        waited, output = support.read_until_waiting(process)
-        return waited, output, ProcActiveBuildDetector.snapshot().detect(target)
-    except BaseException:
-        process.kill()
-        raise
+    waited, output = support.read_until_waiting(process)
+    return waited, output, ProcActiveBuildDetector.snapshot().detect(target)
 
 
 @support.ROWS
@@ -166,11 +162,16 @@ def test_the_detector_sees_a_build_that_waits_for_held_locks(row: dict) -> None:
         crate.cargo("build")
         crate.edit()
         target = crate.path / "target"
-        with held(holding.present_locks(crate.profile())):
-            alone = ProcActiveBuildDetector.snapshot().detect(target)
-            process = crate.start(["build"])
-            waited, output, verdict = _while_waiting(process, target)
-        output += process.communicate(timeout=support.DEADLINE_SECONDS)[0]
+        process = None
+        try:
+            with held(holding.present_locks(crate.profile())):
+                alone = ProcActiveBuildDetector.snapshot().detect(target)
+                process = crate.start(["build"])
+                waited, output, verdict = _while_waiting(process, target)
+            output += process.communicate(timeout=support.DEADLINE_SECONDS)[0]
+        finally:
+            if process is not None:
+                support._stop(process)
 
     assert waited, output
     assert process.returncode == 0, output

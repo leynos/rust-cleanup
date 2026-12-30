@@ -5,7 +5,13 @@ engineering references.
 
 ## Project guides
 
-- [Combined policy evidence](design/combined-matrix-2026-12-28.md) records
+- [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
+  records the joined root controls, serial matrix and installed trials.
+
+- [Pending custody evidence](design/combined-custody-2026-12-30.md) records
+  the joined matrix and the new installed recovery trials.
+
+- [Combined policy evidence](design/combined-matrix-2026-12-30.md) records
   reachable pairs and the limits of the serial qualification.
 
 - [Unreleased changes](release-notes.md) describe the opt-in candidate.
@@ -56,11 +62,20 @@ engineering references.
   the tested wheel, exact effects and rebuilds on both certified layouts.
 - [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
   records the exact source/wheel pair, real scope loss and remaining gates.
+- [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
+  repeated installed trials after the mixed-mode integration.
+
+- [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
+- [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
+  records the repaired runtime, source observations and installed acceptance.
 
 - [Concurrent Cargo qualification programme](design/concurrent-cargo-qualification-programme.md)
   records the remaining 4.2.2 work and the boundaries of its stack slices.
 
 ## Engineering practice
+
+- [Refreshed producer companion acceptance](design/current-producer-custody-2026-12-28.md)
+  records the checkout and installed-wheel custody witness and its limits.
 
 - [Complexity antipatterns and refactoring strategies](complexity-antipatterns-and-refactoring-strategies.md)
   explains cognitive complexity, the bumpy-road antipattern, and refactoring
@@ -71,3 +86,10 @@ engineering references.
 - [Scripting standards](scripting-standards.md) explains the preferred Python
   scripting stack, command execution patterns, and test expectations for helper
   scripts.
+
+The
+[current-producer combined matrix repeat](design/combined-current-producer-matrix-2026-12-28.md)
+records the source-only replay after the repaired producer carry.
+
+- [Strict lease migration](users-guide.md#trial-supervised-leases) describes
+  cleaner-first rollout, matched adapters and rollback after custody drains.

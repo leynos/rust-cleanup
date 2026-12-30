@@ -267,3 +267,60 @@ def test_a_profile_that_cannot_be_read_is_unavailable(
         answer = planning.revalidate(held, group, planning.invocation())
 
     assert answer == Reason.INVENTORY_UNAVAILABLE, answer
+
+
+@pytest.mark.parametrize("profile", ["debug", "tri/debug"])
+@pytest.mark.parametrize("layout", list(GroupLayout))
+def test_unsupported_fingerprint_directory_is_recorded_without_enumeration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: GroupLayout, profile: str
+) -> None:
+    """A directory veto must not enumerate the very child whose atime is judged."""
+    target = tmp_path / "target"
+    planning.write_unit(target, layout, profile)
+    (group,) = planning.planned(target, planning.invocation())
+    positive = planning.checked(group)
+    assert isinstance(positive, CheckedGroup), positive
+    expected = {
+        path.relative_to(target).as_posix()
+        for root in group.roots
+        for path in (target / root, *(target / root).rglob("*"))
+    }
+    assert {m.relative_path for m in positive.listing.members} == expected, (
+        "supported positive lost part of its complete manifest"
+    )
+    inside = (
+        target / profile / str(_FINGERPRINTS[layout]).removeprefix("debug/") / "inside"
+    )
+    before = planning.fingerprint_child(inside)
+    names = group_relisting._names_below
+
+    def refuse_enumeration(
+        held: planning.HeldProfile, directory: str
+    ) -> frozenset[str]:
+        """Trap this unsupported child's enumeration, preserving all other reads.
+
+        Returns
+        -------
+        frozenset[str]
+            Actual names for supported directories.
+        """
+        assert directory != str(inside.relative_to(target / group.profile)), (
+            "enumerated an unsupported fingerprint child"
+        )
+        return names(held, directory)
+
+    monkeypatch.setattr(group_relisting, "_names_below", refuse_enumeration)
+    assert planning.checked(group) is Reason.REVALIDATION_CHANGED, (
+        "a changed original plan bypassed comparison precedence"
+    )
+    with planning.guarded(group) as held:
+        listing = group_relisting.relist(held, group, frozenset())
+    relative = inside.relative_to(target).as_posix()
+    assert relative in {m.relative_path for m in listing.members}, "veto node omitted"
+    assert not any(
+        m.relative_path.startswith(relative + "/") for m in listing.members
+    ), "unsupported descendants were presented as observed"
+    answer = planning.checked(planning.as_listed(group))
+    assert answer is Reason.UNWITNESSED_KIND, answer
+    assert inside.stat().st_atime_ns == before, "the judged atime was refreshed"
+    assert (inside / "unowned").read_bytes() == b"preserve", "unknown content changed"
