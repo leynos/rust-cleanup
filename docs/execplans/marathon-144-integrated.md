@@ -140,3 +140,22 @@ source tree must stop the lane before the installed probe or any workload.
   seventeen cases, seven controls and teardown against the hosted packet.
   Reject a missing terminal. Retain the previous packet if qualification fails.
   A failed attempt cannot promote a release or authorize a deployment.
+
+### Review 8216634682
+
+Record the exact parents and prove ancestry of PR134 at 46b13a2e through both
+intermediate heads before accepting the join. Compare the resulting four-pin
+interface and complete launcher verification with that source. Independently
+read the runtime tree with Git from the authenticated hosted source and base
+before accepting the packet. The preparation path and wheel verifier share a
+revision helper. Their agreement alone is insufficient.
+
+Exercise both omissions independently between passing runs. At construction
+check all four fields. At child selection use a different well-formed tree,
+check the original mapping unchanged and reject the wrong runtime before the
+installed probe. Keep the separate admission refusal for inherited installed
+variables. The real child starts from an empty environment. Require the three
+pin refusals, seven semantic controls and a dropped actual terminal. Compare
+the workflow merge parents and export, wheel, closed evidence set, command
+order, terminal identities and teardown on the exact job. Unavailable upload or
+uncertain retirement cannot establish qualification.

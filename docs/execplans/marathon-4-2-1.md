@@ -284,13 +284,14 @@ unique witness disappears.
   Exercise unsupported inner acquisition separately by changing the lock after
   freeze. A successful free probe never earns acquired guard coverage.
 - A refused outer claim cannot exercise the inner guard. A refused guard
-  cannot exercise removal. Only a pressure or critical run that enters a
-  remover can lose a reread. A real whole attempt can supply such a reread even
-  if all groups are protected. Label the source of that failure. For a pair
-  involving a reached group and failed group reread require a group attempt on
-  that same row. Normal mode has no reread. Classify each loss by observing its
-  position relative to actual operation entry. Inferring it from the row label
-  can hide a premature reread.
+  cannot exercise removal. The integrated plan supersedes the original
+  pressure-only reread rule. An entered group remover can lose a reread in any
+  mode. A real whole attempt can supply such a reread even if all groups are
+  protected. Label the source of that failure. For a pair involving a reached
+  group and failed group reread require a group attempt on that same row.
+  Normal whole-target attempts have no reread. Classify each loss by observing
+  its position relative to actual operation entry. Inferring it from the row
+  label can hide a premature reread.
 - Preserve ordinary fixed selection, cap and unit order. A completed whole
   operation intended to precede a group must leave usage actionable. Use an
   equality reading deliberately. A recovered or failed whole may suppress every

@@ -7,14 +7,17 @@ archive contracts; actual installed rebuilds remain a separate hosted lane.
 
 import dataclasses
 import hashlib
+import os
 import re
 import typing as typ
+from unittest import mock
 
 import installed_lane_subject as subject
 import installed_support as support
 import installed_wheel as wheel
 import pytest
 from installed_stubs import private_stage
+from test_installed_contracts import artefact as artefact
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -119,10 +122,14 @@ def test_child_candidate_environment_replaces_every_inherited_subject(
     base = {
         "RUST_CLEANUP_INSTALLED_STAGE": "foreign",
         "RUST_CLEANUP_INSTALLED_SOURCE": "foreign",
+        "RUST_CLEANUP_INSTALLED_RUNTIME": "f" * 40,
         "RUST_CLEANUP_INSTALLED_SHA256": "foreign",
         "LANG": "C.UTF-8",
     }
+    original = base.copy()
     result = candidate.environment(base)
+    assert base == original, "mutated parent"
+    assert result["RUST_CLEANUP_INSTALLED_RUNTIME"] == candidate.runtime, result
     assert result["RUST_CLEANUP_INSTALLED_STAGE"] == str(candidate.stage), (
         "The declared stage, source and wheel remain one subject at the fixture port"
     )
@@ -135,3 +142,31 @@ def test_child_candidate_environment_replaces_every_inherited_subject(
     assert base["RUST_CLEANUP_INSTALLED_STAGE"] == "foreign", (
         "The declared stage, source and wheel remain one subject at the fixture port"
     )
+
+
+def test_wheel_receives_all_subject_pins(candidate: subject.Subject) -> None:
+    """The archive verifier receives the independent runtime as well as the wheel."""
+    selected = candidate.artefact()
+    assert selected.source == candidate.source, selected
+    assert selected.stage == candidate.stage, selected
+    assert selected.wheel_sha256 == candidate.digest, selected
+    assert selected.runtime == candidate.runtime, selected
+
+
+def test_child_rejects_foreign_tree_before_probe(artefact: wheel.Wheel) -> None:
+    """The actual fixture refuses a well-formed wrong pin before running anything."""
+    wrong = subject.Subject(
+        artefact.stage,
+        artefact.source,
+        "e" * 40,
+        artefact.wheel_sha256,
+        support._stage(artefact.stage),
+        {},
+    )
+    with (
+        mock.patch.dict(os.environ, wrong.environment({}), clear=True),
+        mock.patch.object(wheel.Wheel, "probe") as probe,
+        pytest.raises(ValueError, match="wrong runtime pin"),
+    ):
+        support.require_candidate()
+    probe.assert_not_called()

@@ -16,6 +16,7 @@ from relisting_support import HASH
 from test_combined_sequence_support import (
     Pair,
     held_guards,
+    observe_executions,
     plant,
     released_guards,
     run_observed,
@@ -324,7 +325,7 @@ def test_interrupt_inside_remover(
     lab, target = unit
     before = _everything(target)
     interrupted = KeyboardInterrupt("directed")
-    records = []
+    executions = observe_executions(monkeypatch)
 
     def bind(actual: group_execution.AttemptPorts) -> group_execution.AttemptPorts:
         """Record delivered outcomes before the command unwinds.
@@ -349,12 +350,7 @@ def test_interrupt_inside_remover(
                 failing(patch, int(edge == "next"), interrupted, after=edge == "after")
                 return actual.remove(checked, completed)
 
-        def record(disposition: artefact_contracts.GroupDisposition) -> None:
-            """Capture the prefix independently of command rendering."""
-            records.append(disposition)
-            actual.record(disposition)
-
-        return dataclasses.replace(actual, record=record, remove=remove)
+        return dataclasses.replace(actual, remove=remove)
 
     usage = History.usage
     observed = []
@@ -373,20 +369,25 @@ def test_interrupt_inside_remover(
             )
             if lease:
                 lease.release()
-            observed.append((len(records), status, states(target / "debug")))
+            records = tuple(tuple(e.records) for e in executions)
+            observed.append((records, status, states(target / "debug")))
         return usage(history, mount)
 
     monkeypatch.setattr(History, "usage", measure)
     with pytest.raises(KeyboardInterrupt) as caught:
         run_observed(lab, bind, (82, 75))
     # Recording failures are secondary to cancellation. Assert after unwinding.
-    free = dict.fromkeys(EVERY_LOCK, "free")
-    assert observed == [(1, LeaseStatus.BUSY, free)], observed
+    assert len(executions) == 1, "unexpected execution count"
+    [(snapshot, *claims)] = observed
+    assert claims == [LeaseStatus.BUSY, dict.fromkeys(EVERY_LOCK, "free")], observed
     assert caught.value is interrupted, "cancellation replaced"
-    (record,) = records
-    confirmed = ORDER[layout][: int(edge == "next")]
+    ((record,),) = snapshot
+    assert (record.group.target, record.group.layout) == (target, layout), record
     assert record.reason == "cancelled", record
-    assert tuple(map(str, record.completed_members)) == confirmed, record
+    assert (
+        tuple(map(str, record.completed_members))
+        == ORDER[layout][: int(edge == "next")]
+    ), record
     assert record.state == "failed", record
     for name in ORDER[layout][: int(edge != "before")]:
         del before[name]

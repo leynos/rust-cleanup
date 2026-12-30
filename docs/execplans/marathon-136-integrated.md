@@ -106,3 +106,13 @@ local EP-C2 controls and the serial portion of EP-C3 at 6c7bb26d. The first
 lint run rejected the oversized test module. The next seven gates passed. Keep
 hosted review and managed acceptance separate. No service or account fixture
 ran in this lane.
+
+### Carry the installed verifier into the custody candidate
+
+Join PR135 at bcc12579. Verify ancestry of the PR134 launcher and runtime
+repair at 46b13a2e and compare the verifier and admission fixtures byte for
+byte with 4a70011f. The custody runtime must remain identical to e27909c4.
+Repeat the seven gates and CodeScene. Retain the pressure reread controls from
+EP-X4. The earlier serial receipt remains historical. PR144 must pass the
+independent runtime to both callers and repeat qualification. No claim about a
+managed writer follows from these source tests.
