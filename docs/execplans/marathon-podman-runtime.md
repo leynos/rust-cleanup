@@ -804,8 +804,27 @@ content, session exclusion and overlap failed six, five, one, one and two
 respectively. Each mutation had passing controls before and after. The local
 mount controls inject observations. They cannot qualify worker namespaces.
 
-The metadata layer uses 996 net code lines and four new modules. The journal
+The metadata layer uses 1001 net code lines and four new modules. The journal
 still supports synthetic confirmation for its own tests. No physical caller can
 rely on those test booleans or observation digests. Session handover, trusted
 orchestration across independent checkouts, worker retirement, actual engine
 observations and every EP-R3 demonstration remain outstanding.
+
+## Metadata review 8206953396
+
+The source at 318b96ac uses 1001 net code lines. Before admitting a fresh
+session, require an independently provisioned, single-use first-use file in the
+private session directory. Only the trusted provisioner may issue this file.
+The coordinator holds exclusion, validates the file, consumes it and syncs the
+directory before creating session.json. Losing either file after consumption
+cannot authorize another admission. A failed sync or interrupted reservation
+grants no live session. Administrative reissue after uncertain history remains
+forbidden. There is no ordinary provisioning fallback.
+
+Check generation capacity again at begin for every confirmed attempt, after
+checking pending history. Opening alone cannot reserve the final slot. Reject
+retirement files without a creation record during inspection, even when their
+contents parse. Fail closed if a previously confirmed creation disappears. Add
+directed controls for marker loss, interrupted consumption, same-context slot
+exhaustion and orphan receipts. Preserve the original journal's eight slots,
+pending inspection and existing authority limits.
