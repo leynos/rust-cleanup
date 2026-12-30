@@ -389,3 +389,10 @@ intact. Only the after case loses the chosen file.
   the focused grid and inventory discovery, then repeat CodeScene and the seven
   ordered gates. Keep the EP-M3 histories in PR127 and avoid claiming arbitrary
   race coverage. Restore only owned fixtures on failure.
+
+Review 8215570358 strengthens EP-A4. Pin zero, one and three earlier files for
+every phase and exception class, with empty and non-empty suffixes. Check the
+actual unlink order through the chosen call. A private one-name cap must fail
+the longer rollback case. Keeping the uncertain tail must also fail. Scope
+patches and temporary directories to individual examples, including shrinking.
+Reuse the disturbance hook for observation only.
