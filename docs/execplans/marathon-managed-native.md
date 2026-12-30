@@ -1505,3 +1505,41 @@ Keep this parent draft and M1a physical acceptance open.
 Revision 2026-12-29: record the adopted active-parent refusal, exact scope,
 full local gates and two non-vacuous controls. No container work executes until
 both active heads carry the guarded source.
+
+## Join the guarded parent to current roots and installed recovery
+
+Under the owner's continuation authority, start from PR142 at
+`b1b0f7e8a72b52982159a0450d92219443812330`. Revision M1a.6 and the
+active-parent deactivation supersede historical hosting instructions. Preserve
+the mandatory refusal for both workflow and task entry. No local or hosted
+account, service, engine, compiler or managed workload is authorized by this
+integration. The ordinary installed test job remains separate.
+
+- [ ] EP-J1. Challenge the rehearsal. Joining PR144 first conflicts in
+  leftovers between strict path resolution and the shared lease decision. Join
+  prerequisite PR137 at `23fc046352721a39e98ea5eeb6ae0cff50ee29cf` first. Its
+  runtime already composes those changes. Require identical runtime trees.
+  Resolve only the index, generated inventory and independent duplication
+  entries. Retain the precise import families and verify actual discovery. Then
+  merge the current PR144 receipt head containing
+  `77d860b8f9886634f545ceefd99af859f4bdfe07`. Preserve both histories, both
+  workflows and the independent evidence boundaries. Reconsider any further
+  conflict before proceeding.
+- [ ] EP-J2. Compare package sources with PR137, installed tests and workflow
+  with PR144 and the retired route with the starting head. Require unchanged
+  refusal even with the historical switches. In leased Git exports exercise the
+  existing negative controls by changing inert test inputs or asserted
+  expectations only. Never re-enable a host route. Restore exact bytes. Rerun
+  path replacement and uncertain lease controls. A missing check blocks the
+  corresponding claim.
+- [ ] EP-J3. Run formatting, CodeScene on staged and predecessor differences,
+  make check-fmt, typecheck, lint, test with two workers and the shared lock,
+  audit, markdownlint and nixie. Record the joined revision, hosted results and
+  review. Keep M1a open. A green ordinary wheel or a successful refusal cannot
+  establish physical acceptance. Respect host capacity and preserve the prior
+  receipts on failure.
+
+These milestones add no new runtime abstraction. The existing path and lease
+checks are both necessary. The same leftover path may change between discovery
+and use, and an unchanged path does not imply custody. The runtime tree
+comparison rules out a merge resolution that silently discards either check.
