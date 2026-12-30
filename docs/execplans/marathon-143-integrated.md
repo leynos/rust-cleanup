@@ -156,3 +156,11 @@ controlled fixture inconclusive and must fail validation. Exercise both layouts
 on the two available filesystems and reject a common walk as well as an
 offsetting pair of wrong root counts. Reuse the original lookup and comparison
 helpers. Keep the prediction test-only.
+
+Both original layout assertions failed again on ext4 using the actual parent
+test. Fresh fixture totals for legacy and per-unit were 62 and 51 on ext4, 60
+and 49 on XFS. After the repair the two original cases and the offsetting root
+control passed on each filesystem. Adding a walk common to both paths on ext4
+raised the first root count to seven. Both cases failed at the specific root
+check between passing original and restored pairs. The cleaner and all
+production admission calls remain unchanged.

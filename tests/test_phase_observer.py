@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 import relisting_support
 from conftest import InactiveBuilds
-from phase_observer import Observer, check_origins, group_key
+from phase_observer import Observer, check_listing_budget, check_origins, group_key
 
 from rust_cleanup import CleanupRun, active_build
 from rust_cleanup.artefact_vocabulary import GroupLayout
@@ -182,10 +182,11 @@ def test_observation_adds_no_target_listing(
     assert quiet["groups"] == [], "quiet path retained attempt wrappers"
     assert quiet["snapshots"] == 0, "quiet path retained snapshot observation"
     _same_listings(observed, quiet)
-    expected = 60 if layout is GroupLayout.LEGACY else 49
-    assert sum(observed["target_listings"].values()) == expected, (
-        "ordinary listing total"
-    )
+    baseline = 60 if layout is GroupLayout.LEGACY else 49
+    for name, report in (("observed", observed), ("quiet", quiet)):
+        check_listing_budget(
+            tmp_path / name / "roots", report["target_listings"], baseline
+        )
 
 
 def _placed(report: dict, side: str) -> None:

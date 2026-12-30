@@ -2071,6 +2071,12 @@ histories qualify bookkeeping only; real removal remains in the child witness.
 
 ### Process observation under both claims
 
+The phase comparison uses `check_listing_budget` only on the private surviving
+targets after each child exits. Each root has five ordinary listings. A
+generation-bearing identity permits enrolment to recheck admission, adding
+exactly one root listing. Predict each increment from the separate identity
+lookup. A filesystem label alone cannot establish identity availability.
+
 For the private two-target debug schedule, use `phase_claims.Claims` to bind
 the registry name and three profile locks at group entry. The effect fixture
 owns a separate lease and checks at member removal. Reusing that arrangement

@@ -7,6 +7,7 @@ cannot hide loss of the original name.
 
 import typing as typ
 
+import phase_observer
 import pytest
 import test_phase_observer as phases
 from phase_claims import Claims
@@ -60,3 +61,13 @@ def test_fresh_lock_is_not_release(tmp_path: Path, index: int) -> None:
     original.touch(mode=0o600)
     with pytest.raises(AssertionError, match="changed phase lock"):
         claims.check("free")
+
+
+def test_equal_totals_cannot_hide_a_misplaced_listing(tmp_path: Path) -> None:
+    """Missing identities require five listings at each root independently."""
+    counts = {"first/target": 5, "last/target": 5, "first/target/debug": 50}
+    phase_observer.check_listing_budget(tmp_path, counts, 60)
+    counts["first/target"] += 1
+    counts["last/target"] -= 1
+    with pytest.raises(AssertionError, match="root listing count"):
+        phase_observer.check_listing_budget(tmp_path, counts, 60)

@@ -19,6 +19,7 @@ from sweep_events import place
 
 from rust_cleanup import active_build, activity, artefact_preview, group_batch
 from rust_cleanup.proc_reader import KERNEL, ProcReader
+from rust_cleanup.provenance_identity import directory_identity
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -333,3 +334,22 @@ def check_origins(child: Path, files: list[str]) -> None:
             else child.parents[1] / "rust_cleanup"
         )
         require(Path(origin).resolve() == parent / (name + ".py"), name)
+
+
+def check_listing_budget(root: Path, counts: dict[str, int], baseline: int) -> None:
+    """Predict the exact listing count independently of the observer.
+
+    The private targets survive the sweep. Where a generation-bearing
+    identity is available, enrolment must recheck admission after reading
+    it. For example, two recordable legacy targets need 62 listings.
+    """
+    expected = baseline
+    for name in ("first/target", "last/target"):
+        recordable = directory_identity(root / name) is not None
+        require(
+            counts.get(name) == 5 + recordable, ("root listing count", name, counts)
+        )
+        expected += recordable
+    require(
+        sum(counts.values()) == expected, ("ordinary listing total", expected, counts)
+    )
