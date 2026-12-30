@@ -6,8 +6,30 @@ exposing descriptor numbers, filesystem paths or exception text.
 """
 
 import syslog
+import typing as typ
 
-_ROUTINE = frozenset({
+type CustodyCategory = typ.Literal[
+    "invalid-offer",
+    "unavailable",
+    "socketpair-failed",
+    "descriptor-collision",
+    "descriptor-setup-failed",
+    "fork-failed",
+    "offer-accepted",
+    "armed",
+    "scope-empty",
+    "fences-removed",
+    "preparation-cleanup-complete",
+    "preparation-cleanup-failed",
+    "arm-rejected",
+    "fence-failed",
+    "fence-removal-failed",
+    "custody-failed",
+    "scope-unknown",
+]
+
+
+_ROUTINE: frozenset[CustodyCategory] = frozenset({
     "offer-accepted",
     "armed",
     "scope-empty",
@@ -16,7 +38,7 @@ _ROUTINE = frozenset({
 })
 
 
-def record(category: str) -> None:
+def record(category: CustodyCategory) -> None:
     """Report an operation category without paths or descriptor identities."""
     priority = syslog.LOG_INFO if category in _ROUTINE else syslog.LOG_WARNING
     syslog.syslog(priority, f"lease custody operation=custody outcome={category}")

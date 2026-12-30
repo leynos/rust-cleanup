@@ -20,6 +20,8 @@ import pytest
 from test_lease_workflow import _decisions, _workflow_fixture
 from test_lease_workflow_support import SweepOptions, run_sweep
 
+from rust_cleanup.custody_environment import KERNEL
+from rust_cleanup.custody_fences import _fence
 from rust_cleanup.custody_policy import ScopePopulation
 from rust_cleanup.custody_scope import read_population
 from rust_cleanup.reclaim import LeaseStatus
@@ -108,7 +110,7 @@ def test_real_launcher_retains_custody_until_scope_exit(
                     assert companion.wait_for(
                         lambda: read_population(events) is ScopePopulation.EMPTY
                     ), "the original writer scope must be empty"
-                    _recover_links(links)
+                    _recover_links(pair, original, links)
                 else:
                     assert child.wait(timeout=20) == 0, (
                         "workload status survives the handoff"
@@ -190,8 +192,25 @@ def _sweep_recovered(pair: _WorkflowFixture) -> None:
     )
 
 
-def _recover_links(links: dict[Path, os.stat_result]) -> None:
+def _recover_links(
+    pair: _WorkflowFixture,
+    output_info: os.stat_result,
+    links: dict[Path, os.stat_result],
+) -> None:
     """Recover only the fixture's known links to the original lock inodes."""
+    assert _check_fence(pair.registry, pair.leased, has_lock=False) == links, (
+        "lost original fence"
+    )
+    outcome = run_sweep(
+        pair.leased.parent, SweepOptions(pair.registry.directory, pair.state_path)
+    )
+    assert tuple(outcome) == (1, 0), "fence must preserve the only remaining target"
+    assert outcome.protection_reasons == {"lease-custody-pending": 1}, (
+        "wrong veto after exit"
+    )
+    output = pair.leased / "target/build.o"
+    assert os.path.samestat(output_info, output.lstat()), "replaced output after exit"
+    assert output.read_bytes() == b"contained-writer", "changed output after exit"
     for path, original in links.items():
         lock = path.with_suffix("").with_suffix(".lock")
         assert os.path.samestat(original, path.lstat()), "replaced pending link"
@@ -275,3 +294,28 @@ def _kill_verified_custodian(adapter: int, project: Path, events: int) -> None:
         signal.pidfd_send_signal(descriptor, signal.SIGKILL)
     finally:
         os.close(descriptor)
+
+
+def test_unheld_fence_requires_another_sweep_before_recovery(tmp_path: Path) -> None:
+    """Require a fresh fence receipt after the lock drops, before manual recovery."""
+    pair = _workflow_fixture(tmp_path)
+    output = pair.leased / "target/build.o"
+    original = output.stat()
+    output.write_bytes(b"contained-writer")
+    os.utime(output, ns=(original.st_atime_ns, original.st_mtime_ns))
+    status, held = pair.registry.acquire_shared(output.parent, wait=False)
+    assert status is LeaseStatus.ACQUIRED, "shared acquisition refused"
+    assert held is not None, "missing shared lease"
+    with held:
+        _fence(
+            pair.registry.directory, held.descriptors, KERNEL, lambda _category: None
+        )
+        links = _check_fence(pair.registry, pair.leased, has_lock=True)
+        _sweep_pair(pair, original)
+    # A distinct receipt directory rules out reusing the earlier observation.
+    after = pair._replace(state_path=tmp_path / "after/state.json")
+    _recover_links(after, original, links)
+    assert _decisions(after.state_path) == {
+        (str(output.parent), "lease-custody-pending")
+    }, "missing independent sweep"
+    _sweep_recovered(pair)

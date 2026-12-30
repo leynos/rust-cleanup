@@ -67,9 +67,14 @@ def refresh_usage(
     getter: UsageGetter,
     *,
     warn: cabc.Callable[[str], None],
+    after_group: bool = False,
 ) -> None:
-    """Re-read usage after a deletion, marking it unmeasurable on failure."""
-    if plan.watermark is None:
+    """Re-read usage after deletion, marking it unmeasurable on failure.
+
+    For example, a normal group attempt requires a reading even when its
+    first call failed. Normal whole-target sweeps retain their original cost.
+    """
+    if plan.watermark is None and not after_group:
         return
     usage = measure_usage(
         getter,

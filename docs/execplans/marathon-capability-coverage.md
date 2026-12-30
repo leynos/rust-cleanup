@@ -233,3 +233,13 @@ final whole-plan assessment and review reconciliation remain open.
   ordinary installed recovery separately. Check the exact joined head and renew
   review before integration. Preserve the previous failed parent evidence.
   Revert the join on a changed execution boundary.
+
+- [x] EP-C2. The joined candidate retains the test and snapshot bytes from
+  ca1e6276. Four partitions and three snapshots passed under the project
+  interpreter. An initial alternate environment exposed dependencies only via
+  PYTHONPATH, which isolated Python ignores. All four failed before the prefix
+  check could observe the child. Give the private alternate environment access
+  to the project site packages through its own site configuration. All four
+  partitions and three snapshots then passed, including the exact child prefix
+  and the deliberate mismatched interpreter. This exercises prefix selection
+  only. Hosted coverage remains separate.

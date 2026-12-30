@@ -21,12 +21,12 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from relisting_support import HASH
 
-from rust_cleanup.artefact_vocabulary import GroupLayout
+from rust_cleanup.artefact_vocabulary import GroupLayout, GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_attempt import Stops
 
 if typ.TYPE_CHECKING:
-    from rust_cleanup.artefact_contracts import ArtefactGroup
+    from rust_cleanup.artefact_contracts import ArtefactGroup, GroupDisposition
 
 # Where a unit's own record and outputs lie, by layout.
 FINGERPRINT: typ.Final = {
@@ -278,14 +278,24 @@ def test_only_the_units_own_names_ever_go(change: str, drawn: Drawn) -> None:
             disturb(group.target, drawn.layout)
             after_change.append(_everything(root))
 
-        disturbed = Disturbed(before_guard=intrude, remove_for_real=True)
-        answer = _attempt(group, [], disturbed)
+        records: list[GroupDisposition] = []
+        answer = _attempt(
+            group,
+            [],
+            Disturbed(before_guard=intrude, remove_for_real=True, kept=records.append),
+        )
         expected = after_change[0]
+        (record,) = records
+        assert record.group == group, "wrong unit"
         if goes:
+            assert record.state is GroupState.COMPLETED, "missing completion"
+            owned = {f"target/{name}" for name in ORDER[drawn.layout]}
+            assert owned <= expected.keys(), "incomplete positive control"
+            assert sorted(
+                f"target/{name}" for name in record.completed_members
+            ) == sorted(owned), "incorrect members"
             expected = {
-                name: found
-                for name, found in expected.items()
-                if name.removeprefix("target/") not in ORDER[drawn.layout]
+                name: found for name, found in expected.items() if name not in owned
             }
 
         assert _everything(root) == expected, "something else went or changed"

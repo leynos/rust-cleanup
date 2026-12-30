@@ -94,6 +94,11 @@ although removing the group frees nothing of it. A later run under disk
 pressure may stop as soon as there is enough space, so the preview is the most
 it could take.
 
+The planned removal feature counts only confirmed paths after an interruption.
+A group can fail with zero confirmed paths and zero affected targets in the
+report even if files disappeared. Check actual disk usage to assess recovery.
+The preview itself does not attempt those removals.
+
 `Targets not examined` appears when some targets' groups could not be assessed,
 with the reason; the other figures leave those targets out. A target on a file
 system whose usage cannot be read is one of them.
@@ -472,6 +477,11 @@ command preserves remaining groups there and reports unresolved pressure (exit
 status 3). The command reports group outcomes independently of deleted targets.
 A failed group can have lost some files. Follow it with an ordinary build in
 the workspace.
+
+The cleaner measures usage after each group removal attempt, including a failed
+first call. If the reading fails, it warns and stops removing groups on that
+filesystem. Other filesystems can still proceed. A missing normal-mode reading
+alone does not signal unresolved pressure.
 
 ```toml
 [cleanup.artefacts]
@@ -1285,7 +1295,7 @@ repeated sweep token never reuses a file; a numeric suffix keeps each sweep's
 byte cap independent. Receipts never contain command lines, environment values,
 or exception text. Exported telemetry keeps path-free counters, including
 `protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`.
+`protected_path_replaced`, and `protected_lease_custody_pending`.
 
 ### Deploy and rehearse
 
@@ -1452,12 +1462,13 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option            | Purpose                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `--help`, `-h`    | Display the installed launcher's help.                                                          |
-| `--no-wait`       | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
-| `--print-units`   | Print the resolved lease units and exit without running the command.                            |
-| `--refusal-fd FD` | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
+| Option               | Purpose                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `--help`, `-h`       | Display the installed launcher's help.                                                          |
+| `--lease-handoff v1` | Require the trusted direct adapter custody protocol before writers start.                       |
+| `--no-wait`          | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
+| `--print-units`      | Print the resolved lease units and exit without running the command.                            |
+| `--refusal-fd FD`    | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an

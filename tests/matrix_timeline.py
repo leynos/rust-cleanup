@@ -140,11 +140,11 @@ class Timeline:
             )
 
     def verify(self) -> None:
-        """Require an initial observation and one read after each pressure attempt."""
+        """Require an initial observation and one read per measured attempt."""
         readings = iter(self.subject.clocks())
         expected = [Event("read", "a", reading=next(readings))]
         for attempt in self._expected_attempts():
             expected.extend(attempt)
-            if self.subject.mode != "normal":
+            if self.subject.mode != "normal" or attempt[0].action == "group-enter":
                 expected.append(Event("read", "a", reading=next(readings)))
         require(self.events == expected, ("operation timeline", self.events, expected))
