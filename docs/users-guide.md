@@ -1003,6 +1003,11 @@ line, but a reason can quote a configured path or alias name. The launcher
 creates the file and its directory, and does not rotate it. If it cannot write
 the line in full, it says so and runs the workload anyway.
 
+The workload receives `/dev/null` for each stream absent when Python
+initializes its standard streams. This includes a slot later occupied by a
+launcher import. If a profiler opens files before Python initializes those
+streams, redirect missing streams to `/dev/null` when invoking the launcher.
+
 With standard error closed or unwritable, the launcher's messages are dropped,
 and are never sent to standard output. An unleased start still builds, and a
 refusal still exits 2.

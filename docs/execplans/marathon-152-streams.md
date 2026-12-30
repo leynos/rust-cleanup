@@ -41,3 +41,29 @@ tests without the wrapper as separate witnesses.
   the tested interpreter and distinguish the reported 3.14.7 case from
   deterministic occupation. Stop if ownership is uncertain. Restore private
   controls and leave #114 separate until this fix is qualified.
+
+## Review 8215049406 and boundary evidence
+
+The
+[CPython startup sequence](https://github.com/python/cpython/blob/v3.14.7/Python/pylifecycle.c)
+can initialize profiling before standard streams. The
+[JIT profiler](https://github.com/python/cpython/blob/v3.14.7/Python/perf_jit_trampoline.c)
+can open a dump file then. A Python entry point cannot distinguish that case
+from a caller supplying the same file. Do not guess from a filename or replace
+a working caller stream. The post-initialization fix covers #152's import case.
+The earlier profiling case remains unqualified. Its native test would write a
+process dump outside the owned fixture. No such host experiment was run. A
+pre-interpreter wrapper would change the supported installation boundary and
+needs an owner decision. Recommend retaining the existing console entry point
+and documenting explicit redirection for profiling callers while that decision
+is open.
+
+- [x] EP-D2. On CPython 3.14.10 all fourteen forced cases failed on the
+  original code. The other eighteen cases passed. The repaired 32 cases pass
+  including a shell workload that records descriptor destinations before
+  starting Python, receives distinct input and writes distinct output and error
+  bytes. The wrapper checks the retained file and inheritance at startup and
+  immediately before shared handover. The actual installed command also runs
+  without the wrapper. The existing busy check remains. This is deterministic
+  coverage of the import behaviour, separate from running the reported 3.14.7
+  distribution.

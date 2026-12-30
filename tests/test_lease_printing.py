@@ -55,6 +55,54 @@ Path({state!r}, "seen").write_text(tried[0].name)
 """
 
 
+# Reproduce an inheritable import-time open independently of the Python build.
+# Keep the caller's actual streams as the expected values for every other slot.
+_OCCUPY = """
+import json, os, runpy, sys
+
+missing = json.loads(sys.argv[1])
+original = [
+    None if n in missing else os.readlink(f"/proc/self/fd/{n}") for n in range(3)
+]
+source = os.open(sys.executable, os.O_RDONLY)
+for number in missing:
+    os.dup2(source, number)
+    os.set_inheritable(number, True)
+if source not in missing:
+    os.close(source)
+def check_slots():
+    for number in missing:
+        assert os.get_inheritable(number)
+        assert os.path.samestat(os.fstat(number), os.stat(sys.executable))
+
+check_slots()
+from rust_cleanup import lease_workload
+handover = lease_workload.keep_standard_descriptors_open
+def checked_handover():
+    check_slots()
+    handover()
+lease_workload.keep_standard_descriptors_open = checked_handover
+with open(sys.argv[2], "w", encoding="utf-8") as stream:
+    json.dump(original, stream)
+sys.argv = sys.argv[3:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+# Inspect the shell workload before starting the Python busy-lock witness.
+_STREAM_PROBE = r"""#!/bin/sh
+set -eu
+for number in 0 1 2; do
+    /usr/bin/readlink "/proc/$$/fd/$number" >> "$0.links"
+done
+IFS= read -r line || line=absent
+printf '%s\n' "$line" > "$0.input"
+printf 'workload-output\n'
+printf 'workload-error\n' >&2
+exec "$0.py" "$@"
+"""
+
+
 # Start the command with descriptor 2 closed, so ``sys.stderr`` is ``None``.
 _NO_STDERR = ("/bin/sh", "-c", 'exec "$@" 2>&-', "sh")
 # The launcher starts in the workspace, so the journal is written there.
@@ -62,10 +110,11 @@ _UNLEASED = ("--unleased-on-refusal", "journal", "--")
 
 
 class _Streams(typ.NamedTuple):
-    """Output descriptors inherited by the launcher under test."""
+    """Stream destinations and optional workload traffic for the launcher."""
 
     stdout: int = subprocess.PIPE
     stderr: int = subprocess.PIPE
+    probe: bool = False
 
 
 _CAPTURE = _Streams()
@@ -91,6 +140,10 @@ def _launch(
     code = _STUB.format(
         python=sys.executable, state=str(state), tree=str(workspace / "target")
     )
+    if streams.probe:
+        (tools / "cargo.py").write_text(code, encoding="utf-8")
+        (tools / "cargo.py").chmod(0o700)
+        code = _STREAM_PROBE
     (tools / "cargo").write_text(code, encoding="utf-8")
     (tools / "cargo").chmod(0o700)
     search = f"{tools}{os.pathsep}{os.environ['PATH']}"
@@ -101,6 +154,7 @@ def _launch(
         command,
         cwd=workspace,
         env=cargo.cargo_environment(tmp_path, PATH=search, **variables),
+        input=b"workload-input\n" if streams.probe else None,
         stdout=streams.stdout,
         stderr=streams.stderr,
         check=False,
@@ -265,9 +319,10 @@ def test_without_standard_error_nothing_reaches_standard_output(
 
 
 @pytest.mark.parametrize("unleased", [False, True], ids=["leased", "unleased"])
-@pytest.mark.parametrize("missing", _SUBSETS, ids=str)
+@pytest.mark.parametrize("occupied", [False, True], ids=["original", "occupied"])
+@pytest.mark.parametrize("missing", [(), *_SUBSETS], ids=str)
 def test_a_workload_never_gets_a_lock_as_a_standard_descriptor(
-    tmp_path: Path, missing: tuple[int, ...], *, unleased: bool
+    tmp_path: Path, missing: tuple[int, ...], *, unleased: bool, occupied: bool
 ) -> None:
     """A missing one is the null device, and the lease is held elsewhere."""
     words = (
@@ -278,10 +333,23 @@ def test_a_workload_never_gets_a_lock_as_a_standard_descriptor(
     closing = " ".join(_CLOSING[number] for number in missing)
     under = ("/bin/sh", "-c", f'exec "$@" {closing}', "sh")
 
-    done = _launch(tmp_path, *words, under=under)
+    caller = tmp_path / "caller.json"
+    if occupied:
+        under += (sys.executable, "-I", "-c", _OCCUPY, json.dumps(missing), str(caller))
+    done = _launch(tmp_path, *words, under=under, streams=_Streams(probe=occupied))
 
     assert done.returncode == 0, done.stderr
     held = json.loads((tmp_path / "state" / "descriptors").read_text("utf-8"))
+    if occupied:
+        original = json.loads(caller.read_bytes())
+        expected = [name or "/dev/null" for name in original]
+        assert held == expected, held
+        tools = tmp_path / "bin"
+        assert (tools / "cargo.links").read_text().splitlines() == expected, held
+        received = (tools / "cargo.input").read_bytes()
+        assert received == (b"absent\n" if 0 in missing else b"workload-input\n"), held
+        assert done.stdout == (b"" if 1 in missing else b"workload-output\n"), held
+        assert (b"workload-error\n" in done.stderr) == (2 not in missing), held
     assert [held[number] for number in missing] == ["/dev/null"] * len(missing), held
     assert (tmp_path / "state" / "seen").read_text("utf-8") == "BUSY", "not held"
 
