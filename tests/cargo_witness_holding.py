@@ -14,6 +14,7 @@ import time
 import typing as typ
 from pathlib import Path
 
+from cargo_witness_process import exited, stop
 from cargo_witness_profile import lock_names
 
 if typ.TYPE_CHECKING:
@@ -92,14 +93,12 @@ def _watched(
     process = crate.start(arguments)
     end = time.monotonic() + _PATIENCE_SECONDS
     try:
-        while process.poll() is None and time.monotonic() < end:
+        while not exited(process) and time.monotonic() < end:
             step()
             time.sleep(0.01)
         output = process.communicate(timeout=_PATIENCE_SECONDS)[0]
     finally:
-        if process.poll() is None:
-            process.kill()
-            process.communicate()
+        stop(process)
     return process.returncode, output.decode(errors="replace")
 
 

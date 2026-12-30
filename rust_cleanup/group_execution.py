@@ -17,20 +17,23 @@ from rust_cleanup.artefact_reporting import (
     group_stage,
     project,
 )
-from rust_cleanup.artefact_vocabulary import GroupState
-from rust_cleanup.group_attempt import AttemptPorts
+from rust_cleanup.group_attempt import AttemptPorts, preserve_primary
 from rust_cleanup.group_batch import UnitBatch, run_batch
+from rust_cleanup.group_removal import remove_group
 from rust_cleanup.pressure import Mode
 from rust_cleanup.usage import refresh_usage
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import PurePosixPath
 
     from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.artefact_preview import (
         ArtefactPreview,
         FixedSelection,
     )
+    from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+    from rust_cleanup.group_relisting import CheckedGroup
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclamation import Reclaimer
@@ -104,11 +107,37 @@ class GroupExecution:
 
         try:
             self._dispatch(plan, positions)
+            self._verify_stage(start, positions)
         except BaseException:
             with contextlib.suppress(BaseException):
                 summarize()
             raise
         summarize()
+
+    def _verify_stage(
+        self, start: int, positions: cabc.Sequence[GroupDisposition]
+    ) -> None:
+        """Keep only the matched prefix for an interrupted stage warning.
+
+        For example, a record from an excluded filesystem cannot replace a
+        missing record even if the total count stays unchanged.
+
+        Raises
+        ------
+        ValueError
+            When a returned batch lost, added or substituted a position.
+        """
+        # The aggregate projection knows how many positions were excluded,
+        # but only this partition knows which ones belonged to the stage.
+        for offset, slot in enumerate(positions, start):
+            if offset >= len(self.records) or self.records[offset].group != slot.group:
+                del self.records[offset:]
+                msg = "terminal position differs from the executable plan"
+                raise ValueError(msg)
+        if len(self.records) > start + len(positions):
+            del self.records[start + len(positions) :]
+            msg = "extra terminal position outside the executable plan"
+            raise ValueError(msg)
 
     def _dispatch(
         self, plan: FilesystemPlan, positions: cabc.Sequence[GroupDisposition]
@@ -116,27 +145,60 @@ class GroupExecution:
         """Attempt the selected positions, recording each delivered result once."""
         owner = self._reclaimer
 
+        entered = False
+        warnings: list[str] = []
+
+        def remove(
+            checked: CheckedGroup, completed: list[PurePosixPath]
+        ) -> Reason | None:
+            """Remember entry even when the first unlink fails.
+
+            Returns
+            -------
+            Reason | None
+                The original remover's stop reason, if any.
+            """
+            nonlocal entered
+            entered = True
+            return remove_group(checked, completed)
+
         def record(result: GroupDisposition) -> None:
-            """Record progress even if an interruption then escapes."""
+            """Consume entry once, even if later positions copy this reason."""
+            nonlocal entered
             self.records.append(result)
-            if result.state in {GroupState.COMPLETED, GroupState.FAILED}:
-                refresh_usage(plan, owner.usage_getter, warn=owner.warn)
+            if entered:
+                entered = False
+                refresh_usage(
+                    plan, owner.usage_getter, warn=warnings.append, after_group=True
+                )
 
         ports = AttemptPorts(
             owner.deletion_checks(),
             self._fixed.invocation,
             record,
+            remove=remove,
             clock=owner.monotonic,
         )
-        for unit, group in itertools.groupby(
-            positions, key=lambda item: self._fixed.units[item.group.target]
-        ):
-            batch = UnitBatch(
-                plan.diagnostics.identity, unit, tuple(group), self._fixed.targets
-            )
-            run_batch(
-                batch, owner.lease_guard, ports, should_stop=lambda: plan.usage_failed
-            )
+        try:
+            for unit, group in itertools.groupby(
+                positions, key=lambda item: self._fixed.units[item.group.target]
+            ):
+                batch = UnitBatch(
+                    plan.diagnostics.identity, unit, tuple(group), self._fixed.targets
+                )
+                run_batch(
+                    batch,
+                    owner.lease_guard,
+                    ports,
+                    should_stop=lambda: plan.usage_failed,
+                )
+        except BaseException as primary:
+            with preserve_primary(primary, "Usage warning"):
+                for warning in warnings:
+                    owner.warn(warning)
+            raise
+        for warning in warnings:
+            owner.warn(warning)
 
     def terminal_projection(self) -> GroupResults:
         """Return the terminal stream and totals after every filesystem.

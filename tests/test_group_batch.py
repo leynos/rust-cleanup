@@ -354,3 +354,43 @@ def test_lost_usage_prevents_the_next_units_acquisition() -> None:
     assert [r.reason for r in world.records] == [Reason.INVENTORY_UNAVAILABLE] * len(
         ROWS
     ), "suffix"
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "reason", "checks"),
+    [(6.0, Reason.BATCH_HOLD_TIME, (1, 1)), (1.0, None, (2, 0))],
+)
+def test_repeated_oldest_check_limits_younger_progress(
+    elapsed: float, reason: Reason | None, checks: tuple[int, int]
+) -> None:
+    """Characterize two sweeps of one profile with only its oldest check slow."""
+    batch = _batch(((A, "debug"), (A, "debug")))
+    oldest, younger = batch.records
+    assert oldest.group.last_used < younger.group.last_used, "wrong fixture order"
+    remaining = batch.records
+    state = State.PRESERVED if reason else State.COMPLETED
+    for expected in checks:
+        world = World(A)
+        ports = dataclasses.replace(
+            world.ports(),
+            clock=lambda current=world: (
+                elapsed if "revalidate" in current.calls else 0.0
+            ),
+        )
+        run_batch(
+            dataclasses.replace(batch, records=remaining),
+            _leases(world),
+            ports,
+            resolve=_unit,
+        )
+        assert world.calls.count("revalidate") == expected, "wrong checks"
+        assert world.calls.count("outer-release") == int(bool(remaining)), world.calls
+        assert world.calls.count("remove") == (0 if reason else expected), world.calls
+        for item, result in zip(remaining, world.records, strict=True):
+            assert result.group == item.group, "unexpected order"
+            assert (result.state, result.reason) == (state, reason), result
+        remaining = tuple(
+            item
+            for item, result in zip(remaining, world.records, strict=True)
+            if result.state is State.PRESERVED
+        )
