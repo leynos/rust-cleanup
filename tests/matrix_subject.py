@@ -264,10 +264,13 @@ class Subject:
         if self.trace["mode"] is None:
             return (None,)
         initial = READINGS[self.mode]
-        if self.dry or self.mode == "normal":
+        if self.dry:
             return (initial,)
-        reads = int(self.selected) + int(self.trace["removal"] is not None)
-        values = [EXIT[self.mode]] * reads
+        # Only pressure measures whole operations. Every entered remover
+        # is measured, even if the first call refuses to remove a member.
+        reads = int(self.selected and self.mode != "normal")
+        reads += int(self.trace["removal"] is not None)
+        values = [initial if self.mode == "normal" else EXIT[self.mode]] * reads
         if self.trace["usage"] == "reread_loss":
             require(values, self.trace)
             return initial, *values[:-1], None

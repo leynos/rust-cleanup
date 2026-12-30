@@ -242,7 +242,18 @@ def render_omission_summary(outcome: CleanupOutcome, *, verbose: bool) -> None:
 
 
 def render_root_selection(coverage: RootCoverage) -> None:
-    """Show the pre-lock scope, including withheld roots on explicit refusal."""
+    """Show the pre-lock scope, including withheld roots on explicit refusal.
+
+    Parameters
+    ----------
+    coverage : RootCoverage
+        Counts and origin determined by selection before any root is walked.
+
+    Examples
+    --------
+    For an empty configured list, ``render_root_selection(coverage)`` reports
+    ``origin=config requested=0 effective=0`` on standard error.
+    """
     detail = (
         f"deduplicated={coverage.deduplicated}"
         if coverage.withheld is None
@@ -257,7 +268,18 @@ def render_root_selection(coverage: RootCoverage) -> None:
 
 
 def render_root_walks(outcome: CleanupOutcome) -> None:
-    """Show observed walks, for example zero for a lone holding directory."""
+    """Show observed walks, for example zero for a lone holding directory.
+
+    Parameters
+    ----------
+    outcome : CleanupOutcome
+        The completed sweep, including successful and failed root walks.
+
+    Examples
+    --------
+    For a lone holding directory, ``render_root_walks(outcome)`` reports
+    ``Scan roots scanned=0 failed=0`` on standard error.
+    """
     print(
         f"Scan roots scanned={outcome.scanned_roots} failed={outcome.failed_roots}",
         file=sys.stderr,

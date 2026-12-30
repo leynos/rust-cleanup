@@ -1,4 +1,8 @@
-"""Marker refusal excludes every descriptor named by a custody envelope."""
+"""Marker refusal excludes every descriptor named by a custody envelope.
+
+Generate inherited descriptor lists for both protocols. The launcher
+needs every possible alias before it can safely write a refusal marker.
+"""
 
 import contextlib
 

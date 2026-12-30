@@ -17,14 +17,18 @@ from conftest import (
 )
 from lease_support import GrantedLease
 from receipts_support import decode_receipts
+from test_observability import wired_sink_logger as wired_sink_logger
 
 from rust_cleanup import cleanup_scan_roots
 from rust_cleanup.filesystem import path_identity
+from rust_cleanup.observability import LoggingEventSink
 from rust_cleanup.reclaim import FileIdentity, LeaseStatus
 from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    import io
+    import logging
     from pathlib import Path
 
 
@@ -137,3 +141,19 @@ def test_lease_and_replacement_counters_are_not_vacuous(tmp_path: Path) -> None:
         and record["path"] == str((tmp_path / "replaced" / "target").resolve())
         for record in receipts
     ), "the replaced path did not receive a path-replaced receipt"
+
+
+def test_nonzero_custody_pending_counter_has_an_exact_transcript(
+    wired_sink_logger: tuple[logging.Logger, io.StringIO],
+) -> None:
+    """The log transport preserves the non-zero custody protection vocabulary."""
+    logger, stream = wired_sink_logger
+    LoggingEventSink(logger).emit({
+        "operation": "filesystem_decision",
+        "lifecycle": "finish",
+        "protected_lease_custody_pending": 1,
+    })
+    assert stream.getvalue() == (
+        'rust-cleanup-event {"lifecycle": "finish", "operation": '
+        '"filesystem_decision", "protected_lease_custody_pending": 1}\n'
+    ), "non-zero custody count survives the telemetry transcript"

@@ -336,9 +336,9 @@ def remove_group(
         What ``revalidate`` found unchanged, under a guard still open.
     completed : list[pathlib.PurePosixPath]
         The caller's list, filled with the target-relative files and
-        directories as they go. Empty afterwards means nothing was removed. On
-        a normal return every entry was removed; when an exception passes
-        through, every entry but the last was, and the last may not have been.
+        directories as they go. On normal return this is the exact removal
+        list. On exceptional exit even an empty list cannot rule out a
+        change. Only entries before the last are confirmed.
 
     Returns
     -------

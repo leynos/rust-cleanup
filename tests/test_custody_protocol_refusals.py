@@ -1,4 +1,8 @@
-"""Reject unsafe custody protocol inputs before acknowledging or fencing."""
+"""Reject unsafe custody protocol inputs before acknowledging or fencing.
+
+Exercise packet receipt, borrowed scope validation and descriptor cleanup
+independently so a rejection cannot conceal a leaked right.
+"""
 
 import dataclasses as dc
 import os
@@ -7,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from rust_cleanup import custody_protocol
+from rust_cleanup import custody_arm, lease_custody
 from rust_cleanup.custody_environment import KERNEL
+from rust_cleanup.custody_policy import OfferKind
 
 
 @pytest.mark.parametrize(
@@ -20,7 +25,10 @@ def test_offer_bounds_and_duplicates_are_rejected(
     lock_descriptors: tuple[int, ...],
 ) -> None:
     """Invalid lock sets are refused before sockets or children are created."""
-    assert not custody_protocol.offer_is_locally_valid({}, lock_descriptors), (
+    result = lease_custody.start_custodian(
+        OfferKind.ABSENT, Path("unused"), lock_descriptors
+    )
+    assert result.failure == "invalid-offer", (
         "offer bounds must be rejected before creating custody"
     )
 
@@ -38,7 +46,7 @@ def test_receive_rejects_multiple_or_truncated_rights_and_closes_them(
     )
 
     with socket.socket() as control:
-        assert custody_protocol._received_scope(control) is None, (
+        assert custody_arm.receive_scope_or_close_rights(control) is None, (
             "multiple rights or truncated packets must be refused"
         )
     for descriptor in (first, second):
@@ -46,52 +54,114 @@ def test_receive_rejects_multiple_or_truncated_rights_and_closes_them(
             os.fstat(descriptor)
 
 
-def test_receive_rejects_single_truncated_right_and_closes_it(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("flags", "mode"),
+    [
+        (0, os.O_RDONLY),
+        (socket.MSG_TRUNC, os.O_RDONLY),
+        (socket.MSG_CTRUNC, os.O_RDONLY),
+        (0, os.O_WRONLY),
+    ],
+    ids=["valid", "truncated-packet", "truncated-control", "writable"],
+)
+def test_single_scope_right(
+    monkeypatch: pytest.MonkeyPatch, flags: int, mode: int
 ) -> None:
-    """Truncation cannot be acknowledged even with one otherwise valid fd."""
-    read_fd, write_fd = os.pipe()
-    monkeypatch.setattr(
-        socket,
-        "recv_fds",
-        lambda *_args: (b"arm", [read_fd], socket.MSG_CTRUNC, None),
-    )
-
-    with socket.socket() as control:
-        assert custody_protocol._received_scope(control) is None, (
-            "a truncated right cannot authorize custody"
-        )
-    with pytest.raises(OSError, match="Bad file descriptor"):
-        os.fstat(read_fd)
-    os.close(write_fd)
-
-
-def test_receive_rejects_scope_that_passes_path_but_is_writable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The independent access-mode check gates the arm acknowledgement."""
-    read_fd, write_fd = os.pipe()
-    received = os.dup(read_fd)
-    monkeypatch.setattr(
-        socket,
-        "recv_fds",
-        lambda *_args: (b"arm", [received], 0, None),
-    )
+    """Only an intact read-only right may identify a populated scope."""
     kernel = dc.replace(
         KERNEL,
         readlink=lambda _fd: Path("/sys/fs/cgroup/service/cgroup.events"),
-        flags=lambda _fd: os.O_WRONLY,
+        flags=lambda _fd: mode,
         read_events=lambda _fd: b"populated 1\n",
     )
-
     with socket.socket() as control:
-        assert custody_protocol._received_scope(control, kernel) is None, (
-            "writable events must not be acknowledged"
+        received = os.dup(control.fileno())
+        monkeypatch.setattr(
+            socket, "recv_fds", lambda *_args: (b"arm", [received], flags, None)
         )
-    with pytest.raises(OSError, match="Bad file descriptor"):
-        os.fstat(received)
-    os.close(read_fd)
-    os.close(write_fd)
+        result = custody_arm.receive_scope_or_close_rights(control, kernel)
+    if result is not None:
+        os.close(result)
+    if flags == 0 and mode == os.O_RDONLY:
+        assert result == received, "an intact arm transfers the descriptor"
+    else:
+        assert result is None, "unsafe scope rights cannot authorize custody"
+        with pytest.raises(OSError, match="Bad file descriptor"):
+            os.fstat(received)
+
+
+def test_receive_consumes_one_packet_without_validating_rights() -> None:
+    """Raw receipt preserves the first payload and leaves the second queued."""
+    sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
+    with sender, receiver:
+        receiver.settimeout(5)
+        socket.send_fds(sender, [b"bad"], [sender.fileno()])
+        sender.sendall(b"next")
+        packet, rights, flags = custody_arm._receive_arm(receiver)
+        try:
+            assert packet == b"bad", "return the original payload"
+            assert not flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC), "intact packet"
+            assert len(rights) == 1, "receipt transfers the single right"
+            assert os.path.samestat(os.fstat(rights[0]), os.fstat(sender.fileno())), (
+                "the received descriptor remains open"
+            )
+            assert receiver.recv(4) == b"next", "consume exactly one packet"
+        finally:
+            for descriptor in rights:
+                os.close(descriptor)
+
+
+def test_validation_borrows_the_events_handle_even_on_failure() -> None:
+    """The validator never closes its caller's descriptor."""
+    from fault_support import fail_with_os_error
+
+    kernel = dc.replace(KERNEL, readlink=fail_with_os_error("identity"))
+    with socket.socket() as source:
+        right = source.fileno()
+        assert custody_arm._accept_arm(b"bad", [right], 0, kernel) is None, (
+            "reject the envelope before reading the kernel"
+        )
+        with pytest.raises(OSError, match="identity"):
+            custody_arm._accept_arm(b"arm", [right], 0, kernel)
+        os.fstat(right)
+
+
+def test_scope_query_failure_closes_the_received_right(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An exception during validation cannot leak a received right."""
+    from fault_support import fail_with_os_error
+
+    kernel = dc.replace(
+        KERNEL,
+        read_events=fail_with_os_error("events"),
+        readlink=lambda _: Path("/sys/fs/cgroup/service/cgroup.events"),
+        flags=lambda _: os.O_RDONLY,
+    )
+    with socket.socket() as control:
+        right = os.dup(control.fileno())
+        monkeypatch.setattr(custody_arm, "_receive_arm", lambda _: (b"arm", [right], 0))
+        with pytest.raises(OSError, match="events"):
+            custody_arm.receive_scope_or_close_rights(control, kernel)
+        with pytest.raises(OSError, match="Bad file descriptor"):
+            os.fstat(right)
+
+
+def test_close_failure_does_not_strand_the_remaining_right(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Even a fault on the first close must leave no other rights behind."""
+    with socket.socket() as control:
+        first = os.dup(control.fileno())
+        # Cleanup runs in reverse order. A negative descriptor cannot be reused.
+        second = -1
+        monkeypatch.setattr(
+            custody_arm, "_receive_arm", lambda _: (b"arm", [first, second], 0)
+        )
+        with pytest.raises(OSError, match="Bad file descriptor"):
+            custody_arm.receive_scope_or_close_rights(control)
+        with pytest.raises(OSError, match="Bad file descriptor"):
+            os.fstat(first)
 
 
 def test_real_receiver_closes_the_rejected_copy(tmp_path: Path) -> None:
@@ -115,7 +185,7 @@ def test_real_receiver_closes_the_rejected_copy(tmp_path: Path) -> None:
     sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
     with sender, receiver, events.open("rb") as stream:
         socket.send_fds(sender, [b"arm"], [stream.fileno()])
-        assert custody_protocol._received_scope(receiver, kernel) is None, (
+        assert custody_arm.receive_scope_or_close_rights(receiver, kernel) is None, (
             "a populated ordinary file cannot stand in for the cgroup"
         )
         (received,) = observed
@@ -137,7 +207,7 @@ def test_real_receiver_accepts_its_own_populated_cgroup() -> None:
     sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
     with sender, receiver, events.open("rb") as stream:
         socket.send_fds(sender, [b"arm"], [stream.fileno()])
-        received = custody_protocol._received_scope(receiver)
+        received = custody_arm.receive_scope_or_close_rights(receiver)
         assert received is not None, "a live cgroup must be accepted"
         with os.fdopen(received, "rb") as accepted:
             assert os.path.sameopenfile(accepted.fileno(), stream.fileno()), (

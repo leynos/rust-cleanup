@@ -791,15 +791,15 @@ shell trampoline with a single-quoted private interpreter. The verifier
 accepted the unquoted form from UV 0.13.7 and rejected this valid wrapper
 before running any cleanup. Preserve that failed stage.
 
-- [ ] Commit this planning checkpoint before changing the verifier.
-- [ ] Demonstrate refusal of both quoted positive controls on the old code.
-- [ ] Recognize only direct private-interpreter headers and the two exact
+- [x] Commit this planning checkpoint before changing the verifier.
+- [x] Demonstrate refusal of both quoted positive controls on the old code.
+- [x] Recognize only direct private-interpreter headers and the two exact
       shell forms for that same interpreter. Reject extra arguments,
       foreign interpreters, variable expansion and added commands.
-- [ ] Execute harmless positive scripts to verify the interpreter selected
+- [x] Execute harmless positive scripts to verify the interpreter selected
       by the accepted header. Never run a rejected script.
-- [ ] Run all eight gates and carry this test-only repair through the stack.
-- [ ] Rebuild and qualify the installed command on the resulting joined head.
+- [x] Run all eight gates and carry this test-only repair through the stack.
+- [x] Rebuild and qualify the installed command on the resulting joined head.
 
 The repository search found this header check in installed_wheel._scripts. A
 private pure predicate extracted there will serve only installed-wrapper
@@ -823,3 +823,6 @@ The repaired verifier passed all focused checks and the generated
 filename-fragment property. All eight source gates passed with 3,465 passes,
 808 skips and ten snapshots. The next checkpoint carries the test-only change
 through the stack before retrying the owned installation.
+
+The [joined replay](../design/installed-cargo-2026-12-30.md) repeated both
+launcher refusals and qualified the resulting installed command.

@@ -149,34 +149,53 @@ def test_selection_accounts_for_every_declaration_in_first_declared_order(
         assert explicit.skipped == selection.skipped, (
             "explicit entries lost during deduplication"
         )
-        repeats = [s.path for s in selection.skipped if s.reason == "duplicate"]
-        nested = [s.path for s in selection.skipped if s.reason == "nested"]
-        assert len(repeats) + len(nested) == len(selection.skipped), (
-            f"an unexpected reason: {selection.skipped}"
-        )
-        later = collections.Counter(canonical) - collections.Counter(set(canonical))
-        assert collections.Counter(repeats) == later, (
-            "duplicates are not exactly the declarations after each first one"
-        )
-        assert collections.Counter([*selection.roots, *nested]) == (
-            collections.Counter(set(canonical))
-        ), "a declared directory is not exactly once a root or nested"
-        for path in (*selection.roots, *nested):
-            inside = any(
-                path != root and path.is_relative_to(root) for root in selection.roots
-            )
-            assert inside == (path in nested), f"wrongly kept or nested: {path}"
-        if repeats:
-            event("a repeated declaration")
+        _selection_partition(selection, canonical)
+    _declaration_classes(declared)
+
+
+def _declaration_classes(declared: list[_Declaration]) -> None:
+    """Emit link and deep-nesting labels from the original declarations."""
     if any(item.is_link for item in declared):
         event("a declaration through a link")
-    if any(
+    if any(_deeply_inside(inner, outer) for inner in declared for outer in declared):
+        event("nesting two or more levels apart")
+
+
+def _deeply_inside(inner: _Declaration, outer: _Declaration) -> bool:
+    """Recognize component nesting with at least one intervening directory.
+
+    Returns
+    -------
+    bool
+        For example, a/b/c is deeply inside a, whereas a/b is not.
+    """
+    return (
         len(inner.parts) - len(outer.parts) >= 2
         and inner.parts[: len(outer.parts)] == outer.parts
-        for inner in declared
-        for outer in declared
-    ):
-        event("nesting two or more levels apart")
+    )
+
+
+def _selection_partition(selection: RootSelection, canonical: list[Path]) -> None:
+    """Account for every declaration, retaining duplicate multiplicity."""
+    repeats = [s.path for s in selection.skipped if s.reason == "duplicate"]
+    nested = [s.path for s in selection.skipped if s.reason == "nested"]
+    assert len(repeats) + len(nested) == len(selection.skipped), (
+        f"an unexpected reason: {selection.skipped}"
+    )
+    later = collections.Counter(canonical) - collections.Counter(set(canonical))
+    assert collections.Counter(repeats) == later, (
+        "duplicates are not exactly the declarations after each first one"
+    )
+    assert collections.Counter([*selection.roots, *nested]) == (
+        collections.Counter(set(canonical))
+    ), "a declared directory is not exactly once a root or nested"
+    for path in (*selection.roots, *nested):
+        inside = any(
+            path != root and path.is_relative_to(root) for root in selection.roots
+        )
+        assert inside == (path in nested), f"wrongly kept or nested: {path}"
+    if repeats:
+        event("a repeated declaration")
 
 
 @example(
@@ -197,10 +216,5 @@ def test_repeats_and_descendants_declared_later_change_no_root(
         after = _select(home, paths)
 
         assert after.roots == before.roots, f"additions changed the roots: {additions}"
-    if any(
-        len(added.parts) - len(base.parts) >= 2
-        and added.parts[: len(base.parts)] == base.parts
-        for added in additions
-        for base in declared
-    ):
+    if any(_deeply_inside(added, base) for added in additions for base in declared):
         event("a descendant added two or more levels down")
