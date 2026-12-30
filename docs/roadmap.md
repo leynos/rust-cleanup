@@ -299,7 +299,7 @@ cleanup. See design-doc.md §11.6.
     interrupt raised during the release. One raised before the release starts
     can leave a lock held until the process ends
     ([design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol)).
-- [x] 3.1.2. Implement group revalidation and confined member removal with
+- [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.
   - See

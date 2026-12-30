@@ -6,7 +6,7 @@ import typing as typ
 from rust_cleanup.artefact_contracts import BATCH_MAX_GROUPS, BATCH_MAX_HOLD_SECONDS
 from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.group_attempt import Stops, attempt_group
+from rust_cleanup.group_attempt import Stops, attempt_group, preserve_primary
 from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
 from rust_cleanup.reclaim import LeaseStatus
 
@@ -158,14 +158,19 @@ def _claim(
     """
     if options.get("should_stop", bool)():
         return 0, Reason.INVENTORY_UNAVAILABLE
+    primary = None
     status, lease = guard.try_exclusive(batch.unit)
     try:
         started = ports.clock()
         reason = _refusal(status, lease, batch.unit)
         return (0, reason) if reason else _held(batch, ports, options, started)
+    except BaseException as error:
+        primary = error
+        raise
     finally:
         if lease is not None:
-            lease.release()
+            with preserve_primary(primary, "Group lease release"):
+                lease.release()
 
 
 def run_batch(

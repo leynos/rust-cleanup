@@ -121,3 +121,41 @@ visible secondary failures where the runtime permits them. The two-sweep slow
 case must preserve both same-profile groups on each invocation. Contrast with a
 fast control. Record this as an outstanding progress decision. No predecessor
 qualification is inferred from the failed 52661840041 run.
+
+## Directed progress result
+
+With two eligible groups in one target and profile, the first revalidation
+advanced a deterministic clock six seconds. Both attempts to sweep the
+remaining positions checked only the oldest group and preserved both with
+BATCH_HOLD_TIME. Each released the outer lease once. A one-second check let
+both groups complete in the first sweep, leaving no second lease. This is a
+controlled batch result. It establishes neither frequency nor a host timing.
+
+Retaining oldest-first ordering unchanged preserves the current bounds but
+cannot satisfy the progress requirement on this trace. Extending the lease or
+immediately retrying would increase writer contention and violate the current
+bounds. Recommend a separately ratified one-invocation preservation rule for
+the unchanged overrun group. That would require bounded state, expiration,
+fresh selection and guard checks for younger units, and evidence that stale
+hints only preserve material. Do not implement it without an owner decision.
+
+## Adopt review 8207838414 and shared callback from PR132
+
+The actual remover can return a preservation reason after first-call refusal.
+Supersede the earlier state-only proxy. Adopt the entry tracker, delayed
+warning and charged measurement timing from PR132 at 44129e24 into this normal
+layer. The getter is called once per entry, after profile release and before
+outer lease release, even after a first-call refusal. No copied reason or
+pre-entry refusal consumes an observation. Whole-only reads remain unchanged.
+An unreadable observation prevents another mutation or mode write on this
+filesystem. Check a second filesystem independently. Exercise these controls on
+private fixtures before integration, then repeat them after adopting the
+qualified prefix. Leave the real Cargo and command receipts pending.
+
+Review 8207788043 also found three inherited Cargo workflow omissions. Include
+the active build, running program and process reader modules in the native
+trigger with this command integration. No job or concurrency change. The
+pre-integration full suite failed two inherited unsupported-directory cases
+already corrected in the incoming stack. A tracemalloc property failed once and
+could not reproduce in Hypothesis or a separate run. Keep the failed receipt
+and rerun all gates after the forward merge.
