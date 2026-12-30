@@ -120,3 +120,26 @@ The no-output table is an expectation to challenge against the real matrix. The
 synthetic cases do not establish these exclusions. Any mismatch requires
 reconciliation with the actual fixture before qualification. Hosted builds,
 ordinary recovery and review remain open.
+
+## EP-B3 repair after review 8207245167
+
+Run 52661840041 rejected the provisional legacy build exclusions. Cargo 1.97.1
+reported the shared library as well as the example. The shared package builds a
+cdylib with an unhashed output. Check each row separately before correcting the
+fixture. Keep the command and production selection unchanged.
+
+Compare intercepted operations by kind, live parent device and inode, and leaf
+name, including the refused call. Test a linked pair separated by an unrelated
+output in lexical order. Compare each restoration against the original fixture
+by content, type, partition of names into link groups and modification time.
+Use non-refreshing file reads. Check file access times against the source
+immediately before copying, since copying may read the source. Reject an
+altered unowned name, a split link and the wrong refused path. Retain the
+in-place inode comparisons after removal. Describe this as the fixed corpus in
+the guide.
+
+The review identified a missing trigger for the reused survival snapshot. Amend
+the workflow allowance solely for two test dependency paths, the snapshot and
+the planning helper. Keep the 350-line test ceiling. No new job, dependency,
+executable setting, production code or safety decision. Repeat the controls and
+hosted matrix before forwarding this source.
