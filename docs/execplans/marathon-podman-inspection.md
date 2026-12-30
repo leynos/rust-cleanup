@@ -1,0 +1,121 @@
+# Bind the pilot inspection to observed engine evidence
+
+Roadmap 3.2.3 and 4.2.1. Follow PR150 at
+9572027f2a9b10e9dbbd851d30b31304e7154cf8 and the
+[ordered pilot split](marathon-podman-runtime.md) under the standing
+authorization. Preserve ADR 001 as amended and section 11 writer veto. Use only
+the private disposable Podman route for service fixtures. This slice tests the
+inspection contract before native admission. Keep command dispatch closed. Do
+not configure the host, inspect a shared engine store or start any service.
+Publication, rollout and any new recovery protocol are out of scope.
+
+## Proof sketch and premises
+
+A successful controller transition is necessary but insufficient. A spent,
+incomplete or metadata-only chain cannot make an attempt reusable. For one
+trusted live session, insist on each phase's fresh release, matching observed
+bytes and original worker retirement. The ordered prefix must extend exactly
+once. Replacing any intent, producer, engine, image, container, receipt or
+original boundary breaks the link even if all later values are internally
+consistent. Final inspection uses a fresh worker, after complete creation and
+lifecycle evidence. Its own empty scope establishes nothing about earlier
+workers. Retain and check all original handles through confirmation. A failed
+start or missing creation identity remains pending. No callback digest,
+name-only absence, heartbeat, stale receipt or client success proves
+retirement. Treat uncertain observation as failure, including on interruption.
+
+Version-specific containment of actual helpers, mount isolation and available
+delegation are external premises. Fail closed without a separately reviewed
+native witness. Do not turn simulated observations into a physical admission.
+No universal same-user or filesystem guarantee follows from these checks.
+
+## Milestones and falsification
+
+- [ ] EP-I1. Reconcile the existing bounded byte readers, command catalogue,
+  journal, inventory, worker and phase contracts. Challenge input provenance,
+  the interpretation of absence and the retention of original handles. Specify
+  closed normalized facts per phase. Keep raw engine output out of receipts.
+  Require exact integers and identifiers, bounded input, no ambiguous fields,
+  no duplicate keys and known local private store facts. Exercise truncation,
+  trailing payloads, changed source, network, mounts, privilege, conflicting
+  engine and changed image. Test that a valid independent fixture is accepted.
+- [ ] EP-I2. Couple observations to the actual supervised exchange and receipt
+  bytes. Validate the entire progression against original independent intent
+  and grant under live exclusion. Reject callbacks returning a digest, swapped
+  or replayed reports, changed worker facts and incomplete phase sets. Inject
+  failure after writing each transition. Never restore an earlier authority.
+- [ ] EP-I3. Require separate fresh bounded exact-ID inspection and every
+  original handle including inspection. Deny ambiguous exit, error, wrong
+  object, delay, lost reply, nested or populated scope and replacement. Demand
+  the full chain at the final confirmation boundary. Keep synthetic tests
+  incapable of physical handover. No worker dispatch from stored evidence.
+- [ ] EP-I4. Seed omitted checks in leased copies between passing controls.
+  Run make fmt, staged CodeScene, make check-fmt, typecheck, lint, test with
+  two workers under the shared lock, audit, markdownlint and nixie. Record
+  exact sources, skips, failures, review and hosted outcomes. Preserve pending
+  state on failure. Close only owned descriptors and private test peers. Retain
+  six new modules, 1400 code lines including tests, 80 configuration lines and
+  150 non-plan prose lines as upper bounds. Reconcile any necessary scope
+  increase before implementation. Keep each module within 400 lines.
+
+Only test infrastructure may reuse these observations. Prefer the current
+helpers. A new parser is justified only for the closed pilot payloads with
+independent expectations. Never expose a general Podman execution API or couple
+the cleaner runtime to the qualification harness.
+
+## Input and lifetime review
+
+PR150 review 8211165483 accepts both release controls within probe scope. The
+CLI remains closed. The journal checks local file shape and hashes bytes. Its
+reader cannot validate a phase observation against a trusted outside
+expectation. Reuse the existing byte limit and identity vocabulary. Reject
+duplicate JSON keys before constructing a mapping. Bind exact serialized
+observations to the worker, attempt, immutable input, engine and previous
+phase. Require a canonical interpretation of each bounded payload. Unknown
+versions or partial reports stay pending. Do not use the worker's identity
+claims to construct the expectations against which they are checked.
+
+Test real connected peers with disposable normalized data and separate
+authority. Exercise a valid creation followed by changed mount, image, identity
+and runtime facts, a completed lifecycle with a missing original handle and a
+stale inspection replay after a context change. Interrupted creation without a
+complete identifier never earns absence. A new inspection cannot revoke an
+earlier failure. Preserve the 64-attempt and eight-generation limits and
+reserve the entire active history. No cold reconstruction or automatic
+recovery. Actual isolation, helper containment, live service readiness and
+installed execution still need native witnesses.
+
+## Review 8211215793
+
+The controller owns the live session, exclusion, release ticket, fresh
+per-worker channel and original handles across phase callbacks. Its verifier
+reads one bounded packet directly from the released peer. Derive attempt,
+phase, source, previous receipt and worker identity from those live objects.
+Compare expected private store, version and configuration against the
+administrative inventory and independently observed engine facts. Compare image
+inputs against immutable source and recipe pins. Retain observed outputs
+separately and recheck by full ID. Verify creation against the durable original
+record before each later use. A loader supplied with a valid digest or an
+acknowledgement cannot enter this path.
+
+For this source experiment pin the synthetic response to local rootless Podman
+5.8.9 and its private store identity. Use only the complete original container
+ID with the
+[container exists command](https://docs.podman.io/en/latest/markdown/podman-container-exists.1.html).
+The installed 5.8.9 manual agrees with the documented status convention.
+Require normal termination with status one, empty stdout and stderr and
+complete transport. Status zero means present. Status 125, timeout, missing
+reply, signal, truncation or other ambiguity refuse confirmation. Require this
+contrast under independently changed expected store and engine facts even with
+a self-consistent message. No claim about builder residue follows.
+
+Require earlier original retirement before inspection, retain the fresh
+inspection worker through its own retirement and repeat the full prior boundary
+and chain checks afterwards. Exercise delayed original activity after an
+apparent absence. No boolean journal retirement write is available to the
+verifier. Use a separate synthetic result with no admission authority. Real
+exclusion requires independent evidence of all work-creating helpers and store
+stability through confirmation. The journal lock covers cooperating controllers
+only. Missing evidence or a lost owner leaves responsibility pending. Test an
+exhausted earlier generation and failure after durable creation before
+accepting any later transition.
