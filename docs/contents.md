@@ -54,6 +54,8 @@ engineering references.
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
+- [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
+  repeated installed trials after the mixed-mode integration.
 
 ## Engineering practice
 

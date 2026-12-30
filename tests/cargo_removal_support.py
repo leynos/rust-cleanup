@@ -260,10 +260,11 @@ def assert_recovered(
     crate: Crate, command: tuple[str, ...], unit: Unit, after: str
 ) -> None:
     """Require a passing command, and nothing missing beyond what is recorded."""
-    assert builds(crate, command), f"{unit.kind} after {after}"  # ruff: ignore[assert] - test support.
+    assert builds(crate, command), f"{unit.name} after {after}"  # ruff: ignore[assert] - test support.
     lost = {pattern(m, unit) for m in unit.members if not m.is_file()}
     recorded = support.EVERY_ROW["partial_removal"]["absent_after_a_passing_build"]
-    assert lost <= set(recorded), f"{unit.kind} after {after}: {lost - set(recorded)}"  # ruff: ignore[assert] - test support.
+    missing = lost - set(recorded)
+    assert not missing, f"{unit.name} after {after} missing required: {missing}"  # ruff: ignore[assert] - test support.
 
 
 def _copy(source: Path, destination: Path) -> None:

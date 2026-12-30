@@ -101,11 +101,11 @@ def _reread(row: Row) -> Row | None:
     Row | None
         The reachable prefix, or None when no attempt can trigger a reread.
     """
-    if row["run"] == "dry" or row["mode"] == "normal":
+    if row["run"] == "dry":
         return None
     if row["removal"]:
         return row
-    if row["activity"] != "stale":
+    if row["mode"] == "normal" or row["activity"] != "stale":
         return None
     # A lost whole reread stops this filesystem before any group claim.
     row["outer"] = row["guard"] = None

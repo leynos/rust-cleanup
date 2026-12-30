@@ -357,11 +357,12 @@ def test_interrupt_inside_remover(
         run_observed(lab, bind, (82, 75))
     assert caught.value is interrupted, "cancellation replaced"
     (record,) = records
-    index = int(edge != "before")
+    confirmed = ORDER[layout][: int(edge == "next")]
+    missing = ORDER[layout][: int(edge != "before")]
     assert record.reason == "cancelled", record
-    assert tuple(map(str, record.completed_members)) == ORDER[layout][:index], record
-    assert record.state == ("failed" if index else "preserved"), record
-    for name in ORDER[layout][:index]:
+    assert tuple(map(str, record.completed_members)) == confirmed, record
+    assert record.state == "failed", record
+    for name in missing:
         del before[name]
     assert _everything(target) == before, record
     released_guards(lab.home, target)

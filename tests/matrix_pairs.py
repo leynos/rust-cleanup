@@ -28,7 +28,7 @@ type Universe = dict[Pair, str | None]
 type Witnesses = dict[Pair, list[str]]
 
 SCHEMA = "79cb2f89541be52a012d7c43f62afade2d8233bc28a059fdca466b3c5108348d"
-PLAN = "e793fd3c2797b4e97b544580228e2dd07da71940c6584ba70f249920717b8b91"
+PLAN = "e95a402dcea6e2fde8e32917a61cf9d5f72ee0bc88c79f0cf9976a991c39644a"
 
 
 class _Veto(typ.NamedTuple):
@@ -104,7 +104,7 @@ def _exclusion(d: Row) -> str | None:
         A reason, or None if both stages are reachable.
     """
     if d.get("usage") == "reread_loss":
-        if d.get("run") == "dry" or d.get("mode") == "normal":
+        if d.get("run") == "dry":
             return "no reread"
         if d.get("outer") in _REFUSED or d.get("guard") in _UNGUARDED:
             return "one group after whole"

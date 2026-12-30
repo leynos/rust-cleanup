@@ -44,3 +44,32 @@ unbounded process runs.
   review. Keep historical fixtures and record bounded failure and teardown
   evidence. No additional runtime change. Review more than 120 new test lines
   or a new abstraction before expanding.
+
+## Challenge 8208763901 and rehearsal
+
+Keep all pins provisional until the independent projection, observed command
+and serial collection agree. A rehearsal on PR134 at `9825e6c1` found an extra
+launcher row despite identical property sets. Removing that duplicate then
+exposed a stale count. The corrected inventory has 99 generated properties. The
+inventory check and 25 matrix checks passed in the rehearsal. Recheck the
+committed parent, including its wheel receipt, before the join.
+
+The reduced projection has 297 histories and the unchanged setup universe has
+622 pairs. The additional reachable execution pair is a normal group followed
+by observation loss. Require all three entered removal outcomes to consume that
+reading. Give no such credit for an untouched group or normal whole-target
+work. Keep the independent enumeration separate from production timing and from
+the prepared inputs.
+
+In both layouts the interruption cases now inspect the actual disk, including a
+missing first member when the failing unlink already took effect. A failed
+attempt cannot claim that unconfirmed member. A later call can establish a
+previously confirmed prefix. Replay these cases alongside the original directed
+controls on the integrated subject.
+
+The joined detector grouped fourteen type-only import blocks into one existing
+matrix family. Confirmed every range starts at TYPE_CHECKING. Retain the
+original rationale and follow-up. No executable statements are shared. Staged
+CodeScene compared the merge with the older PR135 side. The three reported
+modules are byte-identical to PR134 at `811c9510`. Recheck the actual PR diff
+against that base separately.

@@ -69,7 +69,7 @@ def _histories() -> cabc.Iterator[Levels]:
     yield dispatch | {"outer": ("busy", "unknown")}
     yield dispatch | _CLAIM | {"guard": ("busy", "unsupported", "unknown")}
     yield dispatch | _HELD
-    yield pressure | _FREE | _READY | _HELD
+    yield dispatch | _HELD | {"usage": ("reread_loss",)}
 
 
 def _check(history: set[Pair], denominator: dict[Pair, str | None]) -> None:

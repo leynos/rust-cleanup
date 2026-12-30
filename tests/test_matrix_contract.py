@@ -2,10 +2,14 @@
 
 import copy
 import itertools
+import typing as typ
 
 import pytest
 from matrix_contract import AXES, SETUP, generate, pairs, project
 from matrix_pairs import observe, universe, verify
+
+if typ.TYPE_CHECKING:
+    from matrix_contract import Row
 
 ROWS = generate()
 
@@ -33,7 +37,7 @@ def test_small_model_has_no_uncertified_exclusions() -> None:
         if projected:
             actual.update(pairs(projected))
     expected = {p for p, reason in universe(spec, execution=True).items() if not reason}
-    assert len(expected) == 296, "unexpected number of boundary cases"
+    assert len(expected) == 297, "unexpected number of boundary cases"
     assert actual == expected, (expected - actual, actual - expected)
 
 
@@ -45,7 +49,7 @@ def test_matrix_covers_the_reviewed_contract() -> None:
     assert (len(ROWS), setup["raw"], setup["witnessed"]) == (89, 622, 622), setup
     assert (trace["raw"], trace["witnessed"], trace["unique_witnesses"]) == (
         1214,
-        991,
+        992,
         299,
     ), trace
     assert trace["exclusions"]["one group after whole"] == 5, trace["exclusions"]
@@ -134,3 +138,15 @@ def test_duplicate_ids_cannot_reuse_a_passing_result() -> None:
     run.record(other, "setup", None)
     with pytest.raises(AssertionError, match="duplicate ID"):
         run.record(other, "call", observed)
+
+
+@pytest.mark.parametrize("removal", ["success", "partial", "refusal"])
+def test_normal_loss_requires_actual_group_entry(removal: str) -> None:
+    """A stale whole alone spends no normal reading, even before a guard veto."""
+    row: Row = {axis: values[0] for axis, values in AXES.items()}
+    row.update(run="real", mode="normal", usage="reread_loss", removal=removal)
+    assert project(row) == row, row
+    assert project(row | {"run": "dry"}) is None, row
+    assert project(row | {"guard": "busy"}) is None, row
+    assert project(row | {"outer": "unknown"}) is None, row
+    assert project(row | {"evidence": "recent"}) is None, row
