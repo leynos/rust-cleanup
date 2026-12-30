@@ -33,6 +33,7 @@ dev = [
     "crosshair-tool==0.0.118",
     "z3-solver==5.5.0.0",
     "pytest-bdd>=9.0.1",
+    "defusedxml==0.7.1",
 ]
 
 [tool.ruff]
@@ -378,6 +379,7 @@ source_paths = ["rust_cleanup/"]
 # here. tests/test_mutation_workflow.py checks that what tests read is covered.
 also_copy = [
     "scripts/", ".github/", "docs/", "examples/", "Makefile", "pyproject.toml",
+    "README.md",
 ]
 pytest_add_cli_args_test_selection = ["tests/"]
 
@@ -871,6 +873,50 @@ reason = "Only imports match. Separate test observers and production ports need 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_lease_companion_systemd.py", "tests/test_lease_exec.py"]
 reason = "The process tests share standard-library and pytest imports only. A common import module would hide which test controls signals. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/installed_lane_evidence.py", "tests/installed_lane_inputs.py"]
+reason = "Only imports, their type-checking blocks and shared byte-limit references match; evidence publication and input export have distinct ownership. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_lane_bundle.py", "tests/test_installed_lane_results.py"]
+reason = "Only standard imports for independent protocol-corruption tests match; sharing an import facade would obscure each module dependency. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cli_scan_home_errors.py", "tests/test_cli_scan_roots.py", "tests/test_git_evidence.py", "tests/test_installed_lane_output.py"]
+reason = "Only independent tests setting an environment variable match. A shared environment setter would hide which boundary each test controls. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_lane_admission.py", "tests/test_installed_lane_admission.py", "tests/test_installed_lane_admission.py", "tests/test_installed_lane_admission.py"]
+reason = "The same survey call is the observation point for four independent physical/configuration/resource refusals; each retains its own specific failure diagnostic. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_contracts.py", "tests/test_installed_lane_subject.py"]
+reason = "Only the verifier invocation matches; one checks installed archive contracts, the other proves exported inputs matter even with a stubbed installed verifier. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_lane_run.py", "tests/test_installed_lane_run.py"]
+reason = "The same controller invocation is essential in two independent refusal and failure-retention histories; factoring it would add a test-only pass-through. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_capture.py", "tests/test_installed_capture.py"]
+reason = "The same installed command invocation is the observation point in separate decoding, byte-overflow, stream and PID controls. The reported family spans adjacent test boundaries, so file members cover those call sites. Each keeps its own child and assertions; another invocation wrapper would obscure the existing command boundary. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/installed_capture.py", "tests/installed_capture.py"]
+reason = "Both streamed and captured commands must independently refuse Cuprum line observers before starting. Only that three-line admission check matches; extracting a guard-only pass-through adds no meaningful abstraction. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/installed_lane_junit.py", "tests/installed_lane_run.py"]
+reason = "Only imports and the type-checking block match. The pinned pytest finalizer and qualification controller retain distinct dependencies; an import facade would conceal them. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/installed_lane_admission.py", "tests/test_installed_cargo_port.py"]
+reason = "The same three managed-helper names are deliberately refused before fixture preparation and again at the installed native command edge. Only that small membership check matches. Sharing it through the new controller would couple the established Cargo port back to its caller and remove an independent admission boundary. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_installed_dependencies.py::test_programme_validation_does_not_import_the_execution_test", "tests/test_installed_dependencies.py::test_base_wheel_command_does_not_import_qualification_modules", "tests/test_installed_dependencies.py::test_subject_import_does_not_resolve_uv"]
+reason = "The three fresh-interpreter command invocations independently observe reversed wheel imports, validator imports and early programme resolution. Each retains its own executable script and distinct assertion; an invocation-only wrapper would hide the boundary without sharing policy. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_profile_guard_mount_policy.py", "tests/test_profile_guard_races.py"]

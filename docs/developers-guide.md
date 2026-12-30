@@ -1916,3 +1916,158 @@ import checks remain required. Tests execute harmless probes and separately
 reject foreign interpreters, added flags, variable expansion and trailing shell
 commands. A generated property checks bounded filename fragments against a
 token oracle.
+
+## Isolated installed Cargo qualification
+
+The `installed-cargo` workflow qualifies a wheel built from the exact candidate
+commit on one fresh hosted Linux runner. It runs the existing seventeen
+installed recovery cases serially, after provisioning their five pinned Cargo
+versions. It remains separate from source-level witnesses and the managed
+Buildlimits acceptance path. A green source suite or an uploaded artefact alone
+does not satisfy this lane.
+
+`tests/installed_qualification.py` is the Cyclopts entry point. Use the frozen
+project Python 3.14 environment; its inline metadata describes the CLI rather
+than a second test lock. Survey, run and publish are explicit phases. Survey
+refuses inherited Cargo directories, pytest controls, managed helpers or
+device, Cargo configuration and insufficient disk before native lookup. It
+supplements the existing unmanaged-host port; caller environment flags confer
+no grant. The workflow checks the live PR head and base before and after
+qualification, and records workflow revision separately from the candidate
+revision.
+
+The helpers are qualification-only compositions, not production ports.
+`installed_lane_admission` owns initial host and inherited-input checks;
+`installed_lane_inputs` exports and rechecks committed build inputs;
+`installed_lane_subject` composes the existing Wheel verifier and installer;
+`installed_lane_run` owns the ordered qualification stages;
+`installed_lane_failure` projects retained failure evidence;
+`installed_lane_protocol` challenges a copy of actual native terminals through
+the existing result validator. These two extracted helpers are specific to this
+lane and do not become general failure or protocol facilities. The command edge
+injects a small callable wall clock into admission, setup budgeting and scratch
+lease creation. Execution binds the job start and clock to the existing budget
+predicate, then passes that zero-argument check to the ordered qualification
+stage. It must run after controls and immediately before native execution; this
+callback is specific to late admission, not a general process interface. The
+workflow's external survey phase maps to record_preflight, which explicitly
+writes the admission receipt and never prepares a subject. Run and publish
+remain separate commands. Output uses the existing Cuprum `ExecutionContext` and
+`checked_run` deadline, with `installed_lane_output` supplying bounded sinks
+and immutable records. `installed_lane_results` checks independently enumerated
+terminal identities and actual observation streams. `installed_lane_evidence`
+curates a fixed upload allowlist; `installed_lane_bundle` rechecks downloaded
+bytes against independently obtained run identity, Git input hashes and runtime
+tree. Do not reuse these helpers as general archive, process or cleanup
+facilities.
+
+The managed-helper veto remains at both initial lane admission and the existing
+installed Cargo command edge. A considered duplication exception names those
+two sites: sharing the three-name membership test through the new controller
+would couple the established command port to its caller. Other duplication
+thresholds and unrelated exceptions remain unchanged.
+
+The qualification command adapter captures at most1 MiB per stdout/stderr
+stream before any parsing. It reuses Cuprum's uncaptured echo path and the
+existing command deadline. `installed_utf8` supplies a separate strict
+incremental decoder for each pipe, avoiding Cuprum0.1's per-chunk text decode.
+Line observers are refused because their partial-line buffering is unbounded.
+These adapters are test-only and must not become general command facilities.
+
+`installed_native_commands` requires the exact independent workload sequence,
+fixed flags and profile arguments, three complete native programme identities
+per case, and stable per-version records across cases. Cargo retains the
+existing commit-prefix allowlist; rustc/rustdoc digests remain observed inputs.
+The workflow filter includes every repository path because qualification binds
+the complete committed export, avoiding an incomplete handwritten import list.
+
+The opt-in `installed_lane_junit` adapter is specific to pytest9.2.0. It keeps
+pytest's actual node reporters and setup/call/teardown accounting, guarding
+report fields, properties, collection and internal errors before retention.
+`installed_junit_budget` bounds supported field structures before
+serialization; unknown property objects are refused without invoking their
+string conversion. The finalizer streams through ElementTree.write and a strict
+byte writer into an owned new partial file. Only complete flushed bytes on the
+original parent are linked to the final name. A separate immutable completion
+marker binds its hash, byte count, budget and exactly one finalization. Both
+the controller and downloaded verifier require the marker. Native XML is capped
+at4 MiB; controls at1 MiB. A refused or interrupted write retains partial
+evidence without a successful completion marker. These are bounds on
+repository-controlled capture and report construction; arbitrary pytest/plugin
+allocations remain a trusted boundary, so the outer log ceiling is not an
+end-to-end memory claim.
+
+JUnit parsing uses the dev-only, explicitly pinned `defusedxml` dependency;
+stdlib XML imports only construct and serialize test documents. This changes no
+cleaner runtime dependency. The wheel builder records its resolved backend in
+verbose preparation output; the runtime lock does not pin that backend.
+
+Native pytest has a 180-minute deadline inside a 210-minute job. The first
+workflow step reads this exact attempt's job start through the Actions API.
+Before native execution, elapsed setup must be at most nineteen minutes,
+leaving eleven minutes for finalization and cancellation grace. Missing, future
+or stale time evidence refuses. Existing per-command and per-case limits
+remain. Logs total at most 16 MiB, each receipt 1 MiB, native JUnit 4 MiB and
+the curated bundle 32 MiB. Overflow fails the lane. Scratch evidence expires
+for review after 48 hours; hosted artefacts are retained for fourteen days.
+Build stages and pytest temporary output remain inside the owning worktree's
+`build/` directory.
+
+Only successful, still-owned stages are retired after subject revalidation and
+wheel preservation. A failed BDD assertion may follow an already successful
+case teardown. Failed and interrupted runs therefore report observed remaining
+trees and unknown descendant retirement, preserving the stage. A generic
+deadline does not prove descendant death, and hosted destruction may prevent
+upload. Missing remote evidence is blocked qualification. Download the actual
+artefact, verify its complete allowlist and hashes, compare independent Actions
+metadata and Git inputs, then preserve a durable exact-source receipt. Ordinary
+serial installed acceptance establishes no managed writer, scale, systemd,
+release or deployment claim.
+
+The lane's duplication exceptions retain import-only families and single
+observation calls across independent negative histories. Each names its exact
+modules and describes the matching observation calls in `pyproject.toml`.
+Metadata and terminal corruptions must each reach the same downloaded verifier;
+four admission refusals must each reach the same survey. Their specific
+diagnostics remain distinct. Extracting pass-through wrappers would obscure
+these observation points. The synthetic packet's expected pin rows are
+enumerated directly, separately from the verifier's comprehension, to preserve
+the independent oracle.
+
+`installed_native_provenance` records the existing native port's resolved
+Rustup and host standard-library inputs, plus the owned case's raw mount entry
+and kernel flags. It reuses the established digest callback and production
+mount parser/atime predicate. The port still owns admission and all commands;
+the new helper grants no deletion rights. Every accepted case must retain one
+matching provenance record. Synthetic parser and descriptor-lifetime tests
+remain separate from the actual installed/native repeat.
+
+Installed command capture lives in the neutral test helpers
+`installed_contract`, `installed_stream` and `installed_capture`. Their reuse
+scope is existing installed qualification only. They preserve the existing
+exception types, byte limits, isolation and command results. Wheel verification
+never imports the lane; validation imports the canonical revision data rather
+than an execution test. Programme resolution happens at each command boundary.
+The explicit `ensure_task` operation creates or rejoins evidence; survey
+admission itself remains read-only.
+
+The host-free failure scenario uses an owned synthetic archive and an actual
+permission-denied retirement. It then runs the real publish CLI against that
+failed packet, requiring nonzero status and no successful result. Its source
+fixture supplies no authenticated Git or native Cargo claim. This is boundary
+evidence for failure reporting; the separate hosted workflow remains the
+successful full survey/run/publish witness. Bounded budget, decoder and JUnit
+properties supplement deterministic controls; they are not exhaustive proofs.
+
+The duplication exception for the three dependency controls names their exact
+tests: each independently launches a fresh interpreter through the same
+installed command boundary and retains a distinct script and diagnostic. The
+existing observer-veto exception moves with capture into its neutral module. No
+duplication threshold or unrelated exception changes.
+
+Host-free CLI refusal fixtures copy exact helpers into an owned source root and
+link its .venv to the active test interpreter. This lets ordinary and coverage
+environments exercise the intended host refusal while preserving the real
+locked-interpreter guard. The copied root supplies neither authenticated Git
+identity nor a native admission grant. The hosted success lane still runs the
+original command under its actual locked project environment.

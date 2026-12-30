@@ -55,6 +55,17 @@ engineering references.
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
+- [Isolated installed Cargo qualification](developers-guide.md#isolated-installed-cargo-qualification)
+  explains the exact-candidate hosted lane and independent artefact
+  verification.
+- [Bounded current installed recovery](design/combined-bounded-installed-2026-12-28.md)
+  preserves the repaired command/report protocol and exact23-member native
+  readback.
+- [Joined installed recovery receipt](design/combined-bounded-installed-2026-12-30.json)
+  records the hosted comparison after custody integration.
+- [Earlier producer installed recovery](design/combined-current-producer-installed-2026-12-28.md)
+  binds the repaired hosted candidate, native provenance and downloaded
+  evidence.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
 - [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
@@ -63,6 +74,9 @@ engineering references.
 - [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
   records the repaired runtime, source observations and installed acceptance.
+
+- [Installed neutral boundaries](design/installed-neutral-boundaries-2026-12-28.md)
+  records dependency, actual failure-CLI and finite contract controls.
 
 ## Engineering practice
 
@@ -82,6 +96,13 @@ engineering references.
 The
 [current-producer combined matrix repeat](design/combined-current-producer-matrix-2026-12-28.md)
 records the source-only replay after the repaired producer carry.
+
+- [Installed qualification bounds controls](design/installed-qualification-bounds-2026-12-28.json)
+  and
+  [qualification phase controls](design/installed-qualification-phases-2026-12-28.json)
+  records the source-only protocol, capture and pinned pytest repair, with
+  actual child-process controls and eight restored faults. Native qualification
+  remains a separate exact-candidate receipt.
 
 - [Strict lease migration](users-guide.md#trial-supervised-leases) describes
   cleaner-first rollout, matched adapters and rollback after custody drains.

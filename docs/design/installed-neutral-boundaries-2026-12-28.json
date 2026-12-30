@@ -1,0 +1,566 @@
+{
+  "additional_module_documentation_repair": {
+    "comparison_source": "09ffab88b7e1fd9d27200f1ba63370c4142b856a",
+    "finding_comment": 8170670633,
+    "gated_tree": "26f263f63805a2d02cec9c219071856d633abb36",
+    "modules": {
+      "tests/installed_wheel.py": {
+        "after_sha256": "3143ace4f51a6736b4c82d8e4d4b4606236ed16dc92b0ac0679878e635c79c29",
+        "before_sha256": "c4ee60d1f75b14d739e721de6f046d97097be6a8914101ed578be5f328a74c97",
+        "body_ast_sha256": "fd14c47f56b58a4ce4940441e8f8ca90c902287479ddec5cf879361eca6a6199",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_cargo_port.py": {
+        "after_sha256": "b54d430b20a075b8bebb1199a023139743b66058135cead1685a9ac40678d8a0",
+        "before_sha256": "3d943abedd8fa105883a38997de00f46f71a054ad928a8e29056c7176cff2fd3",
+        "body_ast_sha256": "5f5c01f687ce0b6e97705dccd226dfa107edc53542fa45ec9b99f7ce940dd4cb",
+        "only_module_docstring_changed": true
+      }
+    },
+    "scope": "module documentation only; complete function bodies match comparison source; all eight ordered gates pass",
+    "test": {
+      "explicit_optional_native_skips": 810,
+      "passed": 4059,
+      "seconds": 125.05,
+      "snapshots": 12
+    }
+  },
+  "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+  "coverage_interpreter_repair": {
+    "changed_source_sha256": {
+      "tests/installed_retirement_fixture.py": "5e6f03608d0145b452847ba397c8465dc96bd0d5c02b769552b8b0948e3eede1",
+      "tests/test_installed_qualification_cli.py": "34c6da5fdc13796529e98e8084466fe449918a7796261cd93730cb755044a8b1"
+    },
+    "focused_cli_cases": 4,
+    "gated_tree": "91e3f51fa650d63823f431d2a25d9b5d94b5f50b",
+    "limits": "The fixture is not an authenticated Git candidate or native grant; repeat hosted CI/native checks on the published repair.",
+    "ordered_gate_exit_codes": {
+      "audit": 0,
+      "check-fmt": 0,
+      "fmt": 0,
+      "lint": 0,
+      "markdownlint": 0,
+      "nixie": 0,
+      "test": 0,
+      "typecheck": 0
+    },
+    "passed": 4059,
+    "regression_witness": "CI52411240982 failed three intended host-refusal cases because .venv-coverage correctly triggered the original source interpreter guard.",
+    "repair": "Copy exact helper bytes to an owned source fixture whose .venv links to the active test interpreter. Exercise the actual host refusal without weakening the original interpreter guard.",
+    "seconds": 144.96,
+    "skipped": 810,
+    "snapshots": 12
+  },
+  "failure_cli_scope": "Real private filesystem retirement permission refusal, then actual publish CLI against the incomplete packet. Synthetic archive and source fixture are not an installed wheel, native Cargo or authenticated Git qualification. No mocked remover or successful completion substitution.",
+  "focused": {
+    "log_sha256": "3ee1a89536401075b669fac78830f87e19ac837be8e0b0ebb0c981c881966c53",
+    "passed": 196,
+    "snapshots": 2
+  },
+  "full_test": {
+    "passed": 4059,
+    "seconds": 124.19,
+    "skipped": 810,
+    "snapshots": 12
+  },
+  "gated_tree": "46f0bbeccbde79c59384f9f221b8d713ce7f5787",
+  "gates": {
+    "audit": 0,
+    "check-fmt": 0,
+    "fmt": 0,
+    "lint": 0,
+    "markdownlint": 0,
+    "nixie": 0,
+    "test": 0,
+    "typecheck": 0
+  },
+  "initial_gate_findings": [
+    "Direct MIB re-export repaired without value change.",
+    "Observer-veto duplication exception moved with neutral capture; three independent fresh-interpreter invocation sites explicitly documented."
+  ],
+  "installed_coverage_repair_repeat": {
+    "actions_job": 162131616562,
+    "actions_run": 52413650852,
+    "archive_sha256": "a83c3137343b761ab3480767399b3474968194e60ad8cd6527243ae75e0a27af",
+    "artifact": {
+      "archive_download_url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098168561/zip",
+      "created_at": "2026-12-29T00:05:49Z",
+      "digest": "sha256:d1f7c3c6fff125800e0699a0d12c3352882b0e34576700ac38468d7df8fb9bb9",
+      "expired": false,
+      "expires_at": "2027-01-12T00:05:48Z",
+      "id": 18098168561,
+      "name": "installed-cargo-52413650852-1",
+      "node_id": "MDg6QXJ0aWZhY3QxODA5ODE2ODU2MQ==",
+      "size_in_bytes": 413915,
+      "updated_at": "2026-12-29T00:05:49Z",
+      "url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098168561",
+      "workflow_run": {
+        "head_branch": "marathon-installed-cargo-ci",
+        "head_repository_id": 1455263970,
+        "head_sha": "2f60caebde380f326e75aa85849530043a042e2d",
+        "id": 52413650852,
+        "repository_id": 1455263970
+      }
+    },
+    "bundle_verified": true,
+    "cargo_commands": 160,
+    "controller_sha256": "ddb43c57e1c5a9caa17d5b3ca79182464ea38a0908fc5a2dd42054c771e7fdc9",
+    "external_metadata_sha256": {
+      "artifacts.json": "e33d93ba4947593c04f6eeedf3ce17ca6b8882029b207c4904ab0a8ca5b9a0a5",
+      "jobs.json": "ef1507c5de8f4cde5e6600c04ddce8d30e7d902d86efe0d796f9e3406fdd9627",
+      "pr.json": "ec5a4294193431238c35be5a4d667e76fb4c70ecaec1998061093d050ffe8241",
+      "run.json": "6615eda54070b567366e7c5b0729fb9d5e6b0a67013bba0fea8406b9e897ba27",
+      "workflow-commit.json": "13e682bc8a9f0b8fab38ace2c270e04470bbf11ccbaa4e9d528b56961badc3a3",
+      "workflow-content.json": "95e6b4b081285ffae5a634ad9fe31946092841c5a71e48b4ff6c19bcb13a763a"
+    },
+    "hosting": {
+      "attempt": "1",
+      "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+      "event": "pull_request",
+      "head": "2f60caebde380f326e75aa85849530043a042e2d",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "52413650852",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/144/merge",
+      "workflow_sha": "fcb288cf99b687c472cc74cb2a60f19bbc8e66de"
+    },
+    "independent_build_inputs": 703,
+    "job_seconds": 103.0,
+    "job_start_matches_api": true,
+    "limits": [
+      "Ordinary serial installed recovery on one hosted Linux runner.",
+      "No managed SDK, strict owner-loss, resource-scale, systemd, release or deployed-host qualification.",
+      "Recorded native input hashes are observations, not independent upstream commit allowlists."
+    ],
+    "observed_cases": 17,
+    "packet_manifest_sha256": "d67da4ea75043848855bd6472e1e99984a49e4b9fc1e76e76045f39ddcac0b2c",
+    "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "semantic_controls": [
+      "test_an_incomplete_repeat_is_not_fresh",
+      "test_changed_executable_cannot_hide_behind_metadata",
+      "test_dep_info_is_tied_to_the_actual_profile_and_bytes",
+      "test_exact_deletion_includes_the_complement[excess]",
+      "test_exact_deletion_includes_the_complement[missed]",
+      "test_freshness_requires_the_actual_probe",
+      "test_recovery_needs_exact_effects_and_a_fresh_repeat"
+    ],
+    "source": "2f60caebde380f326e75aa85849530043a042e2d",
+    "terminal_cases": [
+      "test_check_only_recovers_before_conditional_lock_creation[1.100.1]",
+      "test_check_only_recovers_before_conditional_lock_creation[1.99.1]",
+      "test_workspace_recovers[custom-1.100.1]",
+      "test_workspace_recovers[custom-1.96.0]",
+      "test_workspace_recovers[custom-1.97.1]",
+      "test_workspace_recovers[custom-1.98.1]",
+      "test_workspace_recovers[custom-1.99.1]",
+      "test_workspace_recovers[host-1.100.1]",
+      "test_workspace_recovers[host-1.96.0]",
+      "test_workspace_recovers[host-1.97.1]",
+      "test_workspace_recovers[host-1.98.1]",
+      "test_workspace_recovers[host-1.99.1]",
+      "test_workspace_recovers[triple-1.100.1]",
+      "test_workspace_recovers[triple-1.96.0]",
+      "test_workspace_recovers[triple-1.97.1]",
+      "test_workspace_recovers[triple-1.98.1]",
+      "test_workspace_recovers[triple-1.99.1]"
+    ],
+    "wheel_sha256": "037040b02e8d30efaf673d7c1bdf940465b73a7923875780082623bf868b49f4"
+  },
+  "installed_ea_repeat": {
+    "actions_job": 162123518581,
+    "actions_run": 52411240939,
+    "archive_sha256": "8abf25b21783fec25c507f7f1d070722274f06d98b755bdd665f36a2550595a2",
+    "artifact": {
+      "archive_download_url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098901096/zip",
+      "created_at": "2026-12-28T23:49:35Z",
+      "digest": "sha256:679db2230443a4366f3f4342a655822bf8a13d0181cf74142a85c86a0cbc09e8",
+      "expired": false,
+      "expires_at": "2027-01-11T23:49:35Z",
+      "id": 18098901096,
+      "name": "installed-cargo-52411240939-1",
+      "node_id": "MDg6QXJ0aWZhY3QxODA5ODkwMTA5Ng==",
+      "size_in_bytes": 413798,
+      "updated_at": "2026-12-28T23:49:35Z",
+      "url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18098901096",
+      "workflow_run": {
+        "head_branch": "marathon-installed-cargo-ci",
+        "head_repository_id": 1455263970,
+        "head_sha": "ea886861437ca43a6c0990bbb855999431fb2bb4",
+        "id": 52411240939,
+        "repository_id": 1455263970
+      }
+    },
+    "bundle_verified": true,
+    "cargo_commands": 160,
+    "controller_sha256": "ddb43c57e1c5a9caa17d5b3ca79182464ea38a0908fc5a2dd42054c771e7fdc9",
+    "external_metadata_sha256": {
+      "artifacts.json": "a91455b54c83232b2ee37d2f0ba65b709ce95f3736b592aede2df53c86f519a4",
+      "jobs.json": "26ccb80489e01bd65b05d7bcc507b9708c9d3605c04839048711d62c9f900b49",
+      "pr.json": "f608875dfa891d25c0053be3d71e0454facf8e45d8d6ba247648a478ca4fb570",
+      "run.json": "e59aef7baf5288ccb89a01b3c64efdd7d3f0888a41bbebf4190dad737551709e",
+      "workflow-commit.json": "b635e789933277cb35f2305ed456b984c9d869434d0911c9d4a9f32ccc0e6600",
+      "workflow-content.json": "1a890aebde9c5858b032a32a3fcbcc10d05b371972bf1168ab94846d72a9d065"
+    },
+    "hosting": {
+      "attempt": "1",
+      "base": "e25fbf8c62f39ca615c3a954e5b9405b9e36eae7",
+      "event": "pull_request",
+      "head": "ea886861437ca43a6c0990bbb855999431fb2bb4",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "52411240939",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/144/merge",
+      "workflow_sha": "d53ef5f87fa4d13e6630607967029a38d3e8dbc9"
+    },
+    "independent_build_inputs": 703,
+    "job_seconds": 142.0,
+    "job_start_matches_api": true,
+    "limits": [
+      "Ordinary serial installed recovery on one hosted Linux runner.",
+      "No managed SDK, strict owner-loss, resource-scale, systemd, release or deployed-host qualification.",
+      "Recorded native input hashes are observations, not independent upstream commit allowlists."
+    ],
+    "observed_cases": 17,
+    "packet_manifest_sha256": "0e583b8970cfce31b966ad73c82bf0b47712445aa4768763ff1e9d9f0f44b17c",
+    "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+    "semantic_controls": [
+      "test_an_incomplete_repeat_is_not_fresh",
+      "test_changed_executable_cannot_hide_behind_metadata",
+      "test_dep_info_is_tied_to_the_actual_profile_and_bytes",
+      "test_exact_deletion_includes_the_complement[excess]",
+      "test_exact_deletion_includes_the_complement[missed]",
+      "test_freshness_requires_the_actual_probe",
+      "test_recovery_needs_exact_effects_and_a_fresh_repeat"
+    ],
+    "source": "ea886861437ca43a6c0990bbb855999431fb2bb4",
+    "terminal_cases": [
+      "test_check_only_recovers_before_conditional_lock_creation[1.100.1]",
+      "test_check_only_recovers_before_conditional_lock_creation[1.99.1]",
+      "test_workspace_recovers[custom-1.100.1]",
+      "test_workspace_recovers[custom-1.96.0]",
+      "test_workspace_recovers[custom-1.97.1]",
+      "test_workspace_recovers[custom-1.98.1]",
+      "test_workspace_recovers[custom-1.99.1]",
+      "test_workspace_recovers[host-1.100.1]",
+      "test_workspace_recovers[host-1.96.0]",
+      "test_workspace_recovers[host-1.97.1]",
+      "test_workspace_recovers[host-1.98.1]",
+      "test_workspace_recovers[host-1.99.1]",
+      "test_workspace_recovers[triple-1.100.1]",
+      "test_workspace_recovers[triple-1.96.0]",
+      "test_workspace_recovers[triple-1.97.1]",
+      "test_workspace_recovers[triple-1.98.1]",
+      "test_workspace_recovers[triple-1.99.1]"
+    ],
+    "wheel_sha256": "d3508bbb9ae2b09bea1d8311e4a1bbf51982b8a23851feaa124ca223611e0b34"
+  },
+  "kind": "host-free installed harness dependency and failure qualification",
+  "limits": [
+    "Finite generated budget, UTF-8 and JUnit contracts; no exhaustive proof or arbitrary plugin allocation guarantee.",
+    "No production runtime changes.",
+    "Fresh hosted native repeat and current assessments remain separate requirements."
+  ],
+  "module_documentation_repair": {
+    "gated_tree": "1f0a6a3494f7f14a58fcd2ac5a97059d1be97bf7",
+    "modules": {
+      "tests/test_installed_capture.py": {
+        "after_sha256": "10418d6cfa5f3f4ea87c49584fb80c3bf47d7c6601b2b13b900d6fff04f92559",
+        "before_sha256": "f7c170ff83082d8e1b563048294347a856076dfc56d004d48ed4b1e7f9dc8c2d",
+        "body_ast_sha256": "e83d550039d257c857bbd66d9aaf9b14029cfd48a23fc1d7a300b1bd80ff44b6",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_dependencies.py": {
+        "after_sha256": "0909836b2dc526167b0a32167352d5c2c3f8f887a9dfc3f8a415796c86210f65",
+        "before_sha256": "ea5d53649461dd599e7855e79d9b3044b6fba0127428a53166553a01d92c66df",
+        "body_ast_sha256": "b41a87181d8f77f6e51f7884e40c2b9fa0242cbee0758bb3c93f5057a25e6fa6",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_junit.py": {
+        "after_sha256": "8e93388ecec8e5c3fa977bb2fd17ade60ad7904f3568d4883a256b78caa7c20d",
+        "before_sha256": "06bbd15464985936f5c962f6221e55f43d26c91782b1c8df4ec6a1c5e648fe0f",
+        "body_ast_sha256": "c919f9af1390916799c57f00d3b377e784e471dc900c37d37bda0ba6c40becca",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_admission.py": {
+        "after_sha256": "d44fc9c33b965aa05960f8189ec2397fe98a384b1c2526f2433849badf7b507c",
+        "before_sha256": "42c522f595cb3803fcea0e3dcb3dddac847d1ffda8c5f663a79f874cc08fe723",
+        "body_ast_sha256": "2a307b6246944ac8e00aeb7b83c8cf886cb2a2bbdd7ed3cd1e8639d30a36663b",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_inputs.py": {
+        "after_sha256": "ec68b06e94bc84f3d380ff66d7056d33d78035fd934e930b4f46977395c0373e",
+        "before_sha256": "a78b17f1f0b19064e7aad005c6a7288a13ac08db52b077f60c3a3b2f7b13a85e",
+        "body_ast_sha256": "8648d4a07201cf81de016629865418e68b063e62aec6a05d6d157a9a04eca752",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_output.py": {
+        "after_sha256": "f54c87c39b008c1a5aa52207474fd8d16aaf9ba23bce06a17d539bcb93e9d5cd",
+        "before_sha256": "1003648c37f68afa78a3263382c4336db4e2b71ad59e4bd3f2df5c47944d6508",
+        "body_ast_sha256": "db10a3783eb4000620214b4fa3949c5031de361bbed3412671843c3feb371b40",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_results.py": {
+        "after_sha256": "fc96b2e3541e3e67380f96cf34c21424b78b93290212c3e961a17815c2551e85",
+        "before_sha256": "9db3bb8cef5967b0e823119ea4f6dbf55d13c09b11dd216bc04ca233c89c6ad7",
+        "body_ast_sha256": "78c8110b671aee99250a9c5cf7a3b011f5a79e55a273f04c496ee4ed6c28f377",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_run.py": {
+        "after_sha256": "8c0bce595afff5bed0ebf307a4bee3191e653c81693c6560efafa9674f8e5bf4",
+        "before_sha256": "8e2bd176634ef3a97c5dd74d2696b3b6e8fe85725351daad3da4e963e09ae36f",
+        "body_ast_sha256": "a5b5d2dc6a98e663e86a30dd5a674043e15de40eda399490081cd4539e260e50",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_subject.py": {
+        "after_sha256": "4891e0319b435afd91a2bcb5db31981d8656d1952a23d211634cbd60b3f14d86",
+        "before_sha256": "2091c1cd7f836c45f61d189be6f74dc75bf2f79c7ac5d94d7904798c7b9ebb80",
+        "body_ast_sha256": "08a14372a0701e1dbf0e9a077e076ed6350ec310fec4bfeb8efdbf7bb4c9ef92",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_lane_trigger.py": {
+        "after_sha256": "16d176b588b08724697dd0b08be4e7d85e453781f72ea9d2a3c674f8477f1beb",
+        "before_sha256": "a95d5df16c1cb8488efe9920aaadcb6b2757ee22048e2e48f12cd0c451ca222d",
+        "body_ast_sha256": "5c11177fb53a139d607ed0d72310f917802eb401c77c66c82d1eb32af1de85ef",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_native_commands.py": {
+        "after_sha256": "da580f56d6117ab636a508ee635aad04cdb10eafd5eb36dd9444ef49b8c5f8c5",
+        "before_sha256": "2844722506fed15b285745a4fefddd8e0ee793981e282b769ff45f077eda709c",
+        "body_ast_sha256": "e153ff475785f67775e5c0152bbcb84107d0f60634167dfaaf344754733c464f",
+        "only_module_docstring_changed": true
+      },
+      "tests/test_installed_native_provenance.py": {
+        "after_sha256": "14793bccc704ef859edc3cdb0433705c4097cc538fd40a99a3ec17777abde998",
+        "before_sha256": "1b0128047cdbb4111c04112b3eab5ddb7e37b4fa781205dbf661d6da04cf33fa",
+        "body_ast_sha256": "72781fa399d0bddbc0728d62cc3e23c0b5ccdd6462849284419c0ef24aa441c3",
+        "only_module_docstring_changed": true
+      }
+    },
+    "ordered_gate_exit_codes": {
+      "audit": 0,
+      "check-fmt": 0,
+      "fmt": 0,
+      "lint": 0,
+      "markdownlint": 0,
+      "nixie": 0,
+      "test": 0,
+      "typecheck": 0
+    },
+    "passed": 4059,
+    "preceding_source": "b07f95fc05809736c2d3d828f8fb91dd336014dc",
+    "scope": "Only module docstrings differ; complete body ASTs after the first docstring match the preceding source. No test logic, proof, production or workflow changes.",
+    "seconds": 132.48,
+    "skipped": 810,
+    "snapshots": 12
+  },
+  "mutation_controls": {
+    "controls": [
+      {
+        "control": "missing-provenance",
+        "exit": 1,
+        "log_sha256": "e01969b6da8ffecdaf2c6378ae59527d49deab1adaa2fa4194246ce9098c69bb",
+        "mutated_sha256": "421f68e762aec7de803796862433a530459c6e111bfadf16de4b644d0df7fee2",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+        "test": "tests/test_installed_native_commands.py::test_present_but_wrong_mount_provenance_is_not_redundant"
+      },
+      {
+        "control": "wrong-runtime",
+        "exit": 1,
+        "log_sha256": "70a214c2aabae6e1cdb6f2401b32ae66e402d49b918e97d72fe50a0b3ae6ec14",
+        "mutated_sha256": "84775884a4d61d50f7551fc34d910b7ea00a77d86710c95dbccc6a148297c5f6",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "11805456c820931c8a670d2e68b19089b1ea2a3c13008cb2a46b2941c69a5b54",
+        "test": "tests/test_installed_lane_subject.py::test_wrong_runtime_refuses_before_the_installed_probe"
+      },
+      {
+        "control": "dropped-result",
+        "exit": 1,
+        "log_sha256": "9879c1357aff88685aa009b32b8e8774cb65a50d241646e0c1913c92c7d134ec",
+        "mutated_sha256": "35fe9e66313a38e3c72a67ff9f844f3cfcaee65b0dc299fc2be818d13113e131",
+        "required_message": "missing actual terminal was accepted",
+        "source_sha256": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+        "test": "tests/test_installed_lane_run.py::test_dropped_actual_result_control_cannot_accept_its_input"
+      },
+      {
+        "control": "environment-overlay",
+        "exit": 1,
+        "log_sha256": "a54b5a555d64307f641279c35902502f95ac2eb50caa16d930faae8f825ec988",
+        "mutated_sha256": "cd63d217c3a1d90383c2d6646b5e683a69f42112c5856d55b2118e2c6badebb2",
+        "required_message": "an unselected parent value crossed the child boundary",
+        "source_sha256": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",
+        "test": "tests/test_installed_lane_output.py::test_parent_environment_does_not_reach_the_catalogued_child"
+      },
+      {
+        "control": "exact-command-sequence",
+        "exit": 1,
+        "log_sha256": "5bb9cf27404131dd29b26780f505907f08d3d55e378d5990e655c90f9d33eba4",
+        "mutated_sha256": "8efcc736bbe3d3a2e32bd9f3e0d2ab17c40c401e3c0430990b8484c76b3785a5",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+        "test": "tests/test_installed_native_commands.py::test_native_command_and_program_records_are_required[sequence]"
+      },
+      {
+        "control": "intermediate-capture",
+        "exit": 1,
+        "log_sha256": "0dbd3bc63049e2d12a29cc170d2697529fdd0e27e14921c63a8294db0662e623",
+        "mutated_sha256": "5f73dd2b78efe53d976dca0a64075b40aec376aee6f03a3e77e435d82f93867c",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",
+        "test": "tests/test_installed_capture.py::test_intermediate_capture_refuses_real_child_overflow[stdout]"
+      },
+      {
+        "control": "junit-disk-limit",
+        "exit": 1,
+        "log_sha256": "10b6cec26ffeacd23e85c76697537455e6cdb80bada81d198c8755d30fd1c865",
+        "mutated_sha256": "8dfbf07cfaff984b89463b63443bf1c4e7ce96bf6a207c1c1b8336ee9cd94cdf",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "51d9268b3d3952a9e4cfe00ec90a278161a65b7821468d172e2b6208cd546437",
+        "test": "tests/test_installed_junit.py::test_writer_refuses_before_crossing_its_exact_disk_boundary"
+      },
+      {
+        "control": "split-utf8",
+        "exit": 1,
+        "log_sha256": "2377483944740801880e0a1c68db879141d8faf2e09da32689dc5b5f79bd0d7e",
+        "mutated_sha256": "303568491c8aa01f69bfd7411a00b43c4ca88799d6e00d995ddc899977593680",
+        "required_message": "UnicodeDecodeError",
+        "source_sha256": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+        "test": "tests/test_installed_bound_properties.py::test_valid_utf8_reassembles_across_generated_byte_boundaries"
+      },
+      {
+        "control": "wheel-layer",
+        "exit": 1,
+        "log_sha256": "922f5386ca626cbc17310fc00fcef35faa7b86cd1429f35d7b555155217ad9a4",
+        "mutated_sha256": "190bdccc23e0dada831bd27d48aa6fc887b49021e6a025749afe84ea41f413f3",
+        "required_message": "base wheel imported qualification lane",
+        "source_sha256": "c4ee60d1f75b14d739e721de6f046d97097be6a8914101ed578be5f328a74c97",
+        "test": "tests/test_installed_dependencies.py::test_base_wheel_command_does_not_import_qualification_modules"
+      },
+      {
+        "control": "validator-layer",
+        "exit": 1,
+        "log_sha256": "f2ce0cb5790ff9fd33baed77cdd3d56e4b00813c1ed0b9830dd171a0a42b8dbd",
+        "mutated_sha256": "2d87ab7851ef7369b0812fecff355c122acaa00baee719e6febf20600c2491dc",
+        "required_message": "validator imported the execution test",
+        "source_sha256": "52d3b8843a9a9285b56d8530f793840049e96af78657e8140e6014862fd4cb91",
+        "test": "tests/test_installed_dependencies.py::test_programme_validation_does_not_import_the_execution_test"
+      },
+      {
+        "control": "setup-threshold",
+        "exit": 1,
+        "log_sha256": "c94442a55074a26a282a4770e661fa7f4472a90458d43d0052b4e6c23ae25fbf",
+        "mutated_sha256": "8b29078ea1fe20e350ec012e1fad1ccd52386e79ccd3de2fc7fe10a6ff55ea0e",
+        "required_message": "generated setup threshold changed",
+        "source_sha256": "ef509bdc5182318f3de4157ad7f15e2df2d51ba65f862a1d662c41140eb41379",
+        "test": "tests/test_installed_bound_properties.py::test_budget_threshold_and_time_origin_are_independent"
+      },
+      {
+        "control": "invalid-utf8",
+        "exit": 1,
+        "log_sha256": "84625197eb0bacf1108ffb95a255fff20346103e5725c4dddd7672c8d3218809",
+        "mutated_sha256": "1138d911f504f688d6ac6fbb9dba3d7a549875a77ef22c68b69cb39f2ddd9d33",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+        "test": "tests/test_installed_bound_properties.py::test_generated_stray_continuation_is_never_accepted"
+      },
+      {
+        "control": "unfinished-utf8",
+        "exit": 1,
+        "log_sha256": "22d0faf6b46033c150907f488f88a83157ed5c627355499b9c7a7ca5ecb2a875",
+        "mutated_sha256": "c1b4ee29b27265e1c29ef61e10eccca9364e66502ca2157296d8df58acb91da9",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+        "test": "tests/test_installed_bound_properties.py::test_generated_incomplete_codepoint_requires_finalization"
+      },
+      {
+        "control": "xml-charge",
+        "exit": 1,
+        "log_sha256": "dc9f602d9c6d05c57c08db080a42bd11b85e61a25512c74b3c351f60774ea0d1",
+        "mutated_sha256": "daf698dc5dae50f69902536e319aefff8b4cf5c9df1f9cb382bcbfcce9ea5799",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_text_charge_matches_independent_xml_escaping"
+      },
+      {
+        "control": "xml-depth",
+        "exit": 1,
+        "log_sha256": "694818e18f634423d64ba382b6c080326b531c6c194ec9aea3155bded1c9c2e0",
+        "mutated_sha256": "0ba290edffb5c2cb74775fbff58caddab3ee3c9a1e7984c586cfcb7c125ccfc9",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_depth_has_a_named_independent_boundary"
+      },
+      {
+        "control": "xml-fields",
+        "exit": 1,
+        "log_sha256": "1a5b5e5773e747eec93f2dfc1aae2623e9ee5423415d2ba1827f8d8960a520e6",
+        "mutated_sha256": "ccd5a15be2056f28ba322db969b4dd2fb6922713531fd6b875096bf7fb648d2a",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_container_and_total_field_limits_are_independent"
+      },
+      {
+        "control": "xml-width",
+        "exit": 1,
+        "log_sha256": "189bb125d85d08899ddba12eeb60c955466db422607826eade7f64152e9c6641",
+        "mutated_sha256": "336d5682cb892b368b8ce226abf35f2ed6da16580abc4616a859fc6af73e2546",
+        "required_message": "DID NOT RAISE",
+        "source_sha256": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+        "test": "tests/test_installed_bound_properties.py::test_junit_container_and_total_field_limits_are_independent"
+      }
+    ],
+    "native_commands": 0
+  },
+  "reconciliation_boundary": "This durable metadata update records tested functional candidate 2f60caebde380f326e75aa85849530043a042e2d. A later documentation-only commit is distinct; no earlier receipt is relabelled as native qualification of that metadata head.",
+  "runtime": "c46dbe31dc1ea936073149fb3f6f111f47eb071f",
+  "source_sha256": {
+    "tests/installed_capture.py": "e283c23f87ade557ac3263c70e2c56986b9e612db15c2c732bae2aa3c545a5fe",
+    "tests/installed_contract.py": "5924e9095ee80dd355e9e7ad907b3866e02996794ccfb6b869953ced69a4d9fa",
+    "tests/installed_junit_budget.py": "9c2d18cd25cd7f3ebfdbb39455d833e5264ae37d742faa9faa01045994fdd719",
+    "tests/installed_lane_admission.py": "ef509bdc5182318f3de4157ad7f15e2df2d51ba65f862a1d662c41140eb41379",
+    "tests/installed_lane_bundle.py": "3ff97cf64b6f0e58e5397c43d7d31a947a4cd9da45ae2bef88bec98a70d1b4a4",
+    "tests/installed_lane_evidence.py": "f7eb3b4404c47a615ff477d33e4d8e6d8e9ec19cf4b5cc0a769de6b8e70c4822",
+    "tests/installed_lane_failure.py": "2201cfd2c85256673cdfecd01220af21fba2c285117afedb34ce4f5914c7158f",
+    "tests/installed_lane_inputs.py": "b819a9bf6dfb8b81f661e2f4fb39b7a2486e4ee65288567b7356fb5383c4c682",
+    "tests/installed_lane_junit.py": "51d9268b3d3952a9e4cfe00ec90a278161a65b7821468d172e2b6208cd546437",
+    "tests/installed_lane_output.py": "967f8bf4a61c3e529e350d3321c22ed5d6af49880a651157e0cf6ad4019e64d2",
+    "tests/installed_lane_protocol.py": "b4b9879bf5b7765b902d353d6fabe224f0dd9e89d676b6119fd9aa5456a8bf04",
+    "tests/installed_lane_results.py": "ee21a9640d0629418067957a64faeecd8739ad7ba3a59593af61e9047ed210cd",
+    "tests/installed_lane_run.py": "59ba712795317280be634f729bba26635eb86e0c2c8bcd8eb302f64dca006358",
+    "tests/installed_lane_subject.py": "11805456c820931c8a670d2e68b19089b1ea2a3c13008cb2a46b2941c69a5b54",
+    "tests/installed_native_commands.py": "52d3b8843a9a9285b56d8530f793840049e96af78657e8140e6014862fd4cb91",
+    "tests/installed_native_provenance.py": "191674ac026b2792c163d02aeea798a5d71ed907ea1fc155a49d8510d36ec7c3",
+    "tests/installed_native_versions.py": "34ea79a29fe5f8eeba48ca2c38756b651fb5b3e2bcfbb1e67c6ef26fa39fb13a",
+    "tests/installed_qualification.py": "6c2f53f77556a71cc8f24049e07cdd5697ffacc713731cd87212b5bc8dd2f294",
+    "tests/installed_retirement_fixture.py": "1918a6f4b5f621d712cf623065d43d288ecb209e729182a93a6864efff853544",
+    "tests/installed_stream.py": "78021b728addf49d55bb8a64ffd5f0a03afab9a769bef697bece6149d9f241d5",
+    "tests/installed_stubs.py": "6b4f4109a088b0bd27f90abbd5d62376ef936e2e5298695f4315e12f0a3cdae0",
+    "tests/installed_support.py": "db6fe2414ff4bef1eb18d89f7f1e02f2e58dd1af1fd6a0ef298c6d280c0ef943",
+    "tests/installed_utf8.py": "d536d014adf76f3bfcb29bb2e4393790ca84374f3603d18a7d44838b69a73284",
+    "tests/installed_wheel.py": "c4ee60d1f75b14d739e721de6f046d97097be6a8914101ed578be5f328a74c97",
+    "tests/test_installed_bound_properties.py": "fc446d3668a672ef54bc3ea5afbd1f060d2de6c1369ea1e42f97e36089cd1e2c",
+    "tests/test_installed_capture.py": "f7c170ff83082d8e1b563048294347a856076dfc56d004d48ed4b1e7f9dc8c2d",
+    "tests/test_installed_cargo_cleanup.py": "87aeb59e8ac3ae54623170e9276a9ca41360b479cb2f5abd306c92258c998595",
+    "tests/test_installed_cargo_evidence.py": "db55ebc35f548917bad76a6ce4411b8d0ddb95b45c809a54a3b6894522773b77",
+    "tests/test_installed_cargo_port.py": "3d943abedd8fa105883a38997de00f46f71a054ad928a8e29056c7176cff2fd3",
+    "tests/test_installed_commands.py": "eb1863298aa5395a82cce7c0ba3f1062bce786db8a142ccb582f48f4da33bea4",
+    "tests/test_installed_contracts.py": "bcfc2633b935f19341e7d36a5e338f7ef9bbf1506ada7ab7c89ae45b3e8743ca",
+    "tests/test_installed_corpus.py": "d97c5799be1e3cdaa722bf23fe11656462e6ad4046aae6480e464bc4902c90d9",
+    "tests/test_installed_corpus_support.py": "016a0f1a805d52081a6657f4aef8c85022400b2657fe67dbeae6277427b19a57",
+    "tests/test_installed_dependencies.py": "ea5d53649461dd599e7855e79d9b3044b6fba0127428a53166553a01d92c66df",
+    "tests/test_installed_files.py": "fc611fabd8ab132752bcdb869852f87c927b25b4b17294718e11f1ea1eb83e8c",
+    "tests/test_installed_junit.py": "06bbd15464985936f5c962f6221e55f43d26c91782b1c8df4ec6a1c5e648fe0f",
+    "tests/test_installed_lane_admission.py": "42c522f595cb3803fcea0e3dcb3dddac847d1ffda8c5f663a79f874cc08fe723",
+    "tests/test_installed_lane_bundle.py": "f4e3b1efc0e5e73477bbe97ba0685c35ec98ce3e20b5fb5c070820b4ba891eed",
+    "tests/test_installed_lane_inputs.py": "a78b17f1f0b19064e7aad005c6a7288a13ac08db52b077f60c3a3b2f7b13a85e",
+    "tests/test_installed_lane_output.py": "1003648c37f68afa78a3263382c4336db4e2b71ad59e4bd3f2df5c47944d6508",
+    "tests/test_installed_lane_results.py": "9db3bb8cef5967b0e823119ea4f6dbf55d13c09b11dd216bc04ca233c89c6ad7",
+    "tests/test_installed_lane_run.py": "8e2bd176634ef3a97c5dd74d2696b3b6e8fe85725351daad3da4e963e09ae36f",
+    "tests/test_installed_lane_subject.py": "2091c1cd7f836c45f61d189be6f74dc75bf2f79c7ac5d94d7904798c7b9ebb80",
+    "tests/test_installed_lane_trigger.py": "a95d5df16c1cb8488efe9920aaadcb6b2757ee22048e2e48f12cd0c451ca222d",
+    "tests/test_installed_launchers.py": "c965945d5d8933c705f07ee826ef2c73a444cb1d4b7d061c9c8ed93042de24cc",
+    "tests/test_installed_native_commands.py": "2844722506fed15b285745a4fefddd8e0ee793981e282b769ff45f077eda709c",
+    "tests/test_installed_native_provenance.py": "1b0128047cdbb4111c04112b3eab5ddb7e37b4fa781205dbf661d6da04cf33fa",
+    "tests/test_installed_qualification_cli.py": "7cbbea4d0aa597a942ba6f131259686a85d4db77ac440f74fad84fe6d073cfbf",
+    "tests/test_installed_recovery.py": "56da9a320591f59e70f54d23070cc4d3877e9cbe4d19f525ddd55b8ad13d2ebb",
+    "tests/test_installed_recovery_controls.py": "4c4c4f1e8ed5b4fe7ad97badfb2f56d8ff9f9f46b194a444c95c0d7fe0346abd"
+  }
+}

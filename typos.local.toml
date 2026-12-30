@@ -12,6 +12,33 @@ accepted = []
 
 [patterns]
 ignore = [
+  # Exact hosted API filename and digest for the joined recovery run.
+  '(?m)^      "artifacts\.json": "e35638d57126a20fbdb15150291dbee6ba36d41c0daaf718afaa0bacf7778a3d",$',
+  # Exact current repaired-run API metadata filename and digest.
+  '(?m)^      "artifacts\.json": "e33d93ba4947593c04f6eeedf3ce17ca6b8882029b207c4904ab0a8ca5b9a0a5",$',
+  # Exact upstream API metadata filename and digest in the native receipt.
+  '(?m)^      "artifacts\.json": "a91455b54c83232b2ee37d2f0ba65b709ce95f3736b592aede2df53c86f519a4",$',
+  # Exact new case ID and API field/hash in the bounded native receipt.
+  '(?m)^\ \ \ \ "case\-02":\ "case\-51r8r8nd",$',
+  '(?m)^\ \ \ \ \ \ "artifacts\.json":\ "ec1bf3a004ea7720de8b98e0e9032a69b1522c21b81f8972939d06cf974885ef",$',
+  # Exact opaque case/unit IDs and API lines retained in the native receipt.
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-4vor5css",$',
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-gud2fil7",$',
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-jh7iy5wu",$',
+  '(?m)^\ \ \ \ \ \ \ \ "case":\ "case\-ue5x3wgt",$',
+  '(?m)^\ \ \ \ \ \ \ \ "unit":\ "probe\-3a7653ba95fb89d6"$',
+  '(?m)^\ \ \ \ \ \ \ \ "unit":\ "probe\-6dffeb711c8ca8ba"$',
+  '(?m)^\ \ \ \ \ \ \ \ "unit":\ "probe\-ad4dbe33bd60204a"$',
+  '(?m)^\ \ \ \ \ \ "artifacts\.json":\ "b906417243b6eac747547d0f7b4ba8bce953d042dfed6d86e622acbddb402c4e",$',
+  '(?m)^\ \ \ \ \ \ "case\-4vor5css":\ \{$',
+  '(?m)^\ \ \ \ \ \ "case\-gud2fil7":\ \{$',
+  '(?m)^\ \ \ \ \ \ "case\-jh7iy5wu":\ \{$',
+  '(?m)^\ \ \ \ \ \ "case\-ue5x3wgt":\ \{$',
+  '(?m)^\ \ \ \ "artifact":\ \{$',
+  '(?m)^\ \ \ \ "case\-4vor5css":\ \[$',
+  '(?m)^\ \ \ \ "case\-gud2fil7":\ \[$',
+  '(?m)^\ \ \ \ "case\-jh7iy5wu":\ \[$',
+  '(?m)^\ \ \ \ "case\-ue5x3wgt":\ \[$',
   # Exact generated matrix case ID; its embedded letters are not prose.
   '\b68afe55c9420\b',
   # Three exact Cargo unit identifiers in the installed recovery receipt.

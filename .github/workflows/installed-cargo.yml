@@ -1,0 +1,106 @@
+name: installed-cargo
+
+# A single fresh hosted runner qualifies an exact installed candidate. This is
+# separate from source-level Cargo witnesses and managed-host concurrency.
+on:
+  pull_request:
+    # Qualification hashes the complete committed export. Any repository input
+    # can change that subject; a partial import list is not a safe trigger.
+    paths:
+      - '**'
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exact forty-character candidate commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+jobs:
+  installed-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    env:
+      QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha || inputs.candidate }}
+      QUALIFICATION_BASE: ${{ github.event.pull_request.base.sha || '' }}
+      QUALIFICATION_PR: ${{ github.event.pull_request.number || '' }}
+      RUSTUP_AUTO_INSTALL: '0'
+      UV_PYTHON: '3.14'
+    steps:
+      - name: Validate candidate syntax
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$QUALIFICATION_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          started=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" \
+            --jq '.jobs | map(select(.name == "installed-recovery")) |
+              if length == 1 then .[0].started_at else error("ambiguous job") end')
+          test "$started" != null
+          echo "QUALIFICATION_STARTED=$(date -d "$started" +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
+        with:
+          ref: ${{ env.QUALIFICATION_HEAD }}
+          persist-credentials: false
+      - name: Verify checkout
+        run: test "$(git rev-parse HEAD)" = "$QUALIFICATION_HEAD"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - name: Prepare frozen Python harness
+        run: |
+          uv sync --frozen --python 3.14 --no-build --no-install-project
+          uv pip install --python .venv/bin/python --no-deps --editable .
+      - name: Survey before toolchain provisioning
+        run: .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase survey
+      - name: Verify live candidate before provisioning
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          task="${GITHUB_WORKSPACE}.scratch/evidence/installed-cargo-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if [[ -n "$QUALIFICATION_PR" ]]; then
+            gh api "repos/${GITHUB_REPOSITORY}/pulls/${QUALIFICATION_PR}" \
+              --jq '{head: .head.sha, base: .base.sha}' > "$task/before-head.json"
+          else
+            jq -n --arg head "$QUALIFICATION_HEAD" '{head: $head, base: null}' > "$task/before-head.json"
+          fi
+          jq -e --arg head "$QUALIFICATION_HEAD" --arg base "$QUALIFICATION_BASE" \
+            '.head == $head and (.base // "") == $base' "$task/before-head.json"
+      - name: Provision exact toolchains
+        run: make cargo-witness-toolchains CARGO_WITNESS_TOOLCHAINS="1.96.0 1.97.1 1.98.1 1.99.1 1.100.1"
+      - name: Qualify installed candidate serially
+        run: .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase run
+      - name: Verify live candidate after qualification
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          task="${GITHUB_WORKSPACE}.scratch/evidence/installed-cargo-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          test -f "$task/preflight.json"
+          if [[ -n "$QUALIFICATION_PR" ]]; then
+            gh api "repos/${GITHUB_REPOSITORY}/pulls/${QUALIFICATION_PR}" \
+              --jq '{head: .head.sha, base: .base.sha}' > "$task/after-head.json"
+          else
+            jq -n --arg head "$QUALIFICATION_HEAD" '{head: $head, base: null}' > "$task/after-head.json"
+          fi
+          jq -e --arg head "$QUALIFICATION_HEAD" --arg base "$QUALIFICATION_BASE" \
+            '.head == $head and (.base // "") == $base' "$task/after-head.json"
+      - name: Curate bounded evidence even after failure
+        id: evidence
+        if: always()
+        run: |
+          task="${GITHUB_WORKSPACE}.scratch/evidence/installed-cargo-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "packet=$task/publish/" >> "$GITHUB_OUTPUT"
+          .venv/bin/python tests/installed_qualification.py --source "$QUALIFICATION_HEAD" --phase publish
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: installed-cargo-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.evidence.outputs.packet }}
+          if-no-files-found: error
+          retention-days: 14

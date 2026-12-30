@@ -134,3 +134,25 @@ durable registry interlocks. Kernel operations are provided by
 descriptor-discovery and report operations, while `custody_diagnostics.py`
 records bounded diagnostic categories. `lease_preflight.py` decides whether a
 launch can proceed before refusal markers are written.
+
+The `tests/installed_lane_*.py` helpers and `tests/installed_qualification.py`
+drive the isolated installed Cargo lane; see
+[its scope and reuse policy](developers-guide.md#isolated-installed-cargo-qualification).
+The workflow is `.github/workflows/installed-cargo.yml`. Its native run uses
+one hosted runner and the existing installed recovery tests. Curated evidence
+is uploaded from an expiring scratch task; build output stays in the worktree.
+The qualification-only `installed_native_commands`, `installed_utf8`,
+`installed_lane_junit` and `installed_junit_budget` helpers retain exact
+command protocols and bound intermediate capture and pinned pytest report
+production. They reuse the existing command deadline and outcome reporters,
+without adding a cleaner runtime dependency or a general process port.
+
+The neutral installed-test foundation is `installed_contract` (refusals and
+byte limits), `installed_stream` (bounded text) and `installed_capture`
+(catalogued isolated commands). Both the wheel verifier and lane use it; the
+wheel verifier imports no lane module. `installed_native_versions` owns the
+unchanged revision table shared by execution and validation.
+`test_installed_dependencies` checks these directions in fresh interpreters.
+`test_installed_qualification_cli` and its feature exercise actual CLI
+refusals, including real filesystem retirement failure followed by publication
+refusal. `test_installed_bound_properties` records finite generated contracts.
