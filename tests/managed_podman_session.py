@@ -18,7 +18,14 @@ from installed_lane_output import record
 from installed_lane_results import small
 from installed_wheel import SYSTEM, checked, identity
 
-from rust_cleanup import atime_mounts, bounded_reads, durability, lease_lock, reclaim
+from rust_cleanup import (
+    atime_mounts,
+    bounded_reads,
+    durability,
+    lease_lock,
+    mount_probe,
+    reclaim,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -83,13 +90,15 @@ class _Held:
         self.check()
 
 
-def _prepare(folder: _Held, root: _Held, clock: Clock) -> bytes:
+def _prepare(
+    folder: _Held, root: _Held, clock: Clock, stack: contextlib.ExitStack
+) -> tuple[bytes, int, int]:
     """Synchronize both anchor states on one original writing descriptor.
 
     Returns
     -------
-    bytes
-        Exact expected evidence only after successful final sync and close.
+    tuple
+        Expected bytes and live pins after final sync and writer close.
     """
     anchor = folder.path / "anchor"
     first = b"preparing\n"
@@ -109,13 +118,26 @@ def _prepare(folder: _Held, root: _Held, clock: Clock) -> bytes:
         journal._lease(root.path, clock(), recovery=False)
         with (root.path / "scratch.toml").open("rb") as manifest:
             os.fsync(manifest.fileno())
+        lock = os.open(
+            root.path / "controller.lock",
+            os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC,
+            0o600,
+        )
+        stack.callback(os.close, lock)
+        os.fsync(lock)
         for directory in (root.path, *root.path.parents[:3]):
             durability.sync_directory(directory)
         stream.write(final)
         stream.flush()
         os.fsync(stream.fileno())
+        # Keep the inode allocated even if the name disappears after close.
+        pin = os.open(anchor, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+        stack.callback(os.close, pin)
+        require(
+            os.path.samestat(os.fstat(pin), os.fstat(stream.fileno())), "new anchor"
+        )
     durability.sync_directory(folder.path)
-    return first + final
+    return first + final, pin, lock
 
 
 class _Case:
@@ -130,10 +152,12 @@ class _Case:
         self.folder.exclude()
         journal._lease(self.folder.path, owner.clock(), recovery=False)
         self.root = _Held(parent / "podman-pilot-controller", stack)
-        self.anchor = _prepare(self.folder, self.root, owner.clock)
+        self.anchor, self.pin, self.lock = _prepare(
+            self.folder, self.root, owner.clock, stack
+        )
         self.verify_anchor()
 
-    def verify_anchor(self) -> tuple[int, int]:
+    def verify_anchor(self, *, inspecting: bool = False) -> tuple[int, int]:
         """Check all authority names and clocks before opening the journal.
 
         Returns
@@ -141,14 +165,35 @@ class _Case:
         tuple
             The original journal identity for comparison under exclusion.
         """
-        self.owner.verify_session()
+        self.owner.verify_session(inspecting=inspecting)
         self.folder.check()
         self.root.check()
-        journal._lease(self.folder.path, self.owner.clock(), recovery=False)
+        journal._lease(self.folder.path, self.owner.clock(), recovery=inspecting)
         anchor = self.folder.path / "anchor"
-        journal._regular(anchor)
+        require(
+            os.path.samestat(os.fstat(self.pin), journal._regular(anchor)),
+            "replaced anchor",
+        )
         require(small(anchor, 256) == self.anchor, "different bootstrap anchor")
         return self.root.key
+
+    def pending(self) -> tuple[str, ...]:
+        """Inspect existing history without returning journal write authority.
+
+        Returns
+        -------
+        tuple
+            All unconfirmed attempts, even after the admission lease expires.
+        """
+        self.verify_anchor(inspecting=True)
+        with journal.controller(
+            self.root.path, self.owner.clock, recovery=True, original=self.lock
+        ) as held:
+            require(
+                held.directory == self.verify_anchor(inspecting=True),
+                "different controller root",
+            )
+            return held.pending()
 
     @contextlib.contextmanager
     def open(self) -> cabc.Generator[journal._Journal]:
@@ -160,7 +205,9 @@ class _Case:
             The original root, with no inherited retirement confirmations.
         """
         self.verify_anchor()
-        with journal.controller(self.root.path, self.owner.clock) as held:
+        with journal.controller(
+            self.root.path, self.owner.clock, original=self.lock
+        ) as held:
             require(held.directory == self.verify_anchor(), "different controller root")
             for attempt in held.pending():
                 directory = held.root / attempt
@@ -184,7 +231,7 @@ class Stores(typ.NamedTuple):
     runtime: Path
 
 
-def _binding(path: Path, *, private: bool) -> list[int]:
+def _binding(path: Path, points: frozenset[bytes], *, private: bool) -> list[int]:
     """Check path identity and reject an independently mounted store root.
 
     Returns
@@ -193,6 +240,12 @@ def _binding(path: Path, *, private: bool) -> list[int]:
         The device, inode and mount ID for the inventory receipt.
     """
     key = identity(path, private=private)
+    require(
+        not mount_probe.has_mount_at_or_below(
+            points, os.fsencode(path.resolve(strict=True))
+        ),
+        "nested store mount",
+    )
     flags = os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW
     with contextlib.ExitStack() as stack:
         descriptor = os.open(path, flags)
@@ -206,19 +259,8 @@ def _binding(path: Path, *, private: bool) -> list[int]:
     return [*key, mount]
 
 
-def inventory(cases: dict[Path, Stores], defaults: Stores) -> dict:
-    """Bind the complete case registry and exclude aliases before any dispatch.
-
-    Returns
-    -------
-    dict
-        Closed identities for comparison with the original session receipt.
-    """
-    require(0 < len(cases) <= _MAX_CASES, "unknown pilot inventory")
-    locations = [*defaults, *itertools.chain.from_iterable(cases.values())]
-    bindings = {
-        path: _binding(path, private=path not in defaults) for path in locations
-    }
+def _require_disjoint(locations: list[Path], bindings: dict[Path, list[int]]) -> None:
+    """Reject repeated roots and descendants across all case and default stores."""
     keys = {tuple(value[:2]) for value in bindings.values()}
     require(len(keys) == len(locations), "overlapping store identities")
     for path in locations:
@@ -227,6 +269,31 @@ def inventory(cases: dict[Path, Stores], defaults: Stores) -> dict:
             require(
                 (info.st_dev, info.st_ino) not in keys, "overlapping store ancestor"
             )
+
+
+def inventory(cases: dict[Path, Stores], defaults: Stores) -> dict:
+    """Bind the complete case registry and exclude aliases before any dispatch.
+
+    Returns
+    -------
+    dict
+        Closed identities for comparison with the original session receipt.
+
+    Raises
+    ------
+    ValueError
+        If the mount inventory is unavailable or the roots overlap.
+    """
+    require(0 < len(cases) <= _MAX_CASES, "unknown pilot inventory")
+    locations = [*defaults, *itertools.chain.from_iterable(cases.values())]
+    points = mount_probe._read_mount_points()
+    if points is None:
+        message = "unknown store mounts"
+        raise ValueError(message)
+    bindings = {
+        path: _binding(path, points, private=path not in defaults) for path in locations
+    }
+    _require_disjoint(locations, bindings)
     return {
         "cases": {str(root): list(map(str, paths)) for root, paths in cases.items()},
         "bindings": {str(key): value for key, value in bindings.items()},
@@ -262,10 +329,10 @@ class Session:
             durability.sync_directory(ancestor)
         self.verify_session()
 
-    def verify_session(self) -> None:
+    def verify_session(self, *, inspecting: bool = False) -> None:
         """Refuse a released lock, changed marker or expired lease."""
         self.directory.check()
-        journal._lease(self.directory.path, self.clock(), recovery=False)
+        journal._lease(self.directory.path, self.clock(), recovery=inspecting)
         value, _ = journal._read(self.marker)
         require(
             value

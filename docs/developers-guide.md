@@ -2080,3 +2080,13 @@ Rechecking a complete prefix cannot prove engine absence or retire a worker.
 Only the eventual fixed pilot composition may supply those observations. These
 helpers are for disposable fixture qualification only. The current CLI still
 refuses to dispatch an engine.
+
+The pilot metadata tests keep the bootstrap anchor and preallocated controller
+lock pinned through the live case. Only the bootstrap creates that lock for a
+session. A later pending-token inspection opens the existing lock read-only,
+retains exclusion and checks both identities. It tolerates lease expiry and
+exhausted confirmation slots but cannot confirm a retirement. Missing or
+malformed history fails inspection. Inventory uses the coordinator's current
+mount table and checks disjoint roots across the complete store list. This
+observation cannot guarantee that a worker sees the same mounts. Worker
+isolation and independent physical verification remain prerequisites.

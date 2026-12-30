@@ -1,5 +1,6 @@
 """Exercise cooperative admission solely on private Git and metadata fixtures."""
 
+import datetime as dt
 import os
 import typing as typ
 from unittest import mock
@@ -11,7 +12,7 @@ from git_repo_support import init_repository, linked_worktree
 from test_managed_podman import intent as intent
 from test_managed_podman import task as task
 
-from rust_cleanup import errors
+from rust_cleanup import errors, mount_probe
 
 if typ.TYPE_CHECKING:
     import contextlib
@@ -52,7 +53,7 @@ def test_worktrees_share_admission(checkout: Path, task: Path) -> None:
         pass
 
 
-@pytest.mark.parametrize("fail_at", range(1, 10))
+@pytest.mark.parametrize("fail_at", range(1, 11))
 def test_failed_provision_never_grants_authority(checkout: Path, fail_at: int) -> None:
     """Even complete anchor bytes cannot recover after a failed sync."""
     sync = os.fsync
@@ -99,17 +100,23 @@ def test_older_exhausted_history_blocks_open(checkout: Path, intent: dict) -> No
                     later = held.begin(cases._another(intent))
                     held.created(later, cases.OBJECT)
                 held.retired(later, cases.OBJECT, absent=True, quiescent=True)
+        assert set(case.pending()) == {earlier, later}, "lost exhausted history"
         with pytest.raises(ValueError, match="exhausted"), case.open():
             pass
 
 
-@pytest.mark.parametrize("change", ["anchor", "root", "lease"])
+@pytest.mark.parametrize("change", ["anchor", "root", "lease", "identical"])
 def test_changed_provision_refuses(checkout: Path, task: Path, change: str) -> None:
     """Complete-looking replacement state never replaces original authority."""
     with _session(checkout) as live, live.provision(checkout) as case:
         match change:
             case "anchor":
                 (case.folder.path / "anchor").write_bytes(b"complete")
+            case "identical":
+                anchor = case.folder.path / "anchor"
+                saved = anchor.rename(case.folder.path / "original")
+                anchor.write_bytes(saved.read_bytes())
+                assert not saved.samefile(anchor), "replacement did not happen"
             case "root":
                 task.rename(task.with_name("old"))
                 task.mkdir(mode=0o700)
@@ -183,3 +190,93 @@ def _session(checkout: Path) -> contextlib.AbstractContextManager[pilot.Session]
         {parent: _stores(parent / "private")},
         _stores(parent / "defaults"),
     )
+
+
+@pytest.mark.parametrize("source", ["default", "private", "unknown"])
+def test_nested_mount_refuses_inventory(task: Path, source: str) -> None:
+    """Inject a table observation without creating a host mount."""
+    private = _stores(task / "candidate")
+    defaults = _stores(task / "defaults")
+    root = defaults.graph if source == "default" else private.run
+    points = None if source == "unknown" else frozenset({os.fsencode(root / "alias")})
+    with (
+        mock.patch.object(mount_probe, "_read_mount_points", return_value=points),
+        pytest.raises(ValueError, match="mount"),
+    ):
+        pilot.inventory({task: private}, defaults)
+
+
+def test_expired_case_can_only_list_pending(checkout: Path, intent: dict) -> None:
+    """Loss of a creation reply survives expiry and does not grant new work."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        with case.open() as held:
+            attempt = held.begin(intent)
+        live.clock = lambda: cases.NOW + dt.timedelta(days=3)
+        with pytest.raises(ValueError, match="expired"), case.open():
+            pass
+        assert case.pending() == (attempt,), "unconfirmed creation lost"
+    with pytest.raises(ValueError, match="released"):
+        case.pending()
+
+
+def test_inspection_cannot_recreate_a_lock(checkout: Path, task: Path) -> None:
+    """Even a live bootstrap cannot infer an empty history from a missing lock."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        (task / "controller.lock").unlink()
+        with pytest.raises(FileNotFoundError):
+            case.pending()
+        assert not (task / "controller.lock").exists(), "created state"
+
+
+def test_same_bytes_before_writer_close(checkout: Path) -> None:
+    """Replacement at the last sync cannot inherit the original writing result."""
+    anchor = pilot.recovery(checkout) / "podman-pilot-bootstrap" / "anchor"
+    sync = os.fsync
+    replaced = []
+
+    def switch(descriptor: int) -> None:
+        """Replace just the completed anchor before its writer closes."""
+        sync(descriptor)
+        if replaced or not anchor.exists():
+            return
+        if anchor.read_bytes().count(b"\n") == 2:
+            saved = anchor.rename(anchor.with_name("old"))
+            anchor.write_bytes(saved.read_bytes())
+            replaced.append(saved)
+
+    with (
+        _session(checkout) as live,
+        mock.patch.object(os, "fsync", switch),
+        pytest.raises(ValueError, match="anchor"),
+        live.provision(checkout),
+    ):
+        pass
+    assert replaced, "never reached complete anchor"
+
+
+def test_replaced_controller_lock(checkout: Path, task: Path) -> None:
+    """Both new admission and inspection require the provisioned inode."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        lock = task / "controller.lock"
+        lock.rename(task / "previous")
+        lock.touch(mode=0o600)
+        with pytest.raises(ValueError, match="lock"):
+            case.pending()
+        with pytest.raises(ValueError, match="lock"), case.open():
+            pass
+
+
+def test_mount_change_under_exclusion(checkout: Path) -> None:
+    """A clear first observation is insufficient for admission."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        nested = os.fsencode(live.defaults.graph / "mounted")
+        with (
+            mock.patch.object(
+                mount_probe,
+                "_read_mount_points",
+                side_effect=[frozenset(), frozenset({nested})],
+            ),
+            pytest.raises(ValueError, match="mount"),
+            case.open(),
+        ):
+            pass

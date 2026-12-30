@@ -243,7 +243,11 @@ def _lease(root: Path, now: dt.datetime, *, recovery: bool) -> None:
 
 @contextlib.contextmanager
 def controller(
-    root: Path, clock: cabc.Callable[[], dt.datetime], *, recovery: bool = False
+    root: Path,
+    clock: cabc.Callable[[], dt.datetime],
+    *,
+    recovery: bool = False,
+    original: int | None = None,
 ) -> cabc.Generator[_Journal]:
     """Acquire real exclusion and refuse expired or unresolved admission.
 
@@ -266,7 +270,14 @@ def controller(
     descriptors = [
         os.open(
             lock,
-            os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+            (
+                os.O_RDONLY
+                if recovery or original is not None
+                else os.O_CREAT | os.O_RDWR
+            )
+            | os.O_NOFOLLOW
+            | os.O_CLOEXEC
+            | os.O_NONBLOCK,
             0o600,
         )
     ]
@@ -277,6 +288,11 @@ def controller(
         require(
             acquired is LeaseStatus.ACQUIRED, "pilot controller busy or unavailable"
         )
+        if original is not None:
+            require(
+                os.path.samestat(os.fstat(original), os.fstat(descriptors[0])),
+                "different original controller lock",
+            )
         owned = _Journal(root, descriptors, clock, recovery=recovery)
         owned.pending()
         yield owned
